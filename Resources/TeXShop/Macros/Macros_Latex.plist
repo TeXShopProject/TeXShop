@@ -782,237 +782,128 @@ end tell</string>
 		<dict>
 			<key>content</key>
 			<string>--Applescript direct
--- Script to close a begin/end block
--- Ramon Figueroa-Centeno March 10, 2009
+-- Close the innermost open \begin{...} environment at the insertion point.
+-- Ramon Figueroa-Centeno, March 10, 2009. Revised 2026.
+-- Runs in "direct" mode (no ScriptRunner); the parsing is done by a short Perl script.
+--
+-- Comments are skipped (but \% is not a comment), \begin/\end pairs are matched by
+-- name, \end{...} gets the indentation of its \begin line, and you are warned
+-- if the environment is already closed further down.
+
+-- Set to true to have messages spoken instead of shown in an alert.
+property speak_messages : false
+
+-- Perl parser (arguments: before-file after-file; prints name&lt;TAB&gt;indent&lt;TAB&gt;closed-name).
+property env_parser : "use strict; use warnings; sub slurp { my ($f) = @_; open(my $h, '&lt;', $f) or return ''; local $/; my $s = &lt;$h&gt;; close $h; $s = '' unless defined $s; $s =~ s/\\r\\n?/\\n/g; $s =~ s/((?:^|[^\\\\])(?:\\\\\\\\)*)%[^\\n]*/$1/gm; return $s; } my $before = slurp($ARGV[0]); my $after = slurp($ARGV[1]); my @stack; while ($before =~ /\\\\(begin|end)\\s*\\{([^{}]*)\\}/g) { my ($kind, $name, $start) = ($1, $2, $-[0]); if ($kind eq 'begin') { my $ls = rindex($before, \"\\n\", $start - 1) + 1; my $indent = substr($before, $ls, $start - $ls); $indent = '' unless $indent =~ /^[ \\t]*$/; push @stack, [$name, $indent]; } else { for (my $i = $#stack; $i &gt;= 0; $i--) { if ($stack[$i][0] eq $name) { splice(@stack, $i); last; } } } } my ($open, $indent) = @stack ? @{$stack[-1]} : ('', ''); my $closed = ''; my @st2; while ($after =~ /\\\\(begin|end)\\s*\\{([^{}]*)\\}/g) { if ($1 eq 'begin') { push @st2, $2; } elsif (@st2) { pop @st2; } else { $closed = $2; last; } } print $open, \"\\t\", $indent, \"\\t\", $closed;"
+
+set linefeed_char to ASCII character 10
 
 tell application "TeXShop"
-	
-	-- The linefeed character.
-	set linefeed to ASCII character 10
-	
-	set the front_document to the front document
-	-- set the front_document to document #DOCUMENTNAME#
-	
-	-- The whole text of the document
-	set whole_document to (the text of the front_document) as string
-	
-	-- If the front document is not saved dump its 
-	-- content to a temporary file and use that
-	if the front_document is modified then
-		tell me
-			set texpath to do shell script "mktemp /tmp/XXXXXXXX"
-			set TMP to POSIX file texpath
-			open for access TMP with write permission
-			write whole_document to TMP
-			close access TMP
-		end tell
-	else
-		set texpath to the path of the front_document
-		-- set texpath to the #FILEPATH#
-	end if
-	
-	-- The offset of the selection
-	set selection_offset to offset of the selection of the front_document
-	
-	-- Move the insertion point to the beginning of the selected word.
-	-- Unless we are at the end of a line.
-	-- If one removes " " (space) from the list  the insertion point moves to the
-	-- beginning of the line. 
-	
-	try
-		if the character (selection_offset + 1) of the whole_document is not in {linefeed, return} then
-			repeat until (selection_offset = 0) or ¬
-				(character selection_offset of the whole_document is in {linefeed, return, " "})
-				set selection_offset to selection_offset - 1
-			end repeat
-			set the offset of the selection of the front_document to selection_offset
-		end if
-	on error
-		-- It appears that we are at the end of the file!
-	end try
-	
-	-- Stop if the insertion point is at the beginning of the document
-	if selection_offset = 0 then
-		return
-	end if
-	
-	-- The document up to the selection
-	set partial_document to ¬
-		(characters 1 thru (selection_offset) of the whole_document) as string
-	
-	-- Let selection_line_number be the number of the line of the start of the current selection
-	set selection_line_number to count paragraphs of the partial_document
-	
-	set report to "selection line: " &amp; selection_line_number &amp; return
-	
-	-- The total number of lines
-	set total_lines to count paragraphs of the whole_document
-	
-	set report to report &amp; "total # of lines: " &amp; total_lines &amp; return
-	
-	-- The "command" is a shell script that does this: 
-	-- delete all comments:
-	-- sed 's/%.*$//'  (or sed '/%.*$/ s/%.*$//' for speed)
-	set command to " | sed '/%.*$/ s/%.*$//'"
-	-- replace all "\" with a linefeed character:
-	-- tr -s "\\" "\n" 
-	set command to command &amp; " | tr -s \"\\\\\" \"\\n\""
-	-- delete everything after and including the first "}":
-	-- sed 's/}.*//'  (or sed '/}.*/ s/}.*//'  for speed)
-	set command to command &amp; " | sed '/}.*/ s/}.*//'"
-	-- keep only the lines that start with "begin{" or "end{":
-	-- egrep -e '^begin{|^end{' 
-	set command to command &amp; " | egrep -e '^begin{|^end{'"
-	-- replace all "{" by spaces:
-	-- tr -s "{" " " 
-	set command to command &amp; " | tr -s \"{\" \" \""
-	
-	-- shell command to convert returns (\r) to line feeds (\n)
-	set mac2unix to "tr \\\\r \\\\n"
-	
-	--select insertion point before the selection
-	set length of the selection of the front_document to 0
-	
-	-- Divide the line of the selection into two chunks
-	-- one before and another after the beginning of the selection
-	try
-		set firstLineChunk to the last paragraph of the partial_document
-	on error
-		set firstLineChunk to ""
-	end try
-	set the_line to paragraph selection_line_number of the whole_document
-	try
-		set secondLineChunk to characters ((count of the firstLineChunk) + 1) ¬
-			thru (count of the_line) of the_line as string
-	on error
-		set secondLineChunk to ""
-	end try
-	
-	-- Set list_1 to a list that contains strings, each with two words
-	-- the first word is "begin" or "end" and the second is the 
-	-- name of the corresponding environment
-	
-	set list_1 to {}
-	
-	set command_2 to ¬
-		mac2unix &amp; " &lt; " &amp; (quoted form of texpath) ¬
-		&amp; " | head -n " &amp; (selection_line_number - 1) &amp; command
-	tell me to set parsed to do shell script command_2
-	if parsed is not "" then
-		set list_1 to list_1 &amp; (paragraphs of parsed)
-	end if
-	
-	set command_2 to ¬
-		"echo " &amp; (quoted form of firstLineChunk) &amp; " | " &amp; mac2unix &amp; command
-	tell me to set parsed to do shell script command_2
-	if parsed is not "" then
-		set list_1 to list_1 &amp; (paragraphs of parsed)
-	end if
-	
-	-- If list_1 is empty then there is no environment to close
-	if (count of list_1) = 0 then
-		beep
-		say "There are no environments before this point."
-		--display dialog "There are no environments before this point." buttons {"OK"} default button 1 with icon caution
-		return
-	end if
-	
-	set flips to 0
-	repeat with i from (count list_1) to 1 by -1
-		if word 1 of item i of list_1 is "end" then
-			set flips to flips + 1
-		else
-			set flips to flips - 1
-		end if
-		
-		if flips = -1 -- The next line does this:			-- The next line does this:
-			-- but handles starred commands correctly
-			tell me to set environment_name to do shell script ¬
-				"echo \"" &amp; (item i of list_1) &amp; "\" |  sed '/.* / s/.* //'"
-			exit repeat
-		end if
-		
-	end repeat
-	if not (flips = -1) then
-		beep
-		say "I did not find an open environment!"
-		--display dialog "I did not find an open environment!" buttons {"OK"} default button 1 with icon caution
-		return
-	end if
-	
-	-- Now we check to see if the environment we are in is already closed
-	
-	set list_2 to {}
-	
-	set command_2 to ¬
-		"echo " &amp; (quoted form of secondLineChunk) &amp; " | " &amp; mac2unix &amp; command
-	tell me to set parsed to do shell script command_2
-	if parsed is not "" then
-		set list_2 to paragraphs of parsed
-	end if
-	
-	set command_2 to ¬
-		mac2unix &amp; " &lt; " &amp; (quoted form of texpath) ¬
-		&amp; " | tail -n +" &amp; (selection_line_number + 1) &amp; command
-	tell me to set parsed to do shell script command_2
-	if parsed is not "" then
-		set list_2 to list_2 &amp; (paragraphs of parsed)
-	end if
-	
-	set close_environment to true
-	
-	if (count of list_2) &gt; 0 then
-		set flips to 0
-		repeat with i from 1 to (count list_2)
-			if word 1 of item i of list_2 is "begin" then
-				set flips to flips + 1
-			else
-				set flips to flips - 1
-			end if
-			if flips = -1 then
-				-- The next line does this:
-				-- set environment_name_2 to word 2 of item i of list_2
-				-- but handles starred commands correctly
-				set environment_name_2 to do shell script ¬
-					"echo \"" &amp; (item i of list_2) &amp; "\" |  sed '/.* / s/.* //'"
-				if environment_name_2 = environment_name then
-					beep
-					activate
-					display dialog "The environment \"" &amp; environment_name ¬
-						&amp; "\"" &amp; return &amp; "you are working on is already closed." &amp; return ¬
-						&amp; "Do you still want to close it?" buttons {"No", "Yes"} ¬
-						default button "No" with icon note
-					set close_environment to (button returned of the result is not "No")
-				end if
-				exit repeat
-			end if
+	set the_doc to the front document
+	set whole_text to (the text of the_doc) as string
+	set cursor to offset of the selection of the_doc
+end tell
+set text_length to count of whole_text
+if cursor &gt; text_length then set cursor to text_length
+
+-- Unless the cursor is at the end of a line, move it back to the start
+-- of the current word so that \end{...} does not split a word.
+if cursor &lt; text_length then
+	if character (cursor + 1) of whole_text is not in {linefeed_char, return} then
+		repeat until (cursor = 0) or (character cursor of whole_text is in {linefeed_char, return, space, tab})
+			set cursor to cursor - 1
 		end repeat
 	end if
-	
-	-- Close the environment
-	if close_environment then
-		if the_line = "" then
-			set the content of the selection of the front_document to ¬
-				"\\end{" &amp; environment_name &amp; "}"
-		else
-			-- If we are at the beginning of a line then close the environment
-			-- and then enter a return. Otherwise, enter a return before doing so.
-			if (character selection_offset of the whole_document is in {linefeed, return}) then
-				set the content of the selection of the front_document to ¬
-					"\\end{" &amp; environment_name &amp; "}" &amp; linefeed
-			else
-				set the content of the selection of the front_document to ¬
-					linefeed &amp; "\\end{" &amp; environment_name &amp; "}" &amp; linefeed
-			end if
-		end if
-	end if
-	
-	-- If a temporary file was created delete it.
+end if
+
+if cursor = 0 then
+	my notify("There are no environments before this point.")
+	return
+end if
+
+set text_before to text 1 thru cursor of whole_text
+if cursor &lt; text_length then
+	set text_after to text (cursor + 1) thru -1 of whole_text
+else
+	set text_after to ""
+end if
+
+-- Parse in a temporary folder that is always removed afterwards.
+set tmp_dir to do shell script "mktemp -d -t texshop_close"
+try
+	my write_utf8(text_before, tmp_dir &amp; "/before.tex")
+	my write_utf8(text_after, tmp_dir &amp; "/after.tex")
+	set parsed to do shell script "perl -e " &amp; quoted form of env_parser &amp; " " &amp; ¬
+		quoted form of (tmp_dir &amp; "/before.tex") &amp; " " &amp; quoted form of (tmp_dir &amp; "/after.tex")
+	do shell script "rm -rf " &amp; quoted form of tmp_dir
+on error error_text number error_number
+	do shell script "rm -rf " &amp; quoted form of tmp_dir
+	error error_text number error_number
+end try
+
+set saved_delimiters to AppleScript's text item delimiters
+set AppleScript's text item delimiters to tab
+set parts to text items of parsed
+set AppleScript's text item delimiters to saved_delimiters
+set environment_name to item 1 of parts
+set indent_text to ""
+set already_closed_name to ""
+if (count of parts) &gt; 1 then set indent_text to item 2 of parts
+if (count of parts) &gt; 2 then set already_closed_name to item 3 of parts
+
+if environment_name is "" then
+	my notify("I did not find an open environment!")
+	return
+end if
+
+-- Warn if the environment is already closed further down.
+if already_closed_name is environment_name then
+	tell application "TeXShop"
+		activate
+		set user_answer to button returned of (display dialog "The environment \"" &amp; environment_name &amp; ¬
+			"\" you are working on is already closed." &amp; return &amp; "Do you still want to close it?" ¬
+			buttons {"No", "Yes"} default button "No" with icon note)
+	end tell
+	if user_answer is "No" then return
+end if
+
+-- Decide which line breaks are needed around \end{...}.
+set at_line_start to (character cursor of whole_text is in {linefeed_char, return})
+set at_line_end to true
+if cursor &lt; text_length then
+	set at_line_end to (character (cursor + 1) of whole_text is in {linefeed_char, return})
+end if
+
+set closing to indent_text &amp; "\\end{" &amp; environment_name &amp; "}"
+if not at_line_start then set closing to linefeed_char &amp; closing
+if not at_line_end then set closing to closing &amp; linefeed_char
+
+tell application "TeXShop"
+	set the offset of the selection of the_doc to cursor
+	set the length of the selection of the_doc to 0
+	set the content of the selection of the_doc to closing
+end tell
+
+on write_utf8(the_text, the_path)
+	set file_handle to open for access (POSIX file the_path) with write permission
 	try
-		do shell script "rm " &amp; POSIX path of TMP
+		set eof file_handle to 0
+		write the_text to file_handle as «class utf8»
+		close access file_handle
+	on error error_text number error_number
+		close access file_handle
+		error error_text number error_number
 	end try
-	
-end tell</string>
+end write_utf8
+
+on notify(msg)
+	beep
+	if speak_messages then
+		say msg
+	else
+		tell application "TeXShop" to display alert msg giving up after 8
+	end if
+end notify</string>
 			<key>key</key>
 			<string></string>
 			<key>name</key>
