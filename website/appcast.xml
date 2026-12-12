@@ -3,29 +3,36 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <item>
-      <title>TeXShop 6.01 beta-2</title>
-      <pubDate>Fri, 11 Dec 2026 07:32:02 +0000</pubDate>
-      <sparkle:version>3992</sparkle:version>
-      <sparkle:shortVersionString>6.01 beta-2</sparkle:shortVersionString>
+      <title>TeXShop 6.01 beta-3</title>
+      <pubDate>Sat, 12 Dec 2026 23:29:25 +0000</pubDate>
+      <sparkle:version>4109</sparkle:version>
+      <sparkle:shortVersionString>6.01 beta-3</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <sparkle:channel>prerelease</sparkle:channel>
-      <description xml:lang="en" sparkle:format="markdown">This is the second **beta** of TeXShop 6.01, for testing before the release. TeXShop 6.00 remains the current release. Please keep a copy of 6.00 if you depend on TeXShop for daily work.
+      <description xml:lang="en" sparkle:format="markdown">This is the third **beta** of TeXShop 6.01, for testing before the release. TeXShop 6.00 remains the current release. Please keep a copy of 6.00 if you depend on TeXShop for daily work.
 
 ## Installation
 
-If you use TeXShop 6.00 or 6.01 beta 1 with Settings → Updates → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.01-beta-2.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
+If you use TeXShop 6.00 or an earlier 6.01 beta with Settings → Updates → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.01-beta.3.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
 
-## Changes since 6.01 beta 1
+From this beta on, the archives are named after the tag without the leading “v.”, such as `TeXShop-6.01-beta.3.zip` for the tag `v.6.01-beta.3`.
 
-- Preview › Page Box and a Page Box toolbar item show the MediaBox, CropBox, BleedBox, TrimBox or ArtBox of the pages, and printing prints the box shown. The same menu can outline the boxes on the screen.
-- Zoom In and Zoom Out, and the arrows beside the Magnification field, go through round percentages such as 100, 110, 125, 150 and 200, so that each step changes the size by a similar ratio at any magnification. Before, each step added or took away 10 percent. Suggested by Peter Dyballa.
-- A PDF that needs a password to open now prints once its password is typed in the sheet that asks for it; before, it printed blank pages.
-- On macOS 26, Next Page and Previous Page in the Single Page and Double Page displays keep the place on the page, as in TeXShop 5.59, instead of going to the top of the page each time. Reported by [lsusanka](https://github.com/lsusanka) ([#96](https://github.com/TeXShopProject/TeXShop/issues/96)).
-- On macOS 27, a right-click or Control-click on the title of a Preview window, or of the single window of the source and the Preview, shows the folders that contain the file, as it does in the source window. Reported by R. Vijay Krishna.
+## Changes since 6.01 beta 2
+
+- The toolbar buttons that typeset with one engine or tool, plain TeX, LaTeX, BibTeX, MakeIndex, MetaPost and MetaFont, are sharp on Retina displays, show their text in a sans-serif font, and are drawn in light colors in Dark Mode. Suggested by [quark67](https://github.com/quark67) ([#98](https://github.com/TeXShopProject/TeXShop/issues/98)).
+- The buttons of the Math, Symbols and Greek pages of the LaTeX Panel are sharp on Retina displays and show what they insert as TeX sets it, in light colors in Dark Mode. Suggested by [quark67](https://github.com/quark67) ([#100](https://github.com/TeXShopProject/TeXShop/issues/100)).
+- New users get SF Mono, the font of Xcode and Terminal, as the source font, at 13 points. The font of earlier users does not change. Restore Default beside the font in Settings › Editor brings SF Mono at 13 points back.
+- The outlines of Preview › Page Box are marked with the initial of each box: a box the page defines with a solid line, one it leaves to PDFKit with a dotted line and its initial in parentheses.
+- An Illustrator file saved with “Create PDF Compatible File” opens in the Preview as a PDF.
+- On macOS 26 and later, the toolbar of the single window of the source and the Preview keeps the source's items above the source and the Preview's above the Preview.
+- Macros › Close Begin/End works again. Contributed by Ramón Figueroa-Centeno ([#99](https://github.com/TeXShopProject/TeXShop/pull/99)).
+- Typesetting and the conversion of DVI, PostScript and EPS files also look for programs such as Ghostscript in the folders of Homebrew and MacPorts and in /etc/paths and /etc/paths.d. Reported by [miccal](https://github.com/miccal) ([#97](https://github.com/TeXShopProject/TeXShop/issues/97)).
+- File › Convert TIFF converts every page of a TIFF file with several pages, one PNG file per page, and writes turned or mirrored pages the way they are shown.
+- Synchronizing from the Preview to an external editor finds the othereditor script in ~/Library/TeXShop/bin as well as in /usr/local/bin, and finds mate in the folders of Homebrew too.
 
 See the [release notes](https://texshop.app/release-notes.html#v6.01) for all changes since 6.00.</description>
-      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-beta.2</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.01-beta.2/TeXShop-6.01-beta-2.zip" length="78192981" type="application/octet-stream" sparkle:edSignature="7fpL61AgYueUJMnsQvdZSp9K1HCT8vklGbxjHJp4bC7hJC73vE79I3ju/UzpdBkq3slSl3iPysZcdj5mQ4zrBA=="></enclosure>
+      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-beta.3</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.01-beta.3/TeXShop-6.01-beta.3.zip" length="78730988" type="application/octet-stream" sparkle:edSignature="WEkw5ByW3FxA9m53VeMqlvBZY9ImCj6RSzHoM52tWPdtDU8Mws9u/4Ji66gyraBlLi0EiYCUbxWFCN9tmf17Bw=="></enclosure>
     </item>
     <item>
       <title>TeXShop 6.00</title>
@@ -432,6 +439,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい設定画面、LaTeX
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 67TSFF3qPzcd4tZ2RjnhUSy4ybEmAHU5WaEyOzw+1z9Bb8bXrGBG6WE+4x28wCA3zMK2B1vqRDbRiTDhwPP2AA==
-length: 60386
+edSignature: cyAabJnFyYRQxO4V6CtNLBfdxqegmvJn0zZSj6Roc0I15pLlX/VBMB+j2hjUH53b9jZFMoh89Xp3tCOF5F4tBA==
+length: 61469
 -->
