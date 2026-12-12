@@ -48,6 +48,9 @@
 <h2>TeX Live fără MacTeX</h2>
 <p>Programele de instalare MacTeX și BasicTeX îndreaptă <code>/Library/TeX/texbin</code> spre TeX Live-ul pe care îl instalează, astfel încât programele care folosesc această cale urmează instalarea cea mai nouă. Un TeX Live instalat cu programul de instalare al TeX Live însuși nu modifică această legătură. Pentru a folosi o astfel de instalare, alegeți-o cu „Detectați căile…” sau introduceți în „Motoare TeX” dosarul programelor ei, de exemplu <code>/usr/local/texlive/2026/bin/universal-darwin</code>.</p>
 
+<h2 id="programs">Programe apelate de TeX</h2>
+<p>Compilarea și celelalte programe pe care le rulează TeXShop, precum conversia fișierelor DVI, PostScript și EPS, caută programele pe care le apelează (BibTeX, Ghostscript și altele) în această ordine: <code>PATH</code>-ul TeXShop, dosarele „Motoare TeX” și „Ghostscript” din Configurări, apoi <code>/opt/homebrew/bin</code>, <code>/opt/local/bin</code> și dosarele enumerate în <code>/etc/paths</code> și <code>/etc/paths.d</code>. Un program este luat din primul dosar care îl conține. Astfel, Ghostscript instalat cu Homebrew sau MacPorts este găsit chiar și când câmpul „Ghostscript” este gol sau indică un dosar fără Ghostscript.</p>
+
 <h2>Variabile de mediu</h2>
 <p>Unele distribuții setează variabile de mediu precum <code>TEXINPUTS</code> sau <code>TEXMFHOME</code> în fișierele de pornire ale shellului. TeX citește atunci fișiere din alte dosare decât v-ați aștepta, iar același document poate fi compilat diferit în Terminal și în TeXShop. Dacă TeX folosește o versiune greșită a unui fișier, verificați mai întâi aceste variabile; în Terminal, <code>kpsewhich</code> urmat de numele fișierului arată ce copie găsește TeX.</p>
 </main>

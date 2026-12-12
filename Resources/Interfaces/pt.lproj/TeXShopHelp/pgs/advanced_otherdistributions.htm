@@ -48,6 +48,9 @@
 <h2>TeX Live sem o MacTeX</h2>
 <p>Os instaladores do MacTeX e do BasicTeX fazem <code>/Library/TeX/texbin</code> apontar para o TeX Live que instalam, de modo que os programas que usam esse caminho seguem a instalação mais recente. Um TeX Live instalado com o instalador do próprio TeX Live não altera esse link. Para usar essa instalação, escolha-a com “Detectar caminhos…” ou digite a pasta dos seus programas, por exemplo <code>/usr/local/texlive/2026/bin/universal-darwin</code>, em “Motores TeX”.</p>
 
+<h2 id="programs">Programas que o TeX chama</h2>
+<p>A composição e os outros programas que o TeXShop executa, como a conversão de arquivos DVI, PostScript e EPS, procuram os programas que chamam (BibTeX, Ghostscript e outros) nesta ordem: o <code>PATH</code> do TeXShop, as pastas “Motores TeX” e Ghostscript dos Ajustes, depois <code>/opt/homebrew/bin</code>, <code>/opt/local/bin</code> e as pastas indicadas em <code>/etc/paths</code> e <code>/etc/paths.d</code>. Um programa é tirado da primeira pasta que o contém. Assim, o Ghostscript instalado com o Homebrew ou o MacPorts é encontrado mesmo quando o campo Ghostscript está vazio ou indica uma pasta sem Ghostscript.</p>
+
 <h2>Variáveis de ambiente</h2>
 <p>Algumas distribuições definem variáveis de ambiente como <code>TEXINPUTS</code> ou <code>TEXMFHOME</code> em arquivos de inicialização do shell. O TeX então lê arquivos de pastas diferentes das que você espera, e o mesmo documento pode ser composto de modo diferente no Terminal e no TeXShop. Se o TeX usar uma versão errada de um arquivo, verifique primeiro essas variáveis; no Terminal, <code>kpsewhich</code> seguido do nome do arquivo mostra qual cópia o TeX encontra.</p>
 </main>

@@ -1071,6 +1071,8 @@ The \mnu{Paths} group tells TeXShop where to find its programs:
 \item[Second TeX Engines] a second folder of \TeX\ programs, for documents that contain the line \verb|% !TEX useAlternatePath|. Engine files receive this folder in place of TeX Engines (\cref{sec:creating-engine}); the built-in plain \TeX\ and \LaTeX\ always use TeX Engines.
 \end{description}
 
+Typesetting and the other programs that TeXShop runs, such as the conversion of DVI, PostScript and EPS files, look for the programs they call, such as BibTeX and Ghostscript, in this order: the \cmd{PATH} that TeXShop received when it was started, the TeX Engines and Ghostscript folders, then \path{/opt/homebrew/bin}, \path{/opt/local/bin} and the folders listed in \path{/etc/paths} and \path{/etc/paths.d}. A program is taken from the first folder that has it. So Ghostscript installed with Homebrew or MacPorts is found even when the Ghostscript field is empty or names a folder without Ghostscript.
+
 \begin{figure}[htbp]
    \centering
    \includegraphics[width=0.8\textwidth]{Graphics/manual-detect-paths.png}
@@ -4311,8 +4313,8 @@ When TeXShop synchronizes from the Preview window to the source, after a Command
 
 Two methods are available:
 \begin{description}
-\item[TextMate] TeXShop runs the program \path{/usr/local/bin/mate}, which TextMate can install, as \verb|mate --line LINE FILE|.
-\item[Any other editor] TeXShop runs \path{/usr/local/bin/othereditor} with the line number as \cmd{\$1} and the full path of the file as \cmd{\$2}. You write this script for your editor, give it no extension, and make it executable, for instance with \verb|chmod 755 /usr/local/bin/othereditor|.
+\item[TextMate] TeXShop runs the program \cmd{mate}, which TextMate can install, as \verb|mate --line LINE FILE|. It uses the first \cmd{mate} in the folders of its search path (\cref{sec:typesetting-paths}), which include \path{/usr/local/bin}.
+\item[Any other editor] TeXShop runs a script named \cmd{othereditor} with the line number as \cmd{\$1} and the full path of the file as \cmd{\$2}. You write this script for your editor, give it no extension, put it in \path{~/Library/TeXShop/bin}, and make it executable, for instance with \verb|chmod 755 ~/Library/TeXShop/bin/othereditor|. TeXShop looks for it there first, then in the folders of its search path, so a script in \path{/usr/local/bin} still works.
 \end{description}
 Choose the method for all documents with a hidden setting:
 \begin{verbatim}
@@ -4339,7 +4341,7 @@ Many editors have a command line program that can open a file at a given line. H
      /usr/local/bin/mate --line "$1" "$2"
 \end{verbatim}
 \end{description}
-These scripts need the editors' own command line programs, \cmd{bbedit}, \cmd{mvim} and \cmd{mate}, which the editors offer to install.
+These scripts need the editors' own command line programs, \cmd{bbedit}, \cmd{mvim} and \cmd{mate}, which the editors offer to install. The script runs with the search path of TeXShop, not that of your shell, so call these programs with their full paths, as above. If the editor does not open, run the script in Terminal, for example \verb|~/Library/TeXShop/bin/othereditor 12 ~/Documents/paper.tex|, and check which \cmd{othereditor} files are in \path{~/Library/TeXShop/bin} and \path{/usr/local/bin}; TeXShop uses the first one.
 
 \subsection{From the Editor to the Preview}
 
@@ -4726,9 +4728,9 @@ How often, in seconds, TeXShop checks whether a PDF file has changed while \mnu{
 \item[\texttt{ExternalEditorTypesetAtStart}] Boolean, default \texttt{YES}.\\
 \texttt{NO}: when an external editor is used, a document is not typeset when it is opened, even if its PDF file is missing or older than the source.
 \item[\texttt{TextMateSync}] Boolean, default \texttt{NO}.\\
-\texttt{YES}: when an external editor is used, syncing from the Preview window and going to errors open the place in TextMate, using \path{/usr/local/bin/mate}.
+\texttt{YES}: when an external editor is used, syncing from the Preview window and going to errors open the place in TextMate, using the program \cmd{mate} found in the search path of TeXShop.
 \item[\texttt{OtherEditorSync}] Boolean, default \texttt{NO}.\\
-The same with any editor, using a script \path{/usr/local/bin/othereditor} that you provide; it is called with the line number and the file. This takes precedence over \texttt{TextMateSync}.
+The same with any editor, using a script \cmd{othereditor} that you provide in \path{~/Library/TeXShop/bin} or in a folder of the search path; it is called with the line number and the file. This takes precedence over \texttt{TextMateSync}.
 \end{description}
 
 \subsection{Windows and Saving}\label{sec:HiddenWindowsSaving}

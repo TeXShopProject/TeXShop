@@ -52,11 +52,12 @@
 <h2>Sincronizarea cu editorul</h2>
 <p>Comandă-clic în fereastra de previzualizare vă poate duce la linia respectivă din editorul dvs., iar „Accesați eroarea” din consolă poate deschide acolo linia unei erori. Pentru aceasta este nevoie de „Configurați pentru un editor extern”, de o configurare ascunsă și de un program în linie de comandă al editorului:</p>
 <ul>
-<li>Pentru TextMate, a cărui comandă <code>mate</code> se află în <code>/usr/local/bin</code>: <code>defaults write TeXShop TextMateSync YES</code>.</li>
-<li>Pentru orice alt editor: <code>defaults write TeXShop OtherEditorSync YES</code> și un script executabil <code>/usr/local/bin/othereditor</code> care primește numărul liniei ca <code>$1</code> și calea completă a fișierului ca <code>$2</code>. Pentru BBEdit, scriptul este:
+<li>Pentru TextMate: <code>defaults write TeXShop TextMateSync YES</code>. TeXShop rulează comanda <code>mate</code> pe care o găsește prima în dosarele căii sale de căutare (vedeți <a href="advanced_otherdistributions.htm#programs">Programe apelate de TeX</a>).</li>
+<li>Pentru orice alt editor: <code>defaults write TeXShop OtherEditorSync YES</code> și un script executabil numit <code>othereditor</code>, care primește numărul liniei ca <code>$1</code> și calea completă a fișierului ca <code>$2</code>. Puneți-l în <code>~/Library/TeXShop/bin</code>: TeXShop caută întâi acolo, apoi în dosarele căii sale de căutare, printre care este <code>/usr/local/bin</code>. Când ambele configurări sunt YES, se folosește othereditor. Pentru BBEdit arată astfel:
 <pre>#!/bin/sh
 /usr/local/bin/bbedit "$2:$1"</pre></li>
 </ul>
+<p>Scriptul rulează cu calea de căutare a TeXShop, așa că apelați comanda editorului cu calea ei completă, ca mai sus. Dacă editorul nu se deschide, rulați scriptul în Terminal, de exemplu <code>~/Library/TeXShop/bin/othereditor 12 ~/Documents/paper.tex</code>, și verificați ce fișiere <code>othereditor</code> se află în <code>~/Library/TeXShop/bin</code> și în <code>/usr/local/bin</code>.</p>
 <p>Pentru direcția inversă, de la o linie din editor la fereastra de previzualizare, editorul apelează TeXShop prin AppleScript cu comenzile <code>sync_preview_line</code>, <code>sync_preview_index</code> și <code>sync_preview_name</code>. Capitolul „Using an External Editor” din Ajutor › Manualul TeXShop (în engleză) conține un script complet.</p>
 <p>Dosarul <code>~/Library/TeXShop/ExternalEditorScripts</code> conține suport gata făcut, cu documentație: scripturi AppleScript care compilează și previzualizează în TeXShop un document din BBEdit și un plug-in pentru Vim.</p>
 

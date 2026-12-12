@@ -47,6 +47,9 @@
 <h2>MacTeXを使わないTeX Live</h2>
 <p>MacTeXとBasicTeXのインストーラは、<code>/Library/TeX/texbin</code>がインストールしたTeX Liveを指すようにするので、このパスを使うプログラムは最も新しいインストールに従います。TeX Live自身のインストーラでインストールしたTeX Liveは、このリンクを変えません。そのようなインストールを使うには、「パスの自動検出…」で選ぶか、そのプログラムのフォルダ、たとえば<code>/usr/local/texlive/2026/bin/universal-darwin</code>を「TeXエンジン」に入力します。</p>
 
+<h2 id="programs">TeXが呼ぶプログラム</h2>
+<p>タイプセットや、DVI・PostScript・EPSファイルの変換など、TeXShopが実行するプログラムは、呼び出すプログラム（BibTeX、Ghostscriptなど）を次の順に探します。TeXShopの<code>PATH</code>、「設定」の「TeXエンジン」と「Ghostscript」のフォルダ、続いて<code>/opt/homebrew/bin</code>、<code>/opt/local/bin</code>、<code>/etc/paths</code>と<code>/etc/paths.d</code>に書かれたフォルダです。プログラムは、それがある最初のフォルダのものが使われます。このため、HomebrewやMacPortsでインストールしたGhostscriptは、「Ghostscript」欄が空のときや、Ghostscriptのないフォルダを指しているときにも見つかります。</p>
+
 <h2>環境変数</h2>
 <p>ディストリビューションによっては、シェルの起動ファイルで<code>TEXINPUTS</code>や<code>TEXMFHOME</code>などの環境変数を設定します。するとTeXが思わぬフォルダからファイルを読み、同じ書類でもターミナルとTeXShopで結果が変わることがあります。TeXが違う版のファイルを使っているときは、まずこれらの変数を確かめてください。ターミナルで<code>kpsewhich</code>に続けてファイル名を入力すると、TeXが見つけるコピーが分かります。</p>
 </main>

@@ -48,6 +48,9 @@
 <h2>不使用 MacTeX 的 TeX Live</h2>
 <p>MacTeX 和 BasicTeX 安装器会让 <code>/Library/TeX/texbin</code> 指向它们所安装的 TeX Live，因此使用这一路径的程序会跟随最新的安装。用 TeX Live 自己的安装程序安装的 TeX Live 不会更改这个链接。要使用这样的安装，请用“自动检测路径…”选择它，或者在“TeX 引擎”中输入其程序所在的文件夹，例如 <code>/usr/local/texlive/2026/bin/universal-darwin</code>。</p>
 
+<h2 id="programs">TeX 调用的程序</h2>
+<p>排版以及 TeXShop 运行的其他程序（例如 DVI、PostScript 和 EPS 文件的转换）按以下顺序查找它们调用的程序（BibTeX、Ghostscript 等）：TeXShop 的 <code>PATH</code>、“设置”中“TeX 引擎”和“Ghostscript”的文件夹，然后是 <code>/opt/homebrew/bin</code>、<code>/opt/local/bin</code> 以及 <code>/etc/paths</code> 和 <code>/etc/paths.d</code> 中列出的文件夹。程序取自最先包含它的文件夹。因此，用 Homebrew 或 MacPorts 安装的 Ghostscript 即使在“Ghostscript”栏为空或指向没有 Ghostscript 的文件夹时也能找到。</p>
+
 <h2>环境变量</h2>
 <p>有些发行版会在 shell 的启动文件中设置 <code>TEXINPUTS</code> 或 <code>TEXMFHOME</code> 等环境变量。这样，TeX 会从你意料之外的文件夹中读取文件，同一个文稿在终端中和在 TeXShop 中的排版结果也可能不同。如果 TeX 使用了错误版本的文件，请先检查这些变量；在终端中，<code>kpsewhich</code> 后接文件名可以显示 TeX 找到的是哪个副本。</p>
 </main>
