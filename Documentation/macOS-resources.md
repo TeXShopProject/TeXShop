@@ -1,6 +1,6 @@
 # Parts of macOS that are not public
 
-TeXShop uses the public interfaces of macOS, with seven deliberate exceptions. Each
+TeXShop uses the public interfaces of macOS, with eight deliberate exceptions. Each
 one keeps something users see, which no public interface gives (decided on
 2026-11-30). They are not documented by Apple and may change with any update of
 macOS, so each has to be checked after each major update, including its betas.
@@ -16,6 +16,7 @@ public interfaces give, as listed below.
 | [Command-click on the title](#command-click-on-the-title-of-a-window) | The path menu from the title text on macOS 27, by Command-click, right-click or Control-click | Only the document icon opens the path menu |
 | [Unicode block names](#unicode-block-names-of-the-character-viewer) | Block names in the language of the interface | English block names |
 | [SF Mono as the source font](#the-monospaced-system-font-as-the-source-font) | SF Mono, the font of Xcode and Terminal, as the default source font, kept in the settings | Menlo |
+| [Line of the toolbar at the divider](#the-line-of-the-toolbar-at-the-divider-of-the-single-window) | In the single window (macOS 26 and later), the line of the toolbar at the divider meets the background of the Preview | A strip of the source's color between that line and the Preview's background |
 
 The steps for an update of macOS are in
 [After each major update of macOS](#after-each-major-update-of-macos).
@@ -89,7 +90,7 @@ has another name.
 
 | | |
 | --- | --- |
-| Private part | `NSSeparatorToolbarItemView`, the view in which AppKit draws the line of a toolbar item that follows a divider (`NSTrackingSeparatorToolbarItem`) (macOS 26 and later) |
+| Private part | `NSSeparatorToolbarItemView`, the view in which AppKit draws the line of a toolbar item that follows a divider (`NSTrackingSeparatorToolbarItem`) (macOS 26 and later), found by the name of its class in AppKit's frame view of the window (`window.contentView.superview`) and of the toolbar window in full screen |
 | Used by | The toolbar of the single window, at the divider between the source and the Preview (#93) |
 | Code | `Sources/Preview/TSPreviewScrollerKeeper.m` (`TSAlignToolbarSeparators`) |
 | Test | `Tests/run-single-window-band-edge.py` |
@@ -315,6 +316,7 @@ python3 Scripts/check-unicode-block-titles.py
 python3 Tests/run-glyph-popover.py
 python3 Scripts/check-system-monospaced-font.py
 python3 Tests/run-default-source-font.py
+python3 Tests/run-single-window-band-edge.py
 ```
 
 and look at TeXShop itself:
@@ -339,6 +341,10 @@ and look at TeXShop itself:
    [Unicode block names of the Character Viewer](#unicode-block-names-of-the-character-viewer).
 7. SF Mono as the source font: the Font panel steps in
    [The monospaced system font as the source font](#the-monospaced-system-font-as-the-source-font).
+8. Line of the toolbar at the divider (macOS 26 and later): open a document in the single
+   window, as a window and in full screen, with the Preview on the right and then on the left.
+   The line of the toolbar at the divider meets the background of the Preview, with no strip
+   of the source's color between them.
 
 When a check fails, TeXShop still works, with the behavior listed in the table at
 the top. Fix the code named in that section, or, if no fix is found, note the macOS
