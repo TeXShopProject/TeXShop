@@ -1,4 +1,5 @@
 #import "TSBundledMacroUpdate.h"
+#import <CommonCrypto/CommonDigest.h>
 
 static NSString * const TSCurrentHomePage = @"https://texshop.app/";
 
@@ -163,6 +164,27 @@ static NSDictionary<NSString *, id> *TSRenamedMacros(void)
     };
 }
 
+// Bundled macros rewritten as a whole, by name: the SHA-256 of each earlier text. Close Begin/End of 2009, bundled
+// up to 6.01 beta 2, no longer compiled ("A "to" cannot go after this "to"").
+static NSDictionary<NSString *, NSArray<NSString *> *> *TSRewrittenMacros(void)
+{
+    return @{
+        @"Close Begin/End": @[@"65308627ae4a090e5b2e5c75b0247768503f88533a596a4c31d70c527ff188be"],
+    };
+}
+
+// The SHA-256 of content in UTF-8, in lowercase hexadecimal.
+static NSString *TSDigest(NSString *content)
+{
+    NSData *data = [content dataUsingEncoding:NSUTF8StringEncoding];
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+    NSMutableString *key = [NSMutableString stringWithCapacity:2 * CC_SHA256_DIGEST_LENGTH];
+    for (NSUInteger i = 0; i < CC_SHA256_DIGEST_LENGTH; i++)
+        [key appendFormat:@"%02x", digest[i]];
+    return key;
+}
+
 // The earlier names of the macro named name; nil: it was not renamed.
 static NSArray<NSString *> *TSFormerNames(NSString *name)
 {
@@ -173,8 +195,9 @@ static NSArray<NSString *> *TSFormerNames(NSString *name)
 }
 
 // Maps each earlier bundled text to the current macro: its content, and its name and earlier
-// names when it was renamed.
-static void TSCollectBundledTexts(id node, NSMutableDictionary<NSString *, NSDictionary *> *earlier)
+// names when it was renamed. The texts of macros rewritten as a whole are mapped by digest.
+static void TSCollectBundledTexts(id node, NSMutableDictionary<NSString *, NSDictionary *> *earlier,
+                                  NSMutableDictionary<NSString *, NSDictionary *> *digests)
 {
     if (![node isKindOfClass:[NSDictionary class]])
         return;
@@ -185,6 +208,10 @@ static void TSCollectBundledTexts(id node, NSMutableDictionary<NSString *, NSDic
         for (NSString *former in TSFormerHomePages())
             earlier[[content stringByReplacingOccurrencesOfString:TSCurrentHomePage withString:former]] = @{@"content": content};
     NSArray<NSString *> *formerNames = TSFormerNames(name);
+    // A macro rewritten as a whole: an unedited earlier copy under the same name takes the current text.
+    if ([content isKindOfClass:[NSString class]] && [name isKindOfClass:[NSString class]])
+        for (NSString *digest in TSRewrittenMacros()[name])
+            digests[digest] = @{@"content": content, @"name": name, @"formerNames": @[name]};
     // A renamed macro whose text is still the bundled one takes the current name.
     if ([content isKindOfClass:[NSString class]] && formerNames)
         earlier[content] = @{@"content": content, @"name": name, @"formerNames": formerNames};
@@ -208,16 +235,17 @@ static void TSCollectBundledTexts(id node, NSMutableDictionary<NSString *, NSDic
     NSArray *submenu = node[@"submenu"];
     if ([submenu isKindOfClass:[NSArray class]])
         for (id child in submenu)
-            TSCollectBundledTexts(child, earlier);
+            TSCollectBundledTexts(child, earlier, digests);
 }
 
-static NSUInteger TSReplaceEarlierTexts(id node, NSDictionary<NSString *, NSDictionary *> *earlier)
+static NSUInteger TSReplaceEarlierTexts(id node, NSDictionary<NSString *, NSDictionary *> *earlier,
+                                        NSDictionary<NSString *, NSDictionary *> *digests)
 {
     if (![node isKindOfClass:[NSMutableDictionary class]])
         return 0;
     NSUInteger count = 0;
     NSString *content = node[@"content"];
-    NSDictionary *target = [content isKindOfClass:[NSString class]] ? earlier[content] : nil;
+    NSDictionary *target = [content isKindOfClass:[NSString class]] ? (earlier[content] ?: digests[TSDigest(content)]) : nil;
     // A renamed macro is updated only under its earlier name; one the user renamed stays.
     if (target && (target[@"formerNames"] == nil || [target[@"formerNames"] containsObject:node[@"name"]])) {
         node[@"content"] = target[@"content"];
@@ -228,7 +256,7 @@ static NSUInteger TSReplaceEarlierTexts(id node, NSDictionary<NSString *, NSDict
     NSArray *submenu = node[@"submenu"];
     if ([submenu isKindOfClass:[NSArray class]])
         for (id child in submenu)
-            count += TSReplaceEarlierTexts(child, earlier);
+            count += TSReplaceEarlierTexts(child, earlier, digests);
     return count;
 }
 
@@ -237,8 +265,9 @@ NSUInteger TSUpdateUnchangedBundledMacros(NSString *userPath, NSString *bundledP
     NSData *bundledData = [NSData dataWithContentsOfFile:bundledPath];
     id bundled = bundledData ? [NSPropertyListSerialization propertyListWithData:bundledData options:NSPropertyListImmutable format:NULL error:NULL] : nil;
     NSMutableDictionary<NSString *, NSDictionary *> *earlier = [NSMutableDictionary dictionary];
-    TSCollectBundledTexts(bundled, earlier);
-    if (earlier.count == 0)
+    NSMutableDictionary<NSString *, NSDictionary *> *digests = [NSMutableDictionary dictionary];
+    TSCollectBundledTexts(bundled, earlier, digests);
+    if (earlier.count == 0 && digests.count == 0)
         return 0;
 
     // Write through a symbolic link, so a Macros file kept elsewhere stays where it is.
@@ -248,7 +277,7 @@ NSUInteger TSUpdateUnchangedBundledMacros(NSString *userPath, NSString *bundledP
         return 0;
     NSPropertyListFormat format = NSPropertyListXMLFormat_v1_0;
     id macros = [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListMutableContainersAndLeaves format:&format error:NULL];
-    NSUInteger count = TSReplaceEarlierTexts(macros, earlier);
+    NSUInteger count = TSReplaceEarlierTexts(macros, earlier, digests);
     if (count == 0)
         return 0;
     NSData *updated = [NSPropertyListSerialization dataWithPropertyList:macros format:format options:0 error:NULL];
