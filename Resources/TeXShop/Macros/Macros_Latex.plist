@@ -853,9 +853,15 @@ on find_environment_considering_case(the_text, cursor)
 	if cursor &gt; text_length then set cursor to text_length
 	if cursor &lt; 0 then set cursor to 0
 
+	-- Characters 28 to 31 of the text itself are read as spaces: the entries are written with them.
+	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:"[\\x{1C}-\\x{1F}]" options:0 |error|:(missing value)
+	set plain_text to the_expression's stringByReplacingMatchesInString:whole_text options:0 range:{0, text_length} withTemplate:" "
+	set the_expression to my entry_expression()
+	set the_matches to the_expression's matchesInString:plain_text options:0 range:{0, text_length}
+
 	-- In \verb|...| the insertion point moves after it, in a comment to the end of its line,
 	-- and in \begin{...} or \end{...} before it; also after moving back to the start of a word.
-	set {cursor, moved} to my outside_of_commands(whole_text, cursor, true)
+	set {cursor, moved} to my outside_of_commands(the_matches, cursor, true)
 	if not moved then
 		-- Unless the cursor is at the end of a line, move it back to the start
 		-- of the current word so that \end{...} does not split a word.
@@ -867,7 +873,7 @@ on find_environment_considering_case(the_text, cursor)
 				end repeat
 			end if
 		end if
-		set cursor to item 1 of my outside_of_commands(whole_text, cursor, false)
+		set cursor to item 1 of my outside_of_commands(the_matches, cursor, false)
 	end if
 	if cursor = 0 then return {status:"start"}
 
@@ -878,7 +884,7 @@ on find_environment_considering_case(the_text, cursor)
 		property entries : {}
 		property open_environments : {}
 	end script
-	set stored's entries to my read_entries(whole_text, cursor)
+	set stored's entries to my read_entries(plain_text, cursor, the_expression)
 	set target_index to 0
 	set reached to false
 	set already_closed to false
@@ -923,45 +929,69 @@ on find_environment_considering_case(the_text, cursor)
 	return {status:"found", environment:environment_name, closed:already_closed, insertion:cursor, closing:closing}
 end find_environment_considering_case
 
--- {cursor, moved}: offset cursor of the_text (an NSString) moved out of what it is in:
--- after \verb|...|, to the end of the line in a comment, and before \begin{...} or \end{...},
--- which may go over line breaks. Comments count only when comments is true.
-on outside_of_commands(the_text, cursor, comments)
-	set text_length to the_text's |length|() as integer
-	set window_start to cursor - 4000
-	if window_start &lt; 0 then set window_start to 0
-	set window_end to cursor + 4000
-	if window_end &gt; text_length then set window_end to text_length
-	set search_range to the_text's lineRangeForRange:{window_start, window_end - window_start}
-	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:"\\\\[\\\\%]|(\\\\verb\\*?([^a-zA-Z\\s*])(?:(?!\\2)[^\\n\\r])*+(?:\\2|$))|(%[^\\n\\r]*+)|(\\\\(?:begin|end)\\s*\\{[^{}]*\\})" ¬
-		options:(current application's NSRegularExpressionAnchorsMatchLines) |error|:(missing value)
-	repeat with a_match in ((the_expression's matchesInString:the_text options:0 range:search_range) as list)
-		set match_range to a_match's |range|()
-		set match_start to (location of match_range) as integer
-		set match_end to match_start + ((|length| of match_range) as integer)
-		if match_start ≥ cursor then exit repeat
-		if cursor &lt; match_end then
-			if (location of (a_match's rangeAtIndex:1)) = match_start then return {match_end, true}
-			if comments and (location of (a_match's rangeAtIndex:3)) = match_start then return {match_end, true}
-			if (location of (a_match's rangeAtIndex:4)) = match_start then return {match_start, true}
+-- {cursor, moved}: offset cursor moved out of what it is in, as the_matches (the matches of
+-- entry_expression in the text) read it: after \verb|...|, to the end of the line in a comment,
+-- and before \begin{...} or \end{...}. Comments count only when comments is true.
+on outside_of_commands(the_matches, cursor, comments)
+	-- The last match that starts before the cursor.
+	set low to 0
+	set high to (the_matches's |count|() as integer) - 1
+	set found to -1
+	repeat while low ≤ high
+		set half_way to (low + high) div 2
+		if (location of ((the_matches's objectAtIndex:half_way)'s |range|())) &lt; cursor then
+			set found to half_way
+			set low to half_way + 1
+		else
+			set high to half_way - 1
 		end if
 	end repeat
-	return {cursor, false}
+	if found &lt; 0 then return {cursor, false}
+	set a_match to the_matches's objectAtIndex:found
+	set match_range to a_match's |range|()
+	set match_start to (location of match_range) as integer
+	set match_end to match_start + ((|length| of match_range) as integer)
+	if cursor ≥ match_end then return {cursor, false}
+	if my group_start(a_match, 1) ≥ 0 then return {match_end, true}
+	if my group_start(a_match, 4) ≥ 0 then
+		if comments then return {match_end, true}
+		return {cursor, false}
+	end if
+	-- Verbatim text: before its \begin{...} or its \end{...}; inside, the cursor stays.
+	repeat with group_numbers in {{7, 8, 10, 13}, {12, 13, 15, 0}}
+		set {begin_group, name_group, end_group, end_length} to contents of group_numbers
+		set begin_start to my group_start(a_match, begin_group)
+		if begin_start ≥ 0 then
+			if cursor ≤ begin_start then return {cursor, false}
+			set name_range to a_match's rangeAtIndex:name_group
+			if cursor ≤ ((location of name_range) + (|length| of name_range)) as integer then return {begin_start, true}
+			if ((|length| of (a_match's rangeAtIndex:end_group)) as integer) &gt; 0 then
+				-- \end{comment} comes after a line break, at the end of the match.
+				set end_start to my group_start(a_match, end_group)
+				if end_length &gt; 0 then set end_start to match_end - end_length
+				if cursor &gt; end_start then return {end_start, true}
+			end if
+			return {cursor, false}
+		end if
+	end repeat
+	set command_start to my group_start(a_match, 17)
+	if command_start ≥ 0 then
+		if cursor &lt; command_start then return {cursor, false}
+		return {command_start - 1, true}
+	end if
+	-- \\ or \%
+	return {match_start, true}
 end outside_of_commands
 
--- The entries of the_text (an NSString) with a mark (character id 28) at offset cursor, in order:
--- {kind, name, indentation, mark, end}. kind is "begin" or "end" for \begin{name} and \end{name},
--- "\\begin" for verbatim text (end is its \end, or "" when it is not closed), or the mark itself;
--- mark is the text of the entry that may hold the mark. Indentation is the spaces and tabs before \begin
--- when nothing else comes before it on its line. Foundation writes the entries alone into one
--- string, which is split here, so that long documents are read quickly. Verbatim text is read
--- as a whole up to its \end, so that a long piece of it is read to its end.
-on read_entries(the_text, cursor)
-	set whole_range to {0, the_text's |length|()}
-	-- Characters 28 to 31 of the text itself are read as spaces: the entries are written with them.
-	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:"[\\x{1C}-\\x{1F}]" options:0 |error|:(missing value)
-	set marked to the_expression's stringByReplacingMatchesInString:the_text options:0 range:whole_range withTemplate:" "
-	set marked to marked's stringByReplacingCharactersInRange:{cursor, 0} withString:(character id 28)
+-- Where group number group_index of a_match starts, or -1 when it took no part in the match.
+on group_start(a_match, group_index)
+	set group_location to location of (a_match's rangeAtIndex:group_index)
+	if group_location &gt; 1.0E+15 then return -1
+	return group_location as integer
+end group_start
+
+-- \\ and \%; \verb|...|; a comment; comment text; other verbatim text; \begin or \end; the mark (character id 28).
+on entry_expression()
 	set names to {}
 	repeat with a_name in verbatim_names
 		set end of names to (current application's NSRegularExpression's escapedPatternForString:(contents of a_name)) as text
@@ -970,10 +1000,21 @@ on read_entries(the_text, cursor)
 	set AppleScript's text item delimiters to "|"
 	set name_pattern to names as text
 	set AppleScript's text item delimiters to saved_delimiters
-	-- \\ and \%; \verb|...|; a comment; comment text; other verbatim text; \begin or \end; the mark.
 	set the_pattern to "\\\\[\\\\%]|(\\\\verb)\\*?([^a-zA-Z\\s*\\x{1C}])([^\\n\\r]*?)(?:\\2|$)|(%)([^\\n\\r]*)|(^[ \\t]*)?(\\\\begin)\\s*\\{(comment)\\}([\\s\\S]*?)((?:\\r\\n|[\\n\\r])\\x{1C}?\\\\end\\{comment\\}(?=[ \\x{1C}]*$)|\\z)|(^[ \\t]*)?(\\\\begin)\\s*\\{(" &amp; name_pattern &amp; ")\\}([\\s\\S]*?)(\\\\end\\s*\\{\\13\\}|\\z)|(^[ \\t]*)?\\\\(begin|end)\\s*\\{([^{}\\x{1C}]*)\\}|(\\x{1C})"
-	set the_expression to current application's NSRegularExpression's regularExpressionWithPattern:the_pattern ¬
+	return current application's NSRegularExpression's regularExpressionWithPattern:the_pattern ¬
 		options:(current application's NSRegularExpressionAnchorsMatchLines) |error|:(missing value)
+end entry_expression
+
+-- The entries of the_text (an NSString, read by the_expression from entry_expression) with a mark (character id 28) at offset cursor, in order:
+-- {kind, name, indentation, mark, end}. kind is "begin" or "end" for \begin{name} and \end{name},
+-- "\\begin" for verbatim text (end is its \end, or "" when it is not closed), or the mark itself;
+-- mark is the text of the entry that may hold the mark. Indentation is the spaces and tabs before \begin
+-- when nothing else comes before it on its line. Foundation writes the entries alone into one
+-- string, which is split here, so that long documents are read quickly. Verbatim text is read
+-- as a whole up to its \end, so that a long piece of it is read to its end.
+on read_entries(the_text, cursor, the_expression)
+	set marked to the_text's stringByReplacingCharactersInRange:{cursor, 0} withString:(character id 28)
+	set saved_delimiters to AppleScript's text item delimiters
 	set field to character id 30
 	set the_template to (character id 31) &amp; "$1$4$7$12$17$19" &amp; field &amp; "$8$13$18" &amp; field &amp; "$6$11$16" &amp; field &amp; ¬
 		"$3$5$9$10$14$19" &amp; field &amp; "$10$15" &amp; (character id 29)
