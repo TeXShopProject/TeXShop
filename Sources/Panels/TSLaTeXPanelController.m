@@ -58,40 +58,28 @@
 @property (strong) NSArray<NSSegmentedControl *> *pageChoosers;
 @end
 
-// A picture of a symbol, drawn in black and shades of gray with no transparency, as ink in the color of
-// text: black in light appearance, white in dark. Lighter gray is fainter ink, so the edges stay smooth.
-static NSImage *TSInkImage(NSImage *image)
+// The pictures of what the Math, Symbols and Greek buttons insert, as TeX sets it: m1-m55, s1-s55 and g1-g41
+// in the asset catalog, numbered as the entries of their groups in completion.plist from 1. Each has an image
+// for light and one for dark appearance, in vectors (Artwork/LaTeXPanel). A button that showed a title shows
+// its picture instead. VoiceOver reads what the button inserts.
+static void TSShowPictures(NSMatrix *matrix, NSString *prefix, NSArray *commands, NSInteger (^entry)(NSInteger tag))
 {
-	CGImageRef picture = [image CGImageForProposedRect:NULL context:nil hints:nil];
-	if (picture == NULL)
-		return image;
-	NSBitmapImageRep *source = [[NSBitmapImageRep alloc] initWithCGImage:picture];
-	NSInteger width = [source pixelsWide], height = [source pixelsHigh];
-	NSMutableData *coverage = [NSMutableData dataWithLength:width * height];
-	unsigned char *bytes = [coverage mutableBytes];
-	for (NSInteger y = 0; y < height; y++)
-		for (NSInteger x = 0; x < width; x++) {
-			NSColor *color = [[source colorAtX:x y:y] colorUsingColorSpace:[NSColorSpace genericGrayColorSpace]];
-			CGFloat ink = color == nil ? 0 : (1 - [color whiteComponent]) * [color alphaComponent];
-			// A mask paints where it is dark.
-			bytes[y * width + x] = (unsigned char)lround((1 - ink) * 255);
+	for (NSButtonCell *cell in [matrix cells]) {
+		NSInteger index = entry([cell tag]);
+		if (index < 0)
+			continue;
+		NSImage *image = [NSImage imageNamed:[NSString stringWithFormat:@"%@%ld", prefix, (long)index + 1]];
+		if (image == nil)
+			continue;
+		[cell setTitle:@""];
+		[cell setImage:image];
+		[cell setImagePosition:NSImageOnly];
+		if (index < (NSInteger)[commands count] && [commands[index] isKindOfClass:[NSString class]]) {
+			NSString *command = [[commands[index] stringByReplacingOccurrencesOfString:@"#SEL#" withString:@""]
+				stringByReplacingOccurrencesOfString:@"#INS#" withString:@""];
+			[cell setAccessibilityLabel:command];
 		}
-	CGDataProviderRef provider = CGDataProviderCreateWithCFData((__bridge CFDataRef)coverage);
-	// The drawing below keeps the mask.
-	id mask = CFBridgingRelease(CGImageMaskCreate(width, height, 8, 8, width, provider, NULL, true));
-	CGDataProviderRelease(provider);
-	if (mask == nil)
-		return image;
-	NSImage *result = [NSImage imageWithSize:[image size] flipped:NO drawingHandler:^BOOL(NSRect rect) {
-		CGContextRef context = [[NSGraphicsContext currentContext] CGContext];
-		CGContextSaveGState(context);
-		CGContextClipToMask(context, NSRectToCGRect(rect), (__bridge CGImageRef)mask);
-		[[NSColor textColor] setFill];
-		NSRectFill(rect);
-		CGContextRestoreGState(context);
-		return YES;
-	}];
-	return result;
+	}
 }
 
 @implementation TSLaTeXPanelController
@@ -240,15 +228,12 @@ static id _sharedInstance = nil;
 	// end add
 
 	// The pictures of the symbols follow the light or dark appearance.
-	for (i=0;i<55;i++)
-	{
-		NSButtonCell *cell = [mathbuttonmatrix cellWithTag:i];
-		if ([cell image] != nil)
-			[cell setImage:TSInkImage([cell image])];
-		cell = [symbolsbuttonmatrix cellWithTag:i];
-		if (i > 10 && [cell image] != nil)
-			[cell setImage:TSInkImage([cell image])];
-	}
+	TSShowPictures(mathbuttonmatrix, @"m", arrayMath, ^NSInteger(NSInteger tag) { return tag; });
+	TSShowPictures(symbolsbuttonmatrix, @"s", arraySymbols, ^NSInteger(NSInteger tag) { return tag; });
+	// The Greek buttons: tags 0-29 for the small letters, 44-54 for the capitals (putgreek:).
+	TSShowPictures(greekbuttonmatrix, @"g", arrayGreek, ^NSInteger(NSInteger tag) {
+		return tag < 30 ? tag : tag >= 44 ? tag - 14 : -1;
+	});
 
 	[self arrangeControls];
 }
@@ -355,8 +340,8 @@ static id _sharedInstance = nil;
 
 - (void)setIconTemplate:(BOOL)value
 {
-	// The pictures of the symbols are drawn in the color of text of the appearance in which they are shown
-	// (TSInkImage), so they need no template in dark appearance.
+	// The pictures of the symbols have an image for each appearance (TSShowPictures), so they need no
+	// template in dark appearance.
 }
 
 #pragma mark Layout

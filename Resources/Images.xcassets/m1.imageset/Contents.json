@@ -1,17 +1,25 @@
 {
   "images": [
     {
-      "filename": "m1.png",
-      "idiom": "universal",
-      "scale": "1x"
+      "filename": "m1.pdf",
+      "idiom": "universal"
     },
     {
-      "idiom": "universal",
-      "scale": "2x"
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "m1-dark.pdf",
+      "idiom": "universal"
     }
   ],
   "info": {
     "author": "xcode",
     "version": 1
+  },
+  "properties": {
+    "preserves-vector-representation": true
   }
 }

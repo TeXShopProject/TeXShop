@@ -624,10 +624,32 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         if (cell.title.length)
             Expect([[cell.attributedTitle attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:NSColor.labelColor], name([outlet stringByAppendingString:@" are in the color of text"]));
     }
-    NSButtonCell *symbol = [[panel valueForKey:@"mathbuttonmatrix"] cellWithTag:0];
+    // Every Math, Symbols and Greek button shows the picture of what it inserts, as TeX sets it, with no title,
+    // and VoiceOver reads what it inserts: \varepsilon, \vartheta, \varrho and \varsigma are not shown as
+    // other letters, and the delimiters of the Symbols page are pictures too.
+    struct { const char *outlet, *key, *prefix; NSInteger firstTag, lastTag, shift; } pictures[] = {
+        {"mathbuttonmatrix", "Math", "m", 0, 54, 0},
+        {"symbolsbuttonmatrix", "Symbols", "s", 0, 54, 0},
+        {"greekbuttonmatrix", "Greek", "g", 0, 29, 0},
+        {"greekbuttonmatrix", "Greek", "g", 44, 54, 14},
+    };
+    for (size_t i = 0; i < sizeof pictures / sizeof pictures[0]; i++) {
+        NSMatrix *m = [panel valueForKey:@(pictures[i].outlet)];
+        NSArray *commands = completion[@(pictures[i].key)];
+        for (NSInteger tag = pictures[i].firstTag; tag <= pictures[i].lastTag; tag++) {
+            NSButtonCell *cell = [m cellWithTag:tag];
+            NSInteger index = tag - pictures[i].shift;
+            NSString *picture = [NSString stringWithFormat:@"%s%ld", pictures[i].prefix, (long)index + 1];
+            NSString *command = [[commands[index] stringByReplacingOccurrencesOfString:@"#SEL#" withString:@""] stringByReplacingOccurrencesOfString:@"#INS#" withString:@""];
+            Expect([cell.image.name isEqual:picture] && cell.title.length == 0 && cell.imagePosition == NSImageOnly && [cell.accessibilityLabel isEqual:command],
+                   name([NSString stringWithFormat:@"%s button %ld shows %@ and is read as %@", pictures[i].key, (long)tag, picture, command]));
+        }
+    }
     // The pictures of the symbols in the color of text: dark in light appearance, light in dark appearance,
     // whether or not the application has asked for templates (TSTextView does in dark appearance).
+    for (NSString *outlet in @[@"mathbuttonmatrix", @"symbolsbuttonmatrix", @"greekbuttonmatrix"])
     for (NSNumber *template in @[@NO, @YES]) {
+        NSButtonCell *symbol = [[panel valueForKey:outlet] cellWithTag:5];
         [panel setIconTemplate:template.boolValue];
         for (NSAppearanceName mode in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]) {
             NSAppearance *appearance = [NSAppearance appearanceNamed:mode];
@@ -646,7 +668,7 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
                 darkest = MIN(darkest, g); lightest = MAX(lightest, g);
             }
             BOOL dark = [mode isEqual:NSAppearanceNameDarkAqua];
-            Expect(dark ? lightest > 0.9 : darkest < 0.1, name([NSString stringWithFormat:@"a symbol is drawn %@ in %@ appearance%@", dark ? @"white" : @"black", dark ? @"dark" : @"light", template.boolValue ? @" after setIconTemplate:YES" : @""]));
+            Expect(dark ? lightest > 0.9 : darkest < 0.1, name([NSString stringWithFormat:@"a symbol of %@ is drawn %@ in %@ appearance%@", outlet, dark ? @"white" : @"black", dark ? @"dark" : @"light", template.boolValue ? @" after setIconTemplate:YES" : @""]));
         }
     }
 }
@@ -665,5 +687,5 @@ int main(int argc, char **argv) { @autoreleasepool {
         for (NSNumber *hover in @[@YES, @NO]) CheckLaTeXPanel(parts[0], parts[2], listener, hover.boolValue);
     }
     if (failures) { printf("FAIL: %d problems\n", failures); return 1; }
-    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons and draws its symbols in the color of text\n", argc - 1);
+    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
 } return 0; }

@@ -1,0 +1,64 @@
+% Images of the buttons of the LaTeX Panel: the Math, Symbols and Greek pages.
+% Each page is one 30 x 37 pt image of what the button inserts, as TeX sets it, in the order of
+% Math, Symbols and Greek in Resources/TeXShop/LatexPanel/completion.plist.
+% generate-latex-panel-images.py typesets this file once for the light appearance and once
+% for the dark one (\def\mode{dark}).
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{adjustbox}
+\pagewidth=30bp \pageheight=37bp
+\paperwidth=30bp \paperheight=37bp
+\hoffset=-1in \voffset=-1in
+\oddsidemargin=0pt \topmargin=0pt \headheight=0pt \headsep=0pt
+\textwidth=30bp \textheight=37bp
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\ifx\mode\undefined\def\mode{light}\fi
+\def\darkmode{dark}
+\ifx\mode\darkmode \definecolor{ink}{gray}{1}\else \definecolor{ink}{gray}{0}\fi
+% A box centered on the page.
+\newcommand\centered[1]{\vbox to 37bp{\vss\hbox to 30bp{\hss #1\hss}\vss}\newpage}
+% One symbol in text style: every symbol at the same size, made smaller only where it would be
+% wider than 26 pt or taller than 31 pt.
+\newcommand\sym[1]{\centered{\adjustbox{max width=26bp,max height=31bp}{\fontsize{20bp}{24bp}\selectfont
+  \color{ink}$\textstyle#1$}}}
+% The delimiters of the first row of the Symbols page, all at one size, so that \big, \Big, \bigg
+% and \Bigg grow as they do in a document: \Bigg\{ is as tall as the image allows.
+\newcommand\delim[1]{\centered{\fontsize{11bp}{13bp}\selectfont\color{ink}$#1$}}
+% A superscript or subscript where it goes: near the top or near the bottom of the image.
+\newcommand\script[2]{\vbox to 37bp{\vskip #1\hbox to 30bp{\hss
+  \fontsize{13bp}{15bp}\selectfont\color{ink}$\mathit{#2}$\hss}\vss}\newpage}
+\begin{document}
+% Math
+\sym{\hbar}\sym{\imath}\sym{\jmath}\sym{\ell}\sym{\Re}\sym{\Im}\sym{\emptyset}\sym{\infty}
+\sym{\partial}\sym{\nabla}\sym{\triangle}\sym{\forall}\sym{\exists}\sym{\nexists}\sym{\top}
+\sym{\bot}\sym{\dag}\sym{\ddag}\sym{\sum}\sym{\prod}\sym{\int}\sym{\oint}\sym{\bigcap}
+\sym{\bigcup}\sym{\biguplus}\sym{\bigoplus}\sym{\bigotimes}\sym{\bigodot}
+\sym{\mathbf{R}}\sym{\mathcal{R}}\sym{\mathbb{R}}\sym{\mathrm{R}}
+\script{5bp}{sup}
+\sym{\widetilde{abc}}\sym{\underbrace{abc}}\sym{\widehat{abc}}\sym{\underline{abc}}
+\sym{\overrightarrow{abc}}\sym{\sqrt{abc}}\sym{\sqrt[n]{abc}}\sym{\overline{abc}}
+\sym{\overbrace{abc}}\sym{\dfrac{abc}{xyz}}
+\script{19bp}{sub}
+\sym{\hat{a}}\sym{\check{a}}\sym{\breve{a}}\sym{\acute{a}}\sym{\grave{a}}\sym{\tilde{a}}
+\sym{\bar{a}}\sym{\vec{a}}\sym{\dot{a}}\sym{\ddot{a}}\sym{a^{\prime}}
+% Symbols
+\delim{\{}\delim{\big\{}\delim{\Big\{}\delim{\bigg\{}\delim{\Bigg\{}\delim{\}}
+\delim{[}\delim{]}\delim{|}\delim{\|}
+\sym{\cdots}\sym{\subset}\sym{\supset}\sym{\subseteq}\sym{\supseteq}\sym{\in}\sym{\ni}
+\sym{\sim}\sym{\simeq}\sym{\approx}\sym{\cong}\sym{\vdots}\sym{\propto}\sym{\pm}\sym{\mp}
+\sym{\times}\sym{\div}\sym{\ast}\sym{\star}\sym{\circ}\sym{\bullet}\sym{\cdot}\sym{\ddots}
+\sym{\cap}\sym{\cup}\sym{\uplus}\sym{\bigtriangleup}\sym{\bigtriangledown}\sym{\oplus}
+\sym{\otimes}\sym{\odot}\sym{\neq}\sym{\dagger}\sym{\ngeqslant}\sym{\leqslant}\sym{\geqslant}
+\sym{\ll}\sym{\gg}\sym{\lll}\sym{\ggg}\sym{\lesssim}\sym{\gtrsim}\sym{\nless}\sym{\ngtr}
+\sym{\nleqslant}
+% Greek
+\sym{\alpha}\sym{\beta}\sym{\gamma}\sym{\delta}\sym{\epsilon}\sym{\varepsilon}\sym{\zeta}
+\sym{\eta}\sym{\theta}\sym{\vartheta}\sym{\iota}\sym{\kappa}\sym{\lambda}\sym{\mu}\sym{\nu}
+\sym{\xi}\sym{o}\sym{\pi}\sym{\varpi}\sym{\rho}\sym{\varrho}\sym{\sigma}\sym{\varsigma}
+\sym{\tau}\sym{\upsilon}\sym{\phi}\sym{\varphi}\sym{\chi}\sym{\psi}\sym{\omega}
+\sym{\Gamma}\sym{\Delta}\sym{\Theta}\sym{\Lambda}\sym{\Xi}\sym{\Pi}\sym{\Sigma}\sym{\Upsilon}
+\sym{\Phi}\sym{\Psi}\sym{\Omega}
+\end{document}
