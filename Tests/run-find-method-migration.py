@@ -69,6 +69,7 @@ PROGRAM = r"""
 #import "TSPreferenceProfile.h"
 #import "TSFindInterface.h"
 #import "TSAdvancedFindSettings.h"
+#import "TSFontSupport.h"
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { fprintf(stderr, "FAIL: %s\n", what.UTF8String); failures++; } }
 static NSString *TSPreferencesDomainName(void) { return [[NSBundle mainBundle] bundleIdentifier] ?: @"TeXShop"; }
@@ -88,7 +89,7 @@ static NSString *TSPreferencesDomainName(void) { return [[NSBundle mainBundle] b
 + (instancetype)sharedInstance
 {
     static TSPreferences *shared;
-    if (!shared) { shared = [self new]; shared.documentFont = [NSFont userFontOfSize:12]; shared.fontAttributes = @{}; }
+    if (!shared) { shared = [self new]; shared.documentFont = TSDefaultDocumentFont(12.0); /* as -[TSPreferences init] */ shared.fontAttributes = @{}; }
     return shared;
 }
 REGISTER
@@ -164,15 +165,15 @@ int main(int argc, const char *argv[])
         // A reset to the factory settings (no TeX path, or not marked as used) keeps the source font that was saved,
         // with its attributes and SaveDocumentFont; a new user gets the default font of TSPreferences.
         {
-            NSData *defaultFont = [NSArchiver archivedDataWithRootObject:[NSFont userFontOfSize:12]];
+            NSData *defaultFont = [NSArchiver archivedDataWithRootObject:[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular]];
             NSData *helvetica = [NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Helvetica" size:12]];
             NSData *menlo = [NSArchiver archivedDataWithRootObject:[NSFont fontWithName:@"Menlo-Regular" size:14]];
             NSData *attributes = [NSArchiver archivedDataWithRootObject:@{@"TestAttribute": @"kept"}];
             for (NSDictionary *reset in @[@{@"TSHasBeenUsed": @"YES"}, @{@"TetexBinPath": path}, @{}])
-                for (NSData *font in @[helvetica, menlo]) {
-                    Launch(with(reset, @{@"DocumentFont": font, @"DocumentFontAttributes": attributes, @"SaveDocumentFont": @NO}));
-                    Check([Saved()[@"DocumentFont"] isEqual:font] && [Saved()[@"DocumentFontAttributes"] isEqual:attributes] && [Saved()[@"SaveDocumentFont"] boolValue] == NO,
-                          [NSString stringWithFormat:@"a reset of %@ keeps the source font that was saved, its attributes and SaveDocumentFont", reset]);
+                for (NSData *font in @[helvetica, menlo]) for (id save in @[@NO, @"NO", @YES, @"YES"]) {
+                    Launch(with(reset, @{@"DocumentFont": font, @"DocumentFontAttributes": attributes, @"SaveDocumentFont": save}));
+                    Check([Saved()[@"DocumentFont"] isEqual:font] && [Saved()[@"DocumentFontAttributes"] isEqual:attributes] && [Saved()[@"SaveDocumentFont"] isEqual:save] && [Saved()[@"SaveDocumentFont"] isKindOfClass:NSString.class] == [save isKindOfClass:NSString.class],
+                          [NSString stringWithFormat:@"a reset of %@ keeps the source font that was saved, its attributes and SaveDocumentFont %@ (saved %@ %@)", reset.allKeys, save, Saved()[@"SaveDocumentFont"], [Saved()[@"SaveDocumentFont"] class]]);
                 }
             Launch(@{@"TSHasBeenUsed": @"YES", @"DocumentFont": @"not data"});
             Check([Saved()[@"DocumentFont"] isEqual:defaultFont], @"a reset with a source font that is not data gives the default font");

@@ -249,7 +249,7 @@ When something fails, TeXShop does this; the settings are not changed:
 
 - A saved font that does not come back (missing or damaged settings) gives the source the default font at 12 points.
 - A saved font that comes back but cannot be used (neither listed by the Font panel nor SF Mono) gives the source
-  the default font at the size that came back, kept to 1-288 points; a size that is not finite gives 12 points.
+  the default font at the size that came back, kept to 1-288 points.
 - A saved font that comes back at a size that is not finite gives the default font at 12 points.
 - The default font is SF Mono. Only if AppKit gives no monospaced system font is it Menlo (or the user's fixed-pitch
   font, then the user font).
