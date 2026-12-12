@@ -59,7 +59,7 @@ and MetaFont. Each is a 32 × 32 pt PDF that keeps its vectors in
 `Resources/Images.xcassets`, with a second PDF for the dark appearance, so the
 buttons are sharp at every scale. The texts are in TeX Gyre Heros at one size,
 made smaller only where they would not fit; META POST and META FONT are in the
-bold of the font of their logos (`logobf10`). The letters are turned into
+demibold of the font of their logos (`logod10`). The letters are turned into
 outlines, so no font is embedded.
 
 Regenerate the image sets from the repository root:
