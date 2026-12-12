@@ -1,17 +1,25 @@
 {
   "images": [
     {
-      "filename": "LaTeXAction.png",
-      "idiom": "universal",
-      "scale": "1x"
+      "filename": "LaTeXAction.pdf",
+      "idiom": "universal"
     },
     {
-      "idiom": "universal",
-      "scale": "2x"
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "LaTeXAction-dark.pdf",
+      "idiom": "universal"
     }
   ],
   "info": {
     "author": "xcode",
     "version": 1
+  },
+  "properties": {
+    "preserves-vector-representation": true
   }
 }

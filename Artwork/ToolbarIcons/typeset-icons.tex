@@ -1,0 +1,42 @@
+% Images of the toolbar buttons that typeset with one engine or tool:
+% plain TeX, LaTeX, BibTeX, MakeIndex, MetaPost and MetaFont.
+% Each page is one 32 x 32 pt image. generate-toolbar-icons.py typesets this file
+% once for the light appearance and once for the dark one (\def\mode{dark}).
+\documentclass{article}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{adjustbox}
+\usepackage{microtype}
+\usepackage{mflogo}
+\pagewidth=32bp \pageheight=32bp
+\paperwidth=32bp \paperheight=32bp
+\hoffset=-1in \voffset=-1in
+\oddsidemargin=0pt \topmargin=0pt \headheight=0pt \headsep=0pt
+\textwidth=32bp \textheight=32bp
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setmainfont{texgyreheros-regular.otf}
+\ifx\mode\undefined\def\mode{light}\fi
+\def\darkmode{dark}
+\ifx\mode\darkmode
+  \definecolor{ink}{gray}{1}\definecolor{bib}{HTML}{6CA6FF}
+\else
+  \definecolor{ink}{gray}{0}\definecolor{bib}{HTML}{0A3FD6}
+\fi
+% One image: every text at the same size, made smaller only where it would be wider
+% than the given width (28 pt unless given) or taller than 26 pt, centered on the page.
+\newcommand\icon[2][28bp]{%
+  \vbox to 32bp{\vss\hbox to 32bp{\hss
+    \adjustbox{max width=#1,max height=26bp}{\fontsize{13bp}{14bp}\selectfont\color{ink}#2}%
+  \hss}\vss}\newpage}
+\newcommand\twolines[2]{\begin{tabular}{@{}c@{}}#1\\[-0.18em]#2\end{tabular}}
+\begin{document}
+\icon{\TeX}
+\icon{\LaTeX}
+\icon{\twolines{\textcolor{bib}{Bib}}{\TeX}}
+\icon{\twolines{\textls[-30]{make}}{\textls[-30]{index}}}
+% MetaPost and MetaFont in the demibold of the font of their logos (logod10, the series b
+% of mflogo). Its wide letters get 30 pt, so that they are not much smaller than the other texts.
+\icon[30bp]{\logofamily\fontseries{b}\selectfont\twolines{META}{POST}}
+\icon[30bp]{\logofamily\fontseries{b}\selectfont\twolines{META}{FONT}}
+\end{document}
