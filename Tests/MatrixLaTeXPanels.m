@@ -1102,6 +1102,19 @@ static void CheckChangedEnvironments(NSString *path) {
     NSString *betaAgain = saveWith(@"\\betaagain");
     [changed writeToFile:[storage stringByAppendingPathComponent:@"B/Inner/panel.plist"] atomically:YES];
     Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:betaAgain]; }), @"the file in the folder the changed link leads to, saved, shows on the panel");
+    // A .. after a linked folder goes up from where the link leads, as the system takes it.
+    NSString *dotsFile = [storage stringByAppendingPathComponent:@"panel.plist"];
+    NSString *dotsInitial = saveWith(@"\\dotsinitial");
+    [changed writeToFile:dotsFile atomically:YES];
+    saveWith(@"\\wrongfolder");
+    [changed writeToFile:[router stringByAppendingPathComponent:@"panel.plist"] atomically:YES];
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:[alias stringByAppendingPathComponent:@"../panel.plist"] error:NULL];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:dotsInitial]; }), @"a link through a linked folder and .. shows the file there");
+    WaitFor(^BOOL{ return NO; });
+    NSString *dotsSaved = saveWith(@"\\dotssaved");
+    [changed writeToFile:dotsFile atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:dotsSaved]; }), @"the file reached through a linked folder and .., saved, shows on the panel");
     NSString *unlinked = saveWith(@"\\unlinked");
     [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
     [changed writeToFile:file atomically:YES];

@@ -1032,26 +1032,9 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		[controller openDocumentWithContentsOfURL:url display:YES completionHandler:^(__unused NSDocument *document, __unused BOOL open, __unused NSError *error) {}];
 }
 
-// A path with . and .. taken out, links kept as they are (stringByStandardizingPath may take /private away and
-// make /private/var the link /var again).
-static NSString *TSWithoutDots(NSString *path)
-{
-	NSMutableArray<NSString *> *kept = [NSMutableArray array];
-	for (NSString *component in [path pathComponents]) {
-		if ([component isEqual:@"."])
-			continue;
-		if ([component isEqual:@".."]) {
-			if ([kept count] > 1)
-				[kept removeLastObject];
-			continue;
-		}
-		[kept addObject:component];
-	}
-	return [NSString pathWithComponents:kept];
-}
-
 // What leads to completion.plist: every folder on the way to the file, and on the way through each link met, a link
-// in the middle of the way included. A folder tells when what is in it is saved, replaced, moved or made again.
+// in the middle of the way included. The way is taken from the left as the system takes it: a link is followed
+// before a .. after it is. A folder tells when what is in it is saved, replaced, moved or made again.
 static void TSCollectWayTo(NSString *path, NSMutableOrderedSet<NSString *> *paths, NSInteger depth)
 {
 	NSArray<NSString *> *components = [path pathComponents];
@@ -1061,14 +1044,21 @@ static void TSCollectWayTo(NSString *path, NSMutableOrderedSet<NSString *> *path
 	NSString *reached = @"/";
 	[paths addObject:reached];
 	for (NSUInteger i = 1; i < [components count]; i++) {
+		NSString *component = components[i];
+		if ([component isEqual:@"."])
+			continue;
+		if ([component isEqual:@".."]) {
+			reached = [reached stringByDeletingLastPathComponent];
+			continue;
+		}
 		NSString *folder = reached;
-		reached = [folder stringByAppendingPathComponent:components[i]];
+		reached = [folder stringByAppendingPathComponent:component];
 		[paths addObject:folder];
 		NSString *destination = [manager destinationOfSymbolicLinkAtPath:reached error:NULL];
 		if (destination != nil) {
-			NSString *rest = [NSString pathWithComponents:[@[[destination isAbsolutePath] ? destination : [folder stringByAppendingPathComponent:destination]]
-				arrayByAddingObjectsFromArray:[components subarrayWithRange:NSMakeRange(i + 1, [components count] - i - 1)]]];
-			TSCollectWayTo(TSWithoutDots(rest), paths, depth + 1);
+			NSArray<NSString *> *rest = [components subarrayWithRange:NSMakeRange(i + 1, [components count] - i - 1)];
+			NSString *start = [destination isAbsolutePath] ? destination : [folder stringByAppendingPathComponent:destination];
+			TSCollectWayTo([NSString pathWithComponents:[@[start] arrayByAddingObjectsFromArray:rest]], paths, depth + 1);
 			return;
 		}
 		if (![manager fileExistsAtPath:reached])
