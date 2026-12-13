@@ -8,7 +8,7 @@ and the divider stays at the edge. Only public API: the split view has no delega
 constraints between a drag of the divider and the size of the window, and a side
 folds away by being hidden. The keyboard leaves a folded side and never goes into one. The side
 opens again at the width it had before: by dragging the divider out of the edge,
-with Source <=> Preview (Command-1, wherever the keyboard is), and when TeXShop
+with Switch Between Source and Preview (Command-1, wherever the keyboard is), and when TeXShop
 shows that side itself (SyncTeX, a jump to an error, a tag, a label, the outline,
 the search of the Preview, Advanced Find). Typesetting alone does not open it. The
 toolbar item that follows the divider on macOS 26 and later can still be made. Folding is not remembered for other
@@ -636,8 +636,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check(Remembered() == remembered, @"a source dragged wider and then to the edge: nothing is remembered");
     Check(SourceFolded(doc) && doc->fullSplitWindow.firstResponder == doc.myPDFKitView, @"(the source is folded again)");
     [doc doAssociatedWindow];
-    Check(!SourceFolded(doc) && Near(SourceWidth(doc), 400), @"Source <=> Preview opens the folded source as wide as before");
-    Check(doc->fullSplitWindow.firstResponder == doc->textView, @"Source <=> Preview gives the opened source the keyboard");
+    Check(!SourceFolded(doc) && Near(SourceWidth(doc), 400), @"Switch Between Source and Preview opens the folded source as wide as before");
+    Check(doc->fullSplitWindow.firstResponder == doc->textView, @"Switch Between Source and Preview gives the opened source the keyboard");
     Check(Remembered() == remembered, @"opening the source is not a drag");
     // With the Preview folded, Command-1 from the source opens the Preview.
     Drag(doc, Shared(doc) - 30);
@@ -645,17 +645,17 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check(doc->fullSplitWindow.firstResponder == doc->textView, @"the source keeps the keyboard when the Preview folds");
     Check(EdgeHandle(doc) == nil, @"NSSplitView itself tracks a divider at the trailing edge");
     [doc doAssociatedWindow];
-    Check(!PreviewFolded(doc) && Near(SourceWidth(doc), 400), @"Source <=> Preview opens the folded Preview as wide as before");
-    Check(doc->fullSplitWindow.firstResponder == doc.myPDFKitView, @"Source <=> Preview gives the opened Preview the keyboard");
+    Check(!PreviewFolded(doc) && Near(SourceWidth(doc), 400), @"Switch Between Source and Preview opens the folded Preview as wide as before");
+    Check(doc->fullSplitWindow.firstResponder == doc.myPDFKitView, @"Switch Between Source and Preview gives the opened Preview the keyboard");
     // With a side folded, Command-1 opens it wherever the keyboard is, as in a search field of the toolbar.
     Drag(doc, Shared(doc) - 30);
     [doc->fullSplitWindow makeFirstResponder:nil];
     [doc doAssociatedWindow];
-    Check(!PreviewFolded(doc) && doc->fullSplitWindow.firstResponder == doc.myPDFKitView, @"Source <=> Preview opens a folded Preview from outside both sides");
+    Check(!PreviewFolded(doc) && doc->fullSplitWindow.firstResponder == doc.myPDFKitView, @"Switch Between Source and Preview opens a folded Preview from outside both sides");
     Drag(doc, 20);
     [doc->fullSplitWindow makeFirstResponder:nil];
     [doc doAssociatedWindow];
-    Check(!SourceFolded(doc) && doc->fullSplitWindow.firstResponder == doc->textView, @"Source <=> Preview opens a folded source from outside both sides");
+    Check(!SourceFolded(doc) && doc->fullSplitWindow.firstResponder == doc->textView, @"Switch Between Source and Preview opens a folded source from outside both sides");
     // The keyboard does not go into a folded side: the window gives it to the open side.
     Drag(doc, 20);
     Check([doc fullSplitResponderFor:doc->textView] == doc.myPDFKitView, @"the keyboard meant for a folded source goes to the Preview");
@@ -677,7 +677,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     Drag(doc, 400);
     // Command-1 between open sides only moves the keyboard.
     [doc doAssociatedWindow];
-    Check(doc->fullSplitWindow.firstResponder == doc->textView && Near(SourceWidth(doc), 400), @"Source <=> Preview between open sides");
+    Check(doc->fullSplitWindow.firstResponder == doc->textView && Near(SourceWidth(doc), 400), @"Switch Between Source and Preview between open sides");
     // A folded Preview opens again by dragging its divider back from the trailing edge.
     Drag(doc, Shared(doc) - 30);
     Drag(doc, 700);
@@ -923,13 +923,13 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(TSPreviewPaneCapture(first).valid && TSPreviewPaneCapture(second).valid, @"(both parts show the PDF)");
         Check([w makeFirstResponder:second] && split.pdfKitWindow.activeView == second, @"(the second part takes the keyboard)");
         [split doAssociatedWindow];
-        Check(w.firstResponder == split->textView, [NSString stringWithFormat:@"Source <=> Preview from the second part goes to the source (%@)", how]);
+        Check(w.firstResponder == split->textView, [NSString stringWithFormat:@"Switch Between Source and Preview from the second part goes to the source (%@)", how]);
         [split doAssociatedWindow];
-        Check(w.firstResponder == second, [NSString stringWithFormat:@"Source <=> Preview twice gives the keyboard back to the second part (%@)", how]);
+        Check(w.firstResponder == second, [NSString stringWithFormat:@"Switch Between Source and Preview twice gives the keyboard back to the second part (%@)", how]);
         [w makeFirstResponder:first];
         [split doAssociatedWindow];
         [split doAssociatedWindow];
-        Check(w.firstResponder == first, [NSString stringWithFormat:@"Source <=> Preview twice gives the keyboard back to the first part (%@)", how]);
+        Check(w.firstResponder == first, [NSString stringWithFormat:@"Switch Between Source and Preview twice gives the keyboard back to the first part (%@)", how]);
         // A folded Preview opens with the part used last.
         [w makeFirstResponder:second];
         [w makeFirstResponder:split->textView];

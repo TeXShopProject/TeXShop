@@ -1327,7 +1327,7 @@
                                     <action selector="switchSplitViews:" target="-1" id="Fik-Va-fnK"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Sursă ⇔ Previzualizare" keyEquivalent="1" id="624" identifier="TSShortcut.associatedWindow:.0">
+                            <menuItem title="Comutați între sursă și previzualizare" keyEquivalent="1" id="624" identifier="TSShortcut.associatedWindow:.0">
                                 <connections>
                                     <action selector="associatedWindow:" target="-1" id="625"/>
                                 </connections>

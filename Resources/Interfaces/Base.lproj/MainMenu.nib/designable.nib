@@ -1324,7 +1324,7 @@
                                     <action selector="switchSplitViews:" target="-1" id="Z7G-Lr-1TF"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Source ⇔ Preview" keyEquivalent="1" id="624" identifier="TSShortcut.associatedWindow:.0">
+                            <menuItem title="Switch Between Source and Preview" keyEquivalent="1" id="624" identifier="TSShortcut.associatedWindow:.0">
                                 <connections>
                                     <action selector="associatedWindow:" target="-1" id="625"/>
                                 </connections>

@@ -1327,7 +1327,7 @@
                                     <action selector="switchSplitViews:" target="-1" id="Hrb-x9-xOX"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Quelltext ⇔ Vorschau" keyEquivalent="1" id="605" identifier="TSShortcut.associatedWindow:.0">
+                            <menuItem title="Zwischen Quelltext und Vorschau wechseln" keyEquivalent="1" id="605" identifier="TSShortcut.associatedWindow:.0">
                                 <connections>
                                     <action selector="associatedWindow:" target="-1" id="606"/>
                                 </connections>
