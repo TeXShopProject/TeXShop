@@ -25,6 +25,7 @@
 #import "TSLaTeXPanelController.h"
 #import "TSLibraryRepair.h"
 #import "globals.h"
+#import "TSOwnTextFileOpening.h"
 #import <objc/runtime.h>
 
 // The buttons of the panel: a frame with rounded corners as large as the button, filled under the pointer
@@ -217,6 +218,12 @@ static NSArray<NSDictionary *> *TSLaTeXPanelVariantDefinitions(void)
 @property (strong) NSArray<TSLaTeXPanelVariant *> *variants;
 // The owners of the tracking areas of the matrices of buttons.
 @property (strong) NSMutableArray<TSLaTeXPanelPointerWatcher *> *pointerWatchers;
+// The button that opens completion.plist, beside the segmented control of the lower group.
+@property (strong) NSButton *editButton;
+// completion.plist as the buttons show it (modification date and size), and what watches its folder.
+@property (strong) NSArray *completionStamp;
+@property (strong) NSArray<dispatch_source_t> *completionWatchers;
+@property (copy) NSArray *completionWatchSignature;
 @end
 
 // The pictures of what the Math, Symbols and Greek buttons insert, as TeX sets it: m1-m55, s1-s55 and g1-g41
@@ -243,26 +250,55 @@ static void TSShowPictures(NSMatrix *matrix, NSString *prefix, NSArray *commands
 	}
 }
 
-// The environment buttons show the name of the environment they begin, as completion.plist says, so that each
-// shows what it inserts even when the user changes it: \begin{figure} shows figure, and the button that takes
-// the name of the environment from the selection shows \begin{…}. A button whose text begins no environment
-// keeps its title.
-static void TSShowEnvironmentNames(NSMatrix *matrix, NSArray *commands)
+// The name of what a text of completion.plist inserts, for the title of its button: the environment it begins
+// with, as figure for \begin{figure}, or \begin{…} when the name comes from the selection; or the command it
+// begins with, as \textbf or \section*. Only the beginning counts, after spaces and new lines; a text that
+// begins with anything else, or with a command whose name goes on in other letters (\café, \text_uppercase:n),
+// has no name here, and its button keeps its title.
+static NSString *_Nullable TSInsertedName(NSString *command)
 {
-	NSRegularExpression *begin = [NSRegularExpression regularExpressionWithPattern:@"\\\\begin\\{([^{}]*)\\}" options:0 error:NULL];
-	for (NSButtonCell *cell in [matrix cells]) {
-		NSInteger index = [cell tag];
-		if (index < 0 || index >= (NSInteger)[commands count] || ![commands[index] isKindOfClass:[NSString class]])
-			continue;
-		NSString *command = commands[index];
-		NSTextCheckingResult *found = [begin firstMatchInString:command options:0 range:NSMakeRange(0, [command length])];
-		if (found == nil)
-			continue;
-		NSString *name = [command substringWithRange:[found rangeAtIndex:1]];
-		if ([name length] == 0 || [name containsString:@"#"])
-			name = @"\\begin{…}";
-		[cell setTitle:name];
+	NSString *text = [command stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	NSRegularExpression *begin = [NSRegularExpression regularExpressionWithPattern:@"^\\\\begin\\s*\\{([^{}]*)\\}" options:0 error:NULL];
+	NSTextCheckingResult *found = [begin firstMatchInString:text options:0 range:NSMakeRange(0, [text length])];
+	if (found != nil) {
+		NSString *name = [text substringWithRange:[found rangeAtIndex:1]];
+		return ([name length] == 0 || [name containsString:@"#"]) ? @"\\begin{…}" : name;
 	}
+	// The name of a command: all its letters and @, then perhaps a star, and nothing of a longer name after them.
+	NSRegularExpression *macro = [NSRegularExpression regularExpressionWithPattern:@"^(\\\\[A-Za-z@]++\\*?+)(?![\\p{L}\\p{M}\\p{N}_:@*])" options:0 error:NULL];
+	found = [macro firstMatchInString:text options:0 range:NSMakeRange(0, [text length])];
+	return found != nil ? [text substringWithRange:[found rangeAtIndex:1]] : nil;
+}
+
+// The environment and typeface buttons show the name of what they insert, as completion.plist says, so that each
+// shows it even when the user changes it: \begin{figure} shows figure, \textbf{…} shows \textbf. A button whose
+// text begins with no environment or command has the title of the compiled panel, also after completion.plist
+// changed.
+static const void *TSCompiledTitleKey = &TSCompiledTitleKey;
+
+static void TSShowInsertedNames(NSMatrix *matrix, NSArray *commands)
+{
+	for (NSButtonCell *cell in [matrix cells]) {
+		NSString *compiled = objc_getAssociatedObject(cell, TSCompiledTitleKey);
+		if (compiled == nil) {
+			compiled = [cell title] ?: @"";
+			objc_setAssociatedObject(cell, TSCompiledTitleKey, compiled, OBJC_ASSOCIATION_COPY_NONATOMIC);
+		}
+		NSInteger index = [cell tag];
+		BOOL entry = index >= 0 && index < (NSInteger)[commands count] && [commands[index] isKindOfClass:[NSString class]];
+		NSString *name = entry ? TSInsertedName(commands[index]) : nil;
+		[cell setTitle:name ?: compiled];
+	}
+}
+
+// A custom button keeps the title the user gave it. The twelve buttons completion.plist came with only name
+// their commands in words: one of them that still has its title in its place shows its command instead, as the
+// typeface buttons do, also when the command was changed. A button added, or given another title, keeps it.
+static BOOL TSIsBundledCustomTitle(NSString *title, NSInteger index)
+{
+	NSArray<NSString *> *titles = @[@"Section", @"Subsection", @"Subsubscn.", @"Section*", @"Subsection*", @"Subsubscn.*",
+									@"Href", @"Footnote", @"Author", @"Title", @"Date", @"Maketitle"];
+	return index >= 0 && index < (NSInteger)[titles count] && [titles[index] isEqual:title];
 }
 
 @implementation TSLaTeXPanelController
@@ -289,6 +325,8 @@ static id _sharedInstance = nil;
 - (void)dealloc
 {
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
+	for (dispatch_source_t watcher in self.completionWatchers)
+		dispatch_source_cancel(watcher);
 /*
 	[arrayFunctions1 release];
 	[arrayEnvironments release];
@@ -303,27 +341,106 @@ static id _sharedInstance = nil;
  */
 }
 
+// completion.plist of the user, restored from the application's copy when it is missing.
+static NSString *TSCompletionPath(void)
+{
+	return [[LatexPanelPath stringByStandardizingPath] stringByAppendingPathComponent:@"completion.plist"];
+}
+
+// What tells that completion.plist changed: the file itself, through a symbolic link, its time, size and number.
+static NSArray *TSCompletionStamp(NSString *path)
+{
+	NSDictionary *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath:[path stringByResolvingSymlinksInPath] error:NULL];
+	return @[[attributes fileModificationDate] ?: [NSDate distantPast], @([attributes fileSize]), @([attributes fileSystemFileNumber])];
+}
+
+// What the buttons insert: the user's completion.plist. When the panel already shows buttons (keep), a file that
+// is missing or cannot be used gives nil; else a missing file is restored first, and one that cannot be used
+// gives the application's copy.
+- (nullable NSDictionary *)readCompletionKeeping:(BOOL)keep
+{
+	NSString *path = TSCompletionPath();
+	NSString *bundledPath = TSLibraryBundledPath(@"LatexPanel/completion.plist");
+	TSLibraryFileCheck check = TSLibraryShapeOfBundledCheck(TSLibraryLaTeXPanelAnyLength());
+	// A file missing while the panel shows buttons may be being saved: it is not put back then.
+	if (!keep)
+		TSLibraryRestoreMissingFile(path, bundledPath, check);
+	self.completionStamp = TSCompletionStamp(path);
+	// The file is read once, and what was read is checked and used.
+	NSData *data = [NSData dataWithContentsOfFile:path];
+	NSData *bundled = bundledPath ? [NSData dataWithContentsOfFile:bundledPath] : nil;
+	id completion = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
+	if ([completion isKindOfClass:[NSDictionary class]] && check(data, bundled))
+		return completion;
+	if (keep)
+		return nil;
+	id own = bundled ? [NSPropertyListSerialization propertyListWithData:bundled options:NSPropertyListImmutable format:NULL error:NULL] : nil;
+	return [own isKindOfClass:[NSDictionary class]] ? own : nil;
+}
+
+static NSArray *TSArrayOf(NSDictionary *completion, NSString *key)
+{
+	id value = [completion objectForKey:key];
+	return [value isKindOfClass:[NSArray class]] ? [NSArray arrayWithArray:value] : @[];
+}
+
+// The buttons as completion.plist says: what each inserts, the titles of the words, the pictures of the
+// symbols and the custom buttons in use.
+- (void)applyCompletion:(NSDictionary *)completionDictionary
+{
+	NSInteger i, aButtons;
+	arrayFunctions1 = TSArrayOf(completionDictionary, @"Functions1");
+	arrayEnvironments = TSArrayOf(completionDictionary, @"Environments");
+	arrayTypeface = TSArrayOf(completionDictionary, @"Typeface");
+	arrayInternational = TSArrayOf(completionDictionary, @"International");
+	arrayGreek = TSArrayOf(completionDictionary, @"Greek");
+	arrayMath = TSArrayOf(completionDictionary, @"Math");
+	arraySymbols = TSArrayOf(completionDictionary, @"Symbols");
+	arrayCustomized = TSArrayOf(completionDictionary, @"Customized");
+
+	// The custom buttons have their names whether or not LPanelOutlines is NO; the others are empty. Their
+	// frames are shown as the other buttons' (TSShowsOutlineOnHover).
+	BOOL onHover = [[NSUserDefaults standardUserDefaults] boolForKey:LPanelOutlinesKey];
+	aButtons = MIN((NSInteger)[arrayCustomized count] / 2, 16);
+	for (i = 0; i < 16; i++) {
+		NSButtonCell *cell = [custombuttonmatrix cellWithTag:i];
+		if (cell == nil)
+			continue;
+		BOOL used = i < aButtons;
+		[cell setShowsBorderOnlyWhileMouseInside:NO];
+		[cell setEnabled:used];
+		[cell setBordered:used];
+		objc_setAssociatedObject(cell, TSOutlineOnHoverKey, used && onHover ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		NSString *title = used ? [arrayCustomized objectAtIndex:(i*2)] : @"";
+		NSString *command = used ? [arrayCustomized objectAtIndex:(i*2)+1] : nil;
+		if (![title isKindOfClass:[NSString class]])
+			title = @"";
+		NSString *name = ([command isKindOfClass:[NSString class]] && TSIsBundledCustomTitle(title, i)) ? TSInsertedName(command) : nil;
+		[cell setTitle:name ?: title];
+	}
+	[custombuttonmatrix setNeedsDisplay:YES];
+
+	// The pictures of the symbols follow the light or dark appearance.
+	TSShowPictures(mathbuttonmatrix, @"m", arrayMath, ^NSInteger(NSInteger tag) { return tag; });
+	TSShowPictures(symbolsbuttonmatrix, @"s", arraySymbols, ^NSInteger(NSInteger tag) { return tag; });
+	// The Greek buttons: tags 0-29 for the small letters, 44-54 for the capitals (putgreek:).
+	TSShowPictures(greekbuttonmatrix, @"g", arrayGreek, ^NSInteger(NSInteger tag) {
+		return tag < 30 ? tag : tag >= 44 ? tag - 14 : -1;
+	});
+
+	TSShowInsertedNames(environbuttonmatrix, arrayEnvironments);
+	TSShowInsertedNames(typefacebuttonmatrix, arrayTypeface);
+
+	[self installVariants];
+}
+
 - (void)windowDidLoad
 {
 	NSInteger			i;
 	NSPoint		aPoint;
-	NSString		*completionPath;
-	NSDictionary	*completionDictionary;
-	// added by G.K. (Georg Klein)
-	NSInteger			aButtons;
-	//
-
-	completionPath = [LatexPanelPath stringByStandardizingPath];
-	completionPath = [completionPath stringByAppendingPathComponent:@"completion"];
-	completionPath = [completionPath stringByAppendingPathExtension:@"plist"];
-	if (TSLibraryRestoreMissingFile(completionPath, TSLibraryBundledPath(@"LatexPanel/completion.plist"), TSLibraryShapeOfBundledCheck(TSLibraryLaTeXPanelAnyLength())))
-		completionDictionary=[NSDictionary dictionaryWithContentsOfFile:completionPath];
-	else
-		completionDictionary=[NSDictionary dictionaryWithContentsOfFile:
-			TSLibraryBundledPath(@"LatexPanel/completion.plist") ?: @""];
+	NSDictionary	*completionDictionary = [self readCompletionKeeping:NO] ?: @{};
 
 	[super windowDidLoad];
-
 	[[NSNotificationCenter defaultCenter] addObserver: self selector:@selector(panelDidMove:)
 												 name:NSWindowDidMoveNotification object:[self window]];
 	[[NSNotificationCenter defaultCenter] addObserver: self selector:@selector(panelWillClose:)
@@ -336,17 +453,6 @@ static id _sharedInstance = nil;
 	[[self window] setHidesOnDeactivate: YES];
 	// [self window] is actually an NSPanel, so it responds to the message below
 	[(NSPanel *)[self window] setBecomesKeyOnlyIfNeeded: YES];
-
-	arrayFunctions1=[[NSArray alloc] initWithArray:[completionDictionary objectForKey:@"Functions1"]];
-	arrayEnvironments=[[NSArray alloc] initWithArray:[completionDictionary objectForKey:@"Environments" ]];
-	arrayTypeface=[[NSArray alloc] initWithArray:[completionDictionary objectForKey:@"Typeface" ]];
-	arrayInternational=[[NSArray alloc] initWithArray:[completionDictionary objectForKey:@"International" ]];
-	arrayGreek=[[NSArray alloc] initWithArray:[completionDictionary objectForKey:@"Greek" ]];
-	arrayMath=[[NSArray alloc] initWithArray:[completionDictionary objectForKey:@"Math" ]];
-	arraySymbols=[[NSArray alloc] initWithArray:[completionDictionary objectForKey:@"Symbols" ]];
-	// added by G.K.
-	arrayCustomized=[[NSArray alloc] initWithArray:[completionDictionary objectForKey:@"Customized" ]];
-	// end add
 
 	notifcenter=[NSNotificationCenter defaultCenter];
 	if ([[NSUserDefaults standardUserDefaults] boolForKey:LPanelOutlinesKey]) {
@@ -397,34 +503,10 @@ static id _sharedInstance = nil;
 		}
 	}
 
-	// added by G.K.
-	// The custom buttons have their names whether or not LPanelOutlines is NO.
-	aButtons = [arrayCustomized count]/2;
-	for (i=0;i<aButtons;i++) {
-		[[custombuttonmatrix cellWithTag:i] setEnabled:YES];
-		[[custombuttonmatrix cellWithTag:i] setBordered:YES];
-		[[custombuttonmatrix cellWithTag:i] setTitle:[arrayCustomized objectAtIndex:(i*2)]];
-		[[custombuttonmatrix cellWithTag:i] setShowsBorderOnlyWhileMouseInside:
-			[[NSUserDefaults standardUserDefaults] boolForKey:LPanelOutlinesKey]];
-	}
-	[custombuttonmatrix setNeedsDisplay:YES];
-	// end add
-
-	// The pictures of the symbols follow the light or dark appearance.
-	TSShowPictures(mathbuttonmatrix, @"m", arrayMath, ^NSInteger(NSInteger tag) { return tag; });
-	TSShowPictures(symbolsbuttonmatrix, @"s", arraySymbols, ^NSInteger(NSInteger tag) { return tag; });
-	// The Greek buttons: tags 0-29 for the small letters, 44-54 for the capitals (putgreek:).
-	TSShowPictures(greekbuttonmatrix, @"g", arrayGreek, ^NSInteger(NSInteger tag) {
-		return tag < 30 ? tag : tag >= 44 ? tag - 14 : -1;
-	});
-
-	TSShowEnvironmentNames(environbuttonmatrix, arrayEnvironments);
-
-	[self installVariants];
+	[self applyCompletion:completionDictionary];
 	[self arrangeControls];
+	[self watchCompletion];
 }
-
-#pragma mark Other shapes of a symbol
 
 - (NSMatrix *)matrixOfGroup:(NSString *)group
 {
@@ -672,7 +754,10 @@ static id _sharedInstance = nil;
 - (IBAction)showWindow:(id)sender
 {
 	shown = YES;
-    
+	if ([self isWindowLoaded]) {
+		[self reloadCompletionIfChanged];
+		[self watchCompletion];
+	}
 	[super showWindow:sender];
 }
 
@@ -711,6 +796,9 @@ static id _sharedInstance = nil;
 #pragma mark Layout
 
 static const CGFloat TSLaTeXPanelMargin = 20;
+static const void *TSLeastCellWidthKey = &TSLeastCellWidthKey;
+// The widest a button of words is: \\subsubsection* and the longest words of the compiled panels fit.
+static const CGFloat TSLaTeXPanelLongestWord = 180;
 
 static NSRect TSUnionOfSubviews(NSView *view)
 {
@@ -746,27 +834,10 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		return NSMaxY([a frame]) > NSMaxY([b frame]) ? NSOrderedAscending : NSOrderedDescending;
 	}];
 
-	// Every button, symbol or word, has no frame of its own: a frame with rounded corners shows under the
-	// pointer (or all the time when LPanelOutlines is NO; TSLaTeXPanelButtonCell), and the symbols and words
-	// are in the color of text, not in the gray AppKit gives a title whose frame is hidden. The buttons are a
-	// little apart so that two frames never touch.
-	NSMutableParagraphStyle *centered = [[NSMutableParagraphStyle alloc] init];
-	[centered setAlignment:NSTextAlignmentCenter];
-	// The words in the regular size of text, as in the segmented controls; each page of words as wide as its
-	// widest word needs.
-	NSArray<NSMatrix *> *words = @[functionsbuttonmatrix, environbuttonmatrix, typefacebuttonmatrix, custombuttonmatrix];
-	NSFont *wordFont = [NSFont systemFontOfSize:[NSFont systemFontSize]];
-	for (NSMatrix *matrix in words) {
-		CGFloat width = [matrix cellSize].width;
-		for (NSButtonCell *cell in [matrix cells]) {
-			[cell setFont:wordFont];
-			width = MAX(width, ceil([[cell title] sizeWithAttributes:@{NSFontAttributeName: wordFont}].width) + 16);
-		}
-		[matrix setCellSize:NSMakeSize(width, [matrix cellSize].height)];
-	}
 	for (NSMatrix *matrix in @[mathbuttonmatrix, symbolsbuttonmatrix, greekbuttonmatrix, intlbuttonmatrix,
 							   functionsbuttonmatrix, environbuttonmatrix, typefacebuttonmatrix, custombuttonmatrix]) {
-		BOOL onHover = NO;
+		// The custom buttons in use may change when completion.plist does (reloadCompletion).
+		BOOL onHover = matrix == custombuttonmatrix && [[NSUserDefaults standardUserDefaults] boolForKey:LPanelOutlinesKey];
 		for (NSButtonCell *cell in [matrix cells]) {
 			if ([cell class] == [NSButtonCell class])
 				object_setClass(cell, [TSLaTeXPanelButtonCell class]);
@@ -777,17 +848,15 @@ static NSRect TSUnionOfSubviews(NSView *view)
 				[cell setShowsBorderOnlyWhileMouseInside:NO];
 				[cell setBordered:YES];
 				objc_setAssociatedObject(cell, TSOutlineOnHoverKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-				onHover = YES;
 			}
-			if ([[cell title] length])
-				[cell setAttributedTitle:[[NSAttributedString alloc] initWithString:[cell title] attributes:@{
-					NSFontAttributeName: [cell font] ?: [NSFont systemFontOfSize:[NSFont smallSystemFontSize]],
-					NSForegroundColorAttributeName: [NSColor labelColor], NSParagraphStyleAttributeName: centered}]];
+			onHover = onHover || TSShowsOutlineOnHover(cell);
 		}
 		[matrix setIntercellSpacing:NSMakeSize(4, 4)];
-		[matrix sizeToCells];
+		// The width of the words' buttons in the compiled panel, the least they have (layoutPages).
+		objc_setAssociatedObject(matrix, TSLeastCellWidthKey, @([matrix cellSize].width), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 		// A matrix whose buttons show their frames under the pointer is drawn again as the pointer enters it,
-		// moves over it and leaves it, so that the filled frame follows the pointer.
+		// moves over it and leaves it, so that the filled frame follows the pointer. Its tracking area is
+		// as large as the matrix (layoutPages).
 		if (!onHover)
 			continue;
 		TSLaTeXPanelPointerWatcher *watcher = [[TSLaTeXPanelPointerWatcher alloc] init];
@@ -795,58 +864,147 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		if (self.pointerWatchers == nil)
 			self.pointerWatchers = [NSMutableArray array];
 		[self.pointerWatchers addObject:watcher];
-		[matrix addTrackingArea:[[NSTrackingArea alloc] initWithRect:[matrix bounds]
-			options:NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveAlways
-			owner:watcher userInfo:nil]];
 	}
 
-	// Each page as large as its largest group of buttons; the panel as wide as the widest page.
 	NSMutableArray<NSSegmentedControl *> *choosers = [NSMutableArray array];
-	NSMutableArray<NSValue *> *pageSizes = [NSMutableArray array];
-	CGFloat width = 0;
 	for (NSTabView *page in pages) {
 		NSMutableArray<NSString *> *labels = [NSMutableArray array];
-		NSSize size = NSZeroSize;
-		for (NSTabViewItem *item in [page tabViewItems]) {
+		for (NSTabViewItem *item in [page tabViewItems])
 			[labels addObject:[item label]];
-			NSRect group = TSUnionOfSubviews([item view]);
-			size.width = MAX(size.width, NSWidth(group));
-			size.height = MAX(size.height, NSHeight(group));
-		}
 		NSSegmentedControl *chooser = [NSSegmentedControl segmentedControlWithLabels:labels trackingMode:NSSegmentSwitchTrackingSelectOne
 																			   target:self action:@selector(choosePage:)];
 		[chooser sizeToFit];
 		[chooser setAutoresizingMask:NSViewNotSizable];
 		[choosers addObject:chooser];
-		[pageSizes addObject:[NSValue valueWithSize:size]];
-		width = MAX(width, MAX(size.width, NSWidth([chooser frame])));
-	}
-	// The groups keep their sizes when their pages change size below.
-	for (NSTabView *page in pages)
+		[content addSubview:chooser];
+		[page setTabViewType:NSNoTabsNoBorder];
+		[page setAutoresizingMask:NSViewNotSizable];
+		// The groups keep their sizes when their pages change size.
 		for (NSTabViewItem *item in [page tabViewItems])
 			for (NSView *group in [[item view] subviews])
 				[group setAutoresizingMask:NSViewNotSizable];
+	}
+	// The button that opens completion.plist, the file of what the buttons insert, at the right of the
+	// segmented control of the lower group.
+	NSImage *pencil = [NSImage imageWithSystemSymbolName:@"square.and.pencil" accessibilityDescription:nil];
+	NSImage *picture = pencil ?: [NSImage imageNamed:NSImageNameActionTemplate] ?: [[NSImage alloc] initWithSize:NSMakeSize(16, 16)];
+	NSButton *edit = [NSButton buttonWithImage:picture target:self action:@selector(editCompletion:)];
+	[edit setTitle:@""];
+	[edit setBordered:NO];
+	[edit setImagePosition:NSImageOnly];
+	[edit setContentTintColor:[NSColor secondaryLabelColor]];
+	NSString *editTitle = NSLocalizedString(@"Edit LaTeX Panel Buttons…", @"LaTeX Panel: the button that opens completion.plist");
+	[edit setToolTip:editTitle];
+	[edit setAccessibilityLabel:editTitle];
+	[edit sizeToFit];
+	[edit setAutoresizingMask:NSViewNotSizable];
+	[content addSubview:edit];
+	self.editButton = edit;
+	self.buttonPages = pages;
+	self.pageChoosers = choosers;
+	[self layoutPagesKeepingTop:NO];
+	for (NSUInteger i = 0; i < [pages count]; i++) {
+		[pages[i] selectTabViewItemAtIndex:0];
+		[choosers[i] setSelectedSegment:0];
+	}
+}
+
+// The buttons of words as wide as their titles need, each page as large as its largest group of buttons and the
+// panel as wide as the widest page. Done again when completion.plist changes, with the top left corner of the
+// panel where it was.
+- (void)layoutPagesKeepingTop:(BOOL)keepTop
+{
+	NSWindow *window = [self window];
+	NSView *content = [window contentView];
+	NSArray<NSTabView *> *pages = self.buttonPages;
+	NSArray<NSSegmentedControl *> *choosers = self.pageChoosers;
+	if ([pages count] != 2 || [choosers count] != 2)
+		return;
+
+	// Every button, symbol or word, has no frame of its own: a frame with rounded corners shows under the
+	// pointer (or all the time when LPanelOutlines is NO; TSLaTeXPanelButtonCell), and the symbols and words
+	// are in the color of text, not in the gray AppKit gives a title whose frame is hidden. The buttons are a
+	// little apart so that two frames never touch.
+	NSMutableParagraphStyle *centered = [[NSMutableParagraphStyle alloc] init];
+	[centered setAlignment:NSTextAlignmentCenter];
+	[centered setLineBreakMode:NSLineBreakByTruncatingMiddle];
+	// The words in the regular size of text, as in the segmented controls; each page of words as wide as its
+	// widest word needs.
+	NSArray<NSMatrix *> *words = @[functionsbuttonmatrix, environbuttonmatrix, typefacebuttonmatrix, custombuttonmatrix];
+	NSFont *wordFont = [NSFont systemFontOfSize:[NSFont systemFontSize]];
+	for (NSMatrix *matrix in words) {
+		CGFloat width = [objc_getAssociatedObject(matrix, TSLeastCellWidthKey) doubleValue];
+		for (NSButtonCell *cell in [matrix cells]) {
+			[cell setFont:wordFont];
+			width = MAX(width, ceil([[cell title] sizeWithAttributes:@{NSFontAttributeName: wordFont}].width) + 16);
+		}
+		// A long name set in completion.plist does not make the panel wider than a screen: its middle is left out.
+		width = MIN(width, MAX([objc_getAssociatedObject(matrix, TSLeastCellWidthKey) doubleValue], TSLaTeXPanelLongestWord));
+		[matrix setCellSize:NSMakeSize(width, [matrix cellSize].height)];
+	}
+	for (NSMatrix *matrix in @[mathbuttonmatrix, symbolsbuttonmatrix, greekbuttonmatrix, intlbuttonmatrix,
+							   functionsbuttonmatrix, environbuttonmatrix, typefacebuttonmatrix, custombuttonmatrix]) {
+		for (NSButtonCell *cell in [matrix cells])
+			if ([[cell title] length])
+				[cell setAttributedTitle:[[NSAttributedString alloc] initWithString:[cell title] attributes:@{
+					NSFontAttributeName: [cell font] ?: [NSFont systemFontOfSize:[NSFont smallSystemFontSize]],
+					NSForegroundColorAttributeName: [NSColor labelColor], NSParagraphStyleAttributeName: centered}]];
+		[matrix sizeToCells];
+		[matrix setNeedsDisplay:YES];
+	}
+	for (TSLaTeXPanelPointerWatcher *watcher in self.pointerWatchers) {
+		NSMatrix *matrix = watcher.matrix;
+		for (NSTrackingArea *area in [[matrix trackingAreas] copy])
+			if ([area owner] == watcher)
+				[matrix removeTrackingArea:area];
+		[matrix addTrackingArea:[[NSTrackingArea alloc] initWithRect:[matrix bounds]
+			options:NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveAlways
+			owner:watcher userInfo:nil]];
+	}
+
+	NSMutableArray<NSValue *> *pageSizes = [NSMutableArray array];
+	CGFloat width = 0;
+	for (NSUInteger i = 0; i < [pages count]; i++) {
+		NSSize size = NSZeroSize;
+		for (NSTabViewItem *item in [pages[i] tabViewItems]) {
+			NSRect group = TSUnionOfSubviews([item view]);
+			size.width = MAX(size.width, NSWidth(group));
+			size.height = MAX(size.height, NSHeight(group));
+		}
+		[pageSizes addObject:[NSValue valueWithSize:size]];
+		CGFloat beside = i == 1 ? 2 * (NSWidth([self.editButton frame]) + 8) : 0;
+		width = MAX(width, MAX(size.width, NSWidth([choosers[i] frame]) + beside));
+	}
 	const CGFloat margin = TSLaTeXPanelMargin;
 	CGFloat height = margin;
 	for (NSUInteger i = 0; i < [pages count]; i++)
 		height += NSHeight([choosers[i] frame]) + 12 + [pageSizes[i] sizeValue].height + margin;
-	[window setContentSize:NSMakeSize(ceil(width + 2 * margin), ceil(height))];
+	NSSize contentSize = NSMakeSize(ceil(width + 2 * margin), ceil(height));
+	if (keepTop) {
+		NSRect frame = [window frameRectForContentRect:NSMakeRect(0, 0, contentSize.width, contentSize.height)];
+		NSRect old = [window frame];
+		frame.origin = NSMakePoint(NSMinX(old), NSMaxY(old) - NSHeight(frame));
+		[window setFrame:frame display:YES];
+	} else
+		[window setContentSize:contentSize];
 
 	CGFloat top = NSHeight([content bounds]) - margin;
 	for (NSUInteger i = 0; i < [pages count]; i++) {
 		NSTabView *page = pages[i];
 		NSSegmentedControl *chooser = choosers[i];
 		NSSize size = [pageSizes[i] sizeValue];
-		NSRect frame = [chooser frame];
-		frame.origin = NSMakePoint(round((NSWidth([content bounds]) - NSWidth(frame)) / 2), top - NSHeight(frame));
-		[chooser setFrame:frame];
-		[content addSubview:chooser];
-		top = NSMinY(frame) - 12;
-		[page setTabViewType:NSNoTabsNoBorder];
-		[page setAutoresizingMask:NSViewNotSizable];
+		NSRect place = [chooser frame];
+		place.origin = NSMakePoint(round((NSWidth([content bounds]) - NSWidth(place)) / 2), top - NSHeight(place));
+		[chooser setFrame:place];
+		if (i == 1) {
+			NSRect edit = [self.editButton frame];
+			edit.origin = NSMakePoint(NSWidth([content bounds]) - margin - NSWidth(edit), round(NSMidY(place) - NSHeight(edit) / 2));
+			[self.editButton setFrame:edit];
+		}
+		top = NSMinY(place) - 12;
 		[page setFrame:NSMakeRect(margin, top - size.height, width, size.height)];
 		top -= size.height + margin;
-		// Each group of buttons centered at the top of its page; every page opens at its first group.
+		// Each group of buttons centered at the top of its page.
 		for (NSTabViewItem *item in [page tabViewItems]) {
 			NSView *view = [item view];
 			NSRect group = TSUnionOfSubviews(view);
@@ -857,11 +1015,109 @@ static NSRect TSUnionOfSubviews(NSView *view)
 			for (NSView *subview in [view subviews])
 				[subview setFrameOrigin:NSMakePoint(NSMinX([subview frame]) + dx, NSMinY([subview frame]) + dy)];
 		}
-		[page selectTabViewItemAtIndex:0];
-		[chooser setSelectedSegment:0];
 	}
-	self.buttonPages = pages;
-	self.pageChoosers = choosers;
 }
+
+// Opens completion.plist in TeXShop, as plain text; the panel shows it again once it is saved.
+- (IBAction)editCompletion:(id)sender
+{
+	NSString *path = TSCompletionPath();
+	TSLibraryRestoreMissingFile(path, TSLibraryBundledPath(@"LatexPanel/completion.plist"), TSLibraryShapeOfBundledCheck(TSLibraryLaTeXPanelAnyLength()));
+	NSURL *url = [NSURL fileURLWithPath:path];
+	NSDocumentController *controller = [NSDocumentController sharedDocumentController];
+	if ([controller conformsToProtocol:@protocol(TSOwnTextFileOpening)]) {
+		id<TSOwnTextFileOpening> opener = (id<TSOwnTextFileOpening>)controller; // Swift: controller as? TSOwnTextFileOpening
+		[opener openOwnTextFileAtURL:url completionHandler:nil];
+	} else
+		[controller openDocumentWithContentsOfURL:url display:YES completionHandler:^(__unused NSDocument *document, __unused BOOL open, __unused NSError *error) {}];
+}
+
+// What leads to completion.plist: every folder on the way to the file, and on the way through each link met, a link
+// in the middle of the way included. The way is taken from the left as the system takes it: a link is followed
+// before a .. after it is. A folder tells when what is in it is saved, replaced, moved or made again.
+static void TSCollectWayTo(NSString *path, NSMutableOrderedSet<NSString *> *paths, NSInteger depth)
+{
+	NSArray<NSString *> *components = [path pathComponents];
+	if (depth > 32 || [components count] == 0 || ![components[0] isEqual:@"/"])
+		return;
+	NSFileManager *manager = [NSFileManager defaultManager];
+	NSString *reached = @"/";
+	[paths addObject:reached];
+	for (NSUInteger i = 1; i < [components count]; i++) {
+		NSString *component = components[i];
+		if ([component isEqual:@"."])
+			continue;
+		if ([component isEqual:@".."]) {
+			reached = [reached stringByDeletingLastPathComponent];
+			continue;
+		}
+		NSString *folder = reached;
+		reached = [folder stringByAppendingPathComponent:component];
+		[paths addObject:folder];
+		NSString *destination = [manager destinationOfSymbolicLinkAtPath:reached error:NULL];
+		if (destination != nil) {
+			NSArray<NSString *> *rest = [components subarrayWithRange:NSMakeRange(i + 1, [components count] - i - 1)];
+			// Only a / begins an absolute link: a ~ in a link is a name like any other.
+			NSString *start = [destination hasPrefix:@"/"] ? destination : [folder stringByAppendingPathComponent:destination];
+			TSCollectWayTo([NSString pathWithComponents:[@[start] arrayByAddingObjectsFromArray:rest]], paths, depth + 1);
+			return;
+		}
+		if (![manager fileExistsAtPath:reached])
+			return;
+	}
+	[paths addObject:reached];
+}
+
+// completion.plist is watched as what leads to it. Whatever happens there, the panel follows the file and the
+// watching starts again on what is there then.
+- (void)watchCompletion
+{
+	NSMutableOrderedSet<NSString *> *paths = [NSMutableOrderedSet orderedSet];
+	TSCollectWayTo(TSCompletionPath(), paths, 0);
+	// The same folders and file as watched already: the watching goes on.
+	NSMutableArray *signature = [NSMutableArray array];
+	for (NSString *watched in paths) {
+		NSDictionary *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath:watched error:NULL];
+		[signature addObject:@[watched, @([attributes fileSystemFileNumber])]];
+	}
+	if (self.completionWatchers != nil && [signature isEqual:self.completionWatchSignature])
+		return;
+	self.completionWatchSignature = signature;
+	for (dispatch_source_t watcher in self.completionWatchers)
+		dispatch_source_cancel(watcher);
+	NSMutableArray<dispatch_source_t> *watchers = [NSMutableArray array];
+	__weak TSLaTeXPanelController *weakSelf = self;
+	for (NSString *watched in paths) {
+		int descriptor = open([watched fileSystemRepresentation], O_EVTONLY);
+		if (descriptor < 0)
+			continue;
+		dispatch_source_t watcher = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, (uintptr_t)descriptor,
+			DISPATCH_VNODE_WRITE | DISPATCH_VNODE_EXTEND | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_ATTRIB,
+			dispatch_get_main_queue());
+		dispatch_source_set_event_handler(watcher, ^{
+			[weakSelf reloadCompletionIfChanged];
+			[weakSelf watchCompletion];
+		});
+		dispatch_source_set_cancel_handler(watcher, ^{ close(descriptor); });
+		dispatch_resume(watcher);
+		[watchers addObject:watcher];
+	}
+	self.completionWatchers = watchers;
+}
+
+// The buttons follow completion.plist when it has changed. A file that cannot be read leaves them as they are.
+- (void)reloadCompletionIfChanged
+{
+	if (![self isWindowLoaded] || [TSCompletionStamp(TSCompletionPath()) isEqual:self.completionStamp])
+		return;
+	NSDictionary *completion = [self readCompletionKeeping:YES];
+	if (completion == nil) {
+		NSBeep();
+		return;
+	}
+	[self applyCompletion:completion];
+	[self layoutPagesKeepingTop:YES];
+}
+
 
 @end

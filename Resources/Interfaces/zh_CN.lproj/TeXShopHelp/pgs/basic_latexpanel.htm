@@ -42,7 +42,7 @@
 <h1>LaTeX 面板</h1>
 <p>“窗口”>“LaTeX 面板…”会打开一个 LaTeX 代码面板，其中有数学符号、希腊字母、函数、带重音的字符和各国字符、环境以及字体命令。在源代码中点按要放代码的位置，然后点按面板中的按钮，其代码就会插入到插入点处。工作时，面板一直位于源代码窗口的前面。</p>
 <p>按钮分页排列。用面板各部分顶部的按钮选择页面：“数学”“希腊字母”“符号”“函数”和“国际”，以及“环境”“字样”和“自定义”。</p>
-<p>每个环境按钮都显示它开始的环境的名称，例如 <code>figure</code> 或 <code>pmatrix</code>。更改按钮插入的代码后，名称也会随之改变。<code>\begin{…}</code> 按钮把所选文本用作环境的名称。</p>
+<p>每个环境按钮都显示它开始的环境的名称，例如 <code>figure</code> 或 <code>pmatrix</code>。字体按钮显示它插入的命令，例如 <code>\textbf</code>；未改过名称的自定义按钮也一样。更改按钮插入的代码后，名称也会随之改变。<code>\begin{…}</code> 按钮把所选文本用作环境的名称。</p>
 <p>点按字体或环境按钮时如果选中了文本，所选文本会放入插入的代码中，例如 <code>\textbf{selected text}</code>。</p>
 <p>右下角带有小⌄的按钮可以选择符号的其他字形：例如 ⩽ 按钮可选 ≤ 和 ≦，<code>\emptyset</code> 按钮可选 <code>\varnothing</code>，希腊大写字母可选斜体大写字母。点按 ⌄，在菜单中选择字形。所选字形会被插入，在选择其他字形之前，该按钮会显示并插入所选字形。斜体大写字母需要 amsmath 宏包。</p>
 <p>有些符号需要 amssymb 宏包。在使用这些符号的文稿的导言区中加入这一行：</p>
@@ -58,7 +58,7 @@
 <p>“自定义”页面最多可放置十六个你自己的按钮。每个按钮在文件的 <code>Customized</code> 列表中由两个字符串定义，即按钮的名称和它插入的代码：</p>
 <pre>&lt;string&gt;Section&lt;/string&gt;
 &lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>以 UTF-8 保存此文件，然后退出并重新启动 TeXShop，即可在面板中看到更改。如果此文件缺失或损坏，TeXShop 会用自己的副本替换它。请参阅“<a href="configure_panel.htm">修改 LaTeX 面板</a>”和“<a href="advanced_plist.htm">~/Library/TeXShop 中的文件</a>”。</p>
+<p>面板下方标签右端的铅笔按钮会在 TeXShop 中打开此文件。以 UTF-8 保存后，面板会显示更改。如果保存的文件无法使用，按钮和文件都保持原样，你可以修正该文件。如果 TeXShop 启动时此文件缺失或损坏，TeXShop 会用自己的副本替换它。请参阅“<a href="configure_panel.htm">修改 LaTeX 面板</a>”和“<a href="advanced_plist.htm">~/Library/TeXShop 中的文件</a>”。</p>
 </main>
 </body>
 </html>

@@ -42,7 +42,7 @@
 <h1>LaTeX-venster</h1>
 <p>Venster › LaTeX-venster... opent een paneel met LaTeX-code: wiskundige symbolen, Griekse letters, functies, letters met accenten en internationale tekens, omgevingen en commando’s voor lettertypen. Klik in de bron op de plaats waar de code moet komen en klik dan op een knop in het paneel. De code ervan wordt bij het invoegpunt ingevoegd. Het paneel blijft vóór de bronvensters staan terwijl u werkt.</p>
 <p>De knoppen zijn over pagina’s verdeeld. Kies een pagina met de knoppen bovenaan elk deel van het paneel: ‘Wiskunde’, ‘Grieks’, ‘Symbolen’, ‘Functies’ en ‘Internationaal’, en ‘Omgevingen’, ‘Lettertype’ en ‘Aangepast’.</p>
-<p>Elke omgevingsknop toont de naam van de omgeving die hij begint, zoals <code>figure</code> of <code>pmatrix</code>. Als u de code wijzigt die een knop invoegt, verandert zijn naam mee. De knop <code>\begin{…}</code> gebruikt de geselecteerde tekst als naam van de omgeving.</p>
+<p>Elke omgevingsknop toont de naam van de omgeving die hij begint, zoals <code>figure</code> of <code>pmatrix</code>. De lettertypeknoppen tonen het commando dat ze invoegen, zoals <code>\textbf</code>, en zo ook de eigen knoppen waarvan u de naam niet hebt gewijzigd. Als u de code wijzigt die een knop invoegt, verandert zijn naam mee. De knop <code>\begin{…}</code> gebruikt de geselecteerde tekst als naam van de omgeving.</p>
 <p>Als er tekst is geselecteerd wanneer u op een knop voor een lettertype of omgeving klikt, komt de geselecteerde tekst in de ingevoegde code te staan, zoals in <code>\textbf{geselecteerde tekst}</code>.</p>
 <p>Een knop met een kleine punthaak in de rechteronderhoek biedt andere vormen van zijn symbool: ≤ en ≦ naast ⩽, <code>\varnothing</code> naast <code>\emptyset</code> en de schuine Griekse hoofdletters naast de rechte, onder andere. Klik op de punthaak en kies een vorm in het menu. De vorm wordt ingevoegd, en de knop toont en voegt die in tot u een andere kiest. De schuine hoofdletters hebben het pakket amsmath nodig.</p>
 <p>Sommige symbolen hebben het pakket amssymb nodig. Voeg deze regel toe aan de preambule van een document dat ze gebruikt:</p>
@@ -58,7 +58,7 @@
 <p>De pagina ‘Aangepast’ heeft ruimte voor maximaal zestien eigen knoppen. Elke knop wordt in de lijst <code>Customized</code> van het bestand gedefinieerd door twee strings, de naam van de knop en de code die hij invoegt:</p>
 <pre>&lt;string&gt;Section&lt;/string&gt;
 &lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>Bewaar het bestand in UTF-8, stop TeXShop en start het opnieuw om de wijzigingen in het paneel te zien. Als het bestand ontbreekt of beschadigd is, vervangt TeXShop het door zijn eigen exemplaar. Zie <a href="configure_panel.htm">Het LaTeX-venster aanpassen</a> en <a href="advanced_plist.htm">Bestanden in ~/Library/TeXShop</a>.</p>
+<p>De potloodknop rechts van de onderste tabbladen van het venster opent het bestand in TeXShop. Bewaar het in UTF-8, en het venster toont de wijzigingen. Als het bewaarde bestand niet kan worden gebruikt, blijven de knoppen en het bestand zoals ze zijn, zodat u het bestand kunt verbeteren. Als het bestand bij het starten van TeXShop ontbreekt of beschadigd is, vervangt TeXShop het door zijn eigen exemplaar. Zie <a href="configure_panel.htm">Het LaTeX-venster aanpassen</a> en <a href="advanced_plist.htm">Bestanden in ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

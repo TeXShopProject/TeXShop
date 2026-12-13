@@ -182,12 +182,13 @@ static BOOL TSIllustratorIsFile(NSURL *url)
 // TeXShop's own text files are not TeX source. However one is opened, it is a plain text file:
 // no encoding magic comment, no \UTF commands and no conversion of characters for TeX, read and
 // saved in the encoding TeXShop reads it in, and edited in TeXShop also when an external editor
-// is used for sources. The spell checking rules are read only as UTF-8; the command completion
-// file as UTF-8, or else in the encoding of new files.
+// is used for sources. The spell checking rules and the file of the LaTeX Panel's buttons are read
+// only as UTF-8; the command completion file as UTF-8, or else in the encoding of new files.
 typedef NS_ENUM(NSInteger, TSOwnTextFileKind) {
 	TSOwnTextFileNone = 0,
 	TSOwnTextFileSpellingRules,
-	TSOwnTextFileCommandCompletion
+	TSOwnTextFileCommandCompletion,
+	TSOwnTextFileLaTeXPanel
 };
 
 static BOOL TSIsSameFile(NSURL *url, NSString *path)
@@ -218,7 +219,7 @@ static TSOwnTextFileKind TSRecordedOwnTextFileKind(NSURL *url)
 	char value = 0;
 	if (! url.isFileURL || getxattr(url.fileSystemRepresentation, TSOwnTextFileAttribute, &value, 1, 0, 0) != 1)
 		return TSOwnTextFileNone;
-	return (value == '1' || value == '2') ? (TSOwnTextFileKind)(value - '0') : TSOwnTextFileNone;
+	return (value >= '1' && value <= '3') ? (TSOwnTextFileKind)(value - '0') : TSOwnTextFileNone;
 }
 
 static TSOwnTextFileKind TSOwnTextFileForURL(NSURL *url)
@@ -230,6 +231,8 @@ static TSOwnTextFileKind TSOwnTextFileForURL(NSURL *url)
 		return TSOwnTextFileSpellingRules;
 	if (TSIsSameFile(url, CommandCompletionPathRegular) || TSIsSameFile(url, CommandCompletionPathXML))
 		return TSOwnTextFileCommandCompletion;
+	if (TSIsSameFile(url, [LatexPanelPath stringByAppendingPathComponent: @"completion.plist"]))
+		return TSOwnTextFileLaTeXPanel;
 	return TSOwnTextFileNone;
 }
 
@@ -3318,7 +3321,7 @@ in other code when an external editor is being used. */
 		_encodingFromMagicComment = NO;
 		forcedEncoding = 0;
 		BOOL utf8 = [[NSString alloc] initWithData: myData encoding: NSUTF8StringEncoding] != nil;
-		encoding = (utf8 || _ownTextFile == TSOwnTextFileSpellingRules) ?
+		encoding = (utf8 || _ownTextFile == TSOwnTextFileSpellingRules || _ownTextFile == TSOwnTextFileLaTeXPanel) ?
 			NSUTF8StringEncoding : [[TSEncodingSupport sharedInstance] defaultEncoding];
 	} else if (forcedEncoding != 0)
 		encoding = forcedEncoding;
