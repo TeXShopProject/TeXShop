@@ -10,7 +10,7 @@ that names the item by a former title reaches it through the table of former tit
 (TSLegacyMenuTitles.inc). The help books and the manual use only the new name, and no menu title,
 help page or the manual names the item with an arrow. Nothing is shown on screen.
 """
-import plistlib, re, subprocess, sys
+import html, plistlib, re, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,17 +76,27 @@ if check.returncode:
     fail('TSLegacyMenuTitles.inc is up to date: ' + (check.stdout + check.stderr).strip()[-400:])
 
 # The help books and the manual use the new name only. The release notes of earlier versions in
-# whatisnew.htm are a record of their time and keep the names they used.
+# whatisnew.htm are a record of their time and keep the names they used. Pages are compared as they
+# are read: tags left out and character references such as &hArr; turned into their characters.
+def shown(markup):
+    return html.unescape(re.sub(r'<[^>]+>', '', markup))
+
+
+# Each paragraph or list item that tells of Command-1 in these pages, and how many there are.
+PLACES = {'basic_typesetting.htm': 2, 'advanced_root.htm': 1}
 for language, (new, formers) in TITLES.items():
     folder = 'en' if language == 'Base' else language
-    for name in ('basic_typesetting.htm', 'advanced_root.htm'):
+    for name, count in PLACES.items():
         page = (ROOT / f'Resources/Interfaces/{folder}.lproj/TeXShopHelp/pgs/{name}').read_text(encoding='utf-8')
-        if new not in page or '<kbd>⌘1</kbd>' not in page:
-            fail(f'{folder}: {name} names {new!r} with Command-1')
+        body = re.sub(r'(?s)<head>.*?</head>', '', page)
+        blocks = [shown(b) for b in re.findall(r'(?s)<(?:p|li)\b[^>]*>(.*?)</(?:p|li)>', body)]
+        told = [b for b in blocks if '⌘1' in b]
+        if len(told) != count or any(new not in b or any(arrow in b for arrow in ARROWS) for b in told):
+            fail(f'{folder}: {name} names {new!r} in each of its {count} places that tell of Command-1, found {told}')
     for page in sorted((ROOT / f'Resources/Interfaces/{folder}.lproj/TeXShopHelp').rglob('*.htm*')):
         if page.name == 'whatisnew.htm':
             continue
-        text = page.read_text(encoding='utf-8', errors='replace')
+        text = shown(page.read_text(encoding='utf-8', errors='replace'))
         for old in formers:
             if old != new and old in text:
                 fail(f'{folder}: {page.name} no longer names {old!r}')
