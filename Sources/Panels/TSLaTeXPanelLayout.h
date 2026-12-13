@@ -31,6 +31,26 @@ FOUNDATION_EXPORT const CGFloat TSLaTeXPanelSmallestTitleSize;
 /// The width of a group of cells.
 + (CGFloat)groupWidthOfCellWidth:(CGFloat)cellWidth columns:(NSInteger)columns;
 
+/// The space between the panel's edges and what it holds.
++ (CGFloat)panelMargin;
+/// The panel's window, kept weakly while it is made (the panel sets it): the screen the panel and the settings measure by.
+@property (class, nullable) NSWindow *panelWindow;
+/// The screen the panel and the settings measure by: the one the panel overlaps most while it is shown; else the
+/// one holding the place kept for it (`origin`, PanelOriginX and PanelOriginY); else the main screen.
++ (nullable NSScreen *)referenceScreenWithKeptOrigin:(NSPoint)origin;
+/// The widest a group may be on a screen: its visible width less the panel's margins; unlimited without a screen.
++ (CGFloat)maximumGroupWidthOnScreen:(nullable NSScreen *)screen;
+/// The cells of each group as the panel and the settings make them, from the titles of the groups' buttons and
+/// whether a button of a group has other shapes: the size of a cell of each group by its name. The custom buttons
+/// take the cells of the Functions buttons. `leastSizes` are the compiled panel's cells.
++ (NSDictionary<NSString *, NSValue *> *)cellSizesForTitles:(NSDictionary<NSString *, NSArray<NSString *> *> *)titles
+												  variants:(NSSet<NSString *> *)groupsWithVariants
+												leastSizes:(NSDictionary<NSString *, NSValue *> *)leastSizes
+												   columns:(NSDictionary<NSString *, NSNumber *> *)columns
+										 maximumGroupWidth:(CGFloat)maximumGroupWidth;
+/// The groups whose cells are as wide as their titles need.
++ (NSSet<NSString *> *)groupsOfWords;
+
 @end
 
 NS_ASSUME_NONNULL_END

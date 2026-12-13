@@ -88,9 +88,9 @@ static void CheckOwnerNavigation(TSPreferences *owner,TSSettingsWindowController
     Check([walked isEqual:@[TSSettingsCategoryPreview,TSSettingsCategoryConsole,TSSettingsCategoryTypesetting,TSSettingsCategoryAppearance]],[NSString stringWithFormat:@"Up arrow walks back Preview, Console, Typesetting, Themes: %@",walked]);
     {NSDictionary *before=[TSIsolatedAppKitDefaults.values copy];
      [TSIsolatedAppKitDefaults setObject:TSSettingsCategoryPreview forKey:TSSettingsSelectedCategoryKey];[shell endSession];[shell beginSession];
-     Check([shell.history.currentIdentifier isEqual:TSSettingsCategoryPreview] && shell.categoryTable.selectedRow==10,[NSString stringWithFormat:@"A stored Preview selection reopens Preview in its new row (row %ld)",(long)shell.categoryTable.selectedRow]);
+     Check([shell.history.currentIdentifier isEqual:TSSettingsCategoryPreview] && shell.categoryTable.selectedRow==11,[NSString stringWithFormat:@"A stored Preview selection reopens Preview in its new row (row %ld)",(long)shell.categoryTable.selectedRow]);
      [TSIsolatedAppKitDefaults setObject:TSSettingsCategoryTypesetting forKey:TSSettingsSelectedCategoryKey];[shell endSession];[shell beginSession];
-     Check([shell.history.currentIdentifier isEqual:TSSettingsCategoryTypesetting] && shell.categoryTable.selectedRow==8,[NSString stringWithFormat:@"A stored Typesetting selection reopens Typesetting in its new row (row %ld)",(long)shell.categoryTable.selectedRow]);
+     Check([shell.history.currentIdentifier isEqual:TSSettingsCategoryTypesetting] && shell.categoryTable.selectedRow==9,[NSString stringWithFormat:@"A stored Typesetting selection reopens Typesetting in its new row (row %ld)",(long)shell.categoryTable.selectedRow]);
      TSIsolatedAppKitDefaults.values=[before mutableCopy];}
     // Equal-scoring search results keep the sidebar order of their categories.
     {NSArray *third=@[TSSettingsCategoryTypesetting,TSSettingsCategoryConsole,TSSettingsCategoryPreview];NSMutableSet *pairs=[NSMutableSet set];
@@ -170,7 +170,7 @@ static void CheckOwnerNavigation(TSPreferences *owner,TSSettingsWindowController
     }
     method_setImplementation(alertMethod,oldAlert);
     Check((shell.window.styleMask&NSWindowStyleMaskFullSizeContentView)!=0 && shell.contentScroll.documentView.isFlipped,@"Full-height shell keeps a top-origin document");
-    Check([shell.categoryIdentifiers isEqual:@[@"general",@"documents",@"editor",@"keyboard",@"spelling",@"appearance",@"typesetting",@"console",@"preview",@"updates"]] && shell.categoryTable.numberOfRows==13,@"Ten categories retain stable order and three grouping gaps");
+    Check([shell.categoryIdentifiers isEqual:@[@"general",@"documents",@"editor",@"keyboard",@"latexpanel",@"spelling",@"appearance",@"typesetting",@"console",@"preview",@"updates"]] && shell.categoryTable.numberOfRows==14,@"Eleven categories retain stable order and three grouping gaps");
     {NSMutableArray *starts=[NSMutableArray array];for(NSString *category in shell.categoryIdentifiers)if([TSSettingsCategory standardCategoryWithIdentifier:category].startsGroup)[starts addObject:category];
      Check([starts isEqual:@[@"editor",@"typesetting",@"updates"]],@"Keyboard follows Editor in its group; Typesetting starts the third group; Updates is a group of its own");}
     for(NSString *category in shell.categoryIdentifiers){BOOL selected=[shell selectCategoryIdentifier:category];[shell.window.contentView layoutSubtreeIfNeeded];NSView *view=[category isEqual:TSSettingsCategoryKeyboard]?[[shell valueForKey:@"keyboardPane"]view]:[shell viewForCategoryIdentifier:category];Check(selected && view.window==shell.window,[NSString stringWithFormat:@"Selected %@ current %@ attached %@ expected %@ accepted %d",category,shell.history.currentIdentifier,view.window,shell.window,selected]);}

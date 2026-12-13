@@ -34,6 +34,7 @@
 #import "UseSparkle.h"
 
 #import "TSPreferences+LiveSettings.h"
+#import "TSLaTeXPanelPaneController.h"
 #import "TSSettingsWindowController.h"
 #import "TSEnginePathDiscovery.h"
 #import "TSPreferenceProfile.h"
@@ -709,6 +710,14 @@ Loads the .nib file if necessary, fills all the controls with the values from th
     [self.settingsController selectCategoryIdentifier:TSSettingsCategoryAppearance];
 }
 
+- (BOOL)showLaTeXPanelSettingsWithGroup:(NSString *)group button:(NSString *)button
+{
+    [self showPreferences:self];
+    if (self.settingsController == nil || _prefsWindow.attachedSheet != nil) return NO;
+    if (![self.settingsController selectCategoryIdentifier:TSSettingsCategoryLaTeXPanel]) return NO;
+    return [self.latexPanelPane showGroup:group button:button];
+}
+
 - (BOOL)prepareSettingsWindow
 {
     if (self.settingsController != nil) return YES;
@@ -741,6 +750,13 @@ Loads the .nib file if necessary, fills all the controls with the values from th
         TSShortcutPaneController *keyboard = [[TSShortcutPaneController alloc] initWithShortcuts:[TSKeyboardShortcuts sharedController]];
         keyboard.settingsHeader = keyboardOptions;
         return keyboard;
+    };
+    __weak TSPreferences *weakPreferences = self;
+    controller.paneEntriesProvider = ^NSArray<TSSettingsSearchEntry *> * {
+        return [weakPreferences.latexPanelPane settingsSearchEntries] ?: @[];
+    };
+    controller.paneTargetHandler = ^(TSSettingsCategoryID category, NSString *target) {
+        if ([category isEqualToString:TSSettingsCategoryLaTeXPanel]) [weakPreferences.latexPanelPane showSearchTarget:target];
     };
     [controller hostPaneControllers:panes footer:nil];
     _prefsWindow = newWindow;
@@ -3124,6 +3140,8 @@ A tag of 0 means "no", a tag of 1 means "yes".
 - (BOOL)finishPreferenceEditing:(BOOL)showError
 {
     if (showError && _prefsWindow.attachedSheet != nil) return NO;
+    // What is typed in LaTeX Panel is saved, not checked.
+    [self.latexPanelPane commitPendingEdit];
     BOOL valid = YES;
     for (NSControl *field in self.inputRules) {
         if (field.currentEditor != nil && ![self commitPreferenceField:field showError:showError reflect:showError]) {

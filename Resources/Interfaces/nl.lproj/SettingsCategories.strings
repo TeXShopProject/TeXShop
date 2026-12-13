@@ -353,3 +353,5 @@
 "catalog.typesetting.9.0.note" = "Vervangt bij het bewaren tekens buiten JIS X 0208 door \\UTF{XXXX} (of \\CID{nummer} voor glyphvarianten).";
 "catalog.typesetting.9.0.former" = "Ondersteuning voor het otf-pakket";
 "group.typesetting.9.former" = "pTeX-ondersteuning (voor Japan)";
+"latexpanel" = "LaTeX-venster";
+"latexpanel.summary" = "De knoppen van het LaTeX-venster en wat ze invoegen.";

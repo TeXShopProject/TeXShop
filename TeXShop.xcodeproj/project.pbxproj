@@ -342,6 +342,8 @@
 		EF5590000000000000000001 /* TeXShop.icon in Resources */ = {isa = PBXBuildFile; fileRef = EF5590000000000000000002; };
 		E18300000000000000000000 = {isa = PBXBuildFile; fileRef = E18200000000000000000010; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		E18300000000000000000001 = {isa = PBXBuildFile; fileRef = E18200000000000000000110; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
+		4CE8428FFECA4009AB06BB66 /* TSLaTeXPanelButtonGrid.m in Sources */ = {isa = PBXBuildFile; fileRef = F2BD064C66DF412682535CA9 /* TSLaTeXPanelButtonGrid.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
+		FF8875FF377E4A04AD5C9052 /* TSLaTeXPanelPaneController.m in Sources */ = {isa = PBXBuildFile; fileRef = 7D3FB8B09CE54E898867B46E /* TSLaTeXPanelPaneController.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		E18300000000000000000002 = {isa = PBXBuildFile; fileRef = E18200000000000000000210; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		E18300000000000000000003 = {isa = PBXBuildFile; fileRef = E18200000000000000000310; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		E18300000000000000000005 = {isa = PBXBuildFile; fileRef = E18200000000000000000510; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
@@ -1172,6 +1174,10 @@
 		E18200000000000000000100 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsCategoryList.h; sourceTree = "<group>"; };
 		E18200000000000000000110 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsCategoryList.m; sourceTree = "<group>"; };
 		E18200000000000000000200 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsStateStore.h; sourceTree = "<group>"; };
+		65138D52BDEF4B079E34C15B /* TSLaTeXPanelButtonGrid.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelButtonGrid.h; sourceTree = "<group>"; };
+		F2BD064C66DF412682535CA9 /* TSLaTeXPanelButtonGrid.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelButtonGrid.m; sourceTree = "<group>"; };
+		A963ACBDB9B84A97BBD1F03E /* TSLaTeXPanelPaneController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelPaneController.h; sourceTree = "<group>"; };
+		7D3FB8B09CE54E898867B46E /* TSLaTeXPanelPaneController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelPaneController.m; sourceTree = "<group>"; };
 		E18200000000000000000210 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsStateStore.m; sourceTree = "<group>"; };
 		E18200000000000000000300 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsSidebarRow.h; sourceTree = "<group>"; };
 		E18200000000000000000310 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsSidebarRow.m; sourceTree = "<group>"; };
@@ -1668,6 +1674,10 @@
 				E18200000000000000000510 /* TSKeyBindingsController.m */,
 				E18200000000000000000200 /* TSSettingsStateStore.h */,
 				E18200000000000000000210 /* TSSettingsStateStore.m */,
+				A963ACBDB9B84A97BBD1F03E /* TSLaTeXPanelPaneController.h */,
+				7D3FB8B09CE54E898867B46E /* TSLaTeXPanelPaneController.m */,
+				65138D52BDEF4B079E34C15B /* TSLaTeXPanelButtonGrid.h */,
+				F2BD064C66DF412682535CA9 /* TSLaTeXPanelButtonGrid.m */,
 				E18000000000000000000004 /* TSSettingsWindowController.h */,
 				E18000000000000000000002 /* TSSettingsWindowController.m */,
 				E17200000000000000000003 /* TSThemeFileStore.h */,
@@ -2501,6 +2511,8 @@
 				E18300000000000000000000,
 				E18300000000000000000001,
 				E18300000000000000000002,
+				FF8875FF377E4A04AD5C9052 /* TSLaTeXPanelPaneController.m in Sources */,
+				4CE8428FFECA4009AB06BB66 /* TSLaTeXPanelButtonGrid.m in Sources */,
 				E18300000000000000000003,
 				E18300000000000000000004,
 				E18300000000000000000005,

@@ -27,6 +27,10 @@
       "height": 934.0,
       "reference_sha256": "193432fb03cd3271db786600b8e8479ae34b396435b40096d31c98d247fb21c0"
     },
+    "latexpanel": {
+      "height": 624.0,
+      "note": "2026-12-14: Settings › LaTeX Panel has no lab capture; its height is the pane built from the specification (LaTeXパネル設定ペイン仕様, §3.1 layout) at 570 points, with the Math grid shown."
+    },
     "preview": {
       "height": 1048.0,
       "reference_sha256": "4b4f5df0463a80a25ecd0a0dbac0acdf6065d3250b7fc876abfabc17bf767df1"

@@ -34,6 +34,10 @@
 @synthesize entries = _entries, categoryOrder = _categoryOrder;
 - (instancetype)initWithBundle:(NSBundle *)bundle categoryOrder:(NSArray<TSSettingsCategoryID> *)order commandNames:(NSArray<NSString *> *)names
 {
+    return [self initWithBundle:bundle categoryOrder:order commandNames:names entries:@[]];
+}
+- (instancetype)initWithBundle:(NSBundle *)bundle categoryOrder:(NSArray<TSSettingsCategoryID> *)order commandNames:(NSArray<NSString *> *)names entries:(NSArray<TSSettingsSearchEntry *> *)more
+{
     self = [super init];
     if (self == nil) return nil;
     _categoryOrder = [order copy];
@@ -89,6 +93,7 @@
     for (NSString *name in names) if (name.length) {
         [entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryKeyboard target:@"shortcut.commands" text:name weight:TSSettingsSearchWeightCommand command:YES]];
     }
+    for (TSSettingsSearchEntry *entry in more) if ([order containsObject:entry.category]) [entries addObject:entry];
     _entries = [entries copy];
     return self;
 }

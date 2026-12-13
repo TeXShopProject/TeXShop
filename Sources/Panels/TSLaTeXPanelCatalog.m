@@ -31,6 +31,7 @@ static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 @property (copy) NSDictionary<NSString *, NSString *> *legacyTitles;
 @property (copy) NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *titles;
 @property (copy) NSDictionary<NSString *, NSDictionary *> *layout;
+@property (copy) NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *groupTitles;
 @property (copy) NSDictionary<NSString *, NSDictionary<NSString *, NSArray *> *> *cellSizes;
 @end
 
@@ -127,6 +128,7 @@ static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 	self.legacyTitles = legacyTitles;
 	self.titles = TSValueOfClass(propertyList[@"Titles"], [NSDictionary class]) ?: @{};
 	self.layout = TSValueOfClass(propertyList[@"Layout"], [NSDictionary class]) ?: @{};
+	self.groupTitles = TSValueOfClass(propertyList[@"GroupTitles"], [NSDictionary class]) ?: @{};
 	self.cellSizes = TSValueOfClass(propertyList[@"CellSizes"], [NSDictionary class]) ?: @{};
 	return self;
 }
@@ -196,6 +198,25 @@ static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 - (NSArray<NSString *> *)languages
 {
 	return [[self.titles allKeys] sortedArrayUsingSelector:@selector(compare:)];
+}
+
+- (NSString *)currentLanguage
+{
+	for (NSString *localization in [[NSBundle mainBundle] preferredLocalizations]) {
+		NSString *language = [localization isEqualToString:@"zh-Hans"] ? @"zh_CN" : localization;
+		if ([self.languages containsObject:language] && ![language isEqualToString:@"Base"])
+			return language;
+		if ([language isEqualToString:@"en"] || [language isEqualToString:@"Base"])
+			return nil;
+	}
+	return nil;
+}
+
+- (NSString *)titleOfGroup:(NSString *)group language:(NSString *)language
+{
+	NSDictionary *titles = (language != nil ? TSValueOfClass(self.groupTitles[language], [NSDictionary class]) : nil)
+		?: TSValueOfClass(self.groupTitles[@"Base"], [NSDictionary class]);
+	return TSValueOfClass(titles[group], [NSString class]) ?: group;
 }
 
 - (NSString *)compiledTitleOfButton:(NSString *)identifier language:(NSString *)language

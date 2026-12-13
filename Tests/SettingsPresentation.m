@@ -29,7 +29,7 @@ int main(int argc, const char **argv) { @autoreleasepool {
     NSDictionary *design=[NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:@(argv[1])] options:0 error:NULL];
     NSDictionary *categories=design[@"categories"];
     TSSettingsCategoryList *list=[TSSettingsCategoryList standardList];
-    Check(categories.count==10 && list.categories.count==10,@"All reference icons covered");
+    Check(categories.count==11 && list.categories.count==11,@"All reference icons covered");
     for (TSSettingsCategory *category in list.categories) {
         NSDictionary *expected=categories[category.identifier];
         Check([category.symbolName isEqual:expected[@"symbol"]],@"Category uses the exact mockup symbol");

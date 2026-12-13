@@ -260,7 +260,7 @@ int main(int argc,char **argv){@autoreleasepool{
   printf("PASS: %lu wells of %lu themes without one to three paired colors, in both appearances, show the colors drawn\n",(unsigned long)compared,(unsigned long)named.count);
  }
  Check([factory[AutoSaveEnabledKey] isEqual:@"YES"] && ![[owner valueForKey:@"keepBackupButton"]isEnabled],@"Factory string YES disables backup at first opening");
- TSSettingsWindowController *shell=owner.settingsController;Check(shell.categoryIdentifiers.count==10,@"Ten approved categories");
+ TSSettingsWindowController *shell=owner.settingsController;Check(shell.categoryIdentifiers.count==11,@"Eleven approved categories");
  // Each category refresh is independent; repeated refresh cannot persist values.
  NSArray<NSArray<NSString *> *> *refreshCases=@[
   @[@"general",@"UseExternalEditor",@"externalEditorButton"],

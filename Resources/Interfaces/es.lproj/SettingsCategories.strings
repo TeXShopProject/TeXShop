@@ -353,3 +353,5 @@
 "catalog.typesetting.9.0.note" = "Al guardar, sustituye los caracteres que no pertenecen a JIS X 0208 por \\UTF{XXXX} (o \\CID{número} para variantes de glifos).";
 "catalog.typesetting.9.0.former" = "Compatibilidad con el paquete otf";
 "group.typesetting.9.former" = "Soporte pTeX (japonés)";
+"latexpanel" = "Panel LaTeX";
+"latexpanel.summary" = "Los botones del panel LaTeX y lo que insertan.";

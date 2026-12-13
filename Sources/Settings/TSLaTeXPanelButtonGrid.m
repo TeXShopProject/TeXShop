@@ -1,0 +1,425 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#import "TSLaTeXPanelButtonGrid.h"
+#import "TSLaTeXPanelLayout.h"
+
+NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIdentifier)
+{
+	return [@"latexpanel.button." stringByAppendingString:buttonIdentifier];
+}
+
+@implementation TSLaTeXPanelGridItem
+
+- (instancetype)initWithIdentifier:(NSString *)identifier title:(NSString *)title pictureName:(NSString *)pictureName
+				accessibilityLabel:(NSString *)accessibilityLabel changed:(BOOL)changed shapeCount:(NSUInteger)shapeCount
+						   enabled:(BOOL)enabled
+{
+	if ((self = [super init])) {
+		_identifier = [identifier copy];
+		_title = [title copy];
+		_pictureName = [pictureName copy];
+		_accessibilityLabel = [accessibilityLabel copy];
+		_changed = changed;
+		_shapeCount = shapeCount;
+		_enabled = enabled;
+	}
+	return self;
+}
+
+- (BOOL)isEqual:(id)object
+{
+	if (object == self)
+		return YES;
+	if (![object isKindOfClass:[TSLaTeXPanelGridItem class]])
+		return NO;
+	TSLaTeXPanelGridItem *other = object;
+	return [self.identifier isEqualToString:other.identifier] && [self.title isEqualToString:other.title]
+		&& (self.pictureName == other.pictureName || [self.pictureName isEqualToString:other.pictureName ?: @""])
+		&& [self.accessibilityLabel isEqualToString:other.accessibilityLabel] && self.changed == other.changed
+		&& self.shapeCount == other.shapeCount && self.enabled == other.enabled;
+}
+
+- (NSUInteger)hash
+{
+	return [self.identifier hash] ^ [self.title hash];
+}
+
+@end
+
+@interface TSLaTeXPanelGridCell ()
+@property (readwrite, nullable) TSLaTeXPanelGridItem *item;
+@property (readwrite, getter=isSelected) BOOL selected;
+@property BOOL fixedWidth;
+@property NSUInteger place;
+@property (weak) TSLaTeXPanelButtonGrid *grid;
+@end
+
+@interface TSLaTeXPanelButtonGrid ()
+@property (readwrite, copy) NSArray<TSLaTeXPanelGridCell *> *cells;
+@property NSInteger rows, columns;
+@property NSSize cellSize;
+@property BOOL reorderable;
+- (void)chooseCell:(TSLaTeXPanelGridCell *)cell;
+@end
+
+@implementation TSLaTeXPanelGridCell
+
+- (BOOL)isFlipped
+{
+	return YES;
+}
+
+- (NSView *)hitTest:(NSPoint)point
+{
+	// The grid handles the clicks and drags.
+	return nil;
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+	NSRect bounds = NSInsetRect([self bounds], 0.5, 0.5);
+	NSBezierPath *frame = [NSBezierPath bezierPathWithRoundedRect:bounds xRadius:6 yRadius:6];
+	TSLaTeXPanelGridItem *item = self.item;
+	if (item == nil) {
+		// An empty place of the custom buttons: dashed, with a plus.
+		CGFloat dashes[] = {3, 3};
+		[frame setLineDash:dashes count:2 phase:0];
+		[[NSColor tertiaryLabelColor] setStroke];
+		[frame stroke];
+		NSImage *plus = [NSImage imageWithSystemSymbolName:@"plus" accessibilityDescription:nil];
+		NSSize size = [plus size];
+		[plus drawInRect:NSMakeRect(round(NSMidX(bounds) - size.width / 2), round(NSMidY(bounds) - size.height / 2), size.width, size.height)
+				fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:0.4 respectFlipped:YES hints:nil];
+		return;
+	}
+	if (self.selected) {
+		[[[NSColor controlAccentColor] colorWithAlphaComponent:0.2] setFill];
+		[frame fill];
+		[[NSColor controlAccentColor] setStroke];
+		[frame setLineWidth:2];
+	} else
+		[[NSColor separatorColor] setStroke];
+	[frame stroke];
+	CGFloat fraction = item.enabled ? 1 : 0.4;
+	BOOL variant = item.shapeCount >= 2;
+	NSRect room = [self bounds];
+	room.size.width = [TSLaTeXPanelLayout titleWidthInCellWidth:NSWidth(room) hasVariant:variant];
+	NSString *pictureName = item.pictureName;
+	NSImage *picture = pictureName != nil ? [NSImage imageNamed:pictureName] : nil;
+	if (picture != nil) {
+		NSSize size = [picture size];
+		NSRect inner = NSInsetRect(room, 2, 2);
+		CGFloat scale = MIN(1, MIN(NSWidth(inner) / MAX(size.width, 1), NSHeight(inner) / MAX(size.height, 1)));
+		NSSize shown = NSMakeSize(size.width * scale, size.height * scale);
+		[picture drawInRect:NSMakeRect(round(NSMidX(inner) - shown.width / 2), round(NSMidY(inner) - shown.height / 2), shown.width, shown.height)
+				   fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:fraction respectFlipped:YES hints:nil];
+	} else {
+		NSFont *font = [NSFont systemFontOfSize:[NSFont systemFontSize]];
+		if (self.fixedWidth)
+			font = [TSLaTeXPanelLayout fontForTitle:item.title font:font width:NSWidth(room) - 4];
+		NSMutableParagraphStyle *centered = [[NSMutableParagraphStyle alloc] init];
+		[centered setAlignment:NSTextAlignmentCenter];
+		[centered setLineBreakMode:NSLineBreakByTruncatingMiddle];
+		NSDictionary *attributes = @{NSFontAttributeName: font, NSParagraphStyleAttributeName: centered,
+			NSForegroundColorAttributeName: item.enabled ? [NSColor labelColor] : [NSColor tertiaryLabelColor]};
+		CGFloat height = ceil([font ascender] - [font descender]);
+		[item.title drawInRect:NSMakeRect(NSMinX(room) + 2, round(NSMidY(room) - height / 2), NSWidth(room) - 4, height) withAttributes:attributes];
+	}
+	if (item.changed) {
+		[[NSColor controlAccentColor] setFill];
+		[[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(4, 4, 5, 5)] fill];
+	}
+	if (variant) {
+		NSImageSymbolConfiguration *size = [NSImageSymbolConfiguration configurationWithPointSize:7 weight:NSFontWeightBold];
+		NSImage *chevron = [[NSImage imageWithSystemSymbolName:@"chevron.down" accessibilityDescription:nil] imageWithSymbolConfiguration:size];
+		NSSize image = [chevron size];
+		const CGFloat side = TSLaTeXPanelVariantCorner;
+		NSRect corner = NSMakeRect(NSMaxX([self bounds]) - side, NSMaxY([self bounds]) - side, side, side);
+		[chevron drawInRect:NSMakeRect(round(NSMidX(corner) - image.width / 2) - 1, round(NSMidY(corner) - image.height / 2) - 1, image.width, image.height)
+				   fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:0.6 respectFlipped:YES hints:nil];
+	}
+}
+
+#pragma mark Accessibility
+
+- (BOOL)isAccessibilityElement
+{
+	return YES;
+}
+
+- (NSAccessibilityRole)accessibilityRole
+{
+	return NSAccessibilityButtonRole;
+}
+
+- (NSString *)accessibilityLabel
+{
+	return self.item != nil ? self.item.accessibilityLabel : NSLocalizedString(@"Add Button", @"Settings › LaTeX Panel: an empty place of the custom buttons");
+}
+
+- (id)accessibilityValue
+{
+	TSLaTeXPanelGridItem *item = self.item;
+	if (item == nil)
+		return nil;
+	NSMutableArray<NSString *> *parts = [NSMutableArray array];
+	if (item.changed)
+		[parts addObject:NSLocalizedString(@"Changed", @"Settings › LaTeX Panel: a button changed from its default, as VoiceOver reads it")];
+	if (item.shapeCount >= 2)
+		[parts addObject:[NSString localizedStringWithFormat:NSLocalizedString(@"%lu shapes", @"Settings › LaTeX Panel: how many shapes a button has, as VoiceOver reads it"), (unsigned long)item.shapeCount]];
+	return [parts componentsJoinedByString:@", "];
+}
+
+- (BOOL)isAccessibilitySelected
+{
+	return self.selected;
+}
+
+- (BOOL)accessibilityPerformPress
+{
+	TSLaTeXPanelButtonGrid *grid = self.grid;
+	if (grid == nil)
+		return NO;
+	[grid clickCell:self];
+	return YES;
+}
+
+@end
+
+@implementation TSLaTeXPanelButtonGrid
+
+- (instancetype)initWithFrame:(NSRect)frameRect
+{
+	if ((self = [super initWithFrame:frameRect])) {
+		_cells = @[];
+		[self setAccessibilityRole:NSAccessibilityGroupRole];
+	}
+	return self;
+}
+
+- (BOOL)isFlipped
+{
+	return YES;
+}
+
+- (BOOL)acceptsFirstResponder
+{
+	return YES;
+}
+
+- (BOOL)becomeFirstResponder
+{
+	[self setNeedsDisplay:YES];
+	return YES;
+}
+
+- (NSSize)intrinsicContentSize
+{
+	if (self.columns <= 0 || self.rows <= 0)
+		return NSMakeSize(0, 0);
+	return NSMakeSize(self.columns * self.cellSize.width + (self.columns - 1) * TSLaTeXPanelCellSpacing,
+					  self.rows * self.cellSize.height + (self.rows - 1) * TSLaTeXPanelCellSpacing);
+}
+
+- (void)showItems:(NSArray *)places rows:(NSInteger)rows columns:(NSInteger)columns cellSize:(NSSize)cellSize
+	  emptyPlaces:(BOOL)emptyPlaces reorderable:(BOOL)reorderable fixedWidth:(BOOL)fixedWidth
+{
+	for (NSView *view in [self.cells copy])
+		[view removeFromSuperview];
+	self.rows = rows;
+	self.columns = columns;
+	self.cellSize = cellSize;
+	self.reorderable = reorderable;
+	NSMutableArray<TSLaTeXPanelGridCell *> *cells = [NSMutableArray array];
+	NSUInteger itemPlace = 0;
+	for (NSInteger index = 0; index < rows * columns; index++) {
+		id place = index < (NSInteger)[places count] ? places[(NSUInteger)index] : nil;
+		TSLaTeXPanelGridItem *item = [place isKindOfClass:[TSLaTeXPanelGridItem class]] ? place : nil;
+		if (item == nil && !(emptyPlaces && index >= (NSInteger)[places count]))
+			continue;
+		NSInteger row = index / columns, column = index % columns;
+		TSLaTeXPanelGridCell *cell = [[TSLaTeXPanelGridCell alloc] initWithFrame:NSMakeRect(column * (cellSize.width + TSLaTeXPanelCellSpacing),
+			row * (cellSize.height + TSLaTeXPanelCellSpacing), cellSize.width, cellSize.height)];
+		cell.item = item;
+		cell.grid = self;
+		cell.fixedWidth = fixedWidth;
+		cell.place = item != nil ? itemPlace++ : NSNotFound;
+		cell.selected = item != nil && [item.identifier isEqualToString:self.selectedIdentifier ?: @""];
+		if (item != nil)
+			[cell setIdentifier:TSLaTeXPanelButtonViewIdentifier(item.identifier)];
+		[cell setToolTip:item.accessibilityLabel];
+		[self addSubview:cell];
+		[cells addObject:cell];
+	}
+	self.cells = cells;
+	[self invalidateIntrinsicContentSize];
+	[self setFrameSize:[self intrinsicContentSize]];
+	[self setNeedsDisplay:YES];
+}
+
+- (NSUInteger)emptyPlaceCount
+{
+	NSUInteger count = 0;
+	for (TSLaTeXPanelGridCell *cell in self.cells)
+		if (cell.item == nil)
+			count++;
+	return count;
+}
+
+- (void)setSelectedIdentifier:(NSString *)selectedIdentifier
+{
+	_selectedIdentifier = [selectedIdentifier copy];
+	for (TSLaTeXPanelGridCell *cell in self.cells) {
+		BOOL selected = cell.item != nil && [cell.item.identifier isEqualToString:selectedIdentifier ?: @""];
+		if (cell.selected != selected) {
+			cell.selected = selected;
+			[cell setNeedsDisplay:YES];
+		}
+	}
+}
+
+- (TSLaTeXPanelGridCell *)cellOfButton:(NSString *)identifier
+{
+	for (TSLaTeXPanelGridCell *cell in self.cells)
+		if ([cell.item.identifier isEqualToString:identifier])
+			return cell;
+	return nil;
+}
+
+- (void)chooseCell:(TSLaTeXPanelGridCell *)cell
+{
+	TSLaTeXPanelGridItem *item = cell.item;
+	if (item == nil)
+		return;
+	[self setSelectedIdentifier:item.identifier];
+	[cell scrollRectToVisible:[cell bounds]];
+	NSAccessibilityPostNotification(cell, NSAccessibilityFocusedUIElementChangedNotification);
+	[self.delegate grid:self didChooseButton:item.identifier];
+}
+
+- (void)clickCell:(TSLaTeXPanelGridCell *)cell
+{
+	if (cell.item == nil)
+		[self.delegate gridDidAskToAddButton:self];
+	else
+		[self chooseCell:cell];
+}
+
+- (nullable TSLaTeXPanelGridCell *)cellAtPoint:(NSPoint)point
+{
+	for (TSLaTeXPanelGridCell *cell in self.cells)
+		if (NSPointInRect(point, [cell frame]))
+			return cell;
+	return nil;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+	[[self window] makeFirstResponder:self];
+	NSPoint start = [self convertPoint:[event locationInWindow] fromView:nil];
+	TSLaTeXPanelGridCell *cell = [self cellAtPoint:start];
+	if (cell == nil)
+		return;
+	if (!self.reorderable || cell.item == nil) {
+		[self clickCell:cell];
+		return;
+	}
+	[self chooseCell:cell];
+	// A custom button dragged to another place.
+	NSRect home = [cell frame];
+	BOOL dragging = NO;
+	while (YES) {
+		NSEvent *next = [[self window] nextEventMatchingMask:NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp];
+		if (next == nil)
+			break;
+		NSPoint point = [self convertPoint:[next locationInWindow] fromView:nil];
+		if ([next type] == NSEventTypeLeftMouseUp) {
+			[cell setFrame:home];
+			if (dragging) {
+				TSLaTeXPanelGridCell *target = [self cellAtPoint:point];
+				NSUInteger places = 0;
+				for (TSLaTeXPanelGridCell *one in self.cells)
+					if (one.item != nil)
+						places++;
+				NSUInteger to = target == nil ? NSNotFound : (target.item != nil ? target.place : places - 1);
+				if (to != NSNotFound && to != cell.place)
+					[self.delegate grid:self moveButtonAtIndex:cell.place toIndex:to];
+			}
+			break;
+		}
+		if (!dragging && hypot(point.x - start.x, point.y - start.y) < 3)
+			continue;
+		dragging = YES;
+		[cell setFrameOrigin:NSMakePoint(NSMinX(home) + point.x - start.x, NSMinY(home) + point.y - start.y)];
+		[self addSubview:cell positioned:NSWindowAbove relativeTo:nil];
+	}
+}
+
+- (void)moveSelectionByColumns:(NSInteger)dx rows:(NSInteger)dy
+{
+	NSArray<TSLaTeXPanelGridCell *> *cells = self.cells;
+	NSString *selected = self.selectedIdentifier;
+	TSLaTeXPanelGridCell *current = selected != nil ? [self cellOfButton:selected] : nil;
+	if (current == nil) {
+		for (TSLaTeXPanelGridCell *cell in cells)
+			if (cell.item != nil) {
+				[self chooseCell:cell];
+				return;
+			}
+		return;
+	}
+	// The nearest button in the direction: along the row or column first, then the closest.
+	NSPoint from = NSMakePoint(NSMidX([current frame]), NSMidY([current frame]));
+	TSLaTeXPanelGridCell *best = nil;
+	CGFloat bestScore = CGFLOAT_MAX;
+	for (TSLaTeXPanelGridCell *cell in cells) {
+		if (cell == current || cell.item == nil)
+			continue;
+		CGFloat x = NSMidX([cell frame]) - from.x, y = NSMidY([cell frame]) - from.y;
+		CGFloat along = dx != 0 ? x * dx : y * dy, across = dx != 0 ? fabs(y) : fabs(x);
+		if (along <= 0.5)
+			continue;
+		CGFloat score = across * 1000 + along;
+		if (score < bestScore) {
+			bestScore = score;
+			best = cell;
+		}
+	}
+	if (best != nil)
+		[self chooseCell:best];
+	else
+		NSBeep();
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+	NSString *characters = [event charactersIgnoringModifiers];
+	unichar c = [characters length] ? [characters characterAtIndex:0] : 0;
+	switch (c) {
+		case NSLeftArrowFunctionKey: [self moveSelectionByColumns:-1 rows:0]; return;
+		case NSRightArrowFunctionKey: [self moveSelectionByColumns:1 rows:0]; return;
+		case NSUpArrowFunctionKey: [self moveSelectionByColumns:0 rows:-1]; return;
+		case NSDownArrowFunctionKey: [self moveSelectionByColumns:0 rows:1]; return;
+		default: [super keyDown:event];
+	}
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+	NSString *selected = self.selectedIdentifier;
+	if ([[self window] firstResponder] == self && selected != nil) {
+		TSLaTeXPanelGridCell *cell = [self cellOfButton:selected];
+		if (cell != nil) {
+			[NSGraphicsContext saveGraphicsState];
+			NSSetFocusRingStyle(NSFocusRingOnly);
+			[[NSBezierPath bezierPathWithRoundedRect:[cell frame] xRadius:6 yRadius:6] fill];
+			[NSGraphicsContext restoreGraphicsState];
+		}
+	}
+}
+
+- (NSArray *)accessibilityChildren
+{
+	return self.cells;
+}
+
+@end

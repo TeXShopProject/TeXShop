@@ -21,4 +21,19 @@
 {
     [self.defaults setObject:identifier forKey:TSSettingsSelectedCategoryKey];
 }
+// The states of the panes, by category, under one key.
+static NSString *const TSSettingsPaneStatesKey = @"TSSettingsPaneStates";
+- (NSDictionary<NSString *, id> *)paneStateOfCategory:(TSSettingsCategoryID)identifier
+{
+    NSDictionary *states = [self.defaults dictionaryForKey:TSSettingsPaneStatesKey];
+    id state = states[identifier];
+    return [state isKindOfClass:NSDictionary.class] ? state : @{};
+}
+- (void)savePaneState:(NSDictionary<NSString *, id> *)state ofCategory:(TSSettingsCategoryID)identifier
+{
+    NSMutableDictionary *states = [[self.defaults dictionaryForKey:TSSettingsPaneStatesKey] mutableCopy] ?: [NSMutableDictionary dictionary];
+    if ([states[identifier] isEqual:state]) return;
+    states[identifier] = [state copy];
+    [self.defaults setObject:states forKey:TSSettingsPaneStatesKey];
+}
 @end

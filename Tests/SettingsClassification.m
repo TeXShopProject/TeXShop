@@ -71,7 +71,9 @@ static void Geometry(NSView *v) {
  Check(!v.window.visible,@"Window stays hidden");
  if(v.hidden) return;
  if(v.hasAmbiguousLayout){NSMutableArray *path=[NSMutableArray array];for(NSView *a=v;a;a=a.superview)[path addObject:[NSString stringWithFormat:@"%@:%@ %@",NSStringFromClass(a.class),a.identifier,NSStringFromRect(a.frame)]];Check(NO,[path componentsJoinedByString:@" <- "]);}
- for(NSView *c in v.subviews){
+ // The parts AppKit puts inside a search field (its search and cancel buttons) or a text view (its drawing
+ // surfaces) are not laid out by TeXShop.
+ for(NSView *c in [v isKindOfClass:NSSearchField.class]||[v isKindOfClass:NSTextView.class]?@[]:v.subviews){
   if(c.hidden)continue;
   Check(NSContainsRect(NSInsetRect(v.bounds,-1,-1),[c alignmentRectForFrame:c.frame]),[NSString stringWithFormat:@"%@ inside %@: %@ in %@",c.identifier,v.identifier,NSStringFromRect([c alignmentRectForFrame:c.frame]),NSStringFromRect(v.bounds)]);Geometry(c);
  }
@@ -101,7 +103,7 @@ static void Geometry(NSView *v) {
    for(NSView *o in shown)if(o!=f){NSRect x=NSIntersectionRect(ring,[o alignmentRectForFrame:o.frame]);
     Check(NSWidth(x)<=0.5||NSHeight(x)<=0.5,[NSString stringWithFormat:@"Focus ring of %@ has room beside %@ (%@)",f.identifier,o.identifier,NSStringFromRect(x)]);}}}
  if([v.identifier hasPrefix:@"row."]) Check(NSHeight(v.frame)>=37.5,@"Minimum row height is 38");
- if([v isKindOfClass:NSStackView.class]) {NSStackView *stack=(id)v;NSView *ancestor=stack;while(ancestor && ![ancestor.identifier isEqual:@"DockIconChoices"] && ![ancestor.identifier isEqual:@"settings.theme-list"] && ![ancestor.identifier isEqual:@"keybindings.frame"])ancestor=ancestor.superview;Check(stack.spacing==0||stack.spacing==8||stack.spacing==18||stack.spacing==12||stack.spacing==14||stack.spacing==2||stack.spacing==6||([stack.identifier isEqual:@"settings.change-note"] && stack.spacing==4)||([stack.identifier hasPrefix:@"cell.settings."] && stack.spacing==4)||(ancestor && stack.spacing==4)||([NSStringFromClass(stack.class) isEqual:@"TSSettingsOpacityPresentation"] && stack.spacing==4),[NSString stringWithFormat:@"Compact row and section spacing: %@ %.1f",stack.identifier,stack.spacing]);}
+ if([v isKindOfClass:NSStackView.class]) {NSStackView *stack=(id)v;NSView *ancestor=stack;while(ancestor && ![ancestor.identifier isEqual:@"DockIconChoices"] && ![ancestor.identifier isEqual:@"settings.theme-list"] && ![ancestor.identifier isEqual:@"keybindings.frame"] && ![ancestor.identifier isEqual:@"latexpanel.pane"])ancestor=ancestor.superview;Check(stack.spacing==0||stack.spacing==8||stack.spacing==18||stack.spacing==12||stack.spacing==14||stack.spacing==2||stack.spacing==6||([stack.identifier isEqual:@"settings.change-note"] && stack.spacing==4)||([stack.identifier hasPrefix:@"cell.settings."] && stack.spacing==4)||(ancestor && stack.spacing==4)||([NSStringFromClass(stack.class) isEqual:@"TSSettingsOpacityPresentation"] && stack.spacing==4),[NSString stringWithFormat:@"Compact row and section spacing: %@ %.1f",stack.identifier,stack.spacing]);}
 }
 int main(int argc,char **argv){@autoreleasepool{
  TSInstallAppKitIsolation();[NSApplication sharedApplication];memory=TSIsolatedAppKitDefaults;
@@ -115,7 +117,7 @@ int main(int argc,char **argv){@autoreleasepool{
  NSMutableArray *originalCells=[NSMutableArray arrayWithArray:[(NSMatrix *)before[@"settings.621"] cells]];
  [originalCells addObjectsFromArray:[(NSMatrix *)before[@"settings.cp7-bc-avh"] cells]];
  [before removeObjectForKey:@"settings.621"];[before removeObjectForKey:@"settings.cp7-bc-avh"];
- NSDictionary *panes=[owner classifySettingsPanes:original];Check(panes.count==10,@"Ten final categories");
+ NSDictionary *panes=[owner classifySettingsPanes:original];Check(panes.count==11,@"Eleven final categories");
  owner.settingsChangeNotes=[[TSSettingsChangeNotes alloc]initWithDefaults:memory launchValues:@{@"AutoSaveEnabled":@NO,@"FindMethod":@1} bundle:bundle];
  [owner.settingsChangeNotes attachToPanes:panes];[owner.settingsChangeNotes beginSession];
  NSDictionary *contract=[NSJSONSerialization JSONObjectWithData:Required([NSData dataWithContentsOfFile:Argument(argv[2])]) options:0 error:NULL][@"groups"];
@@ -391,5 +393,5 @@ int main(int argc,char **argv){@autoreleasepool{
   for(NSString *key in @[@"settings.cell.cgA-o7-Bdw",@"settings.cell.f1k-jx-ley",@"settings.cell.845",@"settings.949"])Check([(NSControl *)after[key] isEnabled],@"Independent settings stay available");
   Check([saved isEqual:memory.values],@"Dependencies never rewrite saved values");
  }
- puts("PASS: ten categories, complete control migration, geometry and dependency state");
+ puts("PASS: eleven categories, complete control migration, geometry and dependency state");
 }return 0;}

@@ -353,3 +353,5 @@
 "catalog.typesetting.9.0.note" = "Al salvataggio, sostituisce i caratteri esterni a JIS X 0208 con \\UTF{XXXX} (o \\CID{numero} per le varianti dei glifi).";
 "catalog.typesetting.9.0.former" = "Supporto per il pacchetto otf";
 "group.typesetting.9.former" = "Supporto pTeX (solo giapponese)";
+"latexpanel" = "Pannello LaTeX";
+"latexpanel.summary" = "I pulsanti del Pannello LaTeX e ciò che inseriscono.";

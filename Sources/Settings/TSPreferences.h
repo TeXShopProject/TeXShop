@@ -277,6 +277,9 @@
 //------------------------------------------------------------------------------
 - (void)showKeyboardSettings:(id)sender;
 - (void)showThemeSettings:(id)sender;
+/// Opens Settings › LaTeX Panel with a group shown and a button chosen (see TSLaTeXPanelPaneController
+/// -showGroup:button:; either may be nil); whether the pane chose them (NO while a sheet is open on Settings).
+- (BOOL)showLaTeXPanelSettingsWithGroup:(NSString *)group button:(NSString *)button;
 - (IBAction)showPreferences:sender;
 - (IBAction)discoverEnginePaths:(id)sender;
 - (void)discoverInitialEnginePaths;

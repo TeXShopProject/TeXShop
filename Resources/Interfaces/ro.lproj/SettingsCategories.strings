@@ -353,3 +353,5 @@
 "catalog.typesetting.9.0.note" = "La salvare, înlocuiește caracterele din afara JIS X 0208 cu \\UTF{XXXX} (sau \\CID{număr} pentru variante de glife).";
 "catalog.typesetting.9.0.former" = "Suport pentru pachetul otf";
 "group.typesetting.9.former" = "Suport pTeX (pentru Japonia)";
+"latexpanel" = "Panoul LaTeX";
+"latexpanel.summary" = "Butoanele panoului LaTeX și ce inserează.";

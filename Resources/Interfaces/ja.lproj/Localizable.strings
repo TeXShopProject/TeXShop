@@ -721,3 +721,50 @@
 
 /* A script asked to read again an Illustrator file shown as a PDF that is missing; %@ is its name */
 "“%@” is not found." = "“%@”が見つかりません。";
+
+/* Settings › LaTeX Panel, and the LaTeX Panel */
+"%lu shapes" = "字形%lu個";
+"(Empty)" = "（空）";
+"Add Button" = "ボタンを追加";
+"Add Shape" = "字形を追加";
+"Always Show Button Outlines" = "ボタンの枠を常に表示";
+"Button Name" = "ボタンの名前";
+"Buttons that change: %lu. Buttons whose changes are lost: %lu." = "変わるボタン：%lu個。変更が失われるボタン：%lu個。";
+"Changed" = "変更あり";
+"Delete Button" = "ボタンを削除";
+"Delete Shape" = "字形を削除";
+"Draft" = "下書き";
+"Edit This Button…" = "このボタンを編集…";
+"Export…" = "書き出す…";
+"Import…" = "読み込む…";
+"Insert “%@”" = "「%@」を入力";
+"Inserted Text" = "入る文字列";
+"Items made by another version that are removed: %lu." = "ほかのバージョンが作った項目で、消えるもの：%lu個。";
+"LaTeX Panel Buttons" = "LaTeXパネルのボタン";
+"LaTeX Panel Settings…" = "LaTeXパネルの設定…";
+"Move Down" = "下へ";
+"Move Up" = "上へ";
+"Nothing was changed." = "何も変更していません。";
+"Replace the LaTeX Panel’s buttons with those of the file?" = "LaTeXパネルのボタンを、ファイルのボタンに置き換えますか？";
+"Reset" = "デフォルトに戻す";
+"Reset All to Defaults…" = "すべてデフォルトに戻す…";
+"Reset Button to Default" = "このボタンをデフォルトに戻す";
+"Reset all LaTeX Panel buttons to their defaults?" = "LaTeXパネルのボタンをすべてデフォルトに戻しますか？";
+"Choose Reset Button to Default for: %@" = "「このボタンをデフォルトに戻す」を使ってください：%@";
+"Delete the shape: %@" = "その字形を削除してください：%@";
+"Delete the button: %@" = "そのボタンを削除してください：%@";
+"Delete custom buttons until there are no more than 30, or choose Reset All to Defaults…: %@" = "カスタムのボタンを30個以下になるまで削除するか、「すべてデフォルトに戻す…」を選んでください：%@";
+"Choose Reset All to Defaults…: %@" = "「すべてデフォルトに戻す…」を選んでください：%@";
+"Search Commands" = "命令で検索";
+"Shapes" = "字形";
+"Show LaTeX Panel" = "LaTeXパネルを表示";
+"The file could not be saved." = "ファイルを保存できませんでした。";
+"The present settings are saved in %@." = "今の設定は %@ に保存します。";
+"The present settings could not be saved in the backups." = "今の設定をバックアップに保存できませんでした。";
+"The present settings, which this version cannot change, are moved to the backups." = "このバージョンでは変えられない今の設定は、バックアップに移します。";
+"These buttons cannot be exported." = "このボタンは書き出せません。";
+"These settings cannot be read." = "この設定は読み取れません。";
+"These buttons cannot be read. To change them, choose Reset All to Defaults…" = "このボタンは読み取れません。変更するには「すべてデフォルトに戻す…」を選んでください。";
+"These settings were changed by a newer version of TeXShop." = "この設定は新しいバージョンのTeXShopで変更されています。";
+"This file is not one of LaTeX Panel buttons that this version can read." = "このファイルは、このバージョンで読み込めるLaTeXパネルのボタンではありません。";
+"This file was exported by a newer version of TeXShop." = "このファイルは新しいバージョンのTeXShopで書き出されています。";

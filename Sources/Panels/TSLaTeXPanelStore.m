@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSLaTeXPanelStore.h"
+#import <AppKit/AppKit.h>
 #import "TSLibraryRepair.h"
 #include <sys/stat.h>
 #include <errno.h>
@@ -71,9 +72,16 @@ static NSDictionary *TSSkippedRecord(void)
 @interface TSLaTeXPanelChecker : NSObject
 @property (strong) TSLaTeXPanelCatalog *catalog;
 @property (strong) NSMutableArray<NSString *> *problems;
+@property (strong) NSMutableArray<NSNumber *> *repairs;
 @end
 
 @implementation TSLaTeXPanelChecker
+
+- (void)addProblem:(NSString *)place repair:(TSLaTeXPanelRepair)repair
+{
+	[self.problems addObject:place];
+	[self.repairs addObject:@(repair)];
+}
 
 - (BOOL)isKnownButton:(NSString *)identifier custom:(BOOL)custom
 {
@@ -88,27 +96,60 @@ static NSDictionary *TSSkippedRecord(void)
 	return TSLaTeXPanelIsUserIdentifier(shape) || [self.catalog isDefaultShape:shape ofButton:button];
 }
 
-- (void)checkButton:(NSDictionary *)button identifier:(NSString *)identifier custom:(BOOL)custom at:(NSString *)place
+// How many shapes the button shows: those it lists, and those it came with that are neither listed nor removed.
+- (NSUInteger)shapeCountOf:(NSDictionary *)button identifier:(NSString *)identifier
 {
+	NSMutableSet<NSString *> *shapes = [NSMutableSet set];
+	for (id item in TSAs(button[TSShapesKey], [NSArray class])) {
+		NSString *shape = TSAs(TSAs(item, [NSDictionary class])[TSIDKey], [NSString class]);
+		if (shape != nil && [self isKnownShape:shape ofButton:identifier])
+			[shapes addObject:TSLaTeXPanelNormalizedIdentifier(shape)];
+	}
+	NSArray *removed = TSAs(button[TSRemovedKey], [NSArray class]) ?: @[];
+	for (TSLaTeXPanelShape *own in [self.catalog defaultButtonWithIdentifier:identifier].shapes)
+		if (![removed containsObject:own.identifier])
+			[shapes addObject:TSLaTeXPanelNormalizedIdentifier(own.identifier)];
+	return [shapes count];
+}
+
+// `hidden`: a custom button not shown, after another of the same ID.
+- (void)checkButton:(NSDictionary *)button identifier:(NSString *)identifier custom:(BOOL)custom hidden:(BOOL)hidden at:(NSString *)place
+{
+	// What the button shows is put right by Reset Button to Default, for a button TeXShop has (the twelve custom ones
+	// too); a button added, or a custom button not shown, only by deleting it.
+	TSLaTeXPanelRepair repair = hidden || TSLaTeXPanelIsUserIdentifier(identifier) ? TSLaTeXPanelRepairDeleteButton : TSLaTeXPanelRepairResetButton;
 	id shapes = button[TSShapesKey];
 	if (shapes != nil) {
 		NSArray *list = TSAs(shapes, [NSArray class]);
 		BOOL sound = list != nil;
+		NSMutableSet<NSString *> *seen = [NSMutableSet set];
+		NSMutableArray<NSString *> *duplicates = [NSMutableArray array];
 		for (id item in list) {
 			NSDictionary *shape = TSAs(item, [NSDictionary class]);
 			NSString *shapeIdentifier = TSAs(shape[TSIDKey], [NSString class]);
 			if (shapeIdentifier == nil) {
 				sound = NO;
-				break;
+				continue;
 			}
+			NSString *normalized = TSLaTeXPanelNormalizedIdentifier(shapeIdentifier);
 			// An unknown shape is checked only as far as its outside.
 			if ([self isKnownShape:shapeIdentifier ofButton:identifier] && shape[TSCommandKey] != nil && TSAs(shape[TSCommandKey], [NSString class]) == nil) {
-				sound = NO;
-				break;
+				if ([seen containsObject:normalized]) {
+					if (![duplicates containsObject:shapeIdentifier])
+						[duplicates addObject:shapeIdentifier];
+				} else
+					sound = NO;
 			}
+			[seen addObject:normalized];
 		}
 		if (!sound)
-			[self.problems addObject:[place stringByAppendingString:@".Shapes"]];
+			[self addProblem:[place stringByAppendingString:@".Shapes"] repair:repair];
+		// A duplicate the button does not show: deleting the shape removes it, while the button keeps another shape;
+		// otherwise deleting the button, for a custom one, or Reset All.
+		BOOL deletable = !hidden && [self shapeCountOf:button identifier:identifier] >= 2;
+		for (NSString *duplicate in duplicates)
+			[self addProblem:[NSString stringWithFormat:@"%@.Shapes (%@)", place, duplicate]
+					  repair:deletable ? TSLaTeXPanelRepairDeleteShape : custom ? TSLaTeXPanelRepairDeleteButton : TSLaTeXPanelRepairResetAll];
 	}
 	id removed = button[TSRemovedKey];
 	if (removed != nil) {
@@ -117,53 +158,67 @@ static NSDictionary *TSSkippedRecord(void)
 		for (id item in list)
 			sound = sound && TSAs(item, [NSString class]) != nil;
 		if (!sound)
-			[self.problems addObject:[place stringByAppendingString:@".Removed"]];
+			[self addProblem:[place stringByAppendingString:@".Removed"] repair:repair];
 	}
 	if (button[TSChosenKey] != nil && TSAs(button[TSChosenKey], [NSString class]) == nil)
-		[self.problems addObject:[place stringByAppendingString:@".Chosen"]];
+		[self addProblem:[place stringByAppendingString:@".Chosen"] repair:repair];
 	if (button[TSTitleKey] != nil && (!custom || TSAs(button[TSTitleKey], [NSString class]) == nil))
-		[self.problems addObject:[place stringByAppendingString:@".Title"]];
+		[self addProblem:[place stringByAppendingString:@".Title"] repair:repair];
 }
 
 @end
 
 TSLaTeXPanelFileKind TSLaTeXPanelCheckValue(id value, TSLaTeXPanelCatalog *catalog, NSArray<NSString *> **problems)
 {
+	return TSLaTeXPanelCheckValueWithRepairs(value, catalog, problems, NULL);
+}
+
+TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id value, TSLaTeXPanelCatalog *catalog, NSArray<NSString *> **problems,
+													   NSArray<NSNumber *> **repairs)
+{
 	NSDictionary *dictionary = TSAs(value, [NSDictionary class]);
 	NSInteger version = 0;
 	if (dictionary == nil) {
 		if (problems)
 			*problems = @[@"(top level)"];
+		if (repairs)
+			*repairs = @[@(TSLaTeXPanelRepairResetAll)];
 		return TSLaTeXPanelFileKindBroken;
 	}
 	if (!TSIntegerOf(dictionary[TSVersionKey], &version) || version < 1) {
 		if (problems)
 			*problems = @[TSVersionKey];
+		if (repairs)
+			*repairs = @[@(TSLaTeXPanelRepairResetAll)];
 		return TSLaTeXPanelFileKindBroken;
 	}
 	if (version > TSLaTeXPanelButtonsVersion) {
 		if (problems)
 			*problems = @[TSVersionKey];
+		if (repairs)
+			*repairs = @[@(TSLaTeXPanelRepairResetAll)];
 		return TSLaTeXPanelFileKindNewer;
 	}
 	TSLaTeXPanelChecker *checker = [[TSLaTeXPanelChecker alloc] init];
 	checker.catalog = catalog;
 	checker.problems = [NSMutableArray array];
+	checker.repairs = [NSMutableArray array];
 	id buttons = dictionary[TSButtonsKey];
 	if (buttons != nil && TSAs(buttons, [NSDictionary class]) == nil)
-		[checker.problems addObject:TSButtonsKey];
+		[checker addProblem:TSButtonsKey repair:TSLaTeXPanelRepairResetAll];
 	else
 		for (NSString *identifier in [[(NSDictionary *)buttons allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
 			NSString *place = [NSString stringWithFormat:@"Buttons.%@", identifier];
 			NSDictionary *button = TSAs(((NSDictionary *)buttons)[identifier], [NSDictionary class]);
 			if (button == nil)
-				[checker.problems addObject:place];
+				// A button that is not a dictionary: Reset Button removes it, if it is one TeXShop has.
+				[checker addProblem:place repair:[checker isKnownButton:identifier custom:NO] ? TSLaTeXPanelRepairResetButton : TSLaTeXPanelRepairResetAll];
 			else if ([checker isKnownButton:identifier custom:NO])
-				[checker checkButton:button identifier:identifier custom:NO at:place];
+				[checker checkButton:button identifier:identifier custom:NO hidden:NO at:place];
 		}
 	id custom = dictionary[TSCustomKey];
 	if (custom != nil && TSAs(custom, [NSArray class]) == nil)
-		[checker.problems addObject:TSCustomKey];
+		[checker addProblem:TSCustomKey repair:TSLaTeXPanelRepairResetAll];
 	else {
 		NSMutableSet<NSString *> *seen = [NSMutableSet set];
 		NSUInteger index = 0;
@@ -172,22 +227,26 @@ TSLaTeXPanelFileKind TSLaTeXPanelCheckValue(id value, TSLaTeXPanelCatalog *catal
 			NSString *identifier = TSAs(button[TSIDKey], [NSString class]);
 			NSString *place = [NSString stringWithFormat:@"Custom[%lu]", (unsigned long)index++];
 			if (identifier == nil) {
-				[checker.problems addObject:place];
+				[checker addProblem:place repair:TSLaTeXPanelRepairResetAll];
 				continue;
 			}
 			if (![checker isKnownButton:identifier custom:YES])
 				continue;
 			NSUInteger before = [checker.problems count];
-			[checker checkButton:button identifier:identifier custom:YES at:place];
+			[checker checkButton:button identifier:identifier custom:YES
+						  hidden:[seen containsObject:TSLaTeXPanelNormalizedIdentifier(identifier)] at:place];
 			for (NSUInteger i = before; i < [checker.problems count]; i++)
 				checker.problems[i] = [NSString stringWithFormat:@"%@ (%@)", checker.problems[i], identifier];
 			[seen addObject:TSLaTeXPanelNormalizedIdentifier(identifier)];
 		}
 		if ([seen count] > TSLaTeXPanelCustomLimit)
-			[checker.problems addObject:[NSString stringWithFormat:@"Custom (%lu > %lu)", (unsigned long)[seen count], (unsigned long)TSLaTeXPanelCustomLimit]];
+			[checker addProblem:[NSString stringWithFormat:@"Custom (%lu > %lu)", (unsigned long)[seen count], (unsigned long)TSLaTeXPanelCustomLimit]
+						 repair:TSLaTeXPanelRepairDeleteToLimit];
 	}
 	if (problems)
 		*problems = [checker.problems copy];
+	if (repairs)
+		*repairs = [checker.repairs copy];
 	return [checker.problems count] ? TSLaTeXPanelFileKindBroken : TSLaTeXPanelFileKindCurrent;
 }
 
@@ -504,7 +563,30 @@ static BOOL TSSharedStoreSet;
 
 - (BOOL)canAddCustomButton
 {
-	return !self.readOnly && self.displayableCustomButtonCount < TSLaTeXPanelCustomLimit;
+	return [self canChangeGroup:TSLaTeXPanelGroupCustomized] && self.displayableCustomButtonCount < TSLaTeXPanelCustomLimit;
+}
+
+// Whether the container of the stored value under the key is absent or of its kind (Buttons a dictionary, Custom an
+// array).
+static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
+{
+	id container = value[key];
+	return container == nil || [container isKindOfClass:[key isEqualToString:TSCustomKey] ? [NSArray class] : [NSDictionary class]];
+}
+
+- (BOOL)canChangeGroup:(NSString *)group
+{
+	[self takeInStoredValue];
+	if (self.readOnly)
+		return NO;
+	NSDictionary *current = self.state == TSLaTeXPanelStoredStateCurrent ? self.storedValue : nil;
+	return TSContainerIsSound(current, [group isEqualToString:TSLaTeXPanelGroupCustomized] ? TSCustomKey : TSButtonsKey);
+}
+
+- (BOOL)canChangeButton:(NSString *)identifier
+{
+	NSString *group = TSLaTeXPanelIsUserIdentifier(identifier) ? TSLaTeXPanelGroupCustomized : [self.catalog groupOfButton:identifier];
+	return group != nil && [self canChangeGroup:group];
 }
 
 - (NSDictionary *_Nullable)storedDictionary
@@ -671,12 +753,21 @@ static BOOL TSSharedStoreSet;
 }
 
 // The list of custom buttons with the buttons shown replaced by `buttons`; the elements not shown stay in their
-// places. Nil for no list (the twelve TeXShop comes with, as they came).
+// places, except the duplicates of a button deleted, which go with it. Nil for no list (the twelve TeXShop comes
+// with, as they came).
 - (NSArray *_Nullable)customListOf:(NSDictionary *)current with:(NSArray<TSLaTeXPanelButton *> *)buttons
 							 reset:(NSSet<NSString *> *)reset
 {
 	NSArray *elements = [self customElementsOfValue:current];
 	NSIndexSet *shown = [self shownCustomIndexesOf:elements displayable:NULL];
+	NSMutableSet<NSString *> *deleted = [NSMutableSet set];
+	[shown enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) {
+		NSString *identifier = TSAs(elements[i][TSIDKey], [NSString class]);
+		if (identifier != nil)
+			[deleted addObject:TSLaTeXPanelNormalizedIdentifier(identifier)];
+	}];
+	for (TSLaTeXPanelButton *button in buttons)
+		[deleted removeObject:TSLaTeXPanelNormalizedIdentifier(button.identifier)];
 	NSDictionary *(^oldElement)(NSString *) = ^NSDictionary *(NSString *identifier) {
 		for (NSUInteger i = 0; i < [elements count]; i++)
 			if ([shown containsIndex:i] && TSLaTeXPanelIdentifiersMatch(elements[i][TSIDKey], identifier))
@@ -691,7 +782,9 @@ static BOOL TSSharedStoreSet;
 	NSUInteger next = 0;
 	for (NSUInteger i = 0; i < [elements count]; i++) {
 		if (![shown containsIndex:i]) {
-			[list addObject:elements[i]];
+			NSString *identifier = TSAs(TSAs(elements[i], [NSDictionary class])[TSIDKey], [NSString class]);
+			if (identifier == nil || ![deleted containsObject:TSLaTeXPanelNormalizedIdentifier(identifier)])
+				[list addObject:elements[i]];
 			continue;
 		}
 		if (next < [buttons count])
@@ -711,8 +804,11 @@ static BOOL TSSharedStoreSet;
 	return asTheyCame ? nil : list;
 }
 
-- (NSDictionary *)value:(NSDictionary *)current setting:(NSString *)key to:(id _Nullable)value
+// Nil, for no write, when the container under the key is not of its kind: only Import and Reset All replace it.
+- (NSDictionary *_Nullable)value:(NSDictionary *)current setting:(NSString *)key to:(id _Nullable)value
 {
+	if (!TSContainerIsSound(current, key))
+		return nil;
 	NSMutableDictionary *next = [current mutableCopy];
 	next[key] = value;
 	return next;
@@ -799,7 +895,8 @@ static BOOL TSSharedStoreSet;
 	TSLaTeXPanelShape *shape = [button shapeWithIdentifier:shapeIdentifier];
 	if (![shape isUsable])
 		return TSLaTeXPanelChoiceUnavailable;
-	if (self.readOnly)
+	// Read only, or the buttons of its group stored in a container that is not of its kind: inserted, not kept.
+	if (![self canChangeButton:buttonIdentifier])
 		return TSLaTeXPanelChoiceNotSaved;
 	// The shape kept, or when none is kept the first usable one: choosing it again writes nothing.
 	NSString *kept = button.chosenShapeIdentifier ?: button.implicitShape.identifier;
@@ -1056,16 +1153,23 @@ static BOOL TSSharedStoreSet;
 
 - (NSData *)exportedDataWithProblems:(NSArray<NSString *> **)problems
 {
+	return [self exportedDataWithProblems:problems repairs:NULL];
+}
+
+- (NSData *)exportedDataWithProblems:(NSArray<NSString *> **)problems repairs:(NSArray<NSNumber *> **)repairs
+{
 	[self takeInStoredValue];
 	if (self.readOnly) {
 		if (problems)
 			*problems = @[TSVersionKey];
+		if (repairs)
+			*repairs = @[@(TSLaTeXPanelRepairResetAll)];
 		return nil;
 	}
 	NSMutableDictionary *value = self.state == TSLaTeXPanelStoredStateCurrent ? [self.storedValue mutableCopy]
 		: [@{TSVersionKey: @(TSLaTeXPanelButtonsVersion)} mutableCopy];
 	[value removeObjectForKey:TSImportedKey];
-	if (TSLaTeXPanelCheckValue(value, self.catalog, problems) != TSLaTeXPanelFileKindCurrent)
+	if (TSLaTeXPanelCheckValueWithRepairs(value, self.catalog, problems, repairs) != TSLaTeXPanelFileKindCurrent)
 		return nil;
 	return [NSPropertyListSerialization dataWithPropertyList:value format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
 }
@@ -1251,6 +1355,25 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 	if (self.readOnly)
 		return TSLaTeXPanelMigrationResultReadOnly;
 	return result == TSLaTeXPanelMigrationResultUnreadable ? result : TSLaTeXPanelMigrationResultNotNeeded;
+}
+
+@end
+
+@implementation TSLaTeXPanelSettingsRequest
+
+- (instancetype)initWithGroup:(NSString *)group button:(NSString *)button
+{
+	if ((self = [super init])) {
+		_group = [group copy];
+		_button = [button copy];
+	}
+	return self;
+}
+
+- (BOOL)send
+{
+	self.chosen = NO;
+	return [NSApp sendAction:@selector(showLaTeXPanelSettings:) to:nil from:self] && self.chosen;
 }
 
 @end

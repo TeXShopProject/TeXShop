@@ -62,6 +62,11 @@ FOUNDATION_EXPORT const NSUInteger TSLaTeXPanelCustomLimit;
 - (nullable NSString *)compiledTitleOfButton:(NSString *)identifier language:(nullable NSString *)language;
 /// The languages of the compiled panels.
 @property (readonly, copy) NSArray<NSString *> *languages;
+/// The language of the compiled panels TeXShop shows: the first of the main bundle's localizations the catalog has;
+/// nil for Base.
+@property (readonly, copy, nullable) NSString *currentLanguage;
+/// The title of a group, as the page of the compiled panel of a language has it (Base when the language has none).
+- (NSString *)titleOfGroup:(NSString *)group language:(nullable NSString *)language;
 
 /// How a button looks (the title rules of the LaTeX Panel). The present title of a button of words is the one its
 /// compiled panel gives it: compiledTitle when the caller has it, else the catalog's in the language.

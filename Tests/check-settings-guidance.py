@@ -67,7 +67,10 @@ def check_obsolete(text, language, path):
 # The sidebar order, read from the list the Settings window shows.
 _constants = dict(re.findall(r'TSSettingsCategoryID const (TSSettingsCategory\w+) = @"([^"]+)"', (ROOT / 'Sources/Settings/TSSettingsCategory.m').read_text()))
 _standard = re.search(r'for \(TSSettingsCategoryID identifier in @\[([^\]]+)\]', (ROOT / 'Sources/Settings/TSSettingsCategoryList.m').read_text())[1]
-SIDEBAR = [_constants[name.strip()] for name in _standard.split(',')]
+# Settings › LaTeX Panel comes into the help and the manual with the pages that describe it; until then the help
+# lists the other categories, in the sidebar's order.
+HELP_PENDING = ('latexpanel',)
+SIDEBAR = [_constants[name.strip()] for name in _standard.split(',') if _constants[name.strip()] not in HELP_PENDING]
 assert sorted(SIDEBAR) == sorted(CATEGORIES), SIDEBAR
 
 # The order the help and the manual listed before the sidebar changed (Keyboard came late, Preview first).

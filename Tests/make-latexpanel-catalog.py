@@ -146,7 +146,12 @@ def make():
              for language, m in facts.items()}
     for language in sizes:
         sizes[language]['Customized'] = sizes[language]['Functions']
-    return {'Version': 1, 'Survey': SURVEY, 'Groups': groups, 'Titles': titles, 'Layout': layout, 'CellSizes': sizes}
+    # The titles of the groups: those of the pages of the compiled panels, by language.
+    pages = {language: {name: m[name]['PageTitle'] for name, _ in GROUPS} for language, m in facts.items()}
+    for language, names in pages.items():
+        assert all(names.values()), (language, names)
+    return {'Version': 1, 'Survey': SURVEY, 'Groups': groups, 'Titles': titles, 'GroupTitles': pages, 'Layout': layout,
+            'CellSizes': sizes}
 
 
 def serialize(catalog):

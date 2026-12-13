@@ -353,3 +353,5 @@
 "catalog.typesetting.9.0.note" = "保存时，将JIS X 0208以外的字符替换为 \\UTF{XXXX}（字形变体等替换为 \\CID{编号}）。";
 "catalog.typesetting.9.0.former" = "otf宏包支持";
 "group.typesetting.9.former" = "pTeX支持 (仅日语用户)";
+"latexpanel" = "LaTeX面板";
+"latexpanel.summary" = "LaTeX面板的按钮及其插入的内容。";

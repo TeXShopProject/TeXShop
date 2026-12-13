@@ -1,6 +1,6 @@
 // What the compiled LaTeX panels of the localizations say about their buttons, for the catalog of the buttons
 // (make-latexpanel-catalog.py): for each matrix of buttons its rows, columns, cell size and the tags of its cells in
-// rows from the top left, and the title of each cell. Loaded offscreen with a stand-in owner, without the panel's
+// rows from the top left, the title of each cell, and the title of the page the matrix is on. Loaded offscreen with a stand-in owner, without the panel's
 // controller, so that the catalog does not depend on the code that reads it.
 // Usage: LaTeXPanelNibFacts <language>|<nib> ... ; prints JSON.
 #import <Cocoa/Cocoa.h>
@@ -32,6 +32,11 @@ int main(int argc, char **argv)
 				fprintf(stderr, "cannot load %s\n", argv[i]);
 				return 1;
 			}
+			NSMutableArray<NSTabView *> *pages = [NSMutableArray array];
+			NSView *content = [[owner valueForKey:@"window"] contentView];
+			for (NSView *view in [content subviews])
+				if ([view isKindOfClass:[NSTabView class]])
+					[pages addObject:(NSTabView *)view];
 			NSMutableDictionary *groups = [NSMutableDictionary dictionary];
 			for (NSString *group in outlets) {
 				NSMatrix *matrix = [owner valueForKey:outlets[group]];
@@ -43,7 +48,12 @@ int main(int argc, char **argv)
 						[tags addObject:@([cell tag])];
 						titles[[@([cell tag]) stringValue]] = [cell title] ?: @"";
 					}
-				groups[group] = @{@"Rows": @([matrix numberOfRows]), @"Columns": @([matrix numberOfColumns]),
+				NSString *page = @"";
+				for (NSTabView *tabs in pages)
+					for (NSTabViewItem *item in [tabs tabViewItems])
+						if ([item view] != nil && [matrix isDescendantOf:[item view]])
+							page = [item label];
+				groups[group] = @{@"PageTitle": page, @"Rows": @([matrix numberOfRows]), @"Columns": @([matrix numberOfColumns]),
 								  @"CellWidth": @([matrix cellSize].width), @"CellHeight": @([matrix cellSize].height),
 								  @"Tags": tags, @"Titles": titles};
 			}

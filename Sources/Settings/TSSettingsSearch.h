@@ -39,7 +39,9 @@ typedef NS_ENUM(NSInteger, TSSettingsSearchBonus) {
 @interface TSSettingsSearch : NSObject
 @property (copy, readonly) NSArray<TSSettingsSearchEntry *> *entries;
 @property (copy, readonly) NSArray<TSSettingsCategoryID> *categoryOrder;
-- (instancetype)initWithBundle:(NSBundle *)bundle categoryOrder:(NSArray<TSSettingsCategoryID> *)order commandNames:(NSArray<NSString *> *)names NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithBundle:(NSBundle *)bundle categoryOrder:(NSArray<TSSettingsCategoryID> *)order commandNames:(NSArray<NSString *> *)names;
+/// `entries`: more to find, made by a pane from what it shows (as the buttons of LaTeX Panel).
+- (instancetype)initWithBundle:(NSBundle *)bundle categoryOrder:(NSArray<TSSettingsCategoryID> *)order commandNames:(NSArray<NSString *> *)names entries:(NSArray<TSSettingsSearchEntry *> *)more NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 - (NSArray<TSSettingsSearchResult *> *)resultsForQuery:(NSString *)query;

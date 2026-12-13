@@ -555,7 +555,8 @@ static void TSCollectSearchTargets(NSView *view, NSSet<NSString *> *targets, NSM
     // Preserve raw input (including whitespace) independently from effective tokens.
     if (![self.settingsSearchField.stringValue isEqualToString:query]) self.settingsSearchField.stringValue = query;
     NSArray<NSString *> *commands = self.commandNamesProvider != nil ? self.commandNamesProvider() : @[];
-    TSSettingsSearch *index = [[TSSettingsSearch alloc] initWithBundle:self.searchBundle categoryOrder:self.categoryIdentifiers commandNames:commands];
+    NSArray<TSSettingsSearchEntry *> *paneEntries = self.paneEntriesProvider != nil ? self.paneEntriesProvider() : @[];
+    TSSettingsSearch *index = [[TSSettingsSearch alloc] initWithBundle:self.searchBundle categoryOrder:self.categoryIdentifiers commandNames:commands entries:paneEntries];
     self.searchResults = [index resultsForQuery:effective];
     [self clearSearchHighlights];
     self.emptySearchStatusHeight.active = !effective.length; self.searchStatus.hidden = !effective.length;
@@ -601,6 +602,8 @@ static void TSCollectSearchTargets(NSView *view, NSSet<NSString *> *targets, NSM
         for (TSSettingsSearchEntry *entry in hit.entries) if (entry.command) { functionQuery = entry.text; break; }
         [self.keyboardPane applySettingsQuery:functionQuery targets:targets filterCommands:commands];
     }
+    // A button of LaTeX Panel is shown, and chosen, before it is found.
+    if ([hit.targetIdentifier hasPrefix:@"latexpanel.button."] && self.paneTargetHandler != nil) self.paneTargetHandler(category, hit.targetIdentifier);
     NSView *root = keyboard ? self.keyboardPane.view : self.panes[category].view;
     if (root == nil) return;
     [root layoutSubtreeIfNeeded];
@@ -638,7 +641,7 @@ static void TSCollectSearchTargets(NSView *view, NSSet<NSString *> *targets, NSM
             continue;
         }
         NSView *row = match;
-        while (row.superview != nil && row.superview != root && ![row.identifier hasPrefix:@"row."] && ![row.identifier hasPrefix:@"heading."] && ![row.identifier hasPrefix:@"shortcut."] && ![row isKindOfClass:NSBox.class]) row = row.superview;
+        while (row.superview != nil && row.superview != root && ![row.identifier hasPrefix:@"row."] && ![row.identifier hasPrefix:@"heading."] && ![row.identifier hasPrefix:@"shortcut."] && ![row.identifier hasPrefix:@"latexpanel.button."] && ![row isKindOfClass:NSBox.class]) row = row.superview;
         TSSettingsSearchHighlight *overlay = [[TSSettingsSearchHighlight alloc] initWithFrame:row.bounds];
         overlay.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         [row addSubview:overlay]; [self.searchHighlights addObject:overlay];

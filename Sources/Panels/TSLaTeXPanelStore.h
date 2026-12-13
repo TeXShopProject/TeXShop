@@ -57,8 +57,26 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelFileKind) {
 
 /// Checks a value as import and export check it. Problems name where, as Buttons, Buttons.Math.6.Shapes or
 /// Custom[3].Shapes (u:…); none for a sound value of this version.
+/// How a place that cannot be exported is put right, losing the fewest changes: the first of these that does.
+typedef NS_ENUM(NSInteger, TSLaTeXPanelRepair) {
+	/// Reset Button to Default: something a button TeXShop has shows (the twelve custom ones too).
+	TSLaTeXPanelRepairResetButton,
+	/// Delete the shape (all its entries of the same ID): a duplicate the button does not show, in a button with
+	/// another shape.
+	TSLaTeXPanelRepairDeleteShape,
+	/// Delete the button (all its entries of the same ID): a custom button added, or a duplicate in a custom button.
+	TSLaTeXPanelRepairDeleteButton,
+	/// Delete custom buttons until there are no more than 30, or Reset All to Defaults.
+	TSLaTeXPanelRepairDeleteToLimit,
+	/// Reset All to Defaults: a duplicate not shown in another button with one shape, or what no button holds.
+	TSLaTeXPanelRepairResetAll,
+};
+
 FOUNDATION_EXPORT TSLaTeXPanelFileKind TSLaTeXPanelCheckValue(id _Nullable value, TSLaTeXPanelCatalog *catalog,
 															 NSArray<NSString *> *_Nullable *_Nullable problems);
+/// The same, with how each problem is put right (NSNumber of TSLaTeXPanelRepair), in the order of the problems.
+FOUNDATION_EXPORT TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id _Nullable value, TSLaTeXPanelCatalog *catalog,
+	NSArray<NSString *> *_Nullable *_Nullable problems, NSArray<NSNumber *> *_Nullable *_Nullable repairs);
 
 /// What became of choosing a shape on the panel.
 typedef NS_ENUM(NSInteger, TSLaTeXPanelChoice) {
@@ -133,6 +151,8 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 - (instancetype)init NS_UNAVAILABLE;
 
 @property (readonly) TSLaTeXPanelCatalog *catalog;
+/// Where Import, Reset All and leaving the read-only state keep the stored value first.
+@property (readonly, copy) NSURL *backupFolder;
 @property (readonly) TSLaTeXPanelStoredState state;
 /// A newer or broken value: nothing is written until Import or Reset All replaces it.
 @property (readonly, getter=isReadOnly) BOOL readOnly;
@@ -159,6 +179,12 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 @property (readonly) NSUInteger displayableCustomButtonCount;
 /// Whether a custom button can be added or duplicated: writable, and fewer than 30 custom buttons.
 @property (readonly) BOOL canAddCustomButton;
+/// Whether the buttons of a group can be changed one by one: not read only, and the stored Buttons (for the custom
+/// group, Custom) is of its kind or absent. A Buttons that is not a dictionary, or a Custom that is not an array,
+/// is replaced only by Import or Reset All.
+- (BOOL)canChangeGroup:(NSString *)group;
+/// The same for the group of a button.
+- (BOOL)canChangeButton:(NSString *)identifier;
 
 #pragma mark Changes
 
@@ -199,12 +225,34 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 									 write:(TSLaTeXPanelStoreWrite *_Nullable *_Nullable)write;
 /// What Export writes, as a property list; nil with the problems when it cannot be exported.
 - (nullable NSData *)exportedDataWithProblems:(NSArray<NSString *> *_Nullable *_Nullable)problems;
+/// The same, with how each problem is put right (NSNumber of TSLaTeXPanelRepair).
+- (nullable NSData *)exportedDataWithProblems:(NSArray<NSString *> *_Nullable *_Nullable)problems
+									  repairs:(NSArray<NSNumber *> *_Nullable *_Nullable)repairs;
 
 #pragma mark completion.plist
 
 /// Takes in ~/Library/TeXShop/LatexPanel/completion.plist and LaTeXPanelShapes once (when no record is kept).
 - (TSLaTeXPanelMigrationResult)migrateIfNeeded;
 
+@end
+
+/// Asks for Settings › LaTeX Panel with a group and a button chosen, from the panel, which knows nothing of Settings:
+/// sent as the sender of showLaTeXPanelSettings: along the responder chain (TeXShop's delegate answers it), and told
+/// whether the button or group could be chosen there.
+@interface TSLaTeXPanelSettingsRequest : NSObject
+- (instancetype)initWithGroup:(nullable NSString *)group button:(nullable NSString *)button NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@property (readonly, copy, nullable) NSString *group;
+@property (readonly, copy, nullable) NSString *button;
+/// Set by whoever answers: whether the pane chose what was asked for.
+@property BOOL chosen;
+/// Sends the request along the responder chain; whether it was chosen.
+- (BOOL)send;
+@end
+
+/// What answers a TSLaTeXPanelSettingsRequest.
+@protocol TSLaTeXPanelSettingsOpening <NSObject>
+- (void)showLaTeXPanelSettings:(TSLaTeXPanelSettingsRequest *)request;
 @end
 
 NS_ASSUME_NONNULL_END
