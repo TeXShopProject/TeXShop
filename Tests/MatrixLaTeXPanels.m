@@ -619,7 +619,7 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     // the words and text symbols are in the color of text, not in the gray of a title whose frame is hidden.
     for (NSString *outlet in @[@"environbuttonmatrix", @"typefacebuttonmatrix", @"functionsbuttonmatrix", @"greekbuttonmatrix", @"custombuttonmatrix", @"mathbuttonmatrix"]) {
         NSButtonCell *cell = [[panel valueForKey:outlet] cellWithTag:0];
-        Expect(cell.showsBorderOnlyWhileMouseInside == outlinesOnHover && [NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelButtonCell"],
+        Expect(cell.showsBorderOnlyWhileMouseInside == outlinesOnHover && [cell isKindOfClass:NSClassFromString(@"TSLaTeXPanelButtonCell")],
                name([outlet stringByAppendingString:@" show a rounded frame as LPanelOutlines says"]));
         if (cell.title.length)
             Expect([[cell.attributedTitle attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:NSColor.labelColor], name([outlet stringByAppendingString:@" are in the color of text"]));
@@ -677,6 +677,44 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
             Expect([listener.posted.lastObject isEqual:own], name([NSString stringWithFormat:@"a saved shape %@ counts as \\emptyset", saved]));
         }
         [defaults removeObjectForKey:@"LaTeXPanelShapes"];
+    }
+    // Every button with other shapes: 23 of them, each offering its own command first. Choosing each shape inserts
+    // it, shows its picture (the button's own with v and the number of the shape) and makes a click insert it;
+    // choosing the button's own again leaves nothing kept.
+    {
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        NSInteger count = 0;
+        struct { const char *outlet, *action, *key, *prefix; NSInteger shift; } groups[] = {
+            {"mathbuttonmatrix", "putmath:", "Math", "m", 0},
+            {"symbolsbuttonmatrix", "putsymbols:", "Symbols", "s", 0},
+            {"greekbuttonmatrix", "putgreek:", "Greek", "g", 14},
+        };
+        for (size_t g = 0; g < 3; g++) {
+            NSMatrix *m = [panel valueForKey:@(groups[g].outlet)];
+            for (NSButtonCell *cell in m.cells) {
+                if (![NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"]) continue;
+                count++;
+                NSInteger tag = cell.tag, entry = tag > 29 ? tag - groups[g].shift : tag;
+                NSString *own = completion[@(groups[g].key)][entry];
+                NSArray<NSAccessibilityCustomAction *> *actions = cell.accessibilityCustomActions;
+                Expect(actions.count >= 2 && [actions[0].name isEqual:own], name([NSString stringWithFormat:@"%@ offers its own command first", own]));
+                for (NSInteger i = (NSInteger)actions.count - 1; i >= 0; i--) {
+                    NSString *picture = i == 0 ? [NSString stringWithFormat:@"%s%ld", groups[g].prefix, (long)entry + 1]
+                                               : [NSString stringWithFormat:@"%s%ldv%ld", groups[g].prefix, (long)entry + 1, (long)i + 1];
+                    [listener.posted removeAllObjects];
+                    actions[i].handler();
+                    BOOL chosen = [listener.posted.lastObject isEqual:actions[i].name] && [cell.image.name isEqual:picture] && cell.image != nil
+                        && [cell.accessibilityLabel isEqual:actions[i].name];
+                    [listener.posted removeAllObjects];
+                    [m selectCellWithTag:tag];
+                    ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@(groups[g].action)), m);
+                    Expect(chosen && [listener.posted.lastObject isEqual:actions[i].name],
+                           name([NSString stringWithFormat:@"%@: choosing %@ shows %@ and a click inserts it", own, actions[i].name, picture]));
+                }
+            }
+        }
+        Expect(count == 23, name([NSString stringWithFormat:@"23 buttons offer other shapes (%ld)", (long)count]));
+        Expect([defaults dictionaryForKey:@"LaTeXPanelShapes"].count == 0, name(@"choosing each button's own shape again leaves nothing kept"));
     }
     // The pictures of the symbols in the color of text: dark in light appearance, light in dark appearance,
     // whether or not the application has asked for templates (TSTextView does in dark appearance).

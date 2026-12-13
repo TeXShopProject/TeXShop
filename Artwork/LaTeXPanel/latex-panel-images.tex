@@ -32,6 +32,7 @@
 \newcommand\script[2]{\vbox to 37bp{\vskip #1\hbox to 30bp{\hss
   \fontsize{13bp}{15bp}\selectfont\color{ink}$\mathit{#2}$\hss}\vss}\newpage}
 \begin{document}
+% \cdots and \ldots have the height of a parenthesis, so that the pictures show where the dots are.
 % Math
 \sym{\hbar}\sym{\imath}\sym{\jmath}\sym{\ell}\sym{\Re}\sym{\Im}\sym{\emptyset}\sym{\infty}
 \sym{\partial}\sym{\nabla}\sym{\triangle}\sym{\forall}\sym{\exists}\sym{\nexists}\sym{\top}
@@ -48,7 +49,7 @@
 % Symbols
 \delim{\{}\delim{\big\{}\delim{\Big\{}\delim{\bigg\{}\delim{\Bigg\{}\delim{\}}
 \delim{[}\delim{]}\delim{|}\delim{\|}
-\sym{\cdots}\sym{\subset}\sym{\supset}\sym{\subseteq}\sym{\supseteq}\sym{\in}\sym{\ni}
+\sym{\vphantom{(}\cdots}\sym{\subset}\sym{\supset}\sym{\subseteq}\sym{\supseteq}\sym{\in}\sym{\ni}
 \sym{\sim}\sym{\simeq}\sym{\approx}\sym{\cong}\sym{\vdots}\sym{\propto}\sym{\pm}\sym{\mp}
 \sym{\times}\sym{\div}\sym{\ast}\sym{\star}\sym{\circ}\sym{\bullet}\sym{\cdot}\sym{\ddots}
 \sym{\cap}\sym{\cup}\sym{\uplus}\sym{\bigtriangleup}\sym{\bigtriangledown}\sym{\oplus}
@@ -64,4 +65,7 @@
 \sym{\Phi}\sym{\Psi}\sym{\Omega}
 % Other shapes of a symbol, chosen in the menu of its button (VARIANTS in generate-latex-panel-images.py)
 \sym{\varnothing}
+\sym{\leq}\sym{\leqq}\sym{\geq}\sym{\geqq}\sym{\nleq}\sym{\nleqq}\sym{\ngeq}\sym{\ngeqq}
+\sym{\hslash}\sym{\vartriangle}\sym{\vphantom{(}\ldots}\sym{\subseteqq}\sym{\supseteqq}\sym{\varpropto}\sym{\varkappa}
+\sym{\varGamma}\sym{\varDelta}\sym{\varTheta}\sym{\varLambda}\sym{\varXi}\sym{\varPi}\sym{\varSigma}\sym{\varUpsilon}\sym{\varPhi}\sym{\varPsi}\sym{\varOmega}
 \end{document}
