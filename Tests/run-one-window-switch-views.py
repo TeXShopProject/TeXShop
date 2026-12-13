@@ -112,8 +112,12 @@ program = r'''
 static int partSwitches, viewSwitches, forwards, previewSplits, sourceSplits, sourceSwaps;
 static id lastSender, lastSplitSender;
 @interface MyPDFKitView : NSView
+- (id)drawer;
 @end
+// Preview › Drawer is checked as in MyPDFKitView.h; run-drawer-menu-check.py tests it.
+static void TSCheckDrawerItem(NSMenuItem *item, id drawer) {}
 @implementation MyPDFKitView
+- (id)drawer { return nil; }
 - (BOOL)acceptsFirstResponder { return YES; }
 - (void)switchToOtherView { viewSwitches++; }
 - (NSInteger)resizeOption { return 0; }
@@ -148,6 +152,7 @@ SOURCE_ITEMS
     NSView *leftView, *rightView;
 }
 @property TSPreviewWindow *pdfKitWindow;
+@property MyPDFKitView *myPDFKitView;
 @property BOOL sourceSplit, oneWindow;
 // Preview › Page Box is not part of this test (run-preview-page-box.py).
 - (BOOL)isPreviewPageBoxAction:(SEL)action;

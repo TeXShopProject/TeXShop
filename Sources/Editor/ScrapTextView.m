@@ -31,6 +31,7 @@
 #import "TSThemeSystemColor.h"
 #import "TSExperimentTheme.h"
 #import "TSExperimentPanelResponder.h"
+#import "TSDrawerSide.h"
 #import "TSTextView.h"
 #import "TSSpellSupport.h"
 #import "TSStyledCopy.h"
@@ -49,6 +50,9 @@
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
+    // Drawer is not checked: the panel has no drawer (#102).
+    if (item.action == @selector(toggleDrawer:))
+        TSCheckDrawerItem(item, nil);
     return ! TSIsPreviewMenuAction(item.action);
 }
 @end

@@ -44,6 +44,7 @@
 
 #import "TSWindowTheme.h"
 #import "TSDocumentWindowGlass.h"
+#import "TSDrawerSide.h"
 #import "TSSavedFrame.h"
 #import "UseMitsu.h"
 #import "globals.h"
@@ -1404,7 +1405,17 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 
 	if ([itemIdent isEqual: kDrawerKKTID])
     {
-        return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"rectangle.portrait" accessibility: @"ToggleDrawer" imageName:@"DrawerToggleToolbarImage" newImageName:@"fakedrawer" target:self action:@selector(toggleTheDrawer:)];
+        NSToolbarItem *item = [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: TSDrawerSideSymbolName(NSMinXEdge) accessibility: @"ToggleDrawer" imageName:@"DrawerToggleToolbarImage" newImageName:@"fakedrawer" target:self action:@selector(toggleTheDrawer:)];
+        // The button shows the side the drawer is on, or would open on now (#102).
+        __weak TSDocument *document = self;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        TSDrawerSideTrackToolbarItem(item, ^NSDrawer *_Nullable {
+            id view = [document pdfKitView];
+            return [view isKindOfClass: [MyPDFKitView class]] ? [(MyPDFKitView *)view drawer] : nil;
+        });
+#pragma clang diagnostic pop
+        return item;
     }
     
 
