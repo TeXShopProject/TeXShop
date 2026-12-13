@@ -645,6 +645,39 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
                    name([NSString stringWithFormat:@"%s button %ld shows %@ and is read as %@", pictures[i].key, (long)tag, picture, command]));
         }
     }
+    // The empty set button offers \varnothing as another shape: a click inserts the shape chosen, the menu of its
+    // corner (here its VoiceOver actions, which choose the same way) chooses a shape, which the button then shows
+    // and LaTeXPanelShapes keeps; choosing \emptyset again forgets the choice. A saved value that is no shape
+    // counts as \emptyset.
+    {
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        NSMatrix *math = [panel valueForKey:@"mathbuttonmatrix"];
+        NSButtonCell *cell = [math cellWithTag:6];
+        NSString *own = completion[@"Math"][6];
+        void (^click)(void) = ^{ [listener.posted removeAllObjects]; [math selectCellWithTag:6]; [panel putmath:math]; };
+        Expect([NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"] && cell.accessibilityCustomActions.count == 2
+               && [cell.accessibilityCustomActions[0].name isEqual:own] && [cell.accessibilityCustomActions[1].name isEqual:@"\\varnothing"],
+               name(@"the empty set button offers \\emptyset and \\varnothing"));
+        click();
+        Expect([listener.posted.lastObject isEqual:own] && [cell.image.name isEqual:@"m7"], name(@"the empty set button inserts \\emptyset at first"));
+        [listener.posted removeAllObjects];
+        cell.accessibilityCustomActions[1].handler();
+        Expect([listener.posted.lastObject isEqual:@"\\varnothing"] && [cell.image.name isEqual:@"m7v2"] && cell.image != nil
+               && [cell.accessibilityLabel isEqual:@"\\varnothing"] && [[defaults dictionaryForKey:@"LaTeXPanelShapes"][@"emptyset"] isEqual:@1],
+               name(@"choosing \\varnothing inserts it, shows it and keeps it"));
+        click();
+        Expect([listener.posted.lastObject isEqual:@"\\varnothing"], name(@"the empty set button then inserts \\varnothing"));
+        [listener.posted removeAllObjects];
+        cell.accessibilityCustomActions[0].handler();
+        Expect([listener.posted.lastObject isEqual:own] && [cell.image.name isEqual:@"m7"] && [cell.accessibilityLabel isEqual:own]
+               && [defaults dictionaryForKey:@"LaTeXPanelShapes"][@"emptyset"] == nil, name(@"choosing \\emptyset again forgets the choice"));
+        for (id saved in @[@5, @"1", @-1]) {
+            [defaults setObject:@{@"emptyset": saved} forKey:@"LaTeXPanelShapes"];
+            click();
+            Expect([listener.posted.lastObject isEqual:own], name([NSString stringWithFormat:@"a saved shape %@ counts as \\emptyset", saved]));
+        }
+        [defaults removeObjectForKey:@"LaTeXPanelShapes"];
+    }
     // The pictures of the symbols in the color of text: dark in light appearance, light in dark appearance,
     // whether or not the application has asked for templates (TSTextView does in dark appearance).
     for (NSString *outlet in @[@"mathbuttonmatrix", @"symbolsbuttonmatrix", @"greekbuttonmatrix"])

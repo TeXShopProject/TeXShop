@@ -1,6 +1,7 @@
 % Images of the buttons of the LaTeX Panel: the Math, Symbols and Greek pages.
 % Each page is one 30 x 37 pt image of what the button inserts, as TeX sets it, in the order of
-% Math, Symbols and Greek in Resources/TeXShop/LatexPanel/completion.plist.
+% Math, Symbols and Greek in Resources/TeXShop/LatexPanel/completion.plist, then the other shapes of
+% some symbols, in the order of VARIANTS in generate-latex-panel-images.py.
 % generate-latex-panel-images.py typesets this file once for the light appearance and once
 % for the dark one (\def\mode{dark}).
 \documentclass{article}
@@ -61,4 +62,6 @@
 \sym{\tau}\sym{\upsilon}\sym{\phi}\sym{\varphi}\sym{\chi}\sym{\psi}\sym{\omega}
 \sym{\Gamma}\sym{\Delta}\sym{\Theta}\sym{\Lambda}\sym{\Xi}\sym{\Pi}\sym{\Sigma}\sym{\Upsilon}
 \sym{\Phi}\sym{\Psi}\sym{\Omega}
+% Other shapes of a symbol, chosen in the menu of its button (VARIANTS in generate-latex-panel-images.py)
+\sym{\varnothing}
 \end{document}

@@ -51,11 +51,79 @@
 
 @end
 
+// A button with other shapes of its symbol: a small chevron in its lower right corner opens a menu of the shapes.
+// Like TSLaTeXPanelButtonCell, it adds no storage; the controller keeps the shapes.
+@interface TSLaTeXPanelVariantButtonCell : TSLaTeXPanelButtonCell
+@end
+
+// The corner of a button with other shapes, where the chevron is and a click opens the menu.
+static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
+{
+	const CGFloat side = 11;
+	return NSMakeRect(NSMaxX(frame) - side, flipped ? NSMaxY(frame) - side : NSMinY(frame), side, side);
+}
+
+@implementation TSLaTeXPanelVariantButtonCell
+
+- (void)drawWithFrame:(NSRect)frame inView:(NSView *)controlView
+{
+	[super drawWithFrame:frame inView:controlView];
+	NSImageSymbolConfiguration *size = [NSImageSymbolConfiguration configurationWithPointSize:7 weight:NSFontWeightBold];
+	NSImage *chevron = [[NSImage imageWithSystemSymbolName:@"chevron.down" accessibilityDescription:nil]
+		imageWithSymbolConfiguration:size];
+	if (chevron == nil)
+		return;
+	NSRect corner = TSVariantCorner(frame, [controlView isFlipped]);
+	NSSize image = [chevron size];
+	NSRect target = NSMakeRect(round(NSMidX(corner) - image.width / 2) - 1, round(NSMidY(corner) - image.height / 2) - 1,
+							   image.width, image.height);
+	// The chevron in the secondary color of text, as the chevrons of pull-down buttons.
+	NSImage *tinted = [NSImage imageWithSize:image flipped:NO drawingHandler:^BOOL(NSRect rect) {
+		[chevron drawInRect:rect];
+		[[NSColor secondaryLabelColor] set];
+		NSRectFillUsingOperation(rect, NSCompositingOperationSourceIn);
+		return YES;
+	}];
+	[tinted drawInRect:target fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1
+		respectFlipped:YES hints:nil];
+}
+
+@end
+
+// The buttons with other shapes of their symbols. The first shape is the button's own: the picture of the
+// button and the entry of completion.plist. Each other shape has its command and its picture in the asset
+// catalog. The shape chosen is kept in LaTeXPanelShapes under the key, as its index.
+static NSString *const TSLaTeXPanelShapesKey = @"LaTeXPanelShapes";
+
+@interface TSLaTeXPanelVariant : NSObject
+@property (copy) NSString *key;
+@property (weak) NSMatrix *matrix;
+@property NSInteger tag;
+// The commands and the names of the pictures of the shapes, the button's own first.
+@property (copy) NSArray<NSString *> *commands;
+@property (copy) NSArray<NSString *> *images;
+@end
+
+@implementation TSLaTeXPanelVariant
+@end
+
+// The other shapes of the symbols: the key in LaTeXPanelShapes, the group and the tag of the button, and the
+// commands and pictures of the shapes after the button's own.
+static NSArray<NSDictionary *> *TSLaTeXPanelVariantDefinitions(void)
+{
+	return @[
+		@{@"key": @"emptyset", @"group": @"Math", @"tag": @6,
+		  @"commands": @[@"\\varnothing"], @"images": @[@"m7v2"]},
+	];
+}
+
 @interface TSLaTeXPanelController ()
 // The two groups of buttons: symbols above, environments below. Each shows the page chosen with the
 // segmented control above it.
 @property (strong) NSArray<NSTabView *> *buttonPages;
 @property (strong) NSArray<NSSegmentedControl *> *pageChoosers;
+// The buttons with other shapes of their symbols.
+@property (strong) NSArray<TSLaTeXPanelVariant *> *variants;
 @end
 
 // The pictures of what the Math, Symbols and Greek buttons insert, as TeX sets it: m1-m55, s1-s55 and g1-g41
@@ -235,7 +303,180 @@ static id _sharedInstance = nil;
 		return tag < 30 ? tag : tag >= 44 ? tag - 14 : -1;
 	});
 
+	[self installVariants];
 	[self arrangeControls];
+}
+
+#pragma mark Other shapes of a symbol
+
+- (NSMatrix *)matrixOfGroup:(NSString *)group
+{
+	if ([group isEqual:@"Math"])
+		return mathbuttonmatrix;
+	if ([group isEqual:@"Symbols"])
+		return symbolsbuttonmatrix;
+	if ([group isEqual:@"Greek"])
+		return greekbuttonmatrix;
+	return nil;
+}
+
+- (NSArray *)commandsOfGroup:(NSString *)group
+{
+	if ([group isEqual:@"Math"])
+		return arrayMath;
+	if ([group isEqual:@"Symbols"])
+		return arraySymbols;
+	if ([group isEqual:@"Greek"])
+		return arrayGreek;
+	return nil;
+}
+
+// The index of the shape chosen for a button, 0 for its own.
+- (NSUInteger)chosenShapeOf:(TSLaTeXPanelVariant *)variant
+{
+	id saved = [[[NSUserDefaults standardUserDefaults] dictionaryForKey:TSLaTeXPanelShapesKey] objectForKey:variant.key];
+	if (![saved isKindOfClass:[NSNumber class]])
+		return 0;
+	NSInteger index = [(NSNumber *)saved integerValue];
+	return index > 0 && index < (NSInteger)[variant.commands count] ? (NSUInteger)index : 0;
+}
+
+// The button shows the picture of the shape chosen, and VoiceOver reads its command.
+- (void)showChosenShapeOf:(TSLaTeXPanelVariant *)variant
+{
+	NSButtonCell *cell = [variant.matrix cellWithTag:variant.tag];
+	NSUInteger index = [self chosenShapeOf:variant];
+	NSImage *image = [NSImage imageNamed:variant.images[index]];
+	if (image != nil)
+		[cell setImage:image];
+	[cell setAccessibilityLabel:[self plainCommand:variant.commands[index]]];
+	[variant.matrix setNeedsDisplay:YES];
+}
+
+- (NSString *)plainCommand:(NSString *)command
+{
+	return [[command stringByReplacingOccurrencesOfString:@"#SEL#" withString:@""]
+		stringByReplacingOccurrencesOfString:@"#INS#" withString:@""];
+}
+
+- (void)installVariants
+{
+	NSMutableArray<TSLaTeXPanelVariant *> *variants = [NSMutableArray array];
+	for (NSDictionary *definition in TSLaTeXPanelVariantDefinitions()) {
+		NSMatrix *matrix = [self matrixOfGroup:definition[@"group"]];
+		NSArray *own = [self commandsOfGroup:definition[@"group"]];
+		NSInteger tag = [definition[@"tag"] integerValue];
+		NSButtonCell *cell = [matrix cellWithTag:tag];
+		BOOL greek = [definition[@"group"] isEqual:@"Greek"];
+		NSString *prefix = [definition[@"group"] isEqual:@"Math"] ? @"m" : greek ? @"g" : @"s";
+		// The capitals of the Greek page have tags 44-54 for the entries 30-40 (putgreek:).
+		NSInteger entry = greek && tag > 29 ? tag - 14 : tag;
+		if (cell == nil || entry < 0 || entry >= (NSInteger)[own count] || ![own[entry] isKindOfClass:[NSString class]])
+			continue;
+		TSLaTeXPanelVariant *variant = [[TSLaTeXPanelVariant alloc] init];
+		variant.key = definition[@"key"];
+		variant.matrix = matrix;
+		variant.tag = tag;
+		variant.commands = [@[own[entry]] arrayByAddingObjectsFromArray:definition[@"commands"]];
+		variant.images = [@[[NSString stringWithFormat:@"%@%ld", prefix, (long)entry + 1]] arrayByAddingObjectsFromArray:definition[@"images"]];
+		object_setClass(cell, [TSLaTeXPanelVariantButtonCell class]);
+		// VoiceOver offers each shape as an action of the button.
+		NSMutableArray<NSAccessibilityCustomAction *> *actions = [NSMutableArray array];
+		for (NSUInteger i = 0; i < [variant.commands count]; i++) {
+			__weak TSLaTeXPanelController *weakSelf = self;
+			[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:[self plainCommand:variant.commands[i]] handler:^BOOL{
+				[weakSelf chooseShape:i of:variant];
+				return YES;
+			}]];
+		}
+		[cell setAccessibilityCustomActions:actions];
+		[variants addObject:variant];
+		[self showChosenShapeOf:variant];
+	}
+	self.variants = variants;
+}
+
+- (TSLaTeXPanelVariant *)variantOfMatrix:(NSMatrix *)matrix tag:(NSInteger)tag
+{
+	for (TSLaTeXPanelVariant *variant in self.variants)
+		if (variant.matrix == matrix && variant.tag == tag)
+			return variant;
+	return nil;
+}
+
+// Choosing a shape: it is kept, shown on the button and inserted.
+- (void)chooseShape:(NSUInteger)index of:(TSLaTeXPanelVariant *)variant
+{
+	if (index >= [variant.commands count])
+		return;
+	NSMutableDictionary *shapes = [[[NSUserDefaults standardUserDefaults] dictionaryForKey:TSLaTeXPanelShapesKey] mutableCopy]
+		?: [NSMutableDictionary dictionary];
+	if (index == 0)
+		[shapes removeObjectForKey:variant.key];
+	else
+		shapes[variant.key] = @(index);
+	[[NSUserDefaults standardUserDefaults] setObject:shapes forKey:TSLaTeXPanelShapesKey];
+	[self showChosenShapeOf:variant];
+	[notifcenter postNotificationName:@"completionpanel" object:variant.commands[index]];
+}
+
+- (void)chooseShapeFromMenu:(NSMenuItem *)item
+{
+	TSLaTeXPanelVariant *variant = [item representedObject];
+	[self chooseShape:(NSUInteger)[item tag] of:variant];
+}
+
+// A click on a button with other shapes: in its corner it opens the menu of the shapes, elsewhere it inserts the
+// shape chosen. Returns NO for a button without other shapes.
+- (BOOL)handleVariantClickIn:(NSMatrix *)matrix
+{
+	NSCell *cell = [matrix selectedCell];
+	TSLaTeXPanelVariant *variant = [self variantOfMatrix:matrix tag:[cell tag]];
+	if (variant == nil)
+		return NO;
+	NSInteger row, column;
+	NSEvent *event = [NSApp currentEvent];
+	BOOL inCorner = NO;
+	NSRect frame = NSZeroRect;
+	if ([matrix getRow:&row column:&column ofCell:cell]) {
+		frame = [matrix cellFrameAtRow:row column:column];
+		if ([event window] == [matrix window] && ([event type] == NSEventTypeLeftMouseUp || [event type] == NSEventTypeLeftMouseDown)) {
+			NSPoint point = [matrix convertPoint:[event locationInWindow] fromView:nil];
+			inCorner = NSMouseInRect(point, TSVariantCorner(frame, [matrix isFlipped]), [matrix isFlipped]);
+		}
+	}
+	if (!inCorner) {
+		[notifcenter postNotificationName:@"completionpanel" object:variant.commands[[self chosenShapeOf:variant]]];
+		return YES;
+	}
+	NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+	NSUInteger chosen = [self chosenShapeOf:variant];
+	for (NSUInteger i = 0; i < [variant.commands count]; i++) {
+		NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:[self plainCommand:variant.commands[i]]
+													  action:@selector(chooseShapeFromMenu:) keyEquivalent:@""];
+		[item setTarget:self];
+		[item setTag:(NSInteger)i];
+		[item setRepresentedObject:variant];
+		[item setState:i == chosen ? NSControlStateValueOn : NSControlStateValueOff];
+		// The picture of the shape before its command, in the title: the menu draws no image of an item here.
+		NSImage *picture = [[NSImage imageNamed:variant.images[i]] copy];
+		if (picture != nil) {
+			NSFont *font = [NSFont menuFontOfSize:0];
+			[picture setSize:NSMakeSize(20, 24.7)];
+			NSTextAttachment *attachment = [[NSTextAttachment alloc] init];
+			[attachment setImage:picture];
+			[attachment setBounds:NSMakeRect(0, round(([font capHeight] - 24.7) / 2), 20, 24.7)];
+			NSMutableAttributedString *title = [[NSAttributedString attributedStringWithAttachment:attachment] mutableCopy];
+			[title appendAttributedString:[[NSAttributedString alloc] initWithString:[@"  " stringByAppendingString:[item title]]
+				attributes:@{NSFontAttributeName: font}]];
+			[item setAttributedTitle:title];
+		}
+		[menu addItem:item];
+	}
+	// The menu opens below the button, as the menu of a pull-down button.
+	NSPoint below = NSMakePoint(NSMinX(frame), [matrix isFlipped] ? NSMaxY(frame) + 2 : NSMinY(frame) - 2);
+	[menu popUpMenuPositioningItem:nil atLocation:below inView:matrix];
+	return YES;
 }
 
 - (IBAction)putenvironments:(id)sender
@@ -251,6 +492,8 @@ static id _sharedInstance = nil;
 - (IBAction)putgreek:(id)sender
 {
 	NSInteger i=[[sender selectedCell] tag];
+	if ([self handleVariantClickIn:sender])
+		return;
 	if (i>29)
 		i=i-14;
 	[notifcenter postNotificationName:@"completionpanel" object:[arrayGreek objectAtIndex:i]];
@@ -267,12 +510,16 @@ static id _sharedInstance = nil;
 - (IBAction)putmath:(id)sender
 {
 	NSInteger i=[[sender selectedCell] tag];
+	if ([self handleVariantClickIn:sender])
+		return;
 	[notifcenter postNotificationName:@"completionpanel" object:[arrayMath objectAtIndex:i]];
 }
 
 - (IBAction)putsymbols:(id)sender
 {
 	NSInteger i=[[sender selectedCell] tag];
+	if ([self handleVariantClickIn:sender])
+		return;
 	[notifcenter postNotificationName:@"completionpanel" object:[arraySymbols objectAtIndex:i]];
 }
 
