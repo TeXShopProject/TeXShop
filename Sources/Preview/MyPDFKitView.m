@@ -2702,12 +2702,22 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 	magsize = lround(theScale * 100.0);
 // changed by Terada (until this line)
 	scaleMag = magsize;
-	if (self == [self.myDocument topView]) {
+	if ([self isPartInUse]) {
 		[myScale setIntegerValue:magsize];
         [smyScale setIntegerValue:magsize];
 		[myScale1 setIntegerValue:magsize];
 		[myScale display];
 		}
+}
+
+// The magnification fields are shared by both parts and show the part in use: the part clicked
+// last, or the first part before either was (#101).
+- (BOOL)isPartInUse
+{
+	MyPDFKitView *active = (MyPDFKitView *)self.myPDFWindow.activeView;
+	if ([active isKindOfClass:[MyPDFKitView class]] && active.window == self.window)
+		return active == self;
+	return self == [self.myDocument topView];
 }
 
 
@@ -9747,24 +9757,13 @@ else
 
 - (void)setMagnification: (double)magnification
 {
-	NSInteger		scale;
-
 	[self cleanupMarqueeKeepingPinnedLinkPreview];
 
-	scale = magnification * 100.0;
-	if (scale < 20)
-		scale = 20;
-	if (scale > PDF_MAX_SCALE)
-		scale = PDF_MAX_SCALE;
-
-	scaleMag = scale;
-	[myScale setIntegerValue:scale];
-    [smyScale setIntegerValue:scale];
-	[myScale1 setIntegerValue:scale];
-	[myScale display];
-	[myScale1 display];
-
+	// The fields show the magnification rounded, as when it changes in other ways, and only for
+	// the part in use: the other part of a split takes the magnification of the first (#101).
 	[self setScaleFactor: magnification];
+	[self scaleChanged: nil];
+	[myScale1 display];
 }
 
 - (void)resetMagnification

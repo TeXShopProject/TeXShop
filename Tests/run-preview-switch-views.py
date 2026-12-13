@@ -54,6 +54,8 @@ MUTATIONS = {
     'single-field-not-shared': ('view', '            scurrentPage = first->scurrentPage;\n', '            ;\n'),
     # The magnification of the single window toolbar (#101).
     'single-scale-not-shared': ('view', '            smyScale = first->smyScale;\n', '            ;\n'),
+    'scale-shown-by-first-part': ('view', '\tif ([self isPartInUse]) {\n', '\tif (self == [self.myDocument topView]) {\n'),
+    'split-scale-truncated': ('view', '\t[self setScaleFactor: magnification];\n\t[self scaleChanged: nil];\n', '\t[self setScaleFactor: magnification];\n\t[myScale setIntegerValue:(NSInteger)(magnification * 100.0)];\n\t[smyScale setIntegerValue:(NSInteger)(magnification * 100.0)];\n'),
     'single-scale-sets-first': ('view', '\t\t\t[part changeScale: sender];\n\t\t\treturn;\n', '\t\t\t;\n'),
     'second-not-observed': ('window', '        [(MyPDFKitView *)self.myPDFKitView2 notificationSetup];\n', ''),
     # The drawer's outline (#25).
@@ -154,7 +156,7 @@ view_methods = [last_method(view_source, s) for s in (
     '- (void) setupMagnificationStyle\n', '- (void)changePDFViewSizeTo: (NSInteger)newResizeOption', '- (TSLinkPreviewView *)detachPinnedLinkPreviewWithWindowFrame:',
     '- (BOOL)placePinnedLinkPreview:', '- (void)attachPinnedLinkPreview:', '- (void)keepPinnedLinkPreviewInView\n', '- (void)closePinnedLinkPreview\n', '- (void)keepPinnedLinkPreviewThroughMove\n', '- (BOOL)beginKeepingPinnedLinkPreviewOnPage\n', '- (void)endKeepingPinnedLinkPreviewOnPage:',
     # What the toolbar, the menus and the search results follow (#25 audit).
-    '- (void)setMagnification: (double)magnification', '- (void) scaleChanged: (NSNotification *) notification',
+    '- (void)setMagnification: (double)magnification', '- (void) scaleChanged: (NSNotification *) notification', '- (BOOL)isPartInUse\n',
     '- (void)fixMagnificationControls\n', '- (void)fixStuff\n', '- (void)resetSearchDelegate\n',
     '- (BOOL)becomeFirstResponder\n', '- (void)becomeActiveView\n',
     # The toolbar's page number field and the views' setup when the nib is loaded and the PDF is opened (#14).
@@ -1008,6 +1010,26 @@ int main(int argc, char **argv) { @autoreleasepool {
         check(near(p.upper.scaleFactor - 0.9) && near(p.lower.scaleFactor - 1.2),
               describe(name, [NSString stringWithFormat:@"a magnification typed sets the first part (%.2f, second part %.2f)", p.upper.scaleFactor, p.lower.scaleFactor]));
         checkControls(p, [name stringByAppendingString:@", typed for the first part"]);
+        // A part that changes its magnification another way, as with Actual Size, shows it when it
+        // is in use; the part not in use leaves the fields.
+        [p.window makeFirstResponder:p.lower]; settle(p.window);
+        [p.lower setScaleFactor:1.0]; settle(p.window);
+        checkControls(p, [name stringByAppendingString:@", second part zoomed while in use"]);
+        [p.upper setScaleFactor:0.7]; settle(p.window);
+        check(p.window.activeView == p.lower && near(p.upper.scaleFactor - 0.7), describe(name, @"fixture: the first part zoomed while not in use"));
+        checkControls(p, [name stringByAppendingString:@", first part zoomed while not in use"]);
+        // Splitting gives the second part the magnification of the first; the fields keep showing
+        // it rounded, 115 for 115 typed (114 before).
+        [p.window splitPdfKitWindow:nil]; settle(p.window);
+        [p.window makeFirstResponder:p.upper]; settle(p.window);
+        p.singleScaleField.integerValue = 115;
+        [p.upper changeScale:p.singleScaleField]; settle(p.window);
+        flags = sideBySide.boolValue ? NSEventModifierFlagOption : 0; [p.window splitPdfKitWindow:nil]; flags = 0;
+        settle(p.window);
+        check(p.window.windowIsSplit && near(p.lower.scaleFactor - 1.15), describe(name, @"fixture: split again at 115%"));
+        check(p.singleScaleField.integerValue == 115 && p.scaleField.integerValue == 115,
+              describe(name, [NSString stringWithFormat:@"after the split the fields show 115 (%ld, %ld)", (long)p.singleScaleField.integerValue, (long)p.scaleField.integerValue]));
+        checkControls(p, [name stringByAppendingString:@", split at 115%"]);
         [p.window close];
     }
     for (NSNumber *withPDF in @[@YES, @NO]) {
