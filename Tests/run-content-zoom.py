@@ -177,6 +177,12 @@ static void settle(NSWindow *w) {
 - (BOOL)fullSplitFocusIsInPreview;
 - (id)pdfKitWindow;
 @end
+// The Preview window, whose part in use a magnification typed in the single window's toolbar sets (#101).
+@interface TestPreviewWindow : NSWindow
+@property (weak) PDFView *activeView;
+@end
+@implementation TestPreviewWindow
+@end
 @interface MyPDFKitView : PDFView {
     BOOL _fittingContentWidth;
     NSInteger resizeOption, scaleMag;
@@ -184,6 +190,7 @@ static void settle(NSWindow *w) {
     NSStepper *myStepper, *smyStepper, *myStepper1;
 }
 @property (weak) TestDocument *myDocument;
+@property (weak) TestPreviewWindow *myPDFWindow;
 @property NSInteger marqueeCleanups;
 - (void)zoomToContentWidthOnly:(BOOL)widthOnly;
 - (void)zoomToContent:(id)sender;
