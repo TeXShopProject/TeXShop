@@ -624,6 +624,47 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         if (cell.title.length)
             Expect([[cell.attributedTitle attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:NSColor.labelColor], name([outlet stringByAppendingString:@" are in the color of text"]));
     }
+    // A button that shows its frame only under the pointer fills it only when the pointer is over it now, not
+    // when AppKit's note says so: a hidden page's buttons take the pointer passing over their places, and a page
+    // shown again drew them filled. The pointer is not over this panel, which is off screen. Each matrix is drawn
+    // again as the pointer moves over it and leaves it.
+    if (outlinesOnHover) {
+        for (NSString *outlet in @[@"environbuttonmatrix", @"typefacebuttonmatrix", @"functionsbuttonmatrix", @"mathbuttonmatrix", @"symbolsbuttonmatrix", @"greekbuttonmatrix", @"intlbuttonmatrix", @"custombuttonmatrix"]) {
+            NSMatrix *matrix = [panel valueForKey:outlet];
+            NSButtonCell *cell = [matrix cellWithTag:1];
+            NSRect frame = [matrix cellFrameAtRow:0 column:0];
+            NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:(NSInteger)NSWidth(frame) pixelsHigh:(NSInteger)NSHeight(frame)
+                bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+            [NSGraphicsContext saveGraphicsState];
+            NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+            BOOL highlighted = cell.isHighlighted;
+            for (NSNumber *press in @[@NO, @YES]) {
+                cell.highlighted = press.boolValue;
+                CGContextClearRect(NSGraphicsContext.currentContext.CGContext, NSMakeRect(0, 0, NSWidth(frame), NSHeight(frame)));
+                [cell drawBezelWithFrame:NSMakeRect(0, 0, NSWidth(frame), NSHeight(frame)) inView:matrix];
+                [NSGraphicsContext.currentContext flushGraphics];
+                NSUInteger pixel[4] = {0};
+                [bitmap getPixel:pixel atX:(NSInteger)NSWidth(frame) / 2 y:(NSInteger)NSHeight(frame) / 2];
+                Expect((pixel[3] != 0) == press.boolValue, name([NSString stringWithFormat:@"%@: a button the pointer is not over is %@", outlet, press.boolValue ? @"filled while pressed" : @"not filled"]));
+            }
+            cell.highlighted = highlighted;
+            [NSGraphicsContext restoreGraphicsState];
+            BOOL tracked = NO;
+            for (NSTrackingArea *area in matrix.trackingAreas)
+                if (area.owner == panel && (area.options & NSTrackingMouseMoved) && (area.options & NSTrackingMouseEnteredAndExited) && area.userInfo[@"matrix"] == matrix) tracked = YES;
+            Expect(tracked, name([outlet stringByAppendingString:@" is drawn again as the pointer moves over it and leaves it"]));
+        }
+    }
+    // Each environment button shows the name of the environment it begins, as completion.plist says; the one
+    // that takes the name from the selection shows \begin{…}.
+    {
+        NSArray<NSString *> *names = @[@"itemize", @"enumerate", @"description", @"cases", @"figure", @"center", @"align", @"tabbing",
+                                       @"table", @"tabular", @"array", @"pmatrix", @"equation", @"displaymath", @"eqnarray", @"\\begin{…}"];
+        NSMatrix *environments = [panel valueForKey:@"environbuttonmatrix"];
+        for (NSUInteger tag = 0; tag < names.count; tag++)
+            Expect([[environments cellWithTag:tag].title isEqual:names[tag]] && [((NSButtonCell *)[environments cellWithTag:tag]).attributedTitle.string isEqual:names[tag]],
+                   name([NSString stringWithFormat:@"environment button %lu shows %@ (%@)", (unsigned long)tag, names[tag], [environments cellWithTag:tag].title]));
+    }
     // Every Math, Symbols and Greek button shows the picture of what it inserts, as TeX sets it, with no title,
     // and VoiceOver reads what it inserts: \varepsilon, \vartheta, \varrho and \varsigma are not shown as
     // other letters, and the delimiters of the Symbols page are pictures too.
@@ -744,6 +785,30 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     }
 }
 
+// A user who changes what an environment button inserts sees the new environment on the button; a button whose
+// text begins no environment keeps its own title, and one whose environment comes from the selection shows \begin{…}.
+static void CheckChangedEnvironments(NSString *path) {
+    NSString *file = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/TeXShop/LatexPanel/completion.plist"];
+    NSData *saved = [NSData dataWithContentsOfFile:file];
+    NSMutableDictionary *completion = [[NSDictionary dictionaryWithContentsOfFile:file] mutableCopy];
+    NSMutableArray *environments = [completion[@"Environments"] mutableCopy];
+    environments[4] = @"\\begin{wrapfigure}{r}{3cm}\n#SEL#\n\\end{wrapfigure}";
+    environments[5] = @"\\centering #SEL#";
+    environments[6] = @"\\begin{#INS#}\n\\end{}";
+    completion[@"Environments"] = environments;
+    [completion writeToFile:file atomically:YES];
+    NSWindow *w = nil;
+    TSLaTeXPanelController *panel = Load(TSLaTeXPanelController.class, path, &w);
+    NSMatrix *matrix = [panel valueForKey:@"environbuttonmatrix"];
+    NSString *kept = [matrix cellWithTag:5].title;
+    Expect([[matrix cellWithTag:4].title isEqual:@"wrapfigure"], @"a changed environment button shows its new environment");
+    Expect(kept.length > 0 && ![kept isEqual:@"center"] && ![kept hasPrefix:@"\\"], [NSString stringWithFormat:@"a button that begins no environment keeps its title (%@)", kept]);
+    Expect([[matrix cellWithTag:6].title isEqual:@"\\begin{…}"], @"a button whose environment has no name shows \\begin{…}");
+    Expect([[matrix cellWithTag:0].title isEqual:@"itemize"], @"the other environment buttons are unchanged");
+    [w close];
+    [saved writeToFile:file atomically:YES];
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
@@ -756,7 +821,8 @@ int main(int argc, char **argv) { @autoreleasepool {
         CheckMatrixPanel(parts[0], parts[1], listener);
         if ([parts[0] isEqual:@"Base"]) CheckMatrixSpreadsheet(parts[0], parts[1], listener);
         for (NSNumber *hover in @[@YES, @NO]) CheckLaTeXPanel(parts[0], parts[2], listener, hover.boolValue);
+        if ([parts[0] isEqual:@"Base"]) CheckChangedEnvironments(parts[2]);
     }
     if (failures) { printf("FAIL: %d problems\n", failures); return 1; }
-    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
+    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons, shows on each environment button the environment it begins and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
 } return 0; }

@@ -35,14 +35,27 @@
 
 @implementation TSLaTeXPanelButtonCell
 
+// Whether the pointer is over the frame of a button now. AppKit keeps its own note of the button under the pointer,
+// and that note goes wrong: the pages of a group lie on top of each other, and the buttons of a hidden page take
+// the pointer as it passes over their places, so a page shown again drew buttons filled that the pointer had left.
+static BOOL TSPointerIsOver(NSRect frame, NSView *view)
+{
+	NSWindow *window = [view window];
+	if (window == nil || ![window isVisible] || [view isHiddenOrHasHiddenAncestor])
+		return NO;
+	NSPoint pointer = [view convertPoint:[window mouseLocationOutsideOfEventStream] fromView:nil];
+	return NSMouseInRect(pointer, frame, [view isFlipped]);
+}
+
 - (void)drawBezelWithFrame:(NSRect)frame inView:(NSView *)controlView
 {
 	NSBezierPath *shape = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(frame, 0.5, 0.5) xRadius:6 yRadius:6];
-	// AppKit asks for the frame of a button that shows it only under the pointer when the pointer is over it.
-	if ([self isHighlighted] || [self showsBorderOnlyWhileMouseInside]) {
+	// AppKit asks for the frame of a button that shows it only under the pointer when it takes the pointer to be
+	// over it; the frame is filled only if the pointer really is.
+	if ([self isHighlighted] || ([self showsBorderOnlyWhileMouseInside] && TSPointerIsOver(frame, controlView))) {
 		[([self isHighlighted] ? [NSColor tertiaryLabelColor] : [NSColor quaternaryLabelColor]) setFill];
 		[shape fill];
-	} else {
+	} else if (![self showsBorderOnlyWhileMouseInside]) {
 		[[NSColor separatorColor] setStroke];
 		[shape setLineWidth:1];
 		[shape stroke];
@@ -191,6 +204,28 @@ static void TSShowPictures(NSMatrix *matrix, NSString *prefix, NSArray *commands
 				stringByReplacingOccurrencesOfString:@"#INS#" withString:@""];
 			[cell setAccessibilityLabel:command];
 		}
+	}
+}
+
+// The environment buttons show the name of the environment they begin, as completion.plist says, so that each
+// shows what it inserts even when the user changes it: \begin{figure} shows figure, and the button that takes
+// the name of the environment from the selection shows \begin{…}. A button whose text begins no environment
+// keeps its title.
+static void TSShowEnvironmentNames(NSMatrix *matrix, NSArray *commands)
+{
+	NSRegularExpression *begin = [NSRegularExpression regularExpressionWithPattern:@"\\\\begin\\{([^{}]*)\\}" options:0 error:NULL];
+	for (NSButtonCell *cell in [matrix cells]) {
+		NSInteger index = [cell tag];
+		if (index < 0 || index >= (NSInteger)[commands count] || ![commands[index] isKindOfClass:[NSString class]])
+			continue;
+		NSString *command = commands[index];
+		NSTextCheckingResult *found = [begin firstMatchInString:command options:0 range:NSMakeRange(0, [command length])];
+		if (found == nil)
+			continue;
+		NSString *name = [command substringWithRange:[found rangeAtIndex:1]];
+		if ([name length] == 0 || [name containsString:@"#"])
+			name = @"\\begin{…}";
+		[cell setTitle:name];
 	}
 }
 
@@ -346,6 +381,8 @@ static id _sharedInstance = nil;
 	TSShowPictures(greekbuttonmatrix, @"g", arrayGreek, ^NSInteger(NSInteger tag) {
 		return tag < 30 ? tag : tag >= 44 ? tag - 14 : -1;
 	});
+
+	TSShowEnvironmentNames(environbuttonmatrix, arrayEnvironments);
 
 	[self installVariants];
 	[self arrangeControls];
@@ -648,6 +685,29 @@ static NSRect TSUnionOfSubviews(NSView *view)
 }
 
 // Choosing a page with the segmented control above it.
+// The pointer over a matrix of buttons: draw it again (arrangeControls).
+- (void)redrawMatrixOfEvent:(NSEvent *)event
+{
+	id matrix = [[[event trackingArea] userInfo] objectForKey:@"matrix"];
+	if ([matrix isKindOfClass:[NSMatrix class]])
+		[(NSMatrix *)matrix setNeedsDisplay:YES];
+}
+
+- (void)mouseEntered:(NSEvent *)event
+{
+	[self redrawMatrixOfEvent:event];
+}
+
+- (void)mouseMoved:(NSEvent *)event
+{
+	[self redrawMatrixOfEvent:event];
+}
+
+- (void)mouseExited:(NSEvent *)event
+{
+	[self redrawMatrixOfEvent:event];
+}
+
 - (void)choosePage:(NSSegmentedControl *)sender
 {
 	NSUInteger index = [self.pageChoosers indexOfObject:sender];
@@ -704,6 +764,11 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		}
 		[matrix setIntercellSpacing:NSMakeSize(4, 4)];
 		[matrix sizeToCells];
+		// Each matrix is drawn again as the pointer moves over it and leaves it, so that a filled frame follows
+		// the pointer even where AppKit's note of the button under it is wrong (TSPointerIsOver).
+		[matrix addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
+			options:NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect
+			owner:self userInfo:@{@"matrix": matrix}]];
 	}
 
 	// Each page as large as its largest group of buttons; the panel as wide as the widest page.
