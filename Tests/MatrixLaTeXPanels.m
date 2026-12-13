@@ -623,71 +623,84 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     // the words and text symbols are in the color of text, not in the gray of a title whose frame is hidden.
     for (NSString *outlet in @[@"environbuttonmatrix", @"typefacebuttonmatrix", @"functionsbuttonmatrix", @"greekbuttonmatrix", @"custombuttonmatrix", @"mathbuttonmatrix"]) {
         NSButtonCell *cell = [[panel valueForKey:outlet] cellWithTag:0];
-        Expect(cell.showsBorderOnlyWhileMouseInside == outlinesOnHover && [cell isKindOfClass:NSClassFromString(@"TSLaTeXPanelButtonCell")],
-               name([outlet stringByAppendingString:@" show a rounded frame as LPanelOutlines says"]));
+        Expect(!cell.showsBorderOnlyWhileMouseInside && cell.isBordered && [cell isKindOfClass:NSClassFromString(@"TSLaTeXPanelButtonCell")],
+               name([outlet stringByAppendingString:@" draw their own rounded frame, not AppKit's frame under the pointer"]));
         if (cell.title.length)
             Expect([[cell.attributedTitle attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:NSColor.labelColor], name([outlet stringByAppendingString:@" are in the color of text"]));
     }
-    // A button that shows its frame only under the pointer fills it only when the pointer is over it now, not
-    // when AppKit's note says so: a hidden page's buttons take the pointer passing over their places, and a page
-    // shown again drew them filled. The panel stays off screen; the window is made to say that it is visible and
-    // where the pointer is. Each matrix is drawn again as the pointer enters it, moves over it and leaves it, with
-    // the events AppKit sends.
-    if (outlinesOnHover) {
+    // The panel, not AppKit, shows a button's frame under the pointer: after a page was hidden and shown again,
+    // AppKit no longer said that the pointer had left a button, and the buttons the pointer had passed over stayed
+    // filled. A button fills its frame only where the pointer is when it is drawn, and a matrix is drawn again as
+    // the pointer enters it, moves over it and leaves it. With LPanelOutlines NO the frame is an outline all the
+    // time, and the pointer changes nothing. The panel stays off screen; the window is made to say that it is
+    // visible and where the pointer is.
+    {
         Class original = object_getClass(w);
         NSString *fakeName = [@"TSPointerTest" stringByAppendingString:NSStringFromClass(original)];
         Class fake = NSClassFromString(fakeName);
         if (fake == Nil) {
-            fake = objc_allocateClassPair(original, fakeName.UTF8String, 0);
-            class_addMethod(fake, @selector(isVisible), imp_implementationWithBlock(^BOOL(id me) { return YES; }), "c@:");
-            class_addMethod(fake, @selector(mouseLocationOutsideOfEventStream), imp_implementationWithBlock(^NSPoint(id me) { return gPointer; }), "{CGPoint=dd}@:");
+            fake = objc_allocateClassPair(original, [fakeName cStringUsingEncoding:NSUTF8StringEncoding] ?: "TSPointerTestPanel", 0);
+            class_addMethod(fake, @selector(isVisible), imp_implementationWithBlock(^BOOL(__unused id me) { return YES; }), "c@:");
+            class_addMethod(fake, @selector(mouseLocationOutsideOfEventStream), imp_implementationWithBlock(^NSPoint(__unused id me) { return gPointer; }), "{CGPoint=dd}@:");
             objc_registerClassPair(fake);
         }
         object_setClass(w, fake);
+        // The page of each group is chosen as the user does, with its segmented control, after the other pages of
+        // the group were shown.
         for (NSString *outlet in @[@"environbuttonmatrix", @"typefacebuttonmatrix", @"functionsbuttonmatrix", @"mathbuttonmatrix", @"symbolsbuttonmatrix", @"greekbuttonmatrix", @"intlbuttonmatrix", @"custombuttonmatrix"]) {
             NSMatrix *matrix = [panel valueForKey:outlet];
-            NSTabView *page = nil;
-            for (NSTabView *group in pages) for (NSTabViewItem *item in group.tabViewItems) if ([matrix isDescendantOf:item.view]) page = group;
-            NSTabViewItem *shown = page.selectedTabViewItem;
-            for (NSTabViewItem *item in page.tabViewItems) if ([matrix isDescendantOf:item.view]) [page selectTabViewItem:item];
+            NSUInteger group = NSNotFound; NSInteger index = -1;
+            for (NSUInteger g = 0; g < pages.count; g++)
+                for (NSInteger i = 0; i < pages[g].numberOfTabViewItems; i++) {
+                    NSView *view = [pages[g] tabViewItemAtIndex:i].view;
+                    if (view && [matrix isDescendantOf:view]) { group = g; index = i; }
+                }
+            if (group == NSNotFound || group >= choosers.count) { Expect(NO, name([outlet stringByAppendingString:@" is on a page"])); continue; }
+            NSSegmentedControl *chooser = choosers[group];
+            for (NSInteger i = 0; i < chooser.segmentCount; i++) { chooser.selectedSegment = i; [chooser sendAction:chooser.action to:chooser.target]; }
+            chooser.selectedSegment = index; [chooser sendAction:chooser.action to:chooser.target];
             Expect(matrix.window == w, name([outlet stringByAppendingString:@" is shown on its page"]));
-            NSButtonCell *cell = [matrix cellWithTag:1];
-            NSInteger row = 0, column = 0;
-            [matrix getRow:&row column:&column ofCell:cell];
-            NSRect frame = [matrix cellFrameAtRow:row column:column];
-            NSPoint inside = [matrix convertPoint:NSMakePoint(NSMidX(frame), NSMidY(frame)) toView:nil];
-            NSPoint outside = [matrix convertPoint:NSMakePoint(NSMaxX(frame) + 2, NSMidY(frame)) toView:nil];
-            NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:(NSInteger)NSWidth(frame) pixelsHigh:(NSInteger)NSHeight(frame)
-                bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
-            [NSGraphicsContext saveGraphicsState];
-            NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
-            BOOL highlighted = cell.isHighlighted;
-            struct { BOOL press; BOOL over; BOOL filled; const char *what; } cases[] = {
-                {NO, NO, NO, "not filled when the pointer is away"}, {NO, YES, YES, "filled when the pointer is over it"},
-                {YES, NO, YES, "filled while pressed"}};
-            for (int c = 0; c < 3; c++) {
-                cell.highlighted = cases[c].press;
-                gPointer = cases[c].over ? inside : outside;
-                CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-                CGContextSaveGState(context);
-                CGContextClearRect(context, CGRectMake(0, 0, NSWidth(frame), NSHeight(frame)));
-                CGContextTranslateCTM(context, -NSMinX(frame), -NSMinY(frame));
-                [cell drawBezelWithFrame:frame inView:matrix];
-                CGContextRestoreGState(context);
-                [NSGraphicsContext.currentContext flushGraphics];
+            NSButtonCell *first = [matrix cellWithTag:1], *second = [matrix cellWithTag:2];
+            NSInteger r1 = 0, c1 = 0, r2 = 0, c2 = 0;
+            [matrix getRow:&r1 column:&c1 ofCell:first];
+            [matrix getRow:&r2 column:&c2 ofCell:second];
+            NSRect f1 = [matrix cellFrameAtRow:r1 column:c1], f2 = [matrix cellFrameAtRow:r2 column:c2];
+            // A point inside each frame, away from the title or picture in its middle.
+            NSPoint p1 = NSMakePoint(NSMinX(f1) + 4, NSMidY(f1)), p2 = NSMakePoint(NSMinX(f2) + 4, NSMidY(f2));
+            NSPoint away = [matrix convertPoint:NSMakePoint(NSMaxX(matrix.bounds) + 40, NSMaxY(matrix.bounds) + 40) toView:nil];
+            NSUInteger (^alphaAt)(NSPoint) = ^NSUInteger(NSPoint where) {
+                NSBitmapImageRep *bitmap = [matrix bitmapImageRepForCachingDisplayInRect:matrix.bounds];
+                [matrix cacheDisplayInRect:matrix.bounds toBitmapImageRep:bitmap];
+                CGFloat scale = bitmap.pixelsWide / NSWidth(matrix.bounds);
+                NSInteger y = (NSInteger)((matrix.isFlipped ? where.y : NSHeight(matrix.bounds) - where.y) * scale);
                 NSUInteger pixel[4] = {0};
-                [bitmap getPixel:pixel atX:(NSInteger)NSWidth(frame) / 2 y:(NSInteger)NSHeight(frame) / 2];
-                Expect((pixel[3] != 0) == cases[c].filled, name([NSString stringWithFormat:@"%@: a button is %s", outlet, cases[c].what]));
+                [bitmap getPixel:pixel atX:(NSInteger)(where.x * scale) y:y];
+                return pixel[3];
+            };
+            struct { NSPoint pointer; BOOL fill1, fill2; const char *what; } steps[] = {
+                {[matrix convertPoint:p1 toView:nil], YES, NO, "the button under the pointer is filled, its neighbour is not"},
+                {[matrix convertPoint:p2 toView:nil], NO, YES, "the pointer moved to the neighbour: only the neighbour is filled"},
+                {away, NO, NO, "the pointer left the matrix: no button is filled"}};
+            for (int s = 0; s < 3; s++) {
+                gPointer = steps[s].pointer;
+                NSUInteger a1 = alphaAt(p1), a2 = alphaAt(p2);
+                if (outlinesOnHover)
+                    Expect((a1 != 0) == steps[s].fill1 && (a2 != 0) == steps[s].fill2,
+                           name([NSString stringWithFormat:@"%@: %s (%lu, %lu)", outlet, steps[s].what, (unsigned long)a1, (unsigned long)a2]));
+                else
+                    Expect(a1 == 0 && a2 == 0, name([NSString stringWithFormat:@"%@: with outlines all the time the pointer fills no button (%lu, %lu)", outlet, (unsigned long)a1, (unsigned long)a2]));
             }
-            cell.highlighted = highlighted;
-            [NSGraphicsContext restoreGraphicsState];
+            first.highlighted = YES;
+            Expect(alphaAt(p1) != 0, name([outlet stringByAppendingString:@": a pressed button is filled"]));
+            first.highlighted = NO;
             NSTrackingArea *tracking = nil;
             for (NSTrackingArea *area in matrix.trackingAreas)
                 if ((area.options & NSTrackingMouseMoved) && (area.options & NSTrackingMouseEnteredAndExited) && area.owner != nil && area.owner != panel && area.userInfo == nil) tracking = area;
-            Expect(tracking != nil, name([outlet stringByAppendingString:@" has a tracking area for the pointer, owned by its own watcher"]));
+            Expect((tracking != nil) == outlinesOnHover, name([outlet stringByAppendingString:outlinesOnHover ? @" has a tracking area for the pointer, owned by its own watcher" : @" follows no pointer when its outlines show all the time"]));
             NSEventType types[] = {NSEventTypeMouseEntered, NSEventTypeMouseMoved, NSEventTypeMouseExited};
             SEL selectors[] = {@selector(mouseEntered:), @selector(mouseMoved:), @selector(mouseExited:)};
             for (int t = 0; t < 3 && tracking; t++) {
+                NSPoint inside = [matrix convertPoint:p1 toView:nil];
                 NSEvent *event = types[t] == NSEventTypeMouseMoved
                     ? [NSEvent mouseEventWithType:NSEventTypeMouseMoved location:inside modifierFlags:0 timestamp:0 windowNumber:w.windowNumber context:nil eventNumber:0 clickCount:0 pressure:0]
                     : [NSEvent enterExitEventWithType:types[t] location:inside modifierFlags:0 timestamp:0 windowNumber:w.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:NULL];
@@ -697,7 +710,7 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
                 @catch (NSException *e) { raised = YES; }
                 Expect(!raised && matrix.needsDisplay, name([NSString stringWithFormat:@"%@ is drawn again on %@", outlet, NSStringFromSelector(selectors[t])]));
             }
-            if (shown) [page selectTabViewItem:shown];
+            chooser.selectedSegment = 0; [chooser sendAction:chooser.action to:chooser.target];
         }
         object_setClass(w, original);
     }

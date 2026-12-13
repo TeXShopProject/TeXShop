@@ -29,15 +29,25 @@
 
 // The buttons of the panel: a frame with rounded corners as large as the button, filled under the pointer
 // and when pressed, or drawn as a thin outline all the time when LPanelOutlines is NO. The buttons come from
-// the compiled panels as NSButtonCell; they become this class, which adds no storage.
+// the compiled panels as NSButtonCell; they become this class, which adds no storage of its own.
 @interface TSLaTeXPanelButtonCell : NSButtonCell
 @end
 
+// Whether a button shows its frame only under the pointer. The compiled panels ask AppKit for that
+// (showsBorderOnlyWhileMouseInside), but AppKit's note of the button under the pointer goes wrong: after a page
+// was hidden and shown again, it no longer said that the pointer had left a button, and the buttons the pointer
+// had passed over stayed filled. The panel keeps the choice itself, and fills the frame where the pointer is
+// when the button is drawn (arrangeControls, TSLaTeXPanelPointerWatcher).
+static const void *TSOutlineOnHoverKey = &TSOutlineOnHoverKey;
+
+static BOOL TSShowsOutlineOnHover(NSCell *cell)
+{
+	return [objc_getAssociatedObject(cell, TSOutlineOnHoverKey) boolValue];
+}
+
 @implementation TSLaTeXPanelButtonCell
 
-// Whether the pointer is over the frame of a button now. AppKit keeps its own note of the button under the pointer,
-// and that note goes wrong: the pages of a group lie on top of each other, and the buttons of a hidden page take
-// the pointer as it passes over their places, so a page shown again drew buttons filled that the pointer had left.
+// Whether the pointer is over the frame of a button now.
 static BOOL TSPointerIsOver(NSRect frame, NSView *view)
 {
 	NSWindow *window = [view window];
@@ -50,12 +60,11 @@ static BOOL TSPointerIsOver(NSRect frame, NSView *view)
 - (void)drawBezelWithFrame:(NSRect)frame inView:(NSView *)controlView
 {
 	NSBezierPath *shape = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(frame, 0.5, 0.5) xRadius:6 yRadius:6];
-	// AppKit asks for the frame of a button that shows it only under the pointer when it takes the pointer to be
-	// over it; the frame is filled only if the pointer really is.
-	if ([self isHighlighted] || ([self showsBorderOnlyWhileMouseInside] && TSPointerIsOver(frame, controlView))) {
+	BOOL onHover = TSShowsOutlineOnHover(self);
+	if ([self isHighlighted] || (onHover && TSPointerIsOver(frame, controlView))) {
 		[([self isHighlighted] ? [NSColor tertiaryLabelColor] : [NSColor quaternaryLabelColor]) setFill];
 		[shape fill];
-	} else if (![self showsBorderOnlyWhileMouseInside]) {
+	} else if (!onHover) {
 		[[NSColor separatorColor] setStroke];
 		[shape setLineWidth:1];
 		[shape stroke];
@@ -757,10 +766,19 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	}
 	for (NSMatrix *matrix in @[mathbuttonmatrix, symbolsbuttonmatrix, greekbuttonmatrix, intlbuttonmatrix,
 							   functionsbuttonmatrix, environbuttonmatrix, typefacebuttonmatrix, custombuttonmatrix]) {
+		BOOL onHover = NO;
 		for (NSButtonCell *cell in [matrix cells]) {
 			if ([cell class] == [NSButtonCell class])
 				object_setClass(cell, [TSLaTeXPanelButtonCell class]);
 			[cell setBezelStyle:NSBezelStyleToolbar];
+			// The panel, not AppKit, shows the frame under the pointer (TSShowsOutlineOnHover): AppKit draws the
+			// frame of every bordered button, and the button fills it where the pointer is.
+			if ([cell showsBorderOnlyWhileMouseInside] && [cell isEnabled]) {
+				[cell setShowsBorderOnlyWhileMouseInside:NO];
+				[cell setBordered:YES];
+				objc_setAssociatedObject(cell, TSOutlineOnHoverKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+				onHover = YES;
+			}
 			if ([[cell title] length])
 				[cell setAttributedTitle:[[NSAttributedString alloc] initWithString:[cell title] attributes:@{
 					NSFontAttributeName: [cell font] ?: [NSFont systemFontOfSize:[NSFont smallSystemFontSize]],
@@ -768,15 +786,17 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		}
 		[matrix setIntercellSpacing:NSMakeSize(4, 4)];
 		[matrix sizeToCells];
-		// Each matrix is drawn again as the pointer moves over it and leaves it, so that a filled frame follows
-		// the pointer even where AppKit's note of the button under it is wrong (TSPointerIsOver).
+		// A matrix whose buttons show their frames under the pointer is drawn again as the pointer enters it,
+		// moves over it and leaves it, so that the filled frame follows the pointer.
+		if (!onHover)
+			continue;
 		TSLaTeXPanelPointerWatcher *watcher = [[TSLaTeXPanelPointerWatcher alloc] init];
 		watcher.matrix = matrix;
 		if (self.pointerWatchers == nil)
 			self.pointerWatchers = [NSMutableArray array];
 		[self.pointerWatchers addObject:watcher];
-		[matrix addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
-			options:NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect
+		[matrix addTrackingArea:[[NSTrackingArea alloc] initWithRect:[matrix bounds]
+			options:NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveAlways
 			owner:watcher userInfo:nil]];
 	}
 
