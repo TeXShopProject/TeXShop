@@ -12,6 +12,11 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// Preview › Drawer: the Preview opens and closes its drawer.
+@protocol TSDrawerToggling
+- (void)toggleDrawer:(nullable id)sender;
+@end
+
 // The symbol of a drawer button for the side: sidebar.left, or sidebar.right for the right side.
 NSString *TSDrawerSideSymbolName(NSRectEdge edge);
 
@@ -21,6 +26,14 @@ NSString *TSDrawerSideSymbolName(NSRectEdge edge);
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 void TSDrawerSideTrackToolbarItem(NSToolbarItem *item, NSDrawer *_Nullable (^drawer)(void));
+
+// The toolbar items of the drawer show its side again: after it has gone to another window, which
+// was brought to the front before.
+void TSDrawerSideRefresh(NSDrawer *drawer);
+
+// Preview › Drawer is checked while the drawer is open or opening, and not while it closes; it is
+// not checked without a drawer, as for the Experiment panel or with no document.
+void TSCheckDrawerItem(NSMenuItem *item, NSDrawer *_Nullable drawer);
 #pragma clang diagnostic pop
 
 NS_ASSUME_NONNULL_END

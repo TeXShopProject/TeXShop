@@ -15,6 +15,8 @@ method = source[start:source.index('\n}', start) + 2] + '\n' + method
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TSRootFileResolver.h"
+// The toolbar button of the drawer (#102): stands in for TSDrawerSide.h; run-drawer-side.py tests it.
+static void TSDrawerSideRefresh(id drawer) {}
 @interface Node : NSObject
 @property NSString *string;
 @property NSInteger state, showCount, removeCount, releaseCount, releaseBeforeRemove, placeBeforeShow;

@@ -287,6 +287,11 @@ int main(void) { @autoreleasepool {
 #import "TestAppKitIsolation.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSSourceStatusBar.h"
+// Preview › Drawer (#102): stands in for TSDrawerSide.h; run-drawer-menu-check.py tests it.
+@protocol TSDrawerToggling
+- (void)toggleDrawer:(nullable id)sender;
+@end
+static void TSCheckDrawerItem(NSMenuItem *item, id drawer) { item.state = NSControlStateValueOff; }
 static int failures, checks;
 static void Check(BOOL ok, NSString *name) { checks++; if (!ok) { printf("FAIL: %s\n", name.UTF8String); failures++; } }
 static void TSSplitToggleItemsFollowSplit(void) {}

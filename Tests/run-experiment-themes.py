@@ -16,7 +16,7 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root/'Sources/Editor/ScrapTextView.m').read_text(encoding='latin1')
 # The responder after the source panel, which -viewDidMoveToWindow puts there (TSExperimentPanelResponder.h).
-responder = '#import "TSExperimentPanelResponder.h"\n' + \
+responder = '#import "TSExperimentPanelResponder.h"\n#import "TSDrawerSide.h"\n' + \
     source[source.index('@interface TSExperimentSourceResponder'):source.index('@end', source.index('@implementation TSExperimentSourceResponder')) + 4]
 source = source[source.index('- (void)updateExperimentColors:'):source.index('- (void)awakeFromNib')]
 pdf = (root/'Sources/Preview/ScrapPDFKitView.m').read_text()

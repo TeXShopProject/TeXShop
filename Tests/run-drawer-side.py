@@ -9,7 +9,10 @@ the right edge, and the side last chosen in between. The button also follows a r
 window (as to the single window and back), and the opening and closing of the drawer; a button without a drawer
 shows the left side; a move of another window leaves the button alone. The source is also checked: the toolbar item
 of the drawer is tracked with the drawer of the document's Preview, and starts with the left side.
---mutation no-move drops the window-moved notification, no-key the window-became-key one, no-filter shows every
+The document calls TSDrawerSideRefresh right after it moves the drawer, since the window it goes to came to the
+front before it had the drawer.
+--mutation no-move drops the window-moved notification, no-key the window-became-key one, no-refresh empties
+TSDrawerSideRefresh, no-document-refresh drops the call after the move to the single window, no-filter shows every
 button again for any window, right-for-left swaps the symbols. The test must then fail.
 """
 import argparse
@@ -22,7 +25,7 @@ from pathlib import Path
 from source_tree import include_args, source_file
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['no-move', 'no-key', 'no-filter', 'right-for-left'])
+parser.add_argument('--mutation', choices=['no-move', 'no-key', 'no-refresh', 'no-document-refresh', 'no-filter', 'right-for-left'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 
@@ -37,12 +40,30 @@ assert 'symbolName: TSDrawerSideSymbolName(NSMinXEdge)' in item_code, 'the drawe
 assert 'TSDrawerSideTrackToolbarItem(item, ' in item_code and '[document pdfKitView]' in item_code \
     and '[(MyPDFKitView *)view drawer]' in item_code, 'the drawer item is not tracked with the drawer of the Preview'
 assert 'TSDrawerSide.m in Sources' in project, 'TSDrawerSide.m is not built'
+# The document shows the side again right after it moves the drawer to the single window and back.
+document = source_file(root, 'TSDocument.m').read_text(encoding='utf-8')
+if args.mutation == 'no-document-refresh':
+    document = replace_counted(document, '[myDrawer setParentWindow: fullSplitWindow];\n            // The single window came to the front before it had the drawer (#102).\n            TSDrawerSideRefresh(myDrawer);\n',
+                               '[myDrawer setParentWindow: fullSplitWindow];\n', args.mutation)
+moves = document.count('setParentWindow:')
+refreshed = document.count('setParentWindow: fullSplitWindow];\n            // The single window came to the front before it had the drawer (#102).\n            TSDrawerSideRefresh(myDrawer);\n') \
+    + document.count('setParentWindow: self.pdfKitWindow];\n            // The Preview window came to the front before it had the drawer again (#102).\n            TSDrawerSideRefresh(myDrawer);\n')
+if moves != 2 or refreshed != 2:
+    print(f'FAIL: the document moves the drawer {moves} times and shows its side again after {refreshed} of them, not 2 and 2')
+    if args.mutation == 'no-document-refresh':
+        print('PASS: detected mutation no-document-refresh')
+        sys.exit(0)
+    sys.exit(1)
+if args.mutation == 'no-document-refresh':
+    sys.exit('FAIL: mutation no-document-refresh was not detected')
 print('PASS: the toolbar item of the drawer starts with the left side and is tracked with the drawer of the Preview')
 
 if args.mutation == 'no-move':
     side_source = replace_counted(side_source, '@[NSWindowDidMoveNotification, ', '@[', args.mutation)
 if args.mutation == 'no-key':
     side_source = replace_counted(side_source, ' NSWindowDidBecomeKeyNotification,', '', args.mutation)
+if args.mutation == 'no-refresh':
+    side_source = replace_counted(side_source, '    TSDrawerSideUpdateFor(drawer);\n', '', args.mutation)
 if args.mutation == 'no-filter':
     side_source = replace_counted(side_source, '(drawer == nil || object != drawer.parentWindow)', 'NO', args.mutation)
 if args.mutation == 'right-for-left':
@@ -113,14 +134,26 @@ int main(void) { @autoreleasepool {
     [window setFrame:NSMakeRect(NSMidX(visible) - 300, y, NSMaxX(visible) - NSMidX(visible) + 290, 500) display:NO];
     Check(drawer.edge == NSMinXEdge && [Shown(item) isEqual:@"sidebar.left"], "the button follows a resize");
 
-    // The drawer goes to the single window, which comes to the front by the left edge of the screen.
+    // The drawer goes to the single window, by the left edge of the screen, as TSDocument does it: the window
+    // comes to the front while the drawer is still on the Preview window, then gets the drawer.
     [single setFrameOrigin:NSMakePoint(NSMinX(visible) + 20, y)];
+    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeKeyNotification object:single];
+    Check([Shown(item) isEqual:@"sidebar.left"], "the single window coming to the front does not change the button");
+    drawer.parentWindow = single;
+    TSDrawerSideRefresh(drawer);
+    Check(drawer.edge == NSMaxXEdge && [Shown(item) isEqual:@"sidebar.right"], "the button follows the drawer to the single window at once");
+    // And back: the Preview window comes to the front (the source window becomes key), then gets the drawer.
+    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeMainNotification object:window];
+    drawer.parentWindow = window;
+    TSDrawerSideRefresh(drawer);
+    Check([Shown(item) isEqual:@"sidebar.left"], "and back to the Preview window at once");
+    // The window of the drawer becoming key asks again.
     drawer.parentWindow = single;
     [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeKeyNotification object:single];
-    Check(drawer.edge == NSMaxXEdge && [Shown(item) isEqual:@"sidebar.right"], "the button follows the drawer to another window");
+    Check([Shown(item) isEqual:@"sidebar.right"], "the window of the drawer becoming key shows its side");
     drawer.parentWindow = window;
-    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeKeyNotification object:window];
-    Check([Shown(item) isEqual:@"sidebar.left"], "and back to the Preview window");
+    TSDrawerSideRefresh(drawer);
+    Check([Shown(item) isEqual:@"sidebar.left"], "back to the Preview window");
 
     // Opening and closing ask again (AppKit opens it only on screen, so the notifications are posted here).
     // The drawer goes, unseen, to a window by the right edge: only the notification of the drawer tells.

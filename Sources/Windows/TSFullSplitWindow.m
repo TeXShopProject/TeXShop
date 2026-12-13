@@ -28,6 +28,7 @@
 #import "globals.h"
 #import "TSDocumentController.h"
 #import "MyPDFKitView.h"
+#import "TSDrawerSide.h"
 #import "TSAdvancedFindResultsView.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewTitlePathMenu.h"

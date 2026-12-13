@@ -45,6 +45,7 @@
 
 
 #import "MyPDFKitView.h"
+#import "TSDrawerSide.h"
 #import "TSPreviewPageBox.h"
 #import "TSAnnotationGuard.h"
 #import "TSContentZoom.h"

@@ -50,6 +50,7 @@
 #import "TSMagnifyingGlass.h"
 #import "TSFontKeyZoom.h"
 #import "TSExperimentPanelResponder.h"
+#import "TSDrawerSide.h"
 #import "TSContentZoom.h"
 #import "TSZoomSteps.h"
 #import "TSPDFScreenRendering.h"
@@ -104,6 +105,9 @@ static const NSInteger TSExperimentToolCount = 4;
         return [output validateMenuItem:item];
     if (item.action == @selector(zoomToContent:) || item.action == @selector(zoomToContentWidth:))
         return output.document != nil;
+    // Drawer is not checked: the panel has no drawer (#102).
+    if (item.action == @selector(toggleDrawer:))
+        TSCheckDrawerItem(item, nil);
     return ! TSIsPreviewMenuAction(item.action);
 }
 @end

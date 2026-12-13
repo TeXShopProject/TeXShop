@@ -31,10 +31,9 @@ static void TSDrawerSideShow(NSToolbarItem *item, NSDrawer *_Nullable drawer)
     item.image = image;
 }
 
-// The items the notification is about: those of that drawer, those of a drawer of that window, or all.
-static void TSDrawerSideUpdate(NSNotification *notification)
+// The items of that drawer, those of a drawer of that window, or all.
+static void TSDrawerSideUpdateFor(id _Nullable object)
 {
-    id object = notification.object;
     for (NSToolbarItem *item in TSDrawerItems.keyEnumerator.allObjects) {
         NSDrawer *_Nullable (^find)(void) = [TSDrawerItems objectForKey:item];
         NSDrawer *drawer = find ? find() : nil;
@@ -44,6 +43,23 @@ static void TSDrawerSideUpdate(NSNotification *notification)
             continue;
         TSDrawerSideShow(item, drawer);
     }
+}
+
+// The items the notification is about.
+static void TSDrawerSideUpdate(NSNotification *notification)
+{
+    TSDrawerSideUpdateFor(notification.object);
+}
+
+void TSDrawerSideRefresh(NSDrawer *drawer)
+{
+    TSDrawerSideUpdateFor(drawer);
+}
+
+void TSCheckDrawerItem(NSMenuItem *item, NSDrawer *_Nullable drawer)
+{
+    NSInteger state = drawer ? drawer.state : NSDrawerClosedState;
+    item.state = (state == NSDrawerOpenState || state == NSDrawerOpeningState) ? NSControlStateValueOn : NSControlStateValueOff;
 }
 
 void TSDrawerSideTrackToolbarItem(NSToolbarItem *item, NSDrawer *_Nullable (^drawer)(void))

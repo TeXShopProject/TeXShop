@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Check that Preview › Drawer is checked while the drawer is shown (#102).
+"""Check that Preview › Drawer is checked while the drawer is shown, and only then (#102).
 
-TSCheckDrawerItem (MyPDFKitView.h) runs unchanged in an isolated harness, without launching TeXShop or showing a
-window: a drawer whose state the harness sets stands for the drawer of the Preview window. The item is checked while
-the drawer is open or opening, and not while it is closed or closing, or when there is no drawer; an item checked
-before is cleared again. The source is also checked: the Preview view validates toggleDrawer: with the drawer it opens
-and closes, and the single window with the drawer of the document's Preview.
---mutation no-opening leaves a drawer that is opening unchecked, closing checks a drawer that is closing,
-no-view drops the check from the Preview view, no-window drops it from the single window. The test must then fail.
+TSDrawerSide.m (TSCheckDrawerItem) and the Experiment panel's source responder (ScrapTextView.m) run unchanged in an
+isolated harness, without launching TeXShop or showing a window; the drawer is one whose state the harness sets. The
+item is checked while the drawer is open or opening, and not while it is closed or closing, or without a drawer. One
+and the same menu item, checked for a document, is then validated by each other place the command can go: the
+Experiment panel's source and output, and the application when no Preview takes it. Each leaves it unchecked and off.
+The source is also checked: the Preview view, the single window, the Experiment output and the application validate
+the item with TSCheckDrawerItem and the drawer they open and close (or none).
+--mutation no-opening leaves a drawer that is opening unchecked, closing checks a drawer that is closing, no-view
+drops the check from the Preview view, no-window from the single window, no-experiment from the Experiment source,
+no-app from the application. The test must then fail.
 """
 import argparse
 import os
@@ -16,23 +19,37 @@ import sys
 import tempfile
 from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 from pathlib import Path
-from production_fragments import closing_brace, verify_embedded
+from production_fragments import closing_brace, objc_class, verify_embedded
 from source_tree import include_args, source_file
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['no-opening', 'closing', 'no-view', 'no-window'])
+parser.add_argument('--mutation', choices=['no-opening', 'closing', 'no-view', 'no-window', 'no-experiment', 'no-app'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 
-header = source_file(root, 'MyPDFKitView.h').read_text(encoding='utf-8')
-marker = 'static inline void TSCheckDrawerItem('
-assert header.count(marker) == 1, 'TSCheckDrawerItem is not in MyPDFKitView.h once'
-start = header.index(marker)
-function = header[start:closing_brace(header, header.index('{', start))]
-fragments = [('function: TSCheckDrawerItem', header, function)]
-
+side = source_file(root, 'TSDrawerSide.m').read_text(encoding='utf-8')
 view = source_file(root, 'MyPDFKitView.m').read_text(encoding='utf-8')
 window = source_file(root, 'TSFullSplitWindow.m').read_text(encoding='utf-8')
+scrap_text = source_file(root, 'ScrapTextView.m').read_text(encoding='utf-8')
+scrap_pdf = source_file(root, 'ScrapPDFKitView.m').read_text(encoding='utf-8')
+app = source_file(root, 'TSAppDelegate.m').read_text(encoding='utf-8')
+
+
+def method(source, signature):
+    assert source.count(signature) == 1, f'{signature!r} is not in the file once'
+    begin = source.index(signature)
+    return source[begin:closing_brace(source, source.index('{', begin))]
+
+
+marker = 'void TSCheckDrawerItem(NSMenuItem *item, NSDrawer *_Nullable drawer)\n'
+function = method(side, marker)
+source_responder = objc_class(scrap_text, 'TSExperimentSourceResponder')
+experiment_check = '    if (item.action == @selector(toggleDrawer:))\n        TSCheckDrawerItem(item, nil);\n'
+app_check = '    if ([anItem action] == @selector(toggleDrawer:)) {\n        TSCheckDrawerItem(anItem, nil);\n        return NO;\n    }\n'
+fragments = [('function: TSCheckDrawerItem', side, function),
+             ('class: TSExperimentSourceResponder', scrap_text, source_responder),
+             ('statements: application validation of Drawer', app, app_check)]
+
 view_check = '    if (anItem.action == @selector(toggleDrawer:))\n        TSCheckDrawerItem(anItem, _drawer);\n'
 window_check = '    if (item.action == @selector(toggleDrawer:))\n        TSCheckDrawerItem(item, [self myDocument].myPDFKitView.drawer);\n'
 if args.mutation == 'no-view':
@@ -40,22 +57,19 @@ if args.mutation == 'no-view':
 if args.mutation == 'no-window':
     window = replace_counted(window, window_check, '', args.mutation)
 
-
-def validate_method(source, signature):
-    """The validateMenuItem: method of a production file."""
-    assert source.count(signature) == 1, f'{signature} is not in the file once'
-    begin = source.index(signature)
-    return source[begin:closing_brace(source, source.index('{', begin))]
-
-
 failures = []
-if view_check not in validate_method(view, '- (BOOL) validateMenuItem:(NSMenuItem *)anItem\n'):
+if view_check not in method(view, '- (BOOL) validateMenuItem:(NSMenuItem *)anItem\n'):
     failures.append('the Preview view does not check Drawer with the drawer it opens and closes')
-if window_check not in validate_method(window, '- (BOOL)validateMenuItem:(NSMenuItem *)item\n'):
+if window_check not in method(window, '- (BOOL)validateMenuItem:(NSMenuItem *)item\n'):
     failures.append('the single window does not check Drawer with the drawer of the document\'s Preview')
-# Both toggle the drawer they check.
+output_responder = objc_class(scrap_pdf, 'TSExperimentOutputResponder')
+if experiment_check not in method(output_responder, '- (BOOL)validateMenuItem:(NSMenuItem *)item\n'):
+    failures.append('the Experiment output leaves a check of Drawer')
+# Both toggle the drawer they check; the application takes the command and does nothing.
 assert '[_drawer toggle: self];' in view, 'toggleDrawer: of the Preview view does not toggle _drawer'
 assert '[[self myDocument].myPDFKitView toggleDrawer:sender];' in window, 'the single window does not pass toggleDrawer: to the Preview'
+assert '- (IBAction)toggleDrawer:(id)sender\n{\n}\n' in app, 'the application does not take Drawer when no Preview does'
+assert app_check in method(app, '- (BOOL)validateMenuItem:(NSMenuItem *)anItem\n'), 'the application does not validate Drawer'
 if failures:
     for failure in failures:
         print(f'FAIL: {failure}')
@@ -65,17 +79,25 @@ if failures:
     sys.exit(1)
 if args.mutation in ('no-view', 'no-window'):
     sys.exit(f'FAIL: mutation {args.mutation} was not detected')
-print('PASS: the Preview view and the single window check Drawer with the drawer they open and close')
+print('PASS: the Preview view, the single window and the Experiment output check Drawer with the drawer they open and close')
 
 if args.mutation == 'no-opening':
     function = replace_counted(function, ' || state == NSDrawerOpeningState', '', args.mutation)
 if args.mutation == 'closing':
     function = replace_counted(function, ' || state == NSDrawerOpeningState', ' || state == NSDrawerOpeningState || state == NSDrawerClosingState', args.mutation)
+if args.mutation == 'no-experiment':
+    source_responder = replace_counted(source_responder, experiment_check, '', args.mutation)
+if args.mutation == 'no-app':
+    app_check = replace_counted(app_check, '        TSCheckDrawerItem(anItem, nil);\n', '', args.mutation)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
+#import "TSExperimentPanelResponder.h"
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 FUNCTION
+
+SOURCE_RESPONDER
 
 // A drawer whose state the harness sets; it is never shown.
 @interface FakeDrawer : NSDrawer
@@ -83,6 +105,32 @@ FUNCTION
 @end
 @implementation FakeDrawer
 - (NSInteger)state { return self.fakeState; }
+@end
+
+// A Preview: it checks Drawer with its drawer, as MyPDFKitView does.
+@interface FakePreview : NSResponder <NSMenuItemValidation>
+@property NSDrawer *drawer;
+@end
+@implementation FakePreview
+- (void)toggleDrawer:(id)sender {}
+- (BOOL)validateMenuItem:(NSMenuItem *)anItem
+{
+    if (anItem.action == @selector(toggleDrawer:))
+        TSCheckDrawerItem(anItem, self.drawer);
+    return YES;
+}
+@end
+
+// The application, when no Preview takes Drawer.
+@interface FakeApplication : NSObject <NSMenuItemValidation>
+@end
+@implementation FakeApplication
+- (void)toggleDrawer:(id)sender {}
+- (BOOL)validateMenuItem:(NSMenuItem *)anItem
+{
+APP_CHECK
+    return YES;
+}
 @end
 
 static void Check(BOOL ok, const char *what) { if (!ok) { printf("FAIL: %s\n", what); fflush(stdout); exit(1); } }
@@ -104,22 +152,41 @@ int main(void) { @autoreleasepool {
     drawer.fakeState = NSDrawerClosingState;
     TSCheckDrawerItem(item, drawer);
     Check(item.state == NSControlStateValueOff, "a drawer that is closing clears the check");
-    drawer.fakeState = NSDrawerOpenState;
-    TSCheckDrawerItem(item, drawer);
-    drawer.fakeState = NSDrawerClosedState;
-    TSCheckDrawerItem(item, drawer);
-    Check(item.state == NSControlStateValueOff, "a drawer closed again clears the check");
     item.state = NSControlStateValueOn;
     TSCheckDrawerItem(item, nil);
     Check(item.state == NSControlStateValueOff, "no drawer leaves Drawer unchecked");
-    puts("PASS: Drawer is checked while the drawer is open or opening, and not while it is closed or closing");
+
+    // One item in the Preview menu, as in the menu bar: checked for a document with its drawer open, then
+    // validated by the other places the command can go.
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Preview"];
+    [menu addItem:item];
+    FakePreview *preview = [FakePreview new];
+    preview.drawer = drawer;
+    drawer.fakeState = NSDrawerOpenState;
+    item.target = preview;
+    [menu update];
+    Check(item.enabled && item.state == NSControlStateValueOn, "the document checks Drawer while its drawer is open");
+    // The target of an item is weak: the harness keeps each one.
+    TSExperimentSourceResponder *experiment = [TSExperimentSourceResponder new];
+    FakeApplication *application = [FakeApplication new];
+    item.target = experiment;
+    [menu update];
+    Check(!item.enabled && item.state == NSControlStateValueOff, "the Experiment source leaves Drawer off and unchecked");
+    item.target = preview;
+    [menu update];
+    Check(item.state == NSControlStateValueOn, "the document checks Drawer again");
+    item.target = application;
+    [menu update];
+    Check(!item.enabled && item.state == NSControlStateValueOff, "with no Preview Drawer is off and unchecked");
+    puts("PASS: Drawer is checked while the drawer is open or opening, and nowhere else");
 } return 0; }
 '''
-program = program.replace('FUNCTION', function)
-verify_embedded(program, fragments if not args.mutation else [])
+program = program.replace('FUNCTION', function).replace('SOURCE_RESPONDER', source_responder).replace('APP_CHECK', app_check)
+if not args.mutation:
+    verify_embedded(program, fragments)
 with tempfile.TemporaryDirectory(prefix='texshop-drawer-menu-') as directory:
     temp = Path(directory)
-    (temp / 'test.m').write_text(program)
+    (temp / 'test.m').write_text('#import "TSDrawerSide.h"\n' + program, encoding='utf-8')
     built = subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa',
                             *include_args(root), str(temp / 'test.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
     if built.returncode:
