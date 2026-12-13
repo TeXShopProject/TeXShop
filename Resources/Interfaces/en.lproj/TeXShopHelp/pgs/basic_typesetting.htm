@@ -47,7 +47,7 @@
 
 <p>Click Typeset in the toolbar, or press <kbd>⌘T</kbd> (Typeset › Typeset). The first time, TeXShop asks where to save the document. TeX writes several files next to the source, so give each document a folder of its own. TeXShop then runs TeX and opens a Preview window with the typeset document.</p>
 
-<p>From then on, write, typeset, and look at the result. TeXShop saves the source before every typesetting, and the Preview stays at the page you were reading. <kbd>⌘T</kbd> works in the source, the Preview and the console, and <kbd>⌘1</kbd> (Window › Source ⇔ Preview) switches between the source and its Preview. Settings › Typesetting › After Typesetting chooses which window comes forward when TeX ends.</p>
+<p>From then on, write, typeset, and look at the result. TeXShop saves the source before every typesetting, and the Preview stays at the page you were reading. <kbd>⌘T</kbd> works in the source, the Preview and the console, and <kbd>⌘1</kbd> (Window › Switch Between Source and Preview) brings the Preview forward from the source, and the source from the Preview. Settings › Typesetting › After Typesetting chooses which window comes forward when TeX ends.</p>
 
 <p>Opening a .tex file also opens the PDF file of the same name, if there is one. Closing the Preview window leaves the source open, and the Preview returns at the next typesetting; closing the source window closes the document.</p>
 
@@ -89,7 +89,7 @@
 
 <p>Window › Use One Window puts the source and its Preview side by side in a single window and is then checked; choosing it again separates them. To open every document this way, set Settings › General › Windows › Source and Preview to Use One Window; “Source position in the combined window” puts the source on the left or the right. Drag the divider to give the source more or less room; TeXShop opens every combined window with the same share. A chapter file with a <code>% !TEX root</code> line stays in separate windows; the root file itself can use one window. File › New opens only a source window: typeset the new document first, then choose Use One Window.</p>
 
-<p>Neither side can be made narrower than about 150 points. Drag the divider close to the edge of the window and that side folds away, as the sidebar of a Finder window does. To bring it back, drag the divider out of the edge, or choose Window › Source ⇔ Preview (<kbd>⌘1</kbd>): it opens as wide as it was. It also opens when you sync with it or go to an error in the source; typesetting leaves it folded. It stays folded until the window is closed, also when TeXShop opens the window again at launch.</p>
+<p>Neither side can be made narrower than about 150 points. Drag the divider close to the edge of the window and that side folds away, as the sidebar of a Finder window does. To bring it back, drag the divider out of the edge, or choose Window › Switch Between Source and Preview (<kbd>⌘1</kbd>): it opens as wide as it was. It also opens when you sync with it or go to an error in the source; typesetting leaves it folded. It stays folded until the window is closed, also when TeXShop opens the window again at launch.</p>
 
 <p>While a side is folded away, a tab with an arrow sticks out from the middle of that edge. Click it to open the side as wide as it was, or drag it to pull the side out.</p>
 

@@ -218,7 +218,7 @@ int main(int argc, const char *argv[]) {
         }
         TSShortcutBinding *french1 = references[French][sourcePreview];
         REQUIRE([french1 isEqual:TSBinding(@"&", NSEventModifierFlagCommand)], @"AppKit shows %@ for the nib's Command-1 on French", french1.key);
-        REQUIRE([runsByLayout[French] containsObject:sourcePreview], @"Command-& runs Source ⇔ Preview on French without a store");
+        REQUIRE([runsByLayout[French] containsObject:sourcePreview], @"Command-& runs Switch Between Source and Preview on French without a store");
 
         for (NSString *layout in @[French, German, ABC]) {
             Select(layout);
@@ -244,16 +244,16 @@ int main(int argc, const char *argv[]) {
                     (unsigned long)[store shownBindingForGivenKey:command.defaultKey modifiers:command.defaultModifiers].modifiers, expected.key, (unsigned long)expected.modifiers);
             }
             CheckLikeReference(main, reference, @"keys worked out", nil);
-            // The key 6.00 beta 6 gave Source ⇔ Preview on French: AppKit adapted the & it read back once more.
+            // The key 6.00 beta 6 gave Switch Between Source and Preview on French: AppKit adapted the & it read back once more.
             if ([layout isEqual:French])
-                REQUIRE(Dispatch(TSBinding(@"7", NSEventModifierFlagCommand | NSEventModifierFlagShift)) != ItemNamed(main, sourcePreview), @"Shift-Command-7 runs Source ⇔ Preview on French");
+                REQUIRE(Dispatch(TSBinding(@"7", NSEventModifierFlagCommand | NSEventModifierFlagShift)) != ItemNamed(main, sourcePreview), @"Shift-Command-7 runs Switch Between Source and Preview on French");
             // A refresh (macros rebuilt, a menu changed) keeps every default.
             [store refreshMenu]; Spin(0.3);
             CheckLikeReference(main, reference, @"menu refreshed", nil);
             TSShortcutCommand *associated = Command(store, sourcePreview), *consoleCommand = Command(store, console);
             REQUIRE(associated && consoleCommand, @"fixture commands are in the store");
             REQUIRE([associated.defaultKey isEqual:@"1"] && associated.defaultModifiers == NSEventModifierFlagCommand,
-                @"Source ⇔ Preview default on %@ is %@ %lx, the nib gives Command-1", layout, associated.defaultKey, (unsigned long)associated.defaultModifiers);
+                @"Switch Between Source and Preview default on %@ is %@ %lx, the nib gives Command-1", layout, associated.defaultKey, (unsigned long)associated.defaultModifiers);
             TSShortcutBinding *shownDefault = reference[sourcePreview];
             REQUIRE([[store shownDefaultForCommand:associated] isEqual:shownDefault], @"default shown on %@", layout);
 
@@ -267,8 +267,8 @@ int main(int argc, const char *argv[]) {
             Spin(0.3);
             CheckLikeReference(main, reference, @"command restored", nil);
 
-            // Source ⇔ Preview gets another key, and comes back as AppKit shows the nib's key.
-            REQUIRE([store setKey:@"k" modifiers:NSEventModifierFlagCommand | NSEventModifierFlagControl forCommand:associated] == nil, @"assigning to Source ⇔ Preview");
+            // Switch Between Source and Preview gets another key, and comes back as AppKit shows the nib's key.
+            REQUIRE([store setKey:@"k" modifiers:NSEventModifierFlagCommand | NSEventModifierFlagControl forCommand:associated] == nil, @"assigning to Switch Between Source and Preview");
             Spin(0.3);
             REQUIRE([[store shownDefaultForCommand:associated] isEqual:shownDefault], @"default shown on %@ while another key is assigned", layout);
             // The key the layout shows for the default is the default: recording it restores the command.
@@ -328,7 +328,7 @@ int main(int argc, const char *argv[]) {
             REQUIRE([bareDefaults.values[TSMenuShortcutOverridesKey][sourcePreview] isEqual:(@{@"key":@"k", @"modifiers":@(controlCommand)})] && early.unavailableCommands.count == 0,
                 @"a default restored before French's keys were known gives way to Console's Command-& (%@, unavailable %@)", bareDefaults.values[TSMenuShortcutOverridesKey], early.unavailableCommands);
             // A key whose items all meet other items stays unknown, and is worked out once one is free.
-            // On French, Source ⇔ Preview shows Command-&; every other variant the hidden items give the
+            // On French, Switch Between Source and Preview shows Command-&; every other variant the hidden items give the
             // key with is taken by an item with & as recorded. The one key all of them show is &.
             NSMutableArray *occupants = [NSMutableArray array];
             const NSEventModifierFlags K = NSEventModifierFlagControl, O = NSEventModifierFlagOption, C = NSEventModifierFlagCommand;
@@ -453,7 +453,7 @@ int main(int argc, const char *argv[]) {
             Spin(1.2);
             NSDictionary *saved = [NSUserDefaults.standardUserDefaults objectForKey:TSMenuShortcutOverridesKey];
             REQUIRE([pane.shownError containsString:consoleCommand.path] && [saved[sourcePreview] isEqual:(@{@"key":@"k", @"modifiers":@(ctrlCmd)})] && store.unavailableCommands.count == 0,
-                @"restoring Source ⇔ Preview in the pass French is chosen is refused for Console's Command-& (%@, %@, unavailable %@)", pane.shownError, saved, store.unavailableCommands);
+                @"restoring Switch Between Source and Preview in the pass French is chosen is refused for Console's Command-& (%@, %@, unavailable %@)", pane.shownError, saved, store.unavailableCommands);
             // Selecting another command while Restore waits drops it.
             Select(ABC); Spin(0.6);
             [store setValue:[NSMutableDictionary dictionary] forKey:@"layoutKeys"];
@@ -543,7 +543,7 @@ int main(int argc, const char *argv[]) {
                     if ([view isKindOfClass:NSTextField.class]) [text appendFormat:@"%@\n", ((NSTextField *)view).stringValue]; }
                 return text;
             };
-            REQUIRE([store setKey:@"x" modifiers:ctrlCmd forCommand:associated] == nil, @"Control-Command-X for Source ⇔ Preview"); [shortcuts refreshMenuAndMacros]; Spin(0.6);
+            REQUIRE([store setKey:@"x" modifiers:ctrlCmd forCommand:associated] == nil, @"Control-Command-X for Switch Between Source and Preview"); [shortcuts refreshMenuAndMacros]; Spin(0.6);
             [store setValue:[NSMutableDictionary dictionary] forKey:@"layoutKeys"];
             [settings performSelector:@selector(restoreAll:) withObject:nil];
             Spin(0.4);
@@ -576,7 +576,7 @@ int main(int argc, const char *argv[]) {
             [shortcuts refreshMenuAndMacros]; Spin(1.0);
             REQUIRE([NSUserDefaults.standardUserDefaults objectForKey:TSMenuShortcutOverridesKey] == nil, @"Command-& recorded right after choosing French restores the default (%@)", [NSUserDefaults.standardUserDefaults objectForKey:TSMenuShortcutOverridesKey]);
             Select(ABC); Spin(0.6);
-            REQUIRE([TSShownBinding(associated.item) isEqual:references[ABC][sourcePreview]], @"Source ⇔ Preview shows its default on ABC again");
+            REQUIRE([TSShownBinding(associated.item) isEqual:references[ABC][sourcePreview]], @"Switch Between Source and Preview shows its default on ABC again");
             REQUIRE([store setKey:@"k" modifiers:ctrlCmd forCommand:associated] == nil && [store setKey:@"&" modifiers:cmd forCommand:consoleCommand] == nil, @"Control-Command-K and Command-& on ABC");
             [shortcuts refreshMenuAndMacros]; Spin(0.6);
             TISSelectInputSource(Source(German)); [enabledHere addObject:German]; Spin(0.6);
@@ -584,37 +584,37 @@ int main(int argc, const char *argv[]) {
             [store restoreCommand:associated];
             [shortcuts refreshMenuAndMacros]; Spin(1.2);
             REQUIRE([[NSUserDefaults.standardUserDefaults objectForKey:TSMenuShortcutOverridesKey][sourcePreview] isEqual:(@{@"key":@"k", @"modifiers":@(ctrlCmd)})],
-                @"restoring Source ⇔ Preview right after choosing French keeps Control-Command-K while Console has Command-& (%@)", [NSUserDefaults.standardUserDefaults objectForKey:TSMenuShortcutOverridesKey]);
+                @"restoring Switch Between Source and Preview right after choosing French keeps Control-Command-K while Console has Command-& (%@)", [NSUserDefaults.standardUserDefaults objectForKey:TSMenuShortcutOverridesKey]);
             REQUIRE(store.unavailableCommands.count == 0 && Dispatch(french1) == consoleCommand.item, @"Console keeps Command-& (unavailable %@)", store.unavailableCommands);
             REQUIRE([store restoreCommand:consoleCommand] == nil && [store restoreCommand:associated] == nil, @"restoring both");
             [shortcuts refreshMenuAndMacros]; Spin(0.6);
             Select(ABC); Spin(0.6);
         }
-        // 1. Source ⇔ Preview gets another key on ABC; on French its default is still known as shown.
+        // 1. Switch Between Source and Preview gets another key on ABC; on French its default is still known as shown.
         REQUIRE([store setKey:@"k" modifiers:ctrlCmd forCommand:associated] == nil, @"assigning Control-Command-K on ABC");
         [shortcuts refreshMenuAndMacros];
         Spin(0.5);
         Select(French); Spin(1.0);
-        REQUIRE([[store shownDefaultForCommand:associated] isEqual:french1], @"default of Source ⇔ Preview, assigned another key on ABC, shown on French as %@", [store shownDefaultForCommand:associated].key);
-        // Command-& is free while Source ⇔ Preview has another key, so Console can take it; then
-        // Source ⇔ Preview cannot come back.
+        REQUIRE([[store shownDefaultForCommand:associated] isEqual:french1], @"default of Switch Between Source and Preview, assigned another key on ABC, shown on French as %@", [store shownDefaultForCommand:associated].key);
+        // Command-& is free while Switch Between Source and Preview has another key, so Console can take it; then
+        // Switch Between Source and Preview cannot come back.
         REQUIRE([store setKey:@"&" modifiers:cmd forCommand:consoleCommand] == nil, @"assigning Command-& to Console on French");
         [shortcuts refreshMenuAndMacros]; Spin(0.6);
         NSString *refusal = [store restoreCommand:associated];
-        REQUIRE(refusal != nil, @"restoring Source ⇔ Preview while Console has Command-& on French is refused");
+        REQUIRE(refusal != nil, @"restoring Switch Between Source and Preview while Console has Command-& on French is refused");
         REQUIRE(Dispatch(french1) == consoleCommand.item && store.unavailableCommands.count == 0, @"Console keeps Command-& (runs %@, unavailable %@)", Dispatch(french1).identifier, store.unavailableCommands);
         // 5. Restoring the default would take Command-& from the Ampersand macro: one restore warns as Restore All does.
         REQUIRE([store restoreCommand:consoleCommand] == nil, @"restoring Console"); [shortcuts refreshMenuAndMacros]; Spin(0.6);
         NSMutableSet *warned = [NSMutableSet set];
         for (TSShortcutBinding *binding in [store defaultBindingsForCommand:associated]) [warned addObjectsFromArray:[store macrosUsingKey:binding.key modifiers:binding.modifiers]];
         REQUIRE([warned containsObject:@"Macros › Ampersand (⌘&)"] || [[warned.allObjects componentsJoinedByString:@"\n"] containsString:@"Ampersand"],
-            @"restoring Source ⇔ Preview warns about the Ampersand macro (%@)", warned);
+            @"restoring Switch Between Source and Preview warns about the Ampersand macro (%@)", warned);
         REQUIRE([[store macrosAffectedByRestoringAll] count] > 0, @"Restore All warns too");
         // Recording the key French shows for the default restores it.
-        REQUIRE([store setKey:french1.key modifiers:french1.modifiers forCommand:associated] == nil, @"recording Command-& for Source ⇔ Preview on French");
+        REQUIRE([store setKey:french1.key modifiers:french1.modifiers forCommand:associated] == nil, @"recording Command-& for Switch Between Source and Preview on French");
         REQUIRE([NSUserDefaults.standardUserDefaults objectForKey:TSMenuShortcutOverridesKey] == nil, @"recording the shown default saves nothing (%@)", [NSUserDefaults.standardUserDefaults objectForKey:TSMenuShortcutOverridesKey]);
         [shortcuts refreshMenuAndMacros]; Spin(0.6);
-        REQUIRE(Dispatch(french1) == associated.item, @"Command-& runs Source ⇔ Preview again on French (runs %@)", Dispatch(french1).identifier ?: macroMenu.lastItem.title);
+        REQUIRE(Dispatch(french1) == associated.item, @"Command-& runs Switch Between Source and Preview again on French (runs %@)", Dispatch(french1).identifier ?: macroMenu.lastItem.title);
         // 4. The Control 1 macro shows Control-Command-& on French: key search finds it by that key.
         TSShortcutBinding *ctrlShown = TSBinding(french1.key, ctrlCmd);
         NSArray<TSShortcutMatch *> *found = [TSShortcutSearch matchesKey:ctrlShown.key modifiers:ctrlShown.modifiers store:store macros:macroMenu.macros];
@@ -654,10 +654,10 @@ int main(int argc, const char *argv[]) {
         [shortcuts refreshMenuAndMacros]; Spin(0.6);
         Select(French); Spin(1.0);
         REQUIRE([store.unavailableCommands containsObject:consoleCommand.path], @"Console's Command-& is unavailable on French (%@)", store.unavailableCommands);
-        REQUIRE(Dispatch(french1) == associated.item, @"Command-& runs Source ⇔ Preview on French");
+        REQUIRE(Dispatch(french1) == associated.item, @"Command-& runs Switch Between Source and Preview on French");
         Select(ABC); Spin(1.0);
         REQUIRE(store.unavailableCommands.count == 0 && Dispatch(TSBinding(@"&", cmd)) == consoleCommand.item, @"back on ABC Console has Command-& again (%@)", store.unavailableCommands);
-        REQUIRE([TSShownBinding(associated.item) isEqual:references[ABC][sourcePreview]], @"Source ⇔ Preview shows its ABC key");
+        REQUIRE([TSShownBinding(associated.item) isEqual:references[ABC][sourcePreview]], @"Switch Between Source and Preview shows its ABC key");
         REQUIRE([[store shownDefaultForCommand:associated] isEqual:references[ABC][sourcePreview]], @"its default shows the ABC key, not French's");
         REQUIRE([store restoreCommand:consoleCommand] == nil, @"restoring Console"); [shortcuts refreshMenuAndMacros]; Spin(0.6);
         // Back on ABC right after French, the Control 1 macro is Control-Command-1 again: a command

@@ -1328,7 +1328,7 @@
                                     <action selector="switchSplitViews:" target="-1" id="EgR-Nw-NFy"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Source ⇔ Aperçu" keyEquivalent="1" id="605" identifier="TSShortcut.associatedWindow:.0">
+                            <menuItem title="Basculer entre la source et l’aperçu" keyEquivalent="1" id="605" identifier="TSShortcut.associatedWindow:.0">
                                 <connections>
                                     <action selector="associatedWindow:" target="-1" id="606"/>
                                 </connections>

@@ -1329,7 +1329,7 @@
                                     <action selector="switchSplitViews:" target="-1" id="J4v-7D-T52"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Código ⇔ PDF" keyEquivalent="1" id="605" identifier="TSShortcut.associatedWindow:.0">
+                            <menuItem title="Cambiar entre código y PDF" keyEquivalent="1" id="605" identifier="TSShortcut.associatedWindow:.0">
                                 <connections>
                                     <action selector="associatedWindow:" target="-1" id="606"/>
                                 </connections>

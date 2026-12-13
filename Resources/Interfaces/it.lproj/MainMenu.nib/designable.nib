@@ -1327,7 +1327,7 @@
                                     <action selector="switchSplitViews:" target="-1" id="ekk-Oe-EPF"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Sorgente ⇔ Anteprima" keyEquivalent="1" id="605" identifier="TSShortcut.associatedWindow:.0">
+                            <menuItem title="Alterna tra sorgente e anteprima" keyEquivalent="1" id="605" identifier="TSShortcut.associatedWindow:.0">
                                 <connections>
                                     <action selector="associatedWindow:" target="-1" id="606"/>
                                 </connections>
