@@ -44,6 +44,12 @@ static NSImage *TSImageNamedFromAssets(id cls, SEL sel, NSString *name) {
     [result setName:name];
     return result;
 }
+// The pictures of the asset catalog where a check gives TS_IMAGE_ASSETS, as the application has them; also for checks
+// that record pictures of the settings (run-settings-product-shell.py, run-settings-sidebar.py).
+static void TSInstallImageAssets(void) {
+    if (!TSOriginalImageNamed)
+        TSOriginalImageNamed = method_setImplementation(class_getClassMethod(NSImage.class, @selector(imageNamed:)), (IMP)TSImageNamedFromAssets);
+}
 static void TSInstallPanelEnvironment(void) {
     atLeastMojave = YES;
     const char *factory = getenv("TS_FACTORY_DEFAULTS");
@@ -54,6 +60,5 @@ static void TSInstallPanelEnvironment(void) {
         [TSLaTeXPanelStore setSharedStore:[[TSLaTeXPanelStore alloc] initWithDefaults:NSUserDefaults.standardUserDefaults catalog:buttons
             libraryFolder:[NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library"]]
              backupFolder:[NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/TeXShop/Backups"]]]];
-    if (!TSOriginalImageNamed)
-        TSOriginalImageNamed = method_setImplementation(class_getClassMethod(NSImage.class, @selector(imageNamed:)), (IMP)TSImageNamedFromAssets);
+    TSInstallImageAssets();
 }

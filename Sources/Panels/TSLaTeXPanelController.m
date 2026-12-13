@@ -28,6 +28,11 @@
 #import "globals.h"
 #import <objc/runtime.h>
 
+// A window of a document that is not a window controller's: a Preview tied to its document by the nib.
+@protocol TSLaTeXPanelDocumentWindow
+- (nullable id)document;
+@end
+
 // The buttons of the panel: a frame with rounded corners as large as the button, filled under the pointer
 // and when pressed, or drawn as a thin outline all the time when LPanelOutlines is NO. The buttons come from
 // the compiled panels as NSButtonCell; they become this class, which adds no storage of its own.
@@ -298,7 +303,8 @@ static id _sharedInstance = nil;
 			if (button == nil)
 				continue;
 			TSLaTeXPanelFace *face = [catalog faceOfButton:button compiledTitle:compiled language:nil];
-			NSImage *picture = face.pictureName != nil ? [NSImage imageNamed:face.pictureName] : nil;
+			NSString *pictureName = face.pictureName;
+			NSImage *picture = pictureName != nil ? [NSImage imageNamed:pictureName] : nil;
 			if (picture != nil) {
 				[cell setTitle:@""];
 				[cell setImage:picture];
@@ -306,7 +312,7 @@ static id _sharedInstance = nil;
 			} else {
 				[cell setImage:nil];
 				[cell setImagePosition:NSNoImage];
-				[cell setTitle:[face.title length] ? face.title : TSLaTeXPanelPlainCommand(button.displayedShape.command)];
+				[cell setTitle:[face.title length] ? face.title : TSLaTeXPanelPlainCommand(button.displayedShape.command ?: @"")];
 			}
 			[cell setEnabled:face.enabled];
 			[cell setAccessibilityLabel:face.accessibilityLabel];
@@ -718,7 +724,8 @@ static id _sharedInstance = nil;
 		[item setRepresentedObject:choice];
 		[item setState:[shape.identifier isEqualToString:displayed.identifier] ? NSControlStateValueOn : NSControlStateValueOff];
 		// The picture of the shape before its command, in the title: the menu draws no image of an item here.
-		NSImage *picture = shape.shownPictureName != nil ? [[NSImage imageNamed:shape.shownPictureName] copy] : nil;
+		NSString *pictureName = shape.shownPictureName;
+		NSImage *picture = pictureName != nil ? [[NSImage imageNamed:pictureName] copy] : nil;
 		if (picture != nil) {
 			NSFont *font = [NSFont menuFontOfSize:0];
 			[picture setSize:NSMakeSize(20, 24.7)];
@@ -854,6 +861,38 @@ static id _sharedInstance = nil;
 	shown = YES;
 	if (sourceInFront)
 		[self showWindow:self];
+}
+
++ (BOOL)isSourceWindowInFrontOf:(NSArray<NSWindow *> *)orderedWindows
+{
+	Class source = NSClassFromString(@"TSTextEditorWindow"), combined = NSClassFromString(@"TSFullSplitWindow");
+	Class preview = NSClassFromString(@"TSPreviewWindow");
+	for (NSWindow *window in orderedWindows) {
+		if (![window isVisible])
+			continue;
+		if ((source != Nil && [window isKindOfClass:source]) || (combined != Nil && [window isKindOfClass:combined]))
+			return YES;
+		if (preview != Nil && [window isKindOfClass:preview])
+			return NO;
+		if ([[window windowController] document] != nil)
+			return NO;
+		if ([window respondsToSelector:@selector(document)] && [(id<TSLaTeXPanelDocumentWindow>)window document] != nil)
+			return NO;
+	}
+	return NO;
+}
+
+- (void)showFromSettings
+{
+	[self showWithSourceInFront:[[self class] isSourceWindowInFrontOf:[NSApp orderedWindows]]];
+}
+
+- (void)observeSourceWindow:(NSWindow *)window
+{
+	// With no object, the notice of every window would come.
+	if (window == nil)
+		return;
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:window];
 }
 
 - (BOOL)isToBeShown
@@ -1090,7 +1129,8 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		for (NSButtonCell *cell in [matrix cells]) {
 			if ([cell image] != nil || [[cell title] length] == 0)
 				continue;
-			NSFont *font = [NSFont fontWithDescriptor:[[cell font] fontDescriptor] size:[size doubleValue]] ?: wordFont;
+			NSFontDescriptor *descriptor = [[cell font] fontDescriptor];
+			NSFont *font = (descriptor != nil ? [NSFont fontWithDescriptor:descriptor size:[size doubleValue]] : nil) ?: wordFont;
 			CGFloat room = [TSLaTeXPanelLayout titleWidthInCellWidth:[matrix cellSize].width
 				hasVariant:[cell isKindOfClass:[TSLaTeXPanelVariantButtonCell class]]];
 			[cell setFont:[TSLaTeXPanelLayout fontForTitle:[cell title] font:font width:room]];

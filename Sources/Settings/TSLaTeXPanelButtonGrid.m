@@ -13,6 +13,14 @@ NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIdentifier)
 				accessibilityLabel:(NSString *)accessibilityLabel changed:(BOOL)changed shapeCount:(NSUInteger)shapeCount
 						   enabled:(BOOL)enabled
 {
+	return [self initWithIdentifier:identifier title:title pictureName:pictureName accessibilityLabel:accessibilityLabel changed:changed
+						 shapeCount:shapeCount listedShapeCount:shapeCount enabled:enabled];
+}
+
+- (instancetype)initWithIdentifier:(NSString *)identifier title:(NSString *)title pictureName:(NSString *)pictureName
+				accessibilityLabel:(NSString *)accessibilityLabel changed:(BOOL)changed shapeCount:(NSUInteger)shapeCount
+				  listedShapeCount:(NSUInteger)listedShapeCount enabled:(BOOL)enabled
+{
 	if ((self = [super init])) {
 		_identifier = [identifier copy];
 		_title = [title copy];
@@ -21,6 +29,7 @@ NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIdentifier)
 		_accessibilityLabel = [accessibilityLabel copy];
 		_changed = changed;
 		_shapeCount = shapeCount;
+		_listedShapeCount = listedShapeCount;
 		_enabled = enabled;
 	}
 	return self;
@@ -36,7 +45,7 @@ NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIdentifier)
 	return [self.identifier isEqualToString:other.identifier] && [self.title isEqualToString:other.title]
 		&& (self.pictureName == nil ? other.pictureName == nil : [self.pictureName isEqualToString:other.pictureName ?: @""])
 		&& [self.accessibilityLabel isEqualToString:other.accessibilityLabel] && self.changed == other.changed
-		&& self.shapeCount == other.shapeCount && self.enabled == other.enabled;
+		&& self.shapeCount == other.shapeCount && self.listedShapeCount == other.listedShapeCount && self.enabled == other.enabled;
 }
 
 - (NSUInteger)hash
@@ -73,6 +82,11 @@ NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIdentifier)
 {
 	// The grid handles the clicks and drags.
 	return nil;
+}
+
++ (NSColor *)textColorOfItem:(TSLaTeXPanelGridItem *)item
+{
+	return item.enabled ? [NSColor labelColor] : [NSColor tertiaryLabelColor];
 }
 
 - (void)drawRect:(NSRect)dirtyRect
@@ -121,7 +135,7 @@ NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIdentifier)
 		[centered setAlignment:NSTextAlignmentCenter];
 		[centered setLineBreakMode:NSLineBreakByTruncatingMiddle];
 		NSDictionary *attributes = @{NSFontAttributeName: font, NSParagraphStyleAttributeName: centered,
-			NSForegroundColorAttributeName: item.enabled ? [NSColor labelColor] : [NSColor tertiaryLabelColor]};
+			NSForegroundColorAttributeName: [TSLaTeXPanelGridCell textColorOfItem:item]};
 		CGFloat height = ceil([font ascender] - [font descender]);
 		[item.title drawInRect:NSMakeRect(NSMinX(room) + 2, round(NSMidY(room) - height / 2), NSWidth(room) - 4, height) withAttributes:attributes];
 	}
@@ -130,13 +144,23 @@ NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIdentifier)
 		[[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(4, 4, 5, 5)] fill];
 	}
 	if (variant) {
+		// In the color of the cell's text (the template alone would draw black, lost on a dark cell).
 		NSImageSymbolConfiguration *size = [NSImageSymbolConfiguration configurationWithPointSize:7 weight:NSFontWeightBold];
 		NSImage *chevron = [[NSImage imageWithSystemSymbolName:@"chevron.down" accessibilityDescription:nil] imageWithSymbolConfiguration:size];
+		NSColor *color = [TSLaTeXPanelGridCell textColorOfItem:item];
 		NSSize image = [chevron size];
 		const CGFloat side = TSLaTeXPanelVariantCorner;
 		NSRect corner = NSMakeRect(NSMaxX([self bounds]) - side, NSMaxY([self bounds]) - side, side, side);
-		[chevron drawInRect:NSMakeRect(round(NSMidX(corner) - image.width / 2) - 1, round(NSMidY(corner) - image.height / 2) - 1, image.width, image.height)
-				   fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:0.6 respectFlipped:YES hints:nil];
+		NSRect place = NSMakeRect(round(NSMidX(corner) - image.width / 2) - 1, round(NSMidY(corner) - image.height / 2) - 1, image.width, image.height);
+		if (chevron != nil) {
+			NSImage *tinted = [NSImage imageWithSize:image flipped:NO drawingHandler:^BOOL(NSRect rect) {
+				[chevron drawInRect:rect];
+				[color set];
+				NSRectFillUsingOperation(rect, NSCompositingOperationSourceAtop);
+				return YES;
+			}];
+			[tinted drawInRect:place fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
+		}
 	}
 }
 
@@ -165,8 +189,11 @@ NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIdentifier)
 	NSMutableArray<NSString *> *parts = [NSMutableArray array];
 	if (item.changed)
 		[parts addObject:NSLocalizedString(@"Changed", @"Settings › LaTeX Panel: a button changed from its default, as VoiceOver reads it")];
-	if (item.shapeCount >= 2)
-		[parts addObject:[NSString localizedStringWithFormat:NSLocalizedString(@"%lu shapes", @"Settings › LaTeX Panel: how many shapes a button has, as VoiceOver reads it"), (unsigned long)item.shapeCount]];
+	// The shapes the list shows, drafts too; the chevron alone goes by the usable ones.
+	if (item.listedShapeCount == 1)
+		[parts addObject:NSLocalizedString(@"1 shape", @"Settings › LaTeX Panel: a button with one shape, as VoiceOver reads it")];
+	else
+		[parts addObject:[NSString localizedStringWithFormat:NSLocalizedString(@"%lu shapes", @"Settings › LaTeX Panel: how many shapes a button has, as VoiceOver reads it"), (unsigned long)item.listedShapeCount]];
 	return [parts componentsJoinedByString:@", "];
 }
 

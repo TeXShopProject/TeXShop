@@ -285,23 +285,26 @@ static NSString *TSEmptyTitle(void)
 	if (shape == nil) {
 		// Only drafts: the button cannot be pressed, and has its name, the present title of the first shape it came
 		// with, or a word for empty.
-		if (button.explicitTitle != nil)
-			return [[TSLaTeXPanelFace alloc] initWithTitle:button.explicitTitle pictureName:nil accessibilityLabel:button.explicitTitle enabled:NO];
+		NSString *name = button.explicitTitle;
+		if (name != nil)
+			return [[TSLaTeXPanelFace alloc] initWithTitle:name pictureName:nil accessibilityLabel:name enabled:NO];
 		TSLaTeXPanelShape *first = [original.shapes firstObject];
 		TSLaTeXPanelFace *face = first != nil ? [self presentFaceOfShape:first group:button.group compiledTitle:present enabled:NO] : nil;
 		if (face != nil)
 			return face;
 		return [[TSLaTeXPanelFace alloc] initWithTitle:TSEmptyTitle() pictureName:nil accessibilityLabel:TSEmptyTitle() enabled:NO];
 	}
-	if (button.explicitTitle != nil)
-		return [[TSLaTeXPanelFace alloc] initWithTitle:button.explicitTitle pictureName:nil accessibilityLabel:button.explicitTitle enabled:YES];
+	NSString *name = button.explicitTitle;
+	if (name != nil)
+		return [[TSLaTeXPanelFace alloc] initWithTitle:name pictureName:nil accessibilityLabel:name enabled:YES];
 	if (![button isCustom]) {
 		// The picture of the shape, while it inserts exactly what it came with.
 		NSString *picture = shape.shownPictureName;
 		if (picture != nil)
 			return [[TSLaTeXPanelFace alloc] initWithTitle:@"" pictureName:picture accessibilityLabel:TSLaTeXPanelPlainCommand(shape.command) enabled:YES];
 		// The present title, while the shape is one the button came with and inserts what it came with.
-		if ([shape isDefault] && [shape.command isEqualToString:shape.defaultCommand]) {
+		NSString *defaultCommand = shape.defaultCommand;
+		if ([shape isDefault] && defaultCommand != nil && [shape.command isEqualToString:defaultCommand]) {
 			TSLaTeXPanelFace *face = [self presentFaceOfShape:shape group:button.group compiledTitle:present enabled:YES];
 			if (face != nil)
 				return face;

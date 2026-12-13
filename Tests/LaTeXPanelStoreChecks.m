@@ -961,6 +961,82 @@ static void CheckAdviceAndLosses(void)
 	Check(replacement.lostUnknownItemCount == 1, @"losses: the same value of the same kind is kept");
 }
 
+// Second audit of the implementation: 01 Reset Button keeps what the button does not show, 02 it sets back what looks
+// as it came, and the advice goes by the place of the first element of an ID, 03 a choice of an unknown shape is lost
+// by Reset All, and a title of a button that is not custom is counted once.
+static void CheckSecondAudit(void)
+{
+	TSMemoryDefaults *defaults = nil;
+	NSArray *problems = nil, *repairs = nil;
+	// 01: an unknown shape among those changed stays in its place, its element as it was.
+	NSDictionary *future = @{@"ID": @"Math.6/Future", @"Extra": @"keep"};
+	TSLaTeXPanelStore *store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"changed"}, future, @{@"ID": @"Math.6/varnothing"}]}}}), &defaults);
+	[store resetButton:@"Math.6"];
+	NSDictionary *entry = defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"];
+	Check(TSLaTeXPanelPropertyListsEqual(entry, (@{@"Shapes": @[future]})) && [[store buttonWithIdentifier:@"Math.6"] isEqual:[Catalog defaultButtonWithIdentifier:@"Math.6"]],
+		  [NSString stringWithFormat:@"second 01: Reset Button keeps an unknown shape %@", entry]);
+	// The unknown shape before the shapes it came with, and they in another order: set back, the unknown one kept.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[future, @{@"ID": @"Math.6/varnothing", @"Command": @"\\v"}, @{@"ID": @"Math.6/emptyset"}], @"Chosen": @"Math.6/Other",
+		@"Removed": @[@"Math.6/varnothing", @"Math.6/Gone"], @"Later": @YES}}}), &defaults);
+	[store resetButton:@"Math.6"];
+	entry = defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"];
+	Check(TSLaTeXPanelPropertyListsEqual(entry, (@{@"Shapes": @[future], @"Removed": @[@"Math.6/Gone"], @"Later": @YES}))
+		  && [[store buttonWithIdentifier:@"Math.6"] isEqual:[Catalog defaultButtonWithIdentifier:@"Math.6"]],
+		  [NSString stringWithFormat:@"second 01: Reset Button keeps an unknown removed shape and key, and the choice goes back %@", entry]);
+	// A key inside a shape set back stays; a shape of the user's goes with its repeats.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\e", @"Style": @"keep"}, @{@"ID": User(7), @"Command": @"\\u"}, @{@"ID": User(7), @"Command": @42}]}}}), &defaults);
+	[store resetButton:@"Math.6"];
+	entry = defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"];
+	Check(TSLaTeXPanelPropertyListsEqual(entry, (@{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Style": @"keep"}]})) && [[store buttonWithIdentifier:@"Math.6"] isEqual:[Catalog defaultButtonWithIdentifier:@"Math.6"]],
+		  [NSString stringWithFormat:@"second 01: Reset Button keeps a key inside a shape, drops a shape of the user's and its repeat %@", entry]);
+	// The custom button TeXShop comes with, with an unknown shape.
+	NSDictionary *futureCustom = @{@"ID": @"Customized.0/Future", @"Extra": @"keep"};
+	store = StoreWith(V(@{@"Custom": @[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/0", @"Command": @"changed"}, futureCustom]}]}), &defaults);
+	[store resetButton:@"Customized.0"];
+	NSArray *custom = defaults.values[TSLaTeXPanelButtonsKey][@"Custom"];
+	Check(TSLaTeXPanelPropertyListsEqual(custom, (@[@{@"ID": @"Customized.0", @"Shapes": @[futureCustom]}])) && [[store buttonWithIdentifier:@"Customized.0"] isEqual:[Catalog defaultButtonWithIdentifier:@"Customized.0"]],
+		  [NSString stringWithFormat:@"second 01: Reset Button of Customized.0 keeps an unknown shape %@", custom]);
+	// The ID of the shape set back stays when a later element of it follows, also when a shape of the user's went before.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": User(8), @"Command": @"\\u"}, @{@"ID": @"Math.6/varnothing", @"Command": @"\\v"}, @{@"ID": @"Math.6/varnothing", @"Command": @"\\w"}]}}}), &defaults);
+	[store resetButton:@"Math.6"];
+	NSArray *shapes = Raw(defaults, @"Math.6");
+	Check(TSLaTeXPanelPropertyListsEqual(shapes, (@[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/varnothing"}, @{@"ID": @"Math.6/varnothing", @"Command": @"\\w"}]))
+		  && [Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])],
+		  [NSString stringWithFormat:@"second 01: a repeat does not come up in place of the shape set back %@", shapes]);
+
+	// 02 ①: the first element looks as it came (its command is not text) and a repeat follows: set back to an ID alone.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @42}, @{@"ID": @"Math.6/emptyset"}]}}}), &defaults);
+	Check([store exportedDataWithProblems:&problems repairs:&repairs] == nil && [repairs isEqual:@[@(TSLaTeXPanelRepairResetButton)]], [NSString stringWithFormat:@"second 02: Reset Button is advised %@ %@", problems, repairs]);
+	[store resetButton:@"Math.6"];
+	shapes = Raw(defaults, @"Math.6");
+	Check(TSLaTeXPanelPropertyListsEqual(shapes, (@[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/emptyset"}])) && [store exportedDataWithProblems:NULL] != nil,
+		  [NSString stringWithFormat:@"second 02: Reset Button as advised makes it exportable %@", shapes]);
+	// ②: a repeat of the 31st custom button: deleting down to 30 is advised, not deleting a button not shown.
+	custom = [NSMutableArray array];
+	for (NSUInteger i = 0; i < 31; i++)
+		[(NSMutableArray *)custom addObject:@{@"ID": User(300 + i), @"Shapes": @[@{@"ID": User(400 + i), @"Command": @"x"}]}];
+	[(NSMutableArray *)custom addObject:@{@"ID": User(330), @"Shapes": @42}];
+	store = StoreWith(V(@{@"Custom": custom}), NULL);
+	Check([store exportedDataWithProblems:&problems repairs:&repairs] == nil && problems.count == 2
+		  && [repairs isEqual:(@[@(TSLaTeXPanelRepairDeleteToLimit), @(TSLaTeXPanelRepairDeleteToLimit)])],
+		  [NSString stringWithFormat:@"second 02: a repeat of the 31st button is put right by deleting down to 30 first %@ %@", problems, repairs]);
+	// The repeat of a button among the first 30 is still put right by deleting it.
+	custom = [custom mutableCopy];
+	((NSMutableArray *)custom)[31] = @{@"ID": User(300), @"Shapes": @42};
+	store = StoreWith(V(@{@"Custom": custom}), NULL);
+	Check([store exportedDataWithProblems:&problems repairs:&repairs] == nil && [repairs isEqual:(@[@(TSLaTeXPanelRepairDeleteButton), @(TSLaTeXPanelRepairDeleteToLimit)])],
+		  [NSString stringWithFormat:@"second 02: a repeat of the first button is put right by deleting it %@ %@", problems, repairs]);
+
+	// 03: a choice of a shape the button does not know is lost by Reset All.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Chosen": @"Math.6/Future"}}}), NULL);
+	Check([store replacementResettingAll].lostUnknownItemCount == 1, [NSString stringWithFormat:@"second 03: an unknown choice is lost (%lu)", (unsigned long)[store replacementResettingAll].lostUnknownItemCount]);
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Chosen": @"Math.6/varnothing"}}, @"Custom": @[@{@"ID": User(9), @"Shapes": @[@{@"ID": User(10), @"Command": @"x"}], @"Chosen": User(11)}]}), NULL);
+	Check([store replacementResettingAll].lostUnknownItemCount == 0, @"second 03: a choice of a known shape, or of the user's, is no unknown item");
+	// A title, not text, of a button that is not custom: one item.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Title": @42}}}), NULL);
+	Check([store replacementResettingAll].lostUnknownItemCount == 1, [NSString stringWithFormat:@"second 03: a title of Math.6 is counted once (%lu)", (unsigned long)[store replacementResettingAll].lostUnknownItemCount]);
+}
+
 int main(int argc, char **argv)
 {
 	@autoreleasepool {
@@ -989,6 +1065,7 @@ int main(int argc, char **argv)
 		CheckFormerNumbers();
 		CheckKindsAndKeptElements();
 		CheckAdviceAndLosses();
+		CheckSecondAudit();
 		if (failures) {
 			fprintf(stderr, "%d of %d checks failed\n", failures, failures + passes);
 			return 1;

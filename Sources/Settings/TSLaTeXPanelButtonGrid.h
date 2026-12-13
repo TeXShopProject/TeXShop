@@ -12,9 +12,14 @@ FOUNDATION_EXPORT NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIde
 
 /// How one button is shown in the grid.
 @interface TSLaTeXPanelGridItem : NSObject
+/// `shapeCount`: the usable shapes; `listedShapeCount`: every shape the button lists, drafts too (the rows of its shapes).
 - (instancetype)initWithIdentifier:(NSString *)identifier title:(NSString *)title pictureName:(nullable NSString *)pictureName
 				accessibilityLabel:(NSString *)accessibilityLabel changed:(BOOL)changed shapeCount:(NSUInteger)shapeCount
-						   enabled:(BOOL)enabled NS_DESIGNATED_INITIALIZER;
+				  listedShapeCount:(NSUInteger)listedShapeCount enabled:(BOOL)enabled NS_DESIGNATED_INITIALIZER;
+/// The same with no draft: as many shapes listed as usable.
+- (instancetype)initWithIdentifier:(NSString *)identifier title:(NSString *)title pictureName:(nullable NSString *)pictureName
+				accessibilityLabel:(NSString *)accessibilityLabel changed:(BOOL)changed shapeCount:(NSUInteger)shapeCount
+						   enabled:(BOOL)enabled;
 - (instancetype)init NS_UNAVAILABLE;
 @property (readonly, copy) NSString *identifier;
 @property (readonly, copy) NSString *title;
@@ -24,6 +29,8 @@ FOUNDATION_EXPORT NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIde
 @property (readonly, getter=isChanged) BOOL changed;
 /// Usable shapes: two or more have a chevron.
 @property (readonly) NSUInteger shapeCount;
+/// The shapes listed, drafts too: what VoiceOver tells as the number of shapes, as the list of shapes shows them.
+@property (readonly) NSUInteger listedShapeCount;
 /// A button with only drafts is shown dimmed (it can still be chosen here).
 @property (readonly, getter=isEnabled) BOOL enabled;
 @end

@@ -34,6 +34,13 @@ MUTATIONS = {
     'the settings search takes the buttons as shown': (pane_source, '		for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group]) {\n			NSString *target', '		for (TSLaTeXPanelButton *button in [self.store buttonsOfGroup:group]) {\n			NSString *target'),
     'a group found is not shown': (pane_source, '		return [self showGroup:[target substringFromIndex:[groupPrefix length]] button:nil];', '		return NO;'),
     'Show LaTeX Panel shows the panel whatever is in front': (panel_source, '	if (sourceInFront)\n		[self showWindow:self];', '	[self showWindow:self];'),
+    'a Preview without a window controller is passed over': (panel_source, '		if (preview != Nil && [window isKindOfClass:preview])\n			return NO;\n', ''),
+    'a window its document owns by the nib is passed over': (panel_source, '		if ([window respondsToSelector:@selector(document)] && [(id<TSLaTeXPanelDocumentWindow>)window document] != nil)\n			return NO;\n', ''),
+    'a source window becoming key is not watched': (panel_source, '	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:window];', '	(void)window;'),
+    'the grid tells the usable shapes': (grid_source, '(unsigned long)item.listedShapeCount]];', '(unsigned long)item.shapeCount]];'),
+    'the grid tells no count below two': (grid_source, '	if (item.listedShapeCount == 1)\n', '	if (item.listedShapeCount < 2)\n		;\n	else if (item.listedShapeCount == 1)\n'),
+    'the chevron drawn as its template': (grid_source, '			[tinted drawInRect:place fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];',
+                                         '			(void)tinted; [chevron drawInRect:place fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:0.6 respectFlipped:YES hints:nil];'),
     'Edit This Button… always succeeds': (panel_source, '		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];',
                                           '		[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];\n		return YES;'),
 }
@@ -63,11 +70,21 @@ def run(replaced=None):
         return subprocess.run([str(binary), str(nib), str(work)], capture_output=True, text=True, timeout=300, env=env)
 
 
+# A document tells the panel of its source window and of its one window with the source (TSDocument.m), and TeXShop's
+# delegate shows the panel from the settings by the windows as they are (TSAppDelegate.m).
+document_text = source_file(root, 'TSDocument.m').read_text(encoding='utf-8')
+delegate_text = source_file(root, 'TSAppDelegate.m').read_text(encoding='utf-8')
+assert 'observeSourceWindow:textWindow]' in document_text and 'observeSourceWindow:fullSplitWindow]' in document_text, 'a source window not told to the panel'
+assert '[[TSLaTeXPanelController sharedInstance] showFromSettings];' in delegate_text, 'Show LaTeX Panel from the settings does not ask the panel'
 result = run()
 print(result.stdout, end=''); print(result.stderr, end='', file=sys.stderr)
 assert result.returncode == 0, 'the checks of Settings › LaTeX Panel failed'
 if '--mutations' in sys.argv:
+    # --only=<text>: the mutations whose names have it (several, comma-separated).
+    only = [a[len('--only='):].split(',') for a in sys.argv if a.startswith('--only=')]
     for name, (path, before, after) in MUTATIONS.items():
+        if only and not any(o in name for o in only[0]):
+            continue
         original = path.read_text(encoding='utf-8')
         assert original.count(before) == 1, name
         r = run((path, original.replace(before, after)))

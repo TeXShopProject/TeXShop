@@ -116,7 +116,8 @@ static NSString *TSTypedDescription(id _Nullable value)
 		[parts sortUsingSelector:@selector(compare:)];
 		return [NSString stringWithFormat:@"{%@}", [parts componentsJoinedByString:@";"]];
 	}
-	return [NSString stringWithFormat:@"?%@:%@", NSStringFromClass([value class]), value];
+	Class kind = [value class];
+	return [NSString stringWithFormat:@"?%@:%@", kind != Nil ? NSStringFromClass(kind) : @"", value];
 }
 
 // A whole number that is not a truth value nor a fraction.
@@ -171,11 +172,13 @@ static NSArray *TSMergedList(NSArray *old, NSDictionary<NSString *, NSNumber *> 
 {
 	NSMutableIndexSet *used = [NSMutableIndexSet indexSet];
 	NSMutableArray<NSNumber *> *order = [NSMutableArray array];
-	for (NSString *item in items)
-		if (shown[item] != nil) {
-			[used addIndex:[shown[item] unsignedIntegerValue]];
-			[order addObject:shown[item]];
+	for (NSString *item in items) {
+		NSNumber *place = shown[item];
+		if (place != nil) {
+			[used addIndex:[place unsignedIntegerValue]];
+			[order addObject:place];
 		}
+	}
 	for (NSString *item in gone)
 		if (shown[item] != nil)
 			[used addIndex:[shown[item] unsignedIntegerValue]];
@@ -227,8 +230,9 @@ static NSArray *TSMergedList(NSArray *old, NSDictionary<NSString *, NSNumber *> 
 	for (NSUInteger i = 0; i < [old count]; i++) {
 		if ([order count] && i == first)
 			[list addObjectsFromArray:leading];
-		if (after[@(i)] != nil)
-			[list addObjectsFromArray:after[@(i)]];
+		NSArray *following = after[@(i)];
+		if (following != nil)
+			[list addObjectsFromArray:following];
 		else if (kept(i))
 			[list addObject:old[i]];
 	}
@@ -282,8 +286,9 @@ static NSArray *TSMergedList(NSArray *old, NSDictionary<NSString *, NSNumber *> 
 	for (TSLaTeXPanelShape *shape in own)
 		if (![removed containsObject:shape.identifier])
 			[shapes addObject:TSLaTeXPanelNormalizedIdentifier(shape.identifier)];
-	if ([shapes count] == 0 && [own count])
-		[shapes addObject:TSLaTeXPanelNormalizedIdentifier([own firstObject].identifier)];
+	TSLaTeXPanelShape *first = [own firstObject];
+	if ([shapes count] == 0 && first != nil)
+		[shapes addObject:TSLaTeXPanelNormalizedIdentifier(first.identifier)];
 	return shapes;
 }
 
@@ -397,6 +402,8 @@ TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id value, TSLaTeXPanelCat
 	if (custom != nil && TSAs(custom, [NSArray class]) == nil)
 		[checker addProblem:TSCustomKey repair:TSLaTeXPanelRepairResetAll];
 	else {
+		// The rank of each button among those that can be shown, by its first element.
+		NSMutableDictionary<NSString *, NSNumber *> *ranks = [NSMutableDictionary dictionary];
 		NSMutableSet<NSString *> *seen = [NSMutableSet set];
 		NSUInteger index = 0;
 		for (id item in (NSArray *)custom) {
@@ -410,17 +417,20 @@ TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id value, TSLaTeXPanelCat
 			if (![checker isKnownButton:identifier custom:YES])
 				continue;
 			NSUInteger before = [checker.problems count];
-			BOOL hidden = [seen containsObject:TSLaTeXPanelNormalizedIdentifier(identifier)];
-			// Past the first 30 the button is not shown: deleting custom buttons down to 30 comes first, and what it
-			// then shows is checked again.
-			BOOL beyond = !hidden && [seen count] >= TSLaTeXPanelCustomLimit;
+			NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);
+			BOOL hidden = [seen containsObject:normalized];
+			if (!hidden)
+				ranks[normalized] = @([seen count]);
+			// Past the first 30 the button is not shown, nor can it be deleted: deleting custom buttons down to 30 comes
+			// first, and what it then shows is checked again. So for a later element of its ID, by the place of its first.
+			BOOL beyond = [ranks[normalized] unsignedIntegerValue] >= TSLaTeXPanelCustomLimit;
 			[checker checkButton:button identifier:identifier custom:YES hidden:hidden at:place];
 			for (NSUInteger i = before; i < [checker.problems count]; i++) {
 				checker.problems[i] = [NSString stringWithFormat:@"%@ (%@)", checker.problems[i], identifier];
 				if (beyond)
 					checker.repairs[i] = @(TSLaTeXPanelRepairDeleteToLimit);
 			}
-			[seen addObject:TSLaTeXPanelNormalizedIdentifier(identifier)];
+			[seen addObject:normalized];
 		}
 		if ([seen count] > TSLaTeXPanelCustomLimit)
 			[checker addProblem:[NSString stringWithFormat:@"Custom (%lu > %lu)", (unsigned long)[seen count], (unsigned long)TSLaTeXPanelCustomLimit]
@@ -636,9 +646,10 @@ static BOOL TSSharedStoreSet;
 	for (TSLaTeXPanelShape *own in original.shapes)
 		if (![seen containsObject:own.identifier] && ![removed containsObject:own.identifier])
 			[shapes addObject:own];
-	BOOL none = [shapes count] == 0 && original != nil;
+	TSLaTeXPanelShape *first = [original.shapes firstObject];
+	BOOL none = [shapes count] == 0 && first != nil;
 	if (none)
-		[shapes addObject:[original.shapes firstObject]];
+		[shapes addObject:first];
 	if (places)
 		*places = shown;
 	if (rescued)
@@ -936,7 +947,8 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 			}
 		item[TSIDKey] = shape.identifier;
 		BOOL own = [self isDefaultShape:shape.identifier ofButton:original];
-		if (!own || ![shape.command isEqualToString:[original shapeWithIdentifier:shape.identifier].defaultCommand]) {
+		NSString *defaultCommand = [original shapeWithIdentifier:shape.identifier].defaultCommand;
+		if (!own || defaultCommand == nil || ![shape.command isEqualToString:defaultCommand]) {
 			item[TSCommandKey] = shape.command;
 			plain = NO;
 		}
@@ -994,32 +1006,87 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	return entry;
 }
 
-// What Reset Button leaves of the entry of a button TeXShop comes with (other than the custom ones): the later
-// elements of a shape it came with, which the button does not show and which only Reset All puts right, after the
-// first element of their identifier set back to what it came with. Nil when there are none: the entry goes.
+// What Reset Button leaves of the entry of a button TeXShop comes with (§2.3). The elements the button shows are set
+// back in their places to what the button came with, an ID alone, whatever they held (a command that is not text shows
+// as the shape came, yet is not kept); the shapes of the user's go with every element of their identifier, and the
+// choice goes, whatever it names (the button shows the choice, a shape this version does not know too). What the
+// button does not show stays where it was, as it was: the later elements of an identifier, shapes and keys this version
+// does not know, removed shapes it does not know, keys inside the elements set back. What is not of its kind and only this puts right (a title of a button that is not custom, an element without an
+// ID, a choice that is not text) goes. As when saving, the shapes it came with need not be listed, but a shape before
+// which an element of its identifier follows keeps its first element (else the later one would come up in its place),
+// and so do the shapes before it. Nil when nothing is left (for a custom button, nothing but its ID).
 - (NSDictionary *_Nullable)entryResettingButton:(TSLaTeXPanelButton *)original old:(NSDictionary *_Nullable)old
 {
-	NSArray *list = TSAs(old[TSShapesKey], [NSArray class]);
-	NSMutableDictionary<NSString *, NSNumber *> *firsts = [NSMutableDictionary dictionary];
-	NSMutableIndexSet *repeats = [NSMutableIndexSet indexSet];
+	BOOL custom = [original isCustom];
+	NSSet<NSString *> *setBack = [NSSet setWithArray:@[TSIDKey, TSShapesKey, TSRemovedKey, TSChosenKey, TSTitleKey]];
+	NSMutableDictionary *entry = [NSMutableDictionary dictionary];
+	for (NSString *key in old)
+		if (![setBack containsObject:key])
+			entry[key] = old[key];
+
+	NSMutableArray *list = [NSMutableArray array];
+	for (id item in TSAs(old[TSShapesKey], [NSArray class]))
+		if (TSElementIdentifier(item) != nil)
+			[list addObject:item];
+	NSMutableDictionary<NSString *, NSNumber *> *shown = [NSMutableDictionary dictionary];
+	NSMutableArray<NSString *> *previous = [NSMutableArray array];
+	NSMutableSet<NSString *> *gone = [NSMutableSet set];
 	for (NSUInteger i = 0; i < [list count]; i++) {
-		NSString *identifier = TSAs(list[i], [NSDictionary class]) != nil ? TSElementIdentifier(list[i]) : nil;
-		if (identifier == nil || ![self isDefaultShape:identifier ofButton:original])
-			continue;
-		if (firsts[identifier] == nil)
-			firsts[identifier] = @(i);
-		else {
-			[repeats addIndex:i];
-			[repeats addIndex:[firsts[identifier] unsignedIntegerValue]];
-		}
+		NSString *identifier = TSElementIdentifier(list[i]) ?: @"";
+		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);
+		if ([self isDefaultShape:identifier ofButton:original]) {
+			// The first element of a shape it came with is the one set back, removed before or not.
+			if (shown[normalized] == nil) {
+				shown[normalized] = @(i);
+				[previous addObject:normalized];
+			}
+		} else if (TSLaTeXPanelIsUserIdentifier(identifier))
+			[gone addObject:normalized];
 	}
-	if ([repeats count] == 0)
-		return nil;
-	NSMutableDictionary *kept = [@{TSShapesKey: [list objectsAtIndexes:repeats]} mutableCopy];
-	// A custom button keeps the ID as it was written.
-	if ([original isCustom])
-		kept[TSIDKey] = TSAs(old[TSIDKey], [NSString class]);
-	NSDictionary *entry = [self entryOfButton:original old:kept];
+	NSMutableArray<NSString *> *items = [NSMutableArray array];
+	NSMutableArray<NSDictionary *> *elements = [NSMutableArray array];
+	for (TSLaTeXPanelShape *own in original.shapes) {
+		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(own.identifier);
+		NSNumber *place = shown[normalized];
+		NSMutableDictionary *element = [NSMutableDictionary dictionary];
+		NSDictionary *oldShape = place != nil ? list[[place unsignedIntegerValue]] : nil;
+		for (NSString *key in oldShape)
+			if (![key isEqualToString:TSIDKey] && ![key isEqualToString:TSCommandKey])
+				element[key] = oldShape[key];
+		element[TSIDKey] = own.identifier;
+		[items addObject:normalized];
+		[elements addObject:[element copy]];
+	}
+	NSMutableArray *merged = [TSMergedList(list, shown, gone, items, elements, previous) mutableCopy];
+	NSUInteger keep = 0;
+	for (NSUInteger k = 0; k < [elements count]; k++) {
+		if ([elements[k] count] > 1) {
+			keep = k + 1;
+			continue;
+		}
+		NSUInteger at = [merged indexOfObjectIdenticalTo:elements[k]];
+		for (NSUInteger j = at + 1; at != NSNotFound && j < [merged count]; j++)
+			if ([TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(merged[j]) ?: @"") isEqualToString:items[k]]) {
+				keep = k + 1;
+				break;
+			}
+	}
+	for (NSUInteger k = keep; k < [elements count]; k++)
+		[merged removeObjectIdenticalTo:elements[k]];
+	if ([merged count])
+		entry[TSShapesKey] = merged;
+
+	NSMutableArray *removed = [NSMutableArray array];
+	for (id item in TSAs(old[TSRemovedKey], [NSArray class]))
+		if ([item isKindOfClass:[NSString class]] && ![self isDefaultShape:item ofButton:original])
+			[removed addObject:item];
+	if ([removed count])
+		entry[TSRemovedKey] = removed;
+	if (custom) {
+		if ([entry count] == 0)
+			return nil;
+		entry[TSIDKey] = TSElementIdentifier(old) ?: original.identifier;
+	}
 	return [entry count] ? entry : nil;
 }
 
@@ -1047,8 +1114,9 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		NSNumber *place = shown[normalized];
 		NSDictionary *old = place != nil ? TSAs(elements[[place unsignedIntegerValue]], [NSDictionary class]) : nil;
 		[items addObject:normalized];
-		if (replacing[normalized] != nil)
-			[encoded addObject:replacing[normalized]];
+		NSDictionary *replaced = replacing[normalized];
+		if (replaced != nil)
+			[encoded addObject:replaced];
 		else if (old != nil && [overlay.buttons[normalized] isEqual:button])
 			[encoded addObject:old];
 		else
@@ -1204,7 +1272,8 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		TSLaTeXPanelButton *original = [self.catalog defaultButtonWithIdentifier:identifier];
 		if ([original isCustom]) {
 			NSMutableArray *custom = [[self buttonsOfGroup:TSLaTeXPanelGroupCustomized] mutableCopy];
-			NSUInteger index = [custom indexOfObject:[self buttonWithIdentifier:identifier]];
+			TSLaTeXPanelButton *shownButton = [self buttonWithIdentifier:identifier];
+			NSUInteger index = shownButton != nil ? [custom indexOfObject:shownButton] : NSNotFound;
 			if (index == NSNotFound)
 				return nil;
 			custom[index] = original;
@@ -1277,9 +1346,14 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		for (NSString *key in entry)
 			if (![known containsObject:key])
 				add([NSString stringWithFormat:@"%@.%@", place, key], entry[key]);
-		for (NSString *key in @[TSChosenKey, TSTitleKey])
+		// A title of a button that is not custom is an unknown key already, counted once.
+		for (NSString *key in custom ? @[TSChosenKey, TSTitleKey] : @[TSChosenKey])
 			if (entry[key] != nil && TSAs(entry[key], [NSString class]) == nil)
 				add([NSString stringWithFormat:@"%@.%@", place, key], entry[key]);
+		// A choice of a shape the button cannot have (neither its own nor the user's).
+		NSString *choice = TSAs(entry[TSChosenKey], [NSString class]);
+		if (choice != nil && !TSLaTeXPanelIsUserIdentifier(choice) && ![self isDefaultShape:choice ofButton:original])
+			add([place stringByAppendingString:@".Chosen"], choice);
 		if (entry[TSShapesKey] != nil && TSAs(entry[TSShapesKey], [NSArray class]) == nil)
 			add([place stringByAppendingString:@".Shapes"], entry[TSShapesKey]);
 		for (id item in TSAs(entry[TSShapesKey], [NSArray class])) {
@@ -1410,7 +1484,7 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	NSString *base = [@"LaTeXPanelButtons-" stringByAppendingString:[formatter stringFromDate:[NSDate date]]];
 	for (NSUInteger number = 1; number < 1000; number++) {
 		NSString *name = number == 1 ? base : [NSString stringWithFormat:@"%@ %lu", base, (unsigned long)number];
-		NSURL *url = [self.backupFolder URLByAppendingPathComponent:[name stringByAppendingPathExtension:@"plist"]];
+		NSURL *url = [self.backupFolder URLByAppendingPathComponent:[name stringByAppendingString:@".plist"]];
 		NSError *error = nil;
 		if ([data writeToURL:url options:NSDataWritingWithoutOverwriting error:&error])
 			return url;
@@ -1538,7 +1612,8 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 	*custom = nil;
 	*usable = 0;
 	for (NSString *group in self.catalog.groups) {
-		NSArray *entries = TSAs(completion[[self.catalog legacyKeyOfGroup:group]], [NSArray class]);
+		NSString *legacyKey = [self.catalog legacyKeyOfGroup:group];
+		NSArray *entries = legacyKey != nil ? TSAs(completion[legacyKey], [NSArray class]) : nil;
 		if (entries == nil)
 			continue;
 		if ([group isEqualToString:TSLaTeXPanelGroupCustomized]) {
@@ -1652,8 +1727,10 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 			result = TSLaTeXPanelMigrationResultUnusable;
 			NSDictionary *completion = TSAs([NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL], [NSDictionary class]);
 			BOOL shaped = NO;
-			for (NSString *group in self.catalog.groups)
-				shaped = shaped || TSAs(completion[[self.catalog legacyKeyOfGroup:group]], [NSArray class]) != nil;
+			for (NSString *group in self.catalog.groups) {
+				NSString *legacyKey = [self.catalog legacyKeyOfGroup:group];
+				shaped = shaped || (legacyKey != nil && TSAs(completion[legacyKey], [NSArray class]) != nil);
+			}
 			NSUInteger usable = 0;
 			if (shaped)
 				[self takeLegacyCompletion:completion buttons:buttons custom:&custom usable:&usable];

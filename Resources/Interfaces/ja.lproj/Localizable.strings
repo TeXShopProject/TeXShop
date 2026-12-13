@@ -724,6 +724,7 @@
 
 /* Settings › LaTeX Panel, and the LaTeX Panel */
 "%lu shapes" = "字形%lu個";
+"1 shape" = "字形1個";
 "(Blank)" = "（空白）";
 "(Empty)" = "（空）";
 "Add Button" = "ボタンを追加";

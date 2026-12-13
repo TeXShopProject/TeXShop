@@ -40,6 +40,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp:
    path.write_text('\n'.join(json.dumps(k,ensure_ascii=False)+' = '+json.dumps(v,ensure_ascii=False)+';' for k,v in values.items())+'\n')
   env=dict(os.environ)
   env['TS_TEST_BUNDLED_THEMES']=str(r/'Resources/TeXShop/Themes')
+  # The pictures of the asset catalog, as TeXShop draws them (the symbols of Settings › LaTeX Panel).
+  env['TS_IMAGE_ASSETS']=str(r/'Resources/Images.xcassets')
   if a.visible_text_output:
    a.visible_text_output.mkdir(parents=True,exist_ok=True)
    env['TS_SETTINGS_VISIBLE_TEXT_PATH']=str(a.visible_text_output/(bundle.stem+'.json'))

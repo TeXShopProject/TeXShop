@@ -14,6 +14,7 @@
 #import "TSLaTeXPanelController.h"
 #import "TSLaTeXPanelPaneController.h"
 #import "TSLaTeXPanelButtonGrid.h"
+#import "TSLaTeXPanelLayout.h"
 #import "TSSettingsSearch.h"
 
 static int failures, passes;
@@ -86,11 +87,17 @@ static NSDictionary *Shape(NSString *identifier, NSString *command) { return @{@
 // What TeXShop's delegate does with a request from the panel: the pane chooses, unless a sheet is open on Settings.
 @interface SettingsStandIn : NSObject <TSLaTeXPanelSettingsOpening>
 @property (strong) TSLaTeXPanelPaneController *pane;
+@property (strong) TSLaTeXPanelController *panel;
 @property BOOL sheetOpen;
 @property (strong) NSMutableArray<NSString *> *asked;
 @end
 
 @implementation SettingsStandIn
+// As TeXShop's delegate does with Show LaTeX Panel from the pane (its Window menu aside).
+- (void)showLaTeXPanelFromSettings:(id)sender
+{
+	[self.panel showFromSettings];
+}
 - (void)showLaTeXPanelSettings:(TSLaTeXPanelSettingsRequest *)request
 {
 	[self.asked addObject:[NSString stringWithFormat:@"%@|%@", request.group ?: @"", request.button ?: @""]];
@@ -119,6 +126,43 @@ static id FakeCurrentEvent(id app, SEL selector)
 	return CurrentFake ?: ((id (*)(id, SEL))OriginalCurrentEvent)(app, selector);
 }
 // Windows brought forward (never on screen: the window server is not asked).
+// The windows of TeXShop the panel tells apart, by their class names, never shown: a source window, the one window with
+// the source, and a Preview, which a document owns through its nib (document), not through a window controller.
+@interface StandInWindow : NSWindow
+@property BOOL visibleForCheck;
+@end
+@implementation StandInWindow
+- (BOOL)isVisible { return self.visibleForCheck; }
+@end
+@interface TSTextEditorWindow : StandInWindow
+@end
+@implementation TSTextEditorWindow
+@end
+@interface TSFullSplitWindow : StandInWindow
+@end
+@implementation TSFullSplitWindow
+@end
+@interface TSPreviewWindow : StandInWindow
+@property (weak) id document;
+@end
+@implementation TSPreviewWindow
+@end
+// Another window a document has without a window controller (its HTML window, say).
+@interface OwnedWindow : StandInWindow
+@property (weak) id document;
+@end
+@implementation OwnedWindow
+@end
+static NSArray<NSWindow *> *StandInOrder;
+static NSArray *StandInOrderedWindows(id app, SEL selector) { return StandInOrder ?: @[]; }
+static id MakeStandIn(Class class)
+{
+	StandInWindow *window = [[class alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+	window.releasedWhenClosed = NO;
+	window.visibleForCheck = YES;
+	return window;
+}
+
 static NSUInteger BroughtForward;
 static void CountBringForward(id window, SEL selector, id sender) { BroughtForward++; }
 static BOOL CountPopUp(id menu, SEL selector, NSMenuItem *item, NSPoint location, NSView *view)
@@ -146,6 +190,65 @@ static void ClickAt(NSMatrix *matrix, NSInteger tag, BOOL corner, NSEventType ty
 @implementation Listener
 - (void)got:(NSNotification *)n { [self.posted addObject:[n.object description]]; }
 @end
+
+// The relative luminance of an sRGB color (WCAG).
+static double Luminance(NSColor *color)
+{
+	NSColor *rgb = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+	double (^linear)(double) = ^double(double c) { return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); };
+	return 0.2126 * linear(rgb.redComponent) + 0.7152 * linear(rgb.greenComponent) + 0.0722 * linear(rgb.blueComponent);
+}
+
+// A button with two shapes drawn offscreen over the window's background, and in its corner the contrast of the
+// chevron (the pixel that differs most) to the cell (the commonest pixel).
+static double ChevronContrast(NSAppearanceName name, BOOL selected)
+{
+	NSView *back = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 60, 40)];
+	back.appearance = [NSAppearance appearanceNamed:name];
+	back.wantsLayer = NO;
+	TSLaTeXPanelButtonGrid *grid = [[TSLaTeXPanelButtonGrid alloc] initWithFrame:NSMakeRect(0, 0, 60, 40)];
+	[back addSubview:grid];
+	TSLaTeXPanelGridItem *item = [[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"Math.6" title:@"" pictureName:nil accessibilityLabel:@"x" changed:NO shapeCount:2 enabled:YES];
+	[grid showItems:@[item] rows:1 columns:1 cellSize:NSMakeSize(40, 30) emptyPlaces:NO reorderable:NO fixedWidth:NO];
+	grid.selectedIdentifier = selected ? @"Math.6" : nil;
+	TSLaTeXPanelGridCell *cell = grid.cells.firstObject;
+	__block NSBitmapImageRep *rep = nil;
+	[back.appearance performAsCurrentDrawingAppearance:^{
+		NSImage *image = [[NSImage alloc] initWithSize:cell.bounds.size];
+		[image lockFocusFlipped:YES];
+		[NSColor.windowBackgroundColor setFill];
+		NSRectFill(cell.bounds);
+		[NSGraphicsContext saveGraphicsState];
+		[cell drawRect:cell.bounds];
+		[NSGraphicsContext restoreGraphicsState];
+		rep = [[NSBitmapImageRep alloc] initWithFocusedViewRect:cell.bounds];
+		[image unlockFocus];
+	}];
+	if (rep == nil)
+		return 0;
+	CGFloat scale = rep.pixelsWide / NSWidth(cell.bounds);
+	NSInteger side = (NSInteger)(TSLaTeXPanelVariantCorner * scale);
+	NSCountedSet<NSString *> *counts = [NSCountedSet set];
+	NSMutableDictionary<NSString *, NSColor *> *colors = [NSMutableDictionary dictionary];
+	// The corner without its last 4 points, where the frame of a chosen cell curves.
+	for (NSInteger y = rep.pixelsHigh - side; y < rep.pixelsHigh - (NSInteger)(4 * scale); y++)
+		for (NSInteger x = rep.pixelsWide - side; x < rep.pixelsWide - (NSInteger)(4 * scale); x++) {
+			NSColor *color = [[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+			NSString *key = [NSString stringWithFormat:@"%.3f %.3f %.3f", color.redComponent, color.greenComponent, color.blueComponent];
+			[counts addObject:key];
+			colors[key] = color;
+		}
+	NSString *commonest = nil;
+	for (NSString *key in counts)
+		if (commonest == nil || [counts countForObject:key] > [counts countForObject:commonest])
+			commonest = key;
+	double ground = Luminance(colors[commonest]), best = 1;
+	for (NSString *key in colors) {
+		double other = Luminance(colors[key]);
+		best = MAX(best, (MAX(ground, other) + 0.05) / (MIN(ground, other) + 0.05));
+	}
+	return best;
+}
 
 static void CheckPane(void)
 {
@@ -459,6 +562,35 @@ static void CheckPane(void)
 	TSLaTeXPanelShape *c = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Math.6/x" command:@"x" defaultCommand:nil pictureName:nil];
 	TSLaTeXPanelShape *d = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Math.6/x" command:@"x" defaultCommand:nil pictureName:@""];
 	Check([a isEqual:b] && [b isEqual:a] && a.hash == b.hash && [c isEqual:d] && [d isEqual:c], @"equal items and shapes are equal both ways");
+
+	// VoiceOver tells as many shapes as the list shows, drafts too; the chevron goes by the usable ones (06 of the
+	// second audit): two, one, a draft among two, none.
+	[pane selectGroup:@"Math"];
+	NSString *single = nil;
+	for (TSLaTeXPanelButton *button in [Catalog defaultButtonsOfGroup:@"Math"])
+		if (single == nil && button.shapes.count == 1)
+			single = button.identifier;
+	Check(single != nil && [[[pane.grid cellOfButton:@"Math.6"] accessibilityValue] isEqual:@"2 shapes"] && [[[pane.grid cellOfButton:single] accessibilityValue] isEqual:@"1 shape"],
+		  [NSString stringWithFormat:@"the grid tells 2 shapes and 1 shape (%@, %@ %@)", [[pane.grid cellOfButton:@"Math.6"] accessibilityValue], single, [[pane.grid cellOfButton:single ?: @""] accessibilityValue]]);
+	NSString *empty = @"u:00000000-0000-0000-0000-0000000000AA";
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"")]}}, @"Custom": @[@{@"ID": empty, @"Title": @"E", @"Shapes": @[]}]};
+	[store takeInStoredValue];
+	[pane showGroup:@"Math" button:@"Math.6"];
+	TSLaTeXPanelGridCell *drafted = [pane.grid cellOfButton:@"Math.6"];
+	Check(pane.shapeTable.numberOfRows == 2 && drafted.item.shapeCount == 1 && [[drafted accessibilityValue] containsString:@"2 shapes"],
+		  [NSString stringWithFormat:@"a draft among two shapes: no chevron, still 2 shapes told (%@)", [drafted accessibilityValue]]);
+	[pane showGroup:@"Customized" button:empty];
+	Check(pane.shapeTable.numberOfRows == 0 && [[[pane.grid cellOfButton:empty] accessibilityValue] containsString:@"0 shapes"],
+		  [NSString stringWithFormat:@"a button of the user's with no shape tells 0 shapes (%@)", [[pane.grid cellOfButton:empty] accessibilityValue]]);
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+
+	// The chevron in the color of the cell's text: at least 3:1 to the cell, light and dark, chosen or not (07).
+	for (NSAppearanceName name in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
+		for (NSNumber *selected in @[@NO, @YES]) {
+			double contrast = ChevronContrast(name, selected.boolValue);
+			Check(contrast >= 3, [NSString stringWithFormat:@"the chevron stands out %.2f:1 (%@, %@)", contrast, name, selected.boolValue ? @"chosen" : @"not chosen"]);
+		}
 	[window close];
 }
 
@@ -596,6 +728,45 @@ static void CheckPanel(NSString *nib)
 	Check(BroughtForward == 1, @"a source window coming to the front then brings the panel forward");
 	[panel showWithSourceInFront:YES];
 	Check(panel.toBeShown && BroughtForward == 2, @"Show LaTeX Panel with a source in front brings the panel forward");
+
+	// From the pane's Show LaTeX Panel, with TeXShop's windows in their order (04 of the second audit).
+	NSObject *document = [NSObject new];
+	TSTextEditorWindow *source = MakeStandIn(TSTextEditorWindow.class);
+	TSFullSplitWindow *combined = MakeStandIn(TSFullSplitWindow.class);
+	TSPreviewWindow *preview = MakeStandIn(TSPreviewWindow.class), *lonePreview = MakeStandIn(TSPreviewWindow.class);
+	OwnedWindow *owned = MakeStandIn(OwnedWindow.class);
+	StandInWindow *hiddenSource = MakeStandIn(TSTextEditorWindow.class);
+	hiddenSource.visibleForCheck = NO;
+	preview.document = document;
+	owned.document = document;
+	Check(![TSLaTeXPanelController isSourceWindowInFrontOf:(@[paneWindow, preview, source])] && ![TSLaTeXPanelController isSourceWindowInFrontOf:(@[paneWindow, lonePreview, source])]
+		  && ![TSLaTeXPanelController isSourceWindowInFrontOf:(@[owned, source])] && [TSLaTeXPanelController isSourceWindowInFrontOf:(@[paneWindow, hiddenSource, combined, preview])]
+		  && [TSLaTeXPanelController isSourceWindowInFrontOf:(@[paneWindow, source, preview])] && ![TSLaTeXPanelController isSourceWindowInFrontOf:(@[paneWindow])],
+		  @"source in front: a Preview (of a document by its nib, or of none) or a window its document owns comes first; the settings and windows not shown are passed over");
+	method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(orderedWindows)), (IMP)StandInOrderedWindows);
+	settings.panel = panel;
+	[panel hideWindow:nil];
+	BroughtForward = 0;
+	StandInOrder = @[paneWindow, preview, source];
+	[pane showLaTeXPanel:nil];
+	Check(panel.toBeShown && BroughtForward == 0, @"Show LaTeX Panel with the settings, a Preview and then its source: to be shown, not brought forward");
+	StandInOrder = @[paneWindow, source, preview];
+	[pane showLaTeXPanel:nil];
+	Check(BroughtForward == 1, @"Show LaTeX Panel with the settings, a source and then its Preview: brought forward");
+	// Set to be shown with no document; then the one window with the source becomes key.
+	[panel hideWindow:nil];
+	BroughtForward = 0;
+	StandInOrder = @[paneWindow];
+	[pane showLaTeXPanel:nil];
+	Check(panel.toBeShown && BroughtForward == 0, @"Show LaTeX Panel with no document: to be shown");
+	[panel observeSourceWindow:combined];
+	[panel observeSourceWindow:nil];
+	[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeKeyNotification object:preview];
+	Check(BroughtForward == 0, @"a Preview becoming key does not bring the panel forward");
+	[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeKeyNotification object:combined];
+	Check(BroughtForward == 1, @"the one window with the source becoming key brings the panel set to be shown forward");
+	[NSNotificationCenter.defaultCenter removeObserver:panel name:NSWindowDidBecomeKeyNotification object:combined];
+	StandInOrder = nil;
 	[NSNotificationCenter.defaultCenter removeObserver:listener];
 	[paneWindow close];
 }

@@ -161,7 +161,8 @@ NSString *TSLaTeXPanelTextTitle(NSString *command)
 
 - (NSString *)shownPictureName
 {
-	return self.defaultCommand != nil && [self.command isEqualToString:self.defaultCommand] ? self.pictureName : nil;
+	NSString *defaultCommand = self.defaultCommand;
+	return defaultCommand != nil && [self.command isEqualToString:defaultCommand] ? self.pictureName : nil;
 }
 
 - (TSLaTeXPanelShape *)shapeWithCommand:(NSString *)command
@@ -241,7 +242,8 @@ static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 
 - (TSLaTeXPanelShape *)chosenShape
 {
-	return self.chosenShapeIdentifier != nil ? [self shapeWithIdentifier:self.chosenShapeIdentifier] : nil;
+	NSString *chosen = self.chosenShapeIdentifier;
+	return chosen != nil ? [self shapeWithIdentifier:chosen] : nil;
 }
 
 - (TSLaTeXPanelShape *)implicitShape

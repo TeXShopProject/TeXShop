@@ -827,18 +827,22 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 			NSString *target = TSLaTeXPanelButtonViewIdentifier(button.identifier);
 			TSLaTeXPanelFace *face = [catalog faceOfButton:button compiledTitle:nil language:[self language]];
 			NSString *title = [face.title length] ? face.title : TSLaTeXPanelPlainCommand(button.displayedShape.command ?: @"");
+			// The name of the group goes with each button found: a command several buttons have is found in each.
+			NSString *context = [name length] ? name : nil;
 			if ([title length])
 				[entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryLaTeXPanel target:target text:title
-																			weight:TSSettingsSearchWeightLabel command:NO]];
+																			weight:TSSettingsSearchWeightLabel command:NO context:context]];
 			NSMutableOrderedSet<NSString *> *commands = [NSMutableOrderedSet orderedSet];
-			for (TSLaTeXPanelShape *shape in button.shapes)
-				if (shape.defaultCommand != nil)
-					[commands addObject:TSLaTeXPanelPlainCommand(shape.defaultCommand)];
+			for (TSLaTeXPanelShape *shape in button.shapes) {
+				NSString *defaultCommand = shape.defaultCommand;
+				if (defaultCommand != nil)
+					[commands addObject:TSLaTeXPanelPlainCommand(defaultCommand)];
+			}
 			[commands removeObject:title];
 			for (NSString *command in commands)
 				if ([command length])
 					[entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryLaTeXPanel target:target text:command
-																				weight:TSSettingsSearchWeightChoice command:NO]];
+																				weight:TSSettingsSearchWeightChoice command:NO context:context]];
 		}
 	}
 	return entries;
@@ -916,7 +920,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	NSString *title = [self titleOf:button];
 	return [[TSLaTeXPanelGridItem alloc] initWithIdentifier:button.identifier title:title pictureName:face.pictureName
 		accessibilityLabel:[face.accessibilityLabel length] ? face.accessibilityLabel : title
-		changed:[self.store isButtonChanged:button.identifier] shapeCount:[button.usableShapes count] enabled:face.enabled];
+		changed:[self.store isButtonChanged:button.identifier] shapeCount:[button.usableShapes count] listedShapeCount:[button.shapes count] enabled:face.enabled];
 }
 
 // The sizes of the cells as the panel makes them.

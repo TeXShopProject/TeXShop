@@ -20,6 +20,11 @@
 #import "TSPreferenceKey.h"
 #import "TSSpellingLanguage.h"
 #import "TSLaTeXPanelPaneController.h"
+#import "PanelEnvironment.h"
+#import "TSLaTeXPanelButtonGrid.h"
+#import "TSLaTeXPanelStore.h"
+#import "TSSettingsSidebarRow.h"
+#import "TSSettingsSearch.h"
 #import "TSLaTeXPanelButtonGrid.h"
 #import "TSLaTeXPanelCatalog.h"
 #import "TSLaTeXPanelStore.h"
@@ -44,6 +49,14 @@ static NSUInteger spellRefreshes;
 @implementation TSSpellSupport
 + (void)preferencesDidChange { spellRefreshes++; }
 @end
+// The text fields in a view and the views inside it.
+static NSArray<NSTextField *> *TSTextFieldsIn(NSView *view)
+{
+ NSMutableArray<NSTextField *> *fields=[NSMutableArray array];
+ if([view isKindOfClass:NSTextField.class])[fields addObject:(NSTextField *)view];
+ for(NSView *subview in view.subviews)[fields addObjectsFromArray:TSTextFieldsIn(subview)];
+ return fields;
+}
 @interface TSSettingsWindowController (Probe)
 - (CGFloat)tableView:(NSTableView *)table heightOfRow:(NSInteger)row;
 - (NSView *)tableView:(NSTableView *)table viewForTableColumn:(NSTableColumn *)column row:(NSInteger)row;
@@ -153,6 +166,7 @@ static void SaveNote(TSSettingsWindowController *shell,NSView *row,NSString *dir
 #include "SettingsVisibleText.inc"
 int main(int argc,char **argv){@autoreleasepool{
  TSInstallAppKitIsolation();[NSApplication sharedApplication];[NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+ TSInstallImageAssets();
  testDockTile=[ProductDockTile new];testDockTile.size=NSMakeSize(128,128);testDockTile.badgeLabel=@"7";
  TSReplaceTestMethod(class_getInstanceMethod(NSApplication.class,@selector(dockTile)),(IMP)IsolatedProductDock);
  fixture=[NSBundle bundleWithPath:@(argv[1])];
@@ -450,9 +464,41 @@ int main(int argc,char **argv){@autoreleasepool{
   TSLaTeXPanelPaneController *latex=owner.latexPanelPane;
   Check(TSLaTeXPanelCatalog.sharedCatalog!=nil && latex.store.catalog!=nil,@"LaTeX Panel has the catalog of the application");
   Check([latex showGroup:@"Math" button:@"Math.6"] && [latex.grid cellOfButton:@"Math.6"]!=nil && latex.grid.cells.count==55 && latex.shapeTable.numberOfRows==2,@"LaTeX Panel chooses Math.6 of its 55 places and shows its two shapes");
+  // The picture of a shape TeXShop comes with is drawn, not its command: Math.6 as the asset catalog has \\emptyset.
+  {
+   TSLaTeXPanelGridCell *cell=[latex.grid cellOfButton:@"Math.6"];
+   TSLaTeXPanelGridItem *item=cell.item;
+   NSImage *picture=item.pictureName.length?[NSImage imageNamed:item.pictureName]:nil;
+   NSData *(^draw)(void)=^NSData *{NSBitmapImageRep *rep=[cell bitmapImageRepForCachingDisplayInRect:cell.bounds];[cell cacheDisplayInRect:cell.bounds toBitmapImageRep:rep];return rep.TIFFRepresentation;};
+   NSData *drawn=draw();
+   [cell setValue:[[TSLaTeXPanelGridItem alloc] initWithIdentifier:item.identifier title:item.title pictureName:nil accessibilityLabel:item.accessibilityLabel changed:item.changed shapeCount:item.shapeCount listedShapeCount:item.listedShapeCount enabled:item.enabled] forKey:@"item"];
+   NSData *asText=draw();
+   [cell setValue:item forKey:@"item"];
+   Check(picture!=nil && drawn.length && ![drawn isEqual:asText],[NSString stringWithFormat:@"LaTeX Panel draws the picture %@ of Math.6, not its command %@",item.pictureName,item.title]);
+  }
   Check([shell setSettingsSearchQuery:@"varnothing"],@"A search for a command of LaTeX Panel is accepted");
   BOOL found=NO;for(TSSettingsSearchResult *result in shell.searchResults)found|=[result.category isEqual:TSSettingsCategoryLaTeXPanel] && [result.targetIdentifier isEqual:@"latexpanel.button.Math.6"];
   Check(found,@"The settings search finds Math.6 of LaTeX Panel by \\varnothing");
+  // A command two buttons have: two results, each with the name of its group under its title, in the row and in its
+  // height alike.
+  Check([shell setSettingsSearchQuery:@"mathcal"],@"A search for \\mathcal is accepted");
+  NSString *latexTitle=[(NSDictionary<NSString *,NSViewController *> *)[shell valueForKey:@"panes"] objectForKey:TSSettingsCategoryLaTeXPanel].title?:@"";
+  Check(latexTitle.length>0,@"LaTeX Panel has a name in the sidebar");
+  NSDictionary<NSString *,NSString *> *groupsOfButtons=@{@"latexpanel.button.Math.29":@"Math",@"latexpanel.button.Typeface.9":@"Typeface"};
+  NSMutableSet<NSString *> *labelled=[NSMutableSet set];
+  for(NSUInteger row=0;row<shell.searchResults.count;row++){
+   TSSettingsSearchResult *result=shell.searchResults[row];
+   NSString *group=groupsOfButtons[result.targetIdentifier];
+   if(group==nil)continue;
+   NSString *label=[NSString stringWithFormat:@"%@ › %@",latexTitle,[latex.store.catalog titleOfGroup:group language:latex.store.catalog.currentLanguage]];
+   NSView *cell=[shell tableView:shell.categoryTable viewForTableColumn:shell.categoryTable.tableColumns.firstObject row:(NSInteger)row];
+   BOOL shown=NO;for(NSTextField *field in TSTextFieldsIn(cell))shown|=[field.stringValue isEqual:label];
+   CGFloat height=[shell tableView:shell.categoryTable heightOfRow:(NSInteger)row];
+   CGFloat expected=[TSSettingsSidebarRow heightForSearchTitle:result.title categoryTitle:label cellWidth:shell.categoryTable.tableColumns.firstObject.width];
+   Check(shown && height==expected && [result.context isEqual:[latex.store.catalog titleOfGroup:group language:latex.store.catalog.currentLanguage]],[NSString stringWithFormat:@"The result %@ shows %@ (row %d, height %.1f of %.1f)",result.targetIdentifier,label,shown,height,expected]);
+   [labelled addObject:result.targetIdentifier];
+  }
+  Check(labelled.count==2,[NSString stringWithFormat:@"\\mathcal finds Math.29 and Typeface.9 as two results %@",labelled]);
   [shell setSettingsSearchQuery:@""];
   TSIsolatedAppKitDefaults.values=[remembered mutableCopy];
  }

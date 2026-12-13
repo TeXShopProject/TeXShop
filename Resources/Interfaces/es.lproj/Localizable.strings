@@ -704,6 +704,7 @@
 
 /* Settings › LaTeX Panel, and the LaTeX Panel */
 "%lu shapes" = "%lu formas";
+"1 shape" = "1 forma";
 "(Blank)" = "(Espacios)";
 "(Empty)" = "(Vacío)";
 "Add Button" = "Añadir botón";
