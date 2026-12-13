@@ -16,7 +16,8 @@ NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIdentifier)
 	if ((self = [super init])) {
 		_identifier = [identifier copy];
 		_title = [title copy];
-		_pictureName = [pictureName copy];
+		// No picture is nil, never an empty name, so that equal items compare equal both ways.
+		_pictureName = [pictureName length] ? [pictureName copy] : nil;
 		_accessibilityLabel = [accessibilityLabel copy];
 		_changed = changed;
 		_shapeCount = shapeCount;
@@ -33,7 +34,7 @@ NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIdentifier)
 		return NO;
 	TSLaTeXPanelGridItem *other = object;
 	return [self.identifier isEqualToString:other.identifier] && [self.title isEqualToString:other.title]
-		&& (self.pictureName == other.pictureName || [self.pictureName isEqualToString:other.pictureName ?: @""])
+		&& (self.pictureName == nil ? other.pictureName == nil : [self.pictureName isEqualToString:other.pictureName ?: @""])
 		&& [self.accessibilityLabel isEqualToString:other.accessibilityLabel] && self.changed == other.changed
 		&& self.shapeCount == other.shapeCount && self.enabled == other.enabled;
 }

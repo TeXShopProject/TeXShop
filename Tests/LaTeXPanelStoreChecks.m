@@ -836,6 +836,131 @@ static void CheckFormerNumbers(void)
 	Check([value[@"Buttons"][@"Math.6"] isEqual:@{@"Chosen": @"Math.6/varnothing"}], @"former numbers: a positive number whose shape is here is kept");
 }
 
+
+// The first implementation audit (01-05): kinds of numbers, elements not changed, elements not shown, the advice of
+// Export and what Reset All loses.
+static NSString *User(NSUInteger n) { return [NSString stringWithFormat:@"u:00000000-0000-0000-0000-%012lu", (unsigned long)n]; }
+
+static void CheckKindsAndKeptElements(void)
+{
+	// 01: a truth value, a whole number and a fraction are three kinds, at any depth.
+	Check(!TSLaTeXPanelPropertyListsEqual(@1, @YES) && !TSLaTeXPanelPropertyListsEqual(@YES, @1) && !TSLaTeXPanelPropertyListsEqual(@1, @1.0)
+		  && TSLaTeXPanelPropertyListsEqual(@1, [NSNumber numberWithLongLong:1]) && TSLaTeXPanelPropertyListsEqual(@1.5, [NSNumber numberWithFloat:1.5f])
+		  && !TSLaTeXPanelPropertyListsEqual(@{@"a": @[@0]}, @{@"a": @[@NO]}) && TSLaTeXPanelPropertyListsEqual(@{@"a": @[@"x", @2]}, @{@"a": @[@"x", @2]})
+		  && !TSLaTeXPanelPropertyListsEqual(@{@"a": @1}, @{@"b": @1}) && !TSLaTeXPanelPropertyListsEqual(@"1", @1) && !TSLaTeXPanelPropertyListsEqual(nil, @{}),
+		  @"kinds: truth values, whole numbers and fractions differ, in dictionaries and arrays too");
+	TSMemoryDefaults *defaults = nil;
+	TSLaTeXPanelStore *store = StoreWith(@{@"Version": @1}, &defaults);
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @YES};
+	Check([store takeInStoredValue] && store.readOnly && store.state == TSLaTeXPanelStoredStateBroken, @"kinds: Version 1 become true is taken in, and read only");
+	Check([store chooseShape:@"Math.6/varnothing" ofButton:@"Math.6"] == TSLaTeXPanelChoiceNotSaved
+		  && TSLaTeXPanelPropertyListsEqual(defaults.values[TSLaTeXPanelButtonsKey], @{@"Version": @YES}), @"kinds: a choice over Version true writes nothing");
+	store = StoreWith(@{@"Version": @1}, &defaults);
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1.0};
+	Check([store takeInStoredValue] && store.readOnly, @"kinds: Version 1 become 1.0 is taken in, and read only");
+	store = StoreWith(V(@{@"Later": @1}), &defaults);
+	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Later": @YES});
+	Check([store takeInStoredValue], @"kinds: a value inside that changes only its kind is taken in");
+	[store chooseShape:@"Math.6/varnothing" ofButton:@"Math.6"];
+	Check(TSLaTeXPanelPropertyListsEqual(defaults.values[TSLaTeXPanelButtonsKey][@"Later"], @YES), @"kinds: and kept as it now is");
+	// Undo writes back only over the value it wrote, kind for kind.
+	store = StoreWith(nil, &defaults);
+	TSLaTeXPanelStoreWrite *write = [store updateButton:[[store buttonWithIdentifier:@"Math.6"] buttonWithChosenShapeIdentifier:@"Math.6/varnothing"]];
+	NSMutableDictionary *changed = [defaults.values[TSLaTeXPanelButtonsKey] mutableCopy];
+	changed[@"Version"] = @YES;
+	defaults.values[TSLaTeXPanelButtonsKey] = changed;
+	Check(write != nil && [store restoreValue:write.previousValue expecting:write.writtenValue] == nil && TSLaTeXPanelPropertyListsEqual(defaults.values[TSLaTeXPanelButtonsKey], changed),
+		  @"kinds: undo does not write over a value whose Version became true");
+	// Reset All, and its backup, over a value that changed only in kind since the confirmation.
+	NSString *home = nil;
+	defaults = [TSMemoryDefaults new];
+	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Later": @1});
+	store = MakeStore(defaults, &home);
+	TSLaTeXPanelReplacement *replacement = [store replacementResettingAll];
+	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Later": @1.0});
+	Check([store commitReplacement:replacement backupURL:NULL write:NULL] == TSLaTeXPanelCommitResultChanged && Backups(home).count == 0,
+		  @"kinds: Reset All over a value changed only in kind asks again and keeps no backup");
+
+	// 02: the other custom buttons keep their elements as they are.
+	NSArray *custom = @[@{@"ID": @"Customized.0", @"Shapes": @42}, @{@"ID": @"Customized.1"}];
+	store = StoreWith(V(@{@"Custom": custom}), &defaults);
+	[store updateButton:[[store buttonWithIdentifier:@"Customized.1"] buttonWithExplicitTitle:@"Name"]];
+	NSArray *now = defaults.values[TSLaTeXPanelButtonsKey][@"Custom"];
+	Check(TSLaTeXPanelPropertyListsEqual(now[0], custom[0]) && TSLaTeXPanelPropertyListsEqual(now[1], (@{@"ID": @"Customized.1", @"Title": @"Name"})),
+		  [NSString stringWithFormat:@"kept: naming the second custom button keeps the first as it is %@", now]);
+	TSLaTeXPanelButton *added = [[TSLaTeXPanelButton alloc] initWithIdentifier:User(1) group:@"Customized" explicitTitle:@"New"
+		shapes:@[[[TSLaTeXPanelShape alloc] initWithIdentifier:User(2) command:@"\\new" defaultCommand:nil pictureName:nil]] chosenShapeIdentifier:nil];
+	NSMutableArray *buttons = [[store buttonsOfGroup:@"Customized"] mutableCopy];
+	[buttons addObject:added];
+	[store setCustomButtons:buttons];
+	now = defaults.values[TSLaTeXPanelButtonsKey][@"Custom"];
+	Check(now.count == 3 && TSLaTeXPanelPropertyListsEqual(now[0], custom[0]), [NSString stringWithFormat:@"kept: adding a button keeps the first as it is %@", now]);
+	[buttons removeObjectAtIndex:1];
+	[store setCustomButtons:buttons];
+	now = defaults.values[TSLaTeXPanelButtonsKey][@"Custom"];
+	Check(now.count == 2 && TSLaTeXPanelPropertyListsEqual(now[0], custom[0]), [NSString stringWithFormat:@"kept: deleting a button keeps the first as it is %@", now]);
+	// And the other shapes of a button theirs.
+	NSDictionary *odd = @{@"ID": @"Math.6/emptyset", @"Command": @42};
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[odd]}}}), &defaults);
+	[store updateButton:[[store buttonWithIdentifier:@"Math.6"] buttonWithCommand:@"\\none" ofShape:@"Math.6/varnothing"]];
+	NSArray *shapes = defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"][@"Shapes"];
+	Check(shapes.count == 2 && TSLaTeXPanelPropertyListsEqual(shapes[0], odd) && TSLaTeXPanelPropertyListsEqual(shapes[1], (@{@"ID": @"Math.6/varnothing", @"Command": @"\\none"})),
+		  [NSString stringWithFormat:@"kept: changing one shape keeps the element of another as it is %@", shapes]);
+
+	// 03 ①: moving a shape not listed before one listed, after a shape this version does not know.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/X"}, @{@"ID": @"Math.6/emptyset", @"Command": @"\\e"}]}}}), &defaults);
+	TSLaTeXPanelButton *math6 = [store buttonWithIdentifier:@"Math.6"];
+	[store updateButton:[math6 buttonWithShapes:@[math6.shapes[1], math6.shapes[0]]]];
+	shapes = defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"][@"Shapes"];
+	Check(TSLaTeXPanelPropertyListsEqual(shapes, (@[@{@"ID": @"Math.6/varnothing"}, @{@"ID": @"Math.6/emptyset", @"Command": @"\\e"}, @{@"ID": @"Math.6/X"}])),
+		  [NSString stringWithFormat:@"hidden: moved by the order shown, the shape not known follows %@", shapes]);
+	// ②: the shape rescued keeps what its element has but its command.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Removed": @[@"Math.6/emptyset", @"Math.6/varnothing"], @"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Extra": @"keep"}]}}}), &defaults);
+	[store updateButton:[[store buttonWithIdentifier:@"Math.6"] buttonWithCommand:@"new" ofShape:@"Math.6/emptyset"]];
+	NSDictionary *entry = defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"];
+	Check(TSLaTeXPanelPropertyListsEqual(entry, (@{@"Removed": @[@"Math.6/varnothing"], @"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"new", @"Extra": @"keep"}]})),
+		  [NSString stringWithFormat:@"hidden: the element rescued keeps Extra %@", entry]);
+	// ③: Reset Button of a custom button TeXShop comes with keeps the later elements of its shape.
+	custom = @[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/0", @"Command": @"\\x"}, @{@"ID": @"Customized.0/0", @"Command": @42}]}];
+	store = StoreWith(V(@{@"Custom": custom}), &defaults);
+	[store resetButton:@"Customized.0"];
+	now = defaults.values[TSLaTeXPanelButtonsKey][@"Custom"];
+	NSArray *problems = nil;
+	Check(TSLaTeXPanelPropertyListsEqual(now, (@[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/0"}, @{@"ID": @"Customized.0/0", @"Command": @42}]}]))
+		  && [store exportedDataWithProblems:&problems] == nil && problems.count == 1,
+		  [NSString stringWithFormat:@"hidden: Reset Button of Customized.0 keeps its later element, which Export still finds %@ %@", now, problems]);
+}
+
+static void CheckAdviceAndLosses(void)
+{
+	// 04 ①: a duplicate of a shape removed is not shown: only Reset All puts it right.
+	NSArray *problems = nil, *repairs = nil;
+	TSLaTeXPanelStore *store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Removed": @[@"Math.6/emptyset"], @"Shapes": @[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/emptyset", @"Command": @42}]}}}), NULL);
+	Check([store exportedDataWithProblems:&problems repairs:&repairs] == nil && [repairs isEqual:@[@(TSLaTeXPanelRepairResetAll)]],
+		  [NSString stringWithFormat:@"advice: a duplicate of a removed shape is put right by Reset All %@ %@", problems, repairs]);
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Removed": @[@"Math.6/emptyset"], @"Shapes": @[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/emptyset", @"Command": @42}, @{@"ID": User(3), @"Command": @"\\m"}]}}}), NULL);
+	Check([store exportedDataWithProblems:&problems repairs:&repairs] == nil && [repairs isEqual:@[@(TSLaTeXPanelRepairResetAll)]],
+		  [NSString stringWithFormat:@"advice: with two shapes shown, a duplicate of a removed one is still put right by Reset All %@ %@", problems, repairs]);
+	// ②: past the first 30, deleting down to 30 comes first.
+	NSMutableArray *custom = [NSMutableArray array];
+	for (NSUInteger i = 0; i < 30; i++)
+		[custom addObject:@{@"ID": User(100 + i), @"Shapes": @[@{@"ID": User(200 + i), @"Command": @"x"}]}];
+	[custom addObject:@{@"ID": @"Customized.0", @"Shapes": @42}];
+	store = StoreWith(V(@{@"Custom": custom}), NULL);
+	Check([store exportedDataWithProblems:&problems repairs:&repairs] == nil && problems.count == 2
+		  && [repairs isEqual:(@[@(TSLaTeXPanelRepairDeleteToLimit), @(TSLaTeXPanelRepairDeleteToLimit)])],
+		  [NSString stringWithFormat:@"advice: the 31st button is put right by deleting down to 30 first %@ %@", problems, repairs]);
+
+	// 05: a key inside a known shape, and the kind of a value, are what Reset All loses.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"FutureStyle": @"keep"}]}}}), NULL);
+	Check([store replacementResettingAll].lostUnknownItemCount == 1, @"losses: a key inside a shape TeXShop comes with is lost by Reset All");
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @42}], @"Data": @1}}}), NULL);
+	TSLaTeXPanelReplacement *replacement = [store replacementImporting:V(@{@"Buttons": @{@"Math.6": @{@"Data": @YES}}}) kind:NULL problems:NULL];
+	Check(replacement.lostUnknownItemCount == 2, [NSString stringWithFormat:@"losses: a command not text, and a value that becomes another kind, are lost (%lu)", (unsigned long)replacement.lostUnknownItemCount]);
+	replacement = [store replacementImporting:V(@{@"Buttons": @{@"Math.6": @{@"Data": @1}}}) kind:NULL problems:NULL];
+	Check(replacement.lostUnknownItemCount == 1, @"losses: the same value of the same kind is kept");
+}
+
 int main(int argc, char **argv)
 {
 	@autoreleasepool {
@@ -862,6 +987,8 @@ int main(int argc, char **argv)
 		CheckMigration();
 		CheckHidden();
 		CheckFormerNumbers();
+		CheckKindsAndKeptElements();
+		CheckAdviceAndLosses();
 		if (failures) {
 			fprintf(stderr, "%d of %d checks failed\n", failures, failures + passes);
 			return 1;

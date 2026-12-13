@@ -28,8 +28,8 @@
       "reference_sha256": "193432fb03cd3271db786600b8e8479ae34b396435b40096d31c98d247fb21c0"
     },
     "latexpanel": {
-      "height": 624.0,
-      "note": "2026-12-14: Settings › LaTeX Panel has no lab capture; its height is the pane built from the specification (LaTeXパネル設定ペイン仕様, §3.1 layout) at 570 points, with the Math grid shown."
+      "height": 783.0,
+      "note": "2026-12-14: Settings › LaTeX Panel has no lab capture; its height is the pane measured at 570 points in Japanese with the catalog of the application (Contents/Resources/LaTeXPanel/DefaultButtons.plist) loaded and the Math grid shown (run-settings-classification.py, CATEGORY latexpanel). It stays below the tallest categories (Editor, Appearance, Typesetting), so the Settings window grows no more for it than for them."
     },
     "preview": {
       "height": 1048.0,

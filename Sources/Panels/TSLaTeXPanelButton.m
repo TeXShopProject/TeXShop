@@ -138,7 +138,8 @@ NSString *TSLaTeXPanelTextTitle(NSString *command)
 		_identifier = [identifier copy];
 		_command = [command copy];
 		_defaultCommand = [defaultCommand copy];
-		_pictureName = [pictureName copy];
+		// No picture is nil, never an empty name.
+		_pictureName = [pictureName length] ? [pictureName copy] : nil;
 	}
 	return self;
 }

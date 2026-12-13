@@ -55,6 +55,10 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelFileKind) {
 	TSLaTeXPanelFileKindBroken,
 };
 
+/// Whether two property lists are the same, kind for kind: a truth value, a whole number and a fraction are three
+/// kinds (@YES, @1 and @1.0 all differ), in dictionaries and arrays too. Every comparison of stored values uses it.
+FOUNDATION_EXPORT BOOL TSLaTeXPanelPropertyListsEqual(id _Nullable one, id _Nullable other);
+
 /// Checks a value as import and export check it. Problems name where, as Buttons, Buttons.Math.6.Shapes or
 /// Custom[3].Shapes (u:…); none for a sound value of this version.
 /// How a place that cannot be exported is put right, losing the fewest changes: the first of these that does.

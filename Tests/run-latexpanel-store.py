@@ -17,7 +17,7 @@ MUTATIONS = {
     'unknown dropped': ('		if (![known containsObject:key])\n			entry[key] = old[key];\n', '		if (NO)\n			entry[key] = old[key];\n'),
     'record written apart': ('		return [self write:[value copy] origin:origin];', '		{ if (origin == TSLaTeXPanelChangeOriginMigration) { NSMutableDictionary *v = [value mutableCopy]; [v removeObjectForKey:TSImportedKey]; [self.defaults setObject:v forKey:TSLaTeXPanelButtonsKey]; } return [self write:[value copy] origin:origin]; }'),
     'explicit choice compacted': ('	if (button.chosenShapeIdentifier != nil)\n		entry[TSChosenKey] = button.chosenShapeIdentifier;', '	if (button.chosenShapeIdentifier != nil && ![button.chosenShapeIdentifier isEqual:[original.shapes firstObject].identifier])\n		entry[TSChosenKey] = button.chosenShapeIdentifier;'),
-    'no read before write': ('		if (!TSSameValue([self.defaults objectForKey:TSLaTeXPanelButtonsKey], self.storedValue))\n			continue;\n', ''),
+    'no read before write': ('		if (!TSLaTeXPanelPropertyListsEqual([self.defaults objectForKey:TSLaTeXPanelButtonsKey], self.storedValue))\n			continue;\n', ''),
     'removed loses': ('			if ([removed containsObject:shapeIdentifier])\n				continue;\n', ''),
     'removal forgets any choice': ('		return TSLaTeXPanelIdentifiersMatch(current.chosenShapeIdentifier, shape.identifier) ? [button buttonWithChosenShapeIdentifier:nil] : button;', '		return [button buttonWithChosenShapeIdentifier:nil];'),
     'a repeat comes up when the first is left out': ('					keep = k + 1;\n', '					(void)0;\n'),
@@ -30,6 +30,16 @@ MUTATIONS = {
     'former number 0 always kept': ('(number == 0 && TSLaTeXPanelIdentifiersMatch(button.implicitShape.identifier, chosen))', 'NO'),
     'former number 0 never kept': ('(number == 0 && TSLaTeXPanelIdentifiersMatch(button.implicitShape.identifier, chosen))', 'number == 0'),
     'thirty-one accepted': ('if ([seen count] > TSLaTeXPanelCustomLimit)', 'if ([seen count] > TSLaTeXPanelCustomLimit + 1)'),
+    'kinds of numbers ignored': ('		if (first == nil || second == nil || TSIsTruthValue(first) != TSIsTruthValue(second))\n			return NO;', '		if (first == nil || second == nil)\n			return NO;'),
+    'fractions as whole numbers': ('		if (CFNumberIsFloatType((__bridge CFNumberRef)first) != CFNumberIsFloatType((__bridge CFNumberRef)second))\n			return NO;\n', ''),
+    'a custom button not changed is written again': ('		else if (old != nil && [overlay.buttons[normalized] isEqual:button])', '		else if (NO)'),
+    'a shape not changed is written again': ('		if (oldShape != nil && !rescuedElement && [shapesBefore[normalized] isEqual:shape]', '		if (NO && oldShape != nil && !rescuedElement && [shapesBefore[normalized] isEqual:shape]'),
+    'moved only by the places of the elements': ('		moved = moved || (any && was < last);', '		moved = moved || NO;'),
+    'the element rescued loses its keys': ('		NSDictionary *oldShape = place != nil ? TSAs(', '		NSDictionary *oldShape = place != nil && !rescuedElement ? TSAs('),
+    'Reset Button of a custom button drops its later elements': ('[self entryResettingButton:original old:old] ?: @{TSIDKey:', 'nil ?: @{TSIDKey:'),
+    'a duplicate of a shape not shown is deleted as a shape': ('[shown containsObject:TSLaTeXPanelNormalizedIdentifier(duplicate)]', 'YES'),
+    'a button past 30 is reset first': ('				if (beyond)\n', '				if (NO)\n'),
+    'keys inside a shape are not counted': ('					add([NSString stringWithFormat:@"%@.%@", at, key], element[key]);', '					(void)at;'),
 }
 
 

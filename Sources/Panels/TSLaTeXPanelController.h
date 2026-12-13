@@ -51,5 +51,11 @@
 - (IBAction)puttypeface:(id)sender;
 - (IBAction)putcustomized:(id)sender;
 - (void)hideWindow:(id)sender;
+/// Show LaTeX Panel in the settings: the panel is to be shown from now on, as Window › LaTeX Panel… does, and comes up
+/// at once only while a source window (or one window with the source) is in front; with no document, or a PDF in
+/// front, it comes up with the next source window.
+- (void)showWithSourceInFront:(BOOL)sourceInFront;
+/// Whether the panel is to be shown (when a source window is in front).
+@property (readonly, getter=isToBeShown) BOOL toBeShown;
 - (void)setIconTemplate:(BOOL)value;
 @end

@@ -1334,10 +1334,25 @@ static void TSInstallAdvancedFindFieldStyle(void)
 	}
 }
 
-// Show LaTeX Panel in Settings › LaTeX Panel: the panel shown, and the Window menu saying so.
+// Whether the document window in front is a source window (or one window with the source), and not a PDF window.
+static BOOL TSSourceWindowInFront(void)
+{
+	for (NSWindow *window in [NSApp orderedWindows]) {
+		if (![window isVisible])
+			continue;
+		if ([window isKindOfClass:[TSTextEditorWindow class]] || [window isKindOfClass:[TSFullSplitWindow class]])
+			return YES;
+		if ([[window windowController] document] != nil)
+			return NO;
+	}
+	return NO;
+}
+
+// Show LaTeX Panel in Settings › LaTeX Panel: the panel to be shown, as with Window › LaTeX Panel…, and the Window
+// menu saying so; it comes up now only while a source window is in front.
 - (void)showLaTeXPanelFromSettings:(id)sender
 {
-	[[TSLaTeXPanelController sharedInstance] showWindow:self];
+	[[TSLaTeXPanelController sharedInstance] showWithSourceInFront:TSSourceWindowInFront()];
 	for (NSMenuItem *item in [[NSApp windowsMenu] itemArray])
 		if ([item action] == @selector(displayLatexPanel:)) {
 			[item setTitle:NSLocalizedString(@"Close LaTeX Panel", @"Close LaTeX Panel")];

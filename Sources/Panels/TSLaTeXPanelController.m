@@ -428,8 +428,16 @@ static id _sharedInstance = nil;
 		[super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
 		return;
 	}
-	[self applyOutlines];
-	[self applyButtons];
+	// The defaults may tell on another thread; the buttons are set on the main thread.
+	__weak TSLaTeXPanelController *weakSelf = self;
+	void (^update)(void) = ^{
+		[weakSelf applyOutlines];
+		[weakSelf applyButtons];
+	};
+	if ([NSThread isMainThread])
+		update();
+	else
+		dispatch_async(dispatch_get_main_queue(), update);
 }
 
 // The buttons that may show their frames only under the pointer do so when LPanelOutlines is YES.
@@ -599,11 +607,17 @@ static id _sharedInstance = nil;
 	NSInteger tag = 0;
 	if (group == nil || ![self clickedTag:&tag inMatrix:matrix])
 		return;
-	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:self];
 	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
+	// The button is the one clicked, found again by its ID after what is typed in the settings is saved; one that can
+	// no longer be pressed has no menu.
 	[store takeInStoredValue];
-	TSLaTeXPanelButton *button = [store buttonOfTag:tag inGroup:group];
-	if (button == nil)
+	NSString *identifier = [store buttonOfTag:tag inGroup:group].identifier;
+	if (identifier == nil)
+		return;
+	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:self];
+	[store takeInStoredValue];
+	TSLaTeXPanelButton *button = [store buttonWithIdentifier:identifier];
+	if (![button isUsable])
 		return;
 	TSLaTeXPanelShapeChoice *(^choice)(TSLaTeXPanelShape *_Nullable) = ^TSLaTeXPanelShapeChoice *(TSLaTeXPanelShape *shape) {
 		TSLaTeXPanelShapeChoice *one = [[TSLaTeXPanelShapeChoice alloc] init];
@@ -729,31 +743,43 @@ static id _sharedInstance = nil;
 	NSString *group = [self groupOfMatrix:matrix];
 	NSCell *cell = [matrix selectedCell];
 	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
-	// What is typed in the settings is saved first, and the button found in the store as it then is.
-	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:self];
-	[store takeInStoredValue];
-	TSLaTeXPanelButton *button = group != nil && cell != nil ? [store buttonOfTag:[cell tag] inGroup:group] : nil;
-	if (button == nil)
+	if (group == nil || cell == nil)
 		return;
-	self.lastGroup = group;
-	if ([button.usableShapes count] >= 2) {
+	// The button and whether its corner or the button itself was pressed are decided as it is pressed, and kept after
+	// what is typed in the settings is saved.
+	[store takeInStoredValue];
+	TSLaTeXPanelButton *pressed = [store buttonOfTag:[cell tag] inGroup:group];
+	if (pressed == nil)
+		return;
+	NSString *identifier = pressed.identifier;
+	BOOL corner = NO;
+	NSRect frame = NSZeroRect;
+	if ([pressed.usableShapes count] >= 2) {
 		NSInteger row, column;
 		NSEvent *event = [NSApp currentEvent];
 		if ([matrix getRow:&row column:&column ofCell:cell] && [event window] == [matrix window]
 			&& ([event type] == NSEventTypeLeftMouseUp || [event type] == NSEventTypeLeftMouseDown)) {
-			NSRect frame = [matrix cellFrameAtRow:row column:column];
+			frame = [matrix cellFrameAtRow:row column:column];
 			NSPoint point = [matrix convertPoint:[event locationInWindow] fromView:nil];
-			if (NSMouseInRect(point, TSVariantCorner(frame, [matrix isFlipped]), [matrix isFlipped])) {
-				// The menu is made from the store as saved, and a shape chosen is found in it again.
-				// Fewer than two shapes now: no menu, and nothing inserted.
-				if ([button.usableShapes count] >= 2)
-					[self showShapesOf:button in:matrix frame:frame];
-				return;
-			}
+			corner = NSMouseInRect(point, TSVariantCorner(frame, [matrix isFlipped]), [matrix isFlipped]);
 		}
 	}
+	// What is typed in the settings is saved first, and the button found again in the store as it then is.
+	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:self];
+	[store takeInStoredValue];
+	TSLaTeXPanelButton *button = [store buttonWithIdentifier:identifier];
+	if (button == nil)
+		return;
+	self.lastGroup = group;
+	if (corner) {
+		// The menu is made from the store as saved, and a shape chosen is found in it again. Fewer than two shapes
+		// now: no menu, and nothing inserted.
+		if ([button.usableShapes count] >= 2)
+			[self showShapesOf:button in:matrix frame:frame];
+		return;
+	}
 	TSLaTeXPanelShape *shape = button.displayedShape;
-	if (shape != nil)
+	if ([shape isUsable])
 		[self insert:shape.command];
 }
 
@@ -821,6 +847,18 @@ static id _sharedInstance = nil;
 	shown = YES;
 	[super showWindow:sender];
 	[self keepOnScreen];
+}
+
+- (void)showWithSourceInFront:(BOOL)sourceInFront
+{
+	shown = YES;
+	if (sourceInFront)
+		[self showWindow:self];
+}
+
+- (BOOL)isToBeShown
+{
+	return shown;
 }
 
 - (void)screensDidChange:(NSNotification *)notification

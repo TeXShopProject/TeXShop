@@ -40,6 +40,9 @@ def bundles(root, temp, names=NAMES, product=None, dock=False):
         localized = resources/localization; localized.mkdir(exist_ok=True)
         original = (product/'Contents/Resources'/localization if product else root/'Resources/Interfaces'/localization)/'Localizable.strings'
         if original.exists():shutil.copy2(original,localized/original.name)
+        # The catalog of the LaTeX Panel's buttons, where TeXShop has it (TSLaTeXPanelCatalog sharedCatalog).
+        catalog=(product/'Contents/Resources/LaTeXPanel' if product else root/'Resources/LaTeXPanel')/'DefaultButtons.plist'
+        (resources/'LaTeXPanel').mkdir(exist_ok=True);shutil.copy2(catalog,resources/'LaTeXPanel'/catalog.name)
         if dock:
             artwork=product/'Contents/Resources/DockIcons' if product else root/'Resources/DockIcons'
             (resources/'DockIcons').symlink_to(artwork,target_is_directory=True)

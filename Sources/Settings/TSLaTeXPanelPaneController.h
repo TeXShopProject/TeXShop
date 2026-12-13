@@ -36,10 +36,11 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelPaneField) {
 - (BOOL)showGroup:(nullable NSString *)group button:(nullable NSString *)button;
 /// The group and button last chosen, as when the pane opens.
 - (void)showSavedChoice;
-/// What the settings search finds here: each button shown, by its title and what its shapes insert, with the
-/// target latexpanel.button.<ID>.
+/// What the settings search finds here, from the catalog and never from the user's buttons: each group by its name
+/// (target latexpanel.group.<group>), and each button TeXShop comes with by its title and what its shapes insert
+/// (target latexpanel.button.<ID>), hidden or deleted ones too.
 - (NSArray<TSSettingsSearchEntry *> *)settingsSearchEntries;
-/// The target of the settings search, latexpanel.button.<ID>: its button chosen, or only its group shown.
+/// The target of the settings search: a group shown, or a button chosen (only its group shown when it is not shown).
 - (BOOL)showSearchTarget:(NSString *)target;
 
 /// Saves what is typed and not yet saved (once, with any text being composed committed first), unless the stored

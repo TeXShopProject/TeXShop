@@ -352,8 +352,17 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
 {
-	if ([self isViewLoaded])
-		[self.outlinesButton setState:[self.defaults boolForKey:TSOutlinesKey] ? NSControlStateValueOff : NSControlStateValueOn];
+	// The defaults may tell on another thread; the switch is set on the main thread.
+	__weak TSLaTeXPanelPaneController *weakSelf = self;
+	void (^update)(void) = ^{
+		TSLaTeXPanelPaneController *pane = weakSelf;
+		if (pane != nil && [pane isViewLoaded])
+			[pane.outlinesButton setState:[pane.defaults boolForKey:TSOutlinesKey] ? NSControlStateValueOff : NSControlStateValueOn];
+	};
+	if ([NSThread isMainThread])
+		update();
+	else
+		dispatch_async(dispatch_get_main_queue(), update);
 }
 
 - (NSString *_Nullable)language
@@ -793,37 +802,45 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 
 - (BOOL)showSearchTarget:(NSString *)target
 {
-	NSString *prefix = @"latexpanel.button.";
-	if (![target hasPrefix:prefix])
+	NSString *buttonPrefix = @"latexpanel.button.", *groupPrefix = @"latexpanel.group.";
+	if ([target hasPrefix:groupPrefix])
+		return [self showGroup:[target substringFromIndex:[groupPrefix length]] button:nil];
+	if (![target hasPrefix:buttonPrefix])
 		return NO;
-	NSString *identifier = [target substringFromIndex:[prefix length]];
+	NSString *identifier = [target substringFromIndex:[buttonPrefix length]];
 	return [self showGroup:[self.store.catalog groupOfButton:identifier] button:identifier];
 }
 
+// What the search of the whole settings finds (§3.3): the names of the groups, and the buttons as TeXShop comes with
+// them, by their titles and the commands of their shapes; never what the user wrote. A button the user hid or deleted
+// is found too: choosing it shows its group (showGroup:button:).
 - (NSArray<TSSettingsSearchEntry *> *)settingsSearchEntries
 {
 	NSMutableArray<TSSettingsSearchEntry *> *entries = [NSMutableArray array];
-	for (NSString *group in self.store.catalog.groups)
-		for (TSLaTeXPanelButton *button in [self.store buttonsOfGroup:group]) {
+	TSLaTeXPanelCatalog *catalog = self.store.catalog;
+	for (NSString *group in catalog.groups) {
+		NSString *name = [catalog titleOfGroup:group language:[self language]];
+		if ([name length])
+			[entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryLaTeXPanel target:[@"latexpanel.group." stringByAppendingString:group]
+																		  text:name weight:TSSettingsSearchWeightLabel command:NO]];
+		for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group]) {
 			NSString *target = TSLaTeXPanelButtonViewIdentifier(button.identifier);
-			NSString *title = [self titleOf:button];
+			TSLaTeXPanelFace *face = [catalog faceOfButton:button compiledTitle:nil language:[self language]];
+			NSString *title = [face.title length] ? face.title : TSLaTeXPanelPlainCommand(button.displayedShape.command ?: @"");
 			if ([title length])
 				[entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryLaTeXPanel target:target text:title
 																			weight:TSSettingsSearchWeightLabel command:NO]];
 			NSMutableOrderedSet<NSString *> *commands = [NSMutableOrderedSet orderedSet];
-			for (TSLaTeXPanelShape *shape in button.shapes) {
-				if ([shape isUsable])
-					[commands addObject:TSLaTeXPanelPlainCommand(shape.command)];
-				NSString *defaultCommand = shape.defaultCommand;
-				if (defaultCommand != nil)
-					[commands addObject:TSLaTeXPanelPlainCommand(defaultCommand)];
-			}
+			for (TSLaTeXPanelShape *shape in button.shapes)
+				if (shape.defaultCommand != nil)
+					[commands addObject:TSLaTeXPanelPlainCommand(shape.defaultCommand)];
 			[commands removeObject:title];
 			for (NSString *command in commands)
 				if ([command length])
 					[entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryLaTeXPanel target:target text:command
 																				weight:TSSettingsSearchWeightChoice command:NO]];
 		}
+	}
 	return entries;
 }
 
@@ -942,7 +959,10 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	} else
 		for (NSNumber *tag in [catalog tagsOfGroup:group]) {
 			TSLaTeXPanelButton *button = [tag integerValue] >= 0 ? [store buttonOfTag:[tag integerValue] inGroup:group] : nil;
-			[places addObject:button != nil ? (id)[self itemOf:button] : (id)[NSNull null]];
+			if (button != nil)
+				[places addObject:[self itemOf:button]];
+			else
+				[places addObject:[NSNull null]];
 		}
 	self.grid.selectedIdentifier = self.buttonIdentifier;
 	[self.grid showItems:places rows:[catalog rowsOfGroup:group] columns:[catalog columnsOfGroup:group] cellSize:[self cellSizeOfGroup:group]
@@ -1115,8 +1135,13 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	[self.saveTimer invalidate];
 	self.saveTimer = nil;
 	// No save while text is being composed.
-	if (![view hasMarkedText])
-		self.saveTimer = [NSTimer scheduledTimerWithTimeInterval:TSSaveDelay target:self selector:@selector(saveTimerFired:) userInfo:nil repeats:NO];
+	if (![view hasMarkedText]) {
+		// The timer holds the pane weakly: a pane let go meanwhile is not kept for it.
+		__weak TSLaTeXPanelPaneController *weakSelf = self;
+		self.saveTimer = [NSTimer scheduledTimerWithTimeInterval:TSSaveDelay repeats:NO block:^(NSTimer *timer) {
+			[weakSelf saveTimerFired:timer];
+		}];
+	}
 }
 
 - (void)textDidEndEditing:(NSNotification *)notification
@@ -1501,7 +1526,8 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 
 - (IBAction)moveShapeUp:(id)sender
 {
-	NSUInteger index = [[self currentButton].shapes indexOfObject:[self currentShape] ?: (id)[NSNull null]];
+	TSLaTeXPanelShape *shape = [self currentShape];
+	NSUInteger index = shape != nil ? [[self currentButton].shapes indexOfObject:shape] : NSNotFound;
 	if (index == NSNotFound || index == 0) {
 		NSBeep();
 		return;
@@ -1512,7 +1538,8 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 - (IBAction)moveShapeDown:(id)sender
 {
 	NSArray *shapes = [self currentButton].shapes;
-	NSUInteger index = [shapes indexOfObject:[self currentShape] ?: (id)[NSNull null]];
+	TSLaTeXPanelShape *shape = [self currentShape];
+	NSUInteger index = shape != nil ? [shapes indexOfObject:shape] : NSNotFound;
 	if (index == NSNotFound || index + 1 >= [shapes count]) {
 		NSBeep();
 		return;
@@ -1925,6 +1952,8 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	cell.picture.imageScaling = NSImageScaleProportionallyDown;
 	NSString *pictureName = shape.shownPictureName;
 	cell.picture.image = pictureName != nil ? [NSImage imageNamed:pictureName] : nil;
+	// With no picture the place of the picture takes no width and is not there for VoiceOver.
+	cell.picture.hidden = cell.picture.image == nil;
 	cell.label = [NSTextField labelWithString:[shape isUsable] ? first : NSLocalizedString(@"(Empty)", @"LaTeX Panel: the title of a button that inserts nothing")];
 	cell.label.translatesAutoresizingMaskIntoConstraints = NO;
 	cell.label.font = [shape isUsable] ? TSCommandFont() : [NSFont systemFontOfSize:[NSFont systemFontSize]];

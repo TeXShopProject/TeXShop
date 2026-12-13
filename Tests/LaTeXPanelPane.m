@@ -14,6 +14,7 @@
 #import "TSLaTeXPanelController.h"
 #import "TSLaTeXPanelPaneController.h"
 #import "TSLaTeXPanelButtonGrid.h"
+#import "TSSettingsSearch.h"
 
 static int failures, passes;
 static void Check(BOOL ok, NSString *what)
@@ -38,6 +39,10 @@ static TSLaTeXPanelStore *MakeStore(NSUserDefaults *defaults)
 										 libraryFolder:[NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"Library"]]
 										  backupFolder:[NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"Backups"]]];
 }
+
+@interface TSLaTeXPanelController (Notices)
+- (void)textWindowDidBecomeKey:(NSNotification *)note;
+@end
 
 // A pane in a window that is never shown.
 static TSLaTeXPanelPaneController *MakePane(TSLaTeXPanelStore *store, NSUserDefaults *defaults, NSWindow *_Nullable *_Nullable out)
@@ -92,6 +97,48 @@ static NSDictionary *Shape(NSString *identifier, NSString *command) { return @{@
 	request.chosen = !self.sheetOpen && [self.pane showGroup:request.group button:request.button];
 }
 @end
+
+// The event a press or a right-click is made with (NSApp currentEvent), and the menus of shapes that would pop up.
+@interface FakeEvent : NSObject
+@property (weak) NSWindow *window;
+@property NSPoint locationInWindow;
+@property NSEventType type;
+@end
+@implementation FakeEvent
+// Anything else is asked of a real event of the same kind at the same place.
+- (id)forwardingTargetForSelector:(SEL)selector
+{
+	return [NSEvent mouseEventWithType:self.type location:self.locationInWindow modifierFlags:0 timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:1];
+}
+@end
+static FakeEvent *CurrentFake;
+static IMP OriginalCurrentEvent;
+static NSUInteger PoppedMenus;
+static id FakeCurrentEvent(id app, SEL selector)
+{
+	return CurrentFake ?: ((id (*)(id, SEL))OriginalCurrentEvent)(app, selector);
+}
+// Windows brought forward (never on screen: the window server is not asked).
+static NSUInteger BroughtForward;
+static void CountBringForward(id window, SEL selector, id sender) { BroughtForward++; }
+static BOOL CountPopUp(id menu, SEL selector, NSMenuItem *item, NSPoint location, NSView *view)
+{
+	PoppedMenus++;
+	return NO;
+}
+// A click on a cell of a matrix: in its corner of other shapes, or in its middle.
+static void ClickAt(NSMatrix *matrix, NSInteger tag, BOOL corner, NSEventType type)
+{
+	NSInteger row = 0, column = 0;
+	[matrix getRow:&row column:&column ofCell:[matrix cellWithTag:tag]];
+	NSRect frame = [matrix cellFrameAtRow:row column:column];
+	NSPoint point = corner ? NSMakePoint(NSMaxX(frame) - 2, matrix.isFlipped ? NSMaxY(frame) - 2 : NSMinY(frame) + 2) : NSMakePoint(NSMidX(frame), NSMidY(frame));
+	CurrentFake = [FakeEvent new];
+	CurrentFake.window = matrix.window;
+	CurrentFake.locationInWindow = [matrix convertPoint:point toView:nil];
+	CurrentFake.type = type;
+	[matrix selectCellWithTag:tag];
+}
 
 @interface Listener : NSObject
 @property (strong) NSMutableArray<NSString *> *posted;
@@ -388,6 +435,30 @@ static void CheckPane(void)
 	Check(!pane.addButtonButton.enabled && !pane.noteField.hidden, @"Custom broken: no custom button can be added");
 	[pane resetAllButtons:nil];
 	Check([store canChangeGroup:@"Customized"] && [store canChangeGroup:@"Math"], @"Reset All makes every group changeable again");
+
+	// The search of the whole settings is made from the catalog and the names of the groups, never from the user's
+	// values; a button deleted is found too and shows its group.
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[], @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"privateSnippet")]}}};
+	[store takeInStoredValue];
+	BOOL userValue = NO, section = NO, greek = NO;
+	for (TSSettingsSearchEntry *entry in [pane settingsSearchEntries]) {
+		userValue = userValue || [entry.text containsString:@"privateSnippet"];
+		section = section || ([entry.targetIdentifier isEqual:@"latexpanel.button.Customized.0"] && [entry.text isEqual:@"\\section"]);
+		greek = greek || ([entry.targetIdentifier isEqual:@"latexpanel.group.Greek"] && [entry.text isEqual:[Catalog titleOfGroup:@"Greek" language:Catalog.currentLanguage]]);
+	}
+	Check(!userValue && section && greek, @"the settings search has the catalog's commands and the groups' names, not the user's values");
+	[pane showGroup:@"Math" button:@"Math.0"];
+	Check(![pane showSearchTarget:@"latexpanel.button.Customized.0"] && [pane.group isEqual:@"Customized"] && pane.buttonIdentifier == nil,
+		  @"a button deleted, found by the settings search, shows its group only");
+	Check([pane showSearchTarget:@"latexpanel.group.Greek"] && [pane.group isEqual:@"Greek"], @"a group found by the settings search is shown");
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+
+	// Equal items and shapes are equal both ways, with no picture as nil or as an empty name.
+	TSLaTeXPanelGridItem *a = [[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"Math.6" title:@"x" pictureName:nil accessibilityLabel:@"x" changed:NO shapeCount:1 enabled:YES];
+	TSLaTeXPanelGridItem *b = [[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"Math.6" title:@"x" pictureName:@"" accessibilityLabel:@"x" changed:NO shapeCount:1 enabled:YES];
+	TSLaTeXPanelShape *c = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Math.6/x" command:@"x" defaultCommand:nil pictureName:nil];
+	TSLaTeXPanelShape *d = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Math.6/x" command:@"x" defaultCommand:nil pictureName:@""];
+	Check([a isEqual:b] && [b isEqual:a] && a.hash == b.hash && [c isEqual:d] && [d isEqual:c], @"equal items and shapes are equal both ways");
 	[window close];
 }
 
@@ -470,6 +541,61 @@ static void CheckPanel(NSString *nib)
 	NSButton *gear = [panel valueForKey:@"settingsButton"];
 	[gear performClick:nil];
 	Check([settings.asked.lastObject isEqual:@"Greek|"] && [pane.group isEqual:@"Greek"], @"the gear opens the settings at the group last used");
+
+	// The corner or the button itself is decided as it is pressed: a corner whose shapes fall below two once what is
+	// typed is saved opens no menu and inserts nothing.
+	OriginalCurrentEvent = method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(currentEvent)), (IMP)FakeCurrentEvent);
+	method_setImplementation(class_getInstanceMethod(NSMenu.class, @selector(popUpMenuPositioningItem:atLocation:inView:)), (IMP)CountPopUp);
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	[listener.posted removeAllObjects];
+	ClickAt(math, 6, YES, NSEventTypeLeftMouseUp);
+	[panel putmath:math];
+	CurrentFake = nil;
+	Check(PoppedMenus == 1 && listener.posted.count == 0, @"the corner of a button with two shapes opens their menu and inserts nothing");
+	[pane showGroup:@"Math" button:@"Math.6"];
+	[pane selectShape:@"Math.6/emptyset"];
+	Type(pane, pane.commandView, @"");
+	ClickAt(math, 6, YES, NSEventTypeLeftMouseUp);
+	[panel putmath:math];
+	CurrentFake = nil;
+	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@""] && PoppedMenus == 1 && listener.posted.count == 0,
+		  [NSString stringWithFormat:@"the corner, pressed while a shape is emptied, saves it and then neither opens a menu nor inserts (%@)", listener.posted]);
+	ClickAt(math, 6, NO, NSEventTypeLeftMouseUp);
+	[panel putmath:math];
+	CurrentFake = nil;
+	Check([listener.posted isEqual:@[@"\\varnothing"]], @"the button itself still inserts the shape left");
+	// A right-click on a button that saving what is typed leaves with no shape: no menu.
+	[pane selectShape:@"Math.6/varnothing"];
+	Type(pane, pane.commandView, @"");
+	ClickAt(math, 6, NO, NSEventTypeRightMouseDown);
+	[math.menu.delegate menuNeedsUpdate:math.menu];
+	CurrentFake = nil;
+	Check([CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@""] && math.menu.numberOfItems == 0, @"a right-click on a button left with no shape once saved makes no menu");
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	ClickAt(math, 6, NO, NSEventTypeRightMouseDown);
+	[math.menu.delegate menuNeedsUpdate:math.menu];
+	CurrentFake = nil;
+	Check(math.menu.numberOfItems == 6, @"a right-click on a button with two shapes: Insert, the shapes, Edit This Button…");
+	CurrentFake = nil;
+
+	// Show LaTeX Panel from the settings with no source window in front only sets the panel to be shown; a source
+	// window in front shows it.
+	method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(makeKeyAndOrderFront:)), (IMP)CountBringForward);
+	method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(orderFront:)), (IMP)CountBringForward);
+	TSLaTeXPanelController *later = [[TSLaTeXPanelController alloc] initWithWindowNibName:@"completionpanel1.2"];
+	[later showWithSourceInFront:NO];
+	Check(later.toBeShown && !later.isWindowLoaded && BroughtForward == 0, @"Show LaTeX Panel with no source in front: to be shown, the panel not made");
+	[later showWithSourceInFront:NO];
+	Check(later.toBeShown && !later.isWindowLoaded && BroughtForward == 0, @"pressed again, still only to be shown");
+	[panel hideWindow:nil];
+	[panel showWithSourceInFront:NO];
+	Check(panel.toBeShown && BroughtForward == 0, @"Show LaTeX Panel with a PDF in front and the panel made: to be shown, not brought forward");
+	[panel textWindowDidBecomeKey:nil];
+	Check(BroughtForward == 1, @"a source window coming to the front then brings the panel forward");
+	[panel showWithSourceInFront:YES];
+	Check(panel.toBeShown && BroughtForward == 2, @"Show LaTeX Panel with a source in front brings the panel forward");
 	[NSNotificationCenter.defaultCenter removeObserver:listener];
 	[paneWindow close];
 }

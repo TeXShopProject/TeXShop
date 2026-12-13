@@ -14,6 +14,7 @@ root = Path(__file__).resolve().parents[1]
 pane_source = source_file(root, 'TSLaTeXPanelPaneController.m')
 panel_source = source_file(root, 'TSLaTeXPanelController.m')
 store_source = source_file(root, 'TSLaTeXPanelStore.m')
+grid_source = source_file(root, 'TSLaTeXPanelButtonGrid.m')
 MUTATIONS = {
     'a save of what is saved clears the field': (pane_source, '		// As saved already: nothing is written, and the field keeps its own Undo and Redo.\n		self.committing = NO;\n',
                                                  '		self.committing = NO;\n		[[view undoManager] removeAllActions];\n'),
@@ -27,6 +28,12 @@ MUTATIONS = {
     'a change is written into a Buttons that is not a dictionary': (store_source, '	if (!TSContainerIsSound(current, key))\n		return nil;\n', ''),
     'a place only Reset All puts right leaves the other advice': (pane_source, '	BOOL all = [repairs count] < [problems count] || [repairs containsObject:@(TSLaTeXPanelRepairResetAll)];', '	BOOL all = NO;'),
     'the command field ignores its own color': (pane_source, 'NSForegroundColorAttributeName: color ?: [NSColor textColor]}', 'NSForegroundColorAttributeName: [NSColor textColor]}'),
+    'the corner is decided after saving': (panel_source, '	if (corner) {\n', '	if (corner && [button.usableShapes count] >= 2) {\n'),
+    'an empty picture name is kept': (grid_source, '		_pictureName = [pictureName length] ? [pictureName copy] : nil;', '		_pictureName = [pictureName copy];'),
+    'a right-click on a button left with no shape still has a menu': (panel_source, '	if (![button isUsable])\n		return;\n	TSLaTeXPanelShapeChoice', '	if (button == nil)\n		return;\n	TSLaTeXPanelShapeChoice'),
+    'the settings search takes the buttons as shown': (pane_source, '		for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group]) {\n			NSString *target', '		for (TSLaTeXPanelButton *button in [self.store buttonsOfGroup:group]) {\n			NSString *target'),
+    'a group found is not shown': (pane_source, '		return [self showGroup:[target substringFromIndex:[groupPrefix length]] button:nil];', '		return NO;'),
+    'Show LaTeX Panel shows the panel whatever is in front': (panel_source, '	if (sourceInFront)\n		[self showWindow:self];', '	[self showWindow:self];'),
     'Edit This Button… always succeeds': (panel_source, '		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];',
                                           '		[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];\n		return YES;'),
 }

@@ -602,8 +602,8 @@ static void TSCollectSearchTargets(NSView *view, NSSet<NSString *> *targets, NSM
         for (TSSettingsSearchEntry *entry in hit.entries) if (entry.command) { functionQuery = entry.text; break; }
         [self.keyboardPane applySettingsQuery:functionQuery targets:targets filterCommands:commands];
     }
-    // A button of LaTeX Panel is shown, and chosen, before it is found.
-    if ([hit.targetIdentifier hasPrefix:@"latexpanel.button."] && self.paneTargetHandler != nil) self.paneTargetHandler(category, hit.targetIdentifier);
+    // A button or group of LaTeX Panel is shown, and the button chosen, before it is found.
+    if ([hit.targetIdentifier hasPrefix:@"latexpanel."] && self.paneTargetHandler != nil) self.paneTargetHandler(category, hit.targetIdentifier);
     NSView *root = keyboard ? self.keyboardPane.view : self.panes[category].view;
     if (root == nil) return;
     [root layoutSubtreeIfNeeded];

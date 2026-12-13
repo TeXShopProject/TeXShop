@@ -19,6 +19,10 @@
 #import "TSPrefPaneLayout.h"
 #import "TSPreferenceKey.h"
 #import "TSSpellingLanguage.h"
+#import "TSLaTeXPanelPaneController.h"
+#import "TSLaTeXPanelButtonGrid.h"
+#import "TSLaTeXPanelCatalog.h"
+#import "TSLaTeXPanelStore.h"
 @interface TSPreferences (Probe)
 - (BOOL)prepareSettingsWindow;
 - (void)FillInColorWells;
@@ -438,6 +442,20 @@ int main(int argc,char **argv){@autoreleasepool{
   }
   [shell setSettingsSearchQuery:@""];
  }
+ // Settings › LaTeX Panel over the catalog where TeXShop has it (Contents/Resources/LaTeXPanel): Math.6 chosen with its
+ // two shapes, and the settings search finding it by a command it came with.
+ {
+  // What the pane remembers of its choice is put back after, as it was.
+  NSDictionary *remembered=[TSIsolatedAppKitDefaults.values copy];
+  TSLaTeXPanelPaneController *latex=owner.latexPanelPane;
+  Check(TSLaTeXPanelCatalog.sharedCatalog!=nil && latex.store.catalog!=nil,@"LaTeX Panel has the catalog of the application");
+  Check([latex showGroup:@"Math" button:@"Math.6"] && [latex.grid cellOfButton:@"Math.6"]!=nil && latex.grid.cells.count==55 && latex.shapeTable.numberOfRows==2,@"LaTeX Panel chooses Math.6 of its 55 places and shows its two shapes");
+  Check([shell setSettingsSearchQuery:@"varnothing"],@"A search for a command of LaTeX Panel is accepted");
+  BOOL found=NO;for(TSSettingsSearchResult *result in shell.searchResults)found|=[result.category isEqual:TSSettingsCategoryLaTeXPanel] && [result.targetIdentifier isEqual:@"latexpanel.button.Math.6"];
+  Check(found,@"The settings search finds Math.6 of LaTeX Panel by \\varnothing");
+  [shell setSettingsSearchQuery:@""];
+  TSIsolatedAppKitDefaults.values=[remembered mutableCopy];
+ }
  {
   // The paper of light pages has its own heading, in the Background column right above the
   // Preview color well; the window opacity beside it has none. Its text is shown whole.
@@ -573,7 +591,9 @@ int main(int argc,char **argv){@autoreleasepool{
   }
   [shell.window setContentSize:original];[shell.window.contentView layoutSubtreeIfNeeded];
  }
- NSMutableDictionary *current=[[TSIsolatedAppKitDefaults dictionaryRepresentation]mutableCopy];[current removeObjectForKey:TSSettingsSelectedCategoryKey];NSMutableDictionary *before=[saved mutableCopy];[before removeObjectForKey:TSSettingsSelectedCategoryKey];Check([current isEqual:before],@"Opening and navigating changes only remembered category");
+ NSMutableDictionary *current=[[TSIsolatedAppKitDefaults dictionaryRepresentation]mutableCopy];[current removeObjectForKey:TSSettingsSelectedCategoryKey];NSMutableDictionary *before=[saved mutableCopy];[before removeObjectForKey:TSSettingsSelectedCategoryKey];
+ // AppKit records NSVisualBidiSelectionEnabled once text is set in a text view (the fields of LaTeX Panel); not a setting of TeXShop.
+ [current removeObjectForKey:@"NSVisualBidiSelectionEnabled"];[before removeObjectForKey:@"NSVisualBidiSelectionEnabled"];Check([current isEqual:before],@"Opening and navigating changes only remembered category");
  [shell selectCategoryIdentifier:TSSettingsCategoryDocuments];
  id windowManager=[NSClassFromString(@"TSWindowManager") performSelector:@selector(sharedInstance)];
  NSWindow *sourceWindow=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,200,200) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
