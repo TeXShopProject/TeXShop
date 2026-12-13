@@ -181,7 +181,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
     NSTextField *myScale, *smyScale, *myScale1;
     NSStepper *myStepper, *smyStepper, *myStepper1;
     NSTableView *_searchTable;
-    NSTextField *currentPage0, *scurrentPage, *currentPage1;
+    NSTextField *currentPage0, *scurrentPage, *currentPage1, *stotalPage;
     NSInteger totalPages, currentMouseMode;
     NSMatrix *mouseModeMatrix;
     NSMenu *mouseModeMenu;

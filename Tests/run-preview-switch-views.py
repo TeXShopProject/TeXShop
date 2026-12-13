@@ -2,7 +2,8 @@
 """Switch the parts of a split preview with the production code in a window that is never
 shown (#25): the parts change places with their size, place, display format, magnification,
 selection, pinned link popup and focus, and switching again gives back the first arrangement.
-The toolbar's page number field shows the page of the active part and moves it (#14), and the
+The toolbar's page number field shows the page of the active part and moves it (#14), as the single
+window toolbar's magnification shows and sets the magnification of the active part (#101), and the
 outline in the drawer shows the entry for the page of the active part, also of the second part (#25).
 In a window that is not split, Switch Views changes between two views, each with its own place,
 display format, magnification, selection and pinned link popup (#60)."""
@@ -50,7 +51,10 @@ MUTATIONS = {
     # The page number field (#14).
     'page-count-cached': ('view', '\tNSInteger pageCount = (NSInteger)[[self document] pageCount];\n', '\tNSInteger pageCount = totalPages;\n'),
     'page-field-not-followed': ('view', '\tif (activePage)\n\t\t[self displayPageChange:', '\tif (NO)\n\t\t[self displayPageChange:'),
-    'single-field-not-shared': ('view', '        scurrentPage = first->scurrentPage;\n', '        ;\n'),
+    'single-field-not-shared': ('view', '            scurrentPage = first->scurrentPage;\n', '            ;\n'),
+    # The magnification of the single window toolbar (#101).
+    'single-scale-not-shared': ('view', '            smyScale = first->smyScale;\n', '            ;\n'),
+    'single-scale-sets-first': ('view', '\t\t\t[part changeScale: sender];\n\t\t\treturn;\n', '\t\t\t;\n'),
     'second-not-observed': ('window', '        [(MyPDFKitView *)self.myPDFKitView2 notificationSetup];\n', ''),
     # The drawer's outline (#25).
     'outline-second-not-forwarded': ('view', '        [firstView showPageInOutline: pageNumber];\n        return;\n', '        return;\n'),
@@ -156,6 +160,8 @@ view_methods = [last_method(view_source, s) for s in (
     # The toolbar's page number field and the views' setup when the nib is loaded and the PDF is opened (#14).
     '- (void)awakeFromNib\n', '- (void) showForSecond;', '- (void) displayPageChange:', '- (void) goToKitPageNumber:',
     '- (NSInteger) getModifiedValue:', '- (void) goToKitPage: (id)sender',
+    # The magnification typed in the single window toolbar (#101).
+    '- (void) changeScale: sender',
     # The page number field follows the page of the active part through these notifications.
     '- (void) notificationSetup;', '- (void) pageChanged:', '- (void) makePageChanges:')]
 # The content measured for Fit to Content Width is in page coordinates and holds for any turn (#81).
@@ -300,6 +306,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (id)myPDFKitView { return self.window.myPDFKitView; }
 - (id)myPDFKitView2 { return self.window.myPDFKitView2; }
 - (NSWindow *)pagenumberPanel { return nil; }
+- (NSWindow *)magnificationPanel { return nil; }
 - (void)updatePreviewLayoutControls { self.layoutUpdates++; }
 @end
 @interface MyPDFKitView : PDFView {
@@ -317,6 +324,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
     NSTableView *_searchTable;
     // The toolbar's page number fields: the Preview window's and the single window's.
     NSTextField *currentPage0, *scurrentPage, *currentPage1;
+    NSTextField *stotalPage;
     NSInteger totalPages, currentMouseMode;
     NSMatrix *mouseModeMatrix;
     NSMenu *mouseModeMenu;
@@ -393,6 +401,8 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)usePageField:(NSTextField *)field singleWindowField:(NSTextField *)single {
     currentPage0 = field; scurrentPage = single;
 }
+// As the nib connects it: the single window's magnification only to the first view (#101).
+- (void)useSingleWindowScaleField:(NSTextField *)single { smyScale = single; }
 // As the nib connects it: the drawer's outline only to the first view.
 - (void)useOutlineView:(NSOutlineView *)outlineView { _outlineView = outlineView; }
 - (NSString *)romanStringValue:(NSInteger)n { return @"i"; }
@@ -513,7 +523,7 @@ static NSString *selectionText(PDFView *v) { return v.currentSelection.string ?:
 typedef struct {
     TestWindow *window; MyPDFKitView *upper, *lower;
     TestDocument *document; NSTextField *scaleField; NSTableView *searchTable; NSSearchField *searchField;
-    NSTextField *pageField, *singlePageField;
+    NSTextField *pageField, *singlePageField, *singleScaleField;
 } Preview;
 static Preview makePreview(PDFDocument *doc, BOOL sideBySide) {
     TestWindow *w = [[TestWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 900)
@@ -544,10 +554,14 @@ static Preview makePreview(PDFDocument *doc, BOOL sideBySide) {
     NSTextField *pageField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 50, 20)];
     NSTextField *singlePageField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 50, 20)];
     [w.contentView addSubview:pageField];
+    // The magnification field of the single window's toolbar (#101).
+    NSTextField *singleScaleField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 50, 20)];
+    [w.contentView addSubview:singleScaleField];
     for (MyPDFKitView *v in @[a, b]) {
         v.myPDFWindow = w; v.myDocument = document;
         [v useScaleField:field stepper:stepper searchTable:table];
         [v usePageField:pageField singleWindowField:v == a ? singlePageField : nil];
+        [v useSingleWindowScaleField:v == a ? singleScaleField : nil];
         [NSNotificationCenter.defaultCenter addObserver:v selector:@selector(scaleChanged:) name:PDFViewScaleChangedNotification object:v];
     }
     [a awakeFromNib]; [b awakeFromNib];
@@ -557,7 +571,7 @@ static Preview makePreview(PDFDocument *doc, BOOL sideBySide) {
     settle(w);
     flags = sideBySide ? NSEventModifierFlagOption : 0; [w splitPdfKitWindow:nil]; flags = 0;
     settle(w);
-    return (Preview){w, a, b, document, field, table, search, pageField, singlePageField};
+    return (Preview){w, a, b, document, field, table, search, pageField, singlePageField, singleScaleField};
 }
 
 // The place of a part's pinned popup: the page under its upper left corner and the corner on it.
@@ -598,6 +612,9 @@ static void checkControls(Preview p, NSString *name) {
     check(p.scaleField.integerValue == lround(active.scaleFactor * 100),
           describe(name, [NSString stringWithFormat:@"the magnification field shows the active part (%ld for %.0f)",
                           (long)p.scaleField.integerValue, active.scaleFactor * 100]));
+    check(p.singleScaleField.integerValue == lround(active.scaleFactor * 100),
+          describe(name, [NSString stringWithFormat:@"the single window's magnification shows the active part (%ld for %.0f)",
+                          (long)p.singleScaleField.integerValue, active.scaleFactor * 100]));
     check(p.searchTable.delegate == (id)active, describe(name, @"the search results work with the active part"));
     NSInteger page = (NSInteger)[active.document indexForPage:active.currentPage] + 1;
     check(p.pageField.integerValue == page && p.singlePageField.integerValue == page,
@@ -965,6 +982,32 @@ int main(int argc, char **argv) { @autoreleasepool {
         [p.window splitPdfKitWindow:nil]; settle(p.window);
         enterPage(p, p.pageField, @"2");
         check(!p.window.windowIsSplit && pageOf(p.upper) == 2, describe(name, @"the unsplit window goes to the page typed"));
+        [p.window close];
+    }
+    for (NSNumber *sideBySide in @[@NO, @YES]) {
+        // The single window toolbar's magnification is connected only to the first part. It shows
+        // the magnification of the part clicked last and a magnification typed there sets that
+        // part, also the second one; the other part keeps its magnification (#101).
+        NSString *name = sideBySide.boolValue ? @"single window magnification, side by side" : @"single window magnification, top and bottom";
+        Preview p = makePreview(doc, sideBySide.boolValue);
+        [p.upper setMagnification:0.8]; [p.lower setMagnification:1.5]; settle(p.window);
+        [p.window makeFirstResponder:p.lower]; settle(p.window);
+        checkControls(p, [name stringByAppendingString:@", second part clicked"]);
+        [p.window makeFirstResponder:p.upper]; settle(p.window);
+        checkControls(p, [name stringByAppendingString:@", first part clicked"]);
+        [p.window makeFirstResponder:p.lower]; settle(p.window);
+        p.singleScaleField.integerValue = 120;
+        [p.upper changeScale:p.singleScaleField]; settle(p.window);
+        check(near(p.lower.scaleFactor - 1.2) && near(p.upper.scaleFactor - 0.8),
+              describe(name, [NSString stringWithFormat:@"a magnification typed sets the second part (%.2f, first part %.2f)", p.lower.scaleFactor, p.upper.scaleFactor]));
+        check(p.window.activeView == p.lower, describe(name, @"the second part stays active"));
+        checkControls(p, [name stringByAppendingString:@", typed for the second part"]);
+        [p.window makeFirstResponder:p.upper]; settle(p.window);
+        p.singleScaleField.integerValue = 90;
+        [p.upper changeScale:p.singleScaleField]; settle(p.window);
+        check(near(p.upper.scaleFactor - 0.9) && near(p.lower.scaleFactor - 1.2),
+              describe(name, [NSString stringWithFormat:@"a magnification typed sets the first part (%.2f, second part %.2f)", p.upper.scaleFactor, p.lower.scaleFactor]));
+        checkControls(p, [name stringByAppendingString:@", typed for the first part"]);
         [p.window close];
     }
     for (NSNumber *withPDF in @[@YES, @NO]) {

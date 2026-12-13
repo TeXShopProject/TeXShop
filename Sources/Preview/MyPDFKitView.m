@@ -366,11 +366,20 @@ static PDFSelection *TSSelectionInDocument(PDFSelection *selection, PDFDocument 
     currentMouseMode = mouseMode;
     [mouseModeMatrix selectCellWithTag: mouseMode];
     [[mouseModeMenu itemWithTag: mouseMode] setState: NSControlStateValueOn];
-    // Only the first view is connected to the page number field of the single window
-    // toolbar; the second view shows its page there too (#14).
+    // Only the first view is connected to the page number, page count and magnification of
+    // the single window toolbar; the second view shows its page (#14) and its magnification
+    // (#101) there too.
     MyPDFKitView *first = self.myDocument.myPDFKitView;
-    if (!scurrentPage && first && first != self)
-        scurrentPage = first->scurrentPage;
+    if (first && first != self) {
+        if (!scurrentPage)
+            scurrentPage = first->scurrentPage;
+        if (!stotalPage)
+            stotalPage = first->stotalPage;
+        if (!smyScale)
+            smyScale = first->smyScale;
+        if (!smyStepper)
+            smyStepper = first->smyStepper;
+    }
     // The arrows beside the magnification go through TSZoomSteps.h (-doStepper:).
     TSPrepareZoomStepper(myStepper);
     TSPrepareZoomStepper(smyStepper);
@@ -3181,6 +3190,16 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 	NSInteger		scale;
 	double	magSize;
 	
+	// The magnification of the single window toolbar is connected to the first view; it sets
+	// the part used last, as the arrows beside it do (#101).
+	if (sender != nil && sender == smyScale) {
+		MyPDFKitView *part = (MyPDFKitView *)self.myPDFWindow.activeView;
+		if ([part isKindOfClass:[MyPDFKitView class]] && part != self && part.window == self.window) {
+			[part changeScale: sender];
+			return;
+		}
+	}
+
 	// A pinned popup stays, growing and shrinking with the page it is on (#35).
 	[self cleanupMarqueeKeepingPinnedLinkPreview];
 
