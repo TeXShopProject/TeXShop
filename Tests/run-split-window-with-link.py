@@ -68,7 +68,7 @@ view_methods = [last_method(view_source, s) for s in (
     '- (void)saveLocation\n', '- (void)saveLocationAt:', '- (void)restoreLocation\n', '- (NSInteger)index\n', '- (void)moveSplitToCorrectSpot:', '- (void)settlePagedScrollers\n', '- (NSPoint)readableTopInWindow\n',
     '- (BOOL)hasPinnedLinkPreview\n', '- (TSLinkPreviewView *)detachPinnedLinkPreviewWithWindowFrame:',
     '- (BOOL)placePinnedLinkPreview:', '- (void)attachPinnedLinkPreview:', '- (void)keepPinnedLinkPreviewInView\n', '- (void)closePinnedLinkPreview\n', '- (void)keepPinnedLinkPreviewThroughMove\n', '- (BOOL)beginKeepingPinnedLinkPreviewOnPage\n', '- (void)endKeepingPinnedLinkPreviewOnPage:',
-    '- (void)setMagnification: (double)magnification', '- (void) scaleChanged: (NSNotification *) notification',
+    '- (void)setMagnification: (double)magnification', '- (void) scaleChanged: (NSNotification *) notification', '- (BOOL)isPartInUse\n',
     '- (void)fixMagnificationControls\n', '- (void)fixStuff\n', '- (void)resetSearchDelegate\n',
     '- (BOOL)becomeFirstResponder\n', '- (void)becomeActiveView\n',
     '- (void)awakeFromNib\n', '- (void) showForSecond;', '- (void) displayPageChange:', '- (void) goToKitPageNumber:',
@@ -181,7 +181,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
     NSTextField *myScale, *smyScale, *myScale1;
     NSStepper *myStepper, *smyStepper, *myStepper1;
     NSTableView *_searchTable;
-    NSTextField *currentPage0, *scurrentPage, *currentPage1;
+    NSTextField *currentPage0, *scurrentPage, *currentPage1, *stotalPage;
     NSInteger totalPages, currentMouseMode;
     NSMatrix *mouseModeMatrix;
     NSMenu *mouseModeMenu;
