@@ -619,7 +619,7 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     // the words and text symbols are in the color of text, not in the gray of a title whose frame is hidden.
     for (NSString *outlet in @[@"environbuttonmatrix", @"typefacebuttonmatrix", @"functionsbuttonmatrix", @"greekbuttonmatrix", @"custombuttonmatrix", @"mathbuttonmatrix"]) {
         NSButtonCell *cell = [[panel valueForKey:outlet] cellWithTag:0];
-        Expect(cell.showsBorderOnlyWhileMouseInside == outlinesOnHover && [NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelButtonCell"],
+        Expect(cell.showsBorderOnlyWhileMouseInside == outlinesOnHover && [cell isKindOfClass:NSClassFromString(@"TSLaTeXPanelButtonCell")],
                name([outlet stringByAppendingString:@" show a rounded frame as LPanelOutlines says"]));
         if (cell.title.length)
             Expect([[cell.attributedTitle attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:NSColor.labelColor], name([outlet stringByAppendingString:@" are in the color of text"]));
@@ -644,6 +644,77 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
             Expect([cell.image.name isEqual:picture] && cell.title.length == 0 && cell.imagePosition == NSImageOnly && [cell.accessibilityLabel isEqual:command],
                    name([NSString stringWithFormat:@"%s button %ld shows %@ and is read as %@", pictures[i].key, (long)tag, picture, command]));
         }
+    }
+    // The empty set button offers \varnothing as another shape: a click inserts the shape chosen, the menu of its
+    // corner (here its VoiceOver actions, which choose the same way) chooses a shape, which the button then shows
+    // and LaTeXPanelShapes keeps; choosing \emptyset again forgets the choice. A saved value that is no shape
+    // counts as \emptyset.
+    {
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        NSMatrix *math = [panel valueForKey:@"mathbuttonmatrix"];
+        NSButtonCell *cell = [math cellWithTag:6];
+        NSString *own = completion[@"Math"][6];
+        void (^click)(void) = ^{ [listener.posted removeAllObjects]; [math selectCellWithTag:6]; [panel putmath:math]; };
+        Expect([NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"] && cell.accessibilityCustomActions.count == 2
+               && [cell.accessibilityCustomActions[0].name isEqual:own] && [cell.accessibilityCustomActions[1].name isEqual:@"\\varnothing"],
+               name(@"the empty set button offers \\emptyset and \\varnothing"));
+        click();
+        Expect([listener.posted.lastObject isEqual:own] && [cell.image.name isEqual:@"m7"], name(@"the empty set button inserts \\emptyset at first"));
+        [listener.posted removeAllObjects];
+        cell.accessibilityCustomActions[1].handler();
+        Expect([listener.posted.lastObject isEqual:@"\\varnothing"] && [cell.image.name isEqual:@"m7v2"] && cell.image != nil
+               && [cell.accessibilityLabel isEqual:@"\\varnothing"] && [[defaults dictionaryForKey:@"LaTeXPanelShapes"][@"emptyset"] isEqual:@1],
+               name(@"choosing \\varnothing inserts it, shows it and keeps it"));
+        click();
+        Expect([listener.posted.lastObject isEqual:@"\\varnothing"], name(@"the empty set button then inserts \\varnothing"));
+        [listener.posted removeAllObjects];
+        cell.accessibilityCustomActions[0].handler();
+        Expect([listener.posted.lastObject isEqual:own] && [cell.image.name isEqual:@"m7"] && [cell.accessibilityLabel isEqual:own]
+               && [defaults dictionaryForKey:@"LaTeXPanelShapes"][@"emptyset"] == nil, name(@"choosing \\emptyset again forgets the choice"));
+        for (id saved in @[@5, @"1", @-1]) {
+            [defaults setObject:@{@"emptyset": saved} forKey:@"LaTeXPanelShapes"];
+            click();
+            Expect([listener.posted.lastObject isEqual:own], name([NSString stringWithFormat:@"a saved shape %@ counts as \\emptyset", saved]));
+        }
+        [defaults removeObjectForKey:@"LaTeXPanelShapes"];
+    }
+    // Every button with other shapes: 23 of them, each offering its own command first. Choosing each shape inserts
+    // it, shows its picture (the button's own with v and the number of the shape) and makes a click insert it;
+    // choosing the button's own again leaves nothing kept.
+    {
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        NSInteger count = 0;
+        struct { const char *outlet, *action, *key, *prefix; NSInteger shift; } groups[] = {
+            {"mathbuttonmatrix", "putmath:", "Math", "m", 0},
+            {"symbolsbuttonmatrix", "putsymbols:", "Symbols", "s", 0},
+            {"greekbuttonmatrix", "putgreek:", "Greek", "g", 14},
+        };
+        for (size_t g = 0; g < 3; g++) {
+            NSMatrix *m = [panel valueForKey:@(groups[g].outlet)];
+            for (NSButtonCell *cell in m.cells) {
+                if (![NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"]) continue;
+                count++;
+                NSInteger tag = cell.tag, entry = tag > 29 ? tag - groups[g].shift : tag;
+                NSString *own = completion[@(groups[g].key)][entry];
+                NSArray<NSAccessibilityCustomAction *> *actions = cell.accessibilityCustomActions;
+                Expect(actions.count >= 2 && [actions[0].name isEqual:own], name([NSString stringWithFormat:@"%@ offers its own command first", own]));
+                for (NSInteger i = (NSInteger)actions.count - 1; i >= 0; i--) {
+                    NSString *picture = i == 0 ? [NSString stringWithFormat:@"%s%ld", groups[g].prefix, (long)entry + 1]
+                                               : [NSString stringWithFormat:@"%s%ldv%ld", groups[g].prefix, (long)entry + 1, (long)i + 1];
+                    [listener.posted removeAllObjects];
+                    actions[i].handler();
+                    BOOL chosen = [listener.posted.lastObject isEqual:actions[i].name] && [cell.image.name isEqual:picture] && cell.image != nil
+                        && [cell.accessibilityLabel isEqual:actions[i].name];
+                    [listener.posted removeAllObjects];
+                    [m selectCellWithTag:tag];
+                    ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@(groups[g].action)), m);
+                    Expect(chosen && [listener.posted.lastObject isEqual:actions[i].name],
+                           name([NSString stringWithFormat:@"%@: choosing %@ shows %@ and a click inserts it", own, actions[i].name, picture]));
+                }
+            }
+        }
+        Expect(count == 23, name([NSString stringWithFormat:@"23 buttons offer other shapes (%ld)", (long)count]));
+        Expect([defaults dictionaryForKey:@"LaTeXPanelShapes"].count == 0, name(@"choosing each button's own shape again leaves nothing kept"));
     }
     // The pictures of the symbols in the color of text: dark in light appearance, light in dark appearance,
     // whether or not the application has asked for templates (TSTextView does in dark appearance).
