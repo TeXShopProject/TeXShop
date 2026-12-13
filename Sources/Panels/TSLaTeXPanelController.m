@@ -174,6 +174,31 @@ static NSArray<NSDictionary *> *TSLaTeXPanelVariantDefinitions(void)
 	];
 }
 
+// Draws a matrix of buttons again as the pointer enters it, moves over it and leaves it, so that a filled frame
+// follows the pointer (TSPointerIsOver). The owner of the matrix's tracking area; the controller keeps it.
+@interface TSLaTeXPanelPointerWatcher : NSObject
+@property (weak) NSMatrix *matrix;
+@end
+
+@implementation TSLaTeXPanelPointerWatcher
+
+- (void)mouseEntered:(NSEvent *)event
+{
+	[self.matrix setNeedsDisplay:YES];
+}
+
+- (void)mouseMoved:(NSEvent *)event
+{
+	[self.matrix setNeedsDisplay:YES];
+}
+
+- (void)mouseExited:(NSEvent *)event
+{
+	[self.matrix setNeedsDisplay:YES];
+}
+
+@end
+
 @interface TSLaTeXPanelController ()
 // The two groups of buttons: symbols above, environments below. Each shows the page chosen with the
 // segmented control above it.
@@ -181,6 +206,8 @@ static NSArray<NSDictionary *> *TSLaTeXPanelVariantDefinitions(void)
 @property (strong) NSArray<NSSegmentedControl *> *pageChoosers;
 // The buttons with other shapes of their symbols.
 @property (strong) NSArray<TSLaTeXPanelVariant *> *variants;
+// The owners of the tracking areas of the matrices of buttons.
+@property (strong) NSMutableArray<TSLaTeXPanelPointerWatcher *> *pointerWatchers;
 @end
 
 // The pictures of what the Math, Symbols and Greek buttons insert, as TeX sets it: m1-m55, s1-s55 and g1-g41
@@ -685,29 +712,6 @@ static NSRect TSUnionOfSubviews(NSView *view)
 }
 
 // Choosing a page with the segmented control above it.
-// The pointer over a matrix of buttons: draw it again (arrangeControls).
-- (void)redrawMatrixOfEvent:(NSEvent *)event
-{
-	id matrix = [[[event trackingArea] userInfo] objectForKey:@"matrix"];
-	if ([matrix isKindOfClass:[NSMatrix class]])
-		[(NSMatrix *)matrix setNeedsDisplay:YES];
-}
-
-- (void)mouseEntered:(NSEvent *)event
-{
-	[self redrawMatrixOfEvent:event];
-}
-
-- (void)mouseMoved:(NSEvent *)event
-{
-	[self redrawMatrixOfEvent:event];
-}
-
-- (void)mouseExited:(NSEvent *)event
-{
-	[self redrawMatrixOfEvent:event];
-}
-
 - (void)choosePage:(NSSegmentedControl *)sender
 {
 	NSUInteger index = [self.pageChoosers indexOfObject:sender];
@@ -766,9 +770,14 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		[matrix sizeToCells];
 		// Each matrix is drawn again as the pointer moves over it and leaves it, so that a filled frame follows
 		// the pointer even where AppKit's note of the button under it is wrong (TSPointerIsOver).
+		TSLaTeXPanelPointerWatcher *watcher = [[TSLaTeXPanelPointerWatcher alloc] init];
+		watcher.matrix = matrix;
+		if (self.pointerWatchers == nil)
+			self.pointerWatchers = [NSMutableArray array];
+		[self.pointerWatchers addObject:watcher];
 		[matrix addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
 			options:NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect
-			owner:self userInfo:@{@"matrix": matrix}]];
+			owner:watcher userInfo:nil]];
 	}
 
 	// Each page as large as its largest group of buttons; the panel as wide as the widest page.
