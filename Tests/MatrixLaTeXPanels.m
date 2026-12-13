@@ -695,8 +695,8 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
             first.highlighted = NO;
             NSTrackingArea *tracking = nil;
             for (NSTrackingArea *area in matrix.trackingAreas)
-                if ((area.options & NSTrackingMouseMoved) && (area.options & NSTrackingMouseEnteredAndExited) && area.owner != nil && area.owner != panel && area.userInfo == nil) tracking = area;
-            Expect((tracking != nil) == outlinesOnHover, name([outlet stringByAppendingString:outlinesOnHover ? @" has a tracking area for the pointer, owned by its own watcher" : @" follows no pointer when its outlines show all the time"]));
+                if ((area.options & NSTrackingMouseMoved) && (area.options & NSTrackingMouseEnteredAndExited) && !(area.options & NSTrackingInVisibleRect) && NSEqualRects(area.rect, matrix.bounds) && area.owner != nil && area.owner != panel && area.userInfo == nil) tracking = area;
+            Expect((tracking != nil) == outlinesOnHover, name([outlet stringByAppendingString:outlinesOnHover ? @" has a tracking area for the pointer over its own bounds, owned by its own watcher" : @" follows no pointer when its outlines show all the time"]));
             NSEventType types[] = {NSEventTypeMouseEntered, NSEventTypeMouseMoved, NSEventTypeMouseExited};
             SEL selectors[] = {@selector(mouseEntered:), @selector(mouseMoved:), @selector(mouseExited:)};
             for (int t = 0; t < 3 && tracking; t++) {
