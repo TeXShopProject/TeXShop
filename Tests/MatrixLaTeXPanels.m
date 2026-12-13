@@ -563,6 +563,12 @@ static void CheckMatrixSpreadsheet(NSString *language, NSString *path, Listener 
     Expect(!other.isEnabled && [other.stringValue hasSuffix:@"y"], name([@"tabular keeps what is being typed: " stringByAppendingString:other.stringValue]));
 }
 
+// The VoiceOver actions of a button that choose its shapes: between Insert and Edit This Button….
+static NSArray<NSAccessibilityCustomAction *> *ShapeActions(NSCell *cell) {
+    NSArray<NSAccessibilityCustomAction *> *all = cell.accessibilityCustomActions;
+    return all.count >= 2 ? [all subarrayWithRange:NSMakeRange(1, all.count - 2)] : @[];
+}
+
 static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listener, BOOL outlinesOnHover) {
     [NSUserDefaults.standardUserDefaults setObject:outlinesOnHover ? @"YES" : @"NO" forKey:@"LPanelOutlines"];
     NSWindow *w = nil;
@@ -778,20 +784,20 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         NSString *own = completion[@"Math"][6];
         NSString *(^kept)(void) = ^NSString *{ return [defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"][@"Chosen"]; };
         void (^click)(void) = ^{ [listener.posted removeAllObjects]; [math selectCellWithTag:6]; [panel putmath:math]; };
-        Expect([NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"] && cell.accessibilityCustomActions.count == 2
-               && [cell.accessibilityCustomActions[0].name isEqual:own] && [cell.accessibilityCustomActions[1].name isEqual:@"\\varnothing"],
+        Expect([NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"] && ShapeActions(cell).count == 2
+               && [ShapeActions(cell)[0].name isEqual:own] && [ShapeActions(cell)[1].name isEqual:@"\\varnothing"],
                name(@"the empty set button offers \\emptyset and \\varnothing"));
         click();
         Expect([listener.posted.lastObject isEqual:own] && [cell.image.name isEqual:@"m7"], name(@"the empty set button inserts \\emptyset at first"));
         [listener.posted removeAllObjects];
-        cell.accessibilityCustomActions[1].handler();
+        ShapeActions(cell)[1].handler();
         Expect([listener.posted.lastObject isEqual:@"\\varnothing"] && [cell.image.name isEqual:@"m7v2"] && cell.image != nil
                && [cell.accessibilityLabel isEqual:@"\\varnothing"] && [kept() isEqual:@"Math.6/varnothing"],
                name(@"choosing \\varnothing inserts it, shows it and keeps it"));
         click();
         Expect([listener.posted.lastObject isEqual:@"\\varnothing"], name(@"the empty set button then inserts \\varnothing"));
         [listener.posted removeAllObjects];
-        cell.accessibilityCustomActions[0].handler();
+        ShapeActions(cell)[0].handler();
         Expect([listener.posted.lastObject isEqual:own] && [cell.image.name isEqual:@"m7"] && [cell.accessibilityLabel isEqual:own]
                && [kept() isEqual:@"Math.6/emptyset"], name(@"choosing \\emptyset again keeps that choice"));
         for (id saved in @[@"Math.6/nothing", @5]) {
@@ -819,7 +825,7 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
                 count++;
                 NSInteger tag = cell.tag, entry = tag > 29 ? tag - groups[g].shift : tag;
                 NSString *own = completion[@(groups[g].key)][entry];
-                NSArray<NSAccessibilityCustomAction *> *actions = cell.accessibilityCustomActions;
+                NSArray<NSAccessibilityCustomAction *> *actions = ShapeActions(cell);
                 Expect(actions.count >= 2 && [actions[0].name isEqual:own], name([NSString stringWithFormat:@"%@ offers its own command first", own]));
                 for (NSInteger i = (NSInteger)actions.count - 1; i >= 0; i--) {
                     NSString *picture = i == 0 ? [NSString stringWithFormat:@"%s%ld", groups[g].prefix, (long)entry + 1]
@@ -878,8 +884,8 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
 // typeface or custom button shows the environment or command it now inserts, a button given a name shows it, and
 // a text that begins with neither shows its first visible characters. Thirty custom buttons fill the five rows and
 // the last one can be pressed; the panel keeps its top left corner, and the custom buttons stay as large as the
-// Functions buttons whatever their titles. No file is watched or opened, and the button that will open the settings
-// keeps its place, hidden.
+// Functions buttons whatever their titles. No file is watched or opened, and the button that opens the settings is
+// shown in its place.
 // The document controller of the test: it records the own text files it is asked to open.
 @interface RecordingOpener : NSDocumentController <TSOwnTextFileOpening>
 @property (strong) NSMutableArray<NSURL *> *opened;
@@ -989,15 +995,15 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         NSArray<NSAccessibilityCustomAction *> *actions = cell.accessibilityCustomActions;
         [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/varnothing", @"\\varnothing{}")]}}} forKey:TSLaTeXPanelButtonsKey];
         [listener.posted removeAllObjects];
-        Expect(actions.count == 2 && !actions[1].handler() && listener.posted.count == 0, @"an action whose command changed inserts nothing and fails");
-        Expect([cell.accessibilityCustomActions[0].name isEqual:@"\\varnothing{}"], @"the actions are made again from the store");
+        Expect(actions.count == 4 && !actions[2].handler() && listener.posted.count == 0, @"an action whose command changed inserts nothing and fails");
+        Expect([cell.accessibilityCustomActions[1].name isEqual:@"\\varnothing{}"], @"the actions are made again from the store");
         id observer = [NSNotificationCenter.defaultCenter addObserverForName:TSLaTeXPanelWillMakeMenuNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
             [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"\\pending")]}}} forKey:TSLaTeXPanelButtonsKey];
         }];
         actions = cell.accessibilityCustomActions;
-        Expect([actions[0].name isEqual:@"\\varnothing{}"], @"asking for the actions saves nothing typed");
+        Expect([actions[1].name isEqual:@"\\varnothing{}"], @"asking for the actions saves nothing typed");
         [listener.posted removeAllObjects];
-        Expect(!actions[1].handler() && listener.posted.count == 0, @"an action whose command changed when what was typed was saved inserts nothing and fails");
+        Expect(!actions[2].handler() && listener.posted.count == 0, @"an action whose command changed when what was typed was saved inserts nothing and fails");
         [NSNotificationCenter.defaultCenter removeObserver:observer];
         // A shape left alone, but the button with one shape now: the action fails and nothing is kept.
         actions = cell.accessibilityCustomActions;
@@ -1006,12 +1012,13 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
             [defaults setObject:one forKey:TSLaTeXPanelButtonsKey];
         }];
         [listener.posted removeAllObjects];
-        Expect(!actions[0].handler() && listener.posted.count == 0 && [[defaults objectForKey:TSLaTeXPanelButtonsKey] isEqual:one],
+        Expect(!actions[1].handler() && listener.posted.count == 0 && [[defaults objectForKey:TSLaTeXPanelButtonsKey] isEqual:one],
                @"an action of a button left with one shape inserts nothing and keeps nothing");
         [NSNotificationCenter.defaultCenter removeObserver:observer];
         [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"\\pending")]}}} forKey:TSLaTeXPanelButtonsKey];
         actions = cell.accessibilityCustomActions;
-        Expect([actions[0].name isEqual:@"\\pending"] && actions[0].handler() && [listener.posted.lastObject isEqual:@"\\pending"],
+        // The varnothing shape is not removed now, so the button has its two shapes again: Insert, two shapes, Edit This Button….
+        Expect(actions.count == 4 && [actions[0].name containsString:@"\\pending"] && actions[0].handler() && [listener.posted.lastObject isEqual:@"\\pending"],
                @"the actions made again show what was saved");
     }
 
@@ -1020,10 +1027,10 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     Expect([[typeface cellWithTag:0].title isEqual:@"\\emph"] && [[custom cellWithTag:0].title isEqual:@"\\section"] && [defaults objectForKey:TSLaTeXPanelButtonsKey] != nil
            && [[defaults objectForKey:TSLaTeXPanelButtonsKey] isEqual:@"broken"], @"a broken value shows the buttons TeXShop comes with and is left as it is");
 
-    // No pencil, nothing opened, no completion.plist; the place of the settings button is kept, hidden.
+    // No pencil, nothing opened, no completion.plist; the settings button is shown beside the lower segmented control.
     RecordingOpener *opener = (RecordingOpener *)NSDocumentController.sharedDocumentController;
     NSButton *settings = [panel valueForKey:@"settingsButton"];
-    Expect(opener.opened.count == 0 && settings.isHidden && settings.superview == w.contentView, @"no file is opened; the settings button is hidden in its place");
+    Expect(opener.opened.count == 0 && !settings.isHidden && settings.superview == w.contentView && settings.action != NULL && settings.accessibilityLabel.length, @"no file is opened; the settings button is shown in its place");
     Expect(![NSFileManager.defaultManager fileExistsAtPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/TeXShop/LatexPanel"]], @"no LatexPanel folder is made");
     BOOL pencil = NO;
     for (NSView *v in w.contentView.subviews)

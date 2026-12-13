@@ -1252,6 +1252,23 @@ static void TSInstallAdvancedFindFieldStyle(void)
 	}
 }
 
+// Show LaTeX Panel in Settings › LaTeX Panel: the panel shown, and the Window menu saying so.
+- (void)showLaTeXPanelFromSettings:(id)sender
+{
+	[[TSLaTeXPanelController sharedInstance] showWindow:self];
+	for (NSMenuItem *item in [[NSApp windowsMenu] itemArray])
+		if ([item action] == @selector(displayLatexPanel:)) {
+			[item setTitle:NSLocalizedString(@"Close LaTeX Panel", @"Close LaTeX Panel")];
+			[item setTag:1];
+		}
+}
+
+// The panel's Edit This Button… and its gear: Settings › LaTeX Panel at a group and button.
+- (void)showLaTeXPanelSettings:(TSLaTeXPanelSettingsRequest *)request
+{
+	request.chosen = [[TSPreferences sharedInstance] showLaTeXPanelSettingsWithGroup:request.group button:request.button];
+}
+
 - (IBAction)displayMatrixPanel:(id)sender
 {
 	if ([sender tag] == 0) {

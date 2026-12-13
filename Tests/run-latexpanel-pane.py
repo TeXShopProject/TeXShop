@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Settings › LaTeX Panel and the ways to it from the LaTeX Panel (LaTeXPanelPane.m), offscreen with defaults in
+memory and the folders of a temporary home: the groups and buttons, the choice kept, the shapes, saving what is typed
+(after a pause, before every change, once, and not when it is as saved), Undo and Redo of the pane and of its fields,
+the read-only state, Export and Import, the search, 30 custom buttons at most, the marks as tokens; and from the panel,
+saving what is typed before a button inserts, Edit This Button… (failing while a sheet is open) and the gear.
+
+  --mutations   also check that the checks find deliberate faults"""
+from pathlib import Path
+import os, subprocess, sys, tempfile
+from source_tree import include_args, source_file
+from panel_sources import DEFINE, panel_controller_sources, panel_environment
+root = Path(__file__).resolve().parents[1]
+pane_source = source_file(root, 'TSLaTeXPanelPaneController.m')
+panel_source = source_file(root, 'TSLaTeXPanelController.m')
+store_source = source_file(root, 'TSLaTeXPanelStore.m')
+MUTATIONS = {
+    'a save of what is saved clears the field': (pane_source, '		// As saved already: nothing is written, and the field keeps its own Undo and Redo.\n		self.committing = NO;\n',
+                                                 '		self.committing = NO;\n		[[view undoManager] removeAllActions];\n'),
+    'a move does not save what is typed first': (pane_source, '	NSString *moved = from < [[self currentButton].shapes count] ? [self currentButton].shapes[from].identifier : nil;\n	[self commitPendingEdit];\n',
+                                                 '	NSString *moved = from < [[self currentButton].shapes count] ? [self currentButton].shapes[from].identifier : nil;\n'),
+    'Redo goes to the pane while typing': (pane_source, '	if ([self fieldHasUnsavedInput:view]) {\n		// Typed and not saved: only the field\'s own Redo.',
+                                           '	if (NO) {\n		// Typed and not saved: only the field\'s own Redo.'),
+    'a duplicate not shown is put right by deleting the button or Reset All only': (store_source, 'repair:deletable ? TSLaTeXPanelRepairDeleteShape : custom', 'repair:NO ? TSLaTeXPanelRepairDeleteShape : custom'),
+    'a duplicate not shown in a default button is put right by its reset': (store_source, 'custom ? TSLaTeXPanelRepairDeleteButton : TSLaTeXPanelRepairResetAll];', 'custom ? TSLaTeXPanelRepairDeleteButton : repair];'),
+    'deleting a custom button keeps its duplicates': (store_source, 'if (identifier == nil || ![deleted containsObject:TSLaTeXPanelNormalizedIdentifier(identifier)])', 'if (YES)'),
+    'a change is written into a Buttons that is not a dictionary': (store_source, '	if (!TSContainerIsSound(current, key))\n		return nil;\n', ''),
+    'a place only Reset All puts right leaves the other advice': (pane_source, '	BOOL all = [repairs count] < [problems count] || [repairs containsObject:@(TSLaTeXPanelRepairResetAll)];', '	BOOL all = NO;'),
+    'Edit This Button… always succeeds': (panel_source, '		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];',
+                                          '		[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];\n		return YES;'),
+}
+
+
+def run(replaced=None):
+    with tempfile.TemporaryDirectory(prefix='texshop-latexpanel-pane-') as tmp:
+        tmp = Path(tmp)
+        sources = [str(p) for p in [*map(Path, panel_controller_sources(root)), source_file(root, 'TSLaTeXPanelPaneController.m'),
+                                    source_file(root, 'TSLaTeXPanelButtonGrid.m'), source_file(root, 'TSListBottomBar.m'),
+                                    source_file(root, 'TSPlaceholderToken.m'), source_file(root, 'TSSettingsStateStore.m'),
+                                    source_file(root, 'TSSettingsSearch.m'), source_file(root, 'TSSettingsCategory.m'),
+                                    source_file(root, 'TSPreferenceProfile.m')]]
+        if replaced:
+            path, text = replaced
+            copy = tmp / path.name
+            copy.write_text(text, encoding='utf-8')
+            sources = [str(copy) if s == str(path) else s for s in sources]
+        binary = tmp / 'LaTeXPanelPane'
+        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'UniformTypeIdentifiers', DEFINE,
+                        '-I', str(root / 'Tests'), *include_args(root), str(root / 'Tests/LaTeXPanelPane.m'), *sources, '-o', str(binary)], check=True)
+        private = tmp / 'tmp'; private.mkdir()
+        work = tmp / 'work'; work.mkdir()
+        env = dict(panel_environment(root, tmp / 'home'), HOME=str(tmp / 'home'), TMPDIR=str(private) + '/')
+        nib = root / 'Resources/Interfaces/Base.lproj/completionpanel1.2.nib'
+        nib = nib / 'keyedobjects-101300.nib' if (nib / 'keyedobjects-101300.nib').exists() else nib / 'keyedobjects.nib'
+        return subprocess.run([str(binary), str(nib), str(work)], capture_output=True, text=True, timeout=300, env=env)
+
+
+result = run()
+print(result.stdout, end=''); print(result.stderr, end='', file=sys.stderr)
+assert result.returncode == 0, 'the checks of Settings › LaTeX Panel failed'
+if '--mutations' in sys.argv:
+    for name, (path, before, after) in MUTATIONS.items():
+        original = path.read_text(encoding='utf-8')
+        assert original.count(before) == 1, name
+        r = run((path, original.replace(before, after)))
+        assert r.returncode != 0, 'mutation went unnoticed: ' + name
+        print('DETECTED %s: %s' % (name, ([l for l in r.stderr.splitlines() if 'FAIL' in l] or ['failed'])[0]))

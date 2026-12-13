@@ -46,7 +46,19 @@ static BOOL TSShowsOutlineOnHover(NSCell *cell)
 	return [objc_getAssociatedObject(cell, TSOutlineOnHoverKey) boolValue];
 }
 
+// What makes the VoiceOver actions of a button each time they are asked for (applyButtons).
+static const void *TSActionMakerKey = &TSActionMakerKey;
+typedef NSArray<NSAccessibilityCustomAction *> *_Nullable (^TSActionMaker)(void);
+// Whether a button may show its frame only under the pointer, as LPanelOutlines asks (arrangeControls).
+static const void *TSOutlineCandidateKey = &TSOutlineCandidateKey;
+
 @implementation TSLaTeXPanelButtonCell
+
+- (NSArray<NSAccessibilityCustomAction *> *)accessibilityCustomActions
+{
+	TSActionMaker make = objc_getAssociatedObject(self, TSActionMakerKey);
+	return make != nil ? make() : [super accessibilityCustomActions];
+}
 
 // Whether the pointer is over the frame of a button now.
 static BOOL TSPointerIsOver(NSRect frame, NSView *view)
@@ -79,10 +91,6 @@ static BOOL TSPointerIsOver(NSRect frame, NSView *view)
 @interface TSLaTeXPanelVariantButtonCell : TSLaTeXPanelButtonCell
 @end
 
-// What makes the VoiceOver actions of a button with other shapes each time they are asked for (applyButtons).
-static const void *TSActionMakerKey = &TSActionMakerKey;
-typedef NSArray<NSAccessibilityCustomAction *> *_Nullable (^TSActionMaker)(void);
-
 // The corner of a button with other shapes, where the chevron is and a click opens the menu.
 static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 {
@@ -93,12 +101,6 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 @implementation TSLaTeXPanelVariantButtonCell
 
 // A title keeps clear of the corner of the chevron.
-- (NSArray<NSAccessibilityCustomAction *> *)accessibilityCustomActions
-{
-	TSActionMaker make = objc_getAssociatedObject(self, TSActionMakerKey);
-	return make != nil ? make() : [super accessibilityCustomActions];
-}
-
 - (NSRect)drawTitle:(NSAttributedString *)title withFrame:(NSRect)frame inView:(NSView *)controlView
 {
 	frame.size.width = [TSLaTeXPanelLayout titleWidthInCellWidth:NSWidth(frame) hasVariant:YES];
@@ -159,23 +161,29 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 @interface TSLaTeXPanelShapeChoice : NSObject
 @property (copy) NSString *button;
 @property (copy) NSString *shape;
+// The place of the button, and what it inserted when the menu was made (Insert).
+@property (copy) NSString *group;
+@property NSInteger tag;
+@property (copy) NSString *command;
 @end
 
 @implementation TSLaTeXPanelShapeChoice
 @end
 
-@interface TSLaTeXPanelController ()
+@interface TSLaTeXPanelController () <NSMenuDelegate>
+// The group of the button last pressed, which the settings open at.
+@property (copy) NSString *lastGroup;
 // The two groups of buttons: symbols above, environments below. Each shows the page chosen with the
 // segmented control above it.
 @property (strong) NSArray<NSTabView *> *buttonPages;
 @property (strong) NSArray<NSSegmentedControl *> *pageChoosers;
 // The owners of the tracking areas of the matrices of buttons.
 @property (strong) NSMutableArray<TSLaTeXPanelPointerWatcher *> *pointerWatchers;
-// The place of the button that opens the LaTeX Panel settings, beside the segmented control of the lower group;
-// hidden until the settings have their pane.
+// The button that opens the LaTeX Panel settings, beside the segmented control of the lower group.
 @property (strong) NSButton *settingsButton;
 // What the layout depends on as it was last laid out: the titles of the buttons and which have other shapes.
 @property (copy) NSArray<NSString *> *laidOutFaces;
+@property BOOL observesOutlines;
 @end
 
 // The custom buttons: 5 rows of 6, tags 0-29 from the top left, row by row.
@@ -208,6 +216,8 @@ static id _sharedInstance = nil;
 - (void)dealloc
 {
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
+	if (self.observesOutlines)
+		[[NSUserDefaults standardUserDefaults] removeObserver:self forKeyPath:LPanelOutlinesKey context:(void *)TSOutlineCandidateKey];
 }
 
 - (NSMatrix *)matrixOfGroup:(NSString *)group
@@ -297,22 +307,21 @@ static id _sharedInstance = nil;
 			[cell setEnabled:face.enabled];
 			[cell setAccessibilityLabel:face.accessibilityLabel];
 			NSArray<TSLaTeXPanelShape *> *shapes = button.usableShapes;
-			if ([shapes count] >= 2) {
+			if ([shapes count] >= 2)
 				object_setClass(cell, [TSLaTeXPanelVariantButtonCell class]);
-				// VoiceOver offers each shape as an action of the button, made each time they are asked for from the
-				// store as saved, and found again when used.
+			else if ([cell class] == [TSLaTeXPanelVariantButtonCell class])
+				object_setClass(cell, [TSLaTeXPanelButtonCell class]);
+			// VoiceOver offers Insert, each shape of a button with other shapes, and Edit This Button, made each time
+			// they are asked for from the store as saved, and found again when used.
+			[cell setAccessibilityCustomActions:nil];
+			if ([cell isKindOfClass:[TSLaTeXPanelButtonCell class]]) {
 				__weak TSLaTeXPanelController *weakSelf = self;
 				__weak NSMatrix *weakMatrix = matrix;
 				NSInteger tag = [cell tag];
 				TSActionMaker make = ^NSArray<NSAccessibilityCustomAction *> *{
-					return [weakSelf shapeActionsOfTag:tag inGroup:group matrix:weakMatrix];
+					return [weakSelf actionsOfTag:tag inGroup:group matrix:weakMatrix];
 				};
 				objc_setAssociatedObject(cell, TSActionMakerKey, make, OBJC_ASSOCIATION_COPY_NONATOMIC);
-			} else {
-				if ([cell class] == [TSLaTeXPanelVariantButtonCell class])
-					object_setClass(cell, [TSLaTeXPanelButtonCell class]);
-				[cell setAccessibilityCustomActions:nil];
-				objc_setAssociatedObject(cell, TSActionMakerKey, nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
 			}
 		}
 		[matrix setNeedsDisplay:YES];
@@ -393,6 +402,60 @@ static id _sharedInstance = nil;
 
 	[self applyButtons];
 	[self arrangeControls];
+	TSLaTeXPanelLayout.panelWindow = [self window];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)
+												 name:NSWindowDidChangeScreenNotification object:[self window]];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)
+												 name:NSApplicationDidChangeScreenParametersNotification object:nil];
+	// Always Show Button Outlines, from the settings, is followed at once.
+	[[NSUserDefaults standardUserDefaults] addObserver:self forKeyPath:LPanelOutlinesKey options:0 context:(void *)TSOutlineCandidateKey];
+	self.observesOutlines = YES;
+	// The right-click menu of every button.
+	for (NSString *group in [TSLaTeXPanelStore sharedStore].catalog.groups) {
+		NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+		[menu setDelegate:self];
+		[[self matrixOfGroup:group] setMenu:menu];
+	}
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
+{
+	if (context != TSOutlineCandidateKey) {
+		[super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+		return;
+	}
+	[self applyOutlines];
+	[self applyButtons];
+}
+
+// The buttons that may show their frames only under the pointer do so when LPanelOutlines is YES.
+- (void)applyOutlines
+{
+	BOOL onHover = [[NSUserDefaults standardUserDefaults] boolForKey:LPanelOutlinesKey];
+	for (NSString *group in [TSLaTeXPanelStore sharedStore].catalog.groups) {
+		NSMatrix *matrix = [self matrixOfGroup:group];
+		for (NSButtonCell *cell in [matrix cells])
+			if ([objc_getAssociatedObject(cell, TSOutlineCandidateKey) boolValue])
+				objc_setAssociatedObject(cell, TSOutlineOnHoverKey, onHover ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		[matrix setNeedsDisplay:YES];
+	}
+	[self trackPointer];
+}
+
+// The pointer is followed over the buttons only while their frames show under it (LPanelOutlines YES).
+- (void)trackPointer
+{
+	BOOL onHover = [[NSUserDefaults standardUserDefaults] boolForKey:LPanelOutlinesKey];
+	for (TSLaTeXPanelPointerWatcher *watcher in self.pointerWatchers) {
+		NSMatrix *matrix = watcher.matrix;
+		for (NSTrackingArea *area in [[matrix trackingAreas] copy])
+			if ([area owner] == watcher)
+				[matrix removeTrackingArea:area];
+		if (onHover)
+			[matrix addTrackingArea:[[NSTrackingArea alloc] initWithRect:[matrix bounds]
+				options:NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveAlways
+				owner:watcher userInfo:nil]];
+	}
 }
 
 - (void)buttonsDidChange:(NSNotification *)notification
@@ -435,47 +498,190 @@ static id _sharedInstance = nil;
 	[self insert:shape.command];
 }
 
-// The VoiceOver actions of a button: one for each usable shape of the store as saved, nil with fewer than two. Used,
-// an action has what is typed in the settings saved first; when its shape is then gone or inserts something else,
-// it inserts nothing, keeps nothing, fails and tells VoiceOver to ask for the actions again.
-- (nullable NSArray<NSAccessibilityCustomAction *> *)shapeActionsOfTag:(NSInteger)tag inGroup:(NSString *)group matrix:(nullable NSMatrix *)matrix
+// The VoiceOver actions of a button, made from the store as saved: Insert, one for each usable shape when it has two
+// or more, and Edit This Button. Used, an action has what is typed in the settings saved first; it is done only when
+// the actions made again would have it (the same button at this place, inserting the same, the shape among its usable
+// shapes); else it inserts nothing, keeps nothing, fails and tells VoiceOver to ask for the actions again.
+- (nullable NSArray<NSAccessibilityCustomAction *> *)actionsOfTag:(NSInteger)tag inGroup:(NSString *)group matrix:(nullable NSMatrix *)matrix
 {
 	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
 	[store takeInStoredValue];
 	TSLaTeXPanelButton *button = [store buttonOfTag:tag inGroup:group];
-	NSArray<TSLaTeXPanelShape *> *shapes = button.usableShapes;
-	if ([shapes count] < 2)
+	if (button == nil)
 		return nil;
 	NSMutableArray<NSAccessibilityCustomAction *> *actions = [NSMutableArray array];
 	__weak TSLaTeXPanelController *weakSelf = self;
 	__weak NSMatrix *weakMatrix = matrix;
-	for (TSLaTeXPanelShape *shape in shapes) {
-		NSString *buttonIdentifier = button.identifier, *shapeIdentifier = shape.identifier, *command = shape.command;
-		[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:TSLaTeXPanelPlainCommand(command) handler:^BOOL{
-			[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:weakSelf];
-			[store takeInStoredValue];
-			// The action is done only when the actions made again would have it: the same button at this place, with
-			// other shapes, and this shape among them inserting the same command.
-			TSLaTeXPanelButton *again = [store buttonOfTag:tag inGroup:group];
-			TSLaTeXPanelShape *now = [again shapeWithIdentifier:shapeIdentifier];
-			if (!TSLaTeXPanelIdentifiersMatch(again.identifier, buttonIdentifier) || [again.usableShapes count] < 2
-				|| ![now isUsable] || ![now.command isEqualToString:command]) {
-				if (weakMatrix != nil)
-					NSAccessibilityPostNotification(weakMatrix, NSAccessibilityLayoutChangedNotification);
-				return NO;
-			}
-			[weakSelf chooseShape:shapeIdentifier ofButton:buttonIdentifier];
+	NSString *buttonIdentifier = button.identifier;
+	// Found again: the button at this place, as the actions were made for it.
+	TSLaTeXPanelButton *_Nullable (^again)(void) = ^TSLaTeXPanelButton *{
+		[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:weakSelf];
+		[store takeInStoredValue];
+		TSLaTeXPanelButton *now = [store buttonOfTag:tag inGroup:group];
+		return TSLaTeXPanelIdentifiersMatch(now.identifier, buttonIdentifier) ? now : nil;
+	};
+	BOOL (^fail)(void) = ^BOOL{
+		if (weakMatrix != nil)
+			NSAccessibilityPostNotification(weakMatrix, NSAccessibilityLayoutChangedNotification);
+		return NO;
+	};
+	TSLaTeXPanelShape *displayed = button.displayedShape;
+	if ([displayed isUsable]) {
+		NSString *command = displayed.command;
+		NSString *name = [NSString stringWithFormat:NSLocalizedString(@"Insert “%@”", @"LaTeX Panel: inserts what a button shows"), TSLaTeXPanelPlainCommand(command)];
+		[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:name handler:^BOOL{
+			TSLaTeXPanelButton *now = again();
+			if (now == nil || ![now.displayedShape isUsable] || ![now.displayedShape.command isEqualToString:command])
+				return fail();
+			weakSelf.lastGroup = group;
+			[weakSelf insert:command];
 			return YES;
 		}]];
 	}
+	NSArray<TSLaTeXPanelShape *> *shapes = button.usableShapes;
+	if ([shapes count] >= 2)
+		for (TSLaTeXPanelShape *shape in shapes) {
+			NSString *shapeIdentifier = shape.identifier, *command = shape.command;
+			[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:TSLaTeXPanelPlainCommand(command) handler:^BOOL{
+				TSLaTeXPanelButton *now = again();
+				TSLaTeXPanelShape *chosen = [now shapeWithIdentifier:shapeIdentifier];
+				if (now == nil || [now.usableShapes count] < 2 || ![chosen isUsable] || ![chosen.command isEqualToString:command])
+					return fail();
+				weakSelf.lastGroup = group;
+				[weakSelf chooseShape:shapeIdentifier ofButton:buttonIdentifier];
+				return YES;
+			}]];
+		}
+	[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:NSLocalizedString(@"Edit This Button…", @"LaTeX Panel: opens the button in Settings") handler:^BOOL{
+		if (again() == nil)
+			return fail();
+		weakSelf.lastGroup = group;
+		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];
+	}]];
 	return actions;
+}
+
+#pragma mark The menu of a button
+
+// The button a right-click is on: its place, or NO.
+- (BOOL)clickedTag:(NSInteger *)tag inMatrix:(NSMatrix *)matrix
+{
+	NSEvent *event = [NSApp currentEvent];
+	if ([event window] != [matrix window])
+		return NO;
+	NSPoint point = [matrix convertPoint:[event locationInWindow] fromView:nil];
+	NSInteger row, column;
+	if (![matrix getRow:&row column:&column forPoint:point])
+		return NO;
+	NSCell *cell = [matrix cellAtRow:row column:column];
+	if (cell == nil)
+		return NO;
+	*tag = [cell tag];
+	return YES;
+}
+
+// Insert “…”, the shapes of a button with other shapes, and Edit This Button…, made from the store as saved after what
+// is typed in the settings is saved; nothing for a place with no button.
+- (void)menuNeedsUpdate:(NSMenu *)menu
+{
+	[menu removeAllItems];
+	NSString *group = nil;
+	NSMatrix *matrix = nil;
+	for (NSString *one in [TSLaTeXPanelStore sharedStore].catalog.groups)
+		if ([[self matrixOfGroup:one] menu] == menu) {
+			group = one;
+			matrix = [self matrixOfGroup:one];
+		}
+	NSInteger tag = 0;
+	if (group == nil || ![self clickedTag:&tag inMatrix:matrix])
+		return;
+	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:self];
+	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
+	[store takeInStoredValue];
+	TSLaTeXPanelButton *button = [store buttonOfTag:tag inGroup:group];
+	if (button == nil)
+		return;
+	TSLaTeXPanelShapeChoice *(^choice)(TSLaTeXPanelShape *_Nullable) = ^TSLaTeXPanelShapeChoice *(TSLaTeXPanelShape *shape) {
+		TSLaTeXPanelShapeChoice *one = [[TSLaTeXPanelShapeChoice alloc] init];
+		one.button = button.identifier;
+		one.shape = shape.identifier ?: @"";
+		one.command = shape.command ?: @"";
+		one.group = group;
+		one.tag = tag;
+		return one;
+	};
+	TSLaTeXPanelShape *displayed = button.displayedShape;
+	if ([displayed isUsable]) {
+		NSMenuItem *insert = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:NSLocalizedString(@"Insert “%@”", @""), TSLaTeXPanelPlainCommand(displayed.command)]
+														action:@selector(insertFromMenu:) keyEquivalent:@""];
+		[insert setTarget:self];
+		[insert setRepresentedObject:choice(displayed)];
+		[menu addItem:insert];
+	}
+	if ([button.usableShapes count] >= 2) {
+		[menu addItem:[NSMenuItem separatorItem]];
+		for (TSLaTeXPanelShape *shape in button.usableShapes) {
+			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSLaTeXPanelPlainCommand(shape.command) action:@selector(chooseShapeFromMenu:) keyEquivalent:@""];
+			[item setTarget:self];
+			[item setRepresentedObject:choice(shape)];
+			[item setState:[shape.identifier isEqualToString:displayed.identifier ?: @""] ? NSControlStateValueOn : NSControlStateValueOff];
+			[menu addItem:item];
+		}
+	}
+	if ([menu numberOfItems] > 0)
+		[menu addItem:[NSMenuItem separatorItem]];
+	NSMenuItem *edit = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Edit This Button…", @"") action:@selector(editFromMenu:) keyEquivalent:@""];
+	[edit setTarget:self];
+	[edit setRepresentedObject:choice(nil)];
+	[menu addItem:edit];
+}
+
+- (void)insertFromMenu:(NSMenuItem *)item
+{
+	TSLaTeXPanelShapeChoice *choice = [item representedObject];
+	if (![choice isKindOfClass:[TSLaTeXPanelShapeChoice class]])
+		return;
+	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
+	[store takeInStoredValue];
+	TSLaTeXPanelButton *now = [store buttonOfTag:choice.tag inGroup:choice.group];
+	if (!TSLaTeXPanelIdentifiersMatch(now.identifier, choice.button) || ![now.displayedShape isUsable]
+		|| ![now.displayedShape.command isEqualToString:choice.command]) {
+		NSBeep();
+		return;
+	}
+	self.lastGroup = choice.group;
+	[self insert:choice.command];
+}
+
+- (void)editFromMenu:(NSMenuItem *)item
+{
+	TSLaTeXPanelShapeChoice *choice = [item representedObject];
+	if (![choice isKindOfClass:[TSLaTeXPanelShapeChoice class]])
+		return;
+	self.lastGroup = choice.group;
+	[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:choice.group button:choice.button] send];
+}
+
+// The gear: the settings at the group of the button last pressed, or of the page shown above.
+- (void)openSettings:(id)sender
+{
+	NSString *group = self.lastGroup;
+	if (group == nil) {
+		NSInteger page = [self.pageChoosers.firstObject selectedSegment];
+		NSArray<NSString *> *groups = [TSLaTeXPanelStore sharedStore].catalog.groups;
+		group = page >= 0 && page < (NSInteger)[groups count] ? groups[(NSUInteger)page] : nil;
+	}
+	[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:nil] send];
 }
 
 - (void)chooseShapeFromMenu:(NSMenuItem *)item
 {
 	TSLaTeXPanelShapeChoice *choice = [item representedObject];
-	if ([choice isKindOfClass:[TSLaTeXPanelShapeChoice class]])
-		[self chooseShape:choice.shape ofButton:choice.button];
+	if (![choice isKindOfClass:[TSLaTeXPanelShapeChoice class]])
+		return;
+	if (choice.group != nil)
+		self.lastGroup = choice.group;
+	[self chooseShape:choice.shape ofButton:choice.button];
 }
 
 // The menu of a button's usable shapes, below the button as the menu of a pull-down button, the shape shown checked.
@@ -489,6 +695,7 @@ static id _sharedInstance = nil;
 		TSLaTeXPanelShapeChoice *choice = [[TSLaTeXPanelShapeChoice alloc] init];
 		choice.button = button.identifier;
 		choice.shape = shape.identifier;
+		choice.group = button.group;
 		[item setTarget:self];
 		[item setRepresentedObject:choice];
 		[item setState:[shape.identifier isEqualToString:displayed.identifier] ? NSControlStateValueOn : NSControlStateValueOff];
@@ -518,9 +725,13 @@ static id _sharedInstance = nil;
 	NSString *group = [self groupOfMatrix:matrix];
 	NSCell *cell = [matrix selectedCell];
 	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
+	// What is typed in the settings is saved first, and the button found in the store as it then is.
+	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:self];
+	[store takeInStoredValue];
 	TSLaTeXPanelButton *button = group != nil && cell != nil ? [store buttonOfTag:[cell tag] inGroup:group] : nil;
 	if (button == nil)
 		return;
+	self.lastGroup = group;
 	if ([button.usableShapes count] >= 2) {
 		NSInteger row, column;
 		NSEvent *event = [NSApp currentEvent];
@@ -529,13 +740,7 @@ static id _sharedInstance = nil;
 			NSRect frame = [matrix cellFrameAtRow:row column:column];
 			NSPoint point = [matrix convertPoint:[event locationInWindow] fromView:nil];
 			if (NSMouseInRect(point, TSVariantCorner(frame, [matrix isFlipped]), [matrix isFlipped])) {
-				// What is typed in the settings is saved first; the menu is made from the store as it then is, and
-				// a shape chosen is found in it again.
-				[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:self];
-				[store takeInStoredValue];
-				button = [store buttonOfTag:[cell tag] inGroup:group];
-				if (button == nil)
-					return;
+				// The menu is made from the store as saved, and a shape chosen is found in it again.
 				// Fewer than two shapes now: no menu, and nothing inserted.
 				if ([button.usableShapes count] >= 2)
 					[self showShapesOf:button in:matrix frame:frame];
@@ -611,6 +816,37 @@ static id _sharedInstance = nil;
 {
 	shown = YES;
 	[super showWindow:sender];
+	[self keepOnScreen];
+}
+
+- (void)screensDidChange:(NSNotification *)notification
+{
+	if (![self isWindowLoaded])
+		return;
+	[self layoutPagesKeepingTop:YES];
+}
+
+// The panel inside the visible part of its screen (TSLaTeXPanelLayout referenceScreenWithKeptOrigin:), its top left
+// corner kept when it fits; a panel larger than the screen shows its top left.
+- (void)keepOnScreen
+{
+	NSWindow *window = [self window];
+	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+	NSScreen *screen = [TSLaTeXPanelLayout referenceScreenWithKeptOrigin:NSMakePoint([defaults floatForKey:PanelOriginXKey], [defaults floatForKey:PanelOriginYKey])];
+	if (window == nil || screen == nil)
+		return;
+	NSRect visible = [screen visibleFrame], frame = [window frame];
+	NSRect placed = frame;
+	if (NSMaxX(placed) > NSMaxX(visible))
+		placed.origin.x = NSMaxX(visible) - NSWidth(placed);
+	if (NSMinX(placed) < NSMinX(visible))
+		placed.origin.x = NSMinX(visible);
+	if (NSMinY(placed) < NSMinY(visible))
+		placed.origin.y = NSMinY(visible);
+	if (NSMaxY(placed) > NSMaxY(visible))
+		placed.origin.y = NSMaxY(visible) - NSHeight(placed);
+	if (!NSEqualPoints(placed.origin, frame.origin))
+		[window setFrameOrigin:placed.origin];
 }
 
 - (void)hideWindow:(id)sender
@@ -647,7 +883,7 @@ static id _sharedInstance = nil;
 
 #pragma mark Layout
 
-static const CGFloat TSLaTeXPanelMargin = 20;
+#define TSLaTeXPanelMargin ([TSLaTeXPanelLayout panelMargin])
 static const void *TSLeastCellWidthKey = &TSLeastCellWidthKey;
 // The size of the titles of a matrix of symbols or accents in the compiled panel.
 static const void *TSTitleSizeKey = &TSTitleSizeKey;
@@ -688,29 +924,26 @@ static NSRect TSUnionOfSubviews(NSView *view)
 
 	for (NSMatrix *matrix in @[mathbuttonmatrix, symbolsbuttonmatrix, greekbuttonmatrix, intlbuttonmatrix,
 							   functionsbuttonmatrix, environbuttonmatrix, typefacebuttonmatrix, custombuttonmatrix]) {
-		// The custom buttons in use may change when the store does (buttonsDidChange:).
-		BOOL onHover = matrix == custombuttonmatrix && [[NSUserDefaults standardUserDefaults] boolForKey:LPanelOutlinesKey];
+		// The custom buttons in use may change when the store does (buttonsDidChange:, applyButtons).
 		for (NSButtonCell *cell in [matrix cells]) {
 			if ([cell class] == [NSButtonCell class])
 				object_setClass(cell, [TSLaTeXPanelButtonCell class]);
 			[cell setBezelStyle:NSBezelStyleToolbar];
 			// The panel, not AppKit, shows the frame under the pointer (TSShowsOutlineOnHover): AppKit draws the
 			// frame of every bordered button, and the button fills it where the pointer is.
-			if ([cell showsBorderOnlyWhileMouseInside] && [cell isEnabled]) {
+			// Any button with a frame may show it only under the pointer, as LPanelOutlines asks (applyOutlines).
+			if (([cell showsBorderOnlyWhileMouseInside] || [cell isBordered]) && [cell isEnabled] && matrix != custombuttonmatrix) {
 				[cell setShowsBorderOnlyWhileMouseInside:NO];
 				[cell setBordered:YES];
-				objc_setAssociatedObject(cell, TSOutlineOnHoverKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+				objc_setAssociatedObject(cell, TSOutlineCandidateKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 			}
-			onHover = onHover || TSShowsOutlineOnHover(cell);
 		}
 		[matrix setIntercellSpacing:NSMakeSize(4, 4)];
 		// The width of the words' buttons in the compiled panel, the least they have (layoutPages).
 		objc_setAssociatedObject(matrix, TSLeastCellWidthKey, @([matrix cellSize].width), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-		// A matrix whose buttons show their frames under the pointer is drawn again as the pointer enters it,
-		// moves over it and leaves it, so that the filled frame follows the pointer. Its tracking area is
-		// as large as the matrix (layoutPages).
-		if (!onHover)
-			continue;
+		// A matrix is drawn again as the pointer enters it,
+		// moves over it and leaves it, so that a filled frame follows the pointer. Its tracking area is
+		// as large as the matrix (layoutPages). Every matrix has one, as LPanelOutlines may change.
 		TSLaTeXPanelPointerWatcher *watcher = [[TSLaTeXPanelPointerWatcher alloc] init];
 		watcher.matrix = matrix;
 		if (self.pointerWatchers == nil)
@@ -736,20 +969,21 @@ static NSRect TSUnionOfSubviews(NSView *view)
 			for (NSView *group in [[item view] subviews])
 				[group setAutoresizingMask:NSViewNotSizable];
 	}
-	// The place of the button that opens the LaTeX Panel settings, at the right of the segmented control of the
-	// lower group. Hidden until the settings have their pane.
+	// The button that opens the LaTeX Panel settings, at the right of the segmented control of the lower group.
 	NSImage *gear = [NSImage imageWithSystemSymbolName:@"gearshape" accessibilityDescription:nil];
 	NSImage *picture = gear ?: [NSImage imageNamed:NSImageNameActionTemplate] ?: [[NSImage alloc] initWithSize:NSMakeSize(16, 16)];
-	NSButton *settings = [NSButton buttonWithImage:picture target:nil action:NULL];
+	NSButton *settings = [NSButton buttonWithImage:picture target:self action:@selector(openSettings:)];
 	[settings setTitle:@""];
 	[settings setBordered:NO];
 	[settings setImagePosition:NSImageOnly];
 	[settings setContentTintColor:[NSColor secondaryLabelColor]];
 	[settings sizeToFit];
 	[settings setAutoresizingMask:NSViewNotSizable];
-	[settings setHidden:YES];
+	[settings setToolTip:NSLocalizedString(@"LaTeX Panel Settings…", @"LaTeX Panel: opens Settings › LaTeX Panel")];
+	[settings setAccessibilityLabel:[settings toolTip]];
 	[content addSubview:settings];
 	self.settingsButton = settings;
+	[self applyOutlines];
 	self.buttonPages = pages;
 	self.pageChoosers = choosers;
 	[self layoutPagesKeepingTop:NO];
@@ -784,9 +1018,10 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	// leaves. The custom buttons take the cells of the Functions buttons as they are: their own titles are shortened.
 	NSArray<NSMatrix *> *words = @[functionsbuttonmatrix, environbuttonmatrix, typefacebuttonmatrix];
 	NSFont *wordFont = [NSFont systemFontOfSize:[NSFont systemFontSize]];
-	NSScreen *screen = [window screen] ?: [NSScreen mainScreen];
+	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+	NSScreen *screen = [TSLaTeXPanelLayout referenceScreenWithKeptOrigin:NSMakePoint([defaults floatForKey:PanelOriginXKey], [defaults floatForKey:PanelOriginYKey])];
 	CGFloat chrome = NSWidth([window frame]) - NSWidth([content bounds]);
-	CGFloat widest = screen != nil ? NSWidth([screen visibleFrame]) - chrome - 2 * TSLaTeXPanelMargin : CGFLOAT_MAX;
+	CGFloat widest = screen != nil ? [TSLaTeXPanelLayout maximumGroupWidthOnScreen:screen] - chrome : CGFLOAT_MAX;
 	for (NSMatrix *matrix in words) {
 		NSMutableArray<NSString *> *titles = [NSMutableArray array];
 		BOOL variant = NO;
@@ -829,15 +1064,7 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		[matrix sizeToCells];
 		[matrix setNeedsDisplay:YES];
 	}
-	for (TSLaTeXPanelPointerWatcher *watcher in self.pointerWatchers) {
-		NSMatrix *matrix = watcher.matrix;
-		for (NSTrackingArea *area in [[matrix trackingAreas] copy])
-			if ([area owner] == watcher)
-				[matrix removeTrackingArea:area];
-		[matrix addTrackingArea:[[NSTrackingArea alloc] initWithRect:[matrix bounds]
-			options:NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveAlways
-			owner:watcher userInfo:nil]];
-	}
+	[self trackPointer];
 
 	NSMutableArray<NSValue *> *pageSizes = [NSMutableArray array];
 	CGFloat width = 0;
@@ -864,6 +1091,8 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		[window setFrame:frame display:YES];
 	} else
 		[window setContentSize:contentSize];
+	if ([window isVisible])
+		[self keepOnScreen];
 
 	CGFloat top = NSHeight([content bounds]) - margin;
 	for (NSUInteger i = 0; i < [pages count]; i++) {
