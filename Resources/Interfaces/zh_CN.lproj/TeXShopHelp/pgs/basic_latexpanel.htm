@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LaTeX 面板</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX面板; 符号; 希腊字母; 环境; 字体; amssymb; completion.plist; 自定义按钮">
+<meta name="description" content="LaTeX面板; 符号; 希腊字母; 环境; 字体; amssymb; 自定义按钮; 字形; 设置">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -49,16 +49,14 @@
 <pre>\usepackage{amssymb}</pre>
 
 <h2>自定面板</h2>
-<p>每个按钮插入的代码保存在 <code>~/Library/TeXShop/LatexPanel/completion.plist</code> 中。在 TeXShop 中打开此文件即可更改；文件开头的注释说明了它的组织方式。标准按钮的名称无法更改，但它们插入的代码可以更改。在这些代码中：</p>
+<p>每个按钮插入的代码、它的字形以及“自定义”页面的按钮，都在“设置”>“LaTeX面板”中更改；请参阅“<a href="configure_panel.htm">修改 LaTeX 面板</a>”。面板下方标签右端的齿轮按钮会打开此类别，并显示你上次点按的按钮所在的页面。</p>
+<p>按住 Control 键点按按钮会显示一个菜单，用于插入按钮的代码和选择其他字形，其中还有“编辑此按钮…”，它会打开“设置”>“LaTeX面板”并选中该按钮。VoiceOver 以按钮动作的形式提供相同的命令。</p>
+<p>在按钮的代码中：</p>
 <ul>
 <li><code>#SEL#</code> 代表所选文本；</li>
 <li><code>#INS#</code> 标出插入代码后插入点所在的位置；</li>
 <li><code>#PASTE#</code> 代表剪贴板上的文本。</li>
 </ul>
-<p>“自定义”页面最多可放置十六个你自己的按钮。每个按钮在文件的 <code>Customized</code> 列表中由两个字符串定义，即按钮的名称和它插入的代码：</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>面板下方标签右端的铅笔按钮会在 TeXShop 中打开此文件。以 UTF-8 保存后，面板会显示更改。如果保存的文件无法使用，按钮和文件都保持原样，你可以修正该文件。如果 TeXShop 启动时此文件缺失或损坏，TeXShop 会用自己的副本替换它。请参阅“<a href="configure_panel.htm">修改 LaTeX 面板</a>”和“<a href="advanced_plist.htm">~/Library/TeXShop 中的文件</a>”。</p>
 </main>
 </body>
 </html>

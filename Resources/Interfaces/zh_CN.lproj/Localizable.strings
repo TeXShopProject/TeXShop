@@ -701,6 +701,7 @@
 
 /* Settings › LaTeX Panel, and the LaTeX Panel */
 "%lu shapes" = "%lu个字形";
+"(Blank)" = "（空白）";
 "(Empty)" = "（空）";
 "Add Button" = "添加按钮";
 "Add Shape" = "添加字形";

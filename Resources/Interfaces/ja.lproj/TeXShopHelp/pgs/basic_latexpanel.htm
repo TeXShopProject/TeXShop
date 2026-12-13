@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LaTeXパネル</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeXパネル; 記号; ギリシャ文字; 環境; 書体; amssymb; completion.plist; カスタム">
+<meta name="description" content="LaTeXパネル; 記号; ギリシャ文字; 環境; 書体; amssymb; カスタム; 字形; 設定">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -51,16 +51,14 @@
 <pre>\usepackage{amssymb}</pre>
 
 <h2>パネルを変更する</h2>
-<p>各ボタンが入れるコードは<code>~/Library/TeXShop/LatexPanel/completion.plist</code>に書かれています。変更するにはこのファイルをTeXShopで開きます。ファイルの先頭のコメントに、構成の説明があります。標準のボタンの名前は変えられませんが、入れるコードは変えられます。コードの中では、次のものが使えます。</p>
+<p>ボタンが入れるコード、ボタンの字形、「カスタム」のページのボタンは、「設定」→「LaTeXパネル」で変更します。「<a href="configure_panel.htm">LaTeXパネルを変更する</a>」を参照してください。パネルの下の段のタブの右端にある歯車のボタンを押すと、最後にクリックしたボタンのページでこのカテゴリが開きます。</p>
+<p>ボタンをControlキーを押しながらクリックすると、そのボタンのコードを入れる項目、別の字形、「このボタンを編集…」のメニューが出ます。「このボタンを編集…」を選ぶと、そのボタンを選んだ状態で「設定」→「LaTeXパネル」が開きます。VoiceOverでも、ボタンの操作として同じ項目を使えます。</p>
+<p>ボタンのコードの中では、次のものが使えます。</p>
 <ul>
 <li><code>#SEL#</code>は選択したテキストを表します。</li>
 <li><code>#INS#</code>は、コードを入れたあとにカーソルを置く場所を示します。</li>
 <li><code>#PASTE#</code>はクリップボードのテキストを表します。</li>
 </ul>
-<p>「カスタム」のページには、自分で作るボタンを16個まで置けます。それぞれのボタンは、ファイルの<code>Customized</code>のリストに、ボタンの名前と入れるコードの2つの文字列で定義します。</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>パネルの下の段のタブの右端にある鉛筆のボタンで、このファイルをTeXShopで開けます。UTF-8で保存すると、パネルに変更が反映されます。保存したファイルが使えないときは、ボタンもファイルもそのままなので、ファイルを直せます。TeXShopの起動時にファイルがないときや壊れているときは、TeXShopが自分のコピーで置き換えます。「<a href="configure_panel.htm">LaTeXパネルを変更する</a>」と「<a href="advanced_plist.htm">~/Library/TeXShop内のファイル</a>」を参照してください。</p>
 </main>
 </body>
 </html>

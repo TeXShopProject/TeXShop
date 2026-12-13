@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LaTeX-Palette</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX-Palette; Symbole; griechische Buchstaben; Umgebungen; Schriftart; amssymb; completion.plist; eigene Tasten">
+<meta name="description" content="LaTeX-Palette; Symbole; griechische Buchstaben; Umgebungen; Schriftart; amssymb; eigene Tasten; Formen; Einstellungen">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -50,16 +50,14 @@
 <pre>\usepackage{amssymb}</pre>
 
 <h2>Die Palette anpassen</h2>
-<p>Der Code, den jede Taste einfügt, steht in <code>~/Library/TeXShop/LatexPanel/completion.plist</code>. Öffnen Sie diese Datei in TeXShop, um ihn zu ändern; die Kommentare am Anfang erklären ihren Aufbau. Die Namen der Standardtasten lassen sich nicht ändern, wohl aber der Code, den sie einfügen. In diesem Code gilt:</p>
+<p>Der Code, den jede Taste einfügt, ihre Formen und die Tasten der Seite „Eigene“ werden in Einstellungen › LaTeX-Palette geändert; siehe <a href="configure_panel.htm">Die LaTeX-Palette anpassen</a>. Die Zahnradtaste rechts neben den unteren Reitern der Palette öffnet diese Kategorie, bei der Seite der Taste, auf die Sie zuletzt geklickt haben.</p>
+<p>Ein Control-Klick auf eine Taste öffnet ein Menü, das ihren Code einfügt, ihre anderen Formen anbietet und „Diese Taste bearbeiten …“ enthält, das Einstellungen › LaTeX-Palette mit dieser Taste ausgewählt öffnet. VoiceOver bietet dieselben Befehle als Aktionen der Taste an.</p>
+<p>Im Code einer Taste gilt:</p>
 <ul>
 <li><code>#SEL#</code> steht für den ausgewählten Text;</li>
 <li><code>#INS#</code> gibt an, wo die Einfügemarke nach dem Einfügen des Codes steht;</li>
 <li><code>#PASTE#</code> steht für den Text in der Zwischenablage.</li>
 </ul>
-<p>Die Seite „Eigene“ bietet Platz für bis zu sechzehn eigene Tasten. Jede wird in der Liste <code>Customized</code> der Datei durch zwei Zeichenketten definiert, den Namen der Taste und den Code, den sie einfügt:</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>Die Stifttaste rechts neben den unteren Reitern der Palette öffnet die Datei in TeXShop. Sichern Sie sie in UTF-8, dann zeigt die Palette die Änderungen. Ist die gesicherte Datei nicht verwendbar, bleiben die Tasten und die Datei, wie sie sind, sodass Sie die Datei korrigieren können. Fehlt die Datei beim Start von TeXShop oder ist sie beschädigt, ersetzt TeXShop sie durch seine eigene Kopie. Siehe <a href="configure_panel.htm">Die LaTeX-Palette anpassen</a> und <a href="advanced_plist.htm">Dateien in ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

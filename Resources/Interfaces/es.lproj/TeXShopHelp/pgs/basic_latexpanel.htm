@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Panel LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch bajo licencia FDL de GNU">
-<meta name="description" content="panel LaTeX; símbolos; letras griegas; entornos; tipografía; amssymb; completion.plist; botones personalizados">
+<meta name="description" content="panel LaTeX; símbolos; letras griegas; entornos; tipografía; amssymb; botones personalizados; formas; ajustes">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -51,16 +51,14 @@
 <pre>\usepackage{amssymb}</pre>
 
 <h2>Personalizar el panel</h2>
-<p>El código que inserta cada botón se guarda en <code>~/Library/TeXShop/LatexPanel/completion.plist</code>. Abra este archivo en TeXShop para modificarlo; los comentarios del principio explican cómo está organizado. Los nombres de los botones estándar no se pueden cambiar, pero el código que insertan sí. En este código:</p>
+<p>El código que inserta cada botón, sus formas y los botones de la página Personalizado se modifican en Ajustes › Panel LaTeX; consulte <a href="configure_panel.htm">Modificar el panel LaTeX</a>. El botón del engranaje que hay a la derecha de las pestañas inferiores del panel abre esta categoría, en la página del último botón en que haya hecho clic.</p>
+<p>Haga clic en un botón con la tecla Control para obtener un menú que inserta su código, ofrece sus otras formas y contiene «Editar este botón…», que abre Ajustes › Panel LaTeX con el botón seleccionado. VoiceOver ofrece las mismas órdenes como acciones del botón.</p>
+<p>En el código de un botón:</p>
 <ul>
 <li><code>#SEL#</code> representa el texto seleccionado;</li>
 <li><code>#INS#</code> marca dónde queda el punto de inserción después de insertar el código;</li>
 <li><code>#PASTE#</code> representa el texto del portapapeles.</li>
 </ul>
-<p>La página Personalizado tiene sitio para un máximo de dieciséis botones propios. Cada uno se define en la lista <code>Customized</code> del archivo mediante dos cadenas, el nombre del botón y el código que inserta:</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>El botón del lápiz que hay a la derecha de las pestañas inferiores del panel abre el archivo en TeXShop. Guárdelo en UTF-8 y el panel mostrará los cambios. Si el archivo guardado no se puede usar, los botones y el archivo quedan como están, para que pueda corregir el archivo. Si al arrancar TeXShop el archivo falta o está dañado, TeXShop lo sustituye por su propia copia. Consulte <a href="configure_panel.htm">Modificar el panel LaTeX</a> y <a href="advanced_plist.htm">Archivos de ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

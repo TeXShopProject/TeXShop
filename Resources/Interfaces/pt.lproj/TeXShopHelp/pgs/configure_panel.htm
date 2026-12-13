@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modificar o Painel LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="Painel LaTeX; aba Personalizado; completion.plist; pasta LatexPanel; botões">
+<meta name="description" content="Painel LaTeX; Ajustes; botões; formas; botões Personalizado; exportar; importar; redefinir; completion.plist">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -23,13 +23,31 @@
 </nav>
 <main id="content">
 <h1>Modificar o Painel LaTeX</h1>
-<p>O Painel LaTeX (Janela › Painel LaTeX...) tem uma aba Personalizado com até dezesseis botões seus. Os nomes dos outros botões não podem ser alterados, mas o texto que eles inserem pode.</p>
-<p>Ambos são definidos no arquivo ~/Library/TeXShop/LatexPanel/completion.plist. Abra-o no TeXShop com o botão de lápis à direita das abas de baixo do painel e leia os comentários no início, que explicam como o arquivo está organizado. Cada aba tem uma lista dos textos que os seus botões inserem, na ordem dos botões. Nesses textos, #SEL# representa o texto selecionado e #INS# o lugar para onde vai o ponto de inserção.</p>
-<p>Os botões da aba Personalizado estão na lista chamada Customized. Cada botão é um par de textos: o seu nome e, depois, o texto que ele insere. Por exemplo,</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>cria um botão que insere <code>\section{}</code> em volta do texto selecionado, com o ponto de inserção dentro das chaves. O botão mostra <code>\section</code>, o comando que insere: os doze botões personalizados que vêm com o arquivo mostram seus comandos enquanto mantiverem o nome no seu lugar. Um botão que você adicionar ou renomear mostra o nome que você der a ele.</p>
-<p>Salve o arquivo em UTF-8. O painel mostra as suas alterações assim que o arquivo é salvo. Se o arquivo salvo não puder ser usado, os botões e o arquivo ficam como estão, para que você possa corrigir o arquivo. Mantenha todas as entradas das listas das outras abas: se o arquivo não puder ser usado quando o painel é mostrado pela primeira vez, o TeXShop usa a própria cópia e, na próxima vez que for iniciado, substitui o arquivo e guarda o seu em ~/Library/TeXShop/Backups. Se o arquivo estiver faltando quando o painel é mostrado pela primeira vez, o TeXShop repõe na hora a própria cópia.</p>
+<p>Os botões do Painel LaTeX são alterados em Ajustes › Painel LaTeX. Qualquer botão pode inserir outro código e oferecer mais formas, e a página Personalizado comporta até 30 botões seus. O botão de engrenagem à direita das abas de baixo do painel abre essa categoria, e “Editar este botão…” no menu de um botão (clique nele com a tecla Control pressionada) a abre com esse botão selecionado. “Mostrar Painel LaTeX”, no topo da categoria, traz o painel para a frente.</p>
+
+<h2>Escolher um botão</h2>
+<p>Escolha uma página com as duas fileiras de abas, como no painel, e depois clique em um botão ou vá até ele com as teclas de seta; nada é inserido em um documento. Os botões estão organizados como no painel. Um ponto marca um botão alterado em relação ao padrão, e uma seta, um botão com duas ou mais formas. Digite em “Buscar comandos” para listar os botões de todas as páginas pelo nome e pelo código que inserem; selecione um resultado para ir até o botão.</p>
+
+<h2>Formas e texto inserido</h2>
+<p>“Formas” lista as formas do botão selecionado, cada uma com o código que insere. O botão de opção de uma linha escolhe a forma que o botão mostra e insere; escolhê-la aqui não insere nada. Abaixo da lista, + adiciona uma forma, − apaga a selecionada e o menu … tem “Duplicar”, “Mover para cima” e “Mover para baixo”; as linhas também podem ser arrastadas. A ordem da lista é a ordem do menu da seta do painel. Uma forma sem texto aparece como “(Vazio)”, e o painel não a oferece.</p>
+<p>“Texto inserido” é o código da forma selecionada. Nele, <code>#SEL#</code> representa o texto selecionado, <code>#INS#</code> marca para onde vai o ponto de inserção e <code>#PASTE#</code> representa o texto da área de transferência; o menu “Inserir” ao lado do campo os acrescenta, e o botão ? os explica. Por exemplo, <code>\section{#SEL##INS#}</code> coloca <code>\section{}</code> em volta do texto selecionado, com o ponto de inserção dentro das chaves.</p>
+<p>As alterações são salvas à medida que você as faz e aparecem no painel imediatamente. Editar › Desfazer (<kbd>⌘Z</kbd>) as anula.</p>
+
+<h2>Botões personalizados</h2>
+<p>Na página Personalizado, + abaixo dos botões adiciona um botão, − apaga o selecionado e o menu … tem “Duplicar”. Um lugar vazio, desenhado com contorno pontilhado, adiciona um botão ali quando é clicado, e os botões podem ser arrastados para outro lugar. A página comporta até 30 botões. “Nome do botão” é o nome que o botão mostra; quando está vazio, o botão mostra o comando que insere. Os outros botões mostram os seus símbolos ou comandos, e os nomes deles não podem ser alterados.</p>
+
+<h2>Voltar aos padrões</h2>
+<p>“Redefinir o botão para o padrão” devolve o botão selecionado ao código e às formas padrão. Na página Personalizado, vale para os doze botões que vêm com o TeXShop. “Redefinir tudo para os padrões…” redefine todos os botões; os atuais são guardados antes em <code>~/Library/TeXShop/Backups</code>.</p>
+
+<h2>Exportar e importar</h2>
+<p>“Exportar…” salva os botões em um arquivo <code>.plist</code>. “Importar…” substitui os botões pelos de um arquivo desse tipo, por exemplo em outro Mac; os atuais são guardados antes em <code>~/Library/TeXShop/Backups</code>.</p>
+<p>“Mostrar sempre o contorno dos botões” mostra o contorno de todos os botões do painel o tempo todo, e não só sob o ponteiro.</p>
+
+<h2>Ajustes alterados por uma versão mais nova</h2>
+<p>Se uma versão mais nova do TeXShop alterou esses ajustes, ou se eles não puderem ser lidos, a categoria avisa acima dos botões, e eles não podem ser editados. “Importar…” ou “Redefinir tudo para os padrões…” os torna editáveis de novo; os ajustes atuais são movidos antes para <code>~/Library/TeXShop/Backups</code>.</p>
+
+<h2>O método anterior: completion.plist</h2>
+<p>As versões anteriores do TeXShop guardavam o código dos botões no arquivo <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, que era editado à mão. Quando esta versão do TeXShop é iniciada pela primeira vez, ela incorpora uma única vez as alterações feitas nesse arquivo e as formas escolhidas no painel. Alterações posteriores no arquivo não são usadas, e “Importar…” não o lê; altere os botões em Ajustes › Painel LaTeX. As versões anteriores do TeXShop continuam usando o arquivo.</p>
 </main>
 </body>
 </html>

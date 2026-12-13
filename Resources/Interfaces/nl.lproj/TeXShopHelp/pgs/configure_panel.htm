@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Het LaTeX-venster aanpassen</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX-venster; tabblad Aangepast; completion.plist; map LatexPanel; knoppen">
+<meta name="description" content="LaTeX-venster; Instellingen; knoppen; vormen; eigen knoppen; exporteren; importeren; herstellen; completion.plist">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -23,13 +23,31 @@
 </nav>
 <main id="content">
 <h1>Het LaTeX-venster aanpassen</h1>
-<p>Het LaTeX-venster (Venster › LaTeX-venster...) heeft een tabblad ‘Aangepast’ met maximaal zestien eigen knoppen. De namen van de andere knoppen kunnen niet worden gewijzigd, maar de tekst die ze invoegen wel.</p>
-<p>Beide worden ingesteld in het bestand ~/Library/TeXShop/LatexPanel/completion.plist. Open het in TeXShop met de potloodknop rechts van de onderste tabbladen van het venster en lees het commentaar bovenaan, dat uitlegt hoe het bestand is opgebouwd. Elk tabblad heeft een lijst van de teksten die de knoppen invoegen, in de volgorde van de knoppen. In deze teksten staat #SEL# voor de geselecteerde tekst en #INS# voor de plaats waar het invoegpunt komt.</p>
-<p>De knoppen van het tabblad ‘Aangepast’ staan in de lijst met de naam Customized. Elke knop is een paar tekenreeksen: eerst de naam, dan de tekst die de knop invoegt. Bijvoorbeeld</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>maakt een knop die <code>\section{}</code> rond de geselecteerde tekst invoegt, met het invoegpunt tussen de accolades. De knop toont <code>\section</code>, het commando dat hij invoegt: de twaalf eigen knoppen waarmee het bestand komt, tonen hun commando’s zolang ze hun naam op hun plaats houden. Een knop die u toevoegt of een andere naam geeft, toont de naam die u hem geeft.</p>
-<p>Bewaar het bestand in UTF-8. Het venster toont uw wijzigingen zodra het bestand is bewaard. Als het bewaarde bestand niet kan worden gebruikt, blijven de knoppen en het bestand zoals ze zijn, zodat u het bestand kunt verbeteren. Laat elk item in de lijsten van de andere tabbladen staan: als het bestand niet kan worden gebruikt wanneer het venster voor het eerst verschijnt, gebruikt TeXShop een eigen kopie, en bij de volgende start vervangt het het bestand en bewaart het uw versie in ~/Library/TeXShop/Backups. Als het bestand ontbreekt wanneer het venster voor het eerst verschijnt, zet TeXShop meteen een eigen kopie terug.</p>
+<p>De knoppen van het LaTeX-venster wijzigt u in Instellingen › LaTeX-venster. Elke knop kan andere code invoegen en meer vormen bieden, en de pagina ‘Aangepast’ bevat maximaal 30 eigen knoppen. De tandwielknop rechts van de onderste tabbladen van het venster opent deze categorie, en ‘Deze knop wijzigen…’ in het menu van een knop (klik er met de Control-toets ingedrukt op) opent haar met die knop geselecteerd. ‘Toon LaTeX-venster’ bovenaan de categorie brengt het venster naar voren.</p>
+
+<h2>Een knop kiezen</h2>
+<p>Kies een pagina met de twee rijen tabbladen, zoals in het venster, en klik dan op een knop of ga ernaartoe met de pijltoetsen; er wordt niets in een document ingevoegd. De knoppen staan zoals in het venster. Een punt geeft een knop aan die van de standaard afwijkt, en een punthaak een knop met twee of meer vormen. Typ in ‘Zoek opdrachten’ om de knoppen van alle pagina’s te tonen op hun naam en de code die ze invoegen; selecteer een resultaat om naar de knop te gaan.</p>
+
+<h2>Vormen en ingevoegde tekst</h2>
+<p>‘Vormen’ toont de vormen van de geselecteerde knop, elk met de code die het invoegt. Het keuzerondje van een rij kiest de vorm die de knop toont en invoegt; als u die hier kiest, wordt niets ingevoegd. Onder de lijst voegt + een vorm toe, verwijdert − de geselecteerde vorm en bevat het menu … de opdrachten ‘Dupliceer’, ‘Omhoog’ en ‘Omlaag’; rijen kunnen ook worden gesleept. De volgorde van de lijst is de volgorde van het punthaakmenu van het venster. Een vorm zonder tekst wordt getoond als ‘(Leeg)’, en het venster biedt die niet aan.</p>
+<p>‘Ingevoegde tekst’ is de code van de geselecteerde vorm. Daarin staat <code>#SEL#</code> voor de geselecteerde tekst, geeft <code>#INS#</code> aan waar het invoegpunt komt en staat <code>#PASTE#</code> voor de tekst op het klembord; het menu ‘Voeg in’ naast het veld voegt ze toe, en de knop ? legt ze uit. Zo zet <code>\section{#SEL##INS#}</code> <code>\section{}</code> rond de geselecteerde tekst, met het invoegpunt tussen de accolades.</p>
+<p>Wijzigingen worden bewaard terwijl u ze maakt en verschijnen meteen in het venster. Wijzig › Herstel (<kbd>⌘Z</kbd>) maakt ze ongedaan.</p>
+
+<h2>Eigen knoppen</h2>
+<p>Op de pagina ‘Aangepast’ voegt + onder de knoppen een knop toe, verwijdert − de geselecteerde knop en bevat het menu … de opdracht ‘Dupliceer’. Een lege plaats, getekend met een stippelrand, voegt daar een knop toe als u erop klikt, en knoppen kunnen naar een andere plaats worden gesleept. De pagina bevat maximaal 30 knoppen. ‘Naam van knop’ is de naam die de knop toont; als die leeg is, toont de knop het commando dat hij invoegt. De andere knoppen tonen hun symbolen of commando’s, en hun namen kunnen niet worden gewijzigd.</p>
+
+<h2>Terug naar de standaard</h2>
+<p>‘Knop herstellen naar standaard’ zet de code en de vormen van de geselecteerde knop terug naar de standaard. Op de pagina ‘Aangepast’ geldt dit voor de twaalf knoppen waarmee TeXShop komt. ‘Alles herstellen naar standaard…’ zet alle knoppen terug; de huidige worden eerst bewaard in <code>~/Library/TeXShop/Backups</code>.</p>
+
+<h2>Exporteren en importeren</h2>
+<p>‘Exporteer…’ bewaart de knoppen in een <code>.plist</code>-bestand. ‘Importeer…’ vervangt de knoppen door die van zo’n bestand, bijvoorbeeld op een andere Mac; de huidige worden eerst bewaard in <code>~/Library/TeXShop/Backups</code>.</p>
+<p>‘Knopranden altijd tonen’ toont de rand van elke knop van het venster altijd, niet alleen onder de aanwijzer.</p>
+
+<h2>Instellingen die door een nieuwere versie zijn gewijzigd</h2>
+<p>Als een nieuwere versie van TeXShop deze instellingen heeft gewijzigd, of als ze niet kunnen worden gelezen, meldt de categorie dat boven de knoppen en kunnen ze niet worden gewijzigd. ‘Importeer…’ of ‘Alles herstellen naar standaard…’ maakt ze weer wijzigbaar; de huidige instellingen worden eerst verplaatst naar <code>~/Library/TeXShop/Backups</code>.</p>
+
+<h2>De vroegere methode: completion.plist</h2>
+<p>Eerdere versies van TeXShop bewaarden de code van de knoppen in het bestand <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, dat met de hand werd gewijzigd. Wanneer deze versie van TeXShop voor het eerst start, neemt ze de wijzigingen in dat bestand en de in het venster gekozen vormen één keer over. Latere wijzigingen in het bestand worden niet gebruikt, en ‘Importeer…’ leest het niet; wijzig de knoppen in Instellingen › LaTeX-venster. Eerdere versies van TeXShop gebruiken het bestand nog steeds.</p>
 </main>
 </body>
 </html>

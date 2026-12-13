@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pannello LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="Pannello LaTeX; simboli; lettere greche; ambienti; stile del carattere; amssymb; completion.plist; pulsanti personalizzati">
+<meta name="description" content="Pannello LaTeX; simboli; lettere greche; ambienti; stile del carattere; amssymb; pulsanti personalizzati; forme; impostazioni">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -49,16 +49,14 @@
 <pre>\usepackage{amssymb}</pre>
 
 <h2>Personalizzare il pannello</h2>
-<p>Il codice che inserisce ogni pulsante è conservato in <code>~/Library/TeXShop/LatexPanel/completion.plist</code>. Apri questo file in TeXShop per modificarlo; i commenti all’inizio spiegano come è organizzato. I nomi dei pulsanti standard non si possono cambiare, ma il codice che inseriscono sì. In questo codice:</p>
+<p>Il codice che inserisce ogni pulsante, le sue forme e i pulsanti della pagina «Personalizzato» si modificano in Impostazioni › Pannello LaTeX; consulta <a href="configure_panel.htm">Modificare il Pannello LaTeX</a>. Il pulsante a forma di ingranaggio a destra delle schede in basso del pannello apre questa categoria, alla pagina dell’ultimo pulsante su cui hai fatto clic.</p>
+<p>Fai Controllo-clic su un pulsante per un menu che inserisce il suo codice, offre le sue altre forme e contiene «Modifica questo pulsante…», che apre Impostazioni › Pannello LaTeX con quel pulsante selezionato. VoiceOver offre gli stessi comandi come azioni del pulsante.</p>
+<p>Nel codice di un pulsante:</p>
 <ul>
 <li><code>#SEL#</code> rappresenta il testo selezionato;</li>
 <li><code>#INS#</code> indica dove va il punto di inserimento dopo l’inserimento del codice;</li>
 <li><code>#PASTE#</code> rappresenta il testo negli appunti.</li>
 </ul>
-<p>La pagina «Personalizzato» ha spazio per un massimo di sedici pulsanti tuoi. Ciascuno è definito nell’elenco <code>Customized</code> del file da due stringhe, il nome del pulsante e il codice che inserisce:</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>Il pulsante a forma di matita a destra delle schede in basso del pannello apre il file in TeXShop. Salvalo in UTF-8 e il pannello mostra le modifiche. Se il file salvato non si può usare, i pulsanti e il file restano come sono, così puoi correggere il file. Se all’avvio di TeXShop il file manca o è danneggiato, TeXShop lo sostituisce con una propria copia. Consulta <a href="configure_panel.htm">Modificare il Pannello LaTeX</a> e <a href="advanced_plist.htm">File in ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

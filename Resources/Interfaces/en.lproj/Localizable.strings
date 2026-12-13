@@ -700,6 +700,7 @@
 
 /* Settings › LaTeX Panel, and the LaTeX Panel */
 "%lu shapes" = "%lu shapes";
+"(Blank)" = "(Blank)";
 "(Empty)" = "(Empty)";
 "Add Button" = "Add Button";
 "Add Shape" = "Add Shape";

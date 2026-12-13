@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LaTeX Panel</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX Panel; symbols; Greek letters; environments; typeface; amssymb; completion.plist; Custom buttons">
+<meta name="description" content="LaTeX Panel; symbols; Greek letters; environments; typeface; amssymb; Custom buttons; shapes; settings">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -49,16 +49,14 @@
 <pre>\usepackage{amssymb}</pre>
 
 <h2>Customizing the panel</h2>
-<p>The code each button inserts is kept in <code>~/Library/TeXShop/LatexPanel/completion.plist</code>. Open this file in TeXShop to change it; the comments at its start explain how it is organized. The names of the standard buttons cannot be changed, but the code they insert can. In this code:</p>
+<p>The code each button inserts, its shapes, and the buttons of the Custom page are changed in Settings › LaTeX Panel; see <a href="configure_panel.htm">Modifying the LaTeX Panel</a>. The gear button at the right end of the lower tabs of the panel opens it, at the page of the button you clicked last.</p>
+<p>Control-click a button for a menu that inserts its code, offers its other shapes, and has Edit This Button…, which opens Settings › LaTeX Panel with the button selected. VoiceOver offers the same commands as actions of the button.</p>
+<p>In the code of a button:</p>
 <ul>
 <li><code>#SEL#</code> stands for the selected text;</li>
 <li><code>#INS#</code> marks where the insertion point goes after the code is inserted;</li>
 <li><code>#PASTE#</code> stands for the text on the clipboard.</li>
 </ul>
-<p>The Custom page has room for up to sixteen buttons of your own. Each is defined in the <code>Customized</code> list of the file by two strings, the name of the button and the code it inserts:</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>The pencil button at the right end of the lower tabs of the panel opens the file in TeXShop. Save it in UTF-8, and the panel shows the changes. If the saved file cannot be used, the buttons and the file stay as they are, so you can correct the file. If the file is missing or damaged when TeXShop starts, TeXShop replaces it with its own copy. See <a href="configure_panel.htm">Modifying the LaTeX Panel</a> and <a href="advanced_plist.htm">Files in ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

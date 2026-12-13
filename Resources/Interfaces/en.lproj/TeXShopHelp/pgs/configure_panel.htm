@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modifying the LaTeX Panel</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX Panel; Custom tab; completion.plist; LatexPanel folder; buttons">
+<meta name="description" content="LaTeX Panel; Settings; buttons; shapes; Custom buttons; export; import; reset; completion.plist">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -23,13 +23,31 @@
 </nav>
 <main id="content">
 <h1>Modifying the LaTeX Panel</h1>
-<p>The LaTeX Panel (Window › LaTeX Panel…) has a Custom tab with up to sixteen buttons of your own. The names of the other buttons cannot be changed, but the text they insert can.</p>
-<p>Both are set in the file ~/Library/TeXShop/LatexPanel/completion.plist. Open it in TeXShop with the pencil button at the right end of the lower tabs of the panel, and read the comments at its top, which explain how the file is organized. Each tab has a list of the texts its buttons insert, in the order of the buttons. In these texts, #SEL# stands for the selected text and #INS# for the place where the insertion point goes.</p>
-<p>The buttons of the Custom tab are in the list named Customized. Each button is a pair of strings: its name, then the text it inserts. For example,</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>makes a button that inserts <code>\section{}</code> around the selected text, with the insertion point inside the braces. The button shows <code>\section</code>, the command it inserts: the twelve custom buttons the file comes with show their commands as long as they keep their names in their places. A button you add or rename shows the name you give it.</p>
-<p>Save the file in UTF-8. The panel shows your changes as soon as the file is saved. If the saved file cannot be used, the buttons and the file stay as they are, so you can correct the file. Keep every entry of the lists of the other tabs: if the file cannot be used when the panel is first shown, TeXShop uses its own copy and, at the next start, replaces the file and keeps yours in ~/Library/TeXShop/Backups. If the file is missing when the panel is first shown, TeXShop puts its own copy back at once.</p>
+<p>The buttons of the LaTeX Panel are changed in Settings › LaTeX Panel. Any button can insert other code and offer more shapes, and the Custom page holds up to 30 buttons of your own. The gear button at the right end of the lower tabs of the panel opens this category, and Edit This Button… in the menu of a button (Control-click it) opens it with that button selected. Show LaTeX Panel at the top of the category brings the panel forward.</p>
+
+<h2>Choosing a button</h2>
+<p>Choose a page with the two rows of tabs, as in the panel, then click a button or move to it with the arrow keys; nothing is inserted into a document. The buttons are arranged as in the panel. A dot marks a button changed from its default, and a chevron a button with two or more shapes. Type in Search Commands to list the buttons of all pages by their names and the code they insert; select a result to go to its button.</p>
+
+<h2>Shapes and inserted text</h2>
+<p>Shapes lists the shapes of the selected button, each with the code it inserts. The radio button of a row chooses the shape the button shows and inserts; choosing it here inserts nothing. Below the list, + adds a shape, − deletes the selected one, and the … menu has Duplicate, Move Up and Move Down; rows can also be dragged. The order of the list is the order of the chevron menu of the panel. A shape without text is shown as (Empty), and the panel does not offer it.</p>
+<p>Inserted Text is the code of the selected shape. In it, <code>#SEL#</code> stands for the selected text, <code>#INS#</code> marks where the insertion point goes, and <code>#PASTE#</code> stands for the text on the clipboard; the Insert menu beside the field adds them, and the ? button explains them. For example, <code>\section{#SEL##INS#}</code> puts <code>\section{}</code> around the selected text, with the insertion point inside the braces.</p>
+<p>Changes are saved as you make them and show in the panel at once. Edit › Undo (<kbd>⌘Z</kbd>) takes them back.</p>
+
+<h2>Custom buttons</h2>
+<p>On the Custom page, + below the buttons adds a button, − deletes the selected one, and the … menu has Duplicate. An empty place, drawn with a dotted outline, adds a button there when clicked, and buttons can be dragged to another place. The page holds up to 30 buttons. Button Name is the name the button shows; when it is empty, the button shows the command it inserts. The other buttons show their symbols or commands, and their names cannot be changed.</p>
+
+<h2>Returning to the defaults</h2>
+<p>Reset Button to Default returns the selected button to its default code and shapes. On the Custom page it applies to the twelve buttons TeXShop comes with. Reset All to Defaults… returns all the buttons; the present ones are saved in <code>~/Library/TeXShop/Backups</code> first.</p>
+
+<h2>Exporting and importing</h2>
+<p>Export… saves the buttons in a <code>.plist</code> file. Import… replaces the buttons with those of such a file, for example on another Mac; the present ones are saved in <code>~/Library/TeXShop/Backups</code> first.</p>
+<p>Always Show Button Outlines shows the outline of every button of the panel all the time, not only under the pointer.</p>
+
+<h2>Settings changed by a newer version</h2>
+<p>If a newer version of TeXShop has changed these settings, or they cannot be read, the category says so above the buttons and they cannot be edited. Import… or Reset All to Defaults… makes them editable again; the present settings are moved to <code>~/Library/TeXShop/Backups</code> first.</p>
+
+<h2>The earlier method: completion.plist</h2>
+<p>Earlier versions of TeXShop kept the code of the buttons in the file <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, which was edited by hand. When this version of TeXShop starts for the first time, it takes in the changes made in that file, and the shapes chosen in the panel, once. Later changes to the file are not used, and Import… does not read it; change the buttons in Settings › LaTeX Panel. Earlier versions of TeXShop still use the file.</p>
 </main>
 </body>
 </html>

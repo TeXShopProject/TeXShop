@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LaTeX 패널</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX 패널; 기호; 그리스 문자; 환경; 서체; amssymb; completion.plist; 사용자화 버튼">
+<meta name="description" content="LaTeX 패널; 기호; 그리스 문자; 환경; 서체; amssymb; 사용자화 버튼; 모양; 설정">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -49,16 +49,14 @@
 <pre>\usepackage{amssymb}</pre>
 
 <h2>패널 사용자화</h2>
-<p>각 버튼이 삽입하는 코드는 <code>~/Library/TeXShop/LatexPanel/completion.plist</code>에 있습니다. 변경하려면 이 파일을 TeXShop에서 여십시오. 파일 첫머리의 주석에 구성이 설명되어 있습니다. 표준 버튼의 이름은 바꿀 수 없지만, 버튼이 삽입하는 코드는 바꿀 수 있습니다. 이 코드에서</p>
+<p>각 버튼이 삽입하는 코드와 모양, 사용자화 페이지의 버튼은 설정 › LaTeX 패널에서 변경합니다. <a href="configure_panel.htm">LaTeX 패널 수정</a>을 참조하십시오. 패널 아래쪽 탭 오른쪽 끝의 톱니바퀴 버튼을 클릭하면, 마지막으로 클릭한 버튼의 페이지가 표시된 상태로 이 범주가 열립니다.</p>
+<p>버튼을 Control-클릭하면 나타나는 메뉴에서 그 코드를 삽입하거나, 다른 모양을 고르거나, “이 버튼 편집…”을 선택하여 그 버튼이 선택된 상태로 설정 › LaTeX 패널을 열 수 있습니다. VoiceOver에서도 같은 명령을 버튼의 동작으로 사용할 수 있습니다.</p>
+<p>버튼의 코드에서</p>
 <ul>
 <li><code>#SEL#</code>은 선택한 텍스트를 나타냅니다.</li>
 <li><code>#INS#</code>은 코드를 삽입한 후 삽입 위치가 놓일 곳을 나타냅니다.</li>
 <li><code>#PASTE#</code>는 클립보드의 텍스트를 나타냅니다.</li>
 </ul>
-<p>사용자화 페이지에는 사용자 버튼을 16개까지 만들 수 있습니다. 각 버튼은 파일의 <code>Customized</code> 목록에 버튼 이름과 삽입할 코드, 두 문자열로 정의합니다.</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>패널 아래쪽 탭 오른쪽 끝의 연필 버튼으로 이 파일을 TeXShop에서 열 수 있습니다. UTF-8로 저장하면 변경 내용이 패널에 반영됩니다. 저장한 파일을 사용할 수 없으면 버튼과 파일이 그대로 남으므로 파일을 고칠 수 있습니다. TeXShop을 시작할 때 파일이 없거나 손상되어 있으면 TeXShop이 자체 사본으로 바꿉니다. <a href="configure_panel.htm">LaTeX 패널 수정</a>과 <a href="advanced_plist.htm">~/Library/TeXShop의 파일</a>을 참조하십시오.</p>
 </main>
 </body>
 </html>

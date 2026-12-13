@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LaTeX-venster</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX-venster; symbolen; Griekse letters; omgevingen; lettertype; amssymb; completion.plist; eigen knoppen">
+<meta name="description" content="LaTeX-venster; symbolen; Griekse letters; omgevingen; lettertype; amssymb; eigen knoppen; vormen; instellingen">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -49,16 +49,14 @@
 <pre>\usepackage{amssymb}</pre>
 
 <h2>Het paneel aanpassen</h2>
-<p>De code die elke knop invoegt, staat in <code>~/Library/TeXShop/LatexPanel/completion.plist</code>. Open dit bestand in TeXShop om het te wijzigen; het commentaar aan het begin legt uit hoe het is opgebouwd. De namen van de standaardknoppen kunnen niet worden gewijzigd, maar de code die ze invoegen wel. In deze code:</p>
+<p>De code die elke knop invoegt, de vormen ervan en de knoppen van de pagina ‘Aangepast’ wijzigt u in Instellingen › LaTeX-venster; zie <a href="configure_panel.htm">Het LaTeX-venster aanpassen</a>. De tandwielknop rechts van de onderste tabbladen van het paneel opent die categorie, bij de pagina van de knop waarop u het laatst hebt geklikt.</p>
+<p>Klik met de Control-toets ingedrukt op een knop voor een menu dat de code ervan invoegt, de andere vormen ervan biedt en ‘Deze knop wijzigen…’ bevat, dat Instellingen › LaTeX-venster opent met de knop geselecteerd. VoiceOver biedt dezelfde opdrachten als acties van de knop.</p>
+<p>In de code van een knop:</p>
 <ul>
 <li>staat <code>#SEL#</code> voor de geselecteerde tekst;</li>
 <li>geeft <code>#INS#</code> aan waar het invoegpunt komt nadat de code is ingevoegd;</li>
 <li>staat <code>#PASTE#</code> voor de tekst op het klembord.</li>
 </ul>
-<p>De pagina ‘Aangepast’ heeft ruimte voor maximaal zestien eigen knoppen. Elke knop wordt in de lijst <code>Customized</code> van het bestand gedefinieerd door twee strings, de naam van de knop en de code die hij invoegt:</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>De potloodknop rechts van de onderste tabbladen van het venster opent het bestand in TeXShop. Bewaar het in UTF-8, en het venster toont de wijzigingen. Als het bewaarde bestand niet kan worden gebruikt, blijven de knoppen en het bestand zoals ze zijn, zodat u het bestand kunt verbeteren. Als het bestand bij het starten van TeXShop ontbreekt of beschadigd is, vervangt TeXShop het door zijn eigen exemplaar. Zie <a href="configure_panel.htm">Het LaTeX-venster aanpassen</a> en <a href="advanced_plist.htm">Bestanden in ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="Painel LaTeX; símbolos; letras gregas; ambientes; tipo de letra; amssymb; completion.plist; botões Personalizado">
+<meta name="description" content="Painel LaTeX; símbolos; letras gregas; ambientes; tipo de letra; amssymb; botões Personalizado; formas; ajustes">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -49,16 +49,14 @@
 <pre>\usepackage{amssymb}</pre>
 
 <h2>Personalizar o painel</h2>
-<p>O código que cada botão insere fica guardado em <code>~/Library/TeXShop/LatexPanel/completion.plist</code>. Abra esse arquivo no TeXShop para alterá-lo; os comentários no início dele explicam como ele é organizado. Os nomes dos botões padrão não podem ser alterados, mas o código que eles inserem pode. Nesse código:</p>
+<p>O código que cada botão insere, as formas dele e os botões da página Personalizado são alterados em Ajustes › Painel LaTeX; consulte <a href="configure_panel.htm">Modificar o Painel LaTeX</a>. O botão de engrenagem à direita das abas de baixo do painel abre essa categoria, na página do último botão em que você clicou.</p>
+<p>Clique em um botão com a tecla Control pressionada para abrir um menu que insere o código dele, oferece as outras formas dele e tem “Editar este botão…”, que abre Ajustes › Painel LaTeX com o botão selecionado. O VoiceOver oferece os mesmos comandos como ações do botão.</p>
+<p>No código de um botão:</p>
 <ul>
 <li><code>#SEL#</code> representa o texto selecionado;</li>
 <li><code>#INS#</code> marca para onde vai o ponto de inserção depois que o código é inserido;</li>
 <li><code>#PASTE#</code> representa o texto da área de transferência.</li>
 </ul>
-<p>A página Personalizado tem espaço para até dezesseis botões seus. Cada um é definido na lista <code>Customized</code> do arquivo por duas cadeias de caracteres, o nome do botão e o código que ele insere:</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>O botão de lápis à direita das abas de baixo do painel abre o arquivo no TeXShop. Salve-o em UTF-8 e o painel mostra as alterações. Se o arquivo salvo não puder ser usado, os botões e o arquivo ficam como estão, para que você possa corrigir o arquivo. Se, ao iniciar o TeXShop, o arquivo estiver faltando ou danificado, o TeXShop o substitui pela sua própria cópia. Consulte <a href="configure_panel.htm">Modificar o Painel LaTeX</a> e <a href="advanced_plist.htm">Arquivos em ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

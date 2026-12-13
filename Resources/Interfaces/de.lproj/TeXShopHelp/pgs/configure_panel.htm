@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Die LaTeX-Palette anpassen</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX-Palette; Seite Eigene; completion.plist; Ordner LatexPanel; Tasten">
+<meta name="description" content="LaTeX-Palette; Einstellungen; Tasten; Formen; eigene Tasten; Export; Import; zurücksetzen; completion.plist">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -23,14 +23,31 @@
 </nav>
 <main id="content">
 <h1>Die LaTeX-Palette anpassen</h1>
+<p>Die Tasten der LaTeX-Palette werden in Einstellungen › LaTeX-Palette geändert. Jede Taste kann anderen Code einfügen und weitere Formen anbieten, und die Seite „Eigene“ nimmt bis zu 30 eigene Tasten auf. Die Zahnradtaste rechts neben den unteren Reitern der Palette öffnet diese Kategorie, und „Diese Taste bearbeiten …“ im Menü einer Taste (Control-Klick auf die Taste) öffnet sie mit dieser Taste ausgewählt. „LaTeX-Palette anzeigen“ oben in der Kategorie holt die Palette nach vorn.</p>
 
-<p>Die LaTeX-Palette (Fenster › LaTeX-Palette …) hat eine Seite „Eigene“ mit bis zu sechzehn eigenen Tasten. Die Namen der übrigen Tasten lassen sich nicht ändern, wohl aber der Text, den sie einfügen.</p>
-<p>Beides wird in der Datei ~/Library/TeXShop/LatexPanel/completion.plist festgelegt. Öffnen Sie sie mit der Stifttaste rechts neben den unteren Reitern der Palette in TeXShop und lesen Sie die Kommentare am Anfang, die den Aufbau der Datei erklären. Jede Seite hat eine Liste der Texte, die ihre Tasten einfügen, in der Reihenfolge der Tasten. In diesen Texten steht #SEL# für den ausgewählten Text und #INS# für die Stelle, an die die Einfügemarke kommt.</p>
-<p>Die Tasten der Seite „Eigene“ stehen in der Liste namens Customized. Jede Taste ist ein Paar von Zeichenketten: ihr Name, dann der Text, den sie einfügt. Zum Beispiel ergibt</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>eine Taste, die <code>\section{}</code> um den ausgewählten Text einfügt, mit der Einfügemarke in den Klammern. Die Taste zeigt <code>\section</code>, den Befehl, den sie einfügt: Die zwölf eigenen Tasten, mit denen die Datei kommt, zeigen ihre Befehle, solange sie ihre Namen an ihrer Stelle behalten. Eine Taste, die Sie hinzufügen oder umbenennen, zeigt den Namen, den Sie ihr geben.</p>
-<p>Sichern Sie die Datei in UTF-8. Die Palette zeigt Ihre Änderungen, sobald die Datei gesichert ist. Ist die gesicherte Datei nicht verwendbar, bleiben die Tasten und die Datei, wie sie sind, sodass Sie die Datei korrigieren können. Behalten Sie jeden Eintrag in den Listen der anderen Seiten bei: Ist die Datei nicht verwendbar, wenn die Palette zum ersten Mal erscheint, verwendet TeXShop seine eigene Kopie, ersetzt die Datei beim nächsten Start und bewahrt Ihre in ~/Library/TeXShop/Backups auf. Fehlt die Datei, wenn die Palette zum ersten Mal erscheint, legt TeXShop sofort seine eigene Kopie an ihre Stelle.</p>
+<h2>Eine Taste auswählen</h2>
+<p>Wählen Sie eine Seite mit den zwei Reihen von Reitern wie in der Palette und klicken Sie dann auf eine Taste oder gehen Sie mit den Pfeiltasten zu ihr; in ein Dokument wird nichts eingefügt. Die Tasten sind wie in der Palette angeordnet. Ein Punkt kennzeichnet eine Taste, die gegenüber dem Standard geändert ist, ein Winkel eine Taste mit zwei oder mehr Formen. Tippen Sie in „Befehle suchen“, um die Tasten aller Seiten nach ihren Namen und dem Code, den sie einfügen, aufzulisten; wählen Sie ein Ergebnis, um zu seiner Taste zu gehen.</p>
+
+<h2>Formen und eingesetzter Text</h2>
+<p>„Formen“ listet die Formen der ausgewählten Taste auf, jede mit dem Code, den sie einfügt. Das Optionsfeld einer Zeile wählt die Form, die die Taste zeigt und einfügt; die Wahl hier fügt nichts ein. Unter der Liste fügt + eine Form hinzu, − löscht die ausgewählte, und das Menü … enthält „Duplizieren“, „Nach oben“ und „Nach unten“; Zeilen lassen sich auch ziehen. Die Reihenfolge der Liste ist die Reihenfolge des Winkelmenüs der Palette. Eine Form ohne Text wird als „(Leer)“ angezeigt, und die Palette bietet sie nicht an.</p>
+<p>„Eingesetzter Text“ ist der Code der ausgewählten Form. Darin steht <code>#SEL#</code> für den ausgewählten Text, <code>#INS#</code> gibt an, wo die Einfügemarke hinkommt, und <code>#PASTE#</code> steht für den Text in der Zwischenablage; das Menü „Einfügen“ neben dem Feld fügt sie ein, und die Taste ? erklärt sie. Zum Beispiel setzt <code>\section{#SEL##INS#}</code> den ausgewählten Text in <code>\section{}</code>, mit der Einfügemarke in den Klammern.</p>
+<p>Änderungen werden sofort gesichert und erscheinen gleich in der Palette. Bearbeiten › Widerrufen (<kbd>⌘Z</kbd>) nimmt sie zurück.</p>
+
+<h2>Eigene Tasten</h2>
+<p>Auf der Seite „Eigene“ fügt + unter den Tasten eine Taste hinzu, − löscht die ausgewählte, und das Menü … enthält „Duplizieren“. Ein Klick auf einen freien Platz, der gepunktet umrandet ist, fügt dort eine Taste hinzu, und Tasten lassen sich an einen anderen Platz ziehen. Die Seite nimmt bis zu 30 Tasten auf. „Name der Taste“ ist der Name, den die Taste zeigt; ist er leer, zeigt die Taste den Befehl, den sie einfügt. Die übrigen Tasten zeigen ihre Symbole oder Befehle, und ihre Namen lassen sich nicht ändern.</p>
+
+<h2>Zum Standard zurückkehren</h2>
+<p>„Taste auf Standard zurücksetzen“ setzt Code und Formen der ausgewählten Taste auf den Standard zurück. Auf der Seite „Eigene“ gilt dies für die zwölf Tasten, mit denen TeXShop kommt. „Alle auf Standard zurücksetzen …“ setzt alle Tasten zurück; die aktuellen werden vorher in <code>~/Library/TeXShop/Backups</code> gesichert.</p>
+
+<h2>Exportieren und importieren</h2>
+<p>„Exportieren …“ sichert die Tasten in einer <code>.plist</code>-Datei. „Importieren …“ ersetzt die Tasten durch die einer solchen Datei, etwa auf einem anderen Mac; die aktuellen werden vorher in <code>~/Library/TeXShop/Backups</code> gesichert.</p>
+<p>„Tastenrahmen immer anzeigen“ zeigt den Rahmen jeder Taste der Palette ständig, nicht nur unter dem Zeiger.</p>
+
+<h2>Von einer neueren Version geänderte Einstellungen</h2>
+<p>Hat eine neuere Version von TeXShop diese Einstellungen geändert oder lassen sie sich nicht lesen, weist die Kategorie über den Tasten darauf hin, und die Tasten lassen sich nicht bearbeiten. „Importieren …“ oder „Alle auf Standard zurücksetzen …“ macht sie wieder bearbeitbar; die aktuellen Einstellungen werden vorher nach <code>~/Library/TeXShop/Backups</code> verschoben.</p>
+
+<h2>Das frühere Verfahren: completion.plist</h2>
+<p>Frühere Versionen von TeXShop bewahrten den Code der Tasten in der Datei <code>~/Library/TeXShop/LatexPanel/completion.plist</code> auf, die von Hand bearbeitet wurde. Beim ersten Start dieser Version von TeXShop werden die Änderungen in dieser Datei und die in der Palette gewählten Formen einmal übernommen. Spätere Änderungen an der Datei werden nicht verwendet, und „Importieren …“ liest sie nicht; ändern Sie die Tasten in Einstellungen › LaTeX-Palette. Frühere Versionen von TeXShop verwenden die Datei weiterhin.</p>
 </main>
 </body>
 </html>

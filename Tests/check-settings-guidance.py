@@ -9,7 +9,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 LANGUAGES = ('en', 'ja', 'ko', 'de', 'es', 'fr', 'it', 'nl', 'pt', 'pt-PT', 'ro', 'zh_CN')
 CATEGORIES = ('general', 'documents', 'editor', 'spelling', 'appearance',
-              'preview', 'typesetting', 'console', 'keyboard', 'updates')
+              'preview', 'typesetting', 'console', 'keyboard', 'latexpanel', 'updates')
 # Quoted names and HTML-wrapped names must be checked too. Source *menu* and
 # theme *settings* remain valid; the removed sidebar categories do not.
 # Themes is the current category; Appearance, its earlier 5.60 name, and the
@@ -67,10 +67,7 @@ def check_obsolete(text, language, path):
 # The sidebar order, read from the list the Settings window shows.
 _constants = dict(re.findall(r'TSSettingsCategoryID const (TSSettingsCategory\w+) = @"([^"]+)"', (ROOT / 'Sources/Settings/TSSettingsCategory.m').read_text()))
 _standard = re.search(r'for \(TSSettingsCategoryID identifier in @\[([^\]]+)\]', (ROOT / 'Sources/Settings/TSSettingsCategoryList.m').read_text())[1]
-# Settings › LaTeX Panel comes into the help and the manual with the pages that describe it; until then the help
-# lists the other categories, in the sidebar's order.
-HELP_PENDING = ('latexpanel',)
-SIDEBAR = [_constants[name.strip()] for name in _standard.split(',') if _constants[name.strip()] not in HELP_PENDING]
+SIDEBAR = [_constants[name.strip()] for name in _standard.split(',')]
 assert sorted(SIDEBAR) == sorted(CATEGORIES), SIDEBAR
 
 # The order the help and the manual listed before the sidebar changed (Keyboard came late, Preview first).
@@ -89,7 +86,7 @@ def listed_in_order(text, names, order):
     return False
 
 def check_sidebar_order(text, names, where):
-    """The overview lists all ten categories in one place, in the order of the sidebar."""
+    """The overview lists all the categories in one place, in the order of the sidebar."""
     if not listed_in_order(plain(text), names, SIDEBAR):
         raise AssertionError((where, 'the category list does not follow the sidebar order', [names[key] for key in SIDEBAR]))
 

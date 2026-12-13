@@ -499,7 +499,8 @@ further engines that can be moved into \texttt{Engines} to use them (\cref{chap:
 \item[Keyboard, CommandCompletion] The key bindings and the command completion list, edited in
 \mnu{Settings}\To\mnu{Keyboard} (\cref{EditingChapter}).
 \item[Menus] \texttt{KeyEquivalents.plist}, an older way to change menu shortcuts (\cref{KeyboardChapter}).
-\item[LatexPanel, MatrixPanel] The contents of the LaTeX Panel and the Matrix Panel.
+\item[MatrixPanel] The contents of the Matrix Panel. The buttons of the LaTeX Panel are kept in the settings of TeXShop
+(\cref{LaTeXPanelCustomizing}).
 \item[Themes] The color themes, chosen and edited in \mnu{Settings}\To\mnu{Themes} (\cref{ThemesChapter}).
 \item[SpellCheck] The rules for \LaTeX-aware spell checking, edited from \mnu{Settings}\To\mnu{Spell Checking}
 (\cref{SpellCheckingChapter}).
@@ -575,8 +576,8 @@ without changing the folder.
 \section{Missing and Damaged Files}
 \label{SelfRepairSection}
 
-Some files in \path{~/Library/TeXShop} are needed for TeXShop to work: the LaTeX macros, the LaTeX Panel and Matrix
-Panel files, the key bindings, the command completion lists, \texttt{KeyEquivalents.plist}, the themes \texttt{LiteTheme} and \texttt{DarkTheme}
+Some files in \path{~/Library/TeXShop} are needed for TeXShop to work: the LaTeX macros, the Matrix
+Panel file, the key bindings, the command completion lists, \texttt{KeyEquivalents.plist}, the themes \texttt{LiteTheme} and \texttt{DarkTheme}
 and the themes in use, the spell checking rules, and \texttt{HTML/Help.html}. When TeXShop starts and finds one of
 them missing or damaged, for instance after an editing mistake, it puts its own copy in place, without a message.
 A damaged file is not deleted: it is moved to \path{~/Library/TeXShop/Backups}, into a folder named after the date
@@ -629,7 +630,7 @@ settings in memory, and a file changed behind its back may be ignored or overwri
 % ===== 05-settings.tex
 \chapter{Settings}\label{SettingsChapter}
 
-Choose \mnu{TeXShop}\To\mnu{Settings\ldots} (\cmdkey-,) to change how TeXShop works. The sidebar of the Settings window lists ten categories: General, Documents and Saving, Editor, Keyboard, Spell Checking, Themes, Typesetting, Console, Preview and Updates. Each category starts with a short overview and arranges its settings in named groups; on and off choices are switches, and most other choices are pop-up menus or fields. \Cref{fig:Settings} shows the General category. The sections below go through the categories in this order and give the main points of each group; the chapters they refer to describe the features themselves.
+Choose \mnu{TeXShop}\To\mnu{Settings\ldots} (\cmdkey-,) to change how TeXShop works. The sidebar of the Settings window lists eleven categories: General, Documents and Saving, Editor, Keyboard, LaTeX Panel, Spell Checking, Themes, Typesetting, Console, Preview and Updates. Each category starts with a short overview and arranges its settings in named groups; on and off choices are switches, and most other choices are pop-up menus or fields. \Cref{fig:Settings} shows the General category. The sections below go through the categories in this order and give the main points of each group; the chapters they refer to describe the features themselves.
 
 \begin{figure}[htbp]
    \centering
@@ -802,6 +803,10 @@ See \cref{KeyBindingsSection,CommandCompletionSection,MarksSection,LabelCompleti
    \caption{The Menu Shortcuts group of the Keyboard category, searching by function}
    \label{fig:SettingsKeyboard}
 \end{figure}
+
+\section{LaTeX Panel}\label{sec:SettingsLaTeXPanel}
+
+The LaTeX Panel category holds the buttons of the LaTeX Panel, arranged as in the panel. Select a button to change the code it inserts and its shapes; on the \mnu{Custom} page, buttons can also be added, deleted and moved. \mnu{Export\ldots} and \mnu{Import\ldots} carry the buttons to another Mac, \mnu{Reset All to Defaults\ldots} returns all of them, and \mnu{Always Show Button Outlines} shows the outline of every button of the panel. See \cref{LaTeXPanelCustomizing}.
 
 \section{Spell Checking}\label{sec:SettingsSpelling}
 
@@ -2742,7 +2747,7 @@ These options work only while syntax highlighting is on, and \mnu{Check Document
 
 The panel has two halves, each with a segmented control at its top that chooses a page of buttons: \mnu{Math}, \mnu{Greek}, \mnu{Symbols}, \mnu{Functions} and \mnu{International} in the upper half, and \mnu{Environments}, \mnu{Typeface} and \mnu{Custom} in the lower half. The buttons of the upper half show the symbols they insert; those of the lower half show their names. If text is selected when you click a typeface or environment button, the selected text goes inside the inserted code, as in \verb|\textbf{selected text}|. Some symbols need the \texttt{amssymb} package; add \verb|\usepackage{amssymb}| to the preamble of a document that uses them.
 
-The code that each button inserts, and the buttons of the \mnu{Custom} page, can be changed; see \cref{LaTeXPanelCustomizing}.
+A button with a small chevron in its lower right corner offers other shapes of its symbol; choose one in the chevron's menu, and the button shows and inserts it from then on. Control-click a button for a menu that inserts its code, offers its other shapes, and has \mnu{Edit This Button\ldots}, which opens the button in Settings; VoiceOver offers the same commands as actions of the button. The gear button at the right end of the lower segmented control opens \mnu{Settings}\To\mnu{LaTeX Panel}, where the code each button inserts, its shapes, and the buttons of the \mnu{Custom} page are changed; see \cref{LaTeXPanelCustomizing}.
 
 \section{The Matrix Panel}\label{MatrixPanelSection}
 
@@ -4486,22 +4491,27 @@ Many programs can edit \texttt{.tex} files, and macOS picks one of them to open 
 
 \section{Customizing the LaTeX Panel}\label{LaTeXPanelCustomizing}
 
-The \mnu{Custom} page of the LaTeX Panel (\cref{LaTeXPanelSection}) has room for up to sixteen buttons of your own. The names of the other buttons cannot be changed, but the code they insert can.
+The buttons of the LaTeX Panel (\cref{LaTeXPanelSection}) are changed in \mnu{Settings}\To\mnu{LaTeX Panel}. Any button can insert other code and offer more shapes, and the \mnu{Custom} page holds up to 30 buttons of your own. The gear button of the panel opens this category, and \mnu{Edit This Button\ldots} in the menu of a button opens it with that button selected. \mnu{Show LaTeX Panel} at the top of the category brings the panel forward.
 
-Both are set in the file \path{~/Library/TeXShop/LatexPanel/completion.plist}. Open it in TeXShop and read the comments at its top, which explain how it is organized. Each page has a list of the code its buttons insert, in the order of the buttons. In this code,
+Choose a page with the two rows of tabs, as in the panel, then click a button or move to it with the arrow keys; nothing is inserted into a document. A dot marks a button changed from its default, and a chevron a button with two or more shapes. Type in \mnu{Search Commands} to list the buttons of all pages by their names and the code they insert.
+
+\mnu{Shapes} lists the shapes of the selected button, each with the code it inserts. The radio button of a row chooses the shape the button shows and inserts. Below the list, $+$ adds a shape, $-$ deletes the selected one, and the \mnu{\ldots} menu has \mnu{Duplicate}, \mnu{Move Up} and \mnu{Move Down}; rows can also be dragged. The order of the list is the order of the chevron menu of the panel. A shape without text is shown as \mnu{(Empty)}, and the panel does not offer it.
+
+\mnu{Inserted Text} is the code of the selected shape. In it,
 \begin{itemize}
 \item \verb|#SEL#| stands for the selected text,
 \item \verb|#INS#| marks where the insertion point goes after the code is inserted, and
 \item \verb|#PASTE#| stands for the text on the clipboard.
 \end{itemize}
-The buttons of the \mnu{Custom} page are in the list named \texttt{Customized}. Each button is a pair of strings: its name, then the code it inserts. For example,
-\begin{verbatim}
-<string>Section</string>
-<string>\section{#SEL##INS#}</string>
-\end{verbatim}
-makes a button named Section that puts \verb|\section{}| around the selected text, with the insertion point inside the braces.
+The \mnu{Insert} menu beside the field adds them. For example, \verb|\section{#SEL##INS#}| puts \verb|\section{}| around the selected text, with the insertion point inside the braces. Changes are saved as you make them and show in the panel at once; \mnu{Edit}\To\mnu{Undo} takes them back.
 
-Save the file in UTF-8. TeXShop reads it when the LaTeX Panel first opens, so quit and start TeXShop again to see your changes. Keep every entry of the lists of the other pages: if the file cannot be used, TeXShop uses its own copy and, at the next start, replaces the file and keeps yours in \path{~/Library/TeXShop/Backups} (\cref{SelfRepairSection}).
+On the \mnu{Custom} page, $+$ below the buttons adds a button, $-$ deletes the selected one, and the \mnu{\ldots} menu has \mnu{Duplicate}. Click an empty place, drawn with a dotted outline, to add a button there, and drag buttons to move them. \mnu{Button Name} is the name the button shows; when it is empty, the button shows the command it inserts. The other buttons show their symbols or commands, and their names cannot be changed.
+
+\mnu{Reset Button to Default} returns the selected button to its default code and shapes; on the \mnu{Custom} page it applies to the twelve buttons TeXShop comes with. \mnu{Reset All to Defaults\ldots} returns all the buttons. \mnu{Export\ldots} saves the buttons in a \texttt{.plist} file, and \mnu{Import\ldots} replaces the buttons with those of such a file. Before \mnu{Reset All to Defaults\ldots} and \mnu{Import\ldots} change the buttons, the present ones are saved in \path{~/Library/TeXShop/Backups}. \mnu{Always Show Button Outlines} shows the outline of every button of the panel all the time, not only under the pointer.
+
+If a newer version of TeXShop has changed these settings, or they cannot be read, the category says so and the buttons cannot be edited. \mnu{Import\ldots} or \mnu{Reset All to Defaults\ldots} makes them editable again, after moving the present settings to \path{~/Library/TeXShop/Backups}.
+
+Earlier versions of TeXShop kept the code of the buttons in the file \path{~/Library/TeXShop/LatexPanel/completion.plist}, which was edited by hand. When this version of TeXShop starts for the first time, it takes in the changes made in that file, and the shapes chosen in the panel, once. Later changes to the file are not used, and \mnu{Import\ldots} does not read it. Earlier versions of TeXShop still use the file.
 
 \section{Localizations}\label{LocalizationsSection}
 

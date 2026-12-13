@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Palette LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="palette LaTeX; symboles; lettres grecques; environnements; typographie; amssymb; completion.plist; boutons personnalisés">
+<meta name="description" content="palette LaTeX; symboles; lettres grecques; environnements; typographie; amssymb; boutons personnalisés; formes; réglages">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -49,16 +49,14 @@
 <pre>\usepackage{amssymb}</pre>
 
 <h2>Personnaliser la palette</h2>
-<p>Le code que chaque bouton insère est conservé dans <code>~/Library/TeXShop/LatexPanel/completion.plist</code>. Ouvrez ce fichier dans TeXShop pour le modifier ; les commentaires placés au début expliquent son organisation. Les noms des boutons standard ne peuvent pas être modifiés, mais le code qu’ils insèrent peut l’être. Dans ce code :</p>
+<p>Le code que chaque bouton insère, ses formes et les boutons de la page « Personnalisé » se modifient dans Réglages › Palette LaTeX ; voir <a href="configure_panel.htm">Modifier la palette LaTeX</a>. Le bouton en forme d’engrenage situé à droite des onglets du bas de la palette ouvre cette catégorie, à la page du dernier bouton sur lequel vous avez cliqué.</p>
+<p>Cliquez sur un bouton en maintenant la touche Contrôle pour obtenir un menu qui insère son code, propose ses autres formes et contient « Modifier ce bouton… », qui ouvre Réglages › Palette LaTeX avec ce bouton sélectionné. VoiceOver propose les mêmes commandes comme actions du bouton.</p>
+<p>Dans le code d’un bouton :</p>
 <ul>
 <li><code>#SEL#</code> représente le texte sélectionné ;</li>
 <li><code>#INS#</code> marque l’endroit où va le point d’insertion après l’insertion du code ;</li>
 <li><code>#PASTE#</code> représente le texte du presse-papiers.</li>
 </ul>
-<p>La page « Personnalisé » peut accueillir jusqu’à seize boutons personnels. Chacun est défini dans la liste <code>Customized</code> du fichier par deux chaînes, le nom du bouton et le code qu’il insère :</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>Le bouton crayon situé à droite des onglets du bas de la palette ouvre le fichier dans TeXShop. Enregistrez-le en UTF-8 et la palette affiche les modifications. Si le fichier enregistré est inutilisable, les boutons et le fichier restent tels quels, et vous pouvez corriger le fichier. Si le fichier est absent ou endommagé au démarrage de TeXShop, TeXShop le remplace par sa propre copie. Voir <a href="configure_panel.htm">Modifier la palette LaTeX</a> et <a href="advanced_plist.htm">Les fichiers de ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

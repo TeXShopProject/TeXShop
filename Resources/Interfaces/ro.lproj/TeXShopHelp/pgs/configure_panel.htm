@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modificarea panoului LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="Panoul LaTeX; fila Personalizat; completion.plist; dosarul LatexPanel; butoane">
+<meta name="description" content="Panoul LaTeX; Configurări; butoane; forme; butoane personalizate; export; import; resetare; completion.plist">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -23,13 +23,31 @@
 </nav>
 <main id="content">
 <h1>Modificarea panoului LaTeX</h1>
-<p>Panoul LaTeX (Fereastră › Panoul LaTeX...) are o filă „Personalizat” cu până la șaisprezece butoane proprii. Numele celorlalte butoane nu pot fi modificate, dar textul pe care îl inserează poate fi modificat.</p>
-<p>Ambele se stabilesc în fișierul ~/Library/TeXShop/LatexPanel/completion.plist. Deschideți-l în TeXShop cu butonul creion din dreapta filelor de jos ale panoului și citiți comentariile de la început, care explică modul în care este organizat fișierul. Fiecare filă are o listă a textelor pe care le inserează butoanele ei, în ordinea butoanelor. În aceste texte, #SEL# reprezintă textul selectat, iar #INS# locul în care ajunge punctul de inserare.</p>
-<p>Butoanele filei „Personalizat” se află în lista numită Customized. Fiecare buton este o pereche de șiruri: numele lui, apoi textul pe care îl inserează. De exemplu,</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>creează un buton care inserează <code>\section{}</code> în jurul textului selectat, cu punctul de inserare între acolade. Butonul arată <code>\section</code>, comanda pe care o inserează: cele douăsprezece butoane proprii cu care vine fișierul își arată comenzile cât timp își păstrează numele la locul lor. Un buton pe care îl adăugați sau îl redenumiți arată numele pe care i-l dați.</p>
-<p>Salvați fișierul în UTF-8. Panoul arată modificările imediat ce fișierul este salvat. Dacă fișierul salvat nu poate fi folosit, butoanele și fișierul rămân cum sunt, ca să puteți corecta fișierul. Păstrați fiecare intrare din listele celorlalte file: dacă fișierul nu poate fi folosit când panoul apare prima dată, TeXShop folosește propria copie, iar la următoarea pornire înlocuiește fișierul și îl păstrează pe al dvs. în ~/Library/TeXShop/Backups. Dacă fișierul lipsește când panoul apare prima dată, TeXShop pune imediat propria copie la loc.</p>
+<p>Butoanele panoului LaTeX se modifică în Configurări › Panoul LaTeX. Orice buton poate insera alt cod și poate oferi mai multe forme, iar pagina „Personalizat” cuprinde până la 30 de butoane proprii. Butonul cu roată dințată din dreapta filelor de jos ale panoului deschide această categorie, iar „Editați acest buton…” din meniul unui buton (faceți clic pe el cu tasta Control apăsată) o deschide cu acel buton selectat. „Afișați panoul LaTeX” din partea de sus a categoriei aduce panoul în față.</p>
+
+<h2>Alegerea unui buton</h2>
+<p>Alegeți o pagină cu cele două rânduri de file, ca în panou, apoi faceți clic pe un buton sau mergeți la el cu tastele săgeți; nu se inserează nimic într-un document. Butoanele sunt așezate ca în panou. Un punct marchează un buton modificat față de valoarea implicită, iar o săgeată un buton cu două sau mai multe forme. Tastați în „Căutați comenzi” pentru a lista butoanele tuturor paginilor după nume și după codul pe care îl inserează; selectați un rezultat pentru a merge la butonul respectiv.</p>
+
+<h2>Formele și textul inserat</h2>
+<p>„Forme” listează formele butonului selectat, fiecare cu codul pe care îl inserează. Butonul radio al unui rând alege forma pe care butonul o afișează și o inserează; alegerea ei aici nu inserează nimic. Sub listă, + adaugă o formă, − o șterge pe cea selectată, iar meniul … conține „Duplicați”, „Mutați în sus” și „Mutați în jos”; rândurile pot fi și trase. Ordinea listei este ordinea meniului săgeții din panou. O formă fără text este afișată ca „(Gol)”, iar panoul nu o oferă.</p>
+<p>„Textul inserat” este codul formei selectate. În el, <code>#SEL#</code> reprezintă textul selectat, <code>#INS#</code> marchează unde ajunge punctul de inserare, iar <code>#PASTE#</code> reprezintă textul din clipboard; meniul „Inserați” de lângă câmp le adaugă, iar butonul ? le explică. De exemplu, <code>\section{#SEL##INS#}</code> pune <code>\section{}</code> în jurul textului selectat, cu punctul de inserare între acolade.</p>
+<p>Modificările sunt salvate pe măsură ce le faceți și apar imediat în panou. Editare › Infirmați (<kbd>⌘Z</kbd>) le anulează.</p>
+
+<h2>Butoanele proprii</h2>
+<p>Pe pagina „Personalizat”, + de sub butoane adaugă un buton, − îl șterge pe cel selectat, iar meniul … conține „Duplicați”. Un loc gol, desenat cu un contur punctat, adaugă acolo un buton când faceți clic pe el, iar butoanele pot fi trase în alt loc. Pagina cuprinde până la 30 de butoane. „Numele butonului” este numele pe care îl afișează butonul; când este gol, butonul afișează comanda pe care o inserează. Celelalte butoane își afișează simbolurile sau comenzile, iar numele lor nu pot fi schimbate.</p>
+
+<h2>Revenirea la valorile implicite</h2>
+<p>„Resetați butonul la valoarea implicită” readuce butonul selectat la codul și formele implicite. Pe pagina „Personalizat”, se aplică celor douăsprezece butoane cu care vine TeXShop. „Resetați totul la valorile implicite…” readuce toate butoanele; cele actuale sunt salvate mai întâi în <code>~/Library/TeXShop/Backups</code>.</p>
+
+<h2>Exportul și importul</h2>
+<p>„Exportați…” salvează butoanele într-un fișier <code>.plist</code>. „Importați…” înlocuiește butoanele cu cele dintr-un astfel de fișier, de exemplu pe alt Mac; cele actuale sunt salvate mai întâi în <code>~/Library/TeXShop/Backups</code>.</p>
+<p>„Afișați mereu conturul butoanelor” afișează tot timpul conturul fiecărui buton din panou, nu doar sub cursor.</p>
+
+<h2>Configurări schimbate de o versiune mai nouă</h2>
+<p>Dacă o versiune mai nouă de TeXShop a schimbat aceste configurări sau dacă ele nu pot fi citite, categoria spune acest lucru deasupra butoanelor, iar ele nu pot fi editate. „Importați…” sau „Resetați totul la valorile implicite…” le face din nou editabile; configurările actuale sunt mutate mai întâi în <code>~/Library/TeXShop/Backups</code>.</p>
+
+<h2>Metoda anterioară: completion.plist</h2>
+<p>Versiunile anterioare de TeXShop păstrau codul butoanelor în fișierul <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, care era editat manual. Când această versiune de TeXShop pornește prima dată, preia o singură dată modificările făcute în acel fișier și formele alese în panou. Modificările ulterioare ale fișierului nu sunt folosite, iar „Importați…” nu îl citește; modificați butoanele în Configurări › Panoul LaTeX. Versiunile anterioare de TeXShop folosesc în continuare fișierul.</p>
 </main>
 </body>
 </html>
