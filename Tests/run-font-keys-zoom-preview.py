@@ -50,6 +50,11 @@ def scrap_parts(src):
 def probe(helper, preview, scrap, panel):
     responder, scrap_methods = scrap_parts(scrap)
     program = helper.replace('#pragma once', '') + panel.replace('#pragma once', '') + r'''
+// Preview › Drawer (#102): stands in for TSDrawerSide.h; run-drawer-menu-check.py tests it.
+@protocol TSDrawerToggling
+- (void)toggleDrawer:(nullable id)sender;
+@end
+static void TSCheckDrawerItem(NSMenuItem *item, id drawer) { item.state = NSControlStateValueOff; }
 @interface ProbeView : PDFView {
 @public
     BOOL _editMode;

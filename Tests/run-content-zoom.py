@@ -165,8 +165,11 @@ static void settle(NSWindow *w) {
         [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
     }
 }
+@class MyPDFKitView;
+// Preview › Drawer is checked as in MyPDFKitView.h; run-drawer-menu-check.py tests it.
+static void TSCheckDrawerItem(NSMenuItem *item, id drawer) {}
 @interface TestDocument : NSObject <NSToolbarDelegate>
-@property id pdfKitView, myPDFKitView;
+@property MyPDFKitView *pdfKitView, *myPDFKitView;
 - (NSPanel *)magnificationPanel;
 - (BOOL)validatePreviewLayoutItem:(NSMenuItem *)item;
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item;
@@ -198,10 +201,12 @@ static void settle(NSWindow *w) {
 - (void)changePDFViewSize:(id)sender;
 - (void)zoomIn:(id)sender;
 - (void)zoomOut:(id)sender;
+- (id)drawer;
 @property NSInteger commands;
 @end
 @implementation MyPDFKitView
 - (void)useScaleField:(NSTextField *)field { myScale = field; }
+- (id)drawer { return nil; }
 - (NSInteger)resizeOption { return resizeOption; }
 - (void)setResizeOption:(NSInteger)option { resizeOption = option; }
 - (void)cleanupMarquee:(BOOL)terminate { self.marqueeCleanups++; }

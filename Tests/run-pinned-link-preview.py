@@ -467,7 +467,10 @@ DOCUMENTMETHODS
 @end
 @implementation TestPreviewWindow
 @end
+// Preview › Drawer is checked as in MyPDFKitView.h; run-drawer-menu-check.py tests it.
+static void TSCheckDrawerItem(NSMenuItem *item, id drawer) {}
 @interface MyPDFKitView : PDFView <TSContentWidthMeasuring> {
+    id _drawer;
     NSInteger mouseMode, currentMouseMode;
     NSInteger pageIndexForMark, scaleMag;
     id myScale, myScale1, smyScale, myStepper, smyStepper, myStepper1, currentPage0, scurrentPage, currentPage1;

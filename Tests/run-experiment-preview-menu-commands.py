@@ -67,6 +67,11 @@ def probe(panel, source, output):
     source_responder, source_methods = source_parts(source)
     output_responder, output_methods = output_parts(output)
     program = '#import <Quartz/Quartz.h>\n' + panel.replace('#pragma once', '') + r'''
+// Preview › Drawer (#102): stands in for TSDrawerSide.h; run-drawer-menu-check.py tests it.
+@protocol TSDrawerToggling
+- (void)toggleDrawer:(nullable id)sender;
+@end
+static void TSCheckDrawerItem(NSMenuItem *item, id drawer) { item.state = NSControlStateValueOff; }
 // Stands in for TSFontKeyZoom.h, which the output's responder uses for Bigger and Smaller.
 static inline BOOL TSFontKeyZoom(PDFView *view, id _Nullable sender) { return NO; }
 
