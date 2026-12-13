@@ -1057,7 +1057,8 @@ static void TSCollectWayTo(NSString *path, NSMutableOrderedSet<NSString *> *path
 		NSString *destination = [manager destinationOfSymbolicLinkAtPath:reached error:NULL];
 		if (destination != nil) {
 			NSArray<NSString *> *rest = [components subarrayWithRange:NSMakeRange(i + 1, [components count] - i - 1)];
-			NSString *start = [destination isAbsolutePath] ? destination : [folder stringByAppendingPathComponent:destination];
+			// Only a / begins an absolute link: a ~ in a link is a name like any other.
+			NSString *start = [destination hasPrefix:@"/"] ? destination : [folder stringByAppendingPathComponent:destination];
 			TSCollectWayTo([NSString pathWithComponents:[@[start] arrayByAddingObjectsFromArray:rest]], paths, depth + 1);
 			return;
 		}

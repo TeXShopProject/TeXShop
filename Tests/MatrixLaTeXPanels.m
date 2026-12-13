@@ -1115,6 +1115,20 @@ static void CheckChangedEnvironments(NSString *path) {
     NSString *dotsSaved = saveWith(@"\\dotssaved");
     [changed writeToFile:dotsFile atomically:YES];
     Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:dotsSaved]; }), @"the file reached through a linked folder and .., saved, shows on the panel");
+    // A link to a relative path that begins with ~, which is a name there.
+    NSString *tildeFolder = [router stringByAppendingPathComponent:@"~Storage"], *tildeFile = [tildeFolder stringByAppendingPathComponent:@"panel.plist"];
+    [NSFileManager.defaultManager createDirectoryAtPath:tildeFolder withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *tildeInitial = saveWith(@"\\tildeinitial");
+    [changed writeToFile:tildeFile atomically:YES];
+    NSString *tildeLink = [router stringByAppendingPathComponent:@"TildeAlias"];
+    symlink("~Storage/panel.plist", tildeLink.fileSystemRepresentation);
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:tildeLink error:NULL];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:tildeInitial]; }), @"a link to a relative path that begins with ~ shows the file there");
+    WaitFor(^BOOL{ return NO; });
+    NSString *tildeSaved = saveWith(@"\\tildesaved");
+    [changed writeToFile:tildeFile atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:tildeSaved]; }), @"the file a link to ~… leads to, saved, shows on the panel");
     NSString *unlinked = saveWith(@"\\unlinked");
     [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
     [changed writeToFile:file atomically:YES];
