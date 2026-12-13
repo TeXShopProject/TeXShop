@@ -68,7 +68,7 @@ if mutation == 'save-target':
 if mutation == 'autosave-elsewhere':
     methods = mutate(methods, 'BOOL copy = _duplicating || operation == NSAutosaveElsewhereOperation;', 'BOOL copy = _duplicating;')
 if mutation == 'completion-encoding':
-    methods = mutate(methods, '(utf8 || _ownTextFile == TSOwnTextFileSpellingRules) ?', '(YES) ?')
+    methods = mutate(methods, '(utf8 || _ownTextFile == TSOwnTextFileSpellingRules || _ownTextFile == TSOwnTextFileLaTeXPanel) ?', '(YES) ?')
 if mutation == 'chosen-encoding':
     methods = mutate(methods, '{\n\treturn NSUTF8StringEncoding;\n}', '{\n\treturn _encoding;\n}')
 if mutation == 'save-to-list':

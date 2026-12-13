@@ -903,6 +903,9 @@ static void CheckChangedEnvironments(NSString *path) {
     typefaces[5] = @"\\café{x}";
     typefaces[6] = @"\\text_uppercase:n{x}";
     typefaces[7] = @"\\DeclareExpandableDocumentCommandWithAVeryLongName{x}";
+    typefaces[9] = @"\\foo@@\u03bb{x}";
+    typefaces[10] = @"\\foo*bar";
+    typefaces[11] = @"\\my@macro*{x}";
     completion[@"Typeface"] = typefaces;
     NSMutableArray *customized = [completion[@"Customized"] mutableCopy];
     customized[1] = @"\\chapter{#SEL##INS#}";
@@ -914,6 +917,10 @@ static void CheckChangedEnvironments(NSString *path) {
     completion[@"Customized"] = customized;
     [completion writeToFile:file atomically:YES];
     [NSUserDefaults.standardUserDefaults setObject:@"YES" forKey:@"LPanelOutlines"];
+    // The application's own copy, which a file that cannot be used is compared with and replaced by.
+    NSString *bundledFolder = [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"TeXShop/LatexPanel"];
+    [NSFileManager.defaultManager createDirectoryAtPath:bundledFolder withIntermediateDirectories:YES attributes:nil error:NULL];
+    [saved writeToFile:[bundledFolder stringByAppendingPathComponent:@"completion.plist"] atomically:YES];
     NSWindow *w = nil;
     TSLaTeXPanelController *panel = Load(TSLaTeXPanelController.class, path, &w);
     NSMatrix *matrix = [panel valueForKey:@"environbuttonmatrix"];
@@ -935,7 +942,8 @@ static void CheckChangedEnvironments(NSString *path) {
     for (size_t i = 0; i < sizeof leading / sizeof *leading; i++)
         Expect([[typeface cellWithTag:leading[i].tag].title isEqual:leading[i].shown],
                [NSString stringWithFormat:@"typeface %ld: %s (%@)", (long)leading[i].tag, leading[i].what, [typeface cellWithTag:leading[i].tag].title]);
-    for (NSNumber *tag in @[@3, @5, @6]) {
+    Expect([[typeface cellWithTag:11].title isEqual:@"\\my@macro*"], @"a command with @ and a star shows all its name");
+    for (NSNumber *tag in @[@3, @5, @6, @9, @10]) {
         NSString *title = [typeface cellWithTag:tag.integerValue].title;
         Expect(title.length > 0 && ![title hasPrefix:@"\\"] && ![title isEqual:@"ghost"],
                [NSString stringWithFormat:@"typeface %@ keeps its title: a comment, a command named in other letters or in LaTeX3 names no command (%@)", tag, title]);
@@ -999,12 +1007,63 @@ static void CheckChangedEnvironments(NSString *path) {
     for (NSTrackingArea *area in custom.trackingAreas)
         followed = followed || ((area.options & NSTrackingMouseMoved) && NSEqualRects(area.rect, custom.bounds));
     Expect(followed, @"the custom buttons follow the pointer over the matrix as it now is");
-    [@"not a list" writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:NULL];
-    ((void (*)(id, SEL))objc_msgSend)(panel, NSSelectorFromString(@"reloadCompletionIfChanged"));
-    Expect([[custom cellWithTag:15].title isEqual:@"B15"] && [[typeface cellWithTag:0].title isEqual:@"\\uline"],
-           @"a file that cannot be read leaves the buttons as they are");
+    // A text that no longer begins with a command gives the button the title of the compiled panel again.
+    NSString *compiled = [typeface cellWithTag:1].title;
+    typefaces2[0] = @"not a command";
+    changed[@"Typeface"] = typefaces2;
+    [changed writeToFile:file atomically:YES];
+    Expect(WaitFor(^BOOL{ return ![[typeface cellWithTag:0].title hasPrefix:@"\\"]; }) && [typeface cellWithTag:0].title.length > 0
+           && [[typeface cellWithTag:1].title isEqual:compiled], [NSString stringWithFormat:@"a text that begins with no command shows the title of the compiled panel again (%@)", [typeface cellWithTag:0].title]);
+    // However the file is saved: written over in place, in a folder made again, or as the file a symbolic link points to.
+    NSString *(^saveWith)(NSString *) = ^NSString *(NSString *command) {
+        typefaces2[0] = [command stringByAppendingString:@"{#SEL#}"];
+        changed[@"Typeface"] = typefaces2;
+        return command;
+    };
+    NSString *inPlace = saveWith(@"\\inplace");
+    NSData *data = [NSPropertyListSerialization dataWithPropertyList:changed format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+    NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:file];
+    [handle truncateFileAtOffset:0]; [handle writeData:data]; [handle closeFile];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:inPlace]; }), @"a file written over in place shows on the panel");
+    NSString *folder = file.stringByDeletingLastPathComponent, *moved = [folder stringByAppendingString:@"-moved"];
+    [NSFileManager.defaultManager moveItemAtPath:folder toPath:moved error:NULL];
+    [NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *remade = saveWith(@"\\remade");
+    [changed writeToFile:file atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:remade]; }), @"a file saved in a folder made again shows on the panel");
+    NSString *again = saveWith(@"\\again");
+    [changed writeToFile:file atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:again]; }), @"the folder made again is watched from then on");
+    NSString *elsewhere = [NSHomeDirectory() stringByAppendingPathComponent:@"Elsewhere"];
+    [NSFileManager.defaultManager createDirectoryAtPath:elsewhere withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *real = [elsewhere stringByAppendingPathComponent:@"panel.plist"];
+    NSString *linked = saveWith(@"\\linked");
+    [changed writeToFile:real atomically:YES];
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:real error:NULL];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:linked]; }), @"completion.plist made a symbolic link shows the file it points to");
+    NSString *target = saveWith(@"\\target");
+    [changed writeToFile:real atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:target]; }), @"the file a symbolic link points to, saved again, shows on the panel");
+    NSString *unlinked = saveWith(@"\\unlinked");
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [changed writeToFile:file atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:unlinked]; }), @"the symbolic link replaced by a file shows that file");
+
+    // A file that cannot be used leaves the buttons as they are, not the application's: not a list, or a list
+    // that is not of the shape of the application's.
+    for (id broken in @[@"not a list", @{@"Typeface": @"not an array"}]) {
+        if ([broken isKindOfClass:NSString.class]) [broken writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        else [broken writeToFile:file atomically:YES];
+        WaitFor(^{ return NO; });
+        Expect([[custom cellWithTag:15].title isEqual:@"B15"] && [[typeface cellWithTag:0].title isEqual:unlinked],
+               [NSString stringWithFormat:@"a file that cannot be used leaves the buttons as they are (%@)", [broken class]]);
+    }
+    [NSFileManager.defaultManager removeItemAtPath:moved error:NULL];
+    [NSFileManager.defaultManager removeItemAtPath:elsewhere error:NULL];
     [w close];
     [saved writeToFile:file atomically:YES];
+    [NSFileManager.defaultManager removeItemAtPath:[bundledFolder stringByDeletingLastPathComponent] error:NULL];
 }
 
 int main(int argc, char **argv) { @autoreleasepool {

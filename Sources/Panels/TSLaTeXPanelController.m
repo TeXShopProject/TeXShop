@@ -222,7 +222,7 @@ static NSArray<NSDictionary *> *TSLaTeXPanelVariantDefinitions(void)
 @property (strong) NSButton *editButton;
 // completion.plist as the buttons show it (modification date and size), and what watches its folder.
 @property (strong) NSArray *completionStamp;
-@property (strong) dispatch_source_t completionWatcher;
+@property (strong) NSArray<dispatch_source_t> *completionWatchers;
 @end
 
 // The pictures of what the Math, Symbols and Greek buttons insert, as TeX sets it: m1-m55, s1-s55 and g1-g41
@@ -263,24 +263,30 @@ static NSString *_Nullable TSInsertedName(NSString *command)
 		NSString *name = [text substringWithRange:[found rangeAtIndex:1]];
 		return ([name length] == 0 || [name containsString:@"#"]) ? @"\\begin{…}" : name;
 	}
-	// The name of a command: letters and @, then perhaps a star, and nothing of a longer name after it.
-	NSRegularExpression *macro = [NSRegularExpression regularExpressionWithPattern:@"^(\\\\[A-Za-z@]+\\*?)(?![\\p{L}\\p{M}\\p{N}_:])" options:0 error:NULL];
+	// The name of a command: all its letters and @, then perhaps a star, and nothing of a longer name after them.
+	NSRegularExpression *macro = [NSRegularExpression regularExpressionWithPattern:@"^(\\\\[A-Za-z@]++\\*?+)(?![\\p{L}\\p{M}\\p{N}_:@*])" options:0 error:NULL];
 	found = [macro firstMatchInString:text options:0 range:NSMakeRange(0, [text length])];
 	return found != nil ? [text substringWithRange:[found rangeAtIndex:1]] : nil;
 }
 
 // The environment and typeface buttons show the name of what they insert, as completion.plist says, so that each
 // shows it even when the user changes it: \begin{figure} shows figure, \textbf{…} shows \textbf. A button whose
-// text begins with no environment or command keeps its title.
+// text begins with no environment or command has the title of the compiled panel, also after completion.plist
+// changed.
+static const void *TSCompiledTitleKey = &TSCompiledTitleKey;
+
 static void TSShowInsertedNames(NSMatrix *matrix, NSArray *commands)
 {
 	for (NSButtonCell *cell in [matrix cells]) {
+		NSString *compiled = objc_getAssociatedObject(cell, TSCompiledTitleKey);
+		if (compiled == nil) {
+			compiled = [cell title] ?: @"";
+			objc_setAssociatedObject(cell, TSCompiledTitleKey, compiled, OBJC_ASSOCIATION_COPY_NONATOMIC);
+		}
 		NSInteger index = [cell tag];
-		if (index < 0 || index >= (NSInteger)[commands count] || ![commands[index] isKindOfClass:[NSString class]])
-			continue;
-		NSString *name = TSInsertedName(commands[index]);
-		if (name != nil)
-			[cell setTitle:name];
+		BOOL entry = index >= 0 && index < (NSInteger)[commands count] && [commands[index] isKindOfClass:[NSString class]];
+		NSString *name = entry ? TSInsertedName(commands[index]) : nil;
+		[cell setTitle:name ?: compiled];
 	}
 }
 
@@ -318,8 +324,8 @@ static id _sharedInstance = nil;
 - (void)dealloc
 {
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
-	if (self.completionWatcher != nil)
-		dispatch_source_cancel(self.completionWatcher);
+	for (dispatch_source_t watcher in self.completionWatchers)
+		dispatch_source_cancel(watcher);
 /*
 	[arrayFunctions1 release];
 	[arrayEnvironments release];
@@ -340,24 +346,35 @@ static NSString *TSCompletionPath(void)
 	return [[LatexPanelPath stringByStandardizingPath] stringByAppendingPathComponent:@"completion.plist"];
 }
 
+// What tells that completion.plist changed: the file itself, through a symbolic link, its time, size and number.
 static NSArray *TSCompletionStamp(NSString *path)
 {
-	NSDictionary *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath:path error:NULL];
-	return @[[attributes fileModificationDate] ?: [NSDate distantPast], @([attributes fileSize])];
+	NSDictionary *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath:[path stringByResolvingSymlinksInPath] error:NULL];
+	return @[[attributes fileModificationDate] ?: [NSDate distantPast], @([attributes fileSize]), @([attributes fileSystemFileNumber])];
 }
 
-// What the buttons insert: the user's completion.plist, or the application's when the user's is missing
-// and cannot be restored. nil when the user's file cannot be read as a dictionary.
-- (nullable NSDictionary *)readCompletion
+// What the buttons insert: the user's completion.plist. When the panel already shows buttons (keep), a file that
+// is missing or cannot be used gives nil; else a missing file is restored first, and one that cannot be used
+// gives the application's copy.
+- (nullable NSDictionary *)readCompletionKeeping:(BOOL)keep
 {
-	NSString *completionPath = TSCompletionPath();
-	self.completionStamp = TSCompletionStamp(completionPath);
-	if (TSLibraryRestoreMissingFile(completionPath, TSLibraryBundledPath(@"LatexPanel/completion.plist"), TSLibraryShapeOfBundledCheck(TSLibraryLaTeXPanelAnyLength()))) {
-		NSDictionary *completion = [NSDictionary dictionaryWithContentsOfFile:completionPath];
-		self.completionStamp = TSCompletionStamp(completionPath);
-		return [completion isKindOfClass:[NSDictionary class]] ? completion : nil;
-	}
-	return [NSDictionary dictionaryWithContentsOfFile:TSLibraryBundledPath(@"LatexPanel/completion.plist") ?: @""];
+	NSString *path = TSCompletionPath();
+	NSString *bundledPath = TSLibraryBundledPath(@"LatexPanel/completion.plist");
+	TSLibraryFileCheck check = TSLibraryShapeOfBundledCheck(TSLibraryLaTeXPanelAnyLength());
+	// A file missing while the panel shows buttons may be being saved: it is not put back then.
+	if (!keep)
+		TSLibraryRestoreMissingFile(path, bundledPath, check);
+	self.completionStamp = TSCompletionStamp(path);
+	// The file is read once, and what was read is checked and used.
+	NSData *data = [NSData dataWithContentsOfFile:path];
+	NSData *bundled = bundledPath ? [NSData dataWithContentsOfFile:bundledPath] : nil;
+	id completion = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
+	if ([completion isKindOfClass:[NSDictionary class]] && check(data, bundled))
+		return completion;
+	if (keep)
+		return nil;
+	id own = bundled ? [NSPropertyListSerialization propertyListWithData:bundled options:NSPropertyListImmutable format:NULL error:NULL] : nil;
+	return [own isKindOfClass:[NSDictionary class]] ? own : nil;
 }
 
 static NSArray *TSArrayOf(NSDictionary *completion, NSString *key)
@@ -420,7 +437,7 @@ static NSArray *TSArrayOf(NSDictionary *completion, NSString *key)
 {
 	NSInteger			i;
 	NSPoint		aPoint;
-	NSDictionary	*completionDictionary = [self readCompletion] ?: @{};
+	NSDictionary	*completionDictionary = [self readCompletionKeeping:NO] ?: @{};
 
 	[super windowDidLoad];
 	[[NSNotificationCenter defaultCenter] addObserver: self selector:@selector(panelDidMove:)
@@ -736,7 +753,10 @@ static NSArray *TSArrayOf(NSDictionary *completion, NSString *key)
 - (IBAction)showWindow:(id)sender
 {
 	shown = YES;
-	[self reloadCompletionIfChanged];
+	if ([self isWindowLoaded]) {
+		[self reloadCompletionIfChanged];
+		[self watchCompletion];
+	}
 	[super showWindow:sender];
 }
 
@@ -866,7 +886,8 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	// The button that opens completion.plist, the file of what the buttons insert, at the right of the
 	// segmented control of the lower group.
 	NSImage *pencil = [NSImage imageWithSystemSymbolName:@"square.and.pencil" accessibilityDescription:nil];
-	NSButton *edit = [NSButton buttonWithImage:pencil ?: [NSImage imageNamed:NSImageNameActionTemplate] target:self action:@selector(editCompletion:)];
+	NSImage *picture = pencil ?: [NSImage imageNamed:NSImageNameActionTemplate] ?: [[NSImage alloc] initWithSize:NSMakeSize(16, 16)];
+	NSButton *edit = [NSButton buttonWithImage:picture target:self action:@selector(editCompletion:)];
 	[edit setTitle:@""];
 	[edit setBordered:NO];
 	[edit setImagePosition:NSImageOnly];
@@ -1007,23 +1028,39 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		id<TSOwnTextFileOpening> opener = (id<TSOwnTextFileOpening>)controller; // Swift: controller as? TSOwnTextFileOpening
 		[opener openOwnTextFileAtURL:url completionHandler:nil];
 	} else
-		[controller openDocumentWithContentsOfURL:url display:YES completionHandler:^(NSDocument *document, BOOL open, NSError *error) {}];
+		[controller openDocumentWithContentsOfURL:url display:YES completionHandler:^(__unused NSDocument *document, __unused BOOL open, __unused NSError *error) {}];
 }
 
-// The folder of completion.plist is watched: a file saved there replaces the old one.
+// completion.plist is watched, as the file it is and the file it links to, each with its folder (a file saved there
+// replaces it) and the folder above (the folder may be made again). Whatever happens, the watching starts again on what is there.
 - (void)watchCompletion
 {
-	NSString *folder = [LatexPanelPath stringByStandardizingPath];
-	int descriptor = open([folder fileSystemRepresentation], O_EVTONLY);
-	if (descriptor < 0)
-		return;
-	dispatch_source_t watcher = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, (uintptr_t)descriptor,
-		DISPATCH_VNODE_WRITE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_DELETE, dispatch_get_main_queue());
+	for (dispatch_source_t watcher in self.completionWatchers)
+		dispatch_source_cancel(watcher);
+	NSString *link = TSCompletionPath(), *file = [link stringByResolvingSymlinksInPath];
+	NSMutableOrderedSet<NSString *> *paths = [NSMutableOrderedSet orderedSet];
+	for (NSString *path in @[link, file]) {
+		NSString *folder = [path stringByDeletingLastPathComponent];
+		[paths addObjectsFromArray:@[path, folder, [folder stringByDeletingLastPathComponent]]];
+	}
+	NSMutableArray<dispatch_source_t> *watchers = [NSMutableArray array];
 	__weak TSLaTeXPanelController *weakSelf = self;
-	dispatch_source_set_event_handler(watcher, ^{ [weakSelf reloadCompletionIfChanged]; });
-	dispatch_source_set_cancel_handler(watcher, ^{ close(descriptor); });
-	dispatch_resume(watcher);
-	self.completionWatcher = watcher;
+	for (NSString *path in paths) {
+		int descriptor = open([path fileSystemRepresentation], O_EVTONLY);
+		if (descriptor < 0)
+			continue;
+		dispatch_source_t watcher = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, (uintptr_t)descriptor,
+			DISPATCH_VNODE_WRITE | DISPATCH_VNODE_EXTEND | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_ATTRIB,
+			dispatch_get_main_queue());
+		dispatch_source_set_event_handler(watcher, ^{
+			[weakSelf reloadCompletionIfChanged];
+			[weakSelf watchCompletion];
+		});
+		dispatch_source_set_cancel_handler(watcher, ^{ close(descriptor); });
+		dispatch_resume(watcher);
+		[watchers addObject:watcher];
+	}
+	self.completionWatchers = watchers;
 }
 
 // The buttons follow completion.plist when it has changed. A file that cannot be read leaves them as they are.
@@ -1031,7 +1068,7 @@ static NSRect TSUnionOfSubviews(NSView *view)
 {
 	if (![self isWindowLoaded] || [TSCompletionStamp(TSCompletionPath()) isEqual:self.completionStamp])
 		return;
-	NSDictionary *completion = [self readCompletion];
+	NSDictionary *completion = [self readCompletionKeeping:YES];
 	if (completion == nil) {
 		NSBeep();
 		return;
