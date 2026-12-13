@@ -29,20 +29,42 @@
 
 // The buttons of the panel: a frame with rounded corners as large as the button, filled under the pointer
 // and when pressed, or drawn as a thin outline all the time when LPanelOutlines is NO. The buttons come from
-// the compiled panels as NSButtonCell; they become this class, which adds no storage.
+// the compiled panels as NSButtonCell; they become this class, which adds no storage of its own.
 @interface TSLaTeXPanelButtonCell : NSButtonCell
 @end
 
+// Whether a button shows its frame only under the pointer. The compiled panels ask AppKit for that
+// (showsBorderOnlyWhileMouseInside), but AppKit's note of the button under the pointer goes wrong: after a page
+// was hidden and shown again, it no longer said that the pointer had left a button, and the buttons the pointer
+// had passed over stayed filled. The panel keeps the choice itself, and fills the frame where the pointer is
+// when the button is drawn (arrangeControls, TSLaTeXPanelPointerWatcher).
+static const void *TSOutlineOnHoverKey = &TSOutlineOnHoverKey;
+
+static BOOL TSShowsOutlineOnHover(NSCell *cell)
+{
+	return [objc_getAssociatedObject(cell, TSOutlineOnHoverKey) boolValue];
+}
+
 @implementation TSLaTeXPanelButtonCell
+
+// Whether the pointer is over the frame of a button now.
+static BOOL TSPointerIsOver(NSRect frame, NSView *view)
+{
+	NSWindow *window = [view window];
+	if (window == nil || ![window isVisible] || [view isHiddenOrHasHiddenAncestor])
+		return NO;
+	NSPoint pointer = [view convertPoint:[window mouseLocationOutsideOfEventStream] fromView:nil];
+	return NSMouseInRect(pointer, frame, [view isFlipped]);
+}
 
 - (void)drawBezelWithFrame:(NSRect)frame inView:(NSView *)controlView
 {
 	NSBezierPath *shape = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(frame, 0.5, 0.5) xRadius:6 yRadius:6];
-	// AppKit asks for the frame of a button that shows it only under the pointer when the pointer is over it.
-	if ([self isHighlighted] || [self showsBorderOnlyWhileMouseInside]) {
+	BOOL onHover = TSShowsOutlineOnHover(self);
+	if ([self isHighlighted] || (onHover && TSPointerIsOver(frame, controlView))) {
 		[([self isHighlighted] ? [NSColor tertiaryLabelColor] : [NSColor quaternaryLabelColor]) setFill];
 		[shape fill];
-	} else {
+	} else if (!onHover) {
 		[[NSColor separatorColor] setStroke];
 		[shape setLineWidth:1];
 		[shape stroke];
@@ -161,6 +183,31 @@ static NSArray<NSDictionary *> *TSLaTeXPanelVariantDefinitions(void)
 	];
 }
 
+// Draws a matrix of buttons again as the pointer enters it, moves over it and leaves it, so that a filled frame
+// follows the pointer (TSPointerIsOver). The owner of the matrix's tracking area; the controller keeps it.
+@interface TSLaTeXPanelPointerWatcher : NSObject
+@property (weak) NSMatrix *matrix;
+@end
+
+@implementation TSLaTeXPanelPointerWatcher
+
+- (void)mouseEntered:(NSEvent *)event
+{
+	[self.matrix setNeedsDisplay:YES];
+}
+
+- (void)mouseMoved:(NSEvent *)event
+{
+	[self.matrix setNeedsDisplay:YES];
+}
+
+- (void)mouseExited:(NSEvent *)event
+{
+	[self.matrix setNeedsDisplay:YES];
+}
+
+@end
+
 @interface TSLaTeXPanelController ()
 // The two groups of buttons: symbols above, environments below. Each shows the page chosen with the
 // segmented control above it.
@@ -168,6 +215,8 @@ static NSArray<NSDictionary *> *TSLaTeXPanelVariantDefinitions(void)
 @property (strong) NSArray<NSSegmentedControl *> *pageChoosers;
 // The buttons with other shapes of their symbols.
 @property (strong) NSArray<TSLaTeXPanelVariant *> *variants;
+// The owners of the tracking areas of the matrices of buttons.
+@property (strong) NSMutableArray<TSLaTeXPanelPointerWatcher *> *pointerWatchers;
 @end
 
 // The pictures of what the Math, Symbols and Greek buttons insert, as TeX sets it: m1-m55, s1-s55 and g1-g41
@@ -191,6 +240,28 @@ static void TSShowPictures(NSMatrix *matrix, NSString *prefix, NSArray *commands
 				stringByReplacingOccurrencesOfString:@"#INS#" withString:@""];
 			[cell setAccessibilityLabel:command];
 		}
+	}
+}
+
+// The environment buttons show the name of the environment they begin, as completion.plist says, so that each
+// shows what it inserts even when the user changes it: \begin{figure} shows figure, and the button that takes
+// the name of the environment from the selection shows \begin{…}. A button whose text begins no environment
+// keeps its title.
+static void TSShowEnvironmentNames(NSMatrix *matrix, NSArray *commands)
+{
+	NSRegularExpression *begin = [NSRegularExpression regularExpressionWithPattern:@"\\\\begin\\{([^{}]*)\\}" options:0 error:NULL];
+	for (NSButtonCell *cell in [matrix cells]) {
+		NSInteger index = [cell tag];
+		if (index < 0 || index >= (NSInteger)[commands count] || ![commands[index] isKindOfClass:[NSString class]])
+			continue;
+		NSString *command = commands[index];
+		NSTextCheckingResult *found = [begin firstMatchInString:command options:0 range:NSMakeRange(0, [command length])];
+		if (found == nil)
+			continue;
+		NSString *name = [command substringWithRange:[found rangeAtIndex:1]];
+		if ([name length] == 0 || [name containsString:@"#"])
+			name = @"\\begin{…}";
+		[cell setTitle:name];
 	}
 }
 
@@ -346,6 +417,8 @@ static id _sharedInstance = nil;
 	TSShowPictures(greekbuttonmatrix, @"g", arrayGreek, ^NSInteger(NSInteger tag) {
 		return tag < 30 ? tag : tag >= 44 ? tag - 14 : -1;
 	});
+
+	TSShowEnvironmentNames(environbuttonmatrix, arrayEnvironments);
 
 	[self installVariants];
 	[self arrangeControls];
@@ -693,10 +766,19 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	}
 	for (NSMatrix *matrix in @[mathbuttonmatrix, symbolsbuttonmatrix, greekbuttonmatrix, intlbuttonmatrix,
 							   functionsbuttonmatrix, environbuttonmatrix, typefacebuttonmatrix, custombuttonmatrix]) {
+		BOOL onHover = NO;
 		for (NSButtonCell *cell in [matrix cells]) {
 			if ([cell class] == [NSButtonCell class])
 				object_setClass(cell, [TSLaTeXPanelButtonCell class]);
 			[cell setBezelStyle:NSBezelStyleToolbar];
+			// The panel, not AppKit, shows the frame under the pointer (TSShowsOutlineOnHover): AppKit draws the
+			// frame of every bordered button, and the button fills it where the pointer is.
+			if ([cell showsBorderOnlyWhileMouseInside] && [cell isEnabled]) {
+				[cell setShowsBorderOnlyWhileMouseInside:NO];
+				[cell setBordered:YES];
+				objc_setAssociatedObject(cell, TSOutlineOnHoverKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+				onHover = YES;
+			}
 			if ([[cell title] length])
 				[cell setAttributedTitle:[[NSAttributedString alloc] initWithString:[cell title] attributes:@{
 					NSFontAttributeName: [cell font] ?: [NSFont systemFontOfSize:[NSFont smallSystemFontSize]],
@@ -704,6 +786,18 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		}
 		[matrix setIntercellSpacing:NSMakeSize(4, 4)];
 		[matrix sizeToCells];
+		// A matrix whose buttons show their frames under the pointer is drawn again as the pointer enters it,
+		// moves over it and leaves it, so that the filled frame follows the pointer.
+		if (!onHover)
+			continue;
+		TSLaTeXPanelPointerWatcher *watcher = [[TSLaTeXPanelPointerWatcher alloc] init];
+		watcher.matrix = matrix;
+		if (self.pointerWatchers == nil)
+			self.pointerWatchers = [NSMutableArray array];
+		[self.pointerWatchers addObject:watcher];
+		[matrix addTrackingArea:[[NSTrackingArea alloc] initWithRect:[matrix bounds]
+			options:NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveAlways
+			owner:watcher userInfo:nil]];
 	}
 
 	// Each page as large as its largest group of buttons; the panel as wide as the widest page.
