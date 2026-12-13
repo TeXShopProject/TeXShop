@@ -172,6 +172,9 @@
     // The magnification of the active part of the preview.
     if (item.action == @selector(changePDFViewSize:))
         item.state = item.tag == [(MyPDFKitView *)[[self myDocument] pdfKitView] resizeOption] ? NSControlStateValueOn : NSControlStateValueOff;
+    // The drawer toggleDrawer: opens and closes.
+    if (item.action == @selector(toggleDrawer:))
+        TSCheckDrawerItem(item, [self myDocument].myPDFKitView.drawer);
     if (item.action == @selector(zoomToContent:) || item.action == @selector(zoomToContentWidth:))
         return [[[[self myDocument] pdfKitView] document] pageCount] > 0;
     return [super validateMenuItem:item];

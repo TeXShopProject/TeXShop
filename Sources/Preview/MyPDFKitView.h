@@ -510,4 +510,11 @@
 
 @end
 
-
+// Preview › Drawer is checked while the drawer is open or opening, and not while it closes (#102).
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+static inline void TSCheckDrawerItem(NSMenuItem *_Nonnull item, NSDrawer *_Nullable drawer) {
+    NSInteger state = drawer ? drawer.state : NSDrawerClosedState;
+    item.state = (state == NSDrawerOpenState || state == NSDrawerOpeningState) ? NSControlStateValueOn : NSControlStateValueOff;
+}
+#pragma clang diagnostic pop

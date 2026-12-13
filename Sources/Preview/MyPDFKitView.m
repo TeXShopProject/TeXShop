@@ -6765,6 +6765,9 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
         return [self.myDocument validatePreviewLayoutItem:anItem];
     if (anItem.action == @selector(changePDFViewSize:))
         anItem.state = anItem.tag == resizeOption ? NSControlStateValueOn : NSControlStateValueOff;
+    // The drawer this view opens and closes.
+    if (anItem.action == @selector(toggleDrawer:))
+        TSCheckDrawerItem(anItem, _drawer);
     if (anItem.action == @selector(zoomToContent:) || anItem.action == @selector(zoomToContentWidth:))
         return self.document.pageCount > 0;
     if (anItem.action == @selector(copy:) && pinnedLinkPreview.selectionIsRecent && pinnedLinkPreview.selection.string.length)
