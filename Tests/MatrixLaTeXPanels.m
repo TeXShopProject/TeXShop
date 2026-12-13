@@ -18,6 +18,10 @@
 #import "TSMatrixTableView.h"
 #import "TSLaTeXPanelController.h"
 #import "PanelEnvironment.h"
+#import <objc/runtime.h>
+
+// Where the pointer is, for the LaTeX panel when its window is made to say so (CheckLaTeXPanel).
+static NSPoint gPointer;
 // The table's data source and delegate.
 @interface TSMatrixPanelController (Table)
 - (BOOL)tableView:(NSTableView *)tableView shouldReorderColumn:(NSInteger)columnIndex toColumn:(NSInteger)newColumnIndex;
@@ -619,10 +623,106 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     // the words and text symbols are in the color of text, not in the gray of a title whose frame is hidden.
     for (NSString *outlet in @[@"environbuttonmatrix", @"typefacebuttonmatrix", @"functionsbuttonmatrix", @"greekbuttonmatrix", @"custombuttonmatrix", @"mathbuttonmatrix"]) {
         NSButtonCell *cell = [[panel valueForKey:outlet] cellWithTag:0];
-        Expect(cell.showsBorderOnlyWhileMouseInside == outlinesOnHover && [cell isKindOfClass:NSClassFromString(@"TSLaTeXPanelButtonCell")],
-               name([outlet stringByAppendingString:@" show a rounded frame as LPanelOutlines says"]));
+        Expect(!cell.showsBorderOnlyWhileMouseInside && cell.isBordered && [cell isKindOfClass:NSClassFromString(@"TSLaTeXPanelButtonCell")],
+               name([outlet stringByAppendingString:@" draw their own rounded frame, not AppKit's frame under the pointer"]));
         if (cell.title.length)
             Expect([[cell.attributedTitle attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:NSColor.labelColor], name([outlet stringByAppendingString:@" are in the color of text"]));
+    }
+    // The panel, not AppKit, shows a button's frame under the pointer: after a page was hidden and shown again,
+    // AppKit no longer said that the pointer had left a button, and the buttons the pointer had passed over stayed
+    // filled. A button fills its frame only where the pointer is when it is drawn, and a matrix is drawn again as
+    // the pointer enters it, moves over it and leaves it. With LPanelOutlines NO the frame is an outline all the
+    // time, and the pointer changes nothing. The panel stays off screen; the window is made to say that it is
+    // visible and where the pointer is.
+    {
+        Class original = object_getClass(w);
+        NSString *fakeName = [@"TSPointerTest" stringByAppendingString:NSStringFromClass(original)];
+        Class fake = NSClassFromString(fakeName);
+        if (fake == Nil) {
+            fake = objc_allocateClassPair(original, [fakeName cStringUsingEncoding:NSUTF8StringEncoding] ?: "TSPointerTestPanel", 0);
+            class_addMethod(fake, @selector(isVisible), imp_implementationWithBlock(^BOOL(__unused id me) { return YES; }), "c@:");
+            class_addMethod(fake, @selector(mouseLocationOutsideOfEventStream), imp_implementationWithBlock(^NSPoint(__unused id me) { return gPointer; }), "{CGPoint=dd}@:");
+            objc_registerClassPair(fake);
+        }
+        object_setClass(w, fake);
+        // The page of each group is chosen as the user does, with its segmented control, after the other pages of
+        // the group were shown.
+        for (NSString *outlet in @[@"environbuttonmatrix", @"typefacebuttonmatrix", @"functionsbuttonmatrix", @"mathbuttonmatrix", @"symbolsbuttonmatrix", @"greekbuttonmatrix", @"intlbuttonmatrix", @"custombuttonmatrix"]) {
+            NSMatrix *matrix = [panel valueForKey:outlet];
+            NSUInteger group = NSNotFound; NSInteger index = -1;
+            for (NSUInteger g = 0; g < pages.count; g++)
+                for (NSInteger i = 0; i < pages[g].numberOfTabViewItems; i++) {
+                    NSView *view = [pages[g] tabViewItemAtIndex:i].view;
+                    if (view && [matrix isDescendantOf:view]) { group = g; index = i; }
+                }
+            if (group == NSNotFound || group >= choosers.count) { Expect(NO, name([outlet stringByAppendingString:@" is on a page"])); continue; }
+            NSSegmentedControl *chooser = choosers[group];
+            for (NSInteger i = 0; i < chooser.segmentCount; i++) { chooser.selectedSegment = i; [chooser sendAction:chooser.action to:chooser.target]; }
+            chooser.selectedSegment = index; [chooser sendAction:chooser.action to:chooser.target];
+            Expect(matrix.window == w, name([outlet stringByAppendingString:@" is shown on its page"]));
+            NSButtonCell *first = [matrix cellWithTag:1], *second = [matrix cellWithTag:2];
+            NSInteger r1 = 0, c1 = 0, r2 = 0, c2 = 0;
+            [matrix getRow:&r1 column:&c1 ofCell:first];
+            [matrix getRow:&r2 column:&c2 ofCell:second];
+            NSRect f1 = [matrix cellFrameAtRow:r1 column:c1], f2 = [matrix cellFrameAtRow:r2 column:c2];
+            // A point inside each frame, away from the title or picture in its middle.
+            NSPoint p1 = NSMakePoint(NSMinX(f1) + 4, NSMidY(f1)), p2 = NSMakePoint(NSMinX(f2) + 4, NSMidY(f2));
+            NSPoint away = [matrix convertPoint:NSMakePoint(NSMaxX(matrix.bounds) + 40, NSMaxY(matrix.bounds) + 40) toView:nil];
+            NSUInteger (^alphaAt)(NSPoint) = ^NSUInteger(NSPoint where) {
+                NSBitmapImageRep *bitmap = [matrix bitmapImageRepForCachingDisplayInRect:matrix.bounds];
+                [matrix cacheDisplayInRect:matrix.bounds toBitmapImageRep:bitmap];
+                CGFloat scale = bitmap.pixelsWide / NSWidth(matrix.bounds);
+                NSInteger y = (NSInteger)((matrix.isFlipped ? where.y : NSHeight(matrix.bounds) - where.y) * scale);
+                NSUInteger pixel[4] = {0};
+                [bitmap getPixel:pixel atX:(NSInteger)(where.x * scale) y:y];
+                return pixel[3];
+            };
+            struct { NSPoint pointer; BOOL fill1, fill2; const char *what; } steps[] = {
+                {[matrix convertPoint:p1 toView:nil], YES, NO, "the button under the pointer is filled, its neighbour is not"},
+                {[matrix convertPoint:p2 toView:nil], NO, YES, "the pointer moved to the neighbour: only the neighbour is filled"},
+                {away, NO, NO, "the pointer left the matrix: no button is filled"}};
+            for (int s = 0; s < 3; s++) {
+                gPointer = steps[s].pointer;
+                NSUInteger a1 = alphaAt(p1), a2 = alphaAt(p2);
+                if (outlinesOnHover)
+                    Expect((a1 != 0) == steps[s].fill1 && (a2 != 0) == steps[s].fill2,
+                           name([NSString stringWithFormat:@"%@: %s (%lu, %lu)", outlet, steps[s].what, (unsigned long)a1, (unsigned long)a2]));
+                else
+                    Expect(a1 == 0 && a2 == 0, name([NSString stringWithFormat:@"%@: with outlines all the time the pointer fills no button (%lu, %lu)", outlet, (unsigned long)a1, (unsigned long)a2]));
+            }
+            first.highlighted = YES;
+            Expect(alphaAt(p1) != 0, name([outlet stringByAppendingString:@": a pressed button is filled"]));
+            first.highlighted = NO;
+            NSTrackingArea *tracking = nil;
+            for (NSTrackingArea *area in matrix.trackingAreas)
+                if ((area.options & NSTrackingMouseMoved) && (area.options & NSTrackingMouseEnteredAndExited) && !(area.options & NSTrackingInVisibleRect) && NSEqualRects(area.rect, matrix.bounds) && area.owner != nil && area.owner != panel && area.userInfo == nil) tracking = area;
+            Expect((tracking != nil) == outlinesOnHover, name([outlet stringByAppendingString:outlinesOnHover ? @" has a tracking area for the pointer over its own bounds, owned by its own watcher" : @" follows no pointer when its outlines show all the time"]));
+            NSEventType types[] = {NSEventTypeMouseEntered, NSEventTypeMouseMoved, NSEventTypeMouseExited};
+            SEL selectors[] = {@selector(mouseEntered:), @selector(mouseMoved:), @selector(mouseExited:)};
+            for (int t = 0; t < 3 && tracking; t++) {
+                NSPoint inside = [matrix convertPoint:p1 toView:nil];
+                NSEvent *event = types[t] == NSEventTypeMouseMoved
+                    ? [NSEvent mouseEventWithType:NSEventTypeMouseMoved location:inside modifierFlags:0 timestamp:0 windowNumber:w.windowNumber context:nil eventNumber:0 clickCount:0 pressure:0]
+                    : [NSEvent enterExitEventWithType:types[t] location:inside modifierFlags:0 timestamp:0 windowNumber:w.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:NULL];
+                matrix.needsDisplay = NO;
+                BOOL raised = NO;
+                @try { ((void (*)(id, SEL, NSEvent *))objc_msgSend)(tracking.owner, selectors[t], event); }
+                @catch (NSException *e) { raised = YES; }
+                Expect(!raised && matrix.needsDisplay, name([NSString stringWithFormat:@"%@ is drawn again on %@", outlet, NSStringFromSelector(selectors[t])]));
+            }
+            chooser.selectedSegment = 0; [chooser sendAction:chooser.action to:chooser.target];
+        }
+        object_setClass(w, original);
+    }
+    // Each environment button shows the name of the environment it begins, as completion.plist says; the one
+    // that takes the name from the selection shows \begin{…}.
+    {
+        NSArray<NSString *> *names = @[@"itemize", @"enumerate", @"description", @"cases", @"figure", @"center", @"align", @"tabbing",
+                                       @"table", @"tabular", @"array", @"pmatrix", @"equation", @"displaymath", @"eqnarray", @"\\begin{…}"];
+        NSMatrix *environments = [panel valueForKey:@"environbuttonmatrix"];
+        for (NSUInteger tag = 0; tag < names.count; tag++)
+            Expect([[environments cellWithTag:tag].title isEqual:names[tag]] && [((NSButtonCell *)[environments cellWithTag:tag]).attributedTitle.string isEqual:names[tag]],
+                   name([NSString stringWithFormat:@"environment button %lu shows %@ (%@)", (unsigned long)tag, names[tag], [environments cellWithTag:tag].title]));
     }
     // Every Math, Symbols and Greek button shows the picture of what it inserts, as TeX sets it, with no title,
     // and VoiceOver reads what it inserts: \varepsilon, \vartheta, \varrho and \varsigma are not shown as
@@ -744,6 +844,32 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     }
 }
 
+// A user who changes what an environment button inserts sees the new environment on the button; a button whose
+// text begins no environment keeps its own title, and one whose environment comes from the selection shows \begin{…}.
+static void CheckChangedEnvironments(NSString *path) {
+    NSString *file = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/TeXShop/LatexPanel/completion.plist"];
+    NSData *saved = [NSData dataWithContentsOfFile:file];
+    NSMutableDictionary *completion = [[NSDictionary dictionaryWithContentsOfFile:file] mutableCopy];
+    NSMutableArray *environments = [completion[@"Environments"] mutableCopy];
+    environments[4] = @"\\begin{wrapfigure}{r}{3cm}\n#SEL#\n\\end{wrapfigure}";
+    environments[5] = @"\\centering #SEL#";
+    environments[6] = @"\\begin{#INS#}\n\\end{}";
+    environments[7] = @"\\begin{}\n\\end{}";
+    completion[@"Environments"] = environments;
+    [completion writeToFile:file atomically:YES];
+    NSWindow *w = nil;
+    TSLaTeXPanelController *panel = Load(TSLaTeXPanelController.class, path, &w);
+    NSMatrix *matrix = [panel valueForKey:@"environbuttonmatrix"];
+    NSString *kept = [matrix cellWithTag:5].title;
+    Expect([[matrix cellWithTag:4].title isEqual:@"wrapfigure"], @"a changed environment button shows its new environment");
+    Expect([kept isEqual:@"Center"], [NSString stringWithFormat:@"a button that begins no environment keeps the title of the Base nib (%@)", kept]);
+    Expect([[matrix cellWithTag:7].title isEqual:@"\\begin{…}"], @"a button whose environment has an empty name shows \\begin{…}");
+    Expect([[matrix cellWithTag:6].title isEqual:@"\\begin{…}"], @"a button whose environment has no name shows \\begin{…}");
+    Expect([[matrix cellWithTag:0].title isEqual:@"itemize"], @"the other environment buttons are unchanged");
+    [w close];
+    [saved writeToFile:file atomically:YES];
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
@@ -756,7 +882,8 @@ int main(int argc, char **argv) { @autoreleasepool {
         CheckMatrixPanel(parts[0], parts[1], listener);
         if ([parts[0] isEqual:@"Base"]) CheckMatrixSpreadsheet(parts[0], parts[1], listener);
         for (NSNumber *hover in @[@YES, @NO]) CheckLaTeXPanel(parts[0], parts[2], listener, hover.boolValue);
+        if ([parts[0] isEqual:@"Base"]) CheckChangedEnvironments(parts[2]);
     }
     if (failures) { printf("FAIL: %d problems\n", failures); return 1; }
-    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
+    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons, shows on each environment button the environment it begins and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
 } return 0; }
