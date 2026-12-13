@@ -1125,6 +1125,12 @@ static void CheckChangedEnvironments(NSString *path) {
     [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
     [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:tildeLink error:NULL];
     Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:tildeInitial]; }), @"a link to a relative path that begins with ~ shows the file there");
+    NSMutableArray *watched = [NSMutableArray array];
+    for (NSArray *entry in [panel valueForKey:@"completionWatchSignature"]) [watched addObject:entry.firstObject];
+    char resolved[PATH_MAX];
+    NSString *realTilde = realpath(tildeFolder.fileSystemRepresentation, resolved) ? @(resolved) : tildeFolder;
+    Expect([watched containsObject:[realTilde stringByAppendingPathComponent:@"panel.plist"]] && [watched containsObject:realTilde],
+           @"the file a link to ~… leads to and its folder are watched");
     WaitFor(^BOOL{ return NO; });
     NSString *tildeSaved = saveWith(@"\\tildesaved");
     [changed writeToFile:tildeFile atomically:YES];
