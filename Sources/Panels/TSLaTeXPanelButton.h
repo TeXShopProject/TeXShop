@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The buttons of the LaTeX Panel as the panel and the settings show them: each button has one or more shapes, the
+// texts it can insert, and shows the shape chosen. Values that never change once made.
+
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// The identifier of a button or shape the user made: "u:" and a UUID, in either case.
+FOUNDATION_EXPORT BOOL TSLaTeXPanelIsUserIdentifier(NSString *identifier);
+/// An identifier as identifiers are compared: the UUID of one the user made in capitals, any other as it is.
+FOUNDATION_EXPORT NSString *TSLaTeXPanelNormalizedIdentifier(NSString *identifier);
+/// Whether two identifiers name the same button or shape (TSLaTeXPanelNormalizedIdentifier).
+FOUNDATION_EXPORT BOOL TSLaTeXPanelIdentifiersMatch(NSString *_Nullable one, NSString *_Nullable other);
+/// A new identifier for a button or shape the user makes.
+FOUNDATION_EXPORT NSString *TSLaTeXPanelNewUserIdentifier(void);
+
+/// The name of what a text inserts, for the title of its button: the environment it begins with, as figure for
+/// \begin{figure}, or \begin{…} when the name comes from the selection; or the command it begins with, as \textbf
+/// or \section*. Nil for a text that begins with anything else.
+FOUNDATION_EXPORT NSString *_Nullable TSLaTeXPanelInsertedName(NSString *command);
+/// The title of a text that names no command: up to 12 visible characters of its first line with any, after the
+/// marks #SEL#, #INS# and #PASTE# are taken out, and … when more follow; the marks themselves when nothing else is
+/// visible; nil when not even a mark is there (the caller shows its word for blank).
+FOUNDATION_EXPORT NSString *_Nullable TSLaTeXPanelTextTitle(NSString *command);
+/// A text without the marks #SEL#, #INS# and #PASTE#, as VoiceOver reads a command.
+FOUNDATION_EXPORT NSString *TSLaTeXPanelPlainCommand(NSString *command);
+
+@interface TSLaTeXPanelShape : NSObject <NSCopying>
+
+- (instancetype)initWithIdentifier:(NSString *)identifier command:(NSString *)command
+					defaultCommand:(nullable NSString *)defaultCommand pictureName:(nullable NSString *)pictureName NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
+@property (readonly, copy) NSString *identifier;
+/// What the shape inserts; empty for a draft.
+@property (readonly, copy) NSString *command;
+/// For a shape TeXShop comes with: what it inserts and its picture, if any.
+@property (readonly, copy, nullable) NSString *defaultCommand;
+@property (readonly, copy, nullable) NSString *pictureName;
+
+/// Whether the shape inserts anything: a shape with an empty command is a draft, and the panel does not use it.
+@property (readonly, getter=isUsable) BOOL usable;
+/// Whether the shape is one TeXShop comes with.
+@property (readonly, getter=isDefault) BOOL isDefault;
+/// The picture shown for the shape: only while it inserts exactly what it came with.
+@property (readonly, copy, nullable) NSString *shownPictureName;
+
+- (TSLaTeXPanelShape *)shapeWithCommand:(NSString *)command;
+
+@end
+
+@interface TSLaTeXPanelButton : NSObject <NSCopying>
+
+- (instancetype)initWithIdentifier:(NSString *)identifier group:(NSString *)group explicitTitle:(nullable NSString *)explicitTitle
+							shapes:(NSArray<TSLaTeXPanelShape *> *)shapes chosenShapeIdentifier:(nullable NSString *)chosenShapeIdentifier NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
+@property (readonly, copy) NSString *identifier;
+@property (readonly, copy) NSString *group;
+/// The title the user gave a custom button; nil when it shows the name of what it inserts.
+@property (readonly, copy, nullable) NSString *explicitTitle;
+@property (readonly, copy) NSArray<TSLaTeXPanelShape *> *shapes;
+/// The shape chosen to be shown, as kept (Chosen); nil when none is kept, and the first usable shape is shown.
+@property (readonly, copy, nullable) NSString *chosenShapeIdentifier;
+
+@property (readonly, copy) NSArray<TSLaTeXPanelShape *> *usableShapes;
+/// The shape the button shows and inserts: the one chosen, or when it is not usable the first usable one.
+@property (readonly, nullable) TSLaTeXPanelShape *displayedShape;
+/// The shape chosen when none is kept: the first usable shape in the present order.
+@property (readonly, nullable) TSLaTeXPanelShape *implicitShape;
+/// The shape kept as chosen, if it is there.
+@property (readonly, nullable) TSLaTeXPanelShape *chosenShape;
+/// Whether the button can be pressed: it has a usable shape.
+@property (readonly, getter=isUsable) BOOL usable;
+/// Whether the button is one of the custom buttons.
+@property (readonly, getter=isCustom) BOOL custom;
+
+- (nullable TSLaTeXPanelShape *)shapeWithIdentifier:(NSString *)identifier;
+
+- (TSLaTeXPanelButton *)buttonWithShapes:(NSArray<TSLaTeXPanelShape *> *)shapes;
+- (TSLaTeXPanelButton *)buttonWithChosenShapeIdentifier:(nullable NSString *)identifier;
+- (TSLaTeXPanelButton *)buttonWithExplicitTitle:(nullable NSString *)title;
+/// The same button with the command of one shape changed; the button itself when it has no such shape.
+- (TSLaTeXPanelButton *)buttonWithCommand:(NSString *)command ofShape:(NSString *)shapeIdentifier;
+/// A custom button of the user's with what this one shows: a new identifier, and each shape under a new identifier
+/// with its command written out, the ones TeXShop came with too. A shape kept as chosen is chosen in the copy under
+/// its new identifier; with none kept, none is kept in the copy. A button with no shape gives the copy one empty shape.
+- (TSLaTeXPanelButton *)duplicateButton;
+
+@end
+
+/// How a button looks: a picture, or a title. A button without a usable shape is shown but cannot be pressed.
+@interface TSLaTeXPanelFace : NSObject
+
+- (instancetype)initWithTitle:(NSString *)title pictureName:(nullable NSString *)pictureName
+		   accessibilityLabel:(NSString *)accessibilityLabel enabled:(BOOL)enabled NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
+@property (readonly, copy) NSString *title;
+@property (readonly, copy, nullable) NSString *pictureName;
+@property (readonly, copy) NSString *accessibilityLabel;
+@property (readonly, getter=isEnabled) BOOL enabled;
+
+@end
+
+NS_ASSUME_NONNULL_END

@@ -29,7 +29,6 @@
     Indent = "\U7f29\U8fdb";
     "Info: %@" = "信息：%@";
     "LaTeX Panel..." = "LaTeX面板…";
-"Edit LaTeX Panel Buttons…" = "编辑 LaTeX 面板按钮…";
     Macros = "\U5b8f";
     Magnification = "放大率";
     "Magnification Panel" = "放大率面板";

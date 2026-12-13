@@ -1,0 +1,349 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#import "TSLaTeXPanelButton.h"
+#import "TSLaTeXPanelCatalog.h"
+
+static NSString *const TSUserPrefix = @"u:";
+
+BOOL TSLaTeXPanelIsUserIdentifier(NSString *identifier)
+{
+	if (![identifier hasPrefix:TSUserPrefix])
+		return NO;
+	NSString *uuid = [identifier substringFromIndex:[TSUserPrefix length]];
+	// NSUUID takes a UUID in either case; only the 36 characters of one are an identifier.
+	return [uuid length] == 36 && [[NSUUID alloc] initWithUUIDString:uuid] != nil;
+}
+
+NSString *TSLaTeXPanelNormalizedIdentifier(NSString *identifier)
+{
+	if (!TSLaTeXPanelIsUserIdentifier(identifier))
+		return identifier;
+	return [TSUserPrefix stringByAppendingString:[[identifier substringFromIndex:[TSUserPrefix length]] uppercaseString]];
+}
+
+BOOL TSLaTeXPanelIdentifiersMatch(NSString *one, NSString *other)
+{
+	if (one == nil || other == nil)
+		return NO;
+	return [TSLaTeXPanelNormalizedIdentifier(one) isEqualToString:TSLaTeXPanelNormalizedIdentifier(other)];
+}
+
+NSString *TSLaTeXPanelNewUserIdentifier(void)
+{
+	return [TSUserPrefix stringByAppendingString:[[NSUUID UUID] UUIDString]];
+}
+
+NSString *TSLaTeXPanelInsertedName(NSString *command)
+{
+	NSString *text = [command stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	NSRegularExpression *begin = [NSRegularExpression regularExpressionWithPattern:@"^\\\\begin\\s*\\{([^{}]*)\\}" options:0 error:NULL];
+	NSTextCheckingResult *found = [begin firstMatchInString:text options:0 range:NSMakeRange(0, [text length])];
+	if (found != nil) {
+		NSString *name = [text substringWithRange:[found rangeAtIndex:1]];
+		return ([name length] == 0 || [name containsString:@"#"]) ? @"\\begin{…}" : name;
+	}
+	// The name of a command: all its letters and @, then perhaps a star, and nothing of a longer name after them.
+	NSRegularExpression *macro = [NSRegularExpression regularExpressionWithPattern:@"^(\\\\[A-Za-z@]++\\*?+)(?![\\p{L}\\p{M}\\p{N}_:@*])" options:0 error:NULL];
+	found = [macro firstMatchInString:text options:0 range:NSMakeRange(0, [text length])];
+	return found != nil ? [text substringWithRange:[found rangeAtIndex:1]] : nil;
+}
+
+NSString *TSLaTeXPanelPlainCommand(NSString *command)
+{
+	NSString *plain = command;
+	for (NSString *mark in @[@"#SEL#", @"#INS#", @"#PASTE#"])
+		plain = [plain stringByReplacingOccurrencesOfString:mark withString:@""];
+	return plain;
+}
+
+// What is not seen in a title: White_Space, Default_Ignorable_Code_Point and the controls (Cc).
+static NSCharacterSet *TSInvisibleCharacters(void)
+{
+	static NSCharacterSet *invisible;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		NSMutableCharacterSet *set = [[NSCharacterSet whitespaceAndNewlineCharacterSet] mutableCopy];
+		[set addCharactersInRange:NSMakeRange(0x0000, 0x20)];
+		[set addCharactersInRange:NSMakeRange(0x007F, 0x21)];
+		// White_Space beyond what NSCharacterSet counts.
+		for (NSNumber *c in @[@0x85, @0xA0, @0x1680, @0x2028, @0x2029, @0x202F, @0x205F, @0x3000])
+			[set addCharactersInRange:NSMakeRange([c unsignedIntegerValue], 1)];
+		[set addCharactersInRange:NSMakeRange(0x2000, 0x0B)];
+		// Default_Ignorable_Code_Point.
+		NSUInteger ignorable[][2] = {
+			{0x00AD, 1}, {0x034F, 1}, {0x061C, 1}, {0x115F, 2}, {0x17B4, 2}, {0x180B, 5}, {0x200B, 5}, {0x202A, 5},
+			{0x2060, 0x10}, {0x3164, 1}, {0xFE00, 0x10}, {0xFEFF, 1}, {0xFFA0, 1}, {0xFFF0, 9}, {0x1BCA0, 4},
+			{0x1D173, 8}, {0xE0000, 0x1000}};
+		for (size_t i = 0; i < sizeof ignorable / sizeof ignorable[0]; i++)
+			[set addCharactersInRange:NSMakeRange(ignorable[i][0], ignorable[i][1])];
+		invisible = [set copy];
+	});
+	return invisible;
+}
+
+static BOOL TSIsInvisibleGrapheme(NSString *grapheme)
+{
+	return [[grapheme stringByTrimmingCharactersInSet:TSInvisibleCharacters()] length] == 0;
+}
+
+NSString *TSLaTeXPanelTextTitle(NSString *command)
+{
+	NSMutableArray<NSString *> *marks = [NSMutableArray array];
+	NSRegularExpression *markPattern = [NSRegularExpression regularExpressionWithPattern:@"#(SEL|INS|PASTE)#" options:0 error:NULL];
+	for (NSTextCheckingResult *mark in [markPattern matchesInString:command options:0 range:NSMakeRange(0, [command length])])
+		[marks addObject:[command substringWithRange:[mark range]]];
+	NSString *text = TSLaTeXPanelPlainCommand(command);
+	__block NSString *title = nil;
+	[text enumerateLinesUsingBlock:^(NSString *line, BOOL *stop) {
+		NSMutableArray<NSString *> *graphemes = [NSMutableArray array];
+		[line enumerateSubstringsInRange:NSMakeRange(0, [line length]) options:NSStringEnumerationByComposedCharacterSequences
+							  usingBlock:^(NSString *grapheme, NSRange range, NSRange enclosing, BOOL *inner) {
+			[graphemes addObject:grapheme];
+		}];
+		NSInteger first = -1, last = -1;
+		for (NSUInteger i = 0; i < [graphemes count]; i++)
+			if (!TSIsInvisibleGrapheme(graphemes[i])) {
+				if (first < 0)
+					first = (NSInteger)i;
+				last = (NSInteger)i;
+			}
+		if (first < 0)
+			return;
+		NSMutableString *taken = [NSMutableString string];
+		NSUInteger visible = 0;
+		NSInteger i = first;
+		for (; i <= last && visible < 12; i++) {
+			[taken appendString:graphemes[(NSUInteger)i]];
+			if (!TSIsInvisibleGrapheme(graphemes[(NSUInteger)i]))
+				visible++;
+		}
+		// More visible characters after the twelve: the title says so.
+		if (i <= last)
+			[taken appendString:@"…"];
+		title = [taken copy];
+		*stop = YES;
+	}];
+	if (title != nil)
+		return title;
+	return [marks count] ? [marks componentsJoinedByString:@""] : nil;
+}
+
+#pragma mark -
+
+@implementation TSLaTeXPanelShape
+
+- (instancetype)initWithIdentifier:(NSString *)identifier command:(NSString *)command
+					defaultCommand:(NSString *)defaultCommand pictureName:(NSString *)pictureName
+{
+	if ((self = [super init])) {
+		_identifier = [identifier copy];
+		_command = [command copy];
+		_defaultCommand = [defaultCommand copy];
+		_pictureName = [pictureName copy];
+	}
+	return self;
+}
+
+- (id)copyWithZone:(NSZone *)zone
+{
+	return self;
+}
+
+- (BOOL)isUsable
+{
+	return [self.command length] > 0;
+}
+
+- (BOOL)isDefault
+{
+	return self.defaultCommand != nil;
+}
+
+- (NSString *)shownPictureName
+{
+	return self.defaultCommand != nil && [self.command isEqualToString:self.defaultCommand] ? self.pictureName : nil;
+}
+
+- (TSLaTeXPanelShape *)shapeWithCommand:(NSString *)command
+{
+	return [[TSLaTeXPanelShape alloc] initWithIdentifier:self.identifier command:command defaultCommand:self.defaultCommand pictureName:self.pictureName];
+}
+
+static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
+{
+	return one == other || (one != nil && other != nil && [one isEqual:other]);
+}
+
+- (BOOL)isEqual:(id)object
+{
+	if (object == self)
+		return YES;
+	if (![object isKindOfClass:[TSLaTeXPanelShape class]])
+		return NO;
+	TSLaTeXPanelShape *other = object; // Swift: object as? TSLaTeXPanelShape
+	return [self.identifier isEqualToString:other.identifier] && [self.command isEqualToString:other.command]
+		&& TSEqualOrBothNil(self.defaultCommand, other.defaultCommand) && TSEqualOrBothNil(self.pictureName, other.pictureName);
+}
+
+- (NSUInteger)hash
+{
+	return [self.identifier hash] ^ [self.command hash];
+}
+
+- (NSString *)description
+{
+	return [NSString stringWithFormat:@"<%@ %@ %@>", [self class], self.identifier, self.command];
+}
+
+@end
+
+#pragma mark -
+
+@implementation TSLaTeXPanelButton
+
+- (instancetype)initWithIdentifier:(NSString *)identifier group:(NSString *)group explicitTitle:(NSString *)explicitTitle
+							shapes:(NSArray<TSLaTeXPanelShape *> *)shapes chosenShapeIdentifier:(NSString *)chosenShapeIdentifier
+{
+	if ((self = [super init])) {
+		_identifier = [identifier copy];
+		_group = [group copy];
+		_explicitTitle = [explicitTitle length] ? [explicitTitle copy] : nil;
+		_shapes = [shapes copy];
+		_chosenShapeIdentifier = [chosenShapeIdentifier copy];
+	}
+	return self;
+}
+
+- (id)copyWithZone:(NSZone *)zone
+{
+	return self;
+}
+
+- (BOOL)isCustom
+{
+	return [self.group isEqualToString:@"Customized"];
+}
+
+- (NSArray<TSLaTeXPanelShape *> *)usableShapes
+{
+	return [self.shapes filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(TSLaTeXPanelShape *shape, NSDictionary *bindings) {
+		return [shape isUsable];
+	}]];
+}
+
+- (TSLaTeXPanelShape *)shapeWithIdentifier:(NSString *)identifier
+{
+	for (TSLaTeXPanelShape *shape in self.shapes)
+		if (TSLaTeXPanelIdentifiersMatch(shape.identifier, identifier))
+			return shape;
+	return nil;
+}
+
+- (TSLaTeXPanelShape *)chosenShape
+{
+	return self.chosenShapeIdentifier != nil ? [self shapeWithIdentifier:self.chosenShapeIdentifier] : nil;
+}
+
+- (TSLaTeXPanelShape *)implicitShape
+{
+	return [[self usableShapes] firstObject];
+}
+
+- (TSLaTeXPanelShape *)displayedShape
+{
+	TSLaTeXPanelShape *chosen = [self chosenShape];
+	return [chosen isUsable] ? chosen : [self implicitShape];
+}
+
+- (BOOL)isUsable
+{
+	return [self implicitShape] != nil;
+}
+
+- (TSLaTeXPanelButton *)buttonWithShapes:(NSArray<TSLaTeXPanelShape *> *)shapes
+{
+	return [[TSLaTeXPanelButton alloc] initWithIdentifier:self.identifier group:self.group explicitTitle:self.explicitTitle
+												   shapes:shapes chosenShapeIdentifier:self.chosenShapeIdentifier];
+}
+
+- (TSLaTeXPanelButton *)buttonWithChosenShapeIdentifier:(NSString *)identifier
+{
+	return [[TSLaTeXPanelButton alloc] initWithIdentifier:self.identifier group:self.group explicitTitle:self.explicitTitle
+												   shapes:self.shapes chosenShapeIdentifier:identifier];
+}
+
+- (TSLaTeXPanelButton *)buttonWithExplicitTitle:(NSString *)title
+{
+	return [[TSLaTeXPanelButton alloc] initWithIdentifier:self.identifier group:self.group explicitTitle:title
+												   shapes:self.shapes chosenShapeIdentifier:self.chosenShapeIdentifier];
+}
+
+- (TSLaTeXPanelButton *)buttonWithCommand:(NSString *)command ofShape:(NSString *)shapeIdentifier
+{
+	NSMutableArray<TSLaTeXPanelShape *> *shapes = [NSMutableArray array];
+	BOOL found = NO;
+	for (TSLaTeXPanelShape *shape in self.shapes) {
+		BOOL match = TSLaTeXPanelIdentifiersMatch(shape.identifier, shapeIdentifier);
+		found = found || match;
+		[shapes addObject:match ? [shape shapeWithCommand:command] : shape];
+	}
+	return found ? [self buttonWithShapes:shapes] : self;
+}
+
+- (TSLaTeXPanelButton *)duplicateButton
+{
+	NSMutableArray<TSLaTeXPanelShape *> *shapes = [NSMutableArray array];
+	NSString *chosen = nil;
+	for (TSLaTeXPanelShape *shape in self.shapes) {
+		TSLaTeXPanelShape *copy = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:shape.command
+																defaultCommand:nil pictureName:nil];
+		if (chosen == nil && TSLaTeXPanelIdentifiersMatch(self.chosenShapeIdentifier, shape.identifier))
+			chosen = copy.identifier;
+		[shapes addObject:copy];
+	}
+	// A button with no shape gets one empty shape to be filled in.
+	if ([shapes count] == 0)
+		[shapes addObject:[[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:@"" defaultCommand:nil pictureName:nil]];
+	return [[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:TSLaTeXPanelGroupCustomized
+											explicitTitle:self.explicitTitle shapes:shapes chosenShapeIdentifier:chosen];
+}
+
+- (BOOL)isEqual:(id)object
+{
+	if (object == self)
+		return YES;
+	if (![object isKindOfClass:[TSLaTeXPanelButton class]])
+		return NO;
+	TSLaTeXPanelButton *other = object; // Swift: object as? TSLaTeXPanelButton
+	return [self.identifier isEqualToString:other.identifier] && [self.group isEqualToString:other.group]
+		&& TSEqualOrBothNil(self.explicitTitle, other.explicitTitle) && [self.shapes isEqualToArray:other.shapes]
+		&& TSEqualOrBothNil(self.chosenShapeIdentifier, other.chosenShapeIdentifier);
+}
+
+- (NSUInteger)hash
+{
+	return [self.identifier hash] ^ [self.shapes count];
+}
+
+- (NSString *)description
+{
+	return [NSString stringWithFormat:@"<%@ %@ chosen %@ %@>", [self class], self.identifier, self.chosenShapeIdentifier, self.shapes];
+}
+
+@end
+
+#pragma mark -
+
+@implementation TSLaTeXPanelFace
+
+- (instancetype)initWithTitle:(NSString *)title pictureName:(NSString *)pictureName accessibilityLabel:(NSString *)accessibilityLabel enabled:(BOOL)enabled
+{
+	if ((self = [super init])) {
+		_title = [title copy];
+		_pictureName = [pictureName copy];
+		_accessibilityLabel = [accessibilityLabel copy];
+		_enabled = enabled;
+	}
+	return self;
+}
+
+@end

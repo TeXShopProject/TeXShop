@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""The store of the LaTeX Panel's buttons, its catalog and its title rules (LaTeXPanelStoreChecks.m), offscreen with
+defaults in memory and the folders of a temporary home: overlaying the stored differences on the catalog, keeping them
+small, the four states of the stored value, Import, Export, Reset All and leaving the read-only state, changes made
+elsewhere, and taking completion.plist and LaTeXPanelShapes in once. The catalog in the source tree must be what
+make-latexpanel-catalog.py makes.
+
+  --mutations   also check that the checks find deliberate faults"""
+from pathlib import Path
+import os, subprocess, sys, tempfile
+from source_tree import include_args, source_file
+root = Path(__file__).resolve().parents[1]
+store_source = source_file(root, 'TSLaTeXPanelStore.m')
+MUTATIONS = {
+    'spaces ignored': ('if ([command isEqualToString:first.defaultCommand])', 'if ([[command stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] isEqualToString:first.defaultCommand])'),
+    'chosen by place': ('	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]);\n', '	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]); if (chosen && [listed count]) chosen = [TSAs([listed firstObject], [NSDictionary class])[TSIDKey] description];\n'),
+    'unknown dropped': ('		if (![known containsObject:key])\n			entry[key] = old[key];\n', '		if (NO)\n			entry[key] = old[key];\n'),
+    'record written apart': ('		return [self write:[value copy] origin:origin];', '		{ if (origin == TSLaTeXPanelChangeOriginMigration) { NSMutableDictionary *v = [value mutableCopy]; [v removeObjectForKey:TSImportedKey]; [self.defaults setObject:v forKey:TSLaTeXPanelButtonsKey]; } return [self write:[value copy] origin:origin]; }'),
+    'explicit choice compacted': ('	if (button.chosenShapeIdentifier != nil)\n		entry[TSChosenKey] = button.chosenShapeIdentifier;', '	if (button.chosenShapeIdentifier != nil && ![button.chosenShapeIdentifier isEqual:[original.shapes firstObject].identifier])\n		entry[TSChosenKey] = button.chosenShapeIdentifier;'),
+    'no read before write': ('		if (!TSSameValue([self.defaults objectForKey:TSLaTeXPanelButtonsKey], self.storedValue))\n			continue;\n', ''),
+    'removed loses': ('			if (![removed containsObject:shapeIdentifier])\n', '			if (YES)\n'),
+    'removal forgets any choice': ('		return TSLaTeXPanelIdentifiersMatch(current.chosenShapeIdentifier, shape.identifier) ? [button buttonWithChosenShapeIdentifier:nil] : button;', '		return [button buttonWithChosenShapeIdentifier:nil];'),
+    'thirty-one accepted': ('if ([seen count] > TSLaTeXPanelCustomLimit)', 'if ([seen count] > TSLaTeXPanelCustomLimit + 1)'),
+}
+
+
+def run(store_text):
+    with tempfile.TemporaryDirectory(prefix='texshop-latexpanel-store-') as tmp:
+        tmp = Path(tmp)
+        source = tmp / 'TSLaTeXPanelStore.m'
+        source.write_text(store_text, encoding='utf-8')
+        binary = tmp / 'LaTeXPanelStoreChecks'
+        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wno-unused-function', '-framework', 'Cocoa', '-I', str(root / 'Tests'), *include_args(root),
+                        str(root / 'Tests/LaTeXPanelStoreChecks.m'), str(source), str(source_file(root, 'TSLaTeXPanelCatalog.m')),
+                        str(source_file(root, 'TSLaTeXPanelButton.m')), str(source_file(root, 'TSLibraryRepair.m')), '-o', str(binary)], check=True)
+        home = tmp / 'home'; home.mkdir()
+        private = tmp / 'tmp'; private.mkdir()
+        env = dict(os.environ, CFFIXED_USER_HOME=str(home), HOME=str(home), TMPDIR=str(private) + '/')
+        return subprocess.run([str(binary), str(root / 'Resources/LaTeXPanel/DefaultButtons.plist'),
+                               str(root / 'Tests/Fixtures/LaTeXPanelBundledCompletion.plist'), str(tmp / 'work')],
+                              capture_output=True, text=True, timeout=120, env=env)
+
+
+catalog = subprocess.run([sys.executable, str(root / 'Tests/make-latexpanel-catalog.py'), '--check'], capture_output=True, text=True)
+print(catalog.stdout, end=''); print(catalog.stderr, end='', file=sys.stderr)
+assert catalog.returncode == 0, 'the catalog is not what make-latexpanel-catalog.py makes'
+original = store_source.read_text(encoding='utf-8')
+result = run(original)
+print(result.stdout, end=''); print(result.stderr, end='', file=sys.stderr)
+assert result.returncode == 0, 'the LaTeX Panel store checks failed'
+if '--mutations' in sys.argv:
+    for name, (before, after) in MUTATIONS.items():
+        assert original.count(before) == 1, name
+        r = run(original.replace(before, after))
+        assert r.returncode != 0, 'mutation went unnoticed: ' + name
+        print('DETECTED %s: %s' % (name, ([l for l in r.stderr.splitlines() if 'FAIL' in l] or ['failed'])[0]))

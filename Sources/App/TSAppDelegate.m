@@ -41,6 +41,7 @@
 #import "TSEncodingSupport.h"
 #import "MyPDFView.h"
 #import "TSLaTeXPanelController.h"
+#import "TSLaTeXPanelStore.h"
 #import "TSMacroMenuController.h"
 #import "TSPreferenceProfile.h"
 #import "TSMatrixPanelController.h"
@@ -572,11 +573,6 @@ static void TSInstallAdvancedFindFieldStyle(void)
 			  toPath:[AutoCompletionPath stringByStandardizingPath]];
 		}
 		
-	if (! [fileManager fileExistsAtPath: [LatexPanelPath stringByStandardizingPath]] ) {
-		[self mirrorPath:[[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:@"TeXShop/LatexPanel"]
-			  toPath:[LatexPanelPath stringByStandardizingPath]];
-		}
-		
 	if (! [fileManager fileExistsAtPath: [MacrosPath stringByStandardizingPath]] ) {
 		[self mirrorPath:[[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:@"TeXShop/Macros"]
 			  toPath:[MacrosPath stringByStandardizingPath]];
@@ -641,6 +637,9 @@ static void TSInstallAdvancedFindFieldStyle(void)
 	TSDeliverBundledThemesAtLaunch();
 	// Each settings file TeXShop needs, restored from its own copy when it is missing or damaged.
 	TSLibraryRepairAll();
+	// completion.plist of the former versions and the shapes they kept as chosen, taken into the LaTeX Panel's buttons
+	// once, before the panel or the settings can change them.
+	[[TSLaTeXPanelStore sharedStore] migrateIfNeeded];
 
 	
 // Finish configuration of various pieces
