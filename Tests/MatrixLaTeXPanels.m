@@ -1071,6 +1071,37 @@ static void CheckChangedEnvironments(NSString *path) {
     Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:chainedAgain]; }), @"the file the changed link leads to, saved, shows on the panel");
     [NSFileManager.defaultManager removeItemAtPath:away error:NULL];
     [NSFileManager.defaultManager removeItemAtPath:middle error:NULL];
+    // A folder higher on the way moved away and made again; a linked folder in the middle of the way changed.
+    NSString *deepA = [NSHomeDirectory() stringByAppendingPathComponent:@"Deep/A"], *gone = [deepA stringByAppendingString:@"-gone"];
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:real error:NULL];
+    NSString *placed = saveWith(@"\\placed");
+    [changed writeToFile:real atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:placed]; }), @"the link to a file far away shows it");
+    [NSFileManager.defaultManager moveItemAtPath:deepA toPath:gone error:NULL];
+    WaitFor(^BOOL{ return NO; });
+    [NSFileManager.defaultManager createDirectoryAtPath:elsewhere withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *restored = saveWith(@"\\restored");
+    [changed writeToFile:real atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:restored]; }), @"a folder higher on the way, made again, shows the file saved in it");
+    NSString *storage = [NSHomeDirectory() stringByAppendingPathComponent:@"Deep/Storage"], *router = [NSHomeDirectory() stringByAppendingPathComponent:@"Deep/Router"];
+    for (NSString *f in @[[storage stringByAppendingPathComponent:@"A/Inner"], [storage stringByAppendingPathComponent:@"B/Inner"], router])
+        [NSFileManager.defaultManager createDirectoryAtPath:f withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *alias = [router stringByAppendingPathComponent:@"Alias"];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:alias withDestinationPath:[storage stringByAppendingPathComponent:@"A"] error:NULL];
+    NSString *alpha = saveWith(@"\\alpha");
+    [changed writeToFile:[storage stringByAppendingPathComponent:@"A/Inner/panel.plist"] atomically:YES];
+    NSString *beta = saveWith(@"\\beta");
+    [changed writeToFile:[storage stringByAppendingPathComponent:@"B/Inner/panel.plist"] atomically:YES];
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:[alias stringByAppendingPathComponent:@"Inner/panel.plist"] error:NULL];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:alpha]; }), @"a link through a linked folder shows the file");
+    [NSFileManager.defaultManager removeItemAtPath:alias error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:alias withDestinationPath:[storage stringByAppendingPathComponent:@"B"] error:NULL];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:beta]; }), @"the linked folder in the middle of the way, changed, shows the file it leads to");
+    NSString *betaAgain = saveWith(@"\\betaagain");
+    [changed writeToFile:[storage stringByAppendingPathComponent:@"B/Inner/panel.plist"] atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:betaAgain]; }), @"the file in the folder the changed link leads to, saved, shows on the panel");
     NSString *unlinked = saveWith(@"\\unlinked");
     [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
     [changed writeToFile:file atomically:YES];

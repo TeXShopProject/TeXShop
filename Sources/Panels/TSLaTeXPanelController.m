@@ -223,6 +223,7 @@ static NSArray<NSDictionary *> *TSLaTeXPanelVariantDefinitions(void)
 // completion.plist as the buttons show it (modification date and size), and what watches its folder.
 @property (strong) NSArray *completionStamp;
 @property (strong) NSArray<dispatch_source_t> *completionWatchers;
+@property (copy) NSArray *completionWatchSignature;
 @end
 
 // The pictures of what the Math, Symbols and Greek buttons insert, as TeX sets it: m1-m55, s1-s55 and g1-g41
@@ -1031,38 +1032,72 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		[controller openDocumentWithContentsOfURL:url display:YES completionHandler:^(__unused NSDocument *document, __unused BOOL open, __unused NSError *error) {}];
 }
 
-// completion.plist is watched, with every link on the way to the file it is, each with its folder (a file saved there
-// replaces it) and the folder above (the folder may be made again). Whatever happens, the watching starts again on what is there.
+// A path with . and .. taken out, links kept as they are (stringByStandardizingPath may take /private away and
+// make /private/var the link /var again).
+static NSString *TSWithoutDots(NSString *path)
+{
+	NSMutableArray<NSString *> *kept = [NSMutableArray array];
+	for (NSString *component in [path pathComponents]) {
+		if ([component isEqual:@"."])
+			continue;
+		if ([component isEqual:@".."]) {
+			if ([kept count] > 1)
+				[kept removeLastObject];
+			continue;
+		}
+		[kept addObject:component];
+	}
+	return [NSString pathWithComponents:kept];
+}
+
+// What leads to completion.plist: every folder on the way to the file, and on the way through each link met, a link
+// in the middle of the way included. A folder tells when what is in it is saved, replaced, moved or made again.
+static void TSCollectWayTo(NSString *path, NSMutableOrderedSet<NSString *> *paths, NSInteger depth)
+{
+	NSArray<NSString *> *components = [path pathComponents];
+	if (depth > 32 || [components count] == 0 || ![components[0] isEqual:@"/"])
+		return;
+	NSFileManager *manager = [NSFileManager defaultManager];
+	NSString *reached = @"/";
+	[paths addObject:reached];
+	for (NSUInteger i = 1; i < [components count]; i++) {
+		NSString *folder = reached;
+		reached = [folder stringByAppendingPathComponent:components[i]];
+		[paths addObject:folder];
+		NSString *destination = [manager destinationOfSymbolicLinkAtPath:reached error:NULL];
+		if (destination != nil) {
+			NSString *rest = [NSString pathWithComponents:[@[[destination isAbsolutePath] ? destination : [folder stringByAppendingPathComponent:destination]]
+				arrayByAddingObjectsFromArray:[components subarrayWithRange:NSMakeRange(i + 1, [components count] - i - 1)]]];
+			TSCollectWayTo(TSWithoutDots(rest), paths, depth + 1);
+			return;
+		}
+		if (![manager fileExistsAtPath:reached])
+			return;
+	}
+	[paths addObject:reached];
+}
+
+// completion.plist is watched as what leads to it. Whatever happens there, the panel follows the file and the
+// watching starts again on what is there then.
 - (void)watchCompletion
 {
+	NSMutableOrderedSet<NSString *> *paths = [NSMutableOrderedSet orderedSet];
+	TSCollectWayTo(TSCompletionPath(), paths, 0);
+	// The same folders and file as watched already: the watching goes on.
+	NSMutableArray *signature = [NSMutableArray array];
+	for (NSString *watched in paths) {
+		NSDictionary *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath:watched error:NULL];
+		[signature addObject:@[watched, @([attributes fileSystemFileNumber])]];
+	}
+	if (self.completionWatchers != nil && [signature isEqual:self.completionWatchSignature])
+		return;
+	self.completionWatchSignature = signature;
 	for (dispatch_source_t watcher in self.completionWatchers)
 		dispatch_source_cancel(watcher);
-	// Every link on the way to the file, and the file, each with its folder and the folder above; for one that is
-	// missing, the nearest folder that is there, which tells when it is made again.
-	NSFileManager *manager = [NSFileManager defaultManager];
-	NSMutableOrderedSet<NSString *> *paths = [NSMutableOrderedSet orderedSet];
-	NSString *path = TSCompletionPath();
-	for (NSInteger step = 0; step < 32 && path != nil; step++) {
-		NSString *folder = [path stringByDeletingLastPathComponent];
-		[paths addObjectsFromArray:@[path, folder, [folder stringByDeletingLastPathComponent]]];
-		NSString *destination = [manager destinationOfSymbolicLinkAtPath:path error:NULL];
-		path = destination == nil ? nil : [([destination isAbsolutePath] ? destination : [folder stringByAppendingPathComponent:destination]) stringByStandardizingPath];
-		// A link that leads into a linked folder is followed through it.
-		if (path != nil && ![manager fileExistsAtPath:[path stringByDeletingLastPathComponent]])
-			[paths addObject:[path stringByDeletingLastPathComponent]];
-		else if (path != nil)
-			[paths addObject:[[path stringByDeletingLastPathComponent] stringByResolvingSymlinksInPath]];
-	}
-	for (NSString *missing in [paths copy]) {
-		NSString *there = missing;
-		while ([there length] > 1 && ![manager fileExistsAtPath:there])
-			there = [there stringByDeletingLastPathComponent];
-		[paths addObject:there];
-	}
 	NSMutableArray<dispatch_source_t> *watchers = [NSMutableArray array];
 	__weak TSLaTeXPanelController *weakSelf = self;
-	for (NSString *path in paths) {
-		int descriptor = open([path fileSystemRepresentation], O_EVTONLY);
+	for (NSString *watched in paths) {
+		int descriptor = open([watched fileSystemRepresentation], O_EVTONLY);
 		if (descriptor < 0)
 			continue;
 		dispatch_source_t watcher = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, (uintptr_t)descriptor,
