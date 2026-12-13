@@ -38,12 +38,15 @@
 		<string>Section</string>
 		<string>\section{#SEL##INS#}</string>
 
-	yields a button named "Section." When this button is pressed, the text
+	yields a button that shows "\section", the command it inserts. When this
+	button is pressed, the text
 
 		\section{ }
 
 	will be inserted in the source, and the cursor will be placed inside the
-	brackets. 
+	brackets. The twelve buttons of this file show the commands they insert as
+	long as they keep their names in their places; a button you add or rename
+	shows the name you give it.
 	 
 --> 
 

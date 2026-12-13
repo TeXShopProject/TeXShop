@@ -24,12 +24,12 @@
 <main id="content">
 <h1>Modifying the LaTeX Panel</h1>
 <p>The LaTeX Panel (Window › LaTeX Panel…) has a Custom tab with up to sixteen buttons of your own. The names of the other buttons cannot be changed, but the text they insert can.</p>
-<p>Both are set in the file ~/Library/TeXShop/LatexPanel/completion.plist. Open it in TeXShop and read the comments at its top, which explain how the file is organized. Each tab has a list of the texts its buttons insert, in the order of the buttons. In these texts, #SEL# stands for the selected text and #INS# for the place where the insertion point goes.</p>
+<p>Both are set in the file ~/Library/TeXShop/LatexPanel/completion.plist. Open it in TeXShop with the pencil button at the right end of the lower tabs of the panel, and read the comments at its top, which explain how the file is organized. Each tab has a list of the texts its buttons insert, in the order of the buttons. In these texts, #SEL# stands for the selected text and #INS# for the place where the insertion point goes.</p>
 <p>The buttons of the Custom tab are in the list named Customized. Each button is a pair of strings: its name, then the text it inserts. For example,</p>
 <pre>&lt;string&gt;Section&lt;/string&gt;
 &lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>makes a button named Section that inserts <code>\section{}</code> around the selected text, with the insertion point inside the braces.</p>
-<p>Save the file in UTF-8. TeXShop reads it when the LaTeX Panel first opens, so start TeXShop again to see your changes. Keep every entry of the lists of the other tabs: if the file cannot be used, TeXShop uses its own copy and, at the next start, replaces the file and keeps yours in ~/Library/TeXShop/Backups.</p>
+<p>makes a button that inserts <code>\section{}</code> around the selected text, with the insertion point inside the braces. The button shows <code>\section</code>, the command it inserts: the twelve custom buttons the file comes with show their commands as long as they keep their names in their places. A button you add or rename shows the name you give it.</p>
+<p>Save the file in UTF-8. The panel shows your changes as soon as the file is saved. If the saved file cannot be used, the buttons and the file stay as they are, so you can correct the file. Keep every entry of the lists of the other tabs: if the file cannot be used when the panel is first shown, TeXShop uses its own copy and, at the next start, replaces the file and keeps yours in ~/Library/TeXShop/Backups. If the file is missing when the panel is first shown, TeXShop puts its own copy back at once.</p>
 </main>
 </body>
 </html>

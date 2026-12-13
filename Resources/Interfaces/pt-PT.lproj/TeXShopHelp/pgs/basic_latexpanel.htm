@@ -42,7 +42,7 @@
 <h1>Painel LaTeX</h1>
 <p>Janela › Painel LaTeX... abre um painel de código LaTeX: símbolos matemáticos, letras gregas, funções, caracteres acentuados e internacionais, ambientes e comandos de tipo de letra. Clique no código-fonte onde o código deve ficar e depois clique num botão do painel. O respetivo código é inserido no ponto de inserção. O painel fica à frente das janelas do código-fonte enquanto trabalha.</p>
 <p>Os botões estão organizados em páginas. Escolha uma página com os botões no topo de cada parte do painel: «Matemática», «Grego», «Símbolos», «Funções» e «Internacional», e «Ambientes», «Tipo» e «Personalizado».</p>
-<p>Cada botão de ambiente mostra o nome do ambiente que inicia, como <code>figure</code> ou <code>pmatrix</code>. Se alterar o código que um botão insere, o nome muda com ele. O botão <code>\begin{…}</code> usa o texto selecionado como nome do ambiente.</p>
+<p>Cada botão de ambiente mostra o nome do ambiente que inicia, como <code>figure</code> ou <code>pmatrix</code>. Os botões de tipo de letra mostram o comando que inserem, como <code>\textbf</code>, tal como os botões personalizados cujo nome não alterou. Se alterar o código que um botão insere, o nome muda com ele. O botão <code>\begin{…}</code> usa o texto selecionado como nome do ambiente.</p>
 <p>Se houver texto selecionado quando clica num botão de tipo de letra ou de ambiente, o texto selecionado fica dentro do código inserido, como em <code>\textbf{texto selecionado}</code>.</p>
 <p>Um botão com uma pequena seta no canto inferior direito oferece outras formas do seu símbolo: ≤ e ≦ além de ⩽, <code>\varnothing</code> além de <code>\emptyset</code> e as maiúsculas gregas inclinadas além das direitas, entre outras. Clique na seta e escolha uma forma no menu. A forma é inserida, e o botão mostra-a e insere-a até escolher outra. As maiúsculas inclinadas precisam do pacote amsmath.</p>
 <p>Alguns símbolos precisam do pacote amssymb. Acrescente esta linha ao preâmbulo de um documento que os use:</p>
@@ -58,7 +58,7 @@
 <p>A página «Personalizado» tem espaço para até dezasseis botões seus. Cada um é definido na lista <code>Customized</code> do ficheiro por dois textos, o nome do botão e o código que insere:</p>
 <pre>&lt;string&gt;Section&lt;/string&gt;
 &lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>Guarde o ficheiro em UTF-8 e depois saia do TeXShop e volte a abri-lo para ver as alterações no painel. Se o ficheiro faltar ou estiver danificado, o TeXShop substitui-o pela sua própria cópia. Consulte <a href="configure_panel.htm">Modificar o Painel LaTeX</a> e <a href="advanced_plist.htm">Ficheiros em ~/Library/TeXShop</a>.</p>
+<p>O botão do lápis à direita dos separadores de baixo do painel abre o ficheiro no TeXShop. Guarde-o em UTF-8 e o painel mostra as alterações. Se o ficheiro guardado não puder ser usado, os botões e o ficheiro ficam como estão, para que possa corrigir o ficheiro. Se, ao abrir o TeXShop, o ficheiro faltar ou estiver danificado, o TeXShop substitui-o pela sua própria cópia. Consulte <a href="configure_panel.htm">Modificar o Painel LaTeX</a> e <a href="advanced_plist.htm">Ficheiros em ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

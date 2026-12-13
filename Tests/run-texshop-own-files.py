@@ -12,6 +12,8 @@ character conversions for TeX are stand-ins that record their use.
   order mark, whatever magic comment they then have; through a symbolic link or in other letter case
   they are the same file. Rules that are not UTF-8 are read in Latin 9, even with an encoding magic
   comment, and saved in UTF-8.
+- The file of the LaTeX Panel's buttons (~/Library/TeXShop/LatexPanel/completion.plist) is read and
+  saved as UTF-8, with nothing converted.
 - The command completion file is read as the completion reader reads it: UTF-8, or else the
   encoding of new files, and saved in it.
 - Where a document is saved decides: an ordinary document saved as the rules file is written in
@@ -23,13 +25,16 @@ character conversions for TeX are stand-ins that record their use.
   a copy written elsewhere, or a failed save, leaves the document as it was; a command completion
   file whose new text does not fit its old encoding is written in UTF-8; a duplicate is read as
   the same kind of file; while a command completion file is open, nothing is registered in it.
---mutation=own-read, own-save, own-convert, own-unreadable-magic, save-target, autosave-elsewhere,
+--mutation=own-read, own-save, own-convert, save-target, autosave-elsewhere,
 completion-encoding, own-preview, chosen-encoding, duplicate-plain, completion-registration,
 record-kind, move-kind, panel-encoding, save-to-list, preview-counts check that each of these is tested."""
 from pathlib import Path
-import subprocess, sys, tempfile
+import re, subprocess, sys, tempfile
 root = Path(__file__).resolve().parents[1]
 mutation = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--mutation=')), None)
+known = set(re.findall(r"mutation == '([\w-]+)'", open(__file__, encoding='utf-8').read()))
+if mutation is not None and mutation not in known:
+    sys.exit(f'unknown mutation {mutation}')
 s = (root/'Sources/Document/TSDocument.m').read_text(encoding='utf-8')
 def cut(start, end):
     a = s.index(start); return s[a:s.index(end, a)]
@@ -66,7 +71,7 @@ if mutation == 'save-target':
 if mutation == 'autosave-elsewhere':
     methods = mutate(methods, 'BOOL copy = _duplicating || operation == NSAutosaveElsewhereOperation;', 'BOOL copy = _duplicating;')
 if mutation == 'completion-encoding':
-    methods = mutate(methods, '(utf8 || _ownTextFile == TSOwnTextFileSpellingRules) ?', '(YES) ?')
+    methods = mutate(methods, '(utf8 || _ownTextFile == TSOwnTextFileSpellingRules || _ownTextFile == TSOwnTextFileLaTeXPanel) ?', '(YES) ?')
 if mutation == 'chosen-encoding':
     methods = mutate(methods, '{\n\treturn NSUTF8StringEncoding;\n}', '{\n\treturn _encoding;\n}')
 if mutation == 'save-to-list':
@@ -95,7 +100,7 @@ program = r'''
 #define NSISOLatin9StringEncoding CFStringConvertEncodingToNSStringEncoding(kCFStringEncodingISOLatin9)
 static NSString *ConvertLFKey = @"ConvertLF", *UseOldHeadingCommandsKey = @"UseOldHeadingCommands",
     *AutomaticUTF8MACtoUTF8ConversionKey = @"AutomaticUTF8MACtoUTF8Conversion", *ptexUtfOutputEnabledKey = @"ptexUtfOutputEnabled";
-NSString *CommandCompletionPathRegular, *CommandCompletionPathXML;
+NSString *CommandCompletionPathRegular, *CommandCompletionPathXML, *LatexPanelPath;
 BOOL g_canRegisterCommandCompletion = YES;
 enum { OgreLfNewlineCharacter = 0 };
 typedef NS_ENUM(NSInteger, TSByteOrderMark) { TSNoByteOrderMark = 0, TSUTF8ByteOrderMark = 1 };
@@ -232,7 +237,9 @@ int main(int argc, char **argv) { @autoreleasepool {
     [Controller new];
     NSString *folder = @(argv[1]);
     NSString *spell = [folder stringByAppendingPathComponent:@"SpellCheck"], *complete = [folder stringByAppendingPathComponent:@"CommandCompletion"];
-    for (NSString *f in @[spell, complete]) [[NSFileManager defaultManager] createDirectoryAtPath:f withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *panelFolder = [folder stringByAppendingPathComponent:@"LatexPanel"];
+    LatexPanelPath = panelFolder;
+    for (NSString *f in @[spell, complete, panelFolder]) [[NSFileManager defaultManager] createDirectoryAtPath:f withIntermediateDirectories:YES attributes:nil error:NULL];
     gRulesPath = [spell stringByAppendingPathComponent:@"SpellingExclusions.txt"];
     CommandCompletionPathRegular = [complete stringByAppendingPathComponent:@"CommandCompletion.txt"];
     CommandCompletionPathXML = [complete stringByAppendingPathComponent:@"CommandCompletionXML.txt"];
@@ -294,6 +301,19 @@ int main(int argc, char **argv) { @autoreleasepool {
           @"a command completion file that is not UTF-8 is read in the encoding of new files");
     check(Write(old, [NSURL fileURLWithPath:xml], NSSaveOperation) && [Bytes(xml) isEqualToData:UTF8(old->_textStorage.string)],
           @"a command completion file is saved in UTF-8, which TeXShop reads first, so it reads back as it was edited");
+
+    // The file of the LaTeX Panel's buttons: a property list in UTF-8, read and saved as UTF-8 whatever the encoding of
+    // new files, with nothing converted for TeX.
+    NSString *panelFile = [panelFolder stringByAppendingPathComponent:@"completion.plist"];
+    NSString *plist = @"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>Typeface</key><array><string>\\emph{#SEL#} caf\u00e9 \u8a2d\u5b9a</string></array></dict></plist>\n";
+    [UTF8(plist) writeToFile:panelFile atomically:YES];
+    gConversions = 0;
+    TSDocument *panelDocument = Open([NSURL fileURLWithPath:panelFile]);
+    check(panelDocument->_ownTextFile == TSOwnTextFileLaTeXPanel && panelDocument->_encoding == NSUTF8StringEncoding
+          && [panelDocument->_textStorage.string isEqualToString:plist] && gConversions == 0, @"the LaTeX Panel's file is read in UTF-8 as written");
+    [panelDocument->_textStorage.mutableString appendString:@"<!-- \u00e9t\u00e9 -->\n"];
+    check(Write(panelDocument, [NSURL fileURLWithPath:panelFile], NSSaveOperation) && [Bytes(panelFile) isEqualToData:UTF8(panelDocument->_textStorage.string)] && gConversions == 0,
+          @"the LaTeX Panel's file is saved as the UTF-8 of its text");
 
     // Where a document is saved decides. An ordinary Latin 1 document saved as the rules file is written in UTF-8.
     NSString *paper = [folder stringByAppendingPathComponent:@"paper.tex"];

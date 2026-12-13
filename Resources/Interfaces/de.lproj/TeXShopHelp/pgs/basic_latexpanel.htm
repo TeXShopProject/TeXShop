@@ -43,7 +43,7 @@
 
 <p>Fenster › LaTeX-Palette … öffnet eine Palette mit LaTeX-Code: mathematische Symbole, griechische Buchstaben, Funktionen, Buchstaben mit Akzent und internationale Zeichen, Umgebungen und Befehle für Schriftarten. Klicken Sie im Quelltext an die Stelle, an die der Code soll, und klicken Sie dann auf eine Taste der Palette. Ihr Code wird an der Einfügemarke eingefügt. Die Palette bleibt beim Arbeiten vor den Quelltextfenstern.</p>
 <p>Die Tasten sind auf Seiten angeordnet. Wählen Sie eine Seite mit den Tasten oben in jedem Teil der Palette: Mathematik, Griechisch, Symbole, Funktionen und International sowie Umgebungen, Typographie und Eigene.</p>
-<p>Jede Umgebungstaste zeigt den Namen der Umgebung, die sie beginnt, etwa <code>figure</code> oder <code>pmatrix</code>. Ändern Sie den Code, den eine Taste einfügt, ändert sich ihr Name mit. Die Taste <code>\begin{…}</code> nimmt den ausgewählten Text als Namen der Umgebung.</p>
+<p>Jede Umgebungstaste zeigt den Namen der Umgebung, die sie beginnt, etwa <code>figure</code> oder <code>pmatrix</code>. Die Schriftstiltasten zeigen den Befehl, den sie einfügen, etwa <code>\textbf</code>; ebenso die eigenen Tasten, deren Namen Sie nicht geändert haben. Ändern Sie den Code, den eine Taste einfügt, ändert sich ihr Name mit. Die Taste <code>\begin{…}</code> nimmt den ausgewählten Text als Namen der Umgebung.</p>
 <p>Ist beim Klicken auf eine Schriftart- oder Umgebungstaste Text ausgewählt, kommt der ausgewählte Text in den eingefügten Code, wie in <code>\textbf{ausgewählter Text}</code>.</p>
 <p>Eine Taste mit einem kleinen Winkel unten rechts bietet weitere Formen ihres Symbols an, etwa ≤ und ≦ neben ⩽, <code>\varnothing</code> neben <code>\emptyset</code> und die kursiven griechischen Großbuchstaben neben den aufrechten. Klicken Sie auf den Winkel und wählen Sie im Menü eine Form. Sie wird eingefügt, und die Taste zeigt sie und fügt sie ein, bis Sie eine andere wählen. Die kursiven Großbuchstaben brauchen das Paket amsmath.</p>
 <p>Einige Symbole brauchen das Paket amssymb. Fügen Sie diese Zeile in die Präambel eines Dokuments ein, das sie verwendet:</p>
@@ -59,7 +59,7 @@
 <p>Die Seite „Eigene“ bietet Platz für bis zu sechzehn eigene Tasten. Jede wird in der Liste <code>Customized</code> der Datei durch zwei Zeichenketten definiert, den Namen der Taste und den Code, den sie einfügt:</p>
 <pre>&lt;string&gt;Section&lt;/string&gt;
 &lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>Sichern Sie die Datei in UTF-8, beenden Sie TeXShop und starten Sie es neu, um die Änderungen in der Palette zu sehen. Fehlt die Datei oder ist sie beschädigt, ersetzt TeXShop sie durch seine eigene Kopie. Siehe <a href="configure_panel.htm">Die LaTeX-Palette anpassen</a> und <a href="advanced_plist.htm">Dateien in ~/Library/TeXShop</a>.</p>
+<p>Die Stifttaste rechts neben den unteren Reitern der Palette öffnet die Datei in TeXShop. Sichern Sie sie in UTF-8, dann zeigt die Palette die Änderungen. Ist die gesicherte Datei nicht verwendbar, bleiben die Tasten und die Datei, wie sie sind, sodass Sie die Datei korrigieren können. Fehlt die Datei beim Start von TeXShop oder ist sie beschädigt, ersetzt TeXShop sie durch seine eigene Kopie. Siehe <a href="configure_panel.htm">Die LaTeX-Palette anpassen</a> und <a href="advanced_plist.htm">Dateien in ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

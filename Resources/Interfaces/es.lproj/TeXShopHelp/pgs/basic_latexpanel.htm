@@ -44,7 +44,7 @@
 
 <p>Ventana › Panel LaTeX... abre un panel de código LaTeX: símbolos matemáticos, letras griegas, funciones, caracteres acentuados e internacionales, entornos y comandos de tipografía. Haga clic en el lugar del código fuente donde debe ir el código y después haga clic en un botón del panel. Su código se inserta en el punto de inserción. El panel se queda delante de las ventanas de código mientras usted trabaja.</p>
 <p>Los botones están organizados en páginas. Elija una página con los botones de la parte superior de cada parte del panel: Matemáticas, Griego, Símbolos, Funciones e Internacional, y Entornos, Tipografía y Personalizado.</p>
-<p>Cada botón de entorno muestra el nombre del entorno que inicia, como <code>figure</code> o <code>pmatrix</code>. Si cambia el código que inserta un botón, su nombre cambia con él. El botón <code>\begin{…}</code> toma el texto seleccionado como nombre del entorno.</p>
+<p>Cada botón de entorno muestra el nombre del entorno que inicia, como <code>figure</code> o <code>pmatrix</code>. Los botones de tipo de letra muestran la orden que insertan, como <code>\textbf</code>, y también los botones personalizados cuyo nombre no haya cambiado. Si cambia el código que inserta un botón, su nombre cambia con él. El botón <code>\begin{…}</code> toma el texto seleccionado como nombre del entorno.</p>
 <p>Si hay texto seleccionado al hacer clic en un botón de tipografía o de entorno, el texto seleccionado queda dentro del código insertado, como en <code>\textbf{texto seleccionado}</code>.</p>
 <p>Un botón con una pequeña flecha en su esquina inferior derecha ofrece otras formas de su símbolo: ≤ y ≦ además de ⩽, <code>\varnothing</code> además de <code>\emptyset</code> y las mayúsculas griegas inclinadas además de las rectas, entre otras. Haga clic en la flecha y elija una forma en el menú. La forma se inserta, y el botón la muestra y la inserta hasta que elija otra. Las mayúsculas inclinadas necesitan el paquete amsmath.</p>
 <p>Algunos símbolos necesitan el paquete amssymb. Añada esta línea al preámbulo de un documento que los use:</p>
@@ -60,7 +60,7 @@
 <p>La página Personalizado tiene sitio para un máximo de dieciséis botones propios. Cada uno se define en la lista <code>Customized</code> del archivo mediante dos cadenas, el nombre del botón y el código que inserta:</p>
 <pre>&lt;string&gt;Section&lt;/string&gt;
 &lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>Guarde el archivo en UTF-8 y después salga de TeXShop y vuelva a abrirlo para ver los cambios en el panel. Si el archivo falta o está dañado, TeXShop lo sustituye por su propia copia. Consulte <a href="configure_panel.htm">Modificar el panel LaTeX</a> y <a href="advanced_plist.htm">Archivos de ~/Library/TeXShop</a>.</p>
+<p>El botón del lápiz que hay a la derecha de las pestañas inferiores del panel abre el archivo en TeXShop. Guárdelo en UTF-8 y el panel mostrará los cambios. Si el archivo guardado no se puede usar, los botones y el archivo quedan como están, para que pueda corregir el archivo. Si al arrancar TeXShop el archivo falta o está dañado, TeXShop lo sustituye por su propia copia. Consulte <a href="configure_panel.htm">Modificar el panel LaTeX</a> y <a href="advanced_plist.htm">Archivos de ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

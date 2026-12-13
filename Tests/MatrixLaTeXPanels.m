@@ -7,6 +7,7 @@
 //     pictures of the border and grid buttons follow the light or dark appearance.
 //   * LaTeX panel: each group has a segmented control above it that shows its pages; every kind of button
 //     posts the same text as before; the custom buttons have their names whatever LPanelOutlines says;
+//     the environment, typeface and bundled custom buttons show the environment or command they insert;
 //     every button shows a rounded frame under the pointer (always when LPanelOutlines is NO) and its
 //     words in the color of text; the symbols are drawn in the color of text in light and dark appearance.
 //   * Neither panel shows a placeholder title left in its compiled nibs ("Box", "Radio", "Switch", ...).
@@ -18,6 +19,7 @@
 #import "TSMatrixTableView.h"
 #import "TSLaTeXPanelController.h"
 #import "PanelEnvironment.h"
+#import "TSOwnTextFileOpening.h"
 #import <objc/runtime.h>
 
 // Where the pointer is, for the LaTeX panel when its window is made to say so (CheckLaTeXPanel).
@@ -610,14 +612,19 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         NSString *expected = [completion[@(buttons[i].key)] objectAtIndex:buttons[i].index];
         Expect([listener.posted.lastObject isEqual:expected], name([NSString stringWithFormat:@"%s posts %@", buttons[i].action, expected]));
     }
-    // The custom buttons have the names of the custom commands, outlined, and the others stay empty.
+    // The custom buttons are outlined and the others stay empty. The titles completion.plist came with name the
+    // command in words: those buttons show the command they insert.
     NSMatrix *custom = [panel valueForKey:@"custombuttonmatrix"];
     NSArray *customized = completion[@"Customized"];
+    NSArray<NSString *> *customNames = @[@"\\section", @"\\subsection", @"\\subsubsection", @"\\section*", @"\\subsection*",
+                                         @"\\subsubsection*", @"\\href", @"\\footnote", @"\\author", @"\\title", @"\\date", @"\\maketitle"];
+    Expect(customized.count == customNames.count * 2, name(@"completion.plist has the 12 custom commands it came with"));
     for (NSInteger tag = 0; tag < 16; tag++) {
         NSButtonCell *cell = [custom cellWithTag:tag];
         BOOL used = tag < (NSInteger)customized.count / 2;
-        Expect(used ? ([cell.title isEqual:customized[tag * 2]] && cell.isBordered && cell.isEnabled) : !cell.isBordered,
-               name([NSString stringWithFormat:@"custom button %ld %@", (long)tag, used ? customized[tag * 2] : @"stays empty"]));
+        NSString *shown = used && tag < (NSInteger)customNames.count ? customNames[tag] : @"";
+        Expect(used ? ([cell.title isEqual:shown] && cell.isBordered && cell.isEnabled) : !cell.isBordered,
+               name([NSString stringWithFormat:@"custom button %ld %@ (%@)", (long)tag, used ? shown : @"stays empty", cell.title]));
     }
     // Every button shows its frame only under the pointer unless LPanelOutlines is NO, with rounded corners;
     // the words and text symbols are in the color of text, not in the gray of a title whose frame is hidden.
@@ -723,6 +730,15 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         for (NSUInteger tag = 0; tag < names.count; tag++)
             Expect([[environments cellWithTag:tag].title isEqual:names[tag]] && [((NSButtonCell *)[environments cellWithTag:tag]).attributedTitle.string isEqual:names[tag]],
                    name([NSString stringWithFormat:@"environment button %lu shows %@ (%@)", (unsigned long)tag, names[tag], [environments cellWithTag:tag].title]));
+    }
+    // Each typeface button shows the command it inserts, as completion.plist says.
+    {
+        NSArray<NSString *> *names = @[@"\\emph", @"\\textrm", @"\\textbf", @"\\textit", @"\\textsc", @"\\textsl", @"\\textmd",
+                                       @"\\textsf", @"\\mathbf", @"\\mathcal", @"\\mathbb", @"\\mathrm", @"\\texttt", @"\\verb"];
+        NSMatrix *typefaces = [panel valueForKey:@"typefacebuttonmatrix"];
+        for (NSUInteger tag = 0; tag < names.count; tag++)
+            Expect([[typefaces cellWithTag:tag].title isEqual:names[tag]] && [((NSButtonCell *)[typefaces cellWithTag:tag]).attributedTitle.string isEqual:names[tag]],
+                   name([NSString stringWithFormat:@"typeface button %lu shows %@ (%@)", (unsigned long)tag, names[tag], [typefaces cellWithTag:tag].title]));
     }
     // Every Math, Symbols and Greek button shows the picture of what it inserts, as TeX sets it, with no title,
     // and VoiceOver reads what it inserts: \varepsilon, \vartheta, \varrho and \varsigma are not shown as
@@ -844,8 +860,28 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     }
 }
 
-// A user who changes what an environment button inserts sees the new environment on the button; a button whose
-// text begins no environment keeps its own title, and one whose environment comes from the selection shows \begin{…}.
+// A user who changes what an environment, typeface or custom button inserts sees the new environment or command on
+// the button; a button whose text begins with neither keeps its own title, one whose environment comes from the
+// selection shows \begin{…}, and a custom button keeps a title the user gave it.
+// The document controller of the test: it records the own text files it is asked to open.
+@interface RecordingOpener : NSDocumentController <TSOwnTextFileOpening>
+@property (strong) NSMutableArray<NSURL *> *opened;
+@end
+@implementation RecordingOpener
+- (void)openOwnTextFileAtURL:(NSURL *)url completionHandler:(void (^)(NSDocument *))completionHandler {
+    if (!self.opened) self.opened = [NSMutableArray array];
+    [self.opened addObject:url];
+}
+@end
+
+// Waits for the panel to take a change of completion.plist, as it does by itself when the folder changes.
+static BOOL WaitFor(BOOL (^done)(void)) {
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:3];
+    while (!done() && [until timeIntervalSinceNow] > 0)
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    return done();
+}
+
 static void CheckChangedEnvironments(NSString *path) {
     NSString *file = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/TeXShop/LatexPanel/completion.plist"];
     NSData *saved = [NSData dataWithContentsOfFile:file];
@@ -855,22 +891,274 @@ static void CheckChangedEnvironments(NSString *path) {
     environments[5] = @"\\centering #SEL#";
     environments[6] = @"\\begin{#INS#}\n\\end{}";
     environments[7] = @"\\begin{}\n\\end{}";
+    environments[8] = @"% a table\n#SEL#";
+    environments[9] = @"  \n\t\\begin{longtable}{ll}\n#SEL#\n\\end{longtable}";
     completion[@"Environments"] = environments;
+    NSMutableArray *typefaces = [completion[@"Typeface"] mutableCopy];
+    typefaces[0] = @"\\underline{#SEL##INS#}";
+    typefaces[1] = @"{\\rmfamily #SEL##INS#}";
+    typefaces[2] = @"\\verb|\\begin{x}|";
+    typefaces[3] = @"% \\begin{ghost}\n\\textbf{x}";
+    typefaces[4] = @"\\section{Guide}\n\\begin{itemize}";
+    typefaces[5] = @"\\café{x}";
+    typefaces[6] = @"\\text_uppercase:n{x}";
+    typefaces[7] = @"\\DeclareExpandableDocumentCommandWithAVeryLongName{x}";
+    typefaces[9] = @"\\foo@@\u03bb{x}";
+    typefaces[10] = @"\\foo*bar";
+    typefaces[11] = @"\\my@macro*{x}";
+    completion[@"Typeface"] = typefaces;
+    NSMutableArray *customized = [completion[@"Customized"] mutableCopy];
+    customized[1] = @"\\chapter{#SEL##INS#}";
+    customized[2] = @"My title";
+    customized[23] = @"Plain text";
+    customized[4] = @"Title";
+    customized[5] = @"\\subtitle{#SEL#}";
+    [customized addObjectsFromArray:@[@"Title", @"\\subtitle{#SEL#}"]];
+    completion[@"Customized"] = customized;
     [completion writeToFile:file atomically:YES];
+    [NSUserDefaults.standardUserDefaults setObject:@"YES" forKey:@"LPanelOutlines"];
+    // The application's own copy, which a file that cannot be used is compared with and replaced by.
+    NSString *bundledFolder = [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"TeXShop/LatexPanel"];
+    [NSFileManager.defaultManager createDirectoryAtPath:bundledFolder withIntermediateDirectories:YES attributes:nil error:NULL];
+    [saved writeToFile:[bundledFolder stringByAppendingPathComponent:@"completion.plist"] atomically:YES];
     NSWindow *w = nil;
     TSLaTeXPanelController *panel = Load(TSLaTeXPanelController.class, path, &w);
     NSMatrix *matrix = [panel valueForKey:@"environbuttonmatrix"];
-    NSString *kept = [matrix cellWithTag:5].title;
+    NSString *kept = [matrix cellWithTag:8].title;
     Expect([[matrix cellWithTag:4].title isEqual:@"wrapfigure"], @"a changed environment button shows its new environment");
-    Expect([kept isEqual:@"Center"], [NSString stringWithFormat:@"a button that begins no environment keeps the title of the Base nib (%@)", kept]);
+    Expect([kept isEqual:@"Table"], [NSString stringWithFormat:@"a button whose text begins with no environment or command keeps the title of the Base nib (%@)", kept]);
+    Expect([[matrix cellWithTag:5].title isEqual:@"\\centering"], @"an environment button whose text begins with a command shows the command");
     Expect([[matrix cellWithTag:7].title isEqual:@"\\begin{…}"], @"a button whose environment has an empty name shows \\begin{…}");
     Expect([[matrix cellWithTag:6].title isEqual:@"\\begin{…}"], @"a button whose environment has no name shows \\begin{…}");
     Expect([[matrix cellWithTag:0].title isEqual:@"itemize"], @"the other environment buttons are unchanged");
+    NSMatrix *typeface = [panel valueForKey:@"typefacebuttonmatrix"], *custom = [panel valueForKey:@"custombuttonmatrix"];
+    NSString *rm = [typeface cellWithTag:1].title;
+    Expect([[typeface cellWithTag:0].title isEqual:@"\\underline"], @"a changed typeface button shows its new command");
+    Expect(rm.length > 0 && ![rm hasPrefix:@"\\"], [NSString stringWithFormat:@"a typeface button that begins with no command keeps the title of the Base nib (%@)", rm]);
+    struct { NSInteger tag; NSString *shown; const char *what; } leading[] = {
+        {2, @"\\verb", "a command at the beginning counts, not an environment quoted after it"},
+        {4, @"\\section", "the first command counts, not an environment on a later line"},
+        {8, @"\\mathbf", "the other typeface buttons are unchanged"}};
+    for (size_t i = 0; i < sizeof leading / sizeof *leading; i++)
+        Expect([[typeface cellWithTag:leading[i].tag].title isEqual:leading[i].shown],
+               [NSString stringWithFormat:@"typeface %ld: %s (%@)", (long)leading[i].tag, leading[i].what, [typeface cellWithTag:leading[i].tag].title]);
+    Expect([[typeface cellWithTag:11].title isEqual:@"\\my@macro*"], @"a command with @ and a star shows all its name");
+    for (NSNumber *tag in @[@3, @5, @6, @9, @10]) {
+        NSString *title = [typeface cellWithTag:tag.integerValue].title;
+        Expect(title.length > 0 && ![title hasPrefix:@"\\"] && ![title isEqual:@"ghost"],
+               [NSString stringWithFormat:@"typeface %@ keeps its title: a comment, a command named in other letters or in LaTeX3 names no command (%@)", tag, title]);
+    }
+    Expect([[matrix cellWithTag:9].title isEqual:@"longtable"], @"an environment after spaces and new lines counts");
+    Expect(typeface.cellSize.width <= 180, [NSString stringWithFormat:@"a long command does not make its buttons wider than 180 points (%.0f)", typeface.cellSize.width]);
+    Expect([[custom cellWithTag:0].title isEqual:@"\\chapter"], @"a custom button with the title it came with shows its new command");
+    Expect([[custom cellWithTag:1].title isEqual:@"My title"], @"a custom button keeps the title the user gave it");
+    Expect([[custom cellWithTag:11].title isEqual:@"Maketitle"], @"a custom button whose text begins with no command keeps its title");
+    Expect([[custom cellWithTag:2].title isEqual:@"Title"], @"a custom button renamed to another title it came with keeps that title");
+    Expect([[custom cellWithTag:12].title isEqual:@"Title"] && [custom cellWithTag:12].isEnabled, @"a custom button added with a title the file came with keeps it");
+    Expect([[custom cellWithTag:3].title isEqual:@"\\section*"], @"the other custom buttons are unchanged");
+
+    // The pencil button at the right of the lower group's segmented control opens completion.plist.
+    NSArray<NSSegmentedControl *> *choosers = [panel valueForKey:@"pageChoosers"];
+    NSButton *edit = [panel valueForKey:@"editButton"];
+    RecordingOpener *opener = (RecordingOpener *)NSDocumentController.sharedDocumentController;
+    [opener.opened removeAllObjects];
+    Expect(edit.superview == w.contentView && !edit.isBordered && edit.image != nil && edit.title.length == 0
+           && [edit.toolTip isEqual:edit.accessibilityLabel] && [edit.toolTip hasPrefix:@"Edit LaTeX Panel Buttons"],
+           [NSString stringWithFormat:@"the pencil button is in the panel, with a tip and a label for VoiceOver (%@)", edit.toolTip]);
+    Expect(choosers.count == 2 && NSMinX(edit.frame) > NSMaxX(choosers[1].frame) && NSMaxX(edit.frame) <= NSWidth(w.contentView.bounds)
+           && fabs(NSMidY(edit.frame) - NSMidY(choosers[1].frame)) <= 1, @"the pencil button is at the right of the lower segmented control");
+    [edit performClick:nil];
+    Expect(opener.opened.count == 1 && [opener.opened.firstObject.path.stringByResolvingSymlinksInPath isEqual:file.stringByResolvingSymlinksInPath],
+           [NSString stringWithFormat:@"the pencil button opens completion.plist as one of TeXShop's own text files (%@)", opener.opened.firstObject.path]);
+
+    // Saved again, completion.plist changes the panel at once: fewer custom buttons, other commands, and the
+    // panel keeps its top left corner. A file that cannot be read leaves the buttons as they are.
+    NSPoint corner = NSMakePoint(NSMinX(w.frame), NSMaxY(w.frame));
+    NSMutableDictionary *changed = [completion mutableCopy];
+    NSMutableArray *fewer = [[completion[@"Customized"] subarrayWithRange:NSMakeRange(0, 4)] mutableCopy];
+    fewer[1] = @"\\paragraph{#SEL#}";
+    changed[@"Customized"] = fewer;
+    NSMutableArray *typefaces2 = [typefaces mutableCopy];
+    typefaces2[0] = @"\\uline{#SEL#}";
+    changed[@"Typeface"] = typefaces2;
+    [changed writeToFile:file atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:@"\\uline"]; }), @"a saved completion.plist shows on the panel by itself");
+    Expect([((NSButtonCell *)[typeface cellWithTag:0]).attributedTitle.string isEqual:@"\\uline"], @"the new title is drawn in the color of text as the others");
+    Expect([[custom cellWithTag:0].title isEqual:@"\\paragraph"] && [custom cellWithTag:0].isEnabled && [custom cellWithTag:0].isBordered
+           && [[custom cellWithTag:1].title isEqual:@"My title"], @"the custom buttons take their new commands and keep the titles given them");
+    BOOL emptied = YES;
+    for (NSInteger tag = 2; tag < 16; tag++) {
+        NSButtonCell *cell = [custom cellWithTag:tag];
+        emptied = emptied && !cell.isEnabled && !cell.isBordered && cell.title.length == 0;
+    }
+    Expect(emptied, @"the custom buttons no longer in the file are empty");
+    Expect(NSEqualPoints(corner, NSMakePoint(NSMinX(w.frame), NSMaxY(w.frame))), @"the panel keeps its top left corner when it takes the file again");
+    NSMutableArray *more = [NSMutableArray array];
+    for (NSInteger i = 0; i < 16; i++) [more addObjectsFromArray:@[[NSString stringWithFormat:@"B%ld", (long)i], @"\\relax"]];
+    more[0] = @"A much longer name of a button";
+    CGFloat narrow = custom.cellSize.width;
+    changed[@"Customized"] = more;
+    [changed writeToFile:file atomically:YES];
+    Expect(WaitFor(^{ return [[custom cellWithTag:15].title isEqual:@"B15"]; }) && [custom cellWithTag:15].isEnabled && [custom cellWithTag:15].isBordered,
+           @"sixteen custom buttons from a saved file");
+    Expect(custom.cellSize.width > narrow + 40 && NSMaxX([custom convertRect:custom.bounds toView:nil]) <= NSWidth(w.contentView.bounds),
+           [NSString stringWithFormat:@"the buttons and the panel widen for a longer name (%.0f -> %.0f)", narrow, custom.cellSize.width]);
+    BOOL followed = NO;
+    for (NSTrackingArea *area in custom.trackingAreas)
+        followed = followed || ((area.options & NSTrackingMouseMoved) && NSEqualRects(area.rect, custom.bounds));
+    Expect(followed, @"the custom buttons follow the pointer over the matrix as it now is");
+    // A text that no longer begins with a command gives the button the title of the compiled panel again.
+    NSString *compiled = [typeface cellWithTag:1].title;
+    typefaces2[0] = @"not a command";
+    changed[@"Typeface"] = typefaces2;
+    [changed writeToFile:file atomically:YES];
+    Expect(WaitFor(^BOOL{ return ![[typeface cellWithTag:0].title hasPrefix:@"\\"]; }) && [typeface cellWithTag:0].title.length > 0
+           && [[typeface cellWithTag:1].title isEqual:compiled], [NSString stringWithFormat:@"a text that begins with no command shows the title of the compiled panel again (%@)", [typeface cellWithTag:0].title]);
+    // However the file is saved: written over in place, in a folder made again, or as the file a symbolic link points to.
+    NSString *(^saveWith)(NSString *) = ^NSString *(NSString *command) {
+        typefaces2[0] = [command stringByAppendingString:@"{#SEL#}"];
+        changed[@"Typeface"] = typefaces2;
+        return command;
+    };
+    NSString *inPlace = saveWith(@"\\inplace");
+    NSData *data = [NSPropertyListSerialization dataWithPropertyList:changed format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+    NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:file];
+    [handle truncateFileAtOffset:0]; [handle writeData:data]; [handle closeFile];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:inPlace]; }), @"a file written over in place shows on the panel");
+    NSString *folder = file.stringByDeletingLastPathComponent, *moved = [folder stringByAppendingString:@"-moved"];
+    [NSFileManager.defaultManager moveItemAtPath:folder toPath:moved error:NULL];
+    [NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *remade = saveWith(@"\\remade");
+    [changed writeToFile:file atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:remade]; }), @"a file saved in a folder made again shows on the panel");
+    NSString *again = saveWith(@"\\again");
+    [changed writeToFile:file atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:again]; }), @"the folder made again is watched from then on");
+    // Far from the panel's folder, so that only what leads to the file is watched there.
+    NSString *elsewhere = [NSHomeDirectory() stringByAppendingPathComponent:@"Deep/A/B/Elsewhere"];
+    [NSFileManager.defaultManager createDirectoryAtPath:elsewhere withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *real = [elsewhere stringByAppendingPathComponent:@"panel.plist"];
+    NSString *linked = saveWith(@"\\linked");
+    [changed writeToFile:real atomically:YES];
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:real error:NULL];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:linked]; }), @"completion.plist made a symbolic link shows the file it points to");
+    NSString *target = saveWith(@"\\target");
+    [changed writeToFile:real atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:target]; }), @"the file a symbolic link points to, saved again, shows on the panel");
+    // A folder the link leads into, moved away and made again; a link to a link, the second one changed.
+    NSString *away = [elsewhere stringByAppendingString:@"-away"];
+    [NSFileManager.defaultManager moveItemAtPath:elsewhere toPath:away error:NULL];
+    WaitFor(^BOOL{ return NO; });
+    [NSFileManager.defaultManager createDirectoryAtPath:elsewhere withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *back = saveWith(@"\\back");
+    [changed writeToFile:real atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:back]; }), @"the folder a symbolic link leads into, made again, shows on the panel");
+    NSString *middle = [NSHomeDirectory() stringByAppendingPathComponent:@"Deep/M/N/middle.plist"], *other = [elsewhere stringByAppendingPathComponent:@"other.plist"];
+    [NSFileManager.defaultManager createDirectoryAtPath:middle.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:middle withDestinationPath:real error:NULL];
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:middle error:NULL];
+    WaitFor(^BOOL{ return NO; });
+    NSString *chained = saveWith(@"\\chained");
+    [changed writeToFile:other atomically:YES];
+    WaitFor(^BOOL{ return NO; });
+    [NSFileManager.defaultManager removeItemAtPath:middle error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:middle withDestinationPath:other error:NULL];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:chained]; }), @"a link to a link, the second one changed, shows the file it leads to");
+    NSString *chainedAgain = saveWith(@"\\chainedagain");
+    [changed writeToFile:other atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:chainedAgain]; }), @"the file the changed link leads to, saved, shows on the panel");
+    [NSFileManager.defaultManager removeItemAtPath:away error:NULL];
+    [NSFileManager.defaultManager removeItemAtPath:middle error:NULL];
+    // A folder higher on the way moved away and made again; a linked folder in the middle of the way changed.
+    NSString *deepA = [NSHomeDirectory() stringByAppendingPathComponent:@"Deep/A"], *gone = [deepA stringByAppendingString:@"-gone"];
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:real error:NULL];
+    NSString *placed = saveWith(@"\\placed");
+    [changed writeToFile:real atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:placed]; }), @"the link to a file far away shows it");
+    [NSFileManager.defaultManager moveItemAtPath:deepA toPath:gone error:NULL];
+    WaitFor(^BOOL{ return NO; });
+    [NSFileManager.defaultManager createDirectoryAtPath:elsewhere withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *restored = saveWith(@"\\restored");
+    [changed writeToFile:real atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:restored]; }), @"a folder higher on the way, made again, shows the file saved in it");
+    NSString *storage = [NSHomeDirectory() stringByAppendingPathComponent:@"Deep/Storage"], *router = [NSHomeDirectory() stringByAppendingPathComponent:@"Deep/Router"];
+    for (NSString *f in @[[storage stringByAppendingPathComponent:@"A/Inner"], [storage stringByAppendingPathComponent:@"B/Inner"], router])
+        [NSFileManager.defaultManager createDirectoryAtPath:f withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *alias = [router stringByAppendingPathComponent:@"Alias"];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:alias withDestinationPath:[storage stringByAppendingPathComponent:@"A"] error:NULL];
+    NSString *alpha = saveWith(@"\\alpha");
+    [changed writeToFile:[storage stringByAppendingPathComponent:@"A/Inner/panel.plist"] atomically:YES];
+    NSString *beta = saveWith(@"\\beta");
+    [changed writeToFile:[storage stringByAppendingPathComponent:@"B/Inner/panel.plist"] atomically:YES];
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:[alias stringByAppendingPathComponent:@"Inner/panel.plist"] error:NULL];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:alpha]; }), @"a link through a linked folder shows the file");
+    [NSFileManager.defaultManager removeItemAtPath:alias error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:alias withDestinationPath:[storage stringByAppendingPathComponent:@"B"] error:NULL];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:beta]; }), @"the linked folder in the middle of the way, changed, shows the file it leads to");
+    NSString *betaAgain = saveWith(@"\\betaagain");
+    [changed writeToFile:[storage stringByAppendingPathComponent:@"B/Inner/panel.plist"] atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:betaAgain]; }), @"the file in the folder the changed link leads to, saved, shows on the panel");
+    // A .. after a linked folder goes up from where the link leads, as the system takes it.
+    NSString *dotsFile = [storage stringByAppendingPathComponent:@"panel.plist"];
+    NSString *dotsInitial = saveWith(@"\\dotsinitial");
+    [changed writeToFile:dotsFile atomically:YES];
+    saveWith(@"\\wrongfolder");
+    [changed writeToFile:[router stringByAppendingPathComponent:@"panel.plist"] atomically:YES];
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:[alias stringByAppendingPathComponent:@"../panel.plist"] error:NULL];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:dotsInitial]; }), @"a link through a linked folder and .. shows the file there");
+    WaitFor(^BOOL{ return NO; });
+    NSString *dotsSaved = saveWith(@"\\dotssaved");
+    [changed writeToFile:dotsFile atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:dotsSaved]; }), @"the file reached through a linked folder and .., saved, shows on the panel");
+    // A link to a relative path that begins with ~, which is a name there.
+    NSString *tildeFolder = [router stringByAppendingPathComponent:@"~Storage"], *tildeFile = [tildeFolder stringByAppendingPathComponent:@"panel.plist"];
+    [NSFileManager.defaultManager createDirectoryAtPath:tildeFolder withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *tildeInitial = saveWith(@"\\tildeinitial");
+    [changed writeToFile:tildeFile atomically:YES];
+    NSString *tildeLink = [router stringByAppendingPathComponent:@"TildeAlias"];
+    symlink("~Storage/panel.plist", tildeLink.fileSystemRepresentation);
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:tildeLink error:NULL];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:tildeInitial]; }), @"a link to a relative path that begins with ~ shows the file there");
+    NSMutableArray *watched = [NSMutableArray array];
+    for (NSArray *entry in [panel valueForKey:@"completionWatchSignature"]) [watched addObject:entry.firstObject];
+    char resolved[PATH_MAX];
+    NSString *realTilde = realpath(tildeFolder.fileSystemRepresentation, resolved) ? @(resolved) : tildeFolder;
+    Expect([watched containsObject:[realTilde stringByAppendingPathComponent:@"panel.plist"]] && [watched containsObject:realTilde],
+           @"the file a link to ~… leads to and its folder are watched");
+    WaitFor(^BOOL{ return NO; });
+    NSString *tildeSaved = saveWith(@"\\tildesaved");
+    [changed writeToFile:tildeFile atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:tildeSaved]; }), @"the file a link to ~… leads to, saved, shows on the panel");
+    NSString *unlinked = saveWith(@"\\unlinked");
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [changed writeToFile:file atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:unlinked]; }), @"the symbolic link replaced by a file shows that file");
+
+    // A file that cannot be used leaves the buttons as they are, not the application's: not a list, or a list
+    // that is not of the shape of the application's.
+    for (id broken in @[@"not a list", @{@"Typeface": @"not an array"}]) {
+        if ([broken isKindOfClass:NSString.class]) [broken writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        else [broken writeToFile:file atomically:YES];
+        WaitFor(^{ return NO; });
+        Expect([[custom cellWithTag:15].title isEqual:@"B15"] && [[typeface cellWithTag:0].title isEqual:unlinked],
+               [NSString stringWithFormat:@"a file that cannot be used leaves the buttons as they are (%@)", [broken class]]);
+    }
+    [NSFileManager.defaultManager removeItemAtPath:moved error:NULL];
+    [NSFileManager.defaultManager removeItemAtPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Deep"] error:NULL];
     [w close];
     [saved writeToFile:file atomically:YES];
+    [NSFileManager.defaultManager removeItemAtPath:[bundledFolder stringByDeletingLastPathComponent] error:NULL];
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
+    // The first document controller made is the application's.
+    (void)[RecordingOpener new];
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
     TSInstallPanelEnvironment();
@@ -885,5 +1173,5 @@ int main(int argc, char **argv) { @autoreleasepool {
         if ([parts[0] isEqual:@"Base"]) CheckChangedEnvironments(parts[2]);
     }
     if (failures) { printf("FAIL: %d problems\n", failures); return 1; }
-    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons, shows on each environment button the environment it begins and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
+    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons, opens completion.plist from its pencil button and follows it when it is saved, shows on each environment, typeface and bundled custom button the environment or command it inserts and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
 } return 0; }

@@ -8,6 +8,7 @@
 "Print Source..." = "Imprimir el código...";
 "Set Project Root..." = "Definir archivo raíz...";
 "LaTeX Panel..." = "Panel LaTeX...";		/*% Name of "LaTeX Panel..." menu */
+"Edit LaTeX Panel Buttons…" = "Editar botones del panel LaTeX…";
 "Close LaTeX Panel" = "Cerrar panel LaTeX";	/*% This name will replace the previous name when the panel is open; not in IB */
 "Matrix Panel..." = "Panel de matrices...";
 "Close Matrix Panel" = "Cerrar panel de matrices";
