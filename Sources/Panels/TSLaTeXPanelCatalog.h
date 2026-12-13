@@ -56,6 +56,12 @@ FOUNDATION_EXPORT const NSUInteger TSLaTeXPanelCustomLimit;
 - (nullable NSString *)buttonOfLegacyShapesKey:(NSString *)key;
 /// The title one of the twelve custom buttons came with (Section, Subsection, ...).
 - (nullable NSString *)legacyTitleOfButton:(NSString *)identifier;
+/// The shape the former versions had under a number of LaTeXPanelShapes for a button (0 its own, the one its entry
+/// of completion.plist filled), by a table fixed once and for all: not the order of the shapes here, which a later
+/// catalog may change. Nil for a number they had not; the shape may be one this catalog no longer has.
+- (nullable NSString *)legacyShapeOfButton:(NSString *)identifier number:(NSInteger)number;
+/// What completion.plist came with for a button: what its entry had when the user had not changed it.
+- (nullable NSString *)legacyCommandOfButton:(NSString *)identifier;
 
 /// The title a compiled panel gives the cell of a button of words, in a language (an .lproj name; Base when the
 /// language has none).

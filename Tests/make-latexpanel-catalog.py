@@ -9,6 +9,8 @@ What it is made from:
   catalog's commands are the only ones a former release put there (SURVEY).
 - SHAPES below, the other shapes of 23 symbols, formerly in the panel's code.
 - The compiled panels, Resources/Interfaces/*.lproj/completionpanel1.2.nib, as the application loads them.
+- LEGACY_SHAPES below, the numbers the former versions kept the shape chosen under (LaTeXPanelShapes), fixed once and
+  for all: the catalog's table of them (Legacy, LegacyShapesKeys) never follows the order of the catalog's shapes.
 
 With --check, the catalog is made in a temporary folder and compared with the one in the source tree; any difference
 fails (run-latexpanel-catalog.py)."""
@@ -66,6 +68,59 @@ SHAPES = [
 ]
 
 
+# The shapes of the former versions by their numbers in LaTeXPanelShapes (0 the button's own), as the former panel's
+# code had them: the key, the button and the identifier of each number. Fixed: a later catalog may put its shapes in
+# another order, add or drop some, and these numbers still mean what they meant.
+LEGACY_SHAPES = [
+    ('emptyset', 'Math.6', ['Math.6/emptyset', 'Math.6/varnothing']),
+    ('leqslant', 'Symbols.44', ['Symbols.44/leqslant', 'Symbols.44/leq', 'Symbols.44/leqq']),
+    ('geqslant', 'Symbols.45', ['Symbols.45/geqslant', 'Symbols.45/geq', 'Symbols.45/geqq']),
+    ('nleqslant', 'Symbols.54', ['Symbols.54/nleqslant', 'Symbols.54/nleq', 'Symbols.54/nleqq']),
+    ('ngeqslant', 'Symbols.43', ['Symbols.43/ngeqslant', 'Symbols.43/ngeq', 'Symbols.43/ngeqq']),
+    ('hbar', 'Math.0', ['Math.0/hbar', 'Math.0/hslash']),
+    ('triangle', 'Math.10', ['Math.10/triangle', 'Math.10/vartriangle']),
+    ('cdots', 'Symbols.10', ['Symbols.10/cdots', 'Symbols.10/ldots']),
+    ('subseteq', 'Symbols.13', ['Symbols.13/subseteq', 'Symbols.13/subseteqq']),
+    ('supseteq', 'Symbols.14', ['Symbols.14/supseteq', 'Symbols.14/supseteqq']),
+    ('propto', 'Symbols.22', ['Symbols.22/propto', 'Symbols.22/varpropto']),
+    ('kappa', 'Greek.11', ['Greek.11/kappa', 'Greek.11/varkappa']),
+    ('Gamma', 'Greek.30', ['Greek.30/Gamma', 'Greek.30/varGamma']),
+    ('Delta', 'Greek.31', ['Greek.31/Delta', 'Greek.31/varDelta']),
+    ('Theta', 'Greek.32', ['Greek.32/Theta', 'Greek.32/varTheta']),
+    ('Lambda', 'Greek.33', ['Greek.33/Lambda', 'Greek.33/varLambda']),
+    ('Xi', 'Greek.34', ['Greek.34/Xi', 'Greek.34/varXi']),
+    ('Pi', 'Greek.35', ['Greek.35/Pi', 'Greek.35/varPi']),
+    ('Sigma', 'Greek.36', ['Greek.36/Sigma', 'Greek.36/varSigma']),
+    ('Upsilon', 'Greek.37', ['Greek.37/Upsilon', 'Greek.37/varUpsilon']),
+    ('Phi', 'Greek.38', ['Greek.38/Phi', 'Greek.38/varPhi']),
+    ('Psi', 'Greek.39', ['Greek.39/Psi', 'Greek.39/varPsi']),
+    ('Omega', 'Greek.40', ['Greek.40/Omega', 'Greek.40/varOmega']),
+]
+
+
+def legacy_table(bundled):
+    """What the former versions had under each button: the shapes by their numbers (number 0 is the one an entry of
+    completion.plist filled, and the only one of a button without other shapes) and the command completion.plist came
+    with for it. From the bundled completion.plist and LEGACY_SHAPES only, never from the catalog."""
+    table = {}
+    for name, legacy in GROUPS:
+        entries = bundled[legacy]
+        if name == 'Customized':
+            for i in range(len(entries) // 2):
+                table['Customized.%d' % i] = {'Shapes': ['Customized.%d/0' % i], 'Command': entries[2 * i + 1]}
+            continue
+        for position, command in enumerate(entries):
+            if isinstance(command, str):
+                identifier = '%s.%d' % (name, position)
+                table[identifier] = {'Shapes': ['%s/%s' % (identifier, shape_name(command))], 'Command': command}
+    keys = {}
+    for key, button, shapes in LEGACY_SHAPES:
+        assert shapes[0] == '%s/%s' % (button, key), button
+        table[button]['Shapes'] = shapes
+        keys[key] = button
+    return table, keys
+
+
 def shape_name(command):
     """The name of a shape in its identifier: the environment or command it begins with, else 0."""
     found = re.match(r'\\begin\{([A-Za-z]+)\}', command) or re.match(r'\\([A-Za-z]+)', command)
@@ -119,8 +174,6 @@ def make():
                                     for c, p in zip(commands, images)]
                 assert len({s['ID'] for s in shapes}) == len(shapes), identifier
                 button = {'ID': identifier, 'Tag': tag, 'Position': position, 'Shapes': shapes}
-                if key:
-                    button['LegacyShapesKey'] = key
                 buttons.append(button)
         groups.append({'Name': name, 'LegacyKey': legacy, 'Buttons': buttons})
     # The titles of the compiled panels for the buttons of words, by language and button.
@@ -150,8 +203,14 @@ def make():
     pages = {language: {name: m[name]['PageTitle'] for name, _ in GROUPS} for language, m in facts.items()}
     for language, names in pages.items():
         assert all(names.values()), (language, names)
+    # The shapes of the former versions by their numbers. This version's catalog has every one of them; a later one
+    # may not, and the store then takes nothing for them.
+    legacy, legacy_keys = legacy_table(bundled)
+    shapes_now = {s['ID'] for g in groups for b in g['Buttons'] for s in b['Shapes']}
+    buttons_now = {b['ID'] for g in groups for b in g['Buttons']}
+    assert all(i in shapes_now for b, entry in legacy.items() if b in buttons_now for i in entry['Shapes']), 'a former shape is not in the catalog'
     return {'Version': 1, 'Survey': SURVEY, 'Groups': groups, 'Titles': titles, 'GroupTitles': pages, 'Layout': layout,
-            'CellSizes': sizes}
+            'CellSizes': sizes, 'Legacy': legacy, 'LegacyShapesKeys': legacy_keys}
 
 
 def serialize(catalog):

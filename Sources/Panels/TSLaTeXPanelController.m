@@ -181,6 +181,10 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 @property (strong) NSMutableArray<TSLaTeXPanelPointerWatcher *> *pointerWatchers;
 // The button that opens the LaTeX Panel settings, beside the segmented control of the lower group.
 @property (strong) NSButton *settingsButton;
+// Where a group scrolls sideways when the screen is too narrow for it, and where everything scrolls when the window
+// would still not fit (layoutPagesKeepingTop:).
+@property (strong) NSArray<NSScrollView *> *pageScrolls;
+@property (strong) NSScrollView *wholeScroll;
 // What the layout depends on as it was last laid out: the titles of the buttons and which have other shapes.
 @property (copy) NSArray<NSString *> *laidOutFaces;
 @property BOOL observesOutlines;
@@ -833,9 +837,9 @@ static id _sharedInstance = nil;
 	NSWindow *window = [self window];
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 	NSScreen *screen = [TSLaTeXPanelLayout referenceScreenWithKeptOrigin:NSMakePoint([defaults floatForKey:PanelOriginXKey], [defaults floatForKey:PanelOriginYKey])];
-	if (window == nil || screen == nil)
+	NSRect visible = [TSLaTeXPanelLayout visibleFrameOfScreen:screen], frame = [window frame];
+	if (window == nil || NSIsEmptyRect(visible))
 		return;
-	NSRect visible = [screen visibleFrame], frame = [window frame];
 	NSRect placed = frame;
 	if (NSMaxX(placed) > NSMaxX(visible))
 		placed.origin.x = NSMaxX(visible) - NSWidth(placed);
@@ -1066,8 +1070,7 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	}
 	[self trackPointer];
 
-	NSMutableArray<NSValue *> *pageSizes = [NSMutableArray array];
-	CGFloat width = 0;
+	NSMutableArray<NSValue *> *pageSizes = [NSMutableArray array], *controls = [NSMutableArray array];
 	for (NSUInteger i = 0; i < [pages count]; i++) {
 		NSSize size = NSZeroSize;
 		for (NSTabViewItem *item in [pages[i] tabViewItems]) {
@@ -1077,13 +1080,16 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		}
 		[pageSizes addObject:[NSValue valueWithSize:size]];
 		CGFloat beside = i == 1 ? 2 * (NSWidth([self.settingsButton frame]) + 8) : 0;
-		width = MAX(width, MAX(size.width, NSWidth([choosers[i] frame]) + beside));
+		[controls addObject:[NSValue valueWithSize:NSMakeSize(NSWidth([choosers[i] frame]) + beside, NSHeight([choosers[i] frame]))]];
 	}
 	const CGFloat margin = TSLaTeXPanelMargin;
-	CGFloat height = margin;
-	for (NSUInteger i = 0; i < [pages count]; i++)
-		height += NSHeight([choosers[i] frame]) + 12 + [pageSizes[i] sizeValue].height + margin;
-	NSSize contentSize = NSMakeSize(ceil(width + 2 * margin), ceil(height));
+	// A group wider than the screen allows scrolls sideways; a window larger than the screen even so scrolls whole.
+	NSRect visible = [TSLaTeXPanelLayout visibleFrameOfScreen:screen];
+	NSRect probe = [window frameRectForContentRect:NSMakeRect(0, 0, 100, 100)];
+	TSLaTeXPanelFit *fit = [TSLaTeXPanelLayout fitGroups:pageSizes controls:controls spacing:12 margin:margin
+												  frame:NSMakeSize(NSWidth(probe) - 100, NSHeight(probe) - 100) visible:visible.size];
+	NSView *container = [self containerForFit:fit];
+	NSSize contentSize = fit.contentSize;
 	if (keepTop) {
 		NSRect frame = [window frameRectForContentRect:NSMakeRect(0, 0, contentSize.width, contentSize.height)];
 		NSRect old = [window frame];
@@ -1091,25 +1097,45 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		[window setFrame:frame display:YES];
 	} else
 		[window setContentSize:contentSize];
+	if (fit.scrollsWhole) {
+		[self.wholeScroll setFrame:[content bounds]];
+		[container setFrame:NSMakeRect(0, 0, fit.documentSize.width, fit.documentSize.height)];
+		// The top left of it all first.
+		[[self.wholeScroll contentView] scrollToPoint:NSMakePoint(0, MAX(0, fit.documentSize.height - NSHeight([[self.wholeScroll contentView] bounds])))];
+		[self.wholeScroll reflectScrolledClipView:[self.wholeScroll contentView]];
+	}
 	if ([window isVisible])
 		[self keepOnScreen];
 
-	CGFloat top = NSHeight([content bounds]) - margin;
+	CGFloat top = NSHeight([container bounds]) - margin;
+	CGFloat scroller = [TSLaTeXPanelLayout scrollerHeight];
 	for (NSUInteger i = 0; i < [pages count]; i++) {
 		NSTabView *page = pages[i];
 		NSSegmentedControl *chooser = choosers[i];
 		NSSize size = [pageSizes[i] sizeValue];
+		BOOL scrolls = [fit.groupScrolls[i] boolValue];
 		NSRect place = [chooser frame];
-		place.origin = NSMakePoint(round((NSWidth([content bounds]) - NSWidth(place)) / 2), top - NSHeight(place));
+		place.origin = NSMakePoint(round((NSWidth([container bounds]) - NSWidth(place)) / 2), top - NSHeight(place));
 		[chooser setFrame:place];
 		if (i == 1) {
 			NSRect settings = [self.settingsButton frame];
-			settings.origin = NSMakePoint(NSWidth([content bounds]) - margin - NSWidth(settings), round(NSMidY(place) - NSHeight(settings) / 2));
+			settings.origin = NSMakePoint(NSWidth([container bounds]) - margin - NSWidth(settings), round(NSMidY(place) - NSHeight(settings) / 2));
 			[self.settingsButton setFrame:settings];
 		}
 		top = NSMinY(place) - 12;
-		[page setFrame:NSMakeRect(margin, top - size.height, width, size.height)];
-		top -= size.height + margin;
+		CGFloat height = size.height + (scrolls ? scroller : 0);
+		NSRect row = NSMakeRect(margin, top - height, fit.rowWidth, height);
+		if (scrolls) {
+			NSScrollView *scroll = self.pageScrolls[i];
+			[scroll setFrame:row];
+			// The page fills what the scroll view shows, and is as wide as its group needs.
+			NSSize shown = [scroll contentSize];
+			[page setFrame:NSMakeRect(0, 0, MAX(size.width, shown.width), MAX(size.height, shown.height))];
+			[[scroll contentView] scrollToPoint:NSMakePoint(0, MAX(0, NSHeight([page frame]) - shown.height))];
+			[scroll reflectScrolledClipView:[scroll contentView]];
+		} else
+			[page setFrame:row];
+		top -= height + margin;
 		// Each group of buttons centered at the top of its page.
 		for (NSTabViewItem *item in [page tabViewItems]) {
 			NSView *view = [item view];
@@ -1122,6 +1148,67 @@ static NSRect TSUnionOfSubviews(NSView *view)
 				[subview setFrameOrigin:NSMakePoint(NSMinX([subview frame]) + dx, NSMinY([subview frame]) + dy)];
 		}
 	}
+}
+
+// Puts the segmented controls, the settings button and the pages where the fit has them: in the window's content, a
+// page that scrolls sideways in a scroll view of its own; or all in one scroll view. Returns what holds them.
+- (NSView *)containerForFit:(TSLaTeXPanelFit *)fit
+{
+	NSView *content = [[self window] contentView];
+	NSArray<NSTabView *> *pages = self.buttonPages;
+	if (self.pageScrolls == nil) {
+		NSMutableArray<NSScrollView *> *scrolls = [NSMutableArray array];
+		for (NSUInteger i = 0; i < [pages count]; i++) {
+			NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+			[scroll setDrawsBackground:NO];
+			[scroll setHasHorizontalScroller:YES];
+			[scroll setHasVerticalScroller:NO];
+			[scroll setScrollerStyle:NSScrollerStyleLegacy];
+			[scroll setAutoresizingMask:NSViewNotSizable];
+			[scrolls addObject:scroll];
+		}
+		self.pageScrolls = scrolls;
+		NSScrollView *whole = [[NSScrollView alloc] initWithFrame:[content bounds]];
+		[whole setDrawsBackground:NO];
+		[whole setHasHorizontalScroller:YES];
+		[whole setHasVerticalScroller:YES];
+		[whole setAutohidesScrollers:YES];
+		[whole setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+		[whole setDocumentView:[[NSView alloc] initWithFrame:NSZeroRect]];
+		self.wholeScroll = whole;
+	}
+	NSView *container = content;
+	if (fit.scrollsWhole) {
+		container = [self.wholeScroll documentView];
+		if ([self.wholeScroll superview] != content)
+			[content addSubview:self.wholeScroll];
+	} else
+		[self.wholeScroll removeFromSuperview];
+	void (^put)(NSView *, NSView *) = ^(NSView *view, NSView *holder) {
+		if ([view superview] != holder) {
+			[view removeFromSuperview];
+			[holder addSubview:view];
+		}
+	};
+	for (NSSegmentedControl *chooser in self.pageChoosers)
+		put(chooser, container);
+	put(self.settingsButton, container);
+	for (NSUInteger i = 0; i < [pages count]; i++) {
+		NSScrollView *scroll = self.pageScrolls[i];
+		if ([fit.groupScrolls[i] boolValue]) {
+			put(scroll, container);
+			if ([scroll documentView] != pages[i]) {
+				[pages[i] removeFromSuperview];
+				[scroll setDocumentView:pages[i]];
+			}
+		} else {
+			if ([scroll documentView] == pages[i])
+				[scroll setDocumentView:nil];
+			[scroll removeFromSuperview];
+			put(pages[i], container);
+		}
+	}
+	return container;
 }
 
 @end

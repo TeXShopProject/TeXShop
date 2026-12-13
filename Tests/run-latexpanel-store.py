@@ -12,14 +12,23 @@ from source_tree import include_args, source_file
 root = Path(__file__).resolve().parents[1]
 store_source = source_file(root, 'TSLaTeXPanelStore.m')
 MUTATIONS = {
-    'spaces ignored': ('if ([command isEqualToString:first.defaultCommand])', 'if ([[command stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] isEqualToString:first.defaultCommand])'),
-    'chosen by place': ('	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]);\n', '	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]); if (chosen && [listed count]) chosen = [TSAs([listed firstObject], [NSDictionary class])[TSIDKey] description];\n'),
+    'spaces ignored': ('if ([command isEqualToString:former])', 'if ([[command stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] isEqualToString:former])'),
+    'chosen by place': ('	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]);\n', '	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]); if (chosen && [TSAs(entry[TSShapesKey], [NSArray class]) count]) chosen = [TSAs([entry[TSShapesKey] firstObject], [NSDictionary class])[TSIDKey] description];\n'),
     'unknown dropped': ('		if (![known containsObject:key])\n			entry[key] = old[key];\n', '		if (NO)\n			entry[key] = old[key];\n'),
     'record written apart': ('		return [self write:[value copy] origin:origin];', '		{ if (origin == TSLaTeXPanelChangeOriginMigration) { NSMutableDictionary *v = [value mutableCopy]; [v removeObjectForKey:TSImportedKey]; [self.defaults setObject:v forKey:TSLaTeXPanelButtonsKey]; } return [self write:[value copy] origin:origin]; }'),
     'explicit choice compacted': ('	if (button.chosenShapeIdentifier != nil)\n		entry[TSChosenKey] = button.chosenShapeIdentifier;', '	if (button.chosenShapeIdentifier != nil && ![button.chosenShapeIdentifier isEqual:[original.shapes firstObject].identifier])\n		entry[TSChosenKey] = button.chosenShapeIdentifier;'),
     'no read before write': ('		if (!TSSameValue([self.defaults objectForKey:TSLaTeXPanelButtonsKey], self.storedValue))\n			continue;\n', ''),
-    'removed loses': ('			if (![removed containsObject:shapeIdentifier])\n', '			if (YES)\n'),
+    'removed loses': ('			if ([removed containsObject:shapeIdentifier])\n				continue;\n', ''),
     'removal forgets any choice': ('		return TSLaTeXPanelIdentifiersMatch(current.chosenShapeIdentifier, shape.identifier) ? [button buttonWithChosenShapeIdentifier:nil] : button;', '		return [button buttonWithChosenShapeIdentifier:nil];'),
+    'a repeat comes up when the first is left out': ('					keep = k + 1;\n', '					(void)0;\n'),
+    'elements not shown stay among the moved': ('	if (moved) {\n', '	if (NO) {\n'),
+    'a deleted shape keeps its repeats': ('		return identifier == nil || ![gone containsObject:TSLaTeXPanelNormalizedIdentifier(identifier)];', '		return YES;'),
+    'Reset Button leaves no repeat': ('	if ([repeats count] == 0)\n		return nil;\n', '	return nil;\n'),
+    'the shape rescued is added beside its element': ('		if (slot != nil)\n			shown[TSLaTeXPanelNormalizedIdentifier(first)] = slot;\n', ''),
+    'former numbers by the present order': ('			NSString *chosen = [self.catalog legacyShapeOfButton:identifier number:number];', '			NSString *chosen = number < (NSInteger)[original.shapes count] ? original.shapes[(NSUInteger)number].identifier : nil;'),
+    'former command into the present first shape': ('	NSString *former = [self.catalog legacyShapeOfButton:original.identifier number:0];', '	NSString *former = [original.shapes firstObject].identifier;'),
+    'former number 0 always kept': ('(number == 0 && TSLaTeXPanelIdentifiersMatch(button.implicitShape.identifier, chosen))', 'NO'),
+    'former number 0 never kept': ('(number == 0 && TSLaTeXPanelIdentifiersMatch(button.implicitShape.identifier, chosen))', 'number == 0'),
     'thirty-one accepted': ('if ([seen count] > TSLaTeXPanelCustomLimit)', 'if ([seen count] > TSLaTeXPanelCustomLimit + 1)'),
 }
 

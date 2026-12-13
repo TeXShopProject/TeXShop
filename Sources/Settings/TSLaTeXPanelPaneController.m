@@ -35,10 +35,11 @@ static NSFont *TSCommandFont(void)
 @implementation TSLaTeXPanelMarkToken
 @end
 
-static NSAttributedString *TSDisplayOfText(NSString *text, NSFont *font)
+// `color`: the field's own (the source's theme, when TeXShop colors the field), or the color of text.
+static NSAttributedString *TSDisplayOfText(NSString *text, NSFont *font, NSColor *_Nullable color)
 {
 	NSMutableAttributedString *result = [[NSMutableAttributedString alloc] init];
-	NSDictionary *attributes = @{NSFontAttributeName: font, NSForegroundColorAttributeName: [NSColor textColor]};
+	NSDictionary *attributes = @{NSFontAttributeName: font, NSForegroundColorAttributeName: color ?: [NSColor textColor]};
 	NSUInteger index = 0, length = [text length], start = 0;
 	while (index < length) {
 		NSString *found = nil;
@@ -169,7 +170,7 @@ static NSString *_Nullable TSFieldValue(TSLaTeXPanelButton *_Nullable button, TS
 
 - (void)insertText:(NSString *)text asMarks:(BOOL)marks
 {
-	NSAttributedString *shown = marks ? TSDisplayOfText(text, [self font] ?: TSCommandFont())
+	NSAttributedString *shown = marks ? TSDisplayOfText(text, [self font] ?: TSCommandFont(), [self textColor])
 		: [[NSAttributedString alloc] initWithString:text attributes:[self typingAttributes]];
 	NSRange range = [self selectedRange];
 	if (![self shouldChangeTextInRange:range replacementString:[shown string]])
@@ -1026,7 +1027,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 - (void)setText:(NSString *)text ofField:(TSLaTeXPanelPaneField)field
 {
 	NSTextView *view = [self viewOfField:field];
-	NSAttributedString *shown = field == TSLaTeXPanelPaneFieldCommand ? TSDisplayOfText(text, TSCommandFont())
+	NSAttributedString *shown = field == TSLaTeXPanelPaneFieldCommand ? TSDisplayOfText(text, TSCommandFont(), [view textColor])
 		: [[NSAttributedString alloc] initWithString:text attributes:@{NSFontAttributeName: [NSFont systemFontOfSize:[NSFont systemFontSize]],
 			NSForegroundColorAttributeName: [NSColor textColor]}];
 	if ([[view textStorage] isEqualToAttributedString:shown])

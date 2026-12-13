@@ -631,6 +631,211 @@ static void CheckMigration(void)
 		  @"migration: a choice made after the file could not be read records skipped");
 }
 
+static NSArray *Raw(TSMemoryDefaults *defaults, NSString *_Nullable button)
+{
+	NSDictionary *value = defaults.values[TSLaTeXPanelButtonsKey];
+	return button != nil ? value[@"Buttons"][button][@"Shapes"] : value[@"Custom"];
+}
+
+static NSArray<NSString *> *Commands(TSLaTeXPanelButton *button)
+{
+	return [button.shapes valueForKey:@"command"];
+}
+
+// What the stored value shows and does not show (§2.3): the elements not shown stay where each change leaves them,
+// and a list or an entry is left out only when nothing it does not show is left.
+static void CheckHidden(void)
+{
+	TSMemoryDefaults *defaults;
+	// (a) Two elements of emptyset: the first set back to what it came with keeps its ID, so that the second, not
+	// shown, never comes up; undo, and a new store reading the value, show the same.
+	NSDictionary *a = V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\A"}, @{@"ID": @"Math.6/emptyset", @"Command": @"\\B"}]}}});
+	TSLaTeXPanelStore *store = StoreWith(a, &defaults);
+	Check([Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\A", @"\\varnothing"])], @"hidden: the first element of a shape is shown");
+	TSLaTeXPanelStoreWrite *write = [store updateButton:[[store buttonWithIdentifier:@"Math.6"] buttonWithCommand:@"\\emptyset" ofShape:@"Math.6/emptyset"]];
+	Check([Raw(defaults, @"Math.6") isEqual:(@[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/emptyset", @"Command": @"\\B"}])]
+		  && [Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])],
+		  [NSString stringWithFormat:@"hidden (a): the first element set back keeps its ID before the repeat %@", Raw(defaults, @"Math.6")]);
+	Check([Commands([MakeStore(defaults, NULL) buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])], @"hidden (a): read again, the same");
+	NSString *exported = [[NSString alloc] initWithData:[store exportedDataWithProblems:NULL] encoding:NSUTF8StringEncoding];
+	Check([exported containsString:@"\\B"], @"hidden (a): the repeat is exported as it is");
+	TSLaTeXPanelStoreWrite *undo = [store restoreValue:write.previousValue expecting:write.writtenValue];
+	Check([Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\A", @"\\varnothing"])], @"hidden (a): undo shows the command changed");
+	[store restoreValue:undo.previousValue expecting:undo.writtenValue];
+	Check([Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])] && [Raw(defaults, @"Math.6") count] == 2, @"hidden (a): redo, the first one again");
+
+	// An unknown element between two changed shapes: the first set back keeps its ID and the unknown one its place.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\A"}, @{@"ID": @"X.1/x"}, @{@"ID": @"Math.6/varnothing", @"Command": @"\\B"}]}}}), &defaults);
+	[store updateButton:[[store buttonWithIdentifier:@"Math.6"] buttonWithCommand:@"\\emptyset" ofShape:@"Math.6/emptyset"]];
+	Check([Raw(defaults, @"Math.6") isEqual:(@[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"X.1/x"}, @{@"ID": @"Math.6/varnothing", @"Command": @"\\B"}])]
+		  && [[MakeStore(defaults, NULL) buttonWithIdentifier:@"Math.6"].displayedShape.command isEqual:@"\\emptyset"],
+		  [NSString stringWithFormat:@"hidden: a shape set back before an unknown element keeps its ID and the order %@", Raw(defaults, @"Math.6")]);
+
+	// (b) Moving: the elements not shown go to the end in their order, here and in Shapes.
+	NSDictionary *p = @{@"ID": @"Customized.0", @"Title": @"P"}, *hiddenP = @{@"ID": @"Customized.0", @"Title": @"other"}, *q = @{@"ID": @"Customized.1"};
+	store = StoreWith(V(@{@"Custom": @[p, hiddenP, q]}), &defaults);
+	NSArray<TSLaTeXPanelButton *> *shown = [store buttonsOfGroup:@"Customized"];
+	[store setCustomButtons:@[shown[1], shown[0]]];
+	Check([Raw(defaults, nil) isEqual:(@[q, p, hiddenP])], [NSString stringWithFormat:@"hidden (b): P moved after Q, its repeat after it %@", Raw(defaults, nil)]);
+	NSDictionary *x = @{@"ID": @"Future.1", @"Data": @1};
+	store = StoreWith(V(@{@"Custom": @[p, x, q]}), &defaults);
+	shown = [store buttonsOfGroup:@"Customized"];
+	write = [store setCustomButtons:@[shown[1], shown[0]]];
+	Check([Raw(defaults, nil) isEqual:(@[q, p, x])], [NSString stringWithFormat:@"hidden (b): P moved after Q, the unknown X at the end %@", Raw(defaults, nil)]);
+	undo = [store restoreValue:write.previousValue expecting:write.writtenValue];
+	Check([Raw(defaults, nil) isEqual:(@[p, x, q])], @"hidden (b): undo, P X Q");
+	[store restoreValue:undo.previousValue expecting:undo.writtenValue];
+	Check([Raw(defaults, nil) isEqual:(@[q, p, x])] && [[[MakeStore(defaults, NULL) buttonsOfGroup:@"Customized"] valueForKey:@"identifier"] isEqual:(@[@"Customized.1", @"Customized.0"])],
+		  @"hidden (b): redo, Q P X, and read again");
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\A"}, @{@"ID": @"Math.6/emptyset", @"Command": @"\\B"}, @{@"ID": @"Math.6/varnothing", @"Command": @"\\C"}]}}}), &defaults);
+	TSLaTeXPanelButton *math6 = [store buttonWithIdentifier:@"Math.6"];
+	[store updateButton:[math6 buttonWithShapes:@[math6.shapes[1], math6.shapes[0]]]];
+	Check([Raw(defaults, @"Math.6") isEqual:(@[@{@"ID": @"Math.6/varnothing", @"Command": @"\\C"}, @{@"ID": @"Math.6/emptyset", @"Command": @"\\A"}, @{@"ID": @"Math.6/emptyset", @"Command": @"\\B"}])],
+		  [NSString stringWithFormat:@"hidden (b): shapes moved, the repeat after them %@", Raw(defaults, @"Math.6")]);
+
+	// (c) Reset Button of P shown and changed: in its place, the repeat second still.
+	store = StoreWith(V(@{@"Custom": @[p, hiddenP, q]}), &defaults);
+	[store resetButton:@"Customized.0"];
+	Check([Raw(defaults, nil) isEqual:(@[@{@"ID": @"Customized.0"}, hiddenP, q])], [NSString stringWithFormat:@"hidden (c): reset in its place %@", Raw(defaults, nil)]);
+	// The twelve as they came and a repeat at the end: Custom stays, through undo and redo.
+	NSMutableArray *twelve = [NSMutableArray array];
+	for (int i = 0; i < 12; i++) [twelve addObject:@{@"ID": [NSString stringWithFormat:@"Customized.%d", i]}];
+	twelve[0] = @{@"ID": @"Customized.0", @"Title": @"T"};
+	[twelve addObject:@{@"ID": @"Customized.0", @"Title": @"second"}];
+	store = StoreWith(V(@{@"Custom": twelve}), &defaults);
+	write = [store resetButton:@"Customized.0"];
+	Check([Raw(defaults, nil) count] == 13 && [Raw(defaults, nil)[0] isEqual:@{@"ID": @"Customized.0"}] && [[Raw(defaults, nil) lastObject] isEqual:(@{@"ID": @"Customized.0", @"Title": @"second"})],
+		  @"hidden: Custom with a repeat is kept when the twelve are as they came");
+	undo = [store restoreValue:write.previousValue expecting:write.writtenValue];
+	[store restoreValue:undo.previousValue expecting:undo.writtenValue];
+	Check([[Raw(defaults, nil) lastObject] isEqual:(@{@"ID": @"Customized.0", @"Title": @"second"})] && [[MakeStore(defaults, NULL) buttonWithIdentifier:@"Customized.0"] isEqual:[Catalog defaultButtonWithIdentifier:@"Customized.0"]],
+		  @"hidden: the repeat stays through undo, redo and reading again");
+
+	// Adding and duplicating: right after, the elements not shown where they were.
+	store = StoreWith(V(@{@"Custom": @[p, hiddenP, q]}), &defaults);
+	TSLaTeXPanelButton *copy = nil;
+	[store duplicateCustomButton:@"Customized.0" copy:&copy];
+	NSArray *custom = Raw(defaults, nil);
+	Check(custom.count == 4 && [custom[0] isEqual:p] && TSLaTeXPanelIdentifiersMatch(custom[1][@"ID"], copy.identifier) && [custom[2] isEqual:hiddenP] && [custom[3] isEqual:q],
+		  [NSString stringWithFormat:@"hidden: a copy right after its button, before the repeat %@", custom]);
+	store = StoreWith(a, &defaults);
+	math6 = [store buttonWithIdentifier:@"Math.6"];
+	TSLaTeXPanelShape *added = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"u:00000000-0000-0000-0000-0000000000E1" command:@"\\A" defaultCommand:nil pictureName:nil];
+	[store updateButton:[math6 buttonWithShapes:@[math6.shapes[0], added, math6.shapes[1]]]];
+	Check([Raw(defaults, @"Math.6") isEqual:(@[@{@"ID": @"Math.6/emptyset", @"Command": @"\\A"}, @{@"ID": added.identifier, @"Command": @"\\A"}, @{@"ID": @"Math.6/varnothing"}, @{@"ID": @"Math.6/emptyset", @"Command": @"\\B"}])],
+		  [NSString stringWithFormat:@"hidden: a shape duplicated right after it, the repeat where it was %@", Raw(defaults, @"Math.6")]);
+
+	// Deleting: every element of the identifier goes.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/emptyset", @"Command": @42}, @{@"ID": @"Math.6/varnothing", @"Command": @"\\C"}]}}}), &defaults);
+	[store removeShape:@"Math.6/emptyset" ofButton:@"Math.6"];
+	Check([defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"] isEqual:(@{@"Shapes": @[@{@"ID": @"Math.6/varnothing", @"Command": @"\\C"}], @"Removed": @[@"Math.6/emptyset"]})]
+		  && TSLaTeXPanelCheckValue(defaults.values[TSLaTeXPanelButtonsKey], Catalog, NULL) == TSLaTeXPanelFileKindCurrent,
+		  [NSString stringWithFormat:@"hidden: deleting a shape deletes its repeats %@", defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"]]);
+
+	// Reset Button: what the button shows goes back, a repeat of a shape it came with stays (only Reset All puts it right).
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @42}], @"Chosen": @5, @"Title": @"x"}}}), &defaults);
+	Check([Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])], @"hidden: a first element whose command is not text shows what the shape came with");
+	[store resetButton:@"Math.6"];
+	Check(defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"] == nil, @"hidden: Reset Button puts right what the button shows");
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\A"}, @{@"ID": @"Math.6/emptyset", @"Command": @42}, @{@"ID": @"u:00000000-0000-0000-0000-0000000000E2", @"Command": @"\\u"}],
+		@"Removed": @[@"Math.6/varnothing"], @"Chosen": @"Math.6/emptyset"}}}), &defaults);
+	[store resetButton:@"Math.6"];
+	Check([defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"] isEqual:(@{@"Shapes": @[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/emptyset", @"Command": @42}]})]
+		  && [[store buttonWithIdentifier:@"Math.6"] isEqual:[Catalog defaultButtonWithIdentifier:@"Math.6"]],
+		  [NSString stringWithFormat:@"hidden: Reset Button leaves the repeat after the shape set back %@", defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"]]);
+
+	// Every shape removed, an empty command of the first hidden: changed, it is written over that element.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @""}, @{@"ID": @"Math.6/emptyset", @"Command": @"\\B"}], @"Removed": @[@"Math.6/emptyset", @"Math.6/varnothing"]}}}), &defaults);
+	Check([Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:@[@"\\emptyset"]], @"rescue: the first shape it came with, as it came");
+	[store updateButton:[[store buttonWithIdentifier:@"Math.6"] buttonWithCommand:@"\\x" ofShape:@"Math.6/emptyset"]];
+	Check([defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"] isEqual:(@{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\x"}, @{@"ID": @"Math.6/emptyset", @"Command": @"\\B"}], @"Removed": @[@"Math.6/varnothing"]})]
+		  && [[MakeStore(defaults, NULL) buttonWithIdentifier:@"Math.6"].displayedShape.command isEqual:@"\\x"],
+		  [NSString stringWithFormat:@"rescue: the shape shown is written over its hidden element %@", defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"]]);
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @""}], @"Removed": @[@"Math.6/emptyset", @"Math.6/varnothing"]}}}), &defaults);
+	math6 = [store buttonWithIdentifier:@"Math.6"];
+	TSLaTeXPanelShape *draft = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"u:00000000-0000-0000-0000-0000000000E3" command:@"" defaultCommand:nil pictureName:nil];
+	[store updateButton:[math6 buttonWithShapes:@[math6.shapes[0], draft]]];
+	Check([[MakeStore(defaults, NULL) buttonWithIdentifier:@"Math.6"].displayedShape.command isEqual:@"\\emptyset"], @"rescue: an empty shape added keeps the first one, which inserts");
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Removed": @[@"Math.6/emptyset", @"Math.6/varnothing"]}}}), &defaults);
+	[store updateButton:[[store buttonWithIdentifier:@"Math.6"] buttonWithChosenShapeIdentifier:@"Math.6/emptyset"]];
+	Check([defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"] isEqual:(@{@"Removed": @[@"Math.6/varnothing"], @"Chosen": @"Math.6/emptyset"})],
+		  [NSString stringWithFormat:@"rescue: choosing the shape shown brings it out of Removed %@", defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"]]);
+}
+
+static TSLaTeXPanelCatalog *CatalogChanged(void (^change)(NSMutableArray *shapes))
+{
+	NSMutableDictionary *plist = [[NSPropertyListSerialization propertyListWithData:[NSData dataWithContentsOfFile:[Work stringByAppendingPathComponent:@"../DefaultButtons.plist"]]
+		options:NSPropertyListMutableContainersAndLeaves format:NULL error:NULL] mutableCopy];
+	for (NSMutableDictionary *group in plist[@"Groups"])
+		for (NSMutableDictionary *entry in group[@"Buttons"])
+			if ([entry[@"ID"] isEqual:@"Math.6"])
+				change(entry[@"Shapes"]);
+	return [[TSLaTeXPanelCatalog alloc] initWithPropertyList:plist];
+}
+
+// The former numbers of the shapes, by the catalog's fixed table: in this catalog, one whose shapes are in another
+// order, and one without the shape the former versions numbered 0.
+static void CheckFormerNumbers(void)
+{
+	Check([[Catalog legacyShapeOfButton:@"Symbols.44" number:2] isEqual:@"Symbols.44/leqq"] && [Catalog legacyShapeOfButton:@"Symbols.44" number:3] == nil
+		  && [[Catalog legacyShapeOfButton:@"Math.1" number:0] isEqual:[Catalog defaultButtonWithIdentifier:@"Math.1"].shapes[0].identifier]
+		  && [[Catalog legacyCommandOfButton:@"Math.6"] isEqual:@"\\emptyset"], @"catalog: the former numbers of the shapes");
+	NSDictionary *(^migrate)(TSLaTeXPanelCatalog *, id, id, TSLaTeXPanelStore **) = ^NSDictionary *(TSLaTeXPanelCatalog *catalog, id completion, id shapes, TSLaTeXPanelStore **out) {
+		TSMemoryDefaults *defaults = [TSMemoryDefaults new];
+		if (shapes)
+			defaults.values[TSLaTeXPanelLegacyShapesKey] = shapes;
+		NSString *home;
+		TSLaTeXPanelStore *made = MakeStore(defaults, &home);
+		TSLaTeXPanelStore *store = [[TSLaTeXPanelStore alloc] initWithDefaults:defaults catalog:catalog
+			libraryFolder:[NSURL fileURLWithPath:[home stringByAppendingPathComponent:@"Library"]] backupFolder:[NSURL fileURLWithPath:[home stringByAppendingPathComponent:@"Backups"]]];
+		(void)made;
+		if (completion)
+			PutLegacy(home, completion);
+		[store migrateIfNeeded];
+		*out = store;
+		return defaults.values[TSLaTeXPanelButtonsKey];
+	};
+	TSLaTeXPanelStore *store;
+	NSDictionary *value;
+	value = migrate(Catalog, nil, @{@"leqslant": @2}, &store);
+	Check([value[@"Buttons"] isEqual:(@{@"Symbols.44": @{@"Chosen": @"Symbols.44/leqq"}})], @"former numbers: leqslant = 2 is \\leqq");
+	for (id shapes in @[@{@"leqslant": @0}, @{@"leqslant": @99}, @{@"unknown": @1}, @{@"leqslant": @-1}, @{@"leqslant": @"2"}, @{@"leqslant": @YES}, @"not a dictionary"]) {
+		value = migrate(Catalog, nil, shapes, &store);
+		Check(value[@"Buttons"] == nil && [value[@"ImportedCompletion"][@"Result"] isEqual:@"none"], [NSString stringWithFormat:@"former numbers: %@ keeps nothing", shapes]);
+	}
+	NSMutableArray *math = [Bundled[@"Math"] mutableCopy];
+	math[6] = @"\\myempty";
+	NSMutableDictionary *completion = [Bundled mutableCopy];
+	completion[@"Math"] = math;
+	// This catalog: no choice is written for number 0 or none.
+	value = migrate(Catalog, completion, nil, &store);
+	Check([value[@"Buttons"][@"Math.6"] isEqual:(@{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\myempty"}, @{@"ID": @"Math.6/varnothing"}]})],
+		  [NSString stringWithFormat:@"former numbers: the command into the shape numbered 0, no choice %@", value[@"Buttons"][@"Math.6"]]);
+	// A catalog with varnothing first: the former command still goes to emptyset, which stays chosen.
+	TSLaTeXPanelCatalog *reordered = CatalogChanged(^(NSMutableArray *shapes) { [shapes exchangeObjectAtIndex:0 withObjectAtIndex:1]; });
+	for (id shapes in @[[NSNull null], @{@"emptyset": @0}]) {
+		value = migrate(reordered, completion, shapes == [NSNull null] ? nil : shapes, &store);
+		TSLaTeXPanelButton *button = [store buttonWithIdentifier:@"Math.6"];
+		Check([value[@"Buttons"][@"Math.6"][@"Chosen"] isEqual:@"Math.6/emptyset"] && [button.displayedShape.command isEqual:@"\\myempty"]
+			  && [[button shapeWithIdentifier:@"Math.6/varnothing"].command isEqual:@"\\varnothing"],
+			  [NSString stringWithFormat:@"former numbers: shapes in another order, %@: emptyset chosen with \\myempty %@", shapes, value[@"Buttons"][@"Math.6"]]);
+	}
+	value = migrate(reordered, completion, @{@"emptyset": @1}, &store);
+	Check([value[@"Buttons"][@"Math.6"][@"Chosen"] isEqual:@"Math.6/varnothing"] && [[store buttonWithIdentifier:@"Math.6"].displayedShape.command isEqual:@"\\varnothing"]
+		  && [[[store buttonWithIdentifier:@"Math.6"] shapeWithIdentifier:@"Math.6/emptyset"].command isEqual:@"\\myempty"], @"former numbers: shapes in another order, emptyset = 1 is varnothing");
+	value = migrate(reordered, nil, nil, &store);
+	Check([value[@"Buttons"][@"Math.6"] isEqual:@{@"Chosen": @"Math.6/emptyset"}] && [value[@"ImportedCompletion"][@"Result"] isEqual:@"none"],
+		  @"former numbers: shapes in another order, no file: the shape the former versions inserted is chosen");
+	// A catalog without the shape numbered 0: the command as a shape of the user's, first.
+	TSLaTeXPanelCatalog *dropped = CatalogChanged(^(NSMutableArray *shapes) { [shapes removeObjectAtIndex:0]; });
+	value = migrate(dropped, completion, @{@"emptyset": @0}, &store);
+	TSLaTeXPanelButton *button = [store buttonWithIdentifier:@"Math.6"];
+	Check(button.shapes.count == 2 && TSLaTeXPanelIsUserIdentifier(button.shapes[0].identifier) && [button.displayedShape.command isEqual:@"\\myempty"]
+		  && value[@"Buttons"][@"Math.6"][@"Chosen"] == nil, [NSString stringWithFormat:@"former numbers: the shape numbered 0 gone: a shape of the user's first %@", value[@"Buttons"][@"Math.6"]]);
+	value = migrate(dropped, nil, @{@"emptyset": @1}, &store);
+	Check([value[@"Buttons"][@"Math.6"] isEqual:@{@"Chosen": @"Math.6/varnothing"}], @"former numbers: a positive number whose shape is here is kept");
+}
+
 int main(int argc, char **argv)
 {
 	@autoreleasepool {
@@ -655,6 +860,8 @@ int main(int argc, char **argv)
 		CheckReplacing();
 		CheckOutside();
 		CheckMigration();
+		CheckHidden();
+		CheckFormerNumbers();
 		if (failures) {
 			fprintf(stderr, "%d of %d checks failed\n", failures, failures + passes);
 			return 1;

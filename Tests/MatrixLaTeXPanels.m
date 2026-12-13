@@ -19,6 +19,7 @@
 #import "TSMatrixTableView.h"
 #import "TSLaTeXPanelController.h"
 #import "TSLaTeXPanelStore.h"
+#import "TSLaTeXPanelLayout.h"
 #import "PanelEnvironment.h"
 #import "TSOwnTextFileOpening.h"
 #import <objc/runtime.h>
@@ -1026,6 +1027,89 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     [defaults setObject:@"broken" forKey:TSLaTeXPanelButtonsKey];
     Expect([[typeface cellWithTag:0].title isEqual:@"\\emph"] && [[custom cellWithTag:0].title isEqual:@"\\section"] && [defaults objectForKey:TSLaTeXPanelButtonsKey] != nil
            && [[defaults objectForKey:TSLaTeXPanelButtonsKey] isEqual:@"broken"], @"a broken value shows the buttons TeXShop comes with and is left as it is");
+
+    // A screen too narrow for a group: that group scrolls sideways, the window is inside the screen and its last
+    // button can be scrolled to; too small even so (in width, or only in height): everything scrolls in one scroll
+    // view, in a window the screen holds, and the segmented controls, the settings button and the last button of the
+    // lower group can be scrolled to. Back on a large screen, the panel is as it was.
+    {
+        [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+        NSArray<NSTabView *> *pages = [panel valueForKey:@"buttonPages"];
+        NSArray<NSSegmentedControl *> *choosers = [panel valueForKey:@"pageChoosers"];
+        NSButton *gear = [panel valueForKey:@"settingsButton"];
+        NSRect normal = w.frame;
+        NSSize chrome = NSMakeSize(NSWidth(w.frame) - NSWidth(w.contentView.bounds), NSHeight(w.frame) - NSHeight(w.contentView.bounds));
+        CGFloat groups[2] = {0, 0}, controls = NSWidth(choosers[1].frame) + 2 * (NSWidth(gear.frame) + 8);
+        for (NSUInteger i = 0; i < 2; i++) {
+            for (NSTabViewItem *item in pages[i].tabViewItems) {
+                NSRect all = NSZeroRect;
+                for (NSView *v in item.view.subviews) all = NSIsEmptyRect(all) ? v.frame : NSUnionRect(all, v.frame);
+                groups[i] = MAX(groups[i], NSWidth(all));
+            }
+            controls = MAX(controls, NSWidth(choosers[i].frame));
+        }
+        NSUInteger wide = groups[0] >= groups[1] ? 0 : 1;
+        CGFloat inner = ceil(MAX(controls, groups[1 - wide]) + 10);
+        Expect(inner < groups[wide], [NSString stringWithFormat:@"fit: a group (%.0f) wider than the others and the controls (%.0f)", groups[wide], inner]);
+        NSRect screen = NSMakeRect(0, 0, inner + 40 + chrome.width, 3000);
+        TSLaTeXPanelLayout.visibleFrameForChecks = [NSValue valueWithRect:screen];
+        [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+        NSScrollView *scroll = pages[wide].enclosingScrollView;
+        Expect(scroll != nil && scroll.hasHorizontalScroller && pages[1 - wide].enclosingScrollView == nil && pages[1 - wide].superview == w.contentView
+               && NSWidth(w.frame) <= NSWidth(screen) && NSHeight(w.frame) <= NSHeight(screen) && choosers[0].superview == w.contentView && gear.superview == w.contentView,
+               [NSString stringWithFormat:@"fit: on a narrow screen only the wide group scrolls sideways (%.0f in %.0f)", NSWidth(w.frame), NSWidth(screen)]);
+        Expect(NSContainsRect(w.contentView.bounds, [scroll convertRect:scroll.bounds toView:nil]) && NSMinY(choosers[wide].frame) > NSMaxY(scroll.frame),
+               @"fit: the scrolled group is inside the window, below its segmented control");
+        // Its last button, at the right end, comes into view.
+        NSMatrix *rightmost = nil;
+        CGFloat right = 0;
+        for (NSTabViewItem *item in pages[wide].tabViewItems)
+            for (NSView *v in item.view.subviews)
+                if ([v isKindOfClass:NSMatrix.class] && NSMaxX(v.frame) >= right) { right = NSMaxX(v.frame); rightmost = (NSMatrix *)v; }
+        for (NSTabViewItem *item in pages[wide].tabViewItems)
+            if ([rightmost isDescendantOf:item.view]) [pages[wide] selectTabViewItem:item];
+        NSRect last = [rightmost cellFrameAtRow:0 column:rightmost.numberOfColumns - 1];
+        Expect(!NSContainsRect(scroll.documentVisibleRect, [rightmost convertRect:last toView:scroll.documentView]), @"fit: the last button is out of view at first");
+        [scroll.contentView scrollToPoint:NSMakePoint(NSWidth(pages[wide].frame) - NSWidth(scroll.contentView.bounds), scroll.contentView.bounds.origin.y)];
+        [scroll reflectScrolledClipView:scroll.contentView];
+        Expect(NSContainsRect(scroll.documentVisibleRect, [rightmost convertRect:last toView:scroll.documentView]), @"fit: scrolled sideways, the last button is in view");
+        // Too small in width, then only in height: everything scrolls.
+        for (NSValue *small in @[[NSValue valueWithRect:NSMakeRect(0, 0, 320, 220)], [NSValue valueWithRect:NSMakeRect(0, 0, 4000, 160)]]) {
+            TSLaTeXPanelLayout.visibleFrameForChecks = small;
+            [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+            NSScrollView *whole = [panel valueForKey:@"wholeScroll"];
+            NSView *document = whole.documentView;
+            BOOL inside = NSWidth(w.frame) <= NSWidth(small.rectValue) && NSHeight(w.frame) <= NSHeight(small.rectValue);
+            BOOL reached = whole.superview == w.contentView && choosers[0].superview == document && choosers[1].superview == document && gear.superview == document
+                && pages[0].superview == document && pages[1].superview == document && pages[0].enclosingScrollView == whole;
+            for (NSView *v in @[choosers[0], choosers[1], gear, pages[1]])
+                reached = reached && NSContainsRect(document.bounds, v.frame);
+            Expect(inside && reached, [NSString stringWithFormat:@"fit: on a screen of %@ all of the panel scrolls in a window inside it (%@)", NSStringFromSize(small.rectValue.size), NSStringFromSize(w.frame.size)]);
+            // The bottom right: the last custom button and the settings button can be scrolled to and used.
+            for (NSUInteger g = 0; g < pages.count; g++)
+                for (NSInteger i = 0; i < pages[g].numberOfTabViewItems; i++)
+                    if ([custom isDescendantOf:[pages[g] tabViewItemAtIndex:i].view]) { choosers[g].selectedSegment = i; [choosers[g] sendAction:choosers[g].action to:choosers[g].target]; }
+            NSRect cell = [custom convertRect:[custom cellFrameAtRow:custom.numberOfRows - 1 column:custom.numberOfColumns - 1] toView:document];
+            [document scrollRectToVisible:cell];
+            Expect(NSContainsRect(whole.documentVisibleRect, cell), @"fit: the last button of the lower group scrolled into view");
+            [document scrollRectToVisible:gear.frame];
+            Expect(NSContainsRect(whole.documentVisibleRect, gear.frame) && gear.action != NULL, @"fit: the settings button scrolled into view");
+        }
+        TSLaTeXPanelLayout.visibleFrameForChecks = nil;
+        [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+        Expect(pages[0].superview == w.contentView && pages[1].superview == w.contentView && gear.superview == w.contentView
+               && [[panel valueForKey:@"wholeScroll"] superview] == nil && NSEqualSizes(w.frame.size, normal.size),
+               @"fit: back on a large screen, the panel is as it was");
+        // The rule itself: a group too wide scrolls sideways; a window too large scrolls whole.
+        NSArray *rows = @[[NSValue valueWithSize:NSMakeSize(640, 100)], [NSValue valueWithSize:NSMakeSize(300, 100)]];
+        NSArray *bars = @[[NSValue valueWithSize:NSMakeSize(500, 20)], [NSValue valueWithSize:NSMakeSize(200, 20)]];
+        TSLaTeXPanelFit *fit = [TSLaTeXPanelLayout fitGroups:rows controls:bars spacing:12 margin:20 frame:NSMakeSize(0, 28) visible:NSMakeSize(620, 900)];
+        Expect(!fit.scrollsWhole && [fit.groupScrolls isEqual:(@[@YES, @NO])] && fit.contentSize.width == 620 && fit.rowWidth == 580,
+               @"fit: inner width 580, controls 500, group 640: the group scrolls, the window 580 wide inside");
+        bars = @[[NSValue valueWithSize:NSMakeSize(590, 20)], [NSValue valueWithSize:NSMakeSize(200, 20)]];
+        fit = [TSLaTeXPanelLayout fitGroups:rows controls:bars spacing:12 margin:20 frame:NSMakeSize(0, 28) visible:NSMakeSize(620, 900)];
+        Expect(fit.scrollsWhole && fit.contentSize.width == 620 && fit.documentSize.width == 680, @"fit: controls of 590: all of it scrolls");
+    }
 
     // No pencil, nothing opened, no completion.plist; the settings button is shown beside the lower segmented control.
     RecordingOpener *opener = (RecordingOpener *)NSDocumentController.sharedDocumentController;

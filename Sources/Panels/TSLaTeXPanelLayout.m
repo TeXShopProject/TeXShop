@@ -6,6 +6,23 @@ const CGFloat TSLaTeXPanelCellSpacing = 4;
 const CGFloat TSLaTeXPanelLongestWord = 180;
 const CGFloat TSLaTeXPanelSmallestTitleSize = 9;
 
+@interface TSLaTeXPanelFit ()
+@property (readwrite) NSSize contentSize;
+@property (readwrite) BOOL scrollsWhole;
+@property (readwrite) NSSize documentSize;
+@property (readwrite, copy) NSArray<NSNumber *> *groupScrolls;
+@property (readwrite) CGFloat rowWidth;
+@end
+
+@implementation TSLaTeXPanelFit
+
+- (instancetype)initPrivately
+{
+	return [super init];
+}
+
+@end
+
 @implementation TSLaTeXPanelLayout
 
 + (CGFloat)cellWidthForTitles:(NSArray<NSString *> *)titles font:(NSFont *)font leastWidth:(CGFloat)leastWidth
@@ -80,9 +97,76 @@ static __weak NSWindow *TSPanelWindow;
 	return [NSScreen mainScreen];
 }
 
+static NSValue *TSVisibleFrameForChecks;
+
++ (NSValue *)visibleFrameForChecks
+{
+	return TSVisibleFrameForChecks;
+}
+
++ (void)setVisibleFrameForChecks:(NSValue *)value
+{
+	TSVisibleFrameForChecks = [value copy];
+}
+
++ (NSRect)visibleFrameOfScreen:(NSScreen *)screen
+{
+	if (TSVisibleFrameForChecks != nil)
+		return [TSVisibleFrameForChecks rectValue];
+	return screen != nil ? [screen visibleFrame] : NSZeroRect;
+}
+
 + (CGFloat)maximumGroupWidthOnScreen:(NSScreen *)screen
 {
-	return screen != nil ? NSWidth([screen visibleFrame]) - 2 * [self panelMargin] : CGFLOAT_MAX;
+	NSRect visible = [self visibleFrameOfScreen:screen];
+	return !NSIsEmptyRect(visible) ? NSWidth(visible) - 2 * [self panelMargin] : CGFLOAT_MAX;
+}
+
++ (CGFloat)scrollerHeight
+{
+	// The scroller of the legacy style, which takes room of its own: an overlay one would cover the last row.
+	return [NSScroller scrollerWidthForControlSize:NSControlSizeRegular scrollerStyle:NSScrollerStyleLegacy];
+}
+
++ (TSLaTeXPanelFit *)fitGroups:(NSArray<NSValue *> *)groups controls:(NSArray<NSValue *> *)controls spacing:(CGFloat)spacing
+						margin:(CGFloat)margin frame:(NSSize)frame visible:(NSSize)visible
+{
+	BOOL limited = visible.width > 0 && visible.height > 0;
+	// The widest a group is shown: what the screen leaves of the window's inside.
+	CGFloat widest = limited ? MAX(0, visible.width - frame.width - 2 * margin) : CGFLOAT_MAX;
+	CGFloat scroller = [self scrollerHeight];
+	CGFloat width = 0, naturalWidth = 0, height = margin, naturalHeight = margin;
+	NSMutableArray<NSNumber *> *scrolling = [NSMutableArray array];
+	for (NSUInteger i = 0; i < [groups count]; i++) {
+		NSSize group = [groups[i] sizeValue];
+		NSSize control = i < [controls count] ? [controls[i] sizeValue] : NSZeroSize;
+		BOOL scrolls = group.width > widest;
+		[scrolling addObject:@(scrolls)];
+		width = MAX(width, MAX(scrolls ? widest : group.width, control.width));
+		naturalWidth = MAX(naturalWidth, MAX(group.width, control.width));
+		height += control.height + spacing + group.height + (scrolls ? scroller : 0) + margin;
+		naturalHeight += control.height + spacing + group.height + margin;
+	}
+	TSLaTeXPanelFit *fit = [[TSLaTeXPanelFit alloc] initPrivately];
+	NSSize content = NSMakeSize(ceil(width + 2 * margin), ceil(height));
+	if (!limited || (content.width + frame.width <= visible.width && content.height + frame.height <= visible.height)) {
+		fit.contentSize = content;
+		fit.documentSize = content;
+		fit.groupScrolls = scrolling;
+		fit.rowWidth = content.width - 2 * margin;
+		return fit;
+	}
+	// Even so larger than the screen: all of it scrolls, every group whole, in a window the screen holds.
+	NSSize document = NSMakeSize(ceil(naturalWidth + 2 * margin), ceil(naturalHeight));
+	fit.scrollsWhole = YES;
+	fit.documentSize = document;
+	fit.contentSize = NSMakeSize(MIN(document.width, MAX(0, visible.width - frame.width)), MIN(document.height, MAX(0, visible.height - frame.height)));
+	NSMutableArray *none = [NSMutableArray array];
+	for (NSUInteger i = 0; i < [groups count]; i++)
+		[none addObject:@NO];
+	fit.groupScrolls = none;
+	fit.rowWidth = document.width - 2 * margin;
+	return fit;
 }
 
 + (NSSet<NSString *> *)groupsOfWords

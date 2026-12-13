@@ -23,9 +23,10 @@ MUTATIONS = {
                                            '	if (NO) {\n		// Typed and not saved: only the field\'s own Redo.'),
     'a duplicate not shown is put right by deleting the button or Reset All only': (store_source, 'repair:deletable ? TSLaTeXPanelRepairDeleteShape : custom', 'repair:NO ? TSLaTeXPanelRepairDeleteShape : custom'),
     'a duplicate not shown in a default button is put right by its reset': (store_source, 'custom ? TSLaTeXPanelRepairDeleteButton : TSLaTeXPanelRepairResetAll];', 'custom ? TSLaTeXPanelRepairDeleteButton : repair];'),
-    'deleting a custom button keeps its duplicates': (store_source, 'if (identifier == nil || ![deleted containsObject:TSLaTeXPanelNormalizedIdentifier(identifier)])', 'if (YES)'),
+    'deleting a custom button keeps its duplicates': (store_source, '		return identifier == nil || ![gone containsObject:TSLaTeXPanelNormalizedIdentifier(identifier)];', '		return YES;'),
     'a change is written into a Buttons that is not a dictionary': (store_source, '	if (!TSContainerIsSound(current, key))\n		return nil;\n', ''),
     'a place only Reset All puts right leaves the other advice': (pane_source, '	BOOL all = [repairs count] < [problems count] || [repairs containsObject:@(TSLaTeXPanelRepairResetAll)];', '	BOOL all = NO;'),
+    'the command field ignores its own color': (pane_source, 'NSForegroundColorAttributeName: color ?: [NSColor textColor]}', 'NSForegroundColorAttributeName: [NSColor textColor]}'),
     'Edit This Button… always succeeds': (panel_source, '		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];',
                                           '		[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];\n		return YES;'),
 }

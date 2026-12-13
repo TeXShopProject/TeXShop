@@ -7,6 +7,7 @@
 // button opening its group only.
 // Usage: LaTeXPanelPane <completionpanel1.2 nib> <temporary folder>
 #import <Cocoa/Cocoa.h>
+#import <objc/message.h>
 #import "TestAppKitIsolation.h"
 #import "PanelEnvironment.h"
 #import "TSLaTeXPanelStore.h"
@@ -225,6 +226,23 @@ static void CheckPane(void)
 	for (NSUInteger i = 0; i < pane.commandView.textStorage.length; i++)
 		tokens = tokens || [pane.commandView.textStorage attribute:NSAttachmentAttributeName atIndex:i effectiveRange:NULL] != nil;
 	Check(tokens && [[pane textOfField:TSLaTeXPanelPaneFieldCommand] isEqual:marked], @"the marks show as tokens and read back as text");
+
+	// TeXShop colors the field of the command as the source (commandTextDecorator): what the field shows, tokens
+	// too, takes the field's color of text.
+	{
+		__block NSUInteger decorated = 0;
+		TSLaTeXPanelPaneController.commandTextDecorator = ^(NSTextView *view) { decorated++; view.textColor = NSColor.systemOrangeColor; view.backgroundColor = NSColor.blackColor; };
+		TSLaTeXPanelPaneController *colored = MakePane(store, defaults, NULL);
+		TSLaTeXPanelPaneController.commandTextDecorator = nil;
+		[colored showGroup:@"Math" button:@"Math.6"];
+		NSMenuItem *mark = [[NSMenuItem alloc] initWithTitle:@"" action:NULL keyEquivalent:@""];
+		mark.representedObject = @"#SEL#";
+		((void (*)(id, SEL, id))objc_msgSend)(colored, NSSelectorFromString(@"insertMark:"), mark);
+		BOOL orange = colored.commandView.textStorage.length > 0;
+		for (NSUInteger i = 0; i < colored.commandView.textStorage.length; i++)
+			orange = orange && [[colored.commandView.textStorage attribute:NSForegroundColorAttributeName atIndex:i effectiveRange:NULL] isEqual:NSColor.systemOrangeColor];
+		Check(decorated == 1 && orange, [NSString stringWithFormat:@"the field of the command is colored as TeXShop colors it (%lu, %@)", (unsigned long)decorated, colored.commandView.textStorage]);
+	}
 
 	// The search: a list instead of the grid; a result chooses its button in its group.
 	[pane setSearchText:@"varnothing"];

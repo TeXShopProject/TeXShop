@@ -17,6 +17,23 @@ FOUNDATION_EXPORT const CGFloat TSLaTeXPanelLongestWord;
 /// The smallest size a title of a symbol or accent is set in before its middle is left out.
 FOUNDATION_EXPORT const CGFloat TSLaTeXPanelSmallestTitleSize;
 
+/// How the LaTeX Panel's window holds its two rows (a segmented control above a group of buttons) on a screen: each
+/// group whole, or scrolled sideways in a place as wide as the screen allows; and when even that window is larger than
+/// the screen, everything in one scroll view in a window the screen holds.
+@interface TSLaTeXPanelFit : NSObject
+- (instancetype)init NS_UNAVAILABLE;
+/// The size of the window's content.
+@property (readonly) NSSize contentSize;
+/// Whether all of the content scrolls, in a document of `documentSize`; when not, `documentSize` is `contentSize`.
+@property (readonly) BOOL scrollsWhole;
+@property (readonly) NSSize documentSize;
+/// For each row, whether its group scrolls sideways; the place of the group is then the width of the rows, less
+/// than the group's, and as much higher as a scroller is.
+@property (readonly, copy) NSArray<NSNumber *> *groupScrolls;
+/// The width the rows are laid out in: the document's less its margins.
+@property (readonly) CGFloat rowWidth;
+@end
+
 @interface TSLaTeXPanelLayout : NSObject
 
 /// The width of every cell of a group of words: the widest title in `font` and 16 points, 11 more when a button of
@@ -48,6 +65,19 @@ FOUNDATION_EXPORT const CGFloat TSLaTeXPanelSmallestTitleSize;
 												leastSizes:(NSDictionary<NSString *, NSValue *> *)leastSizes
 												   columns:(NSDictionary<NSString *, NSNumber *> *)columns
 										 maximumGroupWidth:(CGFloat)maximumGroupWidth;
+/// The visible part of a screen, as the panel and the settings measure by it; for checks, the one set below.
++ (NSRect)visibleFrameOfScreen:(nullable NSScreen *)screen;
+/// For checks: a visible frame used in place of any screen's (nil for the screens' own).
+@property (class, nullable, copy) NSValue *visibleFrameForChecks;
+/// The height a sideways scroller takes below a group.
++ (CGFloat)scrollerHeight;
+/// How the panel fits a screen whose visible part is `visible` (NSZeroSize: no screen, no limit): `groups`, the
+/// size of each row's group of buttons; `controls`, the width and height of what is above it (with what is beside
+/// it); `spacing`, between them; `frame`, what the window's frame adds to its content. The rows are `margin` apart
+/// and from the edges. First every group that is wider than the screen allows scrolls sideways; when that window
+/// still is not inside `visible`, everything scrolls instead, in a window as large as `visible` holds.
++ (TSLaTeXPanelFit *)fitGroups:(NSArray<NSValue *> *)groups controls:(NSArray<NSValue *> *)controls spacing:(CGFloat)spacing
+						margin:(CGFloat)margin frame:(NSSize)frame visible:(NSSize)visible;
 /// The groups whose cells are as wide as their titles need.
 + (NSSet<NSString *> *)groupsOfWords;
 
