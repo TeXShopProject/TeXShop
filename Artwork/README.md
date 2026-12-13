@@ -83,6 +83,12 @@ size and made smaller only where it would not fit; the braces from `\{` to
 `\Bigg\{` and the other delimiters of the first row of Symbols share a smaller
 size, so that the sizes of `\big` to `\Bigg` can be told apart.
 
+The other shapes that some buttons offer in the menu at their corner follow, named
+after the button's own image with `v` and the number of the shape (`m7v2` for
+`\varnothing`, `s45v2` and `s45v3` for `\leq` and `\leqq`), in the order of `VARIANTS`
+in `generate-latex-panel-images.py`; `TSLaTeXPanelVariantDefinitions` in
+`TSLaTeXPanelController.m` lists the same shapes with their commands.
+
 Regenerate the image sets from the repository root:
 
 ```sh
