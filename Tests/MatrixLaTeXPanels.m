@@ -7,6 +7,7 @@
 //     pictures of the border and grid buttons follow the light or dark appearance.
 //   * LaTeX panel: each group has a segmented control above it that shows its pages; every kind of button
 //     posts the same text as before; the custom buttons have their names whatever LPanelOutlines says;
+//     the environment, typeface and bundled custom buttons show the environment or command they insert;
 //     every button shows a rounded frame under the pointer (always when LPanelOutlines is NO) and its
 //     words in the color of text; the symbols are drawn in the color of text in light and dark appearance.
 //   * Neither panel shows a placeholder title left in its compiled nibs ("Box", "Radio", "Switch", ...).
@@ -610,14 +611,19 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         NSString *expected = [completion[@(buttons[i].key)] objectAtIndex:buttons[i].index];
         Expect([listener.posted.lastObject isEqual:expected], name([NSString stringWithFormat:@"%s posts %@", buttons[i].action, expected]));
     }
-    // The custom buttons have the names of the custom commands, outlined, and the others stay empty.
+    // The custom buttons are outlined and the others stay empty. The titles completion.plist came with name the
+    // command in words: those buttons show the command they insert.
     NSMatrix *custom = [panel valueForKey:@"custombuttonmatrix"];
     NSArray *customized = completion[@"Customized"];
+    NSArray<NSString *> *customNames = @[@"\\section", @"\\subsection", @"\\subsubsection", @"\\section*", @"\\subsection*",
+                                         @"\\subsubsection*", @"\\href", @"\\footnote", @"\\author", @"\\title", @"\\date", @"\\maketitle"];
+    Expect(customized.count == customNames.count * 2, name(@"completion.plist has the 12 custom commands it came with"));
     for (NSInteger tag = 0; tag < 16; tag++) {
         NSButtonCell *cell = [custom cellWithTag:tag];
         BOOL used = tag < (NSInteger)customized.count / 2;
-        Expect(used ? ([cell.title isEqual:customized[tag * 2]] && cell.isBordered && cell.isEnabled) : !cell.isBordered,
-               name([NSString stringWithFormat:@"custom button %ld %@", (long)tag, used ? customized[tag * 2] : @"stays empty"]));
+        NSString *shown = used && tag < (NSInteger)customNames.count ? customNames[tag] : @"";
+        Expect(used ? ([cell.title isEqual:shown] && cell.isBordered && cell.isEnabled) : !cell.isBordered,
+               name([NSString stringWithFormat:@"custom button %ld %@ (%@)", (long)tag, used ? shown : @"stays empty", cell.title]));
     }
     // Every button shows its frame only under the pointer unless LPanelOutlines is NO, with rounded corners;
     // the words and text symbols are in the color of text, not in the gray of a title whose frame is hidden.
@@ -723,6 +729,15 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         for (NSUInteger tag = 0; tag < names.count; tag++)
             Expect([[environments cellWithTag:tag].title isEqual:names[tag]] && [((NSButtonCell *)[environments cellWithTag:tag]).attributedTitle.string isEqual:names[tag]],
                    name([NSString stringWithFormat:@"environment button %lu shows %@ (%@)", (unsigned long)tag, names[tag], [environments cellWithTag:tag].title]));
+    }
+    // Each typeface button shows the command it inserts, as completion.plist says.
+    {
+        NSArray<NSString *> *names = @[@"\\emph", @"\\textrm", @"\\textbf", @"\\textit", @"\\textsc", @"\\textsl", @"\\textmd",
+                                       @"\\textsf", @"\\mathbf", @"\\mathcal", @"\\mathbb", @"\\mathrm", @"\\texttt", @"\\verb"];
+        NSMatrix *typefaces = [panel valueForKey:@"typefacebuttonmatrix"];
+        for (NSUInteger tag = 0; tag < names.count; tag++)
+            Expect([[typefaces cellWithTag:tag].title isEqual:names[tag]] && [((NSButtonCell *)[typefaces cellWithTag:tag]).attributedTitle.string isEqual:names[tag]],
+                   name([NSString stringWithFormat:@"typeface button %lu shows %@ (%@)", (unsigned long)tag, names[tag], [typefaces cellWithTag:tag].title]));
     }
     // Every Math, Symbols and Greek button shows the picture of what it inserts, as TeX sets it, with no title,
     // and VoiceOver reads what it inserts: \varepsilon, \vartheta, \varrho and \varsigma are not shown as
@@ -844,8 +859,9 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     }
 }
 
-// A user who changes what an environment button inserts sees the new environment on the button; a button whose
-// text begins no environment keeps its own title, and one whose environment comes from the selection shows \begin{…}.
+// A user who changes what an environment, typeface or custom button inserts sees the new environment or command on
+// the button; a button whose text begins with neither keeps its own title, one whose environment comes from the
+// selection shows \begin{…}, and a custom button keeps a title the user gave it.
 static void CheckChangedEnvironments(NSString *path) {
     NSString *file = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/TeXShop/LatexPanel/completion.plist"];
     NSData *saved = [NSData dataWithContentsOfFile:file];
@@ -855,17 +871,37 @@ static void CheckChangedEnvironments(NSString *path) {
     environments[5] = @"\\centering #SEL#";
     environments[6] = @"\\begin{#INS#}\n\\end{}";
     environments[7] = @"\\begin{}\n\\end{}";
+    environments[8] = @"% a table\n#SEL#";
     completion[@"Environments"] = environments;
+    NSMutableArray *typefaces = [completion[@"Typeface"] mutableCopy];
+    typefaces[0] = @"\\underline{#SEL##INS#}";
+    typefaces[1] = @"{\\rmfamily #SEL##INS#}";
+    completion[@"Typeface"] = typefaces;
+    NSMutableArray *customized = [completion[@"Customized"] mutableCopy];
+    customized[1] = @"\\chapter{#SEL##INS#}";
+    customized[2] = @"My title";
+    customized[23] = @"Plain text";
+    completion[@"Customized"] = customized;
     [completion writeToFile:file atomically:YES];
     NSWindow *w = nil;
     TSLaTeXPanelController *panel = Load(TSLaTeXPanelController.class, path, &w);
     NSMatrix *matrix = [panel valueForKey:@"environbuttonmatrix"];
-    NSString *kept = [matrix cellWithTag:5].title;
+    NSString *kept = [matrix cellWithTag:8].title;
     Expect([[matrix cellWithTag:4].title isEqual:@"wrapfigure"], @"a changed environment button shows its new environment");
-    Expect([kept isEqual:@"Center"], [NSString stringWithFormat:@"a button that begins no environment keeps the title of the Base nib (%@)", kept]);
+    Expect([kept isEqual:@"Table"], [NSString stringWithFormat:@"a button whose text begins with no environment or command keeps the title of the Base nib (%@)", kept]);
+    Expect([[matrix cellWithTag:5].title isEqual:@"\\centering"], @"an environment button whose text begins with a command shows the command");
     Expect([[matrix cellWithTag:7].title isEqual:@"\\begin{…}"], @"a button whose environment has an empty name shows \\begin{…}");
     Expect([[matrix cellWithTag:6].title isEqual:@"\\begin{…}"], @"a button whose environment has no name shows \\begin{…}");
     Expect([[matrix cellWithTag:0].title isEqual:@"itemize"], @"the other environment buttons are unchanged");
+    NSMatrix *typeface = [panel valueForKey:@"typefacebuttonmatrix"], *custom = [panel valueForKey:@"custombuttonmatrix"];
+    NSString *rm = [typeface cellWithTag:1].title;
+    Expect([[typeface cellWithTag:0].title isEqual:@"\\underline"], @"a changed typeface button shows its new command");
+    Expect(rm.length > 0 && ![rm hasPrefix:@"\\"], [NSString stringWithFormat:@"a typeface button that begins with no command keeps the title of the Base nib (%@)", rm]);
+    Expect([[typeface cellWithTag:2].title isEqual:@"\\textbf"], @"the other typeface buttons are unchanged");
+    Expect([[custom cellWithTag:0].title isEqual:@"\\chapter"], @"a custom button with the title it came with shows its new command");
+    Expect([[custom cellWithTag:1].title isEqual:@"My title"], @"a custom button keeps the title the user gave it");
+    Expect([[custom cellWithTag:11].title isEqual:@"Maketitle"], @"a custom button whose text begins with no command keeps its title");
+    Expect([[custom cellWithTag:2].title isEqual:@"\\subsubsection"], @"the other custom buttons are unchanged");
     [w close];
     [saved writeToFile:file atomically:YES];
 }
@@ -885,5 +921,5 @@ int main(int argc, char **argv) { @autoreleasepool {
         if ([parts[0] isEqual:@"Base"]) CheckChangedEnvironments(parts[2]);
     }
     if (failures) { printf("FAIL: %d problems\n", failures); return 1; }
-    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons, shows on each environment button the environment it begins and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
+    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons, shows on each environment, typeface and bundled custom button the environment or command it inserts and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
 } return 0; }

@@ -243,26 +243,48 @@ static void TSShowPictures(NSMatrix *matrix, NSString *prefix, NSArray *commands
 	}
 }
 
-// The environment buttons show the name of the environment they begin, as completion.plist says, so that each
-// shows what it inserts even when the user changes it: \begin{figure} shows figure, and the button that takes
-// the name of the environment from the selection shows \begin{…}. A button whose text begins no environment
-// keeps its title.
-static void TSShowEnvironmentNames(NSMatrix *matrix, NSArray *commands)
+// The name of what a text of completion.plist inserts, for the title of its button: the environment it begins, as
+// figure for \begin{figure}, or \begin{…} when the name comes from the selection; or the command it begins with,
+// as \textbf or \section*. nil when it begins with neither.
+static NSString *_Nullable TSInsertedName(NSString *command)
 {
 	NSRegularExpression *begin = [NSRegularExpression regularExpressionWithPattern:@"\\\\begin\\{([^{}]*)\\}" options:0 error:NULL];
+	NSTextCheckingResult *found = [begin firstMatchInString:command options:0 range:NSMakeRange(0, [command length])];
+	if (found != nil) {
+		NSString *name = [command substringWithRange:[found rangeAtIndex:1]];
+		return ([name length] == 0 || [name containsString:@"#"]) ? @"\\begin{…}" : name;
+	}
+	NSRegularExpression *macro = [NSRegularExpression regularExpressionWithPattern:@"^\\s*(\\\\[A-Za-z@]+\\*?)" options:0 error:NULL];
+	found = [macro firstMatchInString:command options:0 range:NSMakeRange(0, [command length])];
+	return found != nil ? [command substringWithRange:[found rangeAtIndex:1]] : nil;
+}
+
+// The environment and typeface buttons show the name of what they insert, as completion.plist says, so that each
+// shows it even when the user changes it: \begin{figure} shows figure, \textbf{…} shows \textbf. A button whose
+// text begins with no environment or command keeps its title.
+static void TSShowInsertedNames(NSMatrix *matrix, NSArray *commands)
+{
 	for (NSButtonCell *cell in [matrix cells]) {
 		NSInteger index = [cell tag];
 		if (index < 0 || index >= (NSInteger)[commands count] || ![commands[index] isKindOfClass:[NSString class]])
 			continue;
-		NSString *command = commands[index];
-		NSTextCheckingResult *found = [begin firstMatchInString:command options:0 range:NSMakeRange(0, [command length])];
-		if (found == nil)
-			continue;
-		NSString *name = [command substringWithRange:[found rangeAtIndex:1]];
-		if ([name length] == 0 || [name containsString:@"#"])
-			name = @"\\begin{…}";
-		[cell setTitle:name];
+		NSString *name = TSInsertedName(commands[index]);
+		if (name != nil)
+			[cell setTitle:name];
 	}
+}
+
+// A custom button keeps the title the user gave it. The titles completion.plist came with only name the command
+// in words, so those buttons show the command instead, as the typeface buttons do.
+static BOOL TSIsBundledCustomTitle(NSString *title)
+{
+	static NSSet<NSString *> *titles;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		titles = [NSSet setWithArray:@[@"Section", @"Subsection", @"Subsubscn.", @"Section*", @"Subsection*", @"Subsubscn.*",
+									   @"Href", @"Footnote", @"Author", @"Title", @"Date", @"Maketitle"]];
+	});
+	return [titles containsObject:title];
 }
 
 @implementation TSLaTeXPanelController
@@ -403,7 +425,11 @@ static id _sharedInstance = nil;
 	for (i=0;i<aButtons;i++) {
 		[[custombuttonmatrix cellWithTag:i] setEnabled:YES];
 		[[custombuttonmatrix cellWithTag:i] setBordered:YES];
-		[[custombuttonmatrix cellWithTag:i] setTitle:[arrayCustomized objectAtIndex:(i*2)]];
+		NSString *title = [arrayCustomized objectAtIndex:(i*2)];
+		NSString *command = [arrayCustomized objectAtIndex:(i*2)+1];
+		NSString *name = ([title isKindOfClass:[NSString class]] && [command isKindOfClass:[NSString class]] && TSIsBundledCustomTitle(title))
+			? TSInsertedName(command) : nil;
+		[[custombuttonmatrix cellWithTag:i] setTitle:name ?: title];
 		[[custombuttonmatrix cellWithTag:i] setShowsBorderOnlyWhileMouseInside:
 			[[NSUserDefaults standardUserDefaults] boolForKey:LPanelOutlinesKey]];
 	}
@@ -418,7 +444,8 @@ static id _sharedInstance = nil;
 		return tag < 30 ? tag : tag >= 44 ? tag - 14 : -1;
 	});
 
-	TSShowEnvironmentNames(environbuttonmatrix, arrayEnvironments);
+	TSShowInsertedNames(environbuttonmatrix, arrayEnvironments);
+	TSShowInsertedNames(typefacebuttonmatrix, arrayTypeface);
 
 	[self installVariants];
 	[self arrangeControls];
