@@ -24,12 +24,12 @@
 <main id="content">
 <h1>Modifier la palette LaTeX</h1>
 <p>La palette LaTeX (Fenêtre › Palette LaTeX...) comporte un onglet « Personnalisé » pouvant accueillir jusqu’à seize boutons de votre choix. Les noms des autres boutons ne peuvent pas être modifiés, mais le texte qu’ils insèrent peut l’être.</p>
-<p>Les deux se règlent dans le fichier ~/Library/TeXShop/LatexPanel/completion.plist. Ouvrez-le dans TeXShop et lisez les commentaires placés en tête, qui expliquent l’organisation du fichier. Chaque onglet possède une liste des textes qu’insèrent ses boutons, dans l’ordre des boutons. Dans ces textes, #SEL# représente le texte sélectionné et #INS# l’endroit où va le point d’insertion.</p>
+<p>Les deux se règlent dans le fichier ~/Library/TeXShop/LatexPanel/completion.plist. Ouvrez-le dans TeXShop avec le bouton crayon situé à droite des onglets du bas de la palette et lisez les commentaires placés en tête, qui expliquent l’organisation du fichier. Chaque onglet possède une liste des textes qu’insèrent ses boutons, dans l’ordre des boutons. Dans ces textes, #SEL# représente le texte sélectionné et #INS# l’endroit où va le point d’insertion.</p>
 <p>Les boutons de l’onglet « Personnalisé » se trouvent dans la liste nommée Customized. Chaque bouton est une paire de chaînes : son nom, puis le texte qu’il insère. Par exemple,</p>
 <pre>&lt;string&gt;Section&lt;/string&gt;
 &lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>crée un bouton nommé Section qui insère <code>\section{}</code> autour du texte sélectionné, avec le point d’insertion entre les accolades.</p>
-<p>Enregistrez le fichier en UTF-8. TeXShop le lit à la première ouverture de la palette LaTeX ; relancez donc TeXShop pour voir vos modifications. Conservez toutes les entrées des listes des autres onglets : si le fichier est inutilisable, TeXShop utilise sa propre copie et, au démarrage suivant, remplace le fichier et conserve le vôtre dans ~/Library/TeXShop/Backups.</p>
+<p>crée un bouton qui insère <code>\section{}</code> autour du texte sélectionné, avec le point d’insertion entre les accolades. Le bouton affiche <code>\section</code>, la commande qu’il insère : les douze boutons personnalisés fournis avec le fichier affichent leurs commandes tant qu’ils gardent leur nom à leur place. Un bouton que vous ajoutez ou renommez affiche le nom que vous lui donnez.</p>
+<p>Enregistrez le fichier en UTF-8. La palette affiche vos modifications dès que le fichier est enregistré. Conservez toutes les entrées des listes des autres onglets : si le fichier est inutilisable, TeXShop utilise sa propre copie et, au démarrage suivant, remplace le fichier et conserve le vôtre dans ~/Library/TeXShop/Backups.</p>
 </main>
 </body>
 </html>

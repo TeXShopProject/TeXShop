@@ -24,12 +24,12 @@
 <main id="content">
 <h1>Modificar o Painel LaTeX</h1>
 <p>O Painel LaTeX (Janela › Painel LaTeX…) tem um separador «Personalizado» com até dezasseis botões definidos por si. Os nomes dos outros botões não podem ser alterados, mas o texto que inserem pode.</p>
-<p>Ambos se definem no ficheiro ~/Library/TeXShop/LatexPanel/completion.plist. Abra-o no TeXShop e leia os comentários no início, que explicam como o ficheiro está organizado. Cada separador tem uma lista dos textos que os seus botões inserem, pela ordem dos botões. Nestes textos, #SEL# representa o texto selecionado e #INS# o local para onde vai o ponto de inserção.</p>
+<p>Ambos se definem no ficheiro ~/Library/TeXShop/LatexPanel/completion.plist. Abra-o no TeXShop com o botão do lápis à direita dos separadores de baixo do painel e leia os comentários no início, que explicam como o ficheiro está organizado. Cada separador tem uma lista dos textos que os seus botões inserem, pela ordem dos botões. Nestes textos, #SEL# representa o texto selecionado e #INS# o local para onde vai o ponto de inserção.</p>
 <p>Os botões do separador «Personalizado» estão na lista chamada Customized. Cada botão é um par de cadeias: o nome e, a seguir, o texto que insere. Por exemplo,</p>
 <pre>&lt;string&gt;Section&lt;/string&gt;
 &lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>cria um botão chamado Section que insere <code>\section{}</code> à volta do texto selecionado, com o ponto de inserção dentro das chavetas.</p>
-<p>Guarde o ficheiro em UTF-8. O TeXShop lê-o quando o Painel LaTeX é aberto pela primeira vez, por isso volte a abrir o TeXShop para ver as alterações. Mantenha todas as entradas das listas dos outros separadores: se o ficheiro não puder ser usado, o TeXShop usa a sua própria cópia e, na abertura seguinte, substitui o ficheiro e guarda o seu em ~/Library/TeXShop/Backups.</p>
+<p>cria um botão que insere <code>\section{}</code> à volta do texto selecionado, com o ponto de inserção dentro das chavetas. O botão mostra <code>\section</code>, o comando que insere: os doze botões personalizados que vêm com o ficheiro mostram os seus comandos enquanto mantiverem o nome no seu lugar. Um botão que acrescente ou a que mude o nome mostra o nome que lhe der.</p>
+<p>Guarde o ficheiro em UTF-8. O painel mostra as alterações assim que o ficheiro é guardado. Mantenha todas as entradas das listas dos outros separadores: se o ficheiro não puder ser usado, o TeXShop usa a sua própria cópia e, na abertura seguinte, substitui o ficheiro e guarda o seu em ~/Library/TeXShop/Backups.</p>
 </main>
 </body>
 </html>

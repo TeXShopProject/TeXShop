@@ -19,6 +19,7 @@
 #import "TSMatrixTableView.h"
 #import "TSLaTeXPanelController.h"
 #import "PanelEnvironment.h"
+#import "TSOwnTextFileOpening.h"
 #import <objc/runtime.h>
 
 // Where the pointer is, for the LaTeX panel when its window is made to say so (CheckLaTeXPanel).
@@ -862,6 +863,25 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
 // A user who changes what an environment, typeface or custom button inserts sees the new environment or command on
 // the button; a button whose text begins with neither keeps its own title, one whose environment comes from the
 // selection shows \begin{…}, and a custom button keeps a title the user gave it.
+// The document controller of the test: it records the own text files it is asked to open.
+@interface RecordingOpener : NSDocumentController <TSOwnTextFileOpening>
+@property (strong) NSMutableArray<NSURL *> *opened;
+@end
+@implementation RecordingOpener
+- (void)openOwnTextFileAtURL:(NSURL *)url completionHandler:(void (^)(NSDocument *))completionHandler {
+    if (!self.opened) self.opened = [NSMutableArray array];
+    [self.opened addObject:url];
+}
+@end
+
+// Waits for the panel to take a change of completion.plist, as it does by itself when the folder changes.
+static BOOL WaitFor(BOOL (^done)(void)) {
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:3];
+    while (!done() && [until timeIntervalSinceNow] > 0)
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    return done();
+}
+
 static void CheckChangedEnvironments(NSString *path) {
     NSString *file = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/TeXShop/LatexPanel/completion.plist"];
     NSData *saved = [NSData dataWithContentsOfFile:file];
@@ -872,17 +892,28 @@ static void CheckChangedEnvironments(NSString *path) {
     environments[6] = @"\\begin{#INS#}\n\\end{}";
     environments[7] = @"\\begin{}\n\\end{}";
     environments[8] = @"% a table\n#SEL#";
+    environments[9] = @"  \n\t\\begin{longtable}{ll}\n#SEL#\n\\end{longtable}";
     completion[@"Environments"] = environments;
     NSMutableArray *typefaces = [completion[@"Typeface"] mutableCopy];
     typefaces[0] = @"\\underline{#SEL##INS#}";
     typefaces[1] = @"{\\rmfamily #SEL##INS#}";
+    typefaces[2] = @"\\verb|\\begin{x}|";
+    typefaces[3] = @"% \\begin{ghost}\n\\textbf{x}";
+    typefaces[4] = @"\\section{Guide}\n\\begin{itemize}";
+    typefaces[5] = @"\\café{x}";
+    typefaces[6] = @"\\text_uppercase:n{x}";
+    typefaces[7] = @"\\DeclareExpandableDocumentCommandWithAVeryLongName{x}";
     completion[@"Typeface"] = typefaces;
     NSMutableArray *customized = [completion[@"Customized"] mutableCopy];
     customized[1] = @"\\chapter{#SEL##INS#}";
     customized[2] = @"My title";
     customized[23] = @"Plain text";
+    customized[4] = @"Title";
+    customized[5] = @"\\subtitle{#SEL#}";
+    [customized addObjectsFromArray:@[@"Title", @"\\subtitle{#SEL#}"]];
     completion[@"Customized"] = customized;
     [completion writeToFile:file atomically:YES];
+    [NSUserDefaults.standardUserDefaults setObject:@"YES" forKey:@"LPanelOutlines"];
     NSWindow *w = nil;
     TSLaTeXPanelController *panel = Load(TSLaTeXPanelController.class, path, &w);
     NSMatrix *matrix = [panel valueForKey:@"environbuttonmatrix"];
@@ -897,16 +928,88 @@ static void CheckChangedEnvironments(NSString *path) {
     NSString *rm = [typeface cellWithTag:1].title;
     Expect([[typeface cellWithTag:0].title isEqual:@"\\underline"], @"a changed typeface button shows its new command");
     Expect(rm.length > 0 && ![rm hasPrefix:@"\\"], [NSString stringWithFormat:@"a typeface button that begins with no command keeps the title of the Base nib (%@)", rm]);
-    Expect([[typeface cellWithTag:2].title isEqual:@"\\textbf"], @"the other typeface buttons are unchanged");
+    struct { NSInteger tag; NSString *shown; const char *what; } leading[] = {
+        {2, @"\\verb", "a command at the beginning counts, not an environment quoted after it"},
+        {4, @"\\section", "the first command counts, not an environment on a later line"},
+        {8, @"\\mathbf", "the other typeface buttons are unchanged"}};
+    for (size_t i = 0; i < sizeof leading / sizeof *leading; i++)
+        Expect([[typeface cellWithTag:leading[i].tag].title isEqual:leading[i].shown],
+               [NSString stringWithFormat:@"typeface %ld: %s (%@)", (long)leading[i].tag, leading[i].what, [typeface cellWithTag:leading[i].tag].title]);
+    for (NSNumber *tag in @[@3, @5, @6]) {
+        NSString *title = [typeface cellWithTag:tag.integerValue].title;
+        Expect(title.length > 0 && ![title hasPrefix:@"\\"] && ![title isEqual:@"ghost"],
+               [NSString stringWithFormat:@"typeface %@ keeps its title: a comment, a command named in other letters or in LaTeX3 names no command (%@)", tag, title]);
+    }
+    Expect([[matrix cellWithTag:9].title isEqual:@"longtable"], @"an environment after spaces and new lines counts");
+    Expect(typeface.cellSize.width <= 180, [NSString stringWithFormat:@"a long command does not make its buttons wider than 180 points (%.0f)", typeface.cellSize.width]);
     Expect([[custom cellWithTag:0].title isEqual:@"\\chapter"], @"a custom button with the title it came with shows its new command");
     Expect([[custom cellWithTag:1].title isEqual:@"My title"], @"a custom button keeps the title the user gave it");
     Expect([[custom cellWithTag:11].title isEqual:@"Maketitle"], @"a custom button whose text begins with no command keeps its title");
-    Expect([[custom cellWithTag:2].title isEqual:@"\\subsubsection"], @"the other custom buttons are unchanged");
+    Expect([[custom cellWithTag:2].title isEqual:@"Title"], @"a custom button renamed to another title it came with keeps that title");
+    Expect([[custom cellWithTag:12].title isEqual:@"Title"] && [custom cellWithTag:12].isEnabled, @"a custom button added with a title the file came with keeps it");
+    Expect([[custom cellWithTag:3].title isEqual:@"\\section*"], @"the other custom buttons are unchanged");
+
+    // The pencil button at the right of the lower group's segmented control opens completion.plist.
+    NSArray<NSSegmentedControl *> *choosers = [panel valueForKey:@"pageChoosers"];
+    NSButton *edit = [panel valueForKey:@"editButton"];
+    RecordingOpener *opener = (RecordingOpener *)NSDocumentController.sharedDocumentController;
+    [opener.opened removeAllObjects];
+    Expect(edit.superview == w.contentView && !edit.isBordered && edit.image != nil && edit.title.length == 0
+           && [edit.toolTip isEqual:edit.accessibilityLabel] && [edit.toolTip hasPrefix:@"Edit LaTeX Panel Buttons"],
+           [NSString stringWithFormat:@"the pencil button is in the panel, with a tip and a label for VoiceOver (%@)", edit.toolTip]);
+    Expect(choosers.count == 2 && NSMinX(edit.frame) > NSMaxX(choosers[1].frame) && NSMaxX(edit.frame) <= NSWidth(w.contentView.bounds)
+           && fabs(NSMidY(edit.frame) - NSMidY(choosers[1].frame)) <= 1, @"the pencil button is at the right of the lower segmented control");
+    [edit performClick:nil];
+    Expect(opener.opened.count == 1 && [opener.opened.firstObject.path.stringByResolvingSymlinksInPath isEqual:file.stringByResolvingSymlinksInPath],
+           [NSString stringWithFormat:@"the pencil button opens completion.plist as one of TeXShop's own text files (%@)", opener.opened.firstObject.path]);
+
+    // Saved again, completion.plist changes the panel at once: fewer custom buttons, other commands, and the
+    // panel keeps its top left corner. A file that cannot be read leaves the buttons as they are.
+    NSPoint corner = NSMakePoint(NSMinX(w.frame), NSMaxY(w.frame));
+    NSMutableDictionary *changed = [completion mutableCopy];
+    NSMutableArray *fewer = [[completion[@"Customized"] subarrayWithRange:NSMakeRange(0, 4)] mutableCopy];
+    fewer[1] = @"\\paragraph{#SEL#}";
+    changed[@"Customized"] = fewer;
+    NSMutableArray *typefaces2 = [typefaces mutableCopy];
+    typefaces2[0] = @"\\uline{#SEL#}";
+    changed[@"Typeface"] = typefaces2;
+    [changed writeToFile:file atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:@"\\uline"]; }), @"a saved completion.plist shows on the panel by itself");
+    Expect([((NSButtonCell *)[typeface cellWithTag:0]).attributedTitle.string isEqual:@"\\uline"], @"the new title is drawn in the color of text as the others");
+    Expect([[custom cellWithTag:0].title isEqual:@"\\paragraph"] && [custom cellWithTag:0].isEnabled && [custom cellWithTag:0].isBordered
+           && [[custom cellWithTag:1].title isEqual:@"My title"], @"the custom buttons take their new commands and keep the titles given them");
+    BOOL emptied = YES;
+    for (NSInteger tag = 2; tag < 16; tag++) {
+        NSButtonCell *cell = [custom cellWithTag:tag];
+        emptied = emptied && !cell.isEnabled && !cell.isBordered && cell.title.length == 0;
+    }
+    Expect(emptied, @"the custom buttons no longer in the file are empty");
+    Expect(NSEqualPoints(corner, NSMakePoint(NSMinX(w.frame), NSMaxY(w.frame))), @"the panel keeps its top left corner when it takes the file again");
+    NSMutableArray *more = [NSMutableArray array];
+    for (NSInteger i = 0; i < 16; i++) [more addObjectsFromArray:@[[NSString stringWithFormat:@"B%ld", (long)i], @"\\relax"]];
+    more[0] = @"A much longer name of a button";
+    CGFloat narrow = custom.cellSize.width;
+    changed[@"Customized"] = more;
+    [changed writeToFile:file atomically:YES];
+    Expect(WaitFor(^{ return [[custom cellWithTag:15].title isEqual:@"B15"]; }) && [custom cellWithTag:15].isEnabled && [custom cellWithTag:15].isBordered,
+           @"sixteen custom buttons from a saved file");
+    Expect(custom.cellSize.width > narrow + 40 && NSMaxX([custom convertRect:custom.bounds toView:nil]) <= NSWidth(w.contentView.bounds),
+           [NSString stringWithFormat:@"the buttons and the panel widen for a longer name (%.0f -> %.0f)", narrow, custom.cellSize.width]);
+    BOOL followed = NO;
+    for (NSTrackingArea *area in custom.trackingAreas)
+        followed = followed || ((area.options & NSTrackingMouseMoved) && NSEqualRects(area.rect, custom.bounds));
+    Expect(followed, @"the custom buttons follow the pointer over the matrix as it now is");
+    [@"not a list" writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    ((void (*)(id, SEL))objc_msgSend)(panel, NSSelectorFromString(@"reloadCompletionIfChanged"));
+    Expect([[custom cellWithTag:15].title isEqual:@"B15"] && [[typeface cellWithTag:0].title isEqual:@"\\uline"],
+           @"a file that cannot be read leaves the buttons as they are");
     [w close];
     [saved writeToFile:file atomically:YES];
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
+    // The first document controller made is the application's.
+    (void)[RecordingOpener new];
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
     TSInstallPanelEnvironment();
@@ -921,5 +1024,5 @@ int main(int argc, char **argv) { @autoreleasepool {
         if ([parts[0] isEqual:@"Base"]) CheckChangedEnvironments(parts[2]);
     }
     if (failures) { printf("FAIL: %d problems\n", failures); return 1; }
-    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons, shows on each environment, typeface and bundled custom button the environment or command it inserts and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
+    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons, opens completion.plist from its pencil button and follows it when it is saved, shows on each environment, typeface and bundled custom button the environment or command it inserts and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
 } return 0; }

@@ -8,6 +8,7 @@
 "Print Source..." = "Quelltext drucken …";
 "Set Project Root..." = "Hauptdatei festlegen …";
 "LaTeX Panel..." = "LaTeX-Palette …";
+"Edit LaTeX Panel Buttons…" = "Tasten der LaTeX-Palette bearbeiten …";
 "Close LaTeX Panel" = "LaTeX-Palette schließen";
 "Matrix Panel..." = "Matrix-Palette …";
 "Close Matrix Panel" = "Matrix-Palette schließen";

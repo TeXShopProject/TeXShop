@@ -24,12 +24,12 @@
 <main id="content">
 <h1>Modificar o Painel LaTeX</h1>
 <p>O Painel LaTeX (Janela › Painel LaTeX...) tem uma aba Personalizado com até dezesseis botões seus. Os nomes dos outros botões não podem ser alterados, mas o texto que eles inserem pode.</p>
-<p>Ambos são definidos no arquivo ~/Library/TeXShop/LatexPanel/completion.plist. Abra-o no TeXShop e leia os comentários no início, que explicam como o arquivo está organizado. Cada aba tem uma lista dos textos que os seus botões inserem, na ordem dos botões. Nesses textos, #SEL# representa o texto selecionado e #INS# o lugar para onde vai o ponto de inserção.</p>
+<p>Ambos são definidos no arquivo ~/Library/TeXShop/LatexPanel/completion.plist. Abra-o no TeXShop com o botão de lápis à direita das abas de baixo do painel e leia os comentários no início, que explicam como o arquivo está organizado. Cada aba tem uma lista dos textos que os seus botões inserem, na ordem dos botões. Nesses textos, #SEL# representa o texto selecionado e #INS# o lugar para onde vai o ponto de inserção.</p>
 <p>Os botões da aba Personalizado estão na lista chamada Customized. Cada botão é um par de textos: o seu nome e, depois, o texto que ele insere. Por exemplo,</p>
 <pre>&lt;string&gt;Section&lt;/string&gt;
 &lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>cria um botão chamado Section que insere <code>\section{}</code> em volta do texto selecionado, com o ponto de inserção dentro das chaves.</p>
-<p>Salve o arquivo em UTF-8. O TeXShop o lê quando o Painel LaTeX é aberto pela primeira vez; por isso, abra o TeXShop de novo para ver as suas alterações. Mantenha todas as entradas das listas das outras abas: se o arquivo não puder ser usado, o TeXShop usa a própria cópia e, na próxima vez que for iniciado, substitui o arquivo e guarda o seu em ~/Library/TeXShop/Backups.</p>
+<p>cria um botão que insere <code>\section{}</code> em volta do texto selecionado, com o ponto de inserção dentro das chaves. O botão mostra <code>\section</code>, o comando que insere: os doze botões personalizados que vêm com o arquivo mostram seus comandos enquanto mantiverem o nome no seu lugar. Um botão que você adicionar ou renomear mostra o nome que você der a ele.</p>
+<p>Salve o arquivo em UTF-8. O painel mostra as suas alterações assim que o arquivo é salvo. Mantenha todas as entradas das listas das outras abas: se o arquivo não puder ser usado, o TeXShop usa a própria cópia e, na próxima vez que for iniciado, substitui o arquivo e guarda o seu em ~/Library/TeXShop/Backups.</p>
 </main>
 </body>
 </html>

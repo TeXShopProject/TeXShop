@@ -25,12 +25,12 @@
 <h1>Die LaTeX-Palette anpassen</h1>
 
 <p>Die LaTeX-Palette (Fenster › LaTeX-Palette …) hat eine Seite „Eigene“ mit bis zu sechzehn eigenen Tasten. Die Namen der übrigen Tasten lassen sich nicht ändern, wohl aber der Text, den sie einfügen.</p>
-<p>Beides wird in der Datei ~/Library/TeXShop/LatexPanel/completion.plist festgelegt. Öffnen Sie sie in TeXShop und lesen Sie die Kommentare am Anfang, die den Aufbau der Datei erklären. Jede Seite hat eine Liste der Texte, die ihre Tasten einfügen, in der Reihenfolge der Tasten. In diesen Texten steht #SEL# für den ausgewählten Text und #INS# für die Stelle, an die die Einfügemarke kommt.</p>
+<p>Beides wird in der Datei ~/Library/TeXShop/LatexPanel/completion.plist festgelegt. Öffnen Sie sie mit der Stifttaste rechts neben den unteren Reitern der Palette in TeXShop und lesen Sie die Kommentare am Anfang, die den Aufbau der Datei erklären. Jede Seite hat eine Liste der Texte, die ihre Tasten einfügen, in der Reihenfolge der Tasten. In diesen Texten steht #SEL# für den ausgewählten Text und #INS# für die Stelle, an die die Einfügemarke kommt.</p>
 <p>Die Tasten der Seite „Eigene“ stehen in der Liste namens Customized. Jede Taste ist ein Paar von Zeichenketten: ihr Name, dann der Text, den sie einfügt. Zum Beispiel ergibt</p>
 <pre>&lt;string&gt;Section&lt;/string&gt;
 &lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>eine Taste namens Section, die <code>\section{}</code> um den ausgewählten Text einfügt, mit der Einfügemarke in den Klammern.</p>
-<p>Sichern Sie die Datei in UTF-8. TeXShop liest sie, wenn die LaTeX-Palette zum ersten Mal geöffnet wird; starten Sie TeXShop daher neu, um Ihre Änderungen zu sehen. Behalten Sie jeden Eintrag in den Listen der anderen Seiten bei: Ist die Datei nicht verwendbar, verwendet TeXShop seine eigene Kopie, ersetzt die Datei beim nächsten Start und bewahrt Ihre in ~/Library/TeXShop/Backups auf.</p>
+<p>eine Taste, die <code>\section{}</code> um den ausgewählten Text einfügt, mit der Einfügemarke in den Klammern. Die Taste zeigt <code>\section</code>, den Befehl, den sie einfügt: Die zwölf eigenen Tasten, mit denen die Datei kommt, zeigen ihre Befehle, solange sie ihre Namen an ihrer Stelle behalten. Eine Taste, die Sie hinzufügen oder umbenennen, zeigt den Namen, den Sie ihr geben.</p>
+<p>Sichern Sie die Datei in UTF-8. Die Palette zeigt Ihre Änderungen, sobald die Datei gesichert ist. Behalten Sie jeden Eintrag in den Listen der anderen Seiten bei: Ist die Datei nicht verwendbar, verwendet TeXShop seine eigene Kopie, ersetzt die Datei beim nächsten Start und bewahrt Ihre in ~/Library/TeXShop/Backups auf.</p>
 </main>
 </body>
 </html>
