@@ -1034,7 +1034,8 @@ static void CheckChangedEnvironments(NSString *path) {
     NSString *again = saveWith(@"\\again");
     [changed writeToFile:file atomically:YES];
     Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:again]; }), @"the folder made again is watched from then on");
-    NSString *elsewhere = [NSHomeDirectory() stringByAppendingPathComponent:@"Elsewhere"];
+    // Far from the panel's folder, so that only what leads to the file is watched there.
+    NSString *elsewhere = [NSHomeDirectory() stringByAppendingPathComponent:@"Deep/A/B/Elsewhere"];
     [NSFileManager.defaultManager createDirectoryAtPath:elsewhere withIntermediateDirectories:YES attributes:nil error:NULL];
     NSString *real = [elsewhere stringByAppendingPathComponent:@"panel.plist"];
     NSString *linked = saveWith(@"\\linked");
@@ -1045,6 +1046,31 @@ static void CheckChangedEnvironments(NSString *path) {
     NSString *target = saveWith(@"\\target");
     [changed writeToFile:real atomically:YES];
     Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:target]; }), @"the file a symbolic link points to, saved again, shows on the panel");
+    // A folder the link leads into, moved away and made again; a link to a link, the second one changed.
+    NSString *away = [elsewhere stringByAppendingString:@"-away"];
+    [NSFileManager.defaultManager moveItemAtPath:elsewhere toPath:away error:NULL];
+    WaitFor(^BOOL{ return NO; });
+    [NSFileManager.defaultManager createDirectoryAtPath:elsewhere withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *back = saveWith(@"\\back");
+    [changed writeToFile:real atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:back]; }), @"the folder a symbolic link leads into, made again, shows on the panel");
+    NSString *middle = [NSHomeDirectory() stringByAppendingPathComponent:@"Deep/M/N/middle.plist"], *other = [elsewhere stringByAppendingPathComponent:@"other.plist"];
+    [NSFileManager.defaultManager createDirectoryAtPath:middle.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:middle withDestinationPath:real error:NULL];
+    [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:file withDestinationPath:middle error:NULL];
+    WaitFor(^BOOL{ return NO; });
+    NSString *chained = saveWith(@"\\chained");
+    [changed writeToFile:other atomically:YES];
+    WaitFor(^BOOL{ return NO; });
+    [NSFileManager.defaultManager removeItemAtPath:middle error:NULL];
+    [NSFileManager.defaultManager createSymbolicLinkAtPath:middle withDestinationPath:other error:NULL];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:chained]; }), @"a link to a link, the second one changed, shows the file it leads to");
+    NSString *chainedAgain = saveWith(@"\\chainedagain");
+    [changed writeToFile:other atomically:YES];
+    Expect(WaitFor(^{ return [[typeface cellWithTag:0].title isEqual:chainedAgain]; }), @"the file the changed link leads to, saved, shows on the panel");
+    [NSFileManager.defaultManager removeItemAtPath:away error:NULL];
+    [NSFileManager.defaultManager removeItemAtPath:middle error:NULL];
     NSString *unlinked = saveWith(@"\\unlinked");
     [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
     [changed writeToFile:file atomically:YES];
@@ -1060,7 +1086,7 @@ static void CheckChangedEnvironments(NSString *path) {
                [NSString stringWithFormat:@"a file that cannot be used leaves the buttons as they are (%@)", [broken class]]);
     }
     [NSFileManager.defaultManager removeItemAtPath:moved error:NULL];
-    [NSFileManager.defaultManager removeItemAtPath:elsewhere error:NULL];
+    [NSFileManager.defaultManager removeItemAtPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Deep"] error:NULL];
     [w close];
     [saved writeToFile:file atomically:YES];
     [NSFileManager.defaultManager removeItemAtPath:[bundledFolder stringByDeletingLastPathComponent] error:NULL];

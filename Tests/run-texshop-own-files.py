@@ -25,13 +25,16 @@ character conversions for TeX are stand-ins that record their use.
   a copy written elsewhere, or a failed save, leaves the document as it was; a command completion
   file whose new text does not fit its old encoding is written in UTF-8; a duplicate is read as
   the same kind of file; while a command completion file is open, nothing is registered in it.
---mutation=own-read, own-save, own-convert, own-unreadable-magic, save-target, autosave-elsewhere,
+--mutation=own-read, own-save, own-convert, save-target, autosave-elsewhere,
 completion-encoding, own-preview, chosen-encoding, duplicate-plain, completion-registration,
 record-kind, move-kind, panel-encoding, save-to-list, preview-counts check that each of these is tested."""
 from pathlib import Path
-import subprocess, sys, tempfile
+import re, subprocess, sys, tempfile
 root = Path(__file__).resolve().parents[1]
 mutation = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--mutation=')), None)
+known = set(re.findall(r"mutation == '([\w-]+)'", open(__file__, encoding='utf-8').read()))
+if mutation is not None and mutation not in known:
+    sys.exit(f'unknown mutation {mutation}')
 s = (root/'Sources/Document/TSDocument.m').read_text(encoding='utf-8')
 def cut(start, end):
     a = s.index(start); return s[a:s.index(end, a)]

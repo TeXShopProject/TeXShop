@@ -1031,17 +1031,33 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		[controller openDocumentWithContentsOfURL:url display:YES completionHandler:^(__unused NSDocument *document, __unused BOOL open, __unused NSError *error) {}];
 }
 
-// completion.plist is watched, as the file it is and the file it links to, each with its folder (a file saved there
+// completion.plist is watched, with every link on the way to the file it is, each with its folder (a file saved there
 // replaces it) and the folder above (the folder may be made again). Whatever happens, the watching starts again on what is there.
 - (void)watchCompletion
 {
 	for (dispatch_source_t watcher in self.completionWatchers)
 		dispatch_source_cancel(watcher);
-	NSString *link = TSCompletionPath(), *file = [link stringByResolvingSymlinksInPath];
+	// Every link on the way to the file, and the file, each with its folder and the folder above; for one that is
+	// missing, the nearest folder that is there, which tells when it is made again.
+	NSFileManager *manager = [NSFileManager defaultManager];
 	NSMutableOrderedSet<NSString *> *paths = [NSMutableOrderedSet orderedSet];
-	for (NSString *path in @[link, file]) {
+	NSString *path = TSCompletionPath();
+	for (NSInteger step = 0; step < 32 && path != nil; step++) {
 		NSString *folder = [path stringByDeletingLastPathComponent];
 		[paths addObjectsFromArray:@[path, folder, [folder stringByDeletingLastPathComponent]]];
+		NSString *destination = [manager destinationOfSymbolicLinkAtPath:path error:NULL];
+		path = destination == nil ? nil : [([destination isAbsolutePath] ? destination : [folder stringByAppendingPathComponent:destination]) stringByStandardizingPath];
+		// A link that leads into a linked folder is followed through it.
+		if (path != nil && ![manager fileExistsAtPath:[path stringByDeletingLastPathComponent]])
+			[paths addObject:[path stringByDeletingLastPathComponent]];
+		else if (path != nil)
+			[paths addObject:[[path stringByDeletingLastPathComponent] stringByResolvingSymlinksInPath]];
+	}
+	for (NSString *missing in [paths copy]) {
+		NSString *there = missing;
+		while ([there length] > 1 && ![manager fileExistsAtPath:there])
+			there = [there stringByDeletingLastPathComponent];
+		[paths addObject:there];
 	}
 	NSMutableArray<dispatch_source_t> *watchers = [NSMutableArray array];
 	__weak TSLaTeXPanelController *weakSelf = self;
