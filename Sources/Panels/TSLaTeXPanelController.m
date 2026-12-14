@@ -197,8 +197,14 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 @property BOOL laysOutPages;
 @property BOOL screenToBeAsked;
 @property BOOL toBeLaidOutAgain;
-// Whether the panel is shown, as the screen it goes by goes (TSLaTeXPanelLayout panelShown).
-@property (nonatomic) BOOL referenceShown;
+// Whether the panel is open: shown from the menu or as a source comes to the front, until it is hidden as a Preview
+// does or begins to close. It stays open while TeXShop is inactive and AppKit hides it (hidesOnDeactivate).
+@property (nonatomic) BOOL panelOpen;
+// Whether TeXShop is inactive, as its notices tell (not known inactive before the first of them).
+@property (nonatomic) BOOL applicationInactive;
+// Whether the panel is shown, as the screen it goes by and its place go (TSLaTeXPanelLayout panelShown): open and
+// TeXShop active. Covered by other windows, it is still shown.
+@property (nonatomic, readonly) BOOL referenceShown;
 @end
 
 // The custom buttons: 5 rows of 6, tags 0-29 from the top left, row by row.
@@ -224,6 +230,19 @@ static id _sharedInstance = nil;
 {
 	if ((self = [super init])) {
 		shown = NO;
+	}
+	return self;
+}
+
+// Every way of making the panel comes here: TeXShop becoming inactive or active is followed from the start, as the
+// panel may be made while TeXShop is inactive.
+- (instancetype)initWithWindow:(nullable NSWindow *)window
+{
+	if ((self = [super initWithWindow:window])) {
+		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applicationActiveDidChange:)
+													 name:NSApplicationDidResignActiveNotification object:nil];
+		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applicationActiveDidChange:)
+													 name:NSApplicationDidBecomeActiveNotification object:nil];
 	}
 	return self;
 }
@@ -436,9 +455,10 @@ static id _sharedInstance = nil;
 	}
 
 	[self applyButtons];
-	// Not shown yet: the screen of its place is the one it goes by (TSLaTeXPanelLayout panelShown).
-	TSLaTeXPanelLayout.panelShown = NO;
+	// The panel's state is its own, not the nib's: open already when the nib is loaded to show it (TSLaTeXPanelLayout
+	// panelShown).
 	TSLaTeXPanelLayout.panelWindow = [self window];
+	TSLaTeXPanelLayout.panelShown = self.referenceShown;
 	// Laid out by that screen, which is asked after (layoutPagesKeepingTop:).
 	[self arrangeControls];
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)
@@ -901,7 +921,7 @@ static id _sharedInstance = nil;
 	// if latex panel is hidden, show it
 	if (shown)
 		[self followScreenAfter:^{
-			self.referenceShown = YES;
+			self.panelOpen = YES;
 			[[self window] orderFront:self];
 		}];
 }
@@ -911,7 +931,7 @@ static id _sharedInstance = nil;
 	// if latex panel is visible, hide it
 	if (shown)
 		[self followScreenAfter:^{
-			self.referenceShown = NO;
+			self.panelOpen = NO;
 			[[self window] orderOut:self];
 		}];
 }
@@ -921,7 +941,7 @@ static id _sharedInstance = nil;
 	shown = YES;
 	// Laid out first by the screen it now goes by, then kept on that screen at the size it has then.
 	[self followScreenAfter:^{
-		self.referenceShown = YES;
+		self.panelOpen = YES;
 		[super showWindow:sender];
 	}];
 	[self keepOnScreen];
@@ -972,16 +992,44 @@ static id _sharedInstance = nil;
 }
 
 // Whether the panel is shown, as the screen it goes by and its place go (TSLaTeXPanelLayout panelShown): the one
-// state they follow, set as the panel is shown, hidden or closed, never read from its window.
+// state they follow, from the panel being open and TeXShop active, never read from its window.
 - (BOOL)referenceShown
 {
-	return TSLaTeXPanelLayout.panelShown;
+	return self.panelOpen && !self.applicationInactive;
 }
 
-- (void)setReferenceShown:(BOOL)referenceShown
+- (void)setPanelOpen:(BOOL)panelOpen
+{
+	_panelOpen = panelOpen;
+	[self publishReferenceShown];
+}
+
+- (void)setApplicationInactive:(BOOL)applicationInactive
+{
+	_applicationInactive = applicationInactive;
+	[self publishReferenceShown];
+}
+
+// Before the nib is loaded, the state waits for it (windowDidLoad).
+- (void)publishReferenceShown
 {
 	if ([self isWindowLoaded] && TSLaTeXPanelLayout.panelWindow == [self window])
-		TSLaTeXPanelLayout.panelShown = referenceShown;
+		TSLaTeXPanelLayout.panelShown = self.referenceShown;
+}
+
+// TeXShop inactive, AppKit hides the panel, which stays open: by the screen of its place, neither kept on a screen nor
+// its place kept. Active again, it is shown: by the screen it is on, kept inside it.
+- (void)applicationActiveDidChange:(NSNotification *)notification
+{
+	BOOL inactive = [[notification name] isEqualToString:NSApplicationDidResignActiveNotification];
+	if (![self isWindowLoaded]) {
+		self.applicationInactive = inactive;
+		return;
+	}
+	[self followScreenAfter:^{
+		self.applicationInactive = inactive;
+	}];
+	[self keepOnScreen];
 }
 
 - (void)screensDidChange:(NSNotification *)notification
@@ -1082,7 +1130,7 @@ static id _sharedInstance = nil;
 - (void)hideWindow:(id)sender
 {
 	shown = NO;
-	self.referenceShown = NO;
+	self.panelOpen = NO;
 	[[self window] close];
 }
 
@@ -1094,7 +1142,7 @@ static id _sharedInstance = nil;
         [myItem setTag:0];
 	// Hidden from now on, though the window is still visible as it closes: neither kept on a screen nor its place kept.
 	[self followScreenAfter:^{
-		self.referenceShown = NO;
+		self.panelOpen = NO;
 	}];
 }
 

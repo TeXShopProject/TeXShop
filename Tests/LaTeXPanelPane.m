@@ -1685,6 +1685,96 @@ static void CheckPanel(NSString *nib)
 			  [NSString stringWithFormat:@"seventeenth 02: the long name set, told of another screen inside the layout: by the right screen after it (%@)", state()]);
 		DuringSetFrame = nil;
 
+		// Eighteenth 02: TeXShop inactive, AppKit hides the panel, which stays open. Covered by other windows only, it is
+		// still shown; hidden as TeXShop becomes inactive: by the left screen of its place, the screens changing then
+		// neither moving it nor changing its place, nor a move of its window; active again: by the right screen, kept
+		// inside it.
+		[panelWindow setFrameOrigin:NSMakePoint(620, 100)];
+		told = 0;
+		[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:panelWindow];
+		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && same() && told == 0 && NSMinX(panelWindow.frame) == 620 && kept() == 620,
+			  [NSString stringWithFormat:@"eighteenth 02: covered by other windows at x = 620: still shown, by the right screen (%@)", state()]);
+		PanelVisibleForCheck = NO;
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidResignActiveNotification object:NSApp];
+		[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:panelWindow];
+		Check(!TSLaTeXPanelLayout.panelShown && panel.toBeShown && width() == 96 && same() && told == 1 && toldInLayOut == 0
+			  && NSMinX(panelWindow.frame) == 620 && kept() == 620,
+			  [NSString stringWithFormat:@"eighteenth 02: hidden as TeXShop becomes inactive: by the left screen of its place, still open (%@)", state()]);
+		right.standInFrame = NSMakeRect(640, 0, 1320, 900);
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+		Check(!TSLaTeXPanelLayout.panelShown && width() == 96 && same() && NSMinX(panelWindow.frame) == 620 && kept() == 620,
+			  [NSString stringWithFormat:@"eighteenth 02: the right screen narrower while inactive: not moved, its place kept (%@)", state()]);
+		[panelWindow setFrameOrigin:NSMakePoint(660, 100)];
+		Check(kept() == 620 && width() == 96, [NSString stringWithFormat:@"eighteenth 02: its window moved while inactive: its place kept (%@)", state()]);
+		// Active again inside the right screen, its window not moved: by the right screen all the same.
+		PanelVisibleForCheck = YES;
+		told = 0;
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidBecomeActiveNotification object:NSApp];
+		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && same() && told == 1 && NSMinX(panelWindow.frame) == 660,
+			  [NSString stringWithFormat:@"eighteenth 02: active again inside the right screen: by it, not moved (%@)", state()]);
+		// Inactive again at x = 620, and active again there.
+		[panelWindow setFrameOrigin:NSMakePoint(620, 100)];
+		PanelVisibleForCheck = NO;
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidResignActiveNotification object:NSApp];
+		Check(!TSLaTeXPanelLayout.panelShown && width() == 96 && kept() == 620, [NSString stringWithFormat:@"eighteenth 02: inactive again at x = 620 (%@)", state()]);
+		PanelVisibleForCheck = YES;
+		told = 0;
+		DeepestLayOut = 0;
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidBecomeActiveNotification object:NSApp];
+		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && same() && told == 1 && toldInLayOut == 0 && DeepestLayOut == 1
+			  && NSMinX(panelWindow.frame) == 640 && kept() == 640,
+			  [NSString stringWithFormat:@"eighteenth 02: active again: by the right screen, kept inside it (%@)", state()]);
+		right.standInFrame = NSMakeRect(640, 0, 1440, 900);
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+
+		// Eighteenth 01: a panel whose nib is not loaded yet, shown from the menu or as a source window becomes key with
+		// it set to be shown, its place at x = 620. Shown once its nib is loaded: by the right screen, kept inside it,
+		// the panel and the settings alike. The panel made first is hidden and no longer listens.
+		[panel pdfWindowDidBecomeKey:nil];
+		[NSNotificationCenter.defaultCenter removeObserver:panel];
+		NSString *nibPath = [[nib lastPathComponent] hasPrefix:@"keyedobjects"] ? [nib stringByDeletingLastPathComponent] : nib;
+		for (NSInteger way = 0; way < 2; way++) {
+			// Hidden at x = 620: by the left screen first.
+			PanelVisibleForCheck = NO;
+			[defaults setFloat:620 forKey:@"PanelOriginX"];
+			[defaults setFloat:100 forKey:@"PanelOriginY"];
+			[TSLaTeXPanelLayout checkReferenceScreenWithKeptOrigin:NSMakePoint(620, 100)];
+			TSLaTeXPanelController *fresh = [TSLaTeXPanelController alloc];
+			fresh = [fresh initWithWindowNibPath:nibPath owner:fresh];
+			// TeXShop makes one panel; a second one here would be cascaded from the window of the first.
+			fresh.shouldCascadeWindows = NO;
+			NSString *wayName = way == 0 ? @"from the menu" : @"as a source window becomes key";
+			Check(!fresh.isWindowLoaded && width() == 96, [NSString stringWithFormat:@"eighteenth 01 %@: not made yet, the settings by the left screen (%@)", wayName, state()]);
+			BroughtForward = 0;
+			told = 0;
+			PanelVisibleForCheck = YES;
+			if (way == 0)
+				[fresh showWindow:nil];
+			else {
+				[fresh showWithSourceInFront:NO];
+				Check(!fresh.isWindowLoaded, @"eighteenth 01: set to be shown, not made");
+				[fresh textWindowDidBecomeKey:nil];
+			}
+			NSMatrix *freshFunctions = [fresh valueForKey:@"functionsbuttonmatrix"], *freshCustoms = [fresh valueForKey:@"custombuttonmatrix"];
+			NSWindow *freshWindow = fresh.window;
+			Check(fresh.isWindowLoaded && TSLaTeXPanelLayout.panelWindow == freshWindow && TSLaTeXPanelLayout.panelShown && BroughtForward == 1
+				  && freshFunctions.cellSize.width == byRight && freshCustoms.cellSize.width == byRight && width() == byRight && told == 1
+				  && NSMinX(freshWindow.frame) == 640 && kept() == 640,
+				  [NSString stringWithFormat:@"eighteenth 01 %@: made and shown: by the right screen, kept inside it (shown %d, brought %lu, panel %.0f, custom %.0f, settings %.0f, x %.0f, kept %.0f, told %lu)",
+				   wayName, TSLaTeXPanelLayout.panelShown, (unsigned long)BroughtForward, freshFunctions.cellSize.width, freshCustoms.cellSize.width, width(),
+				   NSMinX(freshWindow.frame), kept(), (unsigned long)told]);
+			// TeXShop inactive and active again, followed from the panel's making.
+			PanelVisibleForCheck = NO;
+			[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidResignActiveNotification object:NSApp];
+			BOOL hiddenInactive = !TSLaTeXPanelLayout.panelShown;
+			PanelVisibleForCheck = YES;
+			[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidBecomeActiveNotification object:NSApp];
+			Check(hiddenInactive && TSLaTeXPanelLayout.panelShown, [NSString stringWithFormat:@"eighteenth 01 %@: TeXShop inactive and active again is followed", wayName]);
+			[fresh pdfWindowDidBecomeKey:nil];
+			[NSNotificationCenter.defaultCenter removeObserver:fresh];
+			PanelVisibleForCheck = NO;
+		}
+
 		method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(setFrame:display:)), OriginalSetFrame);
 		method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(setFrameOrigin:)), OriginalSetFrameOrigin);
 		method_setImplementation(class_getInstanceMethod(TSLaTeXPanelController.class, NSSelectorFromString(@"layOutPagesKeepingTop:")), OriginalLayOut);
