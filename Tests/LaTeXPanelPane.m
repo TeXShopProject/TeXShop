@@ -111,8 +111,10 @@ static void MovingSetFrameOrigin(NSWindow *window, SEL selector, NSPoint origin)
 static NSInteger LayOutDepth, DeepestLayOut;
 // Whether the panel was taken as shown at each layout, from when a check starts to keep it.
 static NSMutableArray<NSNumber *> *LayOutShown;
+static NSUInteger LayOutCount;
 static void CountingLayOut(id panel, SEL selector, BOOL keepTop)
 {
+	LayOutCount++;
 	[LayOutShown addObject:@(TSLaTeXPanelLayout.panelShown)];
 	LayOutDepth++;
 	DeepestLayOut = MAX(DeepestLayOut, LayOutDepth);
@@ -1810,6 +1812,21 @@ static void CheckPanel(NSString *nib)
 		[panel textWindowDidBecomeKey:nil];
 		Check(TSLaTeXPanelLayout.panelShown && told == toldNarrower && NSMinX(panelWindow.frame) == 1100 && kept() == 1100,
 			  [NSString stringWithFormat:@"twentieth 01: moved partly off the screen while shown, hidden and shown again: left there (%@)", state()]);
+		// Twenty-first 01: hidden there, partly off the screen, the title of a custom button changed: laid out again at
+		// the same size, nothing told. Shown again: left at x = 1100, as it did not fit as it was hidden.
+		PanelVisibleForCheck = NO;
+		[panel pdfWindowDidBecomeKey:nil];
+		NSString *customOne = [store buttonsOfGroup:TSLaTeXPanelGroupCustomized].firstObject.identifier;
+		NSInteger laidOut = (NSInteger)LayOutCount;
+		[store modifyButton:customOne using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) { return [b buttonWithExplicitTitle:@"Audit"]; }];
+		Check(!TSLaTeXPanelLayout.panelShown && (NSInteger)LayOutCount == laidOut + 1 && told == toldNarrower && NSMinX(panelWindow.frame) == 1100 && kept() == 1100,
+			  [NSString stringWithFormat:@"twenty-first 01: hidden partly off the screen, a custom title changed: laid out again, not moved (laid out %ld, %@)", (long)((NSInteger)LayOutCount - laidOut), state()]);
+		PanelVisibleForCheck = YES;
+		[panel textWindowDidBecomeKey:nil];
+		Check(TSLaTeXPanelLayout.panelShown && told == toldNarrower && NSMinX(panelWindow.frame) == 1100 && kept() == 1100,
+			  [NSString stringWithFormat:@"twenty-first 01: shown again: left at x = 1100, as it did not fit as it was hidden (%@)", state()]);
+		shortNames();
+		longName();
 		[panelWindow setFrameOrigin:NSMakePoint(948, 100)];
 		right.standInFrame = NSMakeRect(640, 0, 1440, 900);
 		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];

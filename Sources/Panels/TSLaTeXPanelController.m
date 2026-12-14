@@ -209,7 +209,11 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 @property (nonatomic, readonly) BOOL referenceShown;
 // Whether the panel was shown as it last followed the screen (followScreenAfter:), to find it being shown again.
 @property BOOL followedShown;
-// Whether the panel, hidden, no longer fits inside the screen it goes by: kept inside the screen it is shown on next.
+// Whether the panel fitted inside the screen it goes by as it was hidden: only then is it marked when it no longer fits
+// (keepOnScreenPending), never a panel moved partly off its screen before.
+@property BOOL fitWhenHidden;
+// Whether the panel, hidden, no longer fits inside the screen it goes by though it did as it was hidden: kept inside
+// the screen it is shown on next.
 @property BOOL keepOnScreenPending;
 @end
 
@@ -1129,7 +1133,12 @@ static id _sharedInstance = nil;
 	self.toBeLaidOutAgain = NO;
 	self.laysOutPages = NO;
 	BOOL nowShown = self.referenceShown, shownAgain = nowShown && !self.followedShown;
+	BOOL hiddenNow = !nowShown && self.followedShown;
 	self.followedShown = nowShown;
+	if (hiddenNow) {
+		NSPoint kept;
+		self.fitWhenHidden = [self originKeptOnScreen:&kept] && NSEqualPoints(kept, [[self window] frame].origin);
+	}
 	if (shownAgain && self.keepOnScreenPending)
 		[self keepOnScreen];
 }
@@ -1138,14 +1147,35 @@ static id _sharedInstance = nil;
 // corner kept when it fits; a panel larger than the screen shows its top left.
 - (void)keepOnScreen
 {
-	if (![self isWindowLoaded])
+	NSPoint placed;
+	if (![self originKeptOnScreen:&placed])
 		return;
+	NSWindow *window = [self window];
+	NSPoint origin = [window frame].origin;
+	// Only a panel shown is kept on screen: one hidden or closing stays where its place is kept, to be kept inside the
+	// screen it is shown on next if it does not fit now though it did as it was hidden. Hidden, it is found here
+	// whenever it is laid out again, as it is when the screen of its place changes, the one screen it goes by then.
+	if (!self.referenceShown) {
+		self.keepOnScreenPending = self.fitWhenHidden && !NSEqualPoints(placed, origin);
+		return;
+	}
+	self.keepOnScreenPending = NO;
+	if (!NSEqualPoints(placed, origin))
+		[window setFrameOrigin:placed];
+}
+
+// Where the panel's window is inside the visible part of the screen it goes by, its top left corner kept when it
+// fits; NO without a window or a screen.
+- (BOOL)originKeptOnScreen:(NSPoint *)origin
+{
+	if (![self isWindowLoaded])
+		return NO;
 	NSWindow *window = [self window];
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 	NSScreen *screen = [TSLaTeXPanelLayout referenceScreenWithKeptOrigin:NSMakePoint([defaults floatForKey:PanelOriginXKey], [defaults floatForKey:PanelOriginYKey])];
 	NSRect visible = [TSLaTeXPanelLayout visibleFrameOfScreen:screen], frame = [window frame];
 	if (window == nil || NSIsEmptyRect(visible))
-		return;
+		return NO;
 	NSRect placed = frame;
 	if (NSMaxX(placed) > NSMaxX(visible))
 		placed.origin.x = NSMaxX(visible) - NSWidth(placed);
@@ -1155,16 +1185,8 @@ static id _sharedInstance = nil;
 		placed.origin.y = NSMinY(visible);
 	if (NSMaxY(placed) > NSMaxY(visible))
 		placed.origin.y = NSMaxY(visible) - NSHeight(placed);
-	// Only a panel shown is kept on screen: one hidden or closing stays where its place is kept, to be kept inside the
-	// screen it is shown on next if it does not fit now. Hidden, it is found here whenever it is laid out again, as it
-	// is when the screen of its place changes, the one screen it goes by then.
-	if (!self.referenceShown) {
-		self.keepOnScreenPending = !NSEqualPoints(placed.origin, frame.origin);
-		return;
-	}
-	self.keepOnScreenPending = NO;
-	if (!NSEqualPoints(placed.origin, frame.origin))
-		[window setFrameOrigin:placed.origin];
+	*origin = placed.origin;
+	return YES;
 }
 
 - (void)hideWindow:(id)sender
