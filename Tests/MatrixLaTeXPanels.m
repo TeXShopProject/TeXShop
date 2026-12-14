@@ -1033,9 +1033,22 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     thirty[0] = @{@"ID": @"u:00000000-0000-0000-0000-000000000001", @"Title": @"A much longer name of a button than any cell holds",
                   @"Shapes": @[Shape(@"u:00000000-0000-0000-0001-000000000001", @"\\b1")]};
     CGFloat width = NSWidth(w.frame);
-    [defaults setObject:@{@"Version": @1, @"Custom": thirty} forKey:TSLaTeXPanelButtonsKey];
+    // What VoiceOver reads among the custom buttons.
+    NSArray<NSString *> *(^customChildren)(void) = ^NSArray<NSString *> *{
+        NSMutableArray<NSString *> *read = [NSMutableArray array];
+        for (id child in custom.accessibilityChildren)
+            [read addObject:ChildName(child)];
+        return read;
+    };
     NSButtonCell *last = [custom cellWithTag:29];
+    NSArray<NSString *> *before = customChildren();
+    Expect(last != nil && !last.isAccessibilityElement && ![before containsObject:@"B30"] && (NSInteger)before.count == [TSLaTeXPanelStore.sharedStore buttonsOfGroup:@"Customized"].count,
+           [NSString stringWithFormat:@"the thirtieth custom place, empty at first, is not read by VoiceOver (%lu children)", (unsigned long)before.count]);
+    [defaults setObject:@{@"Version": @1, @"Custom": thirty} forKey:TSLaTeXPanelButtonsKey];
     Expect([last.title isEqual:@"B30"] && last.isEnabled && last.isBordered, [NSString stringWithFormat:@"thirty custom buttons, the last one in use (%@)", last.title]);
+    NSArray<NSString *> *filled = customChildren();
+    Expect(last.isAccessibilityElement && filled.count == 30 && [filled.lastObject isEqual:@"B30"],
+           [NSString stringWithFormat:@"the thirtieth custom button, added, is read by VoiceOver by its title (%lu children, last %@)", (unsigned long)filled.count, filled.lastObject]);
     Expect(NSEqualSizes(custom.cellSize, functions.cellSize) && NSEqualSizes(functions.cellSize, functionsCell) && NSWidth(w.frame) <= width,
            [NSString stringWithFormat:@"a long name widens neither the custom buttons nor the panel (%.0f, %.0f)", custom.cellSize.width, NSWidth(w.frame) - width]);
     NSRect lastFrame = [custom convertRect:[custom cellFrameAtRow:4 column:5] toView:nil];
@@ -1058,6 +1071,11 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     for (NSTrackingArea *area in custom.trackingAreas)
         followed = followed || ((area.options & NSTrackingMouseMoved) && NSEqualRects(area.rect, custom.bounds));
     Expect(followed, @"the custom buttons follow the pointer over the matrix as it now is");
+    // The thirtieth custom button deleted: its place is empty again and VoiceOver passes over it.
+    [defaults setObject:@{@"Version": @1, @"Custom": [thirty subarrayWithRange:NSMakeRange(0, 29)]} forKey:TSLaTeXPanelButtonsKey];
+    NSArray<NSString *> *deleted = customChildren();
+    Expect(!last.isAccessibilityElement && deleted.count == 29 && ![deleted containsObject:@"B30"] && [deleted containsObject:@"B29"],
+           [NSString stringWithFormat:@"the thirtieth custom button, deleted, is no longer read by VoiceOver (%lu children)", (unsigned long)deleted.count]);
 
     // The VoiceOver actions of a button are made from the store as saved when asked for; used, an action has what is
     // typed in the settings saved first, and one whose command changed since inserts nothing and fails.
