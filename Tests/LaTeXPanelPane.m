@@ -1778,6 +1778,39 @@ static void CheckPanel(NSString *nib)
 		[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:panelWindow];
 		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && NSMinX(panelWindow.frame) == 640,
 			  [NSString stringWithFormat:@"nineteenth 01: covered by other windows on the active Space: still shown (%@)", state()]);
+
+		// Twentieth 01: shown at x = 1050 inside the right screen, hidden as a Preview becomes key; the right screen
+		// made narrower meanwhile, the panel no longer fits it. Shown again as a source becomes key, by the same screen
+		// at the same size and nothing more told: kept inside it then, x = 948. Moved partly off it while shown, hidden
+		// and shown again with nothing changed: left there.
+		right.standInFrame = NSMakeRect(640, 0, 1440, 900);
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+		[panelWindow setFrameOrigin:NSMakePoint(1050, 100)];
+		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && NSWidth(panelWindow.frame) == 972 && kept() == 1050,
+			  [NSString stringWithFormat:@"twentieth 01: shown at x = 1050 inside the right screen (%@)", state()]);
+		told = 0;
+		PanelVisibleForCheck = NO;
+		[panel pdfWindowDidBecomeKey:nil];
+		Check(!TSLaTeXPanelLayout.panelShown && told == 0 && width() == byRight && NSMinX(panelWindow.frame) == 1050 && kept() == 1050,
+			  [NSString stringWithFormat:@"twentieth 01: hidden as a Preview becomes key: by the right screen of its place still (%@)", state()]);
+		right.standInFrame = NSMakeRect(640, 0, 1280, 900);
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+		NSUInteger toldNarrower = told;
+		Check(toldNarrower == 1 && width() == byRight && same() && NSMinX(panelWindow.frame) == 1050 && kept() == 1050,
+			  [NSString stringWithFormat:@"twentieth 01: the right screen narrower while hidden: not moved, its place kept (%@)", state()]);
+		PanelVisibleForCheck = YES;
+		DeepestLayOut = 0;
+		[panel textWindowDidBecomeKey:nil];
+		Check(TSLaTeXPanelLayout.panelShown && told == toldNarrower && width() == byRight && same() && NSMinX(panelWindow.frame) == 948 && kept() == 948,
+			  [NSString stringWithFormat:@"twentieth 01: shown again as a source becomes key, nothing more told: kept inside the right screen (%@)", state()]);
+		[panelWindow setFrameOrigin:NSMakePoint(1100, 100)];
+		PanelVisibleForCheck = NO;
+		[panel pdfWindowDidBecomeKey:nil];
+		PanelVisibleForCheck = YES;
+		[panel textWindowDidBecomeKey:nil];
+		Check(TSLaTeXPanelLayout.panelShown && told == toldNarrower && NSMinX(panelWindow.frame) == 1100 && kept() == 1100,
+			  [NSString stringWithFormat:@"twentieth 01: moved partly off the screen while shown, hidden and shown again: left there (%@)", state()]);
+		[panelWindow setFrameOrigin:NSMakePoint(948, 100)];
 		right.standInFrame = NSMakeRect(640, 0, 1440, 900);
 		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
 

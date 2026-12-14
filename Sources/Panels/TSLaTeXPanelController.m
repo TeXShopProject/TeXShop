@@ -207,6 +207,10 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 // Whether the panel is shown, as the screen it goes by and its place go (TSLaTeXPanelLayout panelShown): open, TeXShop
 // active and on the active Space. Covered by other windows, it is still shown.
 @property (nonatomic, readonly) BOOL referenceShown;
+// Whether the panel was shown as it last followed the screen (followScreenAfter:), to find it being shown again.
+@property BOOL followedShown;
+// Whether the panel, hidden, no longer fits inside the screen it goes by: kept inside the screen it is shown on next.
+@property BOOL keepOnScreenPending;
 @end
 
 // The custom buttons: 5 rows of 6, tags 0-29 from the top left, row by row.
@@ -950,7 +954,6 @@ static id _sharedInstance = nil;
 		self.panelOpen = YES;
 		[super showWindow:sender];
 	}];
-	[self keepOnScreen];
 }
 
 - (void)showWithSourceInFront:(BOOL)sourceInFront
@@ -1041,7 +1044,6 @@ static id _sharedInstance = nil;
 	[self followScreenAfter:^{
 		self.applicationInactive = inactive;
 	}];
-	[self keepOnScreen];
 }
 
 // Left on a Space no longer active, the panel goes by the screen of its place, neither kept on a screen nor its place
@@ -1053,7 +1055,6 @@ static id _sharedInstance = nil;
 	if (![self isWindowLoaded])
 		return;
 	[self followScreenAfter:nil];
-	[self keepOnScreen];
 }
 
 - (void)screensDidChange:(NSNotification *)notification
@@ -1094,6 +1095,8 @@ static id _sharedInstance = nil;
 // first, the notices of the window meanwhile only marking the screen to be asked; then the screen is asked and, while
 // it has changed, the panel is laid out again by it, a few rounds at most, as the panel's new size may put it on
 // another screen. Asked during that, `change` is done at once and the screen is asked in the rounds already going.
+// Last, the one place the panel is found shown again, however that came (the menu, a source window, TeXShop or the
+// Space becoming active): kept inside its screen then if it no longer fit as it was hidden (keepOnScreenPending).
 - (void)followScreenAfter:(nullable NS_NOESCAPE void (^)(void))change
 {
 	if (self.laysOutPages) {
@@ -1125,14 +1128,17 @@ static id _sharedInstance = nil;
 	self.screenToBeAsked = NO;
 	self.toBeLaidOutAgain = NO;
 	self.laysOutPages = NO;
+	BOOL nowShown = self.referenceShown, shownAgain = nowShown && !self.followedShown;
+	self.followedShown = nowShown;
+	if (shownAgain && self.keepOnScreenPending)
+		[self keepOnScreen];
 }
 
 // The panel inside the visible part of its screen (TSLaTeXPanelLayout referenceScreenWithKeptOrigin:), its top left
 // corner kept when it fits; a panel larger than the screen shows its top left.
 - (void)keepOnScreen
 {
-	// Only a panel shown is kept on screen: one hidden or closing stays where its place is kept.
-	if (!self.referenceShown)
+	if (![self isWindowLoaded])
 		return;
 	NSWindow *window = [self window];
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
@@ -1149,6 +1155,14 @@ static id _sharedInstance = nil;
 		placed.origin.y = NSMinY(visible);
 	if (NSMaxY(placed) > NSMaxY(visible))
 		placed.origin.y = NSMaxY(visible) - NSHeight(placed);
+	// Only a panel shown is kept on screen: one hidden or closing stays where its place is kept, to be kept inside the
+	// screen it is shown on next if it does not fit now. Hidden, it is found here whenever it is laid out again, as it
+	// is when the screen of its place changes, the one screen it goes by then.
+	if (!self.referenceShown) {
+		self.keepOnScreenPending = !NSEqualPoints(placed.origin, frame.origin);
+		return;
+	}
+	self.keepOnScreenPending = NO;
 	if (!NSEqualPoints(placed.origin, frame.origin))
 		[window setFrameOrigin:placed.origin];
 }
