@@ -7,14 +7,28 @@ from source_tree import include_args
 root = Path(__file__).resolve().parents[1]
 rules = 'Resources/TeXShop/SpellCheck/SpellingExclusions.txt'
 current = (root / rules).read_bytes()
-log = subprocess.check_output(['git', 'log', '--follow', '--name-only', '--format=%H', 'HEAD', '--', rules],
-                              cwd=root, text=True).split()
+import hashlib, re
+# Every version in the history: through renames (--follow) and through merges (--full-history,
+# which also lists a version first made when a merge conflict was resolved).
+versions = []
+for options in (['--follow'], ['--full-history', '-m']):
+    log = subprocess.check_output(['git', 'log', *options, '--name-only', '--format=%H', 'HEAD', '--', rules],
+                                  cwd=root, text=True).split()
+    versions += list(zip(log[0::2], log[1::2]))
 earlier = {}
-for commit, path in zip(log[0::2], log[1::2]):
-    data = subprocess.check_output(['git', 'show', f'{commit}:{path}'], cwd=root)
-    if data != current:
+for commit, path in versions:
+    data = subprocess.run(['git', 'show', f'{commit}:{path}'], cwd=root, capture_output=True).stdout
+    if data and data != current:
         earlier.setdefault(data, commit[:9])
 assert earlier, 'no earlier rules files in the history'
+# The list in the source has exactly the earlier versions.
+source = (root / 'Sources/Editor/TSSpellExclusions.m').read_text()
+body = source[source.index('TSEarlierBundledRules(void)'):]
+listed = set(re.findall(r'@"([0-9a-f]{64})"', body[:body.index(']];')]))
+history = {hashlib.sha256(data).hexdigest() for data in earlier}
+if listed != history:
+    raise SystemExit('FAIL: the earlier rules files listed in TSSpellExclusions.m are not those of the history: '
+                     f'missing {sorted(history - listed)}, not in the history {sorted(listed - history)}')
 with tempfile.TemporaryDirectory(prefix='texshop-spell-rules-update-') as td:
     t = Path(td)
     files = []

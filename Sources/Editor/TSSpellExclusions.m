@@ -15,6 +15,9 @@
 #import "TSSpellExclusions.h"
 #import "TSLibraryRepair.h"
 #import <CommonCrypto/CommonDigest.h>
+#include <stdio.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #ifndef TSSPELL_STANDALONE_TEST
 #import "globals.h"
@@ -1609,14 +1612,57 @@ static NSString *TSRulesDigest(NSData *data)
     return key;
 }
 
+// The rules file is replaced in steps that never lose an edit, even one saved
+// in the middle: the file at `path` is first moved aside, which takes whatever
+// was saved last; only if what was moved aside is an unedited earlier file is
+// the current one written, and only where no file has been saved since.
+// Otherwise the file moved aside goes back, unless a newer file is in its place,
+// in which case it stays beside it. A link, or anything but a plain file, is
+// left alone.
+#ifdef TSSPELL_STANDALONE_TEST
+// Test builds can save a file at the moments between the steps ("read", "moved aside").
+static void (^TSRulesUpdateStep)(NSString *step);
++ (void)setRulesUpdateStepHandler:(void (^)(NSString *step))handler { TSRulesUpdateStep = [handler copy]; }
+#define TS_RULES_UPDATE_STEP(name) do { if (TSRulesUpdateStep) TSRulesUpdateStep(name); } while (0)
+#else
+#define TS_RULES_UPDATE_STEP(name) do { } while (0)
+#endif
+
 + (BOOL)updateUnchangedRulesAtPath:(NSString *)path bundledPath:(NSString *)bundledPath
 {
     if (path.length == 0 || bundledPath.length == 0) return NO;
-    NSData *user = [NSData dataWithContentsOfFile:path];
+    struct stat info;
+    if (lstat(path.fileSystemRepresentation, &info) != 0 || !S_ISREG(info.st_mode)) return NO;
     NSData *bundled = [NSData dataWithContentsOfFile:bundledPath];
-    if (!user || !bundled || [user isEqualToData:bundled]) return NO;
-    if (![TSEarlierBundledRules() containsObject:TSRulesDigest(user)]) return NO;
-    return [bundled writeToFile:path options:NSDataWritingAtomic error:NULL];
+    if (!bundled || [[NSString alloc] initWithData:bundled encoding:NSUTF8StringEncoding] == nil) return NO;
+    NSData *user = [NSData dataWithContentsOfFile:path];
+    if (!user || [user isEqualToData:bundled] || ![TSEarlierBundledRules() containsObject:TSRulesDigest(user)]) return NO;
+
+    TS_RULES_UPDATE_STEP(@"read");
+    NSString *aside = [NSString stringWithFormat:@"%@.%@.previous", path, NSUUID.UUID.UUIDString];
+    if (rename(path.fileSystemRepresentation, aside.fileSystemRepresentation) != 0) return NO;
+    NSData *moved = [NSData dataWithContentsOfFile:aside];
+    if (lstat(aside.fileSystemRepresentation, &info) != 0 || !S_ISREG(info.st_mode) || !moved ||
+        ![TSEarlierBundledRules() containsObject:TSRulesDigest(moved)]) {
+        // Edited in the meantime: put it back where nothing newer is.
+        renamex_np(aside.fileSystemRepresentation, path.fileSystemRepresentation, RENAME_EXCL);
+        return NO;
+    }
+    TS_RULES_UPDATE_STEP(@"moved aside");
+    // The current file is written whole beside it, then linked in place: the link is made only
+    // where no file is.
+    NSString *fresh = [NSString stringWithFormat:@"%@.%@.new", path, NSUUID.UUID.UUIDString];
+    BOOL placed = [bundled writeToFile:fresh options:0 error:NULL] &&
+                  link(fresh.fileSystemRepresentation, path.fileSystemRepresentation) == 0;
+    unlink(fresh.fileSystemRepresentation);
+    if (!placed) {
+        // A file was saved in the meantime: it stays, and the unedited earlier file is not needed.
+        if (renamex_np(aside.fileSystemRepresentation, path.fileSystemRepresentation, RENAME_EXCL) != 0)
+            unlink(aside.fileSystemRepresentation);
+        return NO;
+    }
+    unlink(aside.fileSystemRepresentation);
+    return YES;
 }
 
 + (TSSpellExclusions *)sharedExclusions
