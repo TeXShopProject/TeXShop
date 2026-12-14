@@ -1549,13 +1549,42 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
 
 #pragma mark - TSSpellExclusions
 
+#ifdef TSSPELL_STANDALONE_TEST
+// Test builds can save a file at the moments between the steps ("read", "moved aside", "rules read").
+static void (^TSRulesUpdateStep)(NSString *step);
+#define TS_RULES_UPDATE_STEP(name) do { if (TSRulesUpdateStep) TSRulesUpdateStep(name); } while (0)
+#else
+#define TS_RULES_UPDATE_STEP(name) do { } while (0)
+#endif
+
 // The modification date and size of the file at `path`, where its links point, with the file itself (its device
 // and inode), so that a link moved to another file of the same date and size counts as a change; nil when there is
 // no file.
+static NSDictionary *TSRulesFileStateOf(const struct stat *stat);
 static NSDictionary *TSRulesFileState(NSString *path)
 {
     struct stat info;
     if (stat(path.fileSystemRepresentation, &info) != 0) return nil;
+    return TSRulesFileStateOf(&info);
+}
+
+// The text of the file at `path` and its state, both from one open file, so that they belong together even when
+// the file is replaced while it is read. Nil when it cannot be read.
+static NSString *TSRulesFileText(NSString *path, NSDictionary *__autoreleasing *state)
+{
+    NSFileHandle *handle = [NSFileHandle fileHandleForReadingAtPath:path];
+    struct stat info;
+    if (!handle || fstat(handle.fileDescriptor, &info) != 0) return nil;
+    NSData *data = [handle readDataToEndOfFileAndReturnError:NULL];
+    [handle closeFile];
+    TS_RULES_UPDATE_STEP(@"rules read");
+    *state = TSRulesFileStateOf(&info);
+    return data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
+}
+
+static NSDictionary *TSRulesFileStateOf(const struct stat *stat)
+{
+    const struct stat info = *stat;
     NSTimeInterval seconds = (NSTimeInterval)info.st_mtimespec.tv_sec + (NSTimeInterval)info.st_mtimespec.tv_nsec / 1e9;
     return @{NSFileModificationDate: [NSDate dateWithTimeIntervalSince1970:seconds],
              NSFileSize: @[@(info.st_size), @(info.st_dev), @(info.st_ino)]};
@@ -1619,6 +1648,7 @@ static NSSet<NSString *> *TSEarlierBundledRules(void)
         @"e45d3f050793110ba2ed0abaa0aff14f8c6a535fefa2499b431e4bedf3fb838e",
         @"866fbe2599c1fd0e86d94cd36bbb746d719fb0ba00ddd3f04c66fe3c2d1ccc15",
         @"213671da2f2c87529358a3552de0e4b0bdd5ea116211a760831b0c4cfd5c304a",
+        @"03084a6948843b2b89ee83ba2eee7b484507e5a88ffba214df0f64eb18ca19e3",
     ]];
 }
 
@@ -1645,13 +1675,9 @@ static void TSRulesPutBack(NSString *aside, NSString *path)
         NSLog(@"TeXShop kept the earlier %@ in %@ (%s)", path.lastPathComponent, aside.stringByAbbreviatingWithTildeInPath, strerror(errno));
 }
 
+
 #ifdef TSSPELL_STANDALONE_TEST
-// Test builds can save a file at the moments between the steps ("read", "moved aside").
-static void (^TSRulesUpdateStep)(NSString *step);
 + (void)setRulesUpdateStepHandler:(void (^)(NSString *step))handler { TSRulesUpdateStep = [handler copy]; }
-#define TS_RULES_UPDATE_STEP(name) do { if (TSRulesUpdateStep) TSRulesUpdateStep(name); } while (0)
-#else
-#define TS_RULES_UPDATE_STEP(name) do { } while (0)
 #endif
 
 + (BOOL)updateUnchangedRulesAtPath:(NSString *)path bundledPath:(NSString *)bundledPath
@@ -1732,9 +1758,9 @@ static void (^TSRulesUpdateStep)(NSString *step);
 
 - (void)load
 {
-    NSError *error = nil;
-    NSString *text = [NSString stringWithContentsOfFile:_path encoding:NSUTF8StringEncoding error:&error];
-    NSDictionary *attrs = TSRulesFileState(_path);
+    NSDictionary *attrs = nil;
+    NSString *text = TSRulesFileText(_path, &attrs);
+    if (!text) attrs = TSRulesFileState(_path);
     TSSpellRules *rules;
     if (text) {
         rules = ParseRules(text);

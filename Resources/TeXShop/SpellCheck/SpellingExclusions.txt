@@ -4,8 +4,8 @@
 # ignore: the continuous "check while typing" underlining and the review
 # panel (Edit > Spelling and Grammar > Check Document Now, Cmd-;) both use it.
 # Nothing is built into TeXShop: if a pattern is not listed here, the text it
-# matches is spell checked. Edit this file and save it; TeXShop picks up the
-# changes when it next spell checks, a second later at most, with no restart. To start again from
+# matches is spell checked. Edit this file and save it; TeXShop looks for
+# changes when it spell checks, at most once a second, with no restart. To start again from
 # the default, delete the file and TeXShop will put a fresh copy back. As long
 # as the file is not edited, a newer version of TeXShop replaces it with its own.
 #

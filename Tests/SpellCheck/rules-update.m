@@ -173,6 +173,34 @@ int main(int argc, char **argv)
         [NSThread sleepForTimeInterval:1.1];
         BOOL changed = [shared reloadIfChanged];
         BOOL labelSkipped = [[shared maskForText:@"\\label{zzlabel}"].masked rangeOfString:@"zzlabel"].location == NSNotFound;
+        // A link moved to another file right after the rules were read: the change is still seen.
+        NSString *third = [work stringByAppendingPathComponent:@"third.txt"];
+        [@"skip-args 1 input\n" writeToFile:third atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        NSString *labels = [work stringByAppendingPathComponent:@"labels.txt"];
+        [@"skip-args 1 label\n" writeToFile:labels atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        NSString *toLabels = [work stringByAppendingPathComponent:@"labels-link"];
+        [NSFileManager.defaultManager createSymbolicLinkAtPath:toLabels withDestinationPath:labels error:NULL];
+        rename(toLabels.fileSystemRepresentation, rules.fileSystemRepresentation);
+        __block BOOL switched = NO;
+        [TSSpellExclusions setRulesUpdateStepHandler:^(NSString *step) {
+            if (![step isEqualToString:@"rules read"] || switched) return;
+            switched = YES;
+            NSString *next = [work stringByAppendingPathComponent:@"next-link"];
+            [NSFileManager.defaultManager createSymbolicLinkAtPath:next withDestinationPath:third error:NULL];
+            rename(next.fileSystemRepresentation, rules.fileSystemRepresentation);
+        }];
+        [NSThread sleepForTimeInterval:1.1];
+        [shared reloadIfChanged];       // reads the label rules, then the link moves to the input rules
+        [TSSpellExclusions setRulesUpdateStepHandler:nil];
+        [NSThread sleepForTimeInterval:1.1];
+        BOOL seen = [shared reloadIfChanged];
+        BOOL thirdRules = [[shared maskForText:@"\\label{zzlabel}"].masked rangeOfString:@"zzlabel"].location != NSNotFound;
+        if (!switched || !seen || !thirdRules) {
+            printf("FAIL: a link moved while the rules are read: moved=%d, read again=%d, rules of the new file=%d\n", switched, seen, thirdRules);
+            failures++;
+        }
+        [NSFileManager.defaultManager removeItemAtPath:third error:NULL];
+        [NSFileManager.defaultManager removeItemAtPath:labels error:NULL];
         if (!inputSkipped || !changed || !labelSkipped) {
             printf("FAIL: a link moved to another file of the same date and size: read=%d, rules of the other file=%d\n", changed, labelSkipped);
             failures++;
