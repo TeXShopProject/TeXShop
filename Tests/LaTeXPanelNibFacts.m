@@ -1,13 +1,13 @@
 // What the compiled LaTeX panels of the localizations say about their buttons, for the catalog of the buttons
 // (make-latexpanel-catalog.py): for each matrix of buttons its rows, columns, cell size and the tags of its cells in
-// rows from the top left, the title of each cell, and the title of the page the matrix is on. Loaded offscreen with a stand-in owner, without the panel's
+// rows from the top left, the title of each cell, and the title of the page the matrix is on; a matrix a panel lacks is left out. Loaded offscreen with a stand-in owner, without the panel's
 // controller, so that the catalog does not depend on the code that reads it.
 // Usage: LaTeXPanelNibFacts <language>|<nib> ... ; prints JSON.
 #import <Cocoa/Cocoa.h>
 
 @interface TSNibFactsOwner : NSObject
 @property (strong) id environbuttonmatrix, functionsbuttonmatrix, greekbuttonmatrix, intlbuttonmatrix, mathbuttonmatrix,
-	symbolsbuttonmatrix, typefacebuttonmatrix, custombuttonmatrix, window;
+	symbolsbuttonmatrix, arrowsbuttonmatrix, typefacebuttonmatrix, custombuttonmatrix, window;
 @end
 
 @implementation TSNibFactsOwner
@@ -19,7 +19,7 @@ int main(int argc, char **argv)
 	@autoreleasepool {
 		[NSApplication sharedApplication];
 		NSDictionary<NSString *, NSString *> *outlets = @{@"Math": @"mathbuttonmatrix", @"Symbols": @"symbolsbuttonmatrix",
-			@"Greek": @"greekbuttonmatrix", @"International": @"intlbuttonmatrix", @"Functions": @"functionsbuttonmatrix",
+			@"Greek": @"greekbuttonmatrix", @"ArrowsLogic": @"arrowsbuttonmatrix", @"International": @"intlbuttonmatrix", @"Functions": @"functionsbuttonmatrix",
 			@"Environments": @"environbuttonmatrix", @"Typeface": @"typefacebuttonmatrix", @"Customized": @"custombuttonmatrix"};
 		NSMutableDictionary *result = [NSMutableDictionary dictionary];
 		for (int i = 1; i < argc; i++) {
@@ -40,6 +40,9 @@ int main(int argc, char **argv)
 			NSMutableDictionary *groups = [NSMutableDictionary dictionary];
 			for (NSString *group in outlets) {
 				NSMatrix *matrix = [owner valueForKey:outlets[group]];
+				// A page the compiled panels do not have yet (Arrows & Logic) is left out.
+				if (matrix == nil)
+					continue;
 				NSMutableArray *tags = [NSMutableArray array];
 				NSMutableDictionary *titles = [NSMutableDictionary dictionary];
 				for (NSInteger row = 0; row < [matrix numberOfRows]; row++)

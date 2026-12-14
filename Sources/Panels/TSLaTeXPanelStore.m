@@ -17,6 +17,7 @@ NSString *const TSLaTeXPanelChangeOriginKey = @"TSLaTeXPanelChangeOrigin";
 static NSString *const TSVersionKey = @"Version";
 static NSString *const TSButtonsKey = @"Buttons";
 static NSString *const TSCustomKey = @"Custom";
+static NSString *const TSPlacedKey = @"Placed";
 static NSString *const TSImportedKey = @"ImportedCompletion";
 static NSString *const TSShapesKey = @"Shapes";
 static NSString *const TSRemovedKey = @"Removed";
@@ -156,6 +157,44 @@ static NSDictionary *TSSkippedRecord(void)
 static NSString *_Nullable TSElementIdentifier(id _Nullable element)
 {
 	return TSAs(TSAs(element, [NSDictionary class])[TSIDKey], [NSString class]);
+}
+
+// The key of Placed of an empty place: the group and the tag, as "Greek.30".
+static NSString *TSPlaceKey(NSString *group, NSInteger tag)
+{
+	return [NSString stringWithFormat:@"%@.%ld", group, (long)tag];
+}
+
+// The empty places of the pages other than the custom buttons, as keys of Placed, in the order the buttons placed in
+// them are ranked (§2.3): by the order of the groups, then of the tags.
+static NSArray<NSString *> *TSPlaceKeys(TSLaTeXPanelCatalog *catalog)
+{
+	NSMutableArray<NSString *> *keys = [NSMutableArray array];
+	for (NSString *group in catalog.groups) {
+		if ([group isEqualToString:TSLaTeXPanelGroupCustomized])
+			continue;
+		[[catalog emptyTagsOfGroup:group] enumerateIndexesUsingBlock:^(NSUInteger tag, BOOL *stop) {
+			[keys addObject:TSPlaceKey(group, (NSInteger)tag)];
+		}];
+	}
+	return keys;
+}
+
+// Whether an item of Placed is one this version recognizes (§2.3 principle B): its key is an empty place of this
+// version, and its value a dictionary whose ID is one of the user's. Any other item is kept as it is, unread, and
+// still makes its place occupied (principle D).
+static BOOL TSIsRecognizedPlaced(NSString *key, id _Nullable value, NSSet<NSString *> *places)
+{
+	NSString *identifier = TSElementIdentifier(value);
+	return [places containsObject:key] && identifier != nil && TSLaTeXPanelIsUserIdentifier(identifier);
+}
+
+// Whether the container of the stored value under the key is absent or of its kind (Buttons and Placed dictionaries,
+// Custom an array).
+static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
+{
+	id container = value[key];
+	return container == nil || [container isKindOfClass:[key isEqualToString:TSCustomKey] ? [NSArray class] : [NSDictionary class]];
 }
 
 // A stored list (Shapes of a button, Custom) written again with what it shows changed (§2.3): `items` (normalized
@@ -425,15 +464,45 @@ static TSLaTeXPanelFileKind TSLaTeXPanelCheckValueOfButtons(id value, TSLaTeXPan
 		}
 	checker.button = @"";
 	id custom = dictionary[TSCustomKey];
+	id placedValue = dictionary[TSPlacedKey];
+	NSDictionary *placed = TSAs(placedValue, [NSDictionary class]);
+	NSArray<NSString *> *placeKeys = TSPlaceKeys(catalog);
+	NSSet<NSString *> *places = [NSSet setWithArray:placeKeys];
+	// The buttons shown (§2.3 principle A): first the custom buttons among the first 30 that can be shown, then the
+	// items of Placed in the order of their places, each identifier once.
+	NSMutableSet<NSString *> *shownCustom = [NSMutableSet set], *shownPlaced = [NSMutableSet set];
+	{
+		NSMutableSet<NSString *> *firsts = [NSMutableSet set];
+		for (id item in TSAs(custom, [NSArray class])) {
+			NSString *identifier = TSElementIdentifier(item);
+			if (identifier == nil || ![checker isKnownButton:identifier custom:YES])
+				continue;
+			NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);
+			if ([firsts containsObject:normalized])
+				continue;
+			[firsts addObject:normalized];
+			if ([firsts count] <= TSLaTeXPanelCustomLimit)
+				[shownCustom addObject:normalized];
+		}
+		for (NSString *key in placeKeys) {
+			id item = placed[key];
+			if (!TSIsRecognizedPlaced(key, item, places))
+				continue;
+			NSString *normalized = TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(item));
+			if (![shownCustom containsObject:normalized])
+				[shownPlaced addObject:normalized];
+		}
+	}
+	// The rank of each button among those that can be shown, by its first element.
+	NSMutableDictionary<NSString *, NSNumber *> *ranks = [NSMutableDictionary dictionary];
+	NSMutableSet<NSString *> *seen = [NSMutableSet set];
+	// The custom buttons that deleting puts right (deleting a button removes all its elements), and the problems of
+	// those past the first 30.
+	NSMutableSet<NSString *> *deleted = [NSMutableSet set];
+	NSMutableIndexSet *beyondProblems = [NSMutableIndexSet indexSet];
 	if (custom != nil && TSAs(custom, [NSArray class]) == nil)
 		[checker addProblem:TSCustomKey repair:TSLaTeXPanelRepairResetAll];
 	else {
-		// The rank of each button among those that can be shown, by its first element.
-		NSMutableDictionary<NSString *, NSNumber *> *ranks = [NSMutableDictionary dictionary];
-		NSMutableSet<NSString *> *seen = [NSMutableSet set];
-		// The buttons among the first 30 that deleting puts right, and the problems of those past them.
-		NSMutableSet<NSString *> *deleted = [NSMutableSet set];
-		NSMutableIndexSet *beyondProblems = [NSMutableIndexSet indexSet];
 		NSUInteger index = 0;
 		for (id item in (NSArray *)custom) {
 			NSDictionary *button = TSAs(item, [NSDictionary class]);
@@ -453,7 +522,9 @@ static TSLaTeXPanelFileKind TSLaTeXPanelCheckValueOfButtons(id value, TSLaTeXPan
 				ranks[normalized] = @([seen count]);
 			// Past the first 30 the button is not shown, nor can it be deleted: deleting custom buttons down to 30 comes
 			// first, and what it then shows is checked again. So for a later element of its ID, by the place of its first.
-			BOOL beyond = [ranks[normalized] unsignedIntegerValue] >= TSLaTeXPanelCustomLimit;
+			// Unless the button is shown in an empty place: deleting it there removes this element too.
+			BOOL beyond = [ranks[normalized] unsignedIntegerValue] >= TSLaTeXPanelCustomLimit && ![shownPlaced containsObject:normalized];
+			hidden = hidden || [shownPlaced containsObject:normalized];
 			[checker checkButton:button identifier:identifier custom:YES hidden:hidden at:place];
 			for (NSUInteger i = before; i < [checker.problems count]; i++) {
 				checker.problems[i] = [NSString stringWithFormat:@"%@ (%@)", checker.problems[i], identifier];
@@ -465,18 +536,64 @@ static TSLaTeXPanelFileKind TSLaTeXPanelCheckValueOfButtons(id value, TSLaTeXPan
 			}
 			[seen addObject:normalized];
 		}
-		// When deleting the buttons shown that are to be deleted anyway leaves no more than 30, only that is advised
-		// (§2.4): what the buttons past them show is checked again once they are shown.
-		if ([seen count] > TSLaTeXPanelCustomLimit && [deleted count] > 0 && [seen count] - [deleted count] <= TSLaTeXPanelCustomLimit) {
-			[checker.problems removeObjectsAtIndexes:beyondProblems];
-			[checker.repairs removeObjectsAtIndexes:beyondProblems];
-			[checker.buttons removeObjectsAtIndexes:beyondProblems];
-		} else if ([seen count] > TSLaTeXPanelCustomLimit) {
-			checker.button = @"";
-			[checker addProblem:[NSString stringWithFormat:@"Custom (%lu > %lu)", (unsigned long)[seen count], (unsigned long)TSLaTeXPanelCustomLimit]
-						 repair:TSLaTeXPanelRepairDeleteToLimit];
+	}
+	// Placed (§2.4 the depth of the checks): the outside of every item, the inside of those recognized only. A problem
+	// is put right on the button shown of its identifier: deleting a shape of it, or deleting it (which removes every
+	// recognized item of its identifier), wherever it is shown.
+	checker.button = @"";
+	if (placedValue != nil && placed == nil)
+		[checker addProblem:TSPlacedKey repair:TSLaTeXPanelRepairResetAll];
+	else {
+		NSMutableArray<NSString *> *keys = [NSMutableArray array];
+		for (NSString *key in placeKeys)
+			if (placed[key] != nil)
+				[keys addObject:key];
+		NSMutableArray<NSString *> *others = [NSMutableArray array];
+		for (id key in placed)
+			if (![places containsObject:key])
+				[others addObject:[key description]];
+		[keys addObjectsFromArray:[others sortedArrayUsingSelector:@selector(compare:)]];
+		NSMutableSet<NSString *> *placedSeen = [NSMutableSet set];
+		for (NSString *key in keys) {
+			id item = placed[key];
+			NSString *place = [NSString stringWithFormat:@"Placed.%@", key];
+			NSString *identifier = TSElementIdentifier(item);
+			checker.button = identifier ?: @"";
+			if (identifier == nil) {
+				[checker addProblem:place repair:TSLaTeXPanelRepairResetAll];
+				continue;
+			}
+			if (!TSIsRecognizedPlaced(key, item, places))
+				continue;
+			NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);
+			BOOL hidden = [shownCustom containsObject:normalized] || [placedSeen containsObject:normalized];
+			[placedSeen addObject:normalized];
+			NSUInteger before = [checker.problems count];
+			[checker checkButton:item identifier:identifier custom:YES hidden:hidden at:place];
+			for (NSUInteger i = before; i < [checker.problems count]; i++) {
+				checker.problems[i] = [NSString stringWithFormat:@"%@ (%@)", checker.problems[i], identifier];
+				if ([checker.repairs[i] integerValue] == TSLaTeXPanelRepairDeleteButton && [seen containsObject:normalized])
+					[deleted addObject:normalized];
+			}
 		}
 	}
+	// When deleting the buttons shown that are to be deleted anyway leaves no more than 30, only that is advised
+	// (§2.4): what the buttons past them show is checked again once they are shown.
+	if ([seen count] > TSLaTeXPanelCustomLimit && [deleted count] > 0 && [seen count] - [deleted count] <= TSLaTeXPanelCustomLimit) {
+		[checker.problems removeObjectsAtIndexes:beyondProblems];
+		[checker.repairs removeObjectsAtIndexes:beyondProblems];
+		[checker.buttons removeObjectsAtIndexes:beyondProblems];
+	} else if ([seen count] > TSLaTeXPanelCustomLimit) {
+		checker.button = @"";
+		[checker addProblem:[NSString stringWithFormat:@"Custom (%lu > %lu)", (unsigned long)[seen count], (unsigned long)TSLaTeXPanelCustomLimit]
+					 repair:TSLaTeXPanelRepairDeleteToLimit];
+	}
+	// A button of the user's (a UUID) can be deleted only while Custom and Placed are both sound (§2.3 the conditions
+	// of deleting): else Reset All is advised from the start.
+	if (!TSContainerIsSound(dictionary, TSCustomKey) || !TSContainerIsSound(dictionary, TSPlacedKey))
+		for (NSUInteger i = 0; i < [checker.repairs count]; i++)
+			if ([checker.repairs[i] integerValue] == TSLaTeXPanelRepairDeleteButton && TSLaTeXPanelIsUserIdentifier(checker.buttons[i]))
+				checker.repairs[i] = @(TSLaTeXPanelRepairResetAll);
 	if (problems)
 		*problems = [checker.problems copy];
 	if (repairs)
@@ -507,6 +624,7 @@ static TSLaTeXPanelFileKind TSLaTeXPanelCheckValueOfButtons(id value, TSLaTeXPan
 
 @interface TSLaTeXPanelReplacement ()
 @property (readwrite, copy, nullable) NSString *buttonIdentifier;
+@property (readwrite, getter=isDeletion) BOOL deletion;
 @property (readwrite, copy, nullable) id originalValue;
 @property (readwrite) TSLaTeXPanelStoredState originalState;
 @property (readwrite, copy) NSDictionary<NSString *, id> *candidate;
@@ -538,11 +656,16 @@ static TSLaTeXPanelFileKind TSLaTeXPanelCheckValueOfButtons(id value, TSLaTeXPan
 
 #pragma mark - The buttons a value makes
 
-// The buttons a stored value makes, by group and by identifier (normalized), and how many custom buttons it could show.
+// The buttons a stored value makes, by group and by identifier (normalized), and how many custom buttons it could show;
+// the buttons of the user's shown in empty places, by group and tag, the place (key of Placed) of each by identifier
+// (normalized), and the places Placed occupies.
 @interface TSLaTeXPanelOverlay : NSObject
 @property (copy) NSDictionary<NSString *, NSArray<TSLaTeXPanelButton *> *> *groups;
 @property (copy) NSDictionary<NSString *, TSLaTeXPanelButton *> *buttons;
 @property NSUInteger displayableCustomCount;
+@property (copy) NSDictionary<NSString *, NSDictionary<NSNumber *, TSLaTeXPanelButton *> *> *placed;
+@property (copy) NSDictionary<NSString *, NSString *> *placeKeys;
+@property (copy) NSSet<NSString *> *occupied;
 @end
 
 @implementation TSLaTeXPanelOverlay
@@ -555,6 +678,11 @@ static TSLaTeXPanelFileKind TSLaTeXPanelCheckValueOfButtons(id value, TSLaTeXPan
 @property (copy) NSURL *backupFolder;
 @property (readwrite, copy, nullable) id storedValue;
 @property (strong) TSLaTeXPanelOverlay *overlay;
+// The empty places as keys of Placed, in their order, and the group and tag of each.
+@property (copy) NSArray<NSString *> *placeKeys;
+@property (copy) NSSet<NSString *> *places;
+@property (copy) NSDictionary<NSString *, NSString *> *groupOfPlace;
+@property (copy) NSDictionary<NSString *, NSNumber *> *tagOfPlace;
 @end
 
 @implementation TSLaTeXPanelStore
@@ -589,6 +717,19 @@ static BOOL TSSharedStoreSet;
 		_catalog = catalog;
 		_libraryFolder = [libraryFolder copy];
 		_backupFolder = [backupFolder copy];
+		_placeKeys = TSPlaceKeys(catalog);
+		_places = [NSSet setWithArray:_placeKeys];
+		NSMutableDictionary *groups = [NSMutableDictionary dictionary], *tags = [NSMutableDictionary dictionary];
+		for (NSString *group in catalog.groups)
+			[[catalog emptyTagsOfGroup:group] enumerateIndexesUsingBlock:^(NSUInteger tag, BOOL *stop) {
+				NSString *key = TSPlaceKey(group, (NSInteger)tag);
+				if ([self->_places containsObject:key]) {
+					groups[key] = group;
+					tags[key] = @(tag);
+				}
+			}];
+		_groupOfPlace = groups;
+		_tagOfPlace = tags;
 		_storedValue = [[defaults objectForKey:TSLaTeXPanelButtonsKey] copy];
 		_overlay = [self overlayOfValue:_storedValue];
 		// A change of the stored value by anything but this store is taken in at once (takeInStoredValue).
@@ -712,7 +853,8 @@ static BOOL TSSharedStoreSet;
 		return original;
 	NSArray<TSLaTeXPanelShape *> *shapes = [self shapesOfEntry:entry original:original places:NULL rescued:NULL];
 	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]);
-	NSString *title = [group isEqualToString:TSLaTeXPanelGroupCustomized] ? TSAs(entry[TSTitleKey], [NSString class]) : nil;
+	// A custom button, and a button of the user's in an empty place (original nil), may have a name.
+	NSString *title = original == nil || [group isEqualToString:TSLaTeXPanelGroupCustomized] ? TSAs(entry[TSTitleKey], [NSString class]) : nil;
 	return [[TSLaTeXPanelButton alloc] initWithIdentifier:identifier group:group explicitTitle:title shapes:shapes chosenShapeIdentifier:chosen];
 }
 
@@ -785,10 +927,40 @@ static BOOL TSSharedStoreSet;
 		buttons[TSLaTeXPanelNormalizedIdentifier(identifier)] = button;
 	}];
 	groups[TSLaTeXPanelGroupCustomized] = custom;
+	// The buttons of the user's in empty places (§2.3): Placed not of its kind is not read at all. Each place with a key
+	// is occupied; an item recognized is shown unless its identifier is shown already, by a custom button among the
+	// first 30 or by an item in an earlier place. What cannot be used in it is left out (a button of drafts only, with
+	// no usable shape).
+	NSDictionary *placedValue = TSAs(dictionary[TSPlacedKey], [NSDictionary class]);
+	NSMutableDictionary<NSString *, NSMutableDictionary<NSNumber *, TSLaTeXPanelButton *> *> *placed = [NSMutableDictionary dictionary];
+	NSMutableDictionary<NSString *, NSString *> *placeKeys = [NSMutableDictionary dictionary];
+	NSMutableSet<NSString *> *occupied = [NSMutableSet set];
+	for (NSString *key in self.placeKeys) {
+		id item = placedValue[key];
+		if (item == nil)
+			continue;
+		[occupied addObject:key];
+		if (!TSIsRecognizedPlaced(key, item, self.places))
+			continue;
+		NSString *identifier = TSElementIdentifier(item);
+		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);
+		if (buttons[normalized] != nil)
+			continue;
+		NSString *group = self.groupOfPlace[key];
+		TSLaTeXPanelButton *button = [self button:identifier group:group original:nil entry:item];
+		if (placed[group] == nil)
+			placed[group] = [NSMutableDictionary dictionary];
+		placed[group][self.tagOfPlace[key]] = button;
+		buttons[normalized] = button;
+		placeKeys[normalized] = key;
+	}
 	TSLaTeXPanelOverlay *overlay = [[TSLaTeXPanelOverlay alloc] init];
 	overlay.groups = groups;
 	overlay.buttons = buttons;
 	overlay.displayableCustomCount = displayable;
+	overlay.placed = placed;
+	overlay.placeKeys = placeKeys;
+	overlay.occupied = occupied;
 	return overlay;
 }
 
@@ -824,14 +996,6 @@ static BOOL TSSharedStoreSet;
 	return [self canChangeGroup:TSLaTeXPanelGroupCustomized] && self.displayableCustomButtonCount < TSLaTeXPanelCustomLimit;
 }
 
-// Whether the container of the stored value under the key is absent or of its kind (Buttons a dictionary, Custom an
-// array).
-static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
-{
-	id container = value[key];
-	return container == nil || [container isKindOfClass:[key isEqualToString:TSCustomKey] ? [NSArray class] : [NSDictionary class]];
-}
-
 - (BOOL)canChangeGroup:(NSString *)group
 {
 	[self takeInStoredValue];
@@ -843,8 +1007,101 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 
 - (BOOL)canChangeButton:(NSString *)identifier
 {
+	[self takeInStoredValue];
+	// A button of the user's shown in an empty place is written in Placed.
+	if (self.overlay.placeKeys[TSLaTeXPanelNormalizedIdentifier(identifier)] != nil)
+		return self.canChangePlacedButtons;
 	NSString *group = TSLaTeXPanelIsUserIdentifier(identifier) ? TSLaTeXPanelGroupCustomized : [self.catalog groupOfButton:identifier];
 	return group != nil && [self canChangeGroup:group];
+}
+
+- (BOOL)canChangePlacedButtons
+{
+	[self takeInStoredValue];
+	if (self.readOnly)
+		return NO;
+	NSDictionary *current = self.state == TSLaTeXPanelStoredStateCurrent ? self.storedValue : nil;
+	return TSContainerIsSound(current, TSPlacedKey);
+}
+
+#pragma mark Empty places
+
+- (NSDictionary<NSNumber *, TSLaTeXPanelButton *> *)placedButtonsOfGroup:(NSString *)group
+{
+	return self.overlay.placed[group] ?: @{};
+}
+
+- (TSLaTeXPanelButton *)placedButtonOfTag:(NSInteger)tag inGroup:(NSString *)group
+{
+	return self.overlay.placed[group][@(tag)];
+}
+
+- (BOOL)isPlacedButton:(NSString *)identifier group:(NSString **)group tag:(NSInteger *)tag
+{
+	NSString *key = self.overlay.placeKeys[TSLaTeXPanelNormalizedIdentifier(identifier)];
+	if (group)
+		*group = key != nil ? self.groupOfPlace[key] : nil;
+	if (tag)
+		*tag = key != nil ? [self.tagOfPlace[key] integerValue] : NSNotFound;
+	return key != nil;
+}
+
+- (BOOL)isEmptyPlace:(NSInteger)tag inGroup:(NSString *)group
+{
+	return [self.places containsObject:TSPlaceKey(group, tag)];
+}
+
+- (BOOL)isPlaceOccupied:(NSInteger)tag inGroup:(NSString *)group
+{
+	return [self.overlay.occupied containsObject:TSPlaceKey(group, tag)];
+}
+
+- (BOOL)canAddButtonAtTag:(NSInteger)tag inGroup:(NSString *)group
+{
+	return self.canChangePlacedButtons && [self isEmptyPlace:tag inGroup:group] && ![self isPlaceOccupied:tag inGroup:group];
+}
+
+- (BOOL)canMoveButton:(NSString *)identifier
+{
+	[self takeInStoredValue];
+	if (self.readOnly || self.state != TSLaTeXPanelStoredStateCurrent)
+		return NO;
+	NSDictionary *current = self.storedValue;
+	NSString *key = self.overlay.placeKeys[TSLaTeXPanelNormalizedIdentifier(identifier)];
+	return key != nil && TSContainerIsSound(current, TSPlacedKey) && [self recognizedItemCountOf:identifier in:current] == 1;
+}
+
+- (BOOL)canMoveButton:(NSString *)identifier toTag:(NSInteger)tag
+{
+	if (![self canMoveButton:identifier])
+		return NO;
+	NSString *group = nil;
+	[self isPlacedButton:identifier group:&group tag:NULL];
+	return group != nil && [self isEmptyPlace:tag inGroup:group] && ![self isPlaceOccupied:tag inGroup:group];
+}
+
+- (BOOL)canDeleteButton:(NSString *)identifier
+{
+	[self takeInStoredValue];
+	if (self.readOnly)
+		return NO;
+	NSDictionary *current = self.state == TSLaTeXPanelStoredStateCurrent ? self.storedValue : @{};
+	return [self value:current deletingButton:identifier] != nil;
+}
+
+// How many recognized raw items have the identifier (§2.3 principle B): elements of Custom, and items of Placed whose
+// keys are empty places, in containers of their kind.
+- (NSUInteger)recognizedItemCountOf:(NSString *)identifier in:(NSDictionary *_Nullable)current
+{
+	NSUInteger count = 0;
+	for (id item in TSAs(current[TSCustomKey], [NSArray class]))
+		if (TSLaTeXPanelIdentifiersMatch(TSElementIdentifier(item), identifier) && [self isKnownCustomIdentifier:identifier])
+			count++;
+	NSDictionary *placed = TSAs(current[TSPlacedKey], [NSDictionary class]);
+	for (NSString *key in placed)
+		if (TSIsRecognizedPlaced(key, placed[key], self.places) && TSLaTeXPanelIdentifiersMatch(TSElementIdentifier(placed[key]), identifier))
+			count++;
+	return count;
 }
 
 - (NSDictionary *_Nullable)storedDictionary
@@ -852,19 +1109,47 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	return self.state == TSLaTeXPanelStoredStateCurrent || self.state == TSLaTeXPanelStoredStateNewer ? self.storedValue : nil;
 }
 
+// The stored item of a button TeXShop comes with (§3.1 the marks): its value in Buttons, or the first element of its
+// identifier in Custom (the one shown); nil for none, for a container not of its kind, and for a button of the user's.
+- (id _Nullable)storedItemOfDefaultButton:(NSString *)identifier
+{
+	if (TSLaTeXPanelIsUserIdentifier(identifier))
+		return nil;
+	NSString *group = [self.catalog groupOfButton:identifier];
+	if (group == nil)
+		return nil;
+	NSDictionary *dictionary = [self storedDictionary];
+	if (![group isEqualToString:TSLaTeXPanelGroupCustomized])
+		return TSAs(dictionary[TSButtonsKey], [NSDictionary class])[identifier];
+	for (id item in TSAs(dictionary[TSCustomKey], [NSArray class]))
+		if (TSLaTeXPanelIdentifiersMatch(TSElementIdentifier(item), identifier))
+			return item;
+	return nil;
+}
+
+- (BOOL)isButtonContentChanged:(NSString *)identifier
+{
+	id item = [self storedItemOfDefaultButton:identifier];
+	if (item == nil)
+		return NO;
+	NSDictionary *entry = TSAs(item, [NSDictionary class]);
+	if (entry == nil)
+		return YES;
+	BOOL custom = [[self.catalog groupOfButton:identifier] isEqualToString:TSLaTeXPanelGroupCustomized];
+	for (id key in entry)
+		if (![key isEqual:TSChosenKey] && !(custom && [key isEqual:TSIDKey]))
+			return YES;
+	return NO;
+}
+
+- (BOOL)isButtonChoiceChanged:(NSString *)identifier
+{
+	return TSAs([self storedItemOfDefaultButton:identifier], [NSDictionary class])[TSChosenKey] != nil;
+}
+
 - (BOOL)hasStoredEntryForButton:(NSString *)identifier
 {
-	NSDictionary *dictionary = [self storedDictionary];
-	if (![self isKnownCustomIdentifier:identifier])
-		return TSAs(dictionary[TSButtonsKey], [NSDictionary class])[identifier] != nil;
-	if (TSAs(dictionary[TSCustomKey], [NSArray class]) == nil)
-		return NO;
-	for (id item in dictionary[TSCustomKey]) {
-		NSDictionary *element = TSAs(item, [NSDictionary class]);
-		if (TSLaTeXPanelIdentifiersMatch(TSAs(element[TSIDKey], [NSString class]), identifier))
-			return TSLaTeXPanelIsUserIdentifier(identifier) || [element count] > 1;
-	}
-	return NO;
+	return [self isButtonContentChanged:identifier] || [self isButtonChoiceChanged:identifier];
 }
 
 - (BOOL)isButtonChanged:(NSString *)identifier
@@ -975,7 +1260,8 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 - (NSDictionary *)entryOfButton:(TSLaTeXPanelButton *)button old:(NSDictionary *_Nullable)old
 {
 	TSLaTeXPanelButton *original = [self.catalog defaultButtonWithIdentifier:button.identifier];
-	BOOL custom = [button isCustom];
+	// A custom button, or a button of the user's in an empty place, keeps its ID and name.
+	BOOL custom = [button isCustom] || original == nil;
 	NSSet<NSString *> *known = custom ? [NSSet setWithArray:@[TSIDKey, TSShapesKey, TSRemovedKey, TSChosenKey, TSTitleKey]]
 		: [NSSet setWithArray:@[TSShapesKey, TSRemovedKey, TSChosenKey]];
 	NSMutableDictionary *entry = [NSMutableDictionary dictionary];
@@ -1236,6 +1522,15 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		TSLaTeXPanelButton *changed = button != nil ? change(button) : nil;
 		if (changed == nil || !TSLaTeXPanelIdentifiersMatch(changed.identifier, button.identifier))
 			return nil;
+		// A button of the user's shown in an empty place: its item in Placed, the others as they are.
+		NSString *place = self.overlay.placeKeys[TSLaTeXPanelNormalizedIdentifier(identifier)];
+		if (place != nil) {
+			if (!TSContainerIsSound(current, TSPlacedKey))
+				return nil;
+			NSMutableDictionary *placed = [TSAs(current[TSPlacedKey], [NSDictionary class]) mutableCopy] ?: [NSMutableDictionary dictionary];
+			placed[place] = [self entryOfButton:changed old:TSAs(placed[place], [NSDictionary class])];
+			return [self value:current setting:TSPlacedKey to:placed];
+		}
 		if ([changed isCustom]) {
 			NSMutableArray *custom = [[self buttonsOfGroup:TSLaTeXPanelGroupCustomized] mutableCopy];
 			NSUInteger index = [custom indexOfObject:button];
@@ -1280,7 +1575,7 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		made = [source duplicateButton];
 		// A button TeXShop came with whose shapes are all drafts shows its own title: the copy keeps it as its name.
 		if (![source isUsable] && source.explicitTitle == nil && [self.catalog defaultButtonWithIdentifier:source.identifier] != nil)
-			made = [made buttonWithExplicitTitle:[self.catalog faceOfButton:source compiledTitle:nil language:nil].title];
+			made = [made buttonWithExplicitTitle:[self.catalog faceOfButton:source language:self.catalog.currentLanguage].title];
 		[custom insertObject:made atIndex:index + 1];
 		return [self value:current setting:TSCustomKey to:[self customListOf:current with:custom replacing:@{}]];
 	}];
@@ -1300,6 +1595,13 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		TSLaTeXPanelButton *button = [current buttonWithShapes:shapes];
 		return TSLaTeXPanelIdentifiersMatch(current.chosenShapeIdentifier, shape.identifier) ? [button buttonWithChosenShapeIdentifier:nil] : button;
 	}];
+}
+
+- (TSLaTeXPanelShape *)usableShape:(NSString *)shapeIdentifier ofButton:(NSString *)buttonIdentifier
+{
+	[self takeInStoredValue];
+	TSLaTeXPanelShape *shape = [[self buttonWithIdentifier:buttonIdentifier] shapeWithIdentifier:shapeIdentifier];
+	return [shape isUsable] ? shape : nil;
 }
 
 - (TSLaTeXPanelChoice)chooseShape:(NSString *)shapeIdentifier ofButton:(NSString *)buttonIdentifier
@@ -1343,7 +1645,201 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		// No more buttons than there were, while 30 or more can be shown.
 		if ([buttons count] > [[self buttonsOfGroup:TSLaTeXPanelGroupCustomized] count] && self.displayableCustomButtonCount >= TSLaTeXPanelCustomLimit)
 			return nil;
-		return [self value:current setting:TSCustomKey to:[self customListOf:current with:buttons replacing:@{}]];
+		NSDictionary *next = [self value:current setting:TSCustomKey to:[self customListOf:current with:buttons replacing:@{}]];
+		// A button of the user's that goes is deleted (§2.3): its recognized items in Placed go in the same write, which
+		// needs Placed to be sound.
+		NSMutableSet<NSString *> *gone = [NSMutableSet set];
+		for (TSLaTeXPanelButton *button in [self buttonsOfGroup:TSLaTeXPanelGroupCustomized])
+			if (TSLaTeXPanelIsUserIdentifier(button.identifier) && ![seen containsObject:TSLaTeXPanelNormalizedIdentifier(button.identifier)])
+				[gone addObject:TSLaTeXPanelNormalizedIdentifier(button.identifier)];
+		if (next == nil || [gone count] == 0)
+			return next;
+		if (!TSContainerIsSound(current, TSPlacedKey))
+			return nil;
+		return [self value:next settingPlaced:[self placedOf:current without:gone]];
+	}];
+}
+
+// Placed without the recognized items of the identifiers (normalized); nil when nothing is left.
+- (NSDictionary *_Nullable)placedOf:(NSDictionary *)current without:(NSSet<NSString *> *)identifiers
+{
+	NSMutableDictionary *placed = [TSAs(current[TSPlacedKey], [NSDictionary class]) mutableCopy];
+	for (NSString *key in [placed allKeys])
+		if (TSIsRecognizedPlaced(key, placed[key], self.places) && [identifiers containsObject:TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(placed[key]))])
+			[placed removeObjectForKey:key];
+	return [placed count] ? placed : nil;
+}
+
+// The stored value with Placed as given (nil for none: Placed left empty goes, placedOf:without:).
+- (NSDictionary *)value:(NSDictionary *)current settingPlaced:(NSDictionary *_Nullable)placed
+{
+	NSMutableDictionary *next = [current mutableCopy];
+	next[TSPlacedKey] = placed;
+	return next;
+}
+
+// The list of custom buttons as stored: nil for the twelve as TeXShop comes with them and nothing else.
+- (NSArray *_Nullable)compactedCustomList:(NSArray *_Nullable)list
+{
+	if (list == nil)
+		return nil;
+	NSArray<TSLaTeXPanelButton *> *originals = [self.catalog defaultButtonsOfGroup:TSLaTeXPanelGroupCustomized];
+	BOOL asTheyCame = [list count] == [originals count];
+	for (NSUInteger i = 0; asTheyCame && i < [list count]; i++)
+		asTheyCame = TSLaTeXPanelPropertyListsEqual(list[i], @{TSIDKey: originals[i].identifier});
+	return asTheyCame ? nil : list;
+}
+
+// The stored value with a button deleted (§2.1 the range of deleting, §2.3): every recognized raw item of its
+// identifier goes, those not shown too, in one write; what is not recognized stays (principle D). A button of the
+// user's (a UUID) is written in Custom and Placed and needs both sound; one of the twelve custom buttons TeXShop comes
+// with, only in Custom, needs Custom sound. Nil when the button is not shown, cannot be deleted (a button of another
+// page TeXShop comes with), or a container it writes is not of its kind.
+- (NSDictionary *_Nullable)value:(NSDictionary *)current deletingButton:(NSString *)identifier
+{
+	TSLaTeXPanelButton *button = [self buttonWithIdentifier:identifier];
+	if (button == nil)
+		return nil;
+	BOOL user = TSLaTeXPanelIsUserIdentifier(identifier);
+	if (!user && ![[self.catalog groupOfButton:identifier] isEqualToString:TSLaTeXPanelGroupCustomized])
+		return nil;
+	if (!TSContainerIsSound(current, TSCustomKey) || (user && !TSContainerIsSound(current, TSPlacedKey)))
+		return nil;
+	NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);
+	NSMutableDictionary *next = [current mutableCopy];
+	NSMutableArray<TSLaTeXPanelButton *> *custom = [[self buttonsOfGroup:TSLaTeXPanelGroupCustomized] mutableCopy];
+	NSUInteger index = [custom indexOfObjectPassingTest:^BOOL(TSLaTeXPanelButton *one, NSUInteger i, BOOL *stop) {
+		return TSLaTeXPanelIdentifiersMatch(one.identifier, identifier);
+	}];
+	if (index != NSNotFound) {
+		[custom removeObjectAtIndex:index];
+		next[TSCustomKey] = [self customListOf:current with:custom replacing:@{}];
+	}
+	// The elements of its identifier past the first 30, when it is shown in an empty place.
+	NSArray *list = TSAs(next[TSCustomKey], [NSArray class]);
+	if (list != nil) {
+		NSIndexSet *mine = [list indexesOfObjectsPassingTest:^BOOL(id item, NSUInteger i, BOOL *stop) {
+			return TSLaTeXPanelIdentifiersMatch(TSElementIdentifier(item), identifier);
+		}];
+		if ([mine count]) {
+			NSMutableArray *rest = [list mutableCopy];
+			[rest removeObjectsAtIndexes:mine];
+			next[TSCustomKey] = [self compactedCustomList:rest];
+		}
+	}
+	if (user)
+		return [self value:next settingPlaced:[self placedOf:current without:[NSSet setWithObject:normalized]]];
+	return next;
+}
+
+// The recognized items a deletion removes, counted by their keys with places (recognizedItemsOf:).
+- (NSUInteger)removedItemsFrom:(id _Nullable)current to:(id _Nullable)candidate
+{
+	NSDictionary *before = [self recognizedItemsOf:current], *after = [self recognizedItemsOf:candidate];
+	NSUInteger removed = 0;
+	for (NSString *key in before)
+		if (after[key] == nil)
+			removed++;
+	return removed;
+}
+
+- (TSLaTeXPanelReplacement *)replacementDeletingButton:(NSString *)identifier
+{
+	NSAssert([NSThread isMainThread], @"The LaTeX Panel's buttons are read and written on the main thread");
+	[self takeInStoredValue];
+	if (self.readOnly)
+		return nil;
+	NSDictionary *current = self.state == TSLaTeXPanelStoredStateCurrent ? self.storedValue : @{};
+	NSDictionary *made = [self value:current deletingButton:identifier];
+	if (made == nil)
+		return nil;
+	NSMutableDictionary *value = [made mutableCopy];
+	value[TSVersionKey] = @(TSLaTeXPanelButtonsVersion);
+	NSMutableDictionary *compared = [current mutableCopy];
+	compared[TSVersionKey] = @(TSLaTeXPanelButtonsVersion);
+	if (TSLaTeXPanelPropertyListsEqual(value, compared))
+		return nil;
+	if (value[TSImportedKey] == nil)
+		value[TSImportedKey] = TSSkippedRecord();
+	TSLaTeXPanelReplacement *replacement = [[TSLaTeXPanelReplacement alloc] initPrivately];
+	replacement.buttonIdentifier = identifier;
+	replacement.deletion = YES;
+	replacement.originalValue = self.storedValue;
+	replacement.originalState = self.state;
+	replacement.candidate = value;
+	replacement.changedButtonCount = 0;
+	replacement.lostChangeCount = [self removedItemsFrom:current to:value];
+	replacement.lostUnknownItemCount = [self lostUnknownItemsFrom:current to:value];
+	return replacement;
+}
+
+- (TSLaTeXPanelStoreWrite *)deleteButton:(NSString *)identifier
+{
+	return [self writeWithOrigin:TSLaTeXPanelChangeOriginSettings exhausted:NULL make:^NSDictionary *(NSDictionary *current) {
+		NSDictionary *made = [self value:current deletingButton:identifier];
+		// What would lose unknown items is asked first (replacementDeletingButton:).
+		if (made == nil || [self lostUnknownItemsFrom:current to:made] > 0)
+			return nil;
+		return made;
+	}];
+}
+
+// The stored value with a button of the user's put in an empty place (§2.3): the place must be one of this version
+// and not occupied, Placed sound, and the identifier no other recognized item's.
+- (NSDictionary *_Nullable)value:(NSDictionary *)current placingButton:(TSLaTeXPanelButton *)button atPlace:(NSString *)key
+{
+	if (![self.places containsObject:key] || !TSContainerIsSound(current, TSPlacedKey) || current[TSPlacedKey][key] != nil
+		|| !TSLaTeXPanelIsUserIdentifier(button.identifier) || [self recognizedItemCountOf:button.identifier in:current] > 0)
+		return nil;
+	NSMutableDictionary *placed = [TSAs(current[TSPlacedKey], [NSDictionary class]) mutableCopy] ?: [NSMutableDictionary dictionary];
+	TSLaTeXPanelButton *placedButton = [[TSLaTeXPanelButton alloc] initWithIdentifier:button.identifier group:self.groupOfPlace[key]
+		explicitTitle:button.explicitTitle shapes:button.shapes chosenShapeIdentifier:button.chosenShapeIdentifier];
+	placed[key] = [self entryOfButton:placedButton old:nil];
+	return [self value:current settingPlaced:placed];
+}
+
+- (TSLaTeXPanelStoreWrite *)placeButton:(TSLaTeXPanelButton *)button atTag:(NSInteger)tag inGroup:(NSString *)group
+{
+	NSString *key = TSPlaceKey(group, tag);
+	return [self writeWithOrigin:TSLaTeXPanelChangeOriginSettings exhausted:NULL make:^NSDictionary *(NSDictionary *current) {
+		return [self value:current placingButton:button atPlace:key];
+	}];
+}
+
+- (TSLaTeXPanelStoreWrite *)addButtonAtTag:(NSInteger)tag inGroup:(NSString *)group button:(TSLaTeXPanelButton **)made
+{
+	TSLaTeXPanelShape *shape = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:@"" defaultCommand:nil pictureName:nil];
+	TSLaTeXPanelButton *button = [[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:group
+																 explicitTitle:nil shapes:@[shape] chosenShapeIdentifier:nil];
+	TSLaTeXPanelStoreWrite *write = [self placeButton:button atTag:tag inGroup:group];
+	if (made)
+		*made = write != nil ? [self buttonWithIdentifier:button.identifier] : nil;
+	return write;
+}
+
+// The stored value with a button of the user's moved to another empty place of its page (§2.3 the condition of
+// moving): its item takes the new key as it is (value and ID unchanged). Nil when the button is not shown in an empty
+// place, another recognized item has its identifier (moving could change which one is shown), the place is not an
+// empty place of the same page or is occupied, or Placed is not sound.
+- (NSDictionary *_Nullable)value:(NSDictionary *)current movingButton:(NSString *)identifier toTag:(NSInteger)tag
+{
+	NSString *from = self.overlay.placeKeys[TSLaTeXPanelNormalizedIdentifier(identifier)];
+	NSDictionary *placed = TSAs(current[TSPlacedKey], [NSDictionary class]);
+	if (from == nil || placed == nil || placed[from] == nil)
+		return nil;
+	NSString *to = TSPlaceKey(self.groupOfPlace[from], tag);
+	if (![self.places containsObject:to] || placed[to] != nil || [self recognizedItemCountOf:identifier in:current] != 1)
+		return nil;
+	NSMutableDictionary *moved = [placed mutableCopy];
+	moved[to] = placed[from];
+	[moved removeObjectForKey:from];
+	return [self value:current settingPlaced:moved];
+}
+
+- (TSLaTeXPanelStoreWrite *)moveButton:(NSString *)identifier toTag:(NSInteger)tag
+{
+	return [self writeWithOrigin:TSLaTeXPanelChangeOriginSettings exhausted:NULL make:^NSDictionary *(NSDictionary *current) {
+		return [self value:current movingButton:identifier toTag:tag];
 	}];
 }
 
@@ -1542,7 +2038,7 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 				add([place stringByAppendingString:@".Removed"], item);
 	};
 	for (NSString *key in dictionary)
-		if (![@[TSVersionKey, TSButtonsKey, TSCustomKey, TSImportedKey] containsObject:key])
+		if (![@[TSVersionKey, TSButtonsKey, TSCustomKey, TSPlacedKey, TSImportedKey] containsObject:key])
 			add([@"T:" stringByAppendingString:[key description]], dictionary[key]);
 	id buttonsValue = dictionary[TSButtonsKey];
 	NSDictionary *buttons = TSAs(buttonsValue, [NSDictionary class]);
@@ -1566,6 +2062,58 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		else
 			add(@"C", item);
 	}
+	id placedValue = dictionary[TSPlacedKey];
+	NSDictionary *placed = TSAs(placedValue, [NSDictionary class]);
+	if (placedValue != nil && placed == nil)
+		add(@"P", placedValue);
+	for (id key in placed) {
+		if ([key isKindOfClass:[NSString class]] && TSIsRecognizedPlaced(key, placed[key], self.places))
+			button([NSString stringWithFormat:@"P:%@:%@", key, TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(placed[key]))], placed[key], YES);
+		else
+			add([@"P:" stringByAppendingString:[key description]], placed[key]);
+	}
+	return items;
+}
+
+// How many unknown items a value loses when `candidate` takes its place.
+- (NSUInteger)lostUnknownItemsFrom:(id _Nullable)current to:(id _Nullable)candidate
+{
+	NSCountedSet *before = [self unknownItemsOf:current], *after = [self unknownItemsOf:candidate];
+	NSUInteger gone = 0;
+	for (NSString *item in before)
+		if ([before countForObject:item] > [after countForObject:item])
+			gone += [before countForObject:item] - [after countForObject:item];
+	return gone;
+}
+
+// The recognized raw items of a value (§2.3 principle B, §2.4 the confirmation), each under a key with its place, and
+// what is compared: B:<ID> for an entry of Buttons; C:<ID>#<n> for the nth element of that ID in Custom, with its
+// index; P:<place>:<ID> for an item of Placed. A container absent or not of its kind reads as TeXShop comes with it:
+// no entry, no item, and the twelve custom buttons as an ID each.
+- (NSDictionary<NSString *, id> *)recognizedItemsOf:(id _Nullable)value
+{
+	NSDictionary *dictionary = TSAs(value, [NSDictionary class]);
+	NSMutableDictionary<NSString *, id> *items = [NSMutableDictionary dictionary];
+	NSDictionary *buttons = TSAs(dictionary[TSButtonsKey], [NSDictionary class]);
+	for (id key in buttons) {
+		NSString *group = [key isKindOfClass:[NSString class]] ? [self.catalog groupOfButton:key] : nil;
+		if (group != nil && ![group isEqualToString:TSLaTeXPanelGroupCustomized])
+			items[[@"B:" stringByAppendingString:key]] = buttons[key];
+	}
+	NSArray *custom = TSAs(dictionary[TSCustomKey], [NSArray class]) ?: [self customElementsOfValue:nil];
+	NSCountedSet<NSString *> *occurrences = [NSCountedSet set];
+	for (NSUInteger i = 0; i < [custom count]; i++) {
+		NSString *identifier = TSElementIdentifier(custom[i]);
+		if (identifier == nil || ![self isKnownCustomIdentifier:identifier])
+			continue;
+		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);
+		[occurrences addObject:normalized];
+		items[[NSString stringWithFormat:@"C:%@#%lu", normalized, (unsigned long)[occurrences countForObject:normalized]]] = @[@(i), custom[i]];
+	}
+	NSDictionary *placed = TSAs(dictionary[TSPlacedKey], [NSDictionary class]);
+	for (id key in placed)
+		if ([key isKindOfClass:[NSString class]] && TSIsRecognizedPlaced(key, placed[key], self.places))
+			items[[NSString stringWithFormat:@"P:%@:%@", key, TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(placed[key]))]] = placed[key];
 	return items;
 }
 
@@ -1575,32 +2123,18 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	replacement.originalValue = self.storedValue;
 	replacement.originalState = self.state;
 	replacement.candidate = candidate;
-	TSLaTeXPanelOverlay *before = [self overlayOfValue:self.storedValue], *after = [self overlayOfValue:candidate];
-	NSMutableSet<NSString *> *identifiers = [NSMutableSet setWithArray:[before.buttons allKeys]];
-	[identifiers addObjectsFromArray:[after.buttons allKeys]];
-	NSUInteger changed = 0, lost = 0;
-	for (NSString *identifier in identifiers) {
-		TSLaTeXPanelButton *old = before.buttons[identifier], *new = after.buttons[identifier];
-		if (TSSameValue(old, new))
-			continue;
-		changed++;
-		if (old != nil && ![old isEqual:[self.catalog defaultButtonWithIdentifier:identifier]])
-			lost++;
-	}
-	// The order of the custom buttons, and which are there, is one change more.
-	NSArray *customBefore = [before.groups[TSLaTeXPanelGroupCustomized] valueForKey:@"identifier"];
-	NSArray *customAfter = [after.groups[TSLaTeXPanelGroupCustomized] valueForKey:@"identifier"];
-	NSArray *customAsItCame = [[self.catalog defaultButtonsOfGroup:TSLaTeXPanelGroupCustomized] valueForKey:@"identifier"];
-	if (!TSSameValue(customBefore, customAfter) && !TSSameValue(customBefore, customAsItCame))
-		lost++;
+	// Counted by the recognized raw items and their keys with places (§2.4): which item is shown is not counted.
+	NSDictionary *before = [self recognizedItemsOf:self.storedValue], *after = [self recognizedItemsOf:candidate];
+	NSUInteger changed = 0, removed = 0;
+	for (NSString *key in after)
+		if (before[key] == nil || !TSLaTeXPanelPropertyListsEqual(before[key], after[key]))
+			changed++;
+	for (NSString *key in before)
+		if (after[key] == nil)
+			removed++;
 	replacement.changedButtonCount = changed;
-	replacement.lostChangeCount = lost;
-	NSCountedSet *unknownBefore = [self unknownItemsOf:self.storedValue], *unknownAfter = [self unknownItemsOf:candidate];
-	NSUInteger gone = 0;
-	for (NSString *item in unknownBefore)
-		if ([unknownBefore countForObject:item] > [unknownAfter countForObject:item])
-			gone += [unknownBefore countForObject:item] - [unknownAfter countForObject:item];
-	replacement.lostUnknownItemCount = gone;
+	replacement.lostChangeCount = removed;
+	replacement.lostUnknownItemCount = [self lostUnknownItemsFrom:self.storedValue to:candidate];
 	return replacement;
 }
 
@@ -1611,6 +2145,7 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	NSMutableDictionary *candidate = state == TSLaTeXPanelStoredStateCurrent ? [self.storedValue mutableCopy] : [NSMutableDictionary dictionary];
 	[candidate removeObjectForKey:TSButtonsKey];
 	[candidate removeObjectForKey:TSCustomKey];
+	[candidate removeObjectForKey:TSPlacedKey];
 	candidate[TSVersionKey] = @(TSLaTeXPanelButtonsVersion);
 	candidate[TSImportedKey] = [self recordKeptFrom:self.storedValue state:state];
 	return [self replacementWithCandidate:candidate];
@@ -1629,6 +2164,7 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	NSMutableDictionary *candidate = state == TSLaTeXPanelStoredStateCurrent ? [self.storedValue mutableCopy] : [NSMutableDictionary dictionary];
 	[candidate removeObjectForKey:TSButtonsKey];
 	[candidate removeObjectForKey:TSCustomKey];
+	[candidate removeObjectForKey:TSPlacedKey];
 	for (NSString *key in file)
 		if (![key isEqualToString:TSVersionKey] && ![key isEqualToString:TSImportedKey])
 			candidate[key] = file[key];
@@ -1833,7 +2369,11 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 			continue;
 		(*usable)++;
 		TSLaTeXPanelButton *original = [self.catalog defaultButtonWithIdentifier:[NSString stringWithFormat:@"Customized.%lu", (unsigned long)i]];
-		if (original != nil) {
+		if (original != nil && [title isEqualToString:[self.catalog legacyTitleOfButton:original.identifier] ?: @""]
+			&& [command isEqualToString:[self.catalog legacyCommandOfButton:original.identifier] ?: @""]) {
+			// A pair exactly as TeXShop came with it at its place: the button as this version comes with it.
+			[list addObject:original];
+		} else if (original != nil) {
 			// A title the button came with, in its place, over a command with a name: the button shows the name.
 			BOOL ownTitle = [title isEqualToString:[self.catalog legacyTitleOfButton:original.identifier] ?: @""]
 				&& TSLaTeXPanelInsertedName(command) != nil;
@@ -1851,33 +2391,30 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 }
 
 // The shapes the former versions kept as chosen (LaTeXPanelShapes: key, number), as Chosen of their buttons, by the
-// catalog's fixed table of their numbers. A positive number whose shape this version has is kept as chosen; anything
-// else (out of range, not a whole number, an unknown key, a shape no longer here) keeps nothing. Number 0, or none,
-// is the shape the former versions inserted: kept only when that shape is usable and the present order would show
-// another one first (a later catalog's order); never with this catalog.
+// catalog's fixed table of what each number meant. Only the values kept count: a key that is not there (never chosen,
+// or the first shape chosen again, which the former versions kept the same way) keeps nothing, and the button starts
+// from this version's first shape. A number, 0 too, whose shape this version has is kept as chosen when the present
+// order would show another one first; anything else (out of range, not a whole number, an unknown key, a number whose
+// shape moved to a button of one shape, a shape no longer here) keeps nothing for that key.
 - (void)takeLegacyChoicesInto:(NSMutableDictionary *)buttons
 {
 	NSDictionary *choices = TSAs([self.defaults objectForKey:TSLaTeXPanelLegacyShapesKey], [NSDictionary class]) ?: @{};
-	for (NSString *group in self.catalog.groups) {
-		if ([group isEqualToString:TSLaTeXPanelGroupCustomized])
+	for (NSString *key in self.catalog.legacyShapesKeys) {
+		id stored = choices[key];
+		NSInteger number = 0;
+		if (stored == nil || !TSIntegerOf(stored, &number) || number < 0)
 			continue;
-		for (TSLaTeXPanelButton *original in [self.catalog defaultButtonsOfGroup:group]) {
-			NSString *identifier = original.identifier;
-			NSString *key = [self.catalog legacyShapesKeyOfButton:identifier];
-			id stored = key != nil ? choices[key] : nil;
-			NSInteger number = 0;
-			if ((stored != nil && !TSIntegerOf(stored, &number)) || number < 0)
-				continue;
-			NSString *chosen = [self.catalog legacyShapeOfButton:identifier number:number];
-			if (chosen == nil || ![self.catalog isDefaultShape:chosen ofButton:identifier])
-				continue;
-			TSLaTeXPanelButton *button = [self button:identifier group:group original:original entry:buttons[identifier]];
-			TSLaTeXPanelShape *shape = [button shapeWithIdentifier:chosen];
-			if (![shape isUsable] || (number == 0 && TSLaTeXPanelIdentifiersMatch(button.implicitShape.identifier, chosen)))
-				continue;
-			button = [button buttonWithChosenShapeIdentifier:chosen];
-			buttons[identifier] = [self entryOfButton:button old:TSAs(buttons[identifier], [NSDictionary class])];
-		}
+		NSString *chosen = [self.catalog legacyShapeOfKey:key number:number];
+		NSString *identifier = chosen != nil ? [self.catalog buttonOfDefaultShape:chosen] : nil;
+		TSLaTeXPanelButton *original = identifier != nil ? [self.catalog defaultButtonWithIdentifier:identifier] : nil;
+		if (original == nil || [original isCustom])
+			continue;
+		TSLaTeXPanelButton *button = [self button:identifier group:original.group original:original entry:buttons[identifier]];
+		TSLaTeXPanelShape *shape = [button shapeWithIdentifier:chosen];
+		if (![shape isUsable] || TSLaTeXPanelIdentifiersMatch(button.implicitShape.identifier, chosen))
+			continue;
+		button = [button buttonWithChosenShapeIdentifier:chosen];
+		buttons[identifier] = [self entryOfButton:button old:TSAs(buttons[identifier], [NSDictionary class])];
 	}
 }
 
@@ -1892,7 +2429,7 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 			return nil;
 		NSMutableDictionary *value = [current mutableCopy];
 		// Changes made in the settings come first: neither the file nor the former choices are taken.
-		if (current[TSButtonsKey] != nil || current[TSCustomKey] != nil) {
+		if (current[TSButtonsKey] != nil || current[TSCustomKey] != nil || current[TSPlacedKey] != nil) {
 			result = TSLaTeXPanelMigrationResultSkipped;
 			value[TSImportedKey] = TSSkippedRecord();
 			return value;

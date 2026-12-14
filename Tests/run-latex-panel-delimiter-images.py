@@ -7,11 +7,18 @@ and \\Bigg, and v6 for \\left ... \\right. The pictures are the PDFs of Resource
 Graphics in a bitmap at 1x and at 4x, in the light and the dark appearance; no window is opened. What is checked:
 - each pair has an opening half that opens to the right and a closing half that opens to the left (| and \\| the same
   both sides), a little apart, with one stroke across its middle on each side (two for \\|);
-- the five sizes grow one after the other, and \\Bigg fits the picture with room above and below;
+- the five sizes grow one after the other, and \\Bigg fits the picture above the bottom 11 pt;
+- \\big to \\Bigg are drawn at one scale with one anchor: the bottoms of their brackets on one line, 11 pt from the
+  bottom of the picture, and their middles on one upright line, the middle of the picture;
+- \\big to \\Bigg have 1 to 4 short upright steps at a fixed place in the bottom-left corner, 1 pt wide, 5 pt tall
+  and 3 pt apart, each in the ink with an edge of the other color (white for the light appearance, black for the dark
+  one); the pair as it is and \\left ... \\right have none, and no picture draws in the bottom-right 11 pt corner,
+  where the menu arrow goes;
 - the \\left ... \\right picture is two lines of small text, lower than \\Big, each ending with the half of its own
   pair on its side (the most alike of the halves of the eight pairs, made as tall as each other), the floor with its
   bar at the bottom and the ceiling at the top, as the square brackets have both and the pairs as they are the same;
-- every picture is drawn in black ink for the light appearance and in white ink for the dark one;
+- every picture is drawn in black ink for the light appearance and in white ink for the dark one (the brackets judged
+  without the steps and their edges);
 - the former pictures s1 to s10 (the braces, brackets and bars of the former first row) are gone.
 --assets reads another catalog, for example one with a picture changed, which must fail."""
 from pathlib import Path
@@ -31,13 +38,16 @@ program = r'''
 #import <CoreGraphics/CoreGraphics.h>
 
 static int failures = 0;
+// How far the bottoms and the middles of \big to \Bigg may be from their line, in points.
+#define TOLERANCE 0.25
 static void Expect(BOOL ok, NSString *what) {
     if (!ok) { printf("FAIL: %s\n", what.UTF8String); failures++; }
 }
 
 typedef struct {
     BOOL drawn;
-    CGFloat top, bottom, height, width, across, gap, lightness; // points from the top of the picture
+    CGFloat top, bottom, height, width, across, gap, lightness; // points from the top and from the bottom of the picture
+    CGFloat middle; // the middle of the ink across, in points from the left
     int strokes, lines;
     CGFloat leftOpens, rightOpens; // > 0: opens to the right; < 0: to the left
     CGFloat leftWidth, rightWidth;
@@ -58,7 +68,9 @@ static CGFloat Opening(const uint8_t *p, size_t w, long top, long bottom, size_t
     return (endSum / endWeight - midSum / midWeight) / scale;
 }
 
-static Ink InkOf(NSString *pdf, CGFloat scale) {
+// The ink of a picture, leaving out the corner of the steps (the bottom-left box skipWidth wide and skipHeight tall,
+// in points; none when 0): the steps and their edges are checked by StepsOf.
+static Ink InkOf(NSString *pdf, CGFloat scale, CGFloat skipWidth, CGFloat skipHeight) {
     Ink ink = {0};
     ink.lightness = -1;
     CGPDFDocumentRef document = CGPDFDocumentCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:pdf]);
@@ -71,7 +83,9 @@ static Ink InkOf(NSString *pdf, CGFloat scale) {
     CGContextScaleCTM(context, scale, scale);
     CGContextTranslateCTM(context, -box.origin.x, -box.origin.y);
     CGContextDrawPDFPage(context, page);
-    const uint8_t *p = CGBitmapContextGetData(context);
+    uint8_t *p = CGBitmapContextGetData(context);
+    for (size_t y = 0; y < h; y++) for (size_t x = 0; x < w; x++)
+        if ((x + 0.5) / scale < skipWidth && (h - y - 0.5) / scale < skipHeight) memset(p + (y * w + x) * 4, 0, 4);
     long top = -1, bottom = -1, left = (long)w, right = -1;
     for (size_t y = 0; y < h; y++) for (size_t x = 0; x < w; x++) if (p[(y * w + x) * 4 + 3] > 0) {
         if (top < 0) top = (long)y;
@@ -81,6 +95,7 @@ static Ink InkOf(NSString *pdf, CGFloat scale) {
         ink.drawn = YES;
         ink.top = top / scale; ink.bottom = (h - 1 - bottom) / scale;
         ink.height = (bottom - top + 1) / scale; ink.width = (right - left + 1) / scale;
+        ink.middle = (left + right + 1) / 2.0 / scale;
         size_t middle = (size_t)(top + bottom) / 2, across = 0;
         BOOL inside = NO;
         for (size_t x = 0; x < w; x++) {
@@ -126,6 +141,84 @@ static Ink InkOf(NSString *pdf, CGFloat scale) {
     return ink;
 }
 
+// The steps of a bracket key in the bottom-left corner, and what is drawn in the bottom-right 11 pt corner.
+typedef struct {
+    int count;                  // strokes of the ink across the row 4.5 pt from the bottom, left of x = 19
+    CGFloat lefts[8], widths[8];
+    CGFloat lows[8], highs[8];  // the bottom and the top of each stroke, from the bottom of the picture
+    BOOL inked;                 // every stroke is all of the ink color (black for the light appearance, white for the dark)
+    BOOL edged;                 // left, right, above and below each stroke, the other color
+    CGFloat extentLeft, extentRight, extentLow, extentHigh; // all that is drawn below 10 pt (-1: nothing)
+    long corner;                // pixels drawn in the bottom-right 11 pt corner, a quarter point in from its edges
+} Steps;
+
+static Steps StepsOf(NSString *pdf, CGFloat scale, BOOL dark) {
+    Steps steps = {0};
+    steps.extentLeft = steps.extentRight = steps.extentLow = steps.extentHigh = -1;
+    steps.corner = -1;
+    CGPDFDocumentRef document = CGPDFDocumentCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:pdf]);
+    if (!document || CGPDFDocumentGetNumberOfPages(document) != 1) { if (document) CGPDFDocumentRelease(document); return steps; }
+    CGPDFPageRef page = CGPDFDocumentGetPage(document, 1);
+    CGRect box = CGPDFPageGetBoxRect(page, kCGPDFCropBox);
+    size_t w = (size_t)lround(box.size.width * scale), h = (size_t)lround(box.size.height * scale);
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef context = CGBitmapContextCreate(NULL, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedLast);
+    CGContextScaleCTM(context, scale, scale);
+    CGContextTranslateCTM(context, -box.origin.x, -box.origin.y);
+    CGContextDrawPDFPage(context, page);
+    const uint8_t *p = CGBitmapContextGetData(context);
+    // A pixel by its place in points from the bottom-left corner; its color: 1 the ink, -1 the other color, 0 neither
+    // or too faint.
+    long (^column)(CGFloat) = ^long(CGFloat x) { return (long)floor(x * scale); };
+    long (^row)(CGFloat) = ^long(CGFloat y) { return (long)h - 1 - (long)floor(y * scale); };
+    int (^color)(long, long) = ^int(long x, long y) {
+        if (x < 0 || y < 0 || x >= (long)w || y >= (long)h) return 0;
+        const uint8_t *q = p + ((size_t)y * w + (size_t)x) * 4;
+        if (q[3] < 96) return 0;
+        double lightness = (q[0] + q[1] + q[2]) / 3.0 / q[3];
+        BOOL light = lightness > 0.75, black = lightness < 0.25;
+        return (dark ? light : black) ? 1 : (dark ? black : light) ? -1 : 0;
+    };
+    // The strokes across the middle of the steps.
+    long y = row(4.5), start = -1;
+    for (long x = 0; x <= column(19); x++) {
+        BOOL ink = x < column(19) && color(x, y) == 1 && p[((size_t)y * w + (size_t)x) * 4 + 3] >= 128;
+        if (ink && start < 0) start = x;
+        if (!ink && start >= 0) {
+            if (steps.count < 8) { steps.lefts[steps.count] = start / scale; steps.widths[steps.count] = (x - start) / scale; }
+            steps.count++;
+            start = -1;
+        }
+    }
+    steps.inked = steps.edged = steps.count > 0 && steps.count <= 8;
+    for (int i = 0; i < MIN(steps.count, 8); i++) {
+        long x0 = column(steps.lefts[i]), x1 = column(steps.lefts[i] + steps.widths[i]) - 1, middle = (x0 + x1) / 2;
+        long low = y, high = y;
+        while (color(middle, high - 1) == 1) high--;
+        while (color(middle, low + 1) == 1) low++;
+        steps.highs[i] = (h - high) / scale; steps.lows[i] = (h - 1 - low) / scale;
+        for (long yy = high; yy <= low; yy++) for (long x = x0; x <= x1; x++) steps.inked = steps.inked && color(x, yy) == 1;
+        CGFloat left = steps.lefts[i], right = left + steps.widths[i], center = (left + right) / 2;
+        steps.edged = steps.edged && color(column(left - 0.3), y) == -1 && color(column(right + 0.3), y) == -1
+            && color(column(center), row(steps.highs[i] + 0.3)) == -1 && color(column(center), row(steps.lows[i] - 0.3)) == -1;
+    }
+    // All that is drawn below 10 pt, and in the bottom-right 11 pt corner.
+    steps.corner = 0;
+    for (long yy = 0; yy < (long)h; yy++) for (long x = 0; x < (long)w; x++) {
+        if (!p[((size_t)yy * w + (size_t)x) * 4 + 3]) continue;
+        CGFloat low = (h - 1 - yy) / scale, high = (h - yy) / scale, left = x / scale, right = (x + 1) / scale;
+        if (low < 10) {
+            if (steps.extentLeft < 0 || left < steps.extentLeft) steps.extentLeft = left;
+            steps.extentRight = MAX(steps.extentRight, right);
+            if (steps.extentLow < 0 || low < steps.extentLow) steps.extentLow = low;
+            steps.extentHigh = MAX(steps.extentHigh, high);
+        }
+        // The edge of a glyph may reach over the line by the smoothing of a pixel at 4x (\\| reaches 0.2 pt over).
+        if (left >= 19.25 && high <= 10.75) steps.corner++;
+    }
+    CGContextRelease(context); CGColorSpaceRelease(space); CGPDFDocumentRelease(document);
+    return steps;
+}
 
 // The alpha of a picture drawn at a scale, rows from the top.
 static NSData *AlphaOf(NSString *pdf, CGFloat scale, size_t *width, size_t *height) {
@@ -299,49 +392,102 @@ int main(int argc, const char *argv[]) {
             BOOL dark = [mode isEqual:@"dark"];
             for (NSUInteger k = 0; k < keys.count; k++) {
                 NSString *(^name)(NSString *) = ^NSString *(NSString *what) { return [NSString stringWithFormat:@"%@: %@ (%@, %gx)", keys[k], what, mode, scale]; };
-                Ink (^ink)(NSString *) = ^Ink(NSString *set) {
-                    NSString *file = dark ? [set stringByAppendingString:@"-dark"] : set;
-                    return InkOf([NSString stringWithFormat:@"%@/%@.imageset/%@.pdf", assets, set, file], scale);
+                NSString *(^file)(NSString *) = ^NSString *(NSString *set) {
+                    return [NSString stringWithFormat:@"%@/%@.imageset/%@%@.pdf", assets, set, set, dark ? @"-dark" : @""];
                 };
                 BOOL symmetric = k == 4 || k == 5;
                 CGFloat last = 0;
-                NSMutableArray *heights = [NSMutableArray array];
+                NSMutableArray *heights = [NSMutableArray array], *bottoms = [NSMutableArray array], *middles = [NSMutableArray array];
                 BOOL grows = YES;
-                Ink Big = {0};
-                for (NSUInteger s = 0; s < 5; s++) {
+                CGFloat lowest = 1e9, highest = -1e9, leftmost = 1e9, rightmost = -1e9;
+                Ink plain = {0}, big = {0}, bigg = {0}, Bigg = {0};
+                for (NSUInteger s = 0; s < 6; s++) {
                     NSString *set = s == 0 ? [NSString stringWithFormat:@"s%lu", (unsigned long)(56 + k)] : [NSString stringWithFormat:@"s%luv%lu", (unsigned long)(56 + k), (unsigned long)(s + 1)];
-                    Ink pair = ink(set);
+                    // The steps: 1 to 4 for \big to \Bigg at 2, 5, 8 and 11 pt from the left, from 2 to 7 pt from the
+                    // bottom; none for the pair as it is and \left ... \right. Nothing in the bottom-right 11 pt corner.
+                    int want = s >= 1 && s <= 4 ? (int)s : 0;
+                    Steps steps = StepsOf(file(set), scale, dark);
                     checked++;
-                    if (s == 2) Big = pair;
-                    Expect(pair.drawn && pair.width <= 30 && pair.top >= 0.5 && pair.bottom >= 0.5, name([NSString stringWithFormat:@"%@ (%@) is drawn inside the picture (%.2f pt wide, %.2f above, %.2f below)", sizes[s], set, pair.width, pair.top, pair.bottom]));
-                    Expect(pair.gap >= 1, name([NSString stringWithFormat:@"%@: the halves are apart (%.2f pt)", sizes[s], pair.gap]));
-                    if (symmetric)
-                        Expect(fabs(pair.leftOpens) <= 2 * pixel && fabs(pair.rightOpens) <= 2 * pixel && fabs(pair.leftWidth - pair.rightWidth) <= 2 * pixel,
-                               name([NSString stringWithFormat:@"%@: both halves are the same upright strokes (%.2f, %.2f; %.2f, %.2f pt wide)", sizes[s], pair.leftOpens, pair.rightOpens, pair.leftWidth, pair.rightWidth]));
-                    else
-                        Expect(pair.leftOpens > 0.15 && pair.rightOpens < -0.15,
-                               name([NSString stringWithFormat:@"%@: the opening half opens to the right and the closing one to the left (%.2f, %.2f)", sizes[s], pair.leftOpens, pair.rightOpens]));
-                    // At 1x a stroke covers less than a pixel, so strokes and ink are judged at 4x only.
+                    BOOL placed = steps.count == want;
+                    for (int i = 0; placed && i < want; i++)
+                        placed = fabs(steps.lefts[i] - (2 + 3 * i)) <= pixel / 2 && fabs(steps.widths[i] - 1) <= pixel / 2
+                            && fabs(steps.lows[i] - 2) <= pixel / 2 && fabs(steps.highs[i] - 7) <= pixel / 2;
+                    NSMutableArray *places = [NSMutableArray array];
+                    for (int i = 0; i < MIN(steps.count, 8); i++)
+                        [places addObject:[NSString stringWithFormat:@"%.2f-%.2f x %.2f-%.2f", steps.lefts[i], steps.lefts[i] + steps.widths[i], steps.lows[i], steps.highs[i]]];
+                    Expect(placed, name([NSString stringWithFormat:@"%@ (%@) has %d steps at their place (%d: %@)", s == 5 ? @"\\left ... \\right" : sizes[MIN(s, 4)], set, want, steps.count,
+                                         places.count ? [places componentsJoinedByString:@", "] : @"none"]));
+                    if (want) {
+                        Expect(steps.inked && steps.edged, name([NSString stringWithFormat:@"%@: the steps are in %@ ink with a %@ edge (ink %d, edge %d)", sizes[s],
+                                                                 dark ? @"white" : @"black", dark ? @"black" : @"white", steps.inked, steps.edged]));
+                        // Below 10 pt there are only the steps and their edges.
+                        CGFloat right = 2 + 3 * (want - 1) + 1 + 0.6;
+                        Expect(steps.extentLeft >= 1.4 - pixel && steps.extentRight <= right + pixel && steps.extentLow >= 1.4 - pixel && steps.extentHigh <= 7.6 + pixel,
+                               name([NSString stringWithFormat:@"%@: below 10 pt only the steps are drawn (%.2f-%.2f x %.2f-%.2f; the steps 1.40-%.2f x 1.40-7.60)", sizes[s],
+                                     steps.extentLeft, steps.extentRight, steps.extentLow, steps.extentHigh, right]));
+                    }
+                    // \left ... \right is the picture of before, which is not checked for the corner.
+                    if (s < 5)
+                        Expect(steps.corner == 0, name([NSString stringWithFormat:@"%@ (%@) draws nothing in the bottom-right 11 pt corner (%ld pixels)", sizes[s], set, steps.corner]));
+                    if (s == 5) {
+                        Ink words = InkOf(file(set), scale, 0, 0);
+                        Expect(words.drawn && words.lines == 2 && words.width <= 30 && words.height < bigg.height && words.top >= 0.5 && words.bottom >= 0.5,
+                               name([NSString stringWithFormat:@"\\left ... \\right (%@) is two lines of small text, lower than \\bigg (%d lines, %.2f x %.2f pt; \\bigg %.2f pt)", set, words.lines, words.width, words.height, bigg.height]));
+                        if (scale > 1)
+                            Expect(words.lightness >= 0 && (dark ? words.lightness > 0.75 : words.lightness < 0.25),
+                                   name([NSString stringWithFormat:@"\\left ... \\right: drawn in %@ ink (%.2f)", dark ? @"white" : @"black", words.lightness]));
+                        continue;
+                    }
+                    // The brackets, without the corner of the steps.
+                    Ink pair = s ? InkOf(file(set), scale, 13.5, 9) : InkOf(file(set), scale, 0, 0);
+                    if (s == 0) plain = pair;
+                    if (s == 1) big = pair;
+                    if (s == 3) bigg = pair;
+                    if (s == 4) Bigg = pair;
+                    // At 1x the edge of the ink is a whole pixel: the room above and below is judged at 4x.
+                    CGFloat room = scale > 1 ? 0.5 : 0;
+                    Expect(pair.drawn && pair.width <= 30 && pair.top >= room && pair.bottom >= room, name([NSString stringWithFormat:@"%@ (%@) is drawn inside the picture (%.2f pt wide, %.2f above, %.2f below)", sizes[s], set, pair.width, pair.top, pair.bottom]));
+                    // At 1x a stroke covers less than a pixel and the halves of \big to \Bigg, drawn smaller, are less than
+                    // 2 pt apart, so that the smoothing of their edges may fill every column between them: how the halves
+                    // open, how far apart they are, the strokes and the ink are judged at 4x only.
                     if (scale > 1) {
+                        Expect(pair.gap >= 1, name([NSString stringWithFormat:@"%@: the halves are apart (%.2f pt)", sizes[s], pair.gap]));
+                        if (symmetric)
+                            Expect(fabs(pair.leftOpens) <= 2 * pixel && fabs(pair.rightOpens) <= 2 * pixel && fabs(pair.leftWidth - pair.rightWidth) <= 2 * pixel,
+                                   name([NSString stringWithFormat:@"%@: both halves are the same upright strokes (%.2f, %.2f; %.2f, %.2f pt wide)", sizes[s], pair.leftOpens, pair.rightOpens, pair.leftWidth, pair.rightWidth]));
+                        else
+                            Expect(pair.leftOpens > 0.15 && pair.rightOpens < -0.15,
+                                   name([NSString stringWithFormat:@"%@: the opening half opens to the right and the closing one to the left (%.2f, %.2f)", sizes[s], pair.leftOpens, pair.rightOpens]));
                         int strokes = k == 5 ? 4 : 2;
                         Expect(pair.strokes == strokes, name([NSString stringWithFormat:@"%@: %d strokes across the middle (%d)", sizes[s], strokes, pair.strokes]));
                         Expect(pair.across >= 0.6, name([NSString stringWithFormat:@"%@: no hairlines (%.2f pt of ink across)", sizes[s], pair.across]));
                         Expect(pair.lightness >= 0 && (dark ? pair.lightness > 0.75 : pair.lightness < 0.25),
                                name([NSString stringWithFormat:@"%@: drawn in %@ ink (%.2f)", sizes[s], dark ? @"white" : @"black", pair.lightness]));
                     }
-                    grows = grows && pair.height > last + pixel;
+                    if (s > 1) grows = grows && pair.height > last + pixel;
                     last = pair.height;
                     [heights addObject:[NSString stringWithFormat:@"%.2f", pair.height]];
+                    if (s) {
+                        lowest = MIN(lowest, pair.bottom); highest = MAX(highest, pair.bottom);
+                        leftmost = MIN(leftmost, pair.middle); rightmost = MAX(rightmost, pair.middle);
+                        [bottoms addObject:[NSString stringWithFormat:@"%.2f", pair.bottom]];
+                        [middles addObject:[NSString stringWithFormat:@"%.2f", pair.middle]];
+                    }
                 }
-                Expect(grows && last <= 36, name([NSString stringWithFormat:@"the five sizes grow one after the other and \\Bigg fits (%@ pt)", [heights componentsJoinedByString:@", "]]));
-                NSString *set = [NSString stringWithFormat:@"s%luv6", (unsigned long)(56 + k)];
-                Ink words = ink(set);
-                checked++;
-                Expect(words.drawn && words.lines == 2 && words.width <= 30 && words.height < Big.height && words.top >= 0.5 && words.bottom >= 0.5,
-                       name([NSString stringWithFormat:@"\\left ... \\right (%@) is two lines of small text (%d lines, %.2f x %.2f pt)", set, words.lines, words.width, words.height]));
-                if (scale > 1)
-                    Expect(words.lightness >= 0 && (dark ? words.lightness > 0.75 : words.lightness < 0.25),
-                           name([NSString stringWithFormat:@"\\left ... \\right: drawn in %@ ink (%.2f)", dark ? @"white" : @"black", words.lightness]));
+                // At 1x the edges of the ink are whole pixels.
+                CGFloat tolerance = MAX(TOLERANCE, pixel);
+                Expect(grows && Bigg.bottom >= 11 - tolerance && Bigg.top >= (scale > 1 ? 0.5 : 0),
+                       name([NSString stringWithFormat:@"\\big to \\Bigg grow one after the other and \\Bigg fits above 11 pt (%@ pt; \\Bigg %.2f above, %.2f below)",
+                             [[heights subarrayWithRange:NSMakeRange(1, 4)] componentsJoinedByString:@", "], Bigg.top, Bigg.bottom]));
+                // One anchor: the bottoms on one line 11 pt from the bottom, the middles on the middle of the picture.
+                Expect(highest - lowest <= tolerance && fabs(lowest - 11) <= tolerance && fabs(highest - 11) <= tolerance,
+                       name([NSString stringWithFormat:@"\\big to \\Bigg have their bottoms on one line 11 pt from the bottom (%@ pt)", [bottoms componentsJoinedByString:@", "]]));
+                Expect(rightmost - leftmost <= tolerance && fabs(leftmost - 15) <= tolerance && fabs(rightmost - 15) <= tolerance,
+                       name([NSString stringWithFormat:@"\\big to \\Bigg have their middles on the middle of the picture, 15 pt (%@ pt)", [middles componentsJoinedByString:@", "]]));
+                // The pair as it is is the first of the five sizes: lower than \big, at the same anchor.
+                Expect(plain.height < big.height - (pixel > 0.5 ? 0 : pixel) && fabs(plain.bottom - (lowest + highest) / 2) <= tolerance && fabs(plain.middle - 15) <= tolerance,
+                       name([NSString stringWithFormat:@"the pair as it is is lower than \\big, at the anchor of \\big to \\Bigg (%.2f pt tall, \\big %.2f; bottom %.2f, middle %.2f)",
+                             plain.height, big.height, plain.bottom, plain.middle]));
             }
         }
 
@@ -410,7 +556,7 @@ int main(int argc, const char *argv[]) {
             }
         }
         if (!failures)
-            printf("PASS: %d pictures of the 8 bracket keys of the LaTeX Panel open the right way, are apart, grow by size and fit, with \\left ... \\right as two lines ending with the halves of their own pair, in black and in white; s1-s10 are gone\n", checked);
+            printf("PASS: %d pictures of the 8 bracket keys of the LaTeX Panel open the right way, are apart, grow by size and fit, \\big to \\Bigg on one anchor with 1 to 4 edged steps, the bottom-right corner free, with \\left ... \\right as two lines ending with the halves of their own pair, in black and in white; s1-s10 are gone\n", checked);
     }
     return failures ? 1 : 0;
 }

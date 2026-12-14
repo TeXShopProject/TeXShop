@@ -15,14 +15,21 @@ FOUNDATION_EXPORT BOOL TSLaTeXPanelIdentifiersMatch(NSString *_Nullable one, NSS
 /// A new identifier for a button or shape the user makes.
 FOUNDATION_EXPORT NSString *TSLaTeXPanelNewUserIdentifier(void);
 
-/// The name of what a text inserts, for the title of its button: the environment it begins with, as figure for
-/// \begin{figure}, or \begin{…} when the name comes from the selection; or the command it begins with, as \textbf
-/// or \section*. Nil for a text that begins with anything else.
+/// The name of what a text inserts (rule iii), from the text without its tokens #SEL#, #INS#, #PASTE# and its marks (•,
+/// and •‹…› with its note): the environment it begins with, as figure for \begin{figure}, or \begin{…} when the name
+/// is empty or from the selection only; or the command it begins with, as \textbf or \section*. Nil for a text that
+/// begins with anything else.
 FOUNDATION_EXPORT NSString *_Nullable TSLaTeXPanelInsertedName(NSString *command);
-/// The title of a text that names no command: up to 12 visible characters of its first line with any, after the
-/// marks #SEL#, #INS# and #PASTE# are taken out, and … when more follow; the marks themselves when nothing else is
-/// visible; nil when not even a mark is there (the caller shows its word for blank).
+/// The title of a text that names no command (rule iv): up to 12 visible characters of its first line with any, after
+/// the tokens #SEL#, #INS#, #PASTE# and the marks (•, and •‹…› with its note) are taken out, and … when more follow;
+/// the tokens and a • for each mark when nothing else is visible; nil when there is not even a token or a mark (the
+/// caller shows its word for blank).
 FOUNDATION_EXPORT NSString *_Nullable TSLaTeXPanelTextTitle(NSString *command);
+/// The title rules iii and iv give a text: the name of what it inserts, else its text title, else the word for blank.
+FOUNDATION_EXPORT NSString *TSLaTeXPanelDerivedTitle(NSString *command);
+/// A text without its tokens #SEL#, #INS#, #PASTE# and its marks (•, and •‹…› with its note), found in one scan from
+/// the left.
+FOUNDATION_EXPORT NSString *TSLaTeXPanelCommandWithoutMarks(NSString *command);
 /// A text without the marks #SEL#, #INS# and #PASTE#, as VoiceOver reads a command.
 FOUNDATION_EXPORT NSString *TSLaTeXPanelPlainCommand(NSString *command);
 /// The name of a shape in the menus of a button, its VoiceOver actions and the pane's rows: the title of rule iv

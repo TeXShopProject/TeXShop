@@ -59,13 +59,21 @@ static void Expect(BOOL ok, NSString *what) {
 - (NSDragOperation)draggingSourceOperationMask { return NSDragOperationEvery; }
 @end
 
+// It stands in for the source in front: what is posted is taken as inserted (TSSpecialInsertionOutcome), unless it
+// is to refuse it (no source, or one that does not let its text change).
 @interface Listener : NSObject
 @property (strong) NSMutableArray<NSString *> *posted;
 @property (strong) id lastObject;
+@property BOOL refuses;
 @end
 @implementation Listener
 - (instancetype)init { if ((self = [super init])) _posted = [NSMutableArray array]; return self; }
-- (void)got:(NSNotification *)n { [self.posted addObject:[n.object description]]; self.lastObject = n.object; }
+- (void)got:(NSNotification *)n {
+    if (self.refuses) return;
+    [self.posted addObject:[n.object description]]; self.lastObject = n.object;
+    TSSpecialInsertionOutcome *outcome = n.userInfo[TSSpecialInsertionOutcomeKey];
+    if ([outcome isKindOfClass:TSSpecialInsertionOutcome.class]) outcome.inserted = YES;
+}
 @end
 
 // A key as the application gets it: taken from the queue, so that it is the current event while the window
@@ -639,6 +647,107 @@ static NSString *ChildName(id child) {
     return [name isKindOfClass:[NSString class]] && [name length] ? name : [NSString stringWithFormat:@"<%@>", NSStringFromClass([child class])];
 }
 
+// The outlet of the matrix of each group's buttons.
+static NSDictionary<NSString *, NSString *> *Outlets(void) {
+    return @{@"Math": @"mathbuttonmatrix", @"Greek": @"greekbuttonmatrix", @"Symbols": @"symbolsbuttonmatrix", @"ArrowsLogic": @"arrowsbuttonmatrix",
+             @"International": @"intlbuttonmatrix", @"Functions": @"functionsbuttonmatrix", @"Environments": @"environbuttonmatrix",
+             @"Typeface": @"typefacebuttonmatrix", @"Customized": @"custombuttonmatrix"};
+}
+
+// The pages of the panel as the catalog has them (§4.6, §6 stage 1), in a language of the compiled panels: the
+// segmented controls made from the tabs (the upper row five, the lower four, in the catalog's order, each named as the
+// catalog names its group in the language and opening that group's page), every cell and the button of its place, the
+// sizes of the cells and of the pages, and the widths of the rows, of what is above them and of the panel. The widths
+// are printed (WIDTHS) for the record.
+static void CheckPanelArrangement(NSString *language, TSLaTeXPanelController *panel, NSWindow *w, NSString *(^name)(NSString *)) {
+    TSLaTeXPanelCatalog *catalog = TSLaTeXPanelStore.sharedStore.catalog;
+    NSString *nibLanguage = [language isEqual:@"Base"] ? nil : language, *panelLanguage = catalog.currentLanguage;
+    NSArray<NSTabView *> *pages = [panel valueForKey:@"buttonPages"];
+    NSArray<NSSegmentedControl *> *choosers = [panel valueForKey:@"pageChoosers"];
+    NSDictionary<NSString *, NSString *> *outlets = Outlets();
+    if (pages.count != 2 || choosers.count != 2) { Expect(NO, name(@"two rows of pages")); return; }
+    // The segments: five above, four below, in the catalog's order, each opening its group's page.
+    for (NSUInteger row = 0; row < 2; row++) {
+        NSArray<NSString *> *groups = [catalog groupsOfTier:row == 0 ? TSLaTeXPanelTierUpper : TSLaTeXPanelTierLower];
+        NSSegmentedControl *chooser = choosers[row];
+        Expect(groups.count == (row == 0 ? 5 : 4) && chooser.segmentCount == (NSInteger)groups.count && pages[row].numberOfTabViewItems == (NSInteger)groups.count,
+               name([NSString stringWithFormat:@"the %@ row has %lu segments (%ld)", row == 0 ? @"upper" : @"lower", (unsigned long)groups.count, (long)chooser.segmentCount]));
+        for (NSInteger segment = 0; segment < chooser.segmentCount && segment < (NSInteger)groups.count; segment++) {
+            NSString *group = groups[(NSUInteger)segment], *title = [catalog titleOfGroup:group language:nibLanguage];
+            chooser.selectedSegment = segment;
+            [chooser sendAction:chooser.action to:chooser.target];
+            NSMatrix *matrix = [panel valueForKey:outlets[group]];
+            NSView *shown = pages[row].selectedTabViewItem.view;
+            Expect([[chooser labelForSegment:segment] isEqual:title] && matrix != nil && shown != nil && [matrix isDescendantOf:shown]
+                   && [pages[row].selectedTabViewItem.identifier isEqual:group],
+                   name([NSString stringWithFormat:@"segment %ld of the %@ row, %@, opens the page of %@ (%@)", (long)segment, row == 0 ? @"upper" : @"lower",
+                         title, group, [chooser labelForSegment:segment]]));
+        }
+        chooser.selectedSegment = 0;
+        [chooser sendAction:chooser.action to:chooser.target];
+    }
+    // Every cell and the button of its place: the catalog's rows, columns and tags; an empty place shows nothing and
+    // is not read; a button is read by its name.
+    for (NSString *group in catalog.groups) {
+        if ([group isEqual:@"Customized"]) continue;
+        NSMatrix *matrix = [panel valueForKey:outlets[group]];
+        NSInteger rows = [catalog rowsOfGroup:group], columns = [catalog columnsOfGroup:group];
+        BOOL same = matrix.numberOfRows == rows && matrix.numberOfColumns == columns;
+        NSIndexSet *empty = [catalog emptyTagsOfGroup:group];
+        for (NSInteger r = 0; same && r < rows; r++)
+            for (NSInteger c = 0; same && c < columns; c++) {
+                NSButtonCell *cell = [matrix cellAtRow:r column:c];
+                NSInteger tag = r * columns + c;
+                NSString *identifier = [catalog buttonIdentifierOfTag:tag inGroup:group];
+                TSLaTeXPanelButton *button = identifier != nil ? [TSLaTeXPanelStore.sharedStore buttonWithIdentifier:identifier] : nil;
+                same = cell.tag == tag && (identifier == nil) == [empty containsIndex:(NSUInteger)tag]
+                    && (identifier == nil ? !cell.isAccessibilityElement && !cell.isEnabled && cell.image == nil && cell.title.length == 0
+                        : cell.isAccessibilityElement && [cell.accessibilityLabel isEqual:[catalog nameOfButton:button language:panelLanguage]]
+                          && [[matrix toolTipForCell:cell] hasPrefix:cell.accessibilityLabel]);
+                if (!same)
+                    Expect(NO, name([NSString stringWithFormat:@"%@ cell (%ld, %ld): tag %ld, button %@, read as %@", group, (long)r, (long)c, (long)cell.tag, identifier, cell.accessibilityLabel]));
+            }
+        Expect(same, name([NSString stringWithFormat:@"%@: %ldx%ld cells, each the button of its place or empty", group, (long)columns, (long)rows]));
+    }
+    // The sizes (§4.6): cells and pages.
+    BOOL tallTypeface = [@[@"de", @"it", @"ja", @"ko"] containsObject:language];
+    NSDictionary<NSString *, NSValue *> *cells = @{@"Functions": [NSValue valueWithSize:NSMakeSize(71, 35)], @"Customized": [NSValue valueWithSize:NSMakeSize(71, 35)],
+        @"Environments": [NSValue valueWithSize:NSMakeSize(95, 31)], @"Typeface": [NSValue valueWithSize:NSMakeSize(96, tallTypeface ? 32 : 31)]};
+    NSDictionary<NSString *, NSValue *> *grids = @{@"Functions": [NSValue valueWithSize:NSMakeSize(446, 230)], @"Customized": [NSValue valueWithSize:NSMakeSize(446, 191)],
+        @"Environments": [NSValue valueWithSize:NSMakeSize(392, 241)], @"Typeface": [NSValue valueWithSize:NSMakeSize(396, tallTypeface ? 176 : 171)]};
+    CGFloat lowerHeight = 0;
+    for (NSString *group in catalog.groups) {
+        NSMatrix *matrix = [panel valueForKey:outlets[group]];
+        NSSize cell = cells[group] ? cells[group].sizeValue : NSMakeSize(32, 37), grid = grids[group] ? grids[group].sizeValue : NSMakeSize(392, 201);
+        Expect(NSEqualSizes(matrix.cellSize, cell) && NSEqualSizes(matrix.frame.size, grid),
+               name([NSString stringWithFormat:@"%@: cells %@ and the page %@ (%@, %@)", group, NSStringFromSize(cell), NSStringFromSize(grid),
+                     NSStringFromSize(matrix.cellSize), NSStringFromSize(matrix.frame.size)]));
+        if ([catalog tierOfGroup:group] == TSLaTeXPanelTierLower) lowerHeight = MAX(lowerHeight, NSHeight(matrix.frame));
+    }
+    Expect(lowerHeight == 241, name([NSString stringWithFormat:@"the lower row is as high as the Environments page, 241 (%.0f)", lowerHeight]));
+    // The widths: each row is as wide as its widest page or what is above it (the lower segmented control with room for
+    // the gear on both sides), and the panel as wide as the wider row and its margins once. The gear is beside the
+    // lower segmented control, not over it; both are inside the panel, as is the upper one.
+    NSButton *gear = [panel valueForKey:@"settingsButton"];
+    CGFloat margin = [TSLaTeXPanelLayout panelMargin];
+    CGFloat upperControls = NSWidth(choosers[0].frame), lowerControls = NSWidth(choosers[1].frame) + 2 * (NSWidth(gear.frame) + 8);
+    CGFloat upperPages = 0, lowerPages = 0;
+    for (NSString *group in catalog.groups) {
+        CGFloat width = NSWidth(((NSMatrix *)[panel valueForKey:outlets[group]]).frame);
+        if ([catalog tierOfGroup:group] == TSLaTeXPanelTierUpper) upperPages = MAX(upperPages, width); else lowerPages = MAX(lowerPages, width);
+    }
+    CGFloat upper = MAX(upperPages, upperControls), lower = MAX(lowerPages, lowerControls);
+    CGFloat content = NSWidth(w.contentView.bounds);
+    Expect(content == ceil(MAX(upper, lower) + 2 * margin),
+           name([NSString stringWithFormat:@"the panel is max(upper row %.1f, lower row %.1f) + margins 2 x %.0f wide (%.1f)", upper, lower, margin, content]));
+    Expect(!NSIntersectsRect(gear.frame, choosers[1].frame) && NSContainsRect(w.contentView.bounds, gear.frame) && NSContainsRect(w.contentView.bounds, choosers[1].frame)
+           && NSContainsRect(w.contentView.bounds, choosers[0].frame),
+           name([NSString stringWithFormat:@"the gear (%@) is beside the lower segmented control (%@), both inside the panel, as the upper one (%@)",
+                 NSStringFromRect(gear.frame), NSStringFromRect(choosers[1].frame), NSStringFromRect(choosers[0].frame)]));
+    printf("WIDTHS %s upper-segments %.1f lower-segments %.1f gear %.1f upper-row %.1f lower-row %.1f content %.1f window %.1f\n", language.UTF8String,
+           upperControls, NSWidth(choosers[1].frame), NSWidth(gear.frame), upper, lower, content, NSWidth(w.frame));
+}
+
 static NSArray<NSAccessibilityCustomAction *> *ShapeActions(NSCell *cell) {
     NSArray<NSAccessibilityCustomAction *> *all = cell.accessibilityCustomActions;
     return all.count >= 2 ? [all subarrayWithRange:NSMakeRange(1, all.count - 2)] : @[];
@@ -674,27 +783,32 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         }
         chooser.selectedSegment = 0; [chooser sendAction:chooser.action to:chooser.target];
     }
+    CheckPanelArrangement(language, panel, w, name);
     // What the buttons insert as TeXShop comes with them: the completion.plist of the former versions.
     NSDictionary *completion = [NSDictionary dictionaryWithContentsOfFile:@(getenv("TS_BUNDLED_COMPLETION") ?: "")];
     Expect(completion != nil, name(@"the former completion.plist is given"));
-    // Every kind of button posts what it did before.
-    struct { const char *outlet, *action, *key; NSInteger tag, index; } buttons[] = {
-        {"environbuttonmatrix", "putenvironments:", "Environments", 0, 0},
-        {"typefacebuttonmatrix", "puttypeface:", "Typeface", 2, 2},
-        {"functionsbuttonmatrix", "putfunctions1:", "Functions1", 5, 5},
-        {"mathbuttonmatrix", "putmath:", "Math", 7, 7},
-        {"symbolsbuttonmatrix", "putsymbols:", "Symbols", 12, 12},
-        {"greekbuttonmatrix", "putgreek:", "Greek", 44, 30},
-        {"intlbuttonmatrix", "putintl:", "International", 44, 35},
-        {"custombuttonmatrix", "putcustomized:", "Customized", 1, 3},
+    // Every kind of button posts the command of the shape it shows, as the catalog has it.
+    TSLaTeXPanelCatalog *catalog = TSLaTeXPanelStore.sharedStore.catalog;
+    struct { const char *outlet, *action, *key; NSInteger tag; const char *command; } buttons[] = {
+        {"environbuttonmatrix", "putenvironments:", "Environments", 4, "\\[ #SEL##INS# %\n\\]"},
+        {"typefacebuttonmatrix", "puttypeface:", "Typeface", 2, "\\textit{#SEL##INS#}"},
+        {"functionsbuttonmatrix", "putfunctions1:", "Functions", 5, "\\csc "},
+        {"mathbuttonmatrix", "putmath:", "Math", 7, "\\overset{#INS#}{#SEL#}"},
+        {"symbolsbuttonmatrix", "putsymbols:", "Symbols", 12, "\\leq "},
+        {"greekbuttonmatrix", "putgreek:", "Greek", 44, "\\ell "},
+        {"intlbuttonmatrix", "putintl:", "International", 44, "\\'{#SEL##INS#}"},
+        {"custombuttonmatrix", "putcustomized:", "Customized", 1, "\\subsection{#SEL##INS#}"},
+        {"arrowsbuttonmatrix", "putarrows:", "ArrowsLogic", 0, "\\to "},
     };
     for (size_t i = 0; i < sizeof buttons / sizeof buttons[0]; i++) {
         NSMatrix *m = [panel valueForKey:@(buttons[i].outlet)];
         [m selectCellWithTag:buttons[i].tag];
         [listener.posted removeAllObjects];
         ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@(buttons[i].action)), m);
-        NSString *expected = [completion[@(buttons[i].key)] objectAtIndex:buttons[i].index];
-        Expect([listener.posted.lastObject isEqual:expected], name([NSString stringWithFormat:@"%s posts %@", buttons[i].action, expected]));
+        NSString *expected = @(buttons[i].command);
+        NSString *identifier = [NSString stringWithFormat:@"%s.%ld", buttons[i].key, (long)buttons[i].tag];
+        Expect([listener.posted.lastObject isEqual:expected] && [[catalog defaultButtonWithIdentifier:identifier].displayedShape.command isEqual:expected],
+               name([NSString stringWithFormat:@"%s posts %@", buttons[i].action, expected]));
     }
     // Six columns of five rows of custom buttons: the twelve TeXShop comes with are outlined and the others stay
     // empty. They show the command they insert.
@@ -807,98 +921,89 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         }
         object_setClass(w, original);
     }
-    // Each environment button shows the name of the environment it begins, as TeXShop comes with it; the one
-    // that takes the name from the selection shows \begin{…}.
+    // Each environment and typeface button shows its short title, as TeXShop comes with it, the same in every
+    // language: the environment it begins or the command it inserts; begin…end for the one that takes the name from
+    // the selection.
     {
-        NSArray<NSString *> *names = @[@"itemize", @"enumerate", @"description", @"cases", @"figure", @"center", @"align", @"tabbing",
-                                       @"table", @"tabular", @"array", @"pmatrix", @"equation", @"displaymath", @"eqnarray", @"\\begin{…}"];
-        NSMatrix *environments = [panel valueForKey:@"environbuttonmatrix"];
-        for (NSUInteger tag = 0; tag < names.count; tag++)
-            Expect([[environments cellWithTag:tag].title isEqual:names[tag]] && [((NSButtonCell *)[environments cellWithTag:tag]).attributedTitle.string isEqual:names[tag]],
-                   name([NSString stringWithFormat:@"environment button %lu shows %@ (%@)", (unsigned long)tag, names[tag], [environments cellWithTag:tag].title]));
-    }
-    // Each typeface button shows the command it inserts, as TeXShop comes with it.
-    {
-        NSArray<NSString *> *names = @[@"\\emph", @"\\textrm", @"\\textbf", @"\\textit", @"\\textsc", @"\\textsl", @"\\textmd",
-                                       @"\\textsf", @"\\mathbf", @"\\mathcal", @"\\mathbb", @"\\mathrm", @"\\texttt", @"\\verb"];
-        NSMatrix *typefaces = [panel valueForKey:@"typefacebuttonmatrix"];
-        for (NSUInteger tag = 0; tag < names.count; tag++)
-            Expect([[typefaces cellWithTag:tag].title isEqual:names[tag]] && [((NSButtonCell *)[typefaces cellWithTag:tag]).attributedTitle.string isEqual:names[tag]],
-                   name([NSString stringWithFormat:@"typeface button %lu shows %@ (%@)", (unsigned long)tag, names[tag], [typefaces cellWithTag:tag].title]));
-    }
-    // Every Math, Symbols and Greek button shows the picture of what it inserts, as TeX sets it, with no title,
-    // and VoiceOver reads what it inserts: \varepsilon, \vartheta, \varrho and \varsigma are not shown as
-    // other letters. The first row of Symbols has the eight bracket keys (below) and two empty places.
-    struct { const char *outlet, *key, *prefix; NSInteger firstTag, lastTag, shift; } pictures[] = {
-        {"mathbuttonmatrix", "Math", "m", 0, 54, 0},
-        {"symbolsbuttonmatrix", "Symbols", "s", 10, 54, 0},
-        {"greekbuttonmatrix", "Greek", "g", 0, 29, 0},
-        {"greekbuttonmatrix", "Greek", "g", 44, 54, 14},
-    };
-    for (size_t i = 0; i < sizeof pictures / sizeof pictures[0]; i++) {
-        NSMatrix *m = [panel valueForKey:@(pictures[i].outlet)];
-        NSArray *commands = completion[@(pictures[i].key)];
-        for (NSInteger tag = pictures[i].firstTag; tag <= pictures[i].lastTag; tag++) {
-            NSButtonCell *cell = [m cellWithTag:tag];
-            NSInteger index = tag - pictures[i].shift;
-            NSString *picture = [NSString stringWithFormat:@"%s%ld", pictures[i].prefix, (long)index + 1];
-            NSString *command = [[commands[index] stringByReplacingOccurrencesOfString:@"#SEL#" withString:@""] stringByReplacingOccurrencesOfString:@"#INS#" withString:@""];
-            Expect([cell.image.name isEqual:picture] && cell.title.length == 0 && cell.imagePosition == NSImageOnly && [cell.accessibilityLabel isEqual:command],
-                   name([NSString stringWithFormat:@"%s button %ld shows %@ and is read as %@", pictures[i].key, (long)tag, picture, command]));
+        NSDictionary<NSString *, NSString *> *some = @{@"Environments.0": @"itemize", @"Environments.4": @"\\[ \\]", @"Environments.8": @"equation",
+            @"Environments.13": @"pmatrix", @"Environments.25": @"begin…end", @"Typeface.0": @"\\emph", @"Typeface.1": @"\\textbf", @"Typeface.3": @"\\textsc",
+            @"Typeface.13": @"\\mathcal", @"Typeface.19": @"\\textnormal"};
+        NSUInteger seen = 0;
+        for (NSString *group in @[@"Environments", @"Typeface"]) {
+            NSMatrix *matrix = [panel valueForKey:[group isEqual:@"Environments"] ? @"environbuttonmatrix" : @"typefacebuttonmatrix"];
+            for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group]) {
+                NSInteger tag = [catalog tagOfButton:button.identifier];
+                NSString *title = [catalog titleBaseOfShapeIdentifier:button.displayedShape.identifier];
+                seen += some[button.identifier] != nil && [some[button.identifier] isEqual:title];
+                Expect(title.length && [[matrix cellWithTag:tag].title isEqual:title] && [((NSButtonCell *)[matrix cellWithTag:tag]).attributedTitle.string isEqual:title],
+                       name([NSString stringWithFormat:@"%@ shows %@ (%@)", button.identifier, title, [matrix cellWithTag:tag].title]));
+            }
         }
+        Expect(seen == some.count, name([NSString stringWithFormat:@"the short titles of the environment and typeface buttons are those of the layout (%lu of %lu)", (unsigned long)seen, (unsigned long)some.count]));
     }
-    // The bracket keys, tags 0-7 of Symbols: the picture of the pair as it is, read as the pair, with a menu of six
-    // shapes; tags 8 and 9 are empty places with nothing to press or read.
+    // Every Math, Symbols and Greek button shows the picture of the shape it shows, as TeX sets it, with no title,
+    // and VoiceOver reads the name of that shape: \varepsilon, \vartheta, \varrho and \varsigma are not shown as
+    // other letters.
+    NSString *panelLanguage = catalog.currentLanguage;
+    {
+        NSDictionary<NSString *, NSString *> *some = @{@"Math.3": @"mn3", @"Symbols.52": @"m7", @"Symbols.0": @"s56", @"Symbols.12": @"s45v2", @"Greek.5": @"g7", @"Greek.44": @"m4"};
+        NSUInteger seen = 0;
+        for (NSString *group in @[@"Math", @"Symbols", @"Greek", @"ArrowsLogic"]) {
+            NSMatrix *m = [panel valueForKey:[group isEqual:@"ArrowsLogic"] ? @"arrowsbuttonmatrix" : [group.lowercaseString stringByAppendingString:@"buttonmatrix"]];
+            for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group]) {
+                NSButtonCell *cell = [m cellWithTag:[catalog tagOfButton:button.identifier]];
+                NSString *picture = button.displayedShape.pictureName, *read = [catalog nameOfShape:button.displayedShape language:panelLanguage];
+                seen += [some[button.identifier] isEqual:picture];
+                Expect(picture.length && [cell.image.name isEqual:picture] && cell.image != nil && cell.title.length == 0 && cell.imagePosition == NSImageOnly
+                       && [cell.accessibilityLabel isEqual:read] && ![read containsString:@"#"],
+                       name([NSString stringWithFormat:@"%@ shows %@ and is read as %@ (%@, %@)", button.identifier, picture, read, cell.image.name, cell.accessibilityLabel]));
+            }
+        }
+        Expect(seen == some.count, name([NSString stringWithFormat:@"the pictures of the symbols are those of the layout (%lu of %lu)", (unsigned long)seen, (unsigned long)some.count]));
+    }
+    // The bracket keys, tags 0-7 of Symbols: the picture of the pair as it is, with a menu of six shapes; tags 8
+    // and 9 are \cdots and \vdots.
     {
         NSMatrix *m = [panel valueForKey:@"symbolsbuttonmatrix"];
-        NSArray<NSString *> *pairs = @[@"()", @"\\{\\}", @"[]", @"\\langle \\rangle", @"||", @"\\|\\|", @"\\lfloor \\rfloor", @"\\lceil \\rceil"];
+        NSArray<NSString *> *reads = @[@"()", @"\\{\\}", @"[]", @"\\langle", @"\\lvert", @"\\lVert", @"\\lfloor", @"\\lceil"];
         for (NSInteger tag = 0; tag < 8; tag++) {
             NSButtonCell *cell = [m cellWithTag:tag];
             NSString *picture = [NSString stringWithFormat:@"s%ld", (long)tag + 56];
             Expect([cell.image.name isEqual:picture] && cell.image != nil && cell.title.length == 0 && cell.imagePosition == NSImageOnly && cell.isEnabled
-                   && [cell.accessibilityLabel isEqual:pairs[(NSUInteger)tag]] && [NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"] && ShapeActions(cell).count == 6,
-                   name([NSString stringWithFormat:@"bracket key %ld shows %@, is read as %@ and offers six shapes (%@)", (long)tag, picture, pairs[(NSUInteger)tag], cell.accessibilityLabel]));
+                   && [cell.accessibilityLabel isEqual:reads[(NSUInteger)tag]] && [NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"] && ShapeActions(cell).count == 6,
+                   name([NSString stringWithFormat:@"bracket key %ld shows %@, is read as %@ and offers six shapes (%@)", (long)tag, picture, reads[(NSUInteger)tag], cell.accessibilityLabel]));
         }
-        for (NSInteger tag = 8; tag < 10; tag++) {
-            NSButtonCell *cell = [m cellWithTag:tag];
-            Expect(cell.image == nil && cell.title.length == 0 && !cell.isEnabled && !cell.isBordered && cell.accessibilityLabel.length == 0
-                   && ShapeActions(cell).count == 0, name([NSString stringWithFormat:@"Symbols place %ld is empty", (long)tag]));
-        }
-        // VoiceOver passes over the empty places: the matrix's children are its buttons, tags 7 and 10 among them,
-        // and not tags 8 and 9.
-        NSMutableArray<NSString *> *read = [NSMutableArray array];
-        for (id child in m.accessibilityChildren)
-            [read addObject:ChildName(child)];
-        NSUInteger seven = [read indexOfObject:@"\\lceil \\rceil"], ten = [read indexOfObject:@"\\cdots"];
-        Expect(read.count == m.cells.count - 2 && seven != NSNotFound && ten == seven + 1,
-               name([NSString stringWithFormat:@"Symbols tags 7 and 10 are next to each other for VoiceOver, 8 and 9 left out (%lu of %lu: %@ | %@)",
-                     (unsigned long)read.count, (unsigned long)m.cells.count, seven != NSNotFound ? read[seven] : @"-", seven + 1 < read.count ? read[seven + 1] : @"-"]));
+        Expect([[m cellWithTag:8].accessibilityLabel isEqual:@"\\cdots"] && [[m cellWithTag:9].accessibilityLabel isEqual:@"\\vdots"] && [m cellWithTag:8].isEnabled,
+               name(@"Symbols tags 8 and 9 are \\cdots and \\vdots"));
     }
     // Every page leaves its empty places out of what VoiceOver reads, and only them.
     {
-        NSDictionary<NSString *, NSString *> *outlets = @{@"Math": @"mathbuttonmatrix", @"Symbols": @"symbolsbuttonmatrix", @"Greek": @"greekbuttonmatrix",
-            @"International": @"intlbuttonmatrix", @"Functions": @"functionsbuttonmatrix", @"Environments": @"environbuttonmatrix",
-            @"Typeface": @"typefacebuttonmatrix", @"Customized": @"custombuttonmatrix"};
+        NSDictionary<NSString *, NSString *> *outlets = Outlets();
         NSInteger emptyPlaces = 0;
-        for (NSString *group in TSLaTeXPanelStore.sharedStore.catalog.groups) {
-            NSMatrix *m = [panel valueForKey:outlets[group] ?: @""];
+        for (NSString *group in catalog.groups) {
+            if (outlets[group] == nil)
+                continue;
+            NSMatrix *m = [panel valueForKey:outlets[group]];
             NSInteger buttons = 0, empty = 0;
             BOOL apart = YES;
             for (NSButtonCell *cell in m.cells) {
                 BOOL has = [TSLaTeXPanelStore.sharedStore buttonOfTag:cell.tag inGroup:group] != nil;
                 has ? buttons++ : empty++;
                 apart = apart && cell.isAccessibilityElement == has;
+                if (!has && ![group isEqual:@"Customized"])
+                    apart = apart && cell.image == nil && cell.title.length == 0 && !cell.isEnabled && !cell.isBordered && ShapeActions(cell).count == 0;
             }
             NSInteger blank = 0;
             for (id child in m.accessibilityChildren)
                 if ([ChildName(child) hasPrefix:@"<"])
                     blank++;
             emptyPlaces += empty;
-            Expect(m != nil && apart && (NSInteger)m.accessibilityChildren.count == buttons && blank == 0,
+            Expect(m != nil && apart && (NSInteger)m.accessibilityChildren.count == buttons && blank == 0
+                   && ([group isEqual:@"Customized"] || (NSUInteger)empty == [catalog emptyTagsOfGroup:group].count),
                    name([NSString stringWithFormat:@"%@ shows VoiceOver its %ld buttons and none of its %ld empty places (%lu children, %ld unnamed)",
                          group, (long)buttons, (long)empty, (unsigned long)m.accessibilityChildren.count, (long)blank]));
         }
-        Expect(emptyPlaces > 2, name([NSString stringWithFormat:@"the pages have empty places besides Symbols 8 and 9 (%ld)", (long)emptyPlaces]));
+        Expect(emptyPlaces > 2, name([NSString stringWithFormat:@"the pages have empty places (%ld)", (long)emptyPlaces]));
     }
     // The empty set button offers \varnothing as another shape: a click inserts the shape chosen, the menu of its
     // corner (here its VoiceOver actions, which choose the same way) chooses a shape, which the button then shows
@@ -907,68 +1012,67 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     {
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
         [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
-        NSMatrix *math = [panel valueForKey:@"mathbuttonmatrix"];
-        NSButtonCell *cell = [math cellWithTag:6];
-        NSString *own = completion[@"Math"][6];
-        NSString *(^kept)(void) = ^NSString *{ return [defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"][@"Chosen"]; };
-        void (^click)(void) = ^{ [listener.posted removeAllObjects]; [math selectCellWithTag:6]; [panel putmath:math]; };
+        NSMatrix *symbols = [panel valueForKey:@"symbolsbuttonmatrix"];
+        NSButtonCell *cell = [symbols cellWithTag:52];
+        NSString *own = @"\\emptyset ";
+        NSString *(^kept)(void) = ^NSString *{ return [defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Buttons"][@"Symbols.52"][@"Chosen"]; };
+        void (^click)(void) = ^{ [listener.posted removeAllObjects]; [symbols selectCellWithTag:52]; [panel putsymbols:symbols]; };
         Expect([NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"] && ShapeActions(cell).count == 2
-               && [ShapeActions(cell)[0].name isEqual:own] && [ShapeActions(cell)[1].name isEqual:@"\\varnothing"],
+               && [ShapeActions(cell)[0].name isEqual:@"\\emptyset"] && [ShapeActions(cell)[1].name isEqual:@"\\varnothing"],
                name(@"the empty set button offers \\emptyset and \\varnothing"));
         click();
         Expect([listener.posted.lastObject isEqual:own] && [cell.image.name isEqual:@"m7"], name(@"the empty set button inserts \\emptyset at first"));
         [listener.posted removeAllObjects];
         ShapeActions(cell)[1].handler();
-        Expect([listener.posted.lastObject isEqual:@"\\varnothing"] && [cell.image.name isEqual:@"m7v2"] && cell.image != nil
-               && [cell.accessibilityLabel isEqual:@"\\varnothing"] && [kept() isEqual:@"Math.6/varnothing"],
+        Expect([listener.posted.lastObject isEqual:@"\\varnothing "] && [cell.image.name isEqual:@"m7v2"] && cell.image != nil
+               && [cell.accessibilityLabel isEqual:@"\\varnothing"] && [kept() isEqual:@"Symbols.52/varnothing"],
                name(@"choosing \\varnothing inserts it, shows it and keeps it"));
         click();
-        Expect([listener.posted.lastObject isEqual:@"\\varnothing"], name(@"the empty set button then inserts \\varnothing"));
+        Expect([listener.posted.lastObject isEqual:@"\\varnothing "], name(@"the empty set button then inserts \\varnothing"));
         [listener.posted removeAllObjects];
         ShapeActions(cell)[0].handler();
-        Expect([listener.posted.lastObject isEqual:own] && [cell.image.name isEqual:@"m7"] && [cell.accessibilityLabel isEqual:own]
-               && [kept() isEqual:@"Math.6/emptyset"], name(@"choosing \\emptyset again keeps that choice"));
-        for (id saved in @[@"Math.6/nothing", @5]) {
-            [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Chosen": saved}}} forKey:TSLaTeXPanelButtonsKey];
+        Expect([listener.posted.lastObject isEqual:own] && [cell.image.name isEqual:@"m7"] && [cell.accessibilityLabel isEqual:@"\\emptyset"]
+               && [kept() isEqual:@"Symbols.52/emptyset"], name(@"choosing \\emptyset again keeps that choice"));
+        for (id saved in @[@"Symbols.52/nothing", @5]) {
+            [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Chosen": saved}}} forKey:TSLaTeXPanelButtonsKey];
             click();
             Expect([listener.posted.lastObject isEqual:own] && [cell.image.name isEqual:@"m7"], name([NSString stringWithFormat:@"a kept choice %@ shows and inserts \\emptyset", saved]));
         }
         [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
     }
-    // Every button with other shapes: 23 of them and the 8 bracket keys, each offering its own command first. Choosing
-    // each shape inserts it, shows its picture (the button's own with v and the number of the shape; s56 to s63 for
-    // the bracket keys) and makes a click insert it; choosing the button's own again keeps it as chosen. A shape is
-    // offered under the name of its text without the marks, and read as what it inserts.
+    // Every button with other shapes on the Math, Symbols and Greek pages (34, the 8 bracket keys among them), each
+    // offering its first shape first. Choosing each shape inserts it, shows its picture and makes a click insert it;
+    // choosing the first again keeps it as chosen. A shape is offered under the name of its text without the
+    // tokens, and read by its name.
     {
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
         NSInteger count = 0;
-        struct { const char *outlet, *action, *key, *prefix; NSInteger shift; } groups[] = {
-            {"mathbuttonmatrix", "putmath:", "Math", "m", 0},
-            {"symbolsbuttonmatrix", "putsymbols:", "Symbols", "s", 0},
-            {"greekbuttonmatrix", "putgreek:", "Greek", "g", 14},
+        struct { const char *outlet, *action, *key; } groups[] = {
+            {"mathbuttonmatrix", "putmath:", "Math"},
+            {"symbolsbuttonmatrix", "putsymbols:", "Symbols"},
+            {"greekbuttonmatrix", "putgreek:", "Greek"},
         };
         for (size_t g = 0; g < 3; g++) {
             NSMatrix *m = [panel valueForKey:@(groups[g].outlet)];
             for (NSButtonCell *cell in m.cells) {
                 if (![NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"]) continue;
                 count++;
-                NSInteger tag = cell.tag, entry = tag > 29 ? tag - groups[g].shift : tag;
-                BOOL bracket = g == 1 && tag < 8;
-                if (bracket)
-                    entry = 55 + tag;
+                NSInteger tag = cell.tag;
                 NSArray<TSLaTeXPanelShape *> *shapes = [TSLaTeXPanelStore.sharedStore buttonOfTag:tag inGroup:@(groups[g].key)].shapes;
-                NSString *own = bracket ? shapes.firstObject.command : completion[@(groups[g].key)][entry];
+                TSLaTeXPanelButton *original = [catalog defaultButtonWithIdentifier:[catalog buttonIdentifierOfTag:tag inGroup:@(groups[g].key)] ?: @""];
+                NSString *own = original.shapes.firstObject.command;
                 NSArray<NSAccessibilityCustomAction *> *actions = ShapeActions(cell);
-                Expect(actions.count >= 2 && actions.count == shapes.count && [shapes.firstObject.command isEqual:own] && [actions[0].name isEqual:TSLaTeXPanelShapeName(own)],
-                       name([NSString stringWithFormat:@"%@ offers its own command first", own]));
+                TSLaTeXPanelButton *stored = [TSLaTeXPanelStore.sharedStore buttonOfTag:tag inGroup:@(groups[g].key)];
+                Expect(own != nil && actions.count >= 2 && actions.count == shapes.count && [shapes.firstObject.command isEqual:own]
+                       && [actions[0].name isEqual:[catalog nameOfShape:shapes.firstObject inButton:stored language:panelLanguage]],
+                       name([NSString stringWithFormat:@"%@ offers its first shape first", own]));
                 for (NSInteger i = (NSInteger)MIN(actions.count, shapes.count) - 1; i >= 0; i--) {
-                    NSString *command = shapes[(NSUInteger)i].command;
-                    NSString *picture = i == 0 ? [NSString stringWithFormat:@"%s%ld", groups[g].prefix, (long)entry + 1]
-                                               : [NSString stringWithFormat:@"%s%ldv%ld", groups[g].prefix, (long)entry + 1, (long)i + 1];
+                    TSLaTeXPanelShape *shape = shapes[(NSUInteger)i];
+                    NSString *command = shape.command, *picture = shape.pictureName;
                     [listener.posted removeAllObjects];
                     actions[i].handler();
-                    BOOL chosen = [actions[i].name isEqual:TSLaTeXPanelShapeName(command)] && [listener.posted.lastObject isEqual:command]
-                        && [cell.image.name isEqual:picture] && cell.image != nil && [cell.accessibilityLabel isEqual:TSLaTeXPanelCommandName(command)];
+                    BOOL chosen = picture.length && [actions[i].name isEqual:[catalog nameOfShape:shape inButton:stored language:panelLanguage]] && [listener.posted.lastObject isEqual:command]
+                        && [cell.image.name isEqual:picture] && cell.image != nil && [cell.accessibilityLabel isEqual:[catalog nameOfShape:shape language:panelLanguage]];
                     [listener.posted removeAllObjects];
                     [m selectCellWithTag:tag];
                     ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@(groups[g].action)), m);
@@ -977,13 +1081,13 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
                 }
             }
         }
-        Expect(count == 31, name([NSString stringWithFormat:@"31 buttons offer other shapes (%ld)", (long)count]));
+        Expect(count == 34, name([NSString stringWithFormat:@"34 buttons offer other shapes (%ld)", (long)count]));
         NSDictionary *stored = [defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Buttons"];
-        BOOL first = stored.count == 31;
+        BOOL first = stored.count == 34;
         for (NSString *identifier in stored)
             first = first && [stored[identifier][@"Chosen"] isEqual:[TSLaTeXPanelStore.sharedStore buttonWithIdentifier:identifier].shapes.firstObject.identifier]
                 && [stored[identifier] count] == 1;
-        Expect(first, name([NSString stringWithFormat:@"choosing each button's own shape again keeps only that choice (%@)", stored]));
+        Expect(first, name([NSString stringWithFormat:@"choosing each button's first shape again keeps only that choice (%@)", stored]));
         Expect([defaults objectForKey:TSLaTeXPanelLegacyShapesKey] == nil, name(@"LaTeXPanelShapes is not written"));
         [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
     }
@@ -1035,6 +1139,126 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
 
 static NSDictionary *Shape(NSString *identifier, NSString *command) { return @{@"ID": identifier, @"Command": command}; }
 
+// A screen too narrow for a group: that group scrolls sideways, the window is inside the screen and its last
+// button can be scrolled to; too small even so (in width, or only in height): everything scrolls in one scroll
+// view, in a window the screen holds, and the segmented controls, the settings button and the last button of the
+// lower group can be scrolled to. Back on a large screen, the panel is as it was.
+static void CheckFit(NSString *language, TSLaTeXPanelController *panel, NSWindow *w) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSMatrix *custom = [panel valueForKey:@"custombuttonmatrix"];
+    {
+        [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+        NSArray<NSTabView *> *pages = [panel valueForKey:@"buttonPages"];
+        NSArray<NSSegmentedControl *> *choosers = [panel valueForKey:@"pageChoosers"];
+        NSButton *gear = [panel valueForKey:@"settingsButton"];
+        NSRect normal = w.frame;
+        NSSize chrome = NSMakeSize(NSWidth(w.frame) - NSWidth(w.contentView.bounds), NSHeight(w.frame) - NSHeight(w.contentView.bounds));
+        CGFloat groups[2] = {0, 0}, controls = NSWidth(choosers[1].frame) + 2 * (NSWidth(gear.frame) + 8);
+        for (NSUInteger i = 0; i < 2; i++) {
+            for (NSTabViewItem *item in pages[i].tabViewItems) {
+                NSRect all = NSZeroRect;
+                for (NSView *v in item.view.subviews) all = NSIsEmptyRect(all) ? v.frame : NSUnionRect(all, v.frame);
+                groups[i] = MAX(groups[i], NSWidth(all));
+            }
+            controls = MAX(controls, NSWidth(choosers[i].frame));
+        }
+        // The least each row can be: a page of words narrows down to its compiled cells (Custom as Functions), a page of
+        // symbols keeps its size. A row scrolls alone on a screen narrower than the least it can be, wide enough for
+        // the controls and the other row.
+        TSLaTeXPanelCatalog *catalog = TSLaTeXPanelStore.sharedStore.catalog;
+        NSString *nibLanguage = [language isEqual:@"Base"] ? nil : language;
+        CGFloat least[2] = {0, 0};
+        for (NSString *group in catalog.groups) {
+            NSUInteger row = [catalog tierOfGroup:group] == TSLaTeXPanelTierUpper ? 0 : 1;
+            NSMatrix *matrix = [panel valueForKey:Outlets()[group]];
+            CGFloat width = NSWidth(matrix.frame);
+            if ([catalog groupHasVariableWidth:group]) {
+                CGFloat cell = [catalog cellSizeOfGroup:[group isEqual:@"Customized"] ? @"Functions" : group language:nibLanguage].width;
+                width = [TSLaTeXPanelLayout groupWidthOfCellWidth:cell columns:matrix.numberOfColumns];
+            }
+            least[row] = MAX(least[row], width);
+        }
+        NSUInteger wide = least[0] >= least[1] ? 0 : 1;
+        CGFloat inner = ceil(MAX(controls, least[1 - wide]) + 10);
+        BOOL alone = inner < least[wide];
+        // In Base and the languages whose upper segmented control is wider than the symbols, no row can scroll alone:
+        // a screen too narrow for the symbols is too narrow for the control above them, and all of the panel scrolls.
+        printf("FIT %s least rows %.0f, %.0f; controls %.0f: %s\n", language.UTF8String, least[0], least[1], controls,
+               alone ? (wide == 0 ? "the upper row scrolls alone" : "the lower row scrolls alone") : "no row scrolls alone");
+        if (alone) {
+            NSRect screen = NSMakeRect(0, 0, inner + 40 + chrome.width, 3000);
+            TSLaTeXPanelLayout.visibleFrameForChecks = [NSValue valueWithRect:screen];
+            [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+            NSScrollView *scroll = pages[wide].enclosingScrollView;
+            Expect(scroll != nil && scroll.hasHorizontalScroller && pages[1 - wide].enclosingScrollView == nil && pages[1 - wide].superview == w.contentView
+                   && NSWidth(w.frame) <= NSWidth(screen) && NSHeight(w.frame) <= NSHeight(screen) && choosers[0].superview == w.contentView && gear.superview == w.contentView,
+                   [NSString stringWithFormat:@"fit: on a narrow screen only the wide group scrolls sideways (%.0f in %.0f)", NSWidth(w.frame), NSWidth(screen)]);
+            Expect(NSContainsRect(w.contentView.bounds, [scroll convertRect:scroll.bounds toView:nil]) && NSMinY(choosers[wide].frame) > NSMaxY(scroll.frame),
+                   @"fit: the scrolled group is inside the window, below its segmented control");
+            // Its last button, at the right end, comes into view.
+            NSMatrix *rightmost = nil;
+            CGFloat right = 0;
+            for (NSTabViewItem *item in pages[wide].tabViewItems)
+                for (NSView *v in item.view.subviews)
+                    if ([v isKindOfClass:NSMatrix.class] && NSMaxX(v.frame) >= right) { right = NSMaxX(v.frame); rightmost = (NSMatrix *)v; }
+            for (NSTabViewItem *item in pages[wide].tabViewItems)
+                if ([rightmost isDescendantOf:item.view]) [pages[wide] selectTabViewItem:item];
+            NSRect last = [rightmost cellFrameAtRow:0 column:rightmost.numberOfColumns - 1];
+            Expect(!NSContainsRect(scroll.documentVisibleRect, [rightmost convertRect:last toView:scroll.documentView]), @"fit: the last button is out of view at first");
+            [scroll.contentView scrollToPoint:NSMakePoint(NSWidth(pages[wide].frame) - NSWidth(scroll.contentView.bounds), scroll.contentView.bounds.origin.y)];
+            [scroll reflectScrolledClipView:scroll.contentView];
+            Expect(NSContainsRect(scroll.documentVisibleRect, [rightmost convertRect:last toView:scroll.documentView]), @"fit: scrolled sideways, the last button is in view");
+        }
+        // Too small in width, then only in height: everything scrolls.
+        for (NSValue *small in @[[NSValue valueWithRect:NSMakeRect(0, 0, 320, 220)], [NSValue valueWithRect:NSMakeRect(0, 0, 4000, 160)]]) {
+            TSLaTeXPanelLayout.visibleFrameForChecks = small;
+            [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+            NSScrollView *whole = [panel valueForKey:@"wholeScroll"];
+            NSView *document = whole.documentView;
+            BOOL inside = NSWidth(w.frame) <= NSWidth(small.rectValue) && NSHeight(w.frame) <= NSHeight(small.rectValue);
+            BOOL reached = whole.superview == w.contentView && choosers[0].superview == document && choosers[1].superview == document && gear.superview == document
+                && pages[0].superview == document && pages[1].superview == document && pages[0].enclosingScrollView == whole;
+            for (NSView *v in @[choosers[0], choosers[1], gear, pages[1]])
+                reached = reached && NSContainsRect(document.bounds, v.frame);
+            Expect(inside && reached, [NSString stringWithFormat:@"fit: on a screen of %@ all of the panel scrolls in a window inside it (%@)", NSStringFromSize(small.rectValue.size), NSStringFromSize(w.frame.size)]);
+            // The bottom right: the last custom button and the settings button can be scrolled to and used.
+            for (NSUInteger g = 0; g < pages.count; g++)
+                for (NSInteger i = 0; i < pages[g].numberOfTabViewItems; i++)
+                    if ([custom isDescendantOf:[pages[g] tabViewItemAtIndex:i].view]) { choosers[g].selectedSegment = i; [choosers[g] sendAction:choosers[g].action to:choosers[g].target]; }
+            NSRect cell = [custom convertRect:[custom cellFrameAtRow:custom.numberOfRows - 1 column:custom.numberOfColumns - 1] toView:document];
+            [document scrollRectToVisible:cell];
+            Expect(NSContainsRect(whole.documentVisibleRect, cell), @"fit: the last button of the lower group scrolled into view");
+            [document scrollRectToVisible:gear.frame];
+            Expect(NSContainsRect(whole.documentVisibleRect, gear.frame) && gear.action != NULL, @"fit: the settings button scrolled into view");
+        }
+        TSLaTeXPanelLayout.visibleFrameForChecks = nil;
+        [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+        Expect(pages[0].superview == w.contentView && pages[1].superview == w.contentView && gear.superview == w.contentView
+               && [[panel valueForKey:@"wholeScroll"] superview] == nil && NSEqualSizes(w.frame.size, normal.size),
+               @"fit: back on a large screen, the panel is as it was");
+        // The rule itself: a group too wide scrolls sideways; a window too large scrolls whole.
+        NSArray *rows = @[[NSValue valueWithSize:NSMakeSize(640, 100)], [NSValue valueWithSize:NSMakeSize(300, 100)]];
+        NSArray *bars = @[[NSValue valueWithSize:NSMakeSize(500, 20)], [NSValue valueWithSize:NSMakeSize(200, 20)]];
+        TSLaTeXPanelFit *fit = [TSLaTeXPanelLayout fitGroups:rows controls:bars spacing:12 margin:20 frame:NSMakeSize(0, 28) visible:NSMakeSize(620, 900)];
+        Expect(!fit.scrollsWhole && [fit.groupScrolls isEqual:(@[@YES, @NO])] && fit.contentSize.width == 620 && fit.rowWidth == 580,
+               @"fit: inner width 580, controls 500, group 640: the group scrolls, the window 580 wide inside");
+        bars = @[[NSValue valueWithSize:NSMakeSize(590, 20)], [NSValue valueWithSize:NSMakeSize(200, 20)]];
+        fit = [TSLaTeXPanelLayout fitGroups:rows controls:bars spacing:12 margin:20 frame:NSMakeSize(0, 28) visible:NSMakeSize(620, 900)];
+        Expect(fit.scrollsWhole && fit.contentSize.width == 620 && fit.documentSize.width == 680, @"fit: controls of 590: all of it scrolls");
+    }
+
+}
+
+// The fit of the panel to a screen in a language (CheckFit).
+static void CheckLaTeXPanelFit(NSString *language, NSString *path) {
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+    NSWindow *w = nil;
+    TSLaTeXPanelController *panel = Load(TSLaTeXPanelController.class, path, &w);
+    if (!panel) { Expect(NO, [NSString stringWithFormat:@"%@ LaTeX panel loads", language]); return; }
+    CheckFit(language, panel, w);
+    [w close];
+}
+
 static void CheckStoredButtons(NSString *path, Listener *listener) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
@@ -1062,9 +1286,9 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     }
     NSMutableArray *list = [NSMutableArray array];
     for (NSInteger i = 0; i < 12; i++) [list addObject:@{@"ID": [NSString stringWithFormat:@"Customized.%ld", (long)i]}];
-    list[0] = @{@"ID": @"Customized.0", @"Shapes": @[Shape(@"Customized.0/0", @"\\chapter{#SEL##INS#}")]};
+    list[0] = @{@"ID": @"Customized.0", @"Shapes": @[Shape(@"Customized.0/section", @"\\chapter{#SEL##INS#}")]};
     list[1] = @{@"ID": @"Customized.1", @"Title": @"My title"};
-    list[2] = @{@"ID": @"Customized.2", @"Title": @"", @"Shapes": @[Shape(@"Customized.2/0", @"Plain text")]};
+    list[2] = @{@"ID": @"Customized.2", @"Title": @"", @"Shapes": @[Shape(@"Customized.2/subsubsection", @"Plain text")]};
     [defaults setObject:@{@"Version": @1, @"Buttons": buttons, @"Custom": list} forKey:TSLaTeXPanelButtonsKey];
     struct { NSMatrix *matrix; NSInteger tag; NSString *shown; const char *what; } titles[] = {
         {environments, 4, @"wrapfigure", "a changed environment button shows its new environment"},
@@ -1076,7 +1300,7 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         {typeface, 2, @"\\verb", "a command at the beginning counts, not an environment quoted after it"},
         {typeface, 4, @"\\section", "the first command counts, not an environment on a later line"},
         {typeface, 11, @"\\my@macro*", "a command with @ and a star shows all its name"},
-        {typeface, 8, @"\\mathbf", "the other typeface buttons are unchanged"},
+        {typeface, 10, @"\\mathbf", "the other typeface buttons are unchanged"},
         {custom, 0, @"\\chapter", "a custom button shows its new command"},
         {custom, 1, @"My title", "a custom button shows the name given it"},
         {custom, 2, @"Plain text", "an empty name is no name"},
@@ -1144,24 +1368,24 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     // The VoiceOver actions of a button are made from the store as saved when asked for; used, an action has what is
     // typed in the settings saved first, and one whose command changed since inserts nothing and fails.
     {
-        NSButtonCell *cell = [((NSMatrix *)[panel valueForKey:@"mathbuttonmatrix"]) cellWithTag:6];
+        NSButtonCell *cell = [((NSMatrix *)[panel valueForKey:@"symbolsbuttonmatrix"]) cellWithTag:52];
         [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
         NSArray<NSAccessibilityCustomAction *> *actions = cell.accessibilityCustomActions;
-        [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/varnothing", @"\\varnothing{}")]}}} forKey:TSLaTeXPanelButtonsKey];
+        [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/varnothing", @"\\varnothing{}")]}}} forKey:TSLaTeXPanelButtonsKey];
         [listener.posted removeAllObjects];
         Expect(actions.count == 4 && !actions[2].handler() && listener.posted.count == 0, @"an action whose command changed inserts nothing and fails");
-        Expect([cell.accessibilityCustomActions[1].name isEqual:@"\\varnothing{…"], @"the actions are made again from the store, a shape named by its title (rule iv)");
+        Expect([cell.accessibilityCustomActions[1].name isEqual:@"\\varnothing"], @"the actions are made again from the store, a shape changed named by the name of what it inserts (rule iii)");
         id observer = [NSNotificationCenter.defaultCenter addObserverForName:TSLaTeXPanelWillMakeMenuNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
-            [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"\\pending")]}}} forKey:TSLaTeXPanelButtonsKey];
+            [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"\\pending")]}}} forKey:TSLaTeXPanelButtonsKey];
         }];
         actions = cell.accessibilityCustomActions;
-        Expect([actions[1].name isEqual:@"\\varnothing{…"], @"asking for the actions saves nothing typed");
+        Expect([actions[1].name isEqual:@"\\varnothing"], @"asking for the actions saves nothing typed");
         [listener.posted removeAllObjects];
         Expect(!actions[2].handler() && listener.posted.count == 0, @"an action whose command changed when what was typed was saved inserts nothing and fails");
         [NSNotificationCenter.defaultCenter removeObserver:observer];
         // A shape left alone, but the button with one shape now: the action fails and nothing is kept.
         actions = cell.accessibilityCustomActions;
-        NSDictionary *one = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"\\pending")], @"Removed": @[@"Math.6/varnothing"]}}};
+        NSDictionary *one = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"\\pending")], @"Removed": @[@"Symbols.52/varnothing"]}}};
         observer = [NSNotificationCenter.defaultCenter addObserverForName:TSLaTeXPanelWillMakeMenuNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
             [defaults setObject:one forKey:TSLaTeXPanelButtonsKey];
         }];
@@ -1169,7 +1393,7 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         Expect(!actions[1].handler() && listener.posted.count == 0 && [[defaults objectForKey:TSLaTeXPanelButtonsKey] isEqual:one],
                @"an action of a button left with one shape inserts nothing and keeps nothing");
         [NSNotificationCenter.defaultCenter removeObserver:observer];
-        [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"\\pending")]}}} forKey:TSLaTeXPanelButtonsKey];
+        [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"\\pending")]}}} forKey:TSLaTeXPanelButtonsKey];
         actions = cell.accessibilityCustomActions;
         // The varnothing shape is not removed now, so the button has its two shapes again: Insert, two shapes, Edit This Button….
         Expect(actions.count == 4 && [actions[0].name containsString:@"\\pending"] && actions[0].handler() && [listener.posted.lastObject isEqual:@"\\pending"],
@@ -1181,88 +1405,86 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     Expect([[typeface cellWithTag:0].title isEqual:@"\\emph"] && [[custom cellWithTag:0].title isEqual:@"\\section"] && [defaults objectForKey:TSLaTeXPanelButtonsKey] != nil
            && [[defaults objectForKey:TSLaTeXPanelButtonsKey] isEqual:@"broken"], @"a broken value shows the buttons TeXShop comes with and is left as it is");
 
-    // A screen too narrow for a group: that group scrolls sideways, the window is inside the screen and its last
-    // button can be scrolled to; too small even so (in width, or only in height): everything scrolls in one scroll
-    // view, in a window the screen holds, and the segmented controls, the settings button and the last button of the
-    // lower group can be scrolled to. Back on a large screen, the panel is as it was.
+    // Buttons of the user's in empty places (§3.2, §4.6): shown by their titles, never a picture (on the Greek page
+    // too), with the triangle of the settings in their top left corner as the custom buttons the user added; a button
+    // TeXShop comes with, changed or not, has no mark on the panel. A long title and a chevron in an empty place of
+    // Functions change neither its cells nor the panel: the title loses its middle and the chevron can be pressed.
+    // The empty places with nothing in them stay empty.
     {
+        NSMatrix *greek = [panel valueForKey:@"greekbuttonmatrix"];
+        NSString *digamma = @"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B6C", *longer = @"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B6D";
+        NSString *mine = @"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B6E";
+        NSString *longTitle = @"A much longer name of a button than any cell holds";
+        NSDictionary *buttons = @{@"Functions.32": @{@"Removed": @[@"Functions.32/mod", @"Functions.32/pod"]},
+                                  @"Greek.1": @{@"Shapes": @[Shape(@"Greek.1/beta", @"\\beta{}")]}};
+        NSArray *customs = @[@{@"ID": @"Customized.0"}, @{@"ID": mine, @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B70", @"\\mine")]}];
+        CGFloat plainWidth = NSWidth(w.frame);
+        [defaults setObject:@{@"Version": @1, @"Buttons": buttons, @"Custom": customs} forKey:TSLaTeXPanelButtonsKey];
+        NSSize cellsBefore = functions.cellSize;
+        CGFloat widthBefore = NSWidth(w.frame), heightBefore = NSHeight(w.frame);
+        NSDictionary *placed = @{
+            @"Greek.30": @{@"ID": digamma, @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B71", @"\\digamma ")]},
+            @"Functions.34": @{@"ID": longer, @"Title": longTitle, @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B72", @"\\one"),
+                                                                                  Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B73", @"\\two")]}};
+        [defaults setObject:@{@"Version": @1, @"Buttons": buttons, @"Custom": customs, @"Placed": placed} forKey:TSLaTeXPanelButtonsKey];
+        NSButtonCell *greek30 = [greek cellWithTag:30], *greek31 = [greek cellWithTag:31], *functions34 = [functions cellWithTag:34];
+        Expect(greek30.image == nil && [greek30.title isEqual:@"\\digamma"] && greek30.isEnabled && greek30.isBordered && greek30.isAccessibilityElement
+               && [greek30.accessibilityLabel isEqual:@"\\digamma"] && [greek30.accessibilityHelp containsString:@"Custom"]
+               && [[greek toolTipForCell:greek30] hasPrefix:@"\\digamma"] && [[greek toolTipForCell:greek30] containsString:@"Custom"],
+               [NSString stringWithFormat:@"a button of the user's in an empty place of Greek shows its title, no picture, and is told as Custom (%@, %@)", greek30.title, greek30.accessibilityHelp]);
+        Expect(!greek31.isEnabled && !greek31.isAccessibilityElement && greek31.title.length == 0 && greek31.image == nil, @"an empty place with nothing in it stays empty");
+        Expect([functions34.title isEqual:longTitle] && [NSStringFromClass(functions34.class) isEqual:@"TSLaTeXPanelVariantButtonCell"] && functions34.isEnabled
+               && NSEqualSizes(functions.cellSize, cellsBefore) && NSEqualSizes(custom.cellSize, cellsBefore) && NSWidth(w.frame) == widthBefore && NSHeight(w.frame) == heightBefore,
+               [NSString stringWithFormat:@"a long title and a chevron in an empty place of Functions change neither its cells (%@ to %@) nor the panel (%.0f to %.0f)",
+                NSStringFromSize(cellsBefore), NSStringFromSize(functions.cellSize), widthBefore, NSWidth(w.frame)]);
+        // Its chevron is pressed: the menu of its two shapes.
+        NSArray<NSAccessibilityCustomAction *> *placedActions = functions34.accessibilityCustomActions;
+        [listener.posted removeAllObjects];
+        Expect(placedActions.count == 4 && placedActions[2].handler() && [listener.posted.lastObject isEqual:@"\\two"]
+               && [[defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Placed"][@"Functions.34"][@"Chosen"] isEqual:@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B73"],
+               @"a shape of a button in an empty place is inserted and kept as chosen there");
+        [listener.posted removeAllObjects];
+        [functions selectCellWithTag:34];
+        [panel putfunctions1:functions];
+        Expect([listener.posted.lastObject isEqual:@"\\two"], @"the button in an empty place inserts the shape chosen");
+        // The marks, as drawn: the triangle of a button of the user's (in an empty place, or added to the custom buttons),
+        // none on a button TeXShop comes with, changed (Greek.1) or not (Greek.0, Customized.0).
+        NSUInteger (^inkAt)(NSMatrix *, NSInteger) = ^NSUInteger(NSMatrix *matrix, NSInteger tag) {
+            NSInteger row = 0, column = 0;
+            [matrix getRow:&row column:&column ofCell:[matrix cellWithTag:tag]];
+            NSRect frame = [matrix cellFrameAtRow:row column:column];
+            NSBitmapImageRep *bitmap = [matrix bitmapImageRepForCachingDisplayInRect:matrix.bounds];
+            [matrix cacheDisplayInRect:matrix.bounds toBitmapImageRep:bitmap];
+            CGFloat scale = bitmap.pixelsWide / NSWidth(matrix.bounds);
+            // Inside the triangle, near its corner: 3 points in and 1.5 more.
+            NSPoint inside = NSMakePoint(NSMinX(frame) + 4.5, matrix.isFlipped ? NSMinY(frame) + 4.5 : NSMaxY(frame) - 4.5);
+            NSUInteger pixel[4] = {0};
+            [bitmap getPixel:pixel atX:(NSInteger)(inside.x * scale) y:(NSInteger)((matrix.isFlipped ? inside.y : NSHeight(matrix.bounds) - inside.y) * scale)];
+            return pixel[3];
+        };
+        NSArray<NSTabView *> *rows = [panel valueForKey:@"buttonPages"];
+        NSArray<NSSegmentedControl *> *segments = [panel valueForKey:@"pageChoosers"];
+        void (^show)(NSMatrix *) = ^(NSMatrix *matrix) {
+            for (NSUInteger g = 0; g < rows.count; g++)
+                for (NSInteger i = 0; i < rows[g].numberOfTabViewItems; i++)
+                    if ([matrix isDescendantOf:[rows[g] tabViewItemAtIndex:i].view]) { segments[g].selectedSegment = i; [segments[g] sendAction:segments[g].action to:segments[g].target]; }
+        };
+        show(greek);
+        NSUInteger placedInk = inkAt(greek, 30), plainInk = inkAt(greek, 0), changedInk = inkAt(greek, 1);
+        show(functions);
+        NSUInteger functionsInk = inkAt(functions, 34);
+        show(custom);
+        NSUInteger mineInk = inkAt(custom, 1), bundledInk = inkAt(custom, 0);
+        Expect(placedInk > 0 && functionsInk > 0 && mineInk > 0 && plainInk == 0 && changedInk == 0 && bundledInk == 0,
+               [NSString stringWithFormat:@"the triangle on the buttons of the user's only, no dot on a changed one (placed %lu, %lu; added %lu; TeXShop's %lu, changed %lu, custom %lu)",
+                (unsigned long)placedInk, (unsigned long)functionsInk, (unsigned long)mineInk, (unsigned long)plainInk, (unsigned long)changedInk, (unsigned long)bundledInk]);
         [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
-        NSArray<NSTabView *> *pages = [panel valueForKey:@"buttonPages"];
-        NSArray<NSSegmentedControl *> *choosers = [panel valueForKey:@"pageChoosers"];
-        NSButton *gear = [panel valueForKey:@"settingsButton"];
-        NSRect normal = w.frame;
-        NSSize chrome = NSMakeSize(NSWidth(w.frame) - NSWidth(w.contentView.bounds), NSHeight(w.frame) - NSHeight(w.contentView.bounds));
-        CGFloat groups[2] = {0, 0}, controls = NSWidth(choosers[1].frame) + 2 * (NSWidth(gear.frame) + 8);
-        for (NSUInteger i = 0; i < 2; i++) {
-            for (NSTabViewItem *item in pages[i].tabViewItems) {
-                NSRect all = NSZeroRect;
-                for (NSView *v in item.view.subviews) all = NSIsEmptyRect(all) ? v.frame : NSUnionRect(all, v.frame);
-                groups[i] = MAX(groups[i], NSWidth(all));
-            }
-            controls = MAX(controls, NSWidth(choosers[i].frame));
-        }
-        NSUInteger wide = groups[0] >= groups[1] ? 0 : 1;
-        CGFloat inner = ceil(MAX(controls, groups[1 - wide]) + 10);
-        Expect(inner < groups[wide], [NSString stringWithFormat:@"fit: a group (%.0f) wider than the others and the controls (%.0f)", groups[wide], inner]);
-        NSRect screen = NSMakeRect(0, 0, inner + 40 + chrome.width, 3000);
-        TSLaTeXPanelLayout.visibleFrameForChecks = [NSValue valueWithRect:screen];
-        [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
-        NSScrollView *scroll = pages[wide].enclosingScrollView;
-        Expect(scroll != nil && scroll.hasHorizontalScroller && pages[1 - wide].enclosingScrollView == nil && pages[1 - wide].superview == w.contentView
-               && NSWidth(w.frame) <= NSWidth(screen) && NSHeight(w.frame) <= NSHeight(screen) && choosers[0].superview == w.contentView && gear.superview == w.contentView,
-               [NSString stringWithFormat:@"fit: on a narrow screen only the wide group scrolls sideways (%.0f in %.0f)", NSWidth(w.frame), NSWidth(screen)]);
-        Expect(NSContainsRect(w.contentView.bounds, [scroll convertRect:scroll.bounds toView:nil]) && NSMinY(choosers[wide].frame) > NSMaxY(scroll.frame),
-               @"fit: the scrolled group is inside the window, below its segmented control");
-        // Its last button, at the right end, comes into view.
-        NSMatrix *rightmost = nil;
-        CGFloat right = 0;
-        for (NSTabViewItem *item in pages[wide].tabViewItems)
-            for (NSView *v in item.view.subviews)
-                if ([v isKindOfClass:NSMatrix.class] && NSMaxX(v.frame) >= right) { right = NSMaxX(v.frame); rightmost = (NSMatrix *)v; }
-        for (NSTabViewItem *item in pages[wide].tabViewItems)
-            if ([rightmost isDescendantOf:item.view]) [pages[wide] selectTabViewItem:item];
-        NSRect last = [rightmost cellFrameAtRow:0 column:rightmost.numberOfColumns - 1];
-        Expect(!NSContainsRect(scroll.documentVisibleRect, [rightmost convertRect:last toView:scroll.documentView]), @"fit: the last button is out of view at first");
-        [scroll.contentView scrollToPoint:NSMakePoint(NSWidth(pages[wide].frame) - NSWidth(scroll.contentView.bounds), scroll.contentView.bounds.origin.y)];
-        [scroll reflectScrolledClipView:scroll.contentView];
-        Expect(NSContainsRect(scroll.documentVisibleRect, [rightmost convertRect:last toView:scroll.documentView]), @"fit: scrolled sideways, the last button is in view");
-        // Too small in width, then only in height: everything scrolls.
-        for (NSValue *small in @[[NSValue valueWithRect:NSMakeRect(0, 0, 320, 220)], [NSValue valueWithRect:NSMakeRect(0, 0, 4000, 160)]]) {
-            TSLaTeXPanelLayout.visibleFrameForChecks = small;
-            [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
-            NSScrollView *whole = [panel valueForKey:@"wholeScroll"];
-            NSView *document = whole.documentView;
-            BOOL inside = NSWidth(w.frame) <= NSWidth(small.rectValue) && NSHeight(w.frame) <= NSHeight(small.rectValue);
-            BOOL reached = whole.superview == w.contentView && choosers[0].superview == document && choosers[1].superview == document && gear.superview == document
-                && pages[0].superview == document && pages[1].superview == document && pages[0].enclosingScrollView == whole;
-            for (NSView *v in @[choosers[0], choosers[1], gear, pages[1]])
-                reached = reached && NSContainsRect(document.bounds, v.frame);
-            Expect(inside && reached, [NSString stringWithFormat:@"fit: on a screen of %@ all of the panel scrolls in a window inside it (%@)", NSStringFromSize(small.rectValue.size), NSStringFromSize(w.frame.size)]);
-            // The bottom right: the last custom button and the settings button can be scrolled to and used.
-            for (NSUInteger g = 0; g < pages.count; g++)
-                for (NSInteger i = 0; i < pages[g].numberOfTabViewItems; i++)
-                    if ([custom isDescendantOf:[pages[g] tabViewItemAtIndex:i].view]) { choosers[g].selectedSegment = i; [choosers[g] sendAction:choosers[g].action to:choosers[g].target]; }
-            NSRect cell = [custom convertRect:[custom cellFrameAtRow:custom.numberOfRows - 1 column:custom.numberOfColumns - 1] toView:document];
-            [document scrollRectToVisible:cell];
-            Expect(NSContainsRect(whole.documentVisibleRect, cell), @"fit: the last button of the lower group scrolled into view");
-            [document scrollRectToVisible:gear.frame];
-            Expect(NSContainsRect(whole.documentVisibleRect, gear.frame) && gear.action != NULL, @"fit: the settings button scrolled into view");
-        }
-        TSLaTeXPanelLayout.visibleFrameForChecks = nil;
-        [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
-        Expect(pages[0].superview == w.contentView && pages[1].superview == w.contentView && gear.superview == w.contentView
-               && [[panel valueForKey:@"wholeScroll"] superview] == nil && NSEqualSizes(w.frame.size, normal.size),
-               @"fit: back on a large screen, the panel is as it was");
-        // The rule itself: a group too wide scrolls sideways; a window too large scrolls whole.
-        NSArray *rows = @[[NSValue valueWithSize:NSMakeSize(640, 100)], [NSValue valueWithSize:NSMakeSize(300, 100)]];
-        NSArray *bars = @[[NSValue valueWithSize:NSMakeSize(500, 20)], [NSValue valueWithSize:NSMakeSize(200, 20)]];
-        TSLaTeXPanelFit *fit = [TSLaTeXPanelLayout fitGroups:rows controls:bars spacing:12 margin:20 frame:NSMakeSize(0, 28) visible:NSMakeSize(620, 900)];
-        Expect(!fit.scrollsWhole && [fit.groupScrolls isEqual:(@[@YES, @NO])] && fit.contentSize.width == 620 && fit.rowWidth == 580,
-               @"fit: inner width 580, controls 500, group 640: the group scrolls, the window 580 wide inside");
-        bars = @[[NSValue valueWithSize:NSMakeSize(590, 20)], [NSValue valueWithSize:NSMakeSize(200, 20)]];
-        fit = [TSLaTeXPanelLayout fitGroups:rows controls:bars spacing:12 margin:20 frame:NSMakeSize(0, 28) visible:NSMakeSize(620, 900)];
-        Expect(fit.scrollsWhole && fit.contentSize.width == 620 && fit.documentSize.width == 680, @"fit: controls of 590: all of it scrolls");
+        Expect(!greek30.isEnabled && !greek30.isAccessibilityElement && greek30.title.length == 0 && NSWidth(w.frame) == plainWidth,
+               [NSString stringWithFormat:@"the buttons in empty places gone, their places are empty again (enabled %d, read %d, %@, %.0f to %.0f)",
+                greek30.isEnabled, greek30.isAccessibilityElement, greek30.title, plainWidth, NSWidth(w.frame)]);
     }
+
+    CheckFit(@"Base", panel, w);
 
     // No pencil, nothing opened, no completion.plist; the settings button is shown beside the lower segmented control.
     RecordingOpener *opener = (RecordingOpener *)NSDocumentController.sharedDocumentController;
@@ -1293,6 +1515,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         if ([parts[0] isEqual:@"Base"]) CheckMatrixPieces(parts[0], parts[1], listener);
         for (NSNumber *hover in @[@YES, @NO]) CheckLaTeXPanel(parts[0], parts[2], listener, hover.boolValue);
         if ([parts[0] isEqual:@"Base"]) CheckStoredButtons(parts[2], listener);
+        else CheckLaTeXPanelFit(parts[0], parts[2]);
     }
     if (failures) { printf("FAIL: %d problems\n", failures); return 1; }
     printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons, draws its buttons from LaTeXPanelButtons as it changes with 30 custom buttons in 5 rows, shows on each environment, typeface and bundled custom button the environment or command it inserts and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);

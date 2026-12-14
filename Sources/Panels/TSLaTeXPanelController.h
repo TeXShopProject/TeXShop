@@ -38,6 +38,8 @@ NS_ASSUME_NONNULL_BEGIN
 	// added by Georg Klein
 	IBOutlet id _Null_unspecified custombuttonmatrix;
 	// end add
+	// The page of arrows and logic, which the compiled panels do not have: made from the Math page as the nib is loaded.
+	IBOutlet id _Null_unspecified arrowsbuttonmatrix;
 	NSNotificationCenter *_Nullable notifcenter;
 	BOOL shown; //YES if user has chosen to display panel
 }
@@ -52,6 +54,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)putsymbols:(nullable id)sender;
 - (IBAction)puttypeface:(nullable id)sender;
 - (IBAction)putcustomized:(nullable id)sender;
+- (IBAction)putarrows:(nullable id)sender;
 - (void)hideWindow:(nullable id)sender;
 /// Show LaTeX Panel in the settings: the panel is to be shown from now on, as Window › LaTeX Panel… does, and comes up
 /// at once only while a source window (or one window with the source) is in front; with no document, or a PDF in

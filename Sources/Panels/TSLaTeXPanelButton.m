@@ -42,7 +42,9 @@ NSString *TSLaTeXPanelInsertedName(NSString *command)
 		// The name of a command: all its letters and @, then perhaps a star, and nothing of a longer name after them.
 		macro = [NSRegularExpression regularExpressionWithPattern:@"^(\\\\[A-Za-z@]++\\*?+)(?![\\p{L}\\p{M}\\p{N}_:@*])" options:0 error:NULL];
 	});
-	NSString *text = [command stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	// The name comes from the command without its tokens and marks (a mark with its note), so that a name only its
+	// marks fill (\begin{•‹name›}) is \begin{…}, and one with the selection before it (\begin{#SEL#theorem}) its own.
+	NSString *text = [TSLaTeXPanelCommandWithoutMarks(command) stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 	NSTextCheckingResult *found = [begin firstMatchInString:text options:0 range:NSMakeRange(0, [text length])];
 	if (found != nil) {
 		NSString *name = [text substringWithRange:[found rangeAtIndex:1]];
@@ -52,8 +54,8 @@ NSString *TSLaTeXPanelInsertedName(NSString *command)
 	return found != nil ? [text substringWithRange:[found rangeAtIndex:1]] : nil;
 }
 
-// The marks #SEL#, #INS# and #PASTE# of a text, found once in the text as it is: what joins around a mark taken out is
-// not a mark.
+// The tokens #SEL#, #INS# and #PASTE# of a text, found once in the text as it is from the left: what joins around a
+// token taken out is not a token.
 static NSArray<NSTextCheckingResult *> *TSMarksOfCommand(NSString *command)
 {
 	static NSRegularExpression *pattern;
@@ -64,17 +66,40 @@ static NSArray<NSTextCheckingResult *> *TSMarksOfCommand(NSString *command)
 	return [pattern matchesInString:command options:0 range:NSMakeRange(0, [command length])];
 }
 
-NSString *TSLaTeXPanelPlainCommand(NSString *command)
+// The tokens and the marks of a text in one scan from the left: #SEL#, #INS#, #PASTE#, a mark with a note (• and ‹ up
+// to the first › after it, as Next Mark selects it) and a mark (• alone, also when no › follows its ‹).
+static NSArray<NSTextCheckingResult *> *TSTokensAndMarksOfCommand(NSString *command)
+{
+	static NSRegularExpression *pattern;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		pattern = [NSRegularExpression regularExpressionWithPattern:@"#(?:SEL|INS|PASTE)#|\\x{2022}\\x{2039}[^\\x{203A}]*\\x{203A}|\\x{2022}"
+															options:0 error:NULL];
+	});
+	return [pattern matchesInString:command options:0 range:NSMakeRange(0, [command length])];
+}
+
+static NSString *TSCommandWithout(NSString *command, NSArray<NSTextCheckingResult *> *found)
 {
 	NSMutableString *plain = [NSMutableString string];
 	NSUInteger from = 0;
-	for (NSTextCheckingResult *mark in TSMarksOfCommand(command)) {
-		NSRange range = [mark range];
+	for (NSTextCheckingResult *one in found) {
+		NSRange range = [one range];
 		[plain appendString:[command substringWithRange:NSMakeRange(from, range.location - from)]];
 		from = NSMaxRange(range);
 	}
 	[plain appendString:[command substringFromIndex:from]];
 	return [plain copy];
+}
+
+NSString *TSLaTeXPanelPlainCommand(NSString *command)
+{
+	return TSCommandWithout(command, TSMarksOfCommand(command));
+}
+
+NSString *TSLaTeXPanelCommandWithoutMarks(NSString *command)
+{
+	return TSCommandWithout(command, TSTokensAndMarksOfCommand(command));
 }
 
 NSString *TSLaTeXPanelBlankTitle(void)
@@ -114,10 +139,14 @@ static BOOL TSIsInvisibleGrapheme(NSString *grapheme)
 
 NSString *TSLaTeXPanelTextTitle(NSString *command)
 {
+	// The tokens and the marks out (a mark with its note); when nothing else is visible, the tokens and a • for each mark.
+	NSArray<NSTextCheckingResult *> *found = TSTokensAndMarksOfCommand(command);
 	NSMutableArray<NSString *> *marks = [NSMutableArray array];
-	for (NSTextCheckingResult *mark in TSMarksOfCommand(command))
-		[marks addObject:[command substringWithRange:[mark range]]];
-	NSString *text = TSLaTeXPanelPlainCommand(command);
+	for (NSTextCheckingResult *one in found) {
+		NSString *taken = [command substringWithRange:[one range]];
+		[marks addObject:[taken hasPrefix:@"#"] ? taken : @"\u2022"];
+	}
+	NSString *text = TSCommandWithout(command, found);
 	__block NSString *title = nil;
 	[text enumerateLinesUsingBlock:^(NSString *line, BOOL *stop) {
 		NSMutableArray<NSString *> *graphemes = [NSMutableArray array];
@@ -151,6 +180,11 @@ NSString *TSLaTeXPanelTextTitle(NSString *command)
 	if (title != nil)
 		return title;
 	return [marks count] ? [marks componentsJoinedByString:@""] : nil;
+}
+
+NSString *TSLaTeXPanelDerivedTitle(NSString *command)
+{
+	return TSLaTeXPanelInsertedName(command) ?: TSLaTeXPanelTextTitle(command) ?: TSLaTeXPanelBlankTitle();
 }
 
 NSString *TSLaTeXPanelShapeName(NSString *command)

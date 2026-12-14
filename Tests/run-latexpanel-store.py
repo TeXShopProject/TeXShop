@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The store of the LaTeX Panel's buttons, its catalog and its title rules (LaTeXPanelStoreChecks.m), offscreen with
 defaults in memory and the folders of a temporary home: overlaying the stored differences on the catalog, keeping them
-small, the four states of the stored value, Import, Export, Reset All and leaving the read-only state, changes made
-elsewhere, and taking completion.plist and LaTeXPanelShapes in once. The catalog in the source tree must be what
-make-latexpanel-catalog.py makes.
+small, the buttons of the user's in the empty places (Placed: what is recognized, shown and occupied, adding, moving,
+deleting), the marks of changed buttons, the four states of the stored value, Import, Export, Reset All and leaving the
+read-only state, changes made elsewhere, and taking completion.plist and LaTeXPanelShapes in once. That the catalog in the source tree is what
+make-latexpanel-catalog.py makes is checked by run-latexpanel-catalog.py.
 
   --mutations   also check that the checks find deliberate faults
   --only=A,B     with --mutations, only those whose names contain A or B"""
@@ -26,14 +27,15 @@ MUTATIONS = {
     'Reset Button asks nothing': ('		if (made == nil || [self lostItemsResettingButton:identifier entry:entry from:current to:made] > 0)\n', '		if (made == nil)\n'),
     'the limit advised beside a deletion that keeps to it': ('[deleted count] > 0 && [seen count] - [deleted count] <= TSLaTeXPanelCustomLimit', 'NO'),
     'Reset Button keeps the element that looks as it came': ('			if (![key isEqualToString:TSIDKey] && ![key isEqualToString:TSCommandKey])\n				element[key] = oldShape[key];', '			if (![key isEqualToString:TSIDKey])\n				element[key] = oldShape[key];'),
-    'a repeat past 30 by its own place': ('			BOOL beyond = [ranks[normalized] unsignedIntegerValue] >= TSLaTeXPanelCustomLimit;', '			BOOL beyond = !hidden && [seen count] >= TSLaTeXPanelCustomLimit;'),
+    'a repeat past 30 by its own place': ('			BOOL beyond = [ranks[normalized] unsignedIntegerValue] >= TSLaTeXPanelCustomLimit && ![shownPlaced', '			BOOL beyond = !hidden && [seen count] >= TSLaTeXPanelCustomLimit && ![shownPlaced'),
     'an unknown choice is not counted': ('		if (choice != nil && !TSLaTeXPanelIsUserIdentifier(choice) && ![self isDefaultShape:choice ofButton:original])', '		if (NO)'),
     'a title of a button not custom counted twice': ('		for (NSString *key in custom ? @[TSChosenKey, TSTitleKey] : @[TSChosenKey])', '		for (NSString *key in @[TSChosenKey, TSTitleKey])'),
     'the shape rescued is added beside its element': ('		if (slot != nil)\n			shown[TSLaTeXPanelNormalizedIdentifier(first)] = slot;\n', ''),
-    'former numbers by the present order': ('			NSString *chosen = [self.catalog legacyShapeOfButton:identifier number:number];', '			NSString *chosen = number < (NSInteger)[original.shapes count] ? original.shapes[(NSUInteger)number].identifier : nil;'),
+    'former numbers by the present order': ('		NSString *chosen = [self.catalog legacyShapeOfKey:key number:number];', '		NSString *chosen = [self.catalog legacyShapeOfKey:key number:0]; { NSString *b = chosen != nil ? [self.catalog buttonOfDefaultShape:chosen] : nil; NSArray *list = b != nil ? [self.catalog defaultButtonWithIdentifier:b].shapes : nil; chosen = number < (NSInteger)[list count] ? [list[(NSUInteger)number] identifier] : nil; }'),
     'former command into the present first shape': ('	NSString *former = [self.catalog legacyShapeOfButton:original.identifier number:0];', '	NSString *former = [original.shapes firstObject].identifier;'),
-    'former number 0 always kept': ('(number == 0 && TSLaTeXPanelIdentifiersMatch(button.implicitShape.identifier, chosen))', 'NO'),
-    'former number 0 never kept': ('(number == 0 && TSLaTeXPanelIdentifiersMatch(button.implicitShape.identifier, chosen))', 'number == 0'),
+    'a missing former key taken as 0': ('		if (stored == nil || !TSIntegerOf(stored, &number) || number < 0)\n			continue;', '		if (stored != nil && (!TSIntegerOf(stored, &number) || number < 0))\n			continue;'),
+    'the shape shown anyway written as chosen': ('		if (![shape isUsable] || TSLaTeXPanelIdentifiersMatch(button.implicitShape.identifier, chosen))', '		if (![shape isUsable])'),
+    'a custom pair as it came taken as changed': ('			&& [command isEqualToString:[self.catalog legacyCommandOfButton:original.identifier] ?: @""]) {', '			&& NO) {'),
     'thirty-one accepted': ('if ([seen count] > TSLaTeXPanelCustomLimit)', 'if ([seen count] > TSLaTeXPanelCustomLimit + 1)'),
     'kinds of numbers ignored': ('		if (first == nil || second == nil || TSIsTruthValue(first) != TSIsTruthValue(second))\n			return NO;', '		if (first == nil || second == nil)\n			return NO;'),
     'fractions as whole numbers': ('		if (CFNumberIsFloatType((__bridge CFNumberRef)first) != CFNumberIsFloatType((__bridge CFNumberRef)second))\n			return NO;\n', ''),
@@ -52,6 +54,37 @@ MUTATIONS = {
     'Reset Button puts every shape in the first place': ('			if (next < [elements count])\n				[merged addObject:elements[next++]];', '			while (next < [elements count])\n				[merged addObject:elements[next++]];'),
     "Reset Button leaves the places of the user's shapes": ('			[gone addObject:normalized];\n			[places addIndex:i];\n', '			[gone addObject:normalized];\n'),
     'another group counted as usable': ('	NSString *legacyKey = [self.catalog legacyKeyOfGroup:TSLaTeXPanelGroupCustomized];\n	NSArray *entries = legacyKey != nil ? TSAs(completion[legacyKey], [NSArray class]) : nil;\n	if (entries == nil)\n		return;', '	NSString *legacyKey = [self.catalog legacyKeyOfGroup:TSLaTeXPanelGroupCustomized];\n	NSArray *entries = legacyKey != nil ? TSAs(completion[legacyKey], [NSArray class]) : nil;\n	if (TSAs(completion[@"Math"], [NSArray class]) != nil)\n		(*usable)++;\n	if (entries == nil)\n		return;'),
+    'Placed: a default ID recognized': ('	return [places containsObject:key] && identifier != nil && TSLaTeXPanelIsUserIdentifier(identifier);', '	return [places containsObject:key] && identifier != nil;'),
+    'Placed: any key taken for a place': ('	return [places containsObject:key] && identifier != nil && TSLaTeXPanelIsUserIdentifier(identifier);', '	return identifier != nil && TSLaTeXPanelIsUserIdentifier(identifier);'),
+    'Placed: shown before the custom buttons': ('		if (buttons[normalized] != nil)\n			continue;\n		NSString *group = self.groupOfPlace[key];', '		NSString *group = self.groupOfPlace[key];'),
+    'Placed: only recognized items occupy': ('		[occupied addObject:key];\n		if (!TSIsRecognizedPlaced(key, item, self.places))\n			continue;\n', '		if (!TSIsRecognizedPlaced(key, item, self.places))\n			continue;\n		[occupied addObject:key];\n'),
+    'Placed: a name not read': ('	NSString *title = original == nil || [group isEqualToString:TSLaTeXPanelGroupCustomized]', '	NSString *title = [group isEqualToString:TSLaTeXPanelGroupCustomized]'),
+    'Placed: changes written in Buttons': ('		if (place != nil) {\n			if (!TSContainerIsSound(current, TSPlacedKey))', '		if (NO) {\n			if (!TSContainerIsSound(current, TSPlacedKey))'),
+    'Placed: changed by the soundness of Custom': ('	if (self.overlay.placeKeys[TSLaTeXPanelNormalizedIdentifier(identifier)] != nil)\n		return self.canChangePlacedButtons;\n', ''),
+    'Placed: added over an ID in use': ('		|| !TSLaTeXPanelIsUserIdentifier(button.identifier) || [self recognizedItemCountOf:button.identifier in:current] > 0)', '		|| !TSLaTeXPanelIsUserIdentifier(button.identifier))'),
+    'Placed: added in a place occupied': ('|| !TSContainerIsSound(current, TSPlacedKey) || current[TSPlacedKey][key] != nil', '|| !TSContainerIsSound(current, TSPlacedKey)'),
+    'Placed: moved beside a repeat': ('	if (![self.places containsObject:to] || placed[to] != nil || [self recognizedItemCountOf:identifier in:current] != 1)', '	if (![self.places containsObject:to] || placed[to] != nil)'),
+    'Placed: moving offered beside a repeat': ('TSContainerIsSound(current, TSPlacedKey) && [self recognizedItemCountOf:identifier in:current] == 1;', 'TSContainerIsSound(current, TSPlacedKey);'),
+    'Placed: moved to a place occupied': ('	if (![self.places containsObject:to] || placed[to] != nil || [self', '	if (![self.places containsObject:to] || [self'),
+    'Placed: moved beside an element of Custom of its UUID': ('		if (TSLaTeXPanelIdentifiersMatch(TSElementIdentifier(item), identifier) && [self isKnownCustomIdentifier:identifier])\n			count++;\n', '		(void)item;\n'),
+    'Placed: deleting leaves the items in Placed': ('	if (user)\n		return [self value:next settingPlaced:', '	if (NO)\n		return [self value:next settingPlaced:'),
+    'Placed: deleting a UUID beside a broken Placed': ('|| (user && !TSContainerIsSound(current, TSPlacedKey))', '|| NO'),
+    'Placed: deleting leaves the custom buttons past 30': ('		if ([mine count]) {\n', '		if (NO) {\n'),
+    'Placed: deleting asks nothing': ('		if (made == nil || [self lostUnknownItemsFrom:current to:made] > 0)\n			return nil;\n		return made;\n	}];\n}\n\n// The stored value with a button of the user', '		if (made == nil)\n			return nil;\n		return made;\n	}];\n}\n\n// The stored value with a button of the user'),
+    'Placed: an empty Placed kept': ('			[placed removeObjectForKey:key];\n	return [placed count] ? placed : nil;', '			[placed removeObjectForKey:key];\n	return placed;'),
+    'Placed: a custom button of the user removed from the list stays placed': ('		if (next == nil || [gone count] == 0)\n			return next;', '		if (YES)\n			return next;'),
+    'Placed: unknown items inside a recognized item not told apart': ('		if ([key isKindOfClass:[NSString class]] && TSIsRecognizedPlaced(key, placed[key], self.places))\n			button(', '		if (NO)\n			button('),
+    'export: the inside of Placed not checked': ('			if (!TSIsRecognizedPlaced(key, item, places))\n				continue;\n			NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);', '			continue;\n			NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);'),
+    'export: an item of Placed not shown advised as shown': ('			BOOL hidden = [shownCustom containsObject:normalized] || [placedSeen containsObject:normalized];', '			BOOL hidden = NO;'),
+    'export: the 31st shown in a place advised as past the limit': ('>= TSLaTeXPanelCustomLimit && ![shownPlaced containsObject:normalized];', '>= TSLaTeXPanelCustomLimit;'),
+    'export: deleting advised beside a broken container': ('				checker.repairs[i] = @(TSLaTeXPanelRepairResetAll);\n', '				;\n'),
+    'import: Placed counted without its place': ('			items[[NSString stringWithFormat:@"P:%@:%@", key,', '			items[[NSString stringWithFormat:@"P:%@%@", @"",'),
+    'Reset All keeps Placed': ('	[candidate removeObjectForKey:TSPlacedKey];\n	candidate[TSVersionKey]', '	candidate[TSVersionKey]'),
+    'Import keeps the present Placed': ('	[candidate removeObjectForKey:TSPlacedKey];\n	for (NSString *key in file)', '	for (NSString *key in file)'),
+    'migration: Placed alone not skipped': (' || current[TSPlacedKey] != nil) {', ') {'),
+    'marks: a choice is a change': ('		if (![key isEqual:TSChosenKey] && !(custom && [key isEqual:TSIDKey]))', '		if (!(custom && [key isEqual:TSIDKey]))'),
+    'marks: the ID of a custom element is a change': ('		if (![key isEqual:TSChosenKey] && !(custom && [key isEqual:TSIDKey]))', '		if (![key isEqual:TSChosenKey])'),
+    'marks: an empty entry can be reset': ('	return [self isButtonContentChanged:identifier] || [self isButtonChoiceChanged:identifier];', '	return [self storedItemOfDefaultButton:identifier] != nil;'),
     'keys inside a shape are not counted': ('					add([NSString stringWithFormat:@"%@.%@", at, key], element[key]);', '					(void)at;'),
 }
 
@@ -73,9 +106,6 @@ def run(store_text):
                               capture_output=True, text=True, timeout=120, env=env)
 
 
-catalog = subprocess.run([sys.executable, str(root / 'Tests/make-latexpanel-catalog.py'), '--check'], capture_output=True, text=True)
-print(catalog.stdout, end=''); print(catalog.stderr, end='', file=sys.stderr)
-assert catalog.returncode == 0, 'the catalog is not what make-latexpanel-catalog.py makes'
 original = store_source.read_text(encoding='utf-8')
 result = run(original)
 print(result.stdout, end=''); print(result.stderr, end='', file=sys.stderr)

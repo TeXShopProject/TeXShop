@@ -487,9 +487,8 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 
 	// The groups, as the two rows of the panel.
 	NSMutableArray<NSSegmentedControl *> *choosers = [NSMutableArray array];
-	NSArray<NSString *> *groups = catalog.groups ?: @[];
-	NSUInteger upper = MIN((NSUInteger)5, [groups count]);
-	for (NSArray<NSString *> *row in @[[groups subarrayWithRange:NSMakeRange(0, upper)], [groups subarrayWithRange:NSMakeRange(upper, [groups count] - upper)]]) {
+	NSArray<NSArray<NSString *> *> *rows = catalog != nil ? @[[catalog groupsOfTier:TSLaTeXPanelTierUpper], [catalog groupsOfTier:TSLaTeXPanelTierLower]] : @[@[], @[]];
+	for (NSArray<NSString *> *row in rows) {
 		NSMutableArray<NSString *> *labels = [NSMutableArray array];
 		for (NSString *group in row)
 			[labels addObject:[catalog titleOfGroup:group language:[self language]]];
@@ -863,7 +862,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 																		  text:name weight:TSSettingsSearchWeightLabel command:NO]];
 		for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group]) {
 			NSString *target = TSLaTeXPanelButtonViewIdentifier(button.identifier);
-			TSLaTeXPanelFace *face = [catalog faceOfButton:button compiledTitle:nil language:[self language]];
+			TSLaTeXPanelFace *face = [catalog faceOfButton:button language:[self language]];
 			NSString *title = [face.title length] ? face.title : TSLaTeXPanelCommandName(button.displayedShape.command ?: @"");
 			// The name of the group goes with each button found: a command several buttons have is found in each.
 			NSString *context = [name length] ? name : nil;
@@ -943,7 +942,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 
 - (TSLaTeXPanelFace *)faceOf:(TSLaTeXPanelButton *)button
 {
-	return [self.store.catalog faceOfButton:button compiledTitle:nil language:[self language]];
+	return [self.store.catalog faceOfButton:button language:[self language]];
 }
 
 - (NSString *)titleOf:(TSLaTeXPanelButton *)button

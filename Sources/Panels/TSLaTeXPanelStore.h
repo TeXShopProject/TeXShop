@@ -121,8 +121,10 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelMigrationResult) {
 /// and committed once confirmed.
 @interface TSLaTeXPanelReplacement : NSObject
 - (instancetype)init NS_UNAVAILABLE;
-/// The button Reset Button to Default sets back; nil when the buttons are replaced at once.
+/// The button Reset Button to Default sets back, or Delete Button deletes; nil when the buttons are replaced at once.
 @property (readonly, copy, nullable) NSString *buttonIdentifier;
+/// Whether the replacement deletes the button (Delete Button that loses unknown items), not Reset Button.
+@property (readonly, getter=isDeletion) BOOL deletion;
 /// The stored value when the replacement was made (nil for none), and its state.
 @property (readonly, copy, nullable) id originalValue;
 @property (readonly) TSLaTeXPanelStoredState originalState;
@@ -132,9 +134,14 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelMigrationResult) {
 @property (readonly, getter=isRecovery) BOOL recovery;
 /// Whether the original value goes to the backups first: there is one; for Reset Button, it loses unknown items.
 @property (readonly) BOOL needsBackup;
-/// For the confirmation: buttons that change, buttons changed now whose changes go, unknown items that go. For Reset
-/// Button, the unknown items are those of the button and the elements its shapes of the user's have and do not show
-/// (each element counts once, with what it holds).
+/// For the confirmation: buttons that change, buttons that go, unknown items that go. For Import and Reset All the
+/// buttons are counted by the recognized raw items under keys with their places (§2.4): Buttons by button ID, Custom
+/// by ID and the how-manyth element of that ID (with its place in the list), Placed by place and ID; which item is
+/// shown is not counted. A Custom absent or not of its kind counts as the twelve custom buttons TeXShop comes with.
+/// changedButtonCount: keys in both whose items differ, and keys of the new value only; lostChangeCount: keys of the
+/// present value only. For Reset Button: 1, and 1 when the button as shown differs from TeXShop's. For Delete Button:
+/// 0, and the recognized items deleted. For Reset Button the unknown items are those of the button and the elements its
+/// shapes of the user's have and do not show (each element counts once, with what it holds).
 @property (readonly) NSUInteger changedButtonCount;
 @property (readonly) NSUInteger lostChangeCount;
 @property (readonly) NSUInteger lostUnknownItemCount;
@@ -180,9 +187,17 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 - (nullable TSLaTeXPanelButton *)buttonWithIdentifier:(NSString *)identifier;
 /// The button of a cell of the panel.
 - (nullable TSLaTeXPanelButton *)buttonOfTag:(NSInteger)tag inGroup:(NSString *)group;
-/// Whether the stored value has an entry for the button (Reset Button can be used), and whether the button as shown
-/// differs from the one TeXShop comes with.
+/// The marks of a button TeXShop comes with (§3.1), from its stored item (its value in Buttons, or the first element of
+/// its ID in Custom) without its ID in Custom and its Chosen. Content changed: the item is not a dictionary, or has
+/// anything else (Shapes, Removed, Title, keys this version does not know), even when it shows as TeXShop has it: the
+/// dot of the settings, and "changed" for VoiceOver. Choice changed: the item is a dictionary with a Chosen, whatever
+/// it names. Both NO for no item, an empty dictionary, an element of Custom with its ID alone, a container not of its
+/// kind, and a button of the user's (whose mark is the triangle: TSLaTeXPanelIsUserIdentifier).
+- (BOOL)isButtonContentChanged:(NSString *)identifier;
+- (BOOL)isButtonChoiceChanged:(NSString *)identifier;
+/// Whether Reset Button to Default can be used: isButtonContentChanged || isButtonChoiceChanged.
 - (BOOL)hasStoredEntryForButton:(NSString *)identifier;
+/// Whether the button as shown differs from the one TeXShop comes with.
 - (BOOL)isButtonChanged:(NSString *)identifier;
 /// The custom buttons that can be shown, those past the first 30 included.
 @property (readonly) NSUInteger displayableCustomButtonCount;
@@ -192,13 +207,53 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 /// group, Custom) is of its kind or absent. A Buttons that is not a dictionary, or a Custom that is not an array,
 /// is replaced only by Import or Reset All.
 - (BOOL)canChangeGroup:(NSString *)group;
-/// The same for the group of a button.
+/// The same for the button shown of an identifier: for a button of the user's shown in an empty place,
+/// canChangePlacedButtons.
 - (BOOL)canChangeButton:(NSString *)identifier;
+
+#pragma mark Empty places (Placed)
+
+/// The buttons of the user's in the empty places of the pages (§2.3 Placed) are kept under the keys of their places
+/// (Greek.30). An item is recognized when its key is an empty place of this version and its value a dictionary whose ID
+/// is one of the user's; any other item is kept as it is, unread. Every key of Placed occupies its place. A button of
+/// the user's is shown once: a custom button among the first 30 comes first, then the items of Placed in the order of
+/// their places (the groups in their order, then the tags); an item not shown leaves its place empty and occupied. A
+/// Placed that is not a dictionary is not read at all: nothing is shown in the empty places and nothing can be added.
+/// buttonWithIdentifier: finds the buttons shown in empty places too, with the group of their page; buttonsOfGroup:
+/// and buttonOfTag:inGroup: give only the buttons TeXShop comes with.
+
+/// The buttons shown in the empty places of a page, by tag.
+- (NSDictionary<NSNumber *, TSLaTeXPanelButton *> *)placedButtonsOfGroup:(NSString *)group;
+- (nullable TSLaTeXPanelButton *)placedButtonOfTag:(NSInteger)tag inGroup:(NSString *)group;
+/// Whether the button shown of an identifier is in an empty place, and which.
+- (BOOL)isPlacedButton:(NSString *)identifier group:(NSString *_Nullable *_Nullable)group tag:(nullable NSInteger *)tag;
+/// Whether a tag of a page is an empty place of this version.
+- (BOOL)isEmptyPlace:(NSInteger)tag inGroup:(NSString *)group;
+/// Whether Placed has a key for the place, whatever its value.
+- (BOOL)isPlaceOccupied:(NSInteger)tag inGroup:(NSString *)group;
+/// Whether the buttons in empty places can be changed one by one: not read only, and Placed absent or a dictionary.
+@property (readonly) BOOL canChangePlacedButtons;
+/// Whether a button can be added in a place: canChangePlacedButtons, an empty place, not occupied.
+- (BOOL)canAddButtonAtTag:(NSInteger)tag inGroup:(NSString *)group;
+/// Whether a button can be moved (§2.3 the condition of moving): it is shown in an empty place, Placed is sound, and
+/// no other recognized item (an element of Custom, those past the first 30 too, or an item of Placed in an empty place)
+/// has its identifier. The same with a place to move it to: an empty place of the same page, not occupied.
+- (BOOL)canMoveButton:(NSString *)identifier;
+- (BOOL)canMoveButton:(NSString *)identifier toTag:(NSInteger)tag;
+/// Whether a button can be deleted (§2.1 the range, §2.3 the conditions): a button of the user's (a UUID) shown, with
+/// Custom and Placed both sound; one of the twelve custom buttons TeXShop comes with, with Custom sound.
+- (BOOL)canDeleteButton:(NSString *)identifier;
 
 #pragma mark Changes
 
-/// Chooses the shape a button shows, from the panel.
+/// Chooses the shape a button shows, from the panel: to be called once the shape was inserted in the document (§3.2,
+/// the shape is kept as chosen only when it was inserted). Writes nothing when the shape is the one kept already (or
+/// shown when none is kept), and nothing when the settings cannot be written (read only, the container of the button
+/// not of its kind): NotSaved. Unavailable when the shape is gone or a draft.
 - (TSLaTeXPanelChoice)chooseShape:(NSString *)shapeIdentifier ofButton:(NSString *)buttonIdentifier;
+/// The shape of a button the panel is to insert, with the stored value taken in first: nil when it is gone or a draft
+/// (then nothing is inserted, nor kept as chosen).
+- (nullable TSLaTeXPanelShape *)usableShape:(NSString *)shapeIdentifier ofButton:(NSString *)buttonIdentifier;
 /// Writes a button as given: its shapes, the shape kept as chosen and, for a custom button, its title. Nothing is
 /// written when the button is gone, the store is read only, or the button is as stored already.
 - (nullable TSLaTeXPanelStoreWrite *)updateButton:(TSLaTeXPanelButton *)button;
@@ -220,6 +275,21 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 /// Removes what the stored value has for a button TeXShop comes with; a custom one keeps its place. Nothing is written
 /// when the reset would lose unknown items (replacementResettingButton: asks first and keeps the value in the backups).
 - (nullable TSLaTeXPanelStoreWrite *)resetButton:(NSString *)identifier;
+/// Adds a button of the user's of drafts only (one empty shape, no name) in an empty place not occupied, read again
+/// just before it is written; `button` tells the button as shown. Nil, with nothing written, when it cannot be added.
+- (nullable TSLaTeXPanelStoreWrite *)addButtonAtTag:(NSInteger)tag inGroup:(NSString *)group
+											  button:(TSLaTeXPanelButton *_Nullable *_Nullable)button;
+/// Puts a button of the user's (a UUID no recognized item has) in an empty place not occupied.
+- (nullable TSLaTeXPanelStoreWrite *)placeButton:(TSLaTeXPanelButton *)button atTag:(NSInteger)tag inGroup:(NSString *)group;
+/// Moves a button shown in an empty place to another of the same page: its item, as it is, under the key of the new
+/// place. Nothing is written unless canMoveButton:toTag: holds on the stored value read again just before.
+- (nullable TSLaTeXPanelStoreWrite *)moveButton:(NSString *)identifier toTag:(NSInteger)tag;
+/// Deletes a button (canDeleteButton:): every recognized raw item of its identifier, in Custom (those not shown too)
+/// and for a UUID in Placed, in one write; Placed left empty goes. What is not recognized stays (a key of Placed that is
+/// not an empty place with the same ID, say). Nothing is written when unknown items would be lost:
+/// replacementDeletingButton: asks first and keeps the value in the backups. Custom deleted down to the twelve
+/// TeXShop comes with goes.
+- (nullable TSLaTeXPanelStoreWrite *)deleteButton:(NSString *)identifier;
 /// For undo and redo: writes a whole stored value again, when the stored value is still `expected`; the record of
 /// completion.plist taken in stays as it is now. Nil for nothing written.
 - (nullable TSLaTeXPanelStoreWrite *)restoreValue:(nullable id)value expecting:(nullable id)expected;
@@ -227,6 +297,9 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 #pragma mark Replacing, export
 
 - (TSLaTeXPanelReplacement *)replacementResettingAll;
+/// Delete Button as a replacement (isDeletion): nil when it cannot be deleted. With no unknown item lost (needsBackup
+/// NO), deleteButton: writes the same without asking.
+- (nullable TSLaTeXPanelReplacement *)replacementDeletingButton:(NSString *)identifier;
 /// Reset Button to Default as a replacement: nil when it writes nothing (read only, no entry, the button gone). With
 /// no unknown item lost, resetButton: writes the same without asking.
 - (nullable TSLaTeXPanelReplacement *)replacementResettingButton:(NSString *)identifier;

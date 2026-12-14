@@ -15,6 +15,7 @@
 #import "TSLaTeXPanelPaneController.h"
 #import "TSLaTeXPanelButtonGrid.h"
 #import "TSLaTeXPanelLayout.h"
+#import "TSSpecialInsertion.h"
 #import "TSSettingsSearch.h"
 
 static int failures, passes;
@@ -266,11 +267,32 @@ static void ClickAt(NSMatrix *matrix, NSInteger tag, BOOL corner, NSEventType ty
 	[matrix selectCellWithTag:tag];
 }
 
+// It stands in for the source in front: what is posted is taken as inserted (TSSpecialInsertionOutcome), unless it is
+// to refuse it (no source, or one that does not let its text change); with a text view, it is inserted there as the
+// document does (TSInsertSpecialIntoTextView), the text view telling whether it was.
 @interface Listener : NSObject
 @property (strong) NSMutableArray<NSString *> *posted;
+@property BOOL refuses;
+@property (strong) NSTextView *textView;
 @end
 @implementation Listener
-- (void)got:(NSNotification *)n { [self.posted addObject:[n.object description]]; }
+- (void)got:(NSNotification *)n {
+	if (self.refuses) return;
+	BOOL inserted = YES;
+	if (self.textView != nil) {
+		id object = n.object;
+		TSSpecialInsertionTemplate *insertion = [object isKindOfClass:TSSpecialInsertionTemplate.class] ? object : [TSSpecialInsertionTemplate templateWithString:object];
+		// One change to undo, as an event of its own (the undo manager of the test does not group by events).
+		NSUndoManager *undo = self.textView.undoManager;
+		BOOL group = undo != nil && undo.groupingLevel == 0;
+		if (group) [undo beginUndoGrouping];
+		inserted = TSInsertSpecialIntoTextView(self.textView, insertion, @"LaTeX Panel", nil);
+		if (group) [undo endUndoGrouping];
+	}
+	if (inserted) [self.posted addObject:[n.object description]];
+	TSSpecialInsertionOutcome *outcome = n.userInfo[TSSpecialInsertionOutcomeKey];
+	if (inserted && [outcome isKindOfClass:TSSpecialInsertionOutcome.class]) outcome.inserted = YES;
+}
 @end
 
 // The relative luminance of an sRGB color (WCAG).
@@ -290,9 +312,9 @@ static double ChevronContrast(NSAppearanceName name, BOOL selected)
 	back.wantsLayer = NO;
 	TSLaTeXPanelButtonGrid *grid = [[TSLaTeXPanelButtonGrid alloc] initWithFrame:NSMakeRect(0, 0, 60, 40)];
 	[back addSubview:grid];
-	TSLaTeXPanelGridItem *item = [[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"Math.6" title:@"" pictureName:nil accessibilityLabel:@"x" changed:NO shapeCount:2 enabled:YES];
+	TSLaTeXPanelGridItem *item = [[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"Symbols.52" title:@"" pictureName:nil accessibilityLabel:@"x" changed:NO shapeCount:2 enabled:YES];
 	[grid showItems:@[item] rows:1 columns:1 cellSize:NSMakeSize(40, 30) emptyPlaces:NO reorderable:NO fixedWidth:NO];
-	grid.selectedIdentifier = selected ? @"Math.6" : nil;
+	grid.selectedIdentifier = selected ? @"Symbols.52" : nil;
 	TSLaTeXPanelGridCell *cell = grid.cells.firstObject;
 	__block NSBitmapImageRep *rep = nil;
 	[back.appearance performAsCurrentDrawingAppearance:^{
@@ -370,9 +392,9 @@ static void CheckPane(void)
 	TSLaTeXPanelPaneController *pane = MakePane(store, defaults, &window);
 
 	// The groups as the panel has them, in two rows; the first group and its first button at first.
-	Check(pane.groupChoosers.count == 2 && pane.groupChoosers[0].segmentCount == 5 && pane.groupChoosers[1].segmentCount == 3, @"the groups in two rows of 5 and 3");
+	Check(pane.groupChoosers.count == 2 && pane.groupChoosers[0].segmentCount == 5 && pane.groupChoosers[1].segmentCount == 4, @"the groups in two rows of 5 and 4");
 	Check([pane.group isEqual:@"Math"] && pane.buttonIdentifier != nil, @"Math and a button chosen at first");
-	Check(pane.grid.cells.count == 55 && [pane.grid cellOfButton:@"Math.6"] != nil, @"the Math grid has the panel's 55 places");
+	Check(pane.grid.cells.count == 55 && [pane.grid cellOfButton:@"Math.3"] != nil, @"the Math grid has the panel's 55 places");
 	Check(!pane.outlinesButton.state, @"Always Show Button Outlines is off when LPanelOutlines is YES");
 	[pane.outlinesButton performClick:nil];
 	Check([defaults.values[@"LPanelOutlines"] boolValue] == NO && pane.store.storedValue == nil, @"turned on, LPanelOutlines is NO and the buttons are not written");
@@ -389,28 +411,28 @@ static void CheckPane(void)
 	again = nil;
 
 	// The radio button writes the choice, and Undo and Redo take it back and again.
-	[pane selectGroup:@"Math"];
-	[pane selectButton:@"Math.6"];
-	Check(pane.shapeTable.numberOfRows == 2, @"Math.6 has two shapes");
+	[pane selectGroup:@"Symbols"];
+	[pane selectButton:@"Symbols.52"];
+	Check(pane.shapeTable.numberOfRows == 2, @"Symbols.52 has two shapes");
 	Check(!pane.resetButtonButton.enabled, @"Reset Button cannot be used for a button as TeXShop has it");
-	[pane chooseShape:@"Math.6/varnothing"];
-	Check([[store buttonWithIdentifier:@"Math.6"].chosenShapeIdentifier isEqual:@"Math.6/varnothing"], @"the radio button writes the choice");
-	Check(pane.resetButtonButton.enabled && [pane.grid cellOfButton:@"Math.6"].item.changed, @"a changed button can be reset and shows its dot");
+	[pane chooseShape:@"Symbols.52/varnothing"];
+	Check([[store buttonWithIdentifier:@"Symbols.52"].chosenShapeIdentifier isEqual:@"Symbols.52/varnothing"], @"the radio button writes the choice");
+	Check(pane.resetButtonButton.enabled && [pane.grid cellOfButton:@"Symbols.52"].item.changed, @"a changed button can be reset and shows its dot");
 	[pane undo:nil];
-	Check([store buttonWithIdentifier:@"Math.6"].chosenShapeIdentifier == nil && pane.canRedo, @"Undo takes the choice back");
+	Check([store buttonWithIdentifier:@"Symbols.52"].chosenShapeIdentifier == nil && pane.canRedo, @"Undo takes the choice back");
 	[pane redo:nil];
-	Check([[store buttonWithIdentifier:@"Math.6"].chosenShapeIdentifier isEqual:@"Math.6/varnothing"], @"Redo writes it again");
+	Check([[store buttonWithIdentifier:@"Symbols.52"].chosenShapeIdentifier isEqual:@"Symbols.52/varnothing"], @"Redo writes it again");
 
 	// Typing: saved after a pause, as one change of the pane, the field's own Undo then empty.
-	[pane selectShape:@"Math.6/emptyset"];
+	[pane selectShape:@"Symbols.52/emptyset"];
 	Type(pane, pane.commandView, @"\\A");
-	Check(pane.hasSaveTimer && [CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\emptyset"], @"what is typed waits for a pause");
+	Check(pane.hasSaveTimer && [CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\emptyset "], @"what is typed waits for a pause");
 	[pane saveAfterPause];
-	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\A"] && !pane.commandView.undoManager.canUndo, @"saved after a pause; the field's own Undo is empty");
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\A"] && !pane.commandView.undoManager.canUndo, @"saved after a pause; the field's own Undo is empty");
 	Send(@selector(undo:), pane.commandView);
-	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\emptyset"] && [[pane textOfField:TSLaTeXPanelPaneFieldCommand] isEqual:@"\\emptyset"], @"Undo in the field then takes the save back");
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\emptyset "] && [[pane textOfField:TSLaTeXPanelPaneFieldCommand] isEqual:@"\\emptyset "], @"Undo in the field then takes the save back");
 	Send(@selector(redo:), pane.commandView);
-	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\A"], @"Redo in the field writes it again");
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\A"], @"Redo in the field writes it again");
 
 	// As saved: nothing is written and the field keeps its own Redo (A, B, field Undo to A, a save of A, Redo: B).
 	Type(pane, pane.commandView, @"\\B");
@@ -420,21 +442,21 @@ static void CheckPane(void)
 	[pane saveAfterPause];
 	Check([store.storedValue isEqual:before] && pane.commandView.undoManager.canRedo, @"a save of what is saved writes nothing and keeps the field's Redo");
 	Send(@selector(redo:), pane.commandView);
-	Check([[pane textOfField:TSLaTeXPanelPaneFieldCommand] isEqual:@"\\B"] && [CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\A"], @"Redo is the field's: B, not saved");
+	Check([[pane textOfField:TSLaTeXPanelPaneFieldCommand] isEqual:@"\\B"] && [CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\A"], @"Redo is the field's: B, not saved");
 	Send(@selector(undo:), pane.commandView);
-	Check([[pane textOfField:TSLaTeXPanelPaneFieldCommand] isEqual:@"\\A"] && [CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\A"], @"Undo before B is saved is the field's");
+	Check([[pane textOfField:TSLaTeXPanelPaneFieldCommand] isEqual:@"\\A"] && [CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\A"], @"Undo before B is saved is the field's");
 	Send(@selector(redo:), pane.commandView);
 	[pane saveAfterPause];
-	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\B"], @"B saved");
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\B"], @"B saved");
 	Send(@selector(undo:), pane.commandView);
-	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\A"], @"Undo after B is saved takes the save back");
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\A"], @"Undo after B is saved takes the save back");
 	// Redo while typing stays in the field: what is typed is kept and the pane's Redo is not used.
 	Type(pane, pane.commandView, @"\\E");
 	Send(@selector(redo:), pane.commandView);
-	Check([[pane textOfField:TSLaTeXPanelPaneFieldCommand] isEqual:@"\\E"] && [CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\A"] && pane.canRedo,
+	Check([[pane textOfField:TSLaTeXPanelPaneFieldCommand] isEqual:@"\\E"] && [CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\A"] && pane.canRedo,
 		  @"Redo while typing keeps what is typed and leaves the pane's Redo");
 	[pane saveAfterPause];
-	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\E"] && !pane.canRedo, @"saved, the new change ends the pane's Redo");
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\E"] && !pane.canRedo, @"saved, the new change ends the pane's Redo");
 
 	// Undo while text is composed stays in the field: the pane takes nothing back.
 	[pane.view.window makeFirstResponder:pane.commandView];
@@ -444,45 +466,45 @@ static void CheckPane(void)
 	Check([store.storedValue isEqual:composing], @"Undo while text is composed takes nothing back in the pane");
 	[pane.commandView unmarkText];
 	[pane commitPendingEdit];
-	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\Eか"], @"what was composed is saved once");
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\Eか"], @"what was composed is saved once");
 
 	// Typing, then a move: the typing is saved first, so the first Undo takes the move back, the second the typing.
 	Type(pane, pane.commandView, @"\\C");
 	[pane moveShapeAtIndex:0 toIndex:1];
-	TSLaTeXPanelButton *moved = [store buttonWithIdentifier:@"Math.6"];
-	Check([moved.shapes[1].identifier isEqual:@"Math.6/emptyset"] && [moved.shapes[1].command isEqual:@"\\C"], @"a move saves what is typed first");
+	TSLaTeXPanelButton *moved = [store buttonWithIdentifier:@"Symbols.52"];
+	Check([moved.shapes[1].identifier isEqual:@"Symbols.52/emptyset"] && [moved.shapes[1].command isEqual:@"\\C"], @"a move saves what is typed first");
 	[pane undo:nil];
-	moved = [store buttonWithIdentifier:@"Math.6"];
-	Check([moved.shapes[0].identifier isEqual:@"Math.6/emptyset"] && [moved.shapes[0].command isEqual:@"\\C"], @"the first Undo takes the move back");
+	moved = [store buttonWithIdentifier:@"Symbols.52"];
+	Check([moved.shapes[0].identifier isEqual:@"Symbols.52/emptyset"] && [moved.shapes[0].command isEqual:@"\\C"], @"the first Undo takes the move back");
 	[pane undo:nil];
-	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\Eか"], @"the second Undo takes the typing back");
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\Eか"], @"the second Undo takes the typing back");
 
 	// A choice made on the panel is a change from elsewhere: the pane's records go.
-	[pane selectShape:@"Math.6/emptyset"];
+	[pane selectShape:@"Symbols.52/emptyset"];
 	Type(pane, pane.commandView, @"\\D");
 	[pane saveAfterPause];
 	Check(pane.canUndo, @"a record to take back");
-	[store chooseShape:@"Math.6/emptyset" ofButton:@"Math.6"];
+	[store chooseShape:@"Symbols.52/emptyset" ofButton:@"Symbols.52"];
 	Check(!pane.canUndo && !pane.canRedo, @"a shape chosen on the panel clears the pane's records");
 
 	// Duplicate a shape: right after it, a new identifier, its command, the choice unchanged, and chosen in the list.
-	[pane selectShape:@"Math.6/emptyset"];
-	NSString *chosen = [store buttonWithIdentifier:@"Math.6"].chosenShapeIdentifier;
+	[pane selectShape:@"Symbols.52/emptyset"];
+	NSString *chosen = [store buttonWithIdentifier:@"Symbols.52"].chosenShapeIdentifier;
 	[pane duplicateShape:nil];
-	TSLaTeXPanelButton *duplicated = [store buttonWithIdentifier:@"Math.6"];
+	TSLaTeXPanelButton *duplicated = [store buttonWithIdentifier:@"Symbols.52"];
 	Check(duplicated.shapes.count == 3 && TSLaTeXPanelIsUserIdentifier(duplicated.shapes[1].identifier) && [duplicated.shapes[1].command isEqual:@"\\D"]
 		  && duplicated.shapes[1].defaultCommand == nil && [pane.shapeIdentifier isEqual:duplicated.shapes[1].identifier]
 		  && (duplicated.chosenShapeIdentifier == chosen || [duplicated.chosenShapeIdentifier isEqual:chosen]), @"Duplicate puts the shape right after its original, chosen in the list");
 	[pane removeShape:nil];
-	Check([store buttonWithIdentifier:@"Math.6"].shapes.count == 2, @"Delete removes the shape chosen");
+	Check([store buttonWithIdentifier:@"Symbols.52"].shapes.count == 2, @"Delete removes the shape chosen");
 	[pane resetButton:nil];
-	Check(![store hasStoredEntryForButton:@"Math.6"], @"Reset Button removes what is stored for the button");
+	Check(![store hasStoredEntryForButton:@"Symbols.52"], @"Reset Button removes what is stored for the button");
 
 	// The marks as tokens: what is saved comes back as it was, new lines and tabs too.
 	NSString *marked = @"a#SEL#\n\tb#INS##PASTE#c";
 	Type(pane, pane.commandView, marked);
 	[pane commitPendingEdit];
-	Check([CommandOf(store, @"Math.6", pane.shapeIdentifier) isEqual:marked], @"the marks, new lines and tabs are saved as typed");
+	Check([CommandOf(store, @"Symbols.52", pane.shapeIdentifier) isEqual:marked], @"the marks, new lines and tabs are saved as typed");
 	BOOL tokens = NO;
 	for (NSUInteger i = 0; i < pane.commandView.textStorage.length; i++)
 		tokens = tokens || [pane.commandView.textStorage attribute:NSAttachmentAttributeName atIndex:i effectiveRange:NULL] != nil;
@@ -495,7 +517,7 @@ static void CheckPane(void)
 		TSLaTeXPanelPaneController.commandTextDecorator = ^(NSTextView *view) { decorated++; view.textColor = NSColor.systemOrangeColor; view.backgroundColor = NSColor.blackColor; };
 		TSLaTeXPanelPaneController *colored = MakePane(store, defaults, NULL);
 		TSLaTeXPanelPaneController.commandTextDecorator = nil;
-		[colored showGroup:@"Math" button:@"Math.6"];
+		[colored showGroup:@"Symbols" button:@"Symbols.52"];
 		NSMenuItem *mark = [[NSMenuItem alloc] initWithTitle:@"" action:NULL keyEquivalent:@""];
 		mark.representedObject = @"#SEL#";
 		((void (*)(id, SEL, id))objc_msgSend)(colored, NSSelectorFromString(@"insertMark:"), mark);
@@ -510,10 +532,10 @@ static void CheckPane(void)
 	Check(!pane.resultTable.enclosingScrollView.hidden && pane.resultTable.numberOfRows >= 1, @"the search lists the buttons found");
 	[pane.resultTable selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
 	[NSApp sendAction:pane.resultTable.action to:pane.resultTable.target from:pane.resultTable];
-	Check([pane.buttonIdentifier isEqual:@"Math.6"] && pane.searchField.stringValue.length == 0, @"a result chooses its button and the search is cleared");
+	Check([pane.buttonIdentifier isEqual:@"Symbols.52"] && pane.searchField.stringValue.length == 0, @"a result chooses its button and the search is cleared");
 	BOOL found = NO;
 	for (TSSettingsSearchEntry *entry in [pane settingsSearchEntries])
-		found = found || ([entry.targetIdentifier isEqual:@"latexpanel.button.Math.6"] && [entry.text containsString:@"varnothing"]);
+		found = found || ([entry.targetIdentifier isEqual:@"latexpanel.button.Symbols.52"] && [entry.text containsString:@"varnothing"]);
 	Check(found, @"the settings search finds a button by what a shape inserts");
 	Check([pane showSearchTarget:@"latexpanel.button.Greek.3"] && [pane.buttonIdentifier isEqual:@"Greek.3"], @"a result of the settings search chooses its button");
 
@@ -549,8 +571,8 @@ static void CheckPane(void)
 	Check([store.storedValue[@"Custom"] isEqual:exported[@"Custom"]], @"Redo imports again");
 
 	// A value of a newer version: read only, with a note; Import and Reset All can still be used.
-	[pane selectGroup:@"Math"];
-	[pane selectButton:@"Math.6"];
+	[pane selectGroup:@"Symbols"];
+	[pane selectButton:@"Symbols.52"];
 	Type(pane, pane.commandView, @"\\pending");
 	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @99};
 	[store takeInStoredValue];
@@ -600,36 +622,36 @@ static void CheckPane(void)
 	[pane removeButton:nil];
 	Check(exportAdvice() == nil, @"the first deleted as advised, the buttons can be exported");
 	[pane redo:nil];
-	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/0"}, @{@"ID": @"Customized.0/0", @"Command": @42}]}]};
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/section"}, @{@"ID": @"Customized.0/section", @"Command": @42}]}]};
 	[store takeInStoredValue];
-	Check([exportAdvice() isEqual:@"Delete the button: Custom[0].Shapes (Customized.0/0) (Customized.0)"], @"a duplicate shape in one of the 12 custom buttons with one shape: delete the button");
+	Check([exportAdvice() isEqual:@"Delete the button: Custom[0].Shapes (Customized.0/section) (Customized.0)"], @"a duplicate shape in one of the 12 custom buttons with one shape: delete the button");
 	[pane showGroup:nil button:@"Customized.0"];
 	[pane removeButton:nil];
 	Check(exportAdvice() == nil, @"Customized.0 deleted, the buttons can be exported");
-	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/emptyset", @"Command": @42}, Shape(@"Math.6/varnothing", @"\\vn")]},
-		@"Greek.3": @{@"Chosen": @"Greek.3/0"}}};
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": @"Symbols.52/emptyset"}, @{@"ID": @"Symbols.52/emptyset", @"Command": @42}, Shape(@"Symbols.52/varnothing", @"\\vn")]},
+		@"Greek.3": @{@"Chosen": @"Greek.3/delta"}}};
 	[store takeInStoredValue];
-	Check([exportAdvice() isEqual:@"Delete the shape: Buttons.Math.6.Shapes (Math.6/emptyset)"], @"a duplicate not shown in Math.6 with two shapes: delete the shape");
-	[pane showGroup:@"Math" button:@"Math.6"];
-	[pane selectShape:@"Math.6/emptyset"];
+	Check([exportAdvice() isEqual:@"Delete the shape: Buttons.Symbols.52.Shapes (Symbols.52/emptyset)"], @"a duplicate not shown in Symbols.52 with two shapes: delete the shape");
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane selectShape:@"Symbols.52/emptyset"];
 	[pane removeShape:nil];
-	Check(exportAdvice() == nil && [CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@"\\vn"] && [store hasStoredEntryForButton:@"Greek.3"],
+	Check(exportAdvice() == nil && [CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@"\\vn"] && [store hasStoredEntryForButton:@"Greek.3"],
 		  @"the shape deleted with its duplicate, the buttons can be exported and the other changes stay");
-	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/emptyset", @"Command": @42}], @"Removed": @[@"Math.6/varnothing"]}}};
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": @"Symbols.52/emptyset"}, @{@"ID": @"Symbols.52/emptyset", @"Command": @42}], @"Removed": @[@"Symbols.52/varnothing"]}}};
 	[store takeInStoredValue];
-	Check([exportAdvice() isEqual:@"Choose Reset All to Defaults…: Buttons.Math.6.Shapes (Math.6/emptyset)"], @"a duplicate not shown in Math.6 with one shape: Reset All only");
-	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @42}], @"Chosen": @5}}};
+	Check([exportAdvice() isEqual:@"Choose Reset All to Defaults…: Buttons.Symbols.52.Shapes (Symbols.52/emptyset)"], @"a duplicate not shown in Symbols.52 with one shape: Reset All only");
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": @"Symbols.52/emptyset", @"Command": @42}], @"Chosen": @5}}};
 	[store takeInStoredValue];
-	Check([exportAdvice() isEqual:@"Choose Reset Button to Default for: Buttons.Math.6.Chosen, Buttons.Math.6.Shapes"] || [advice isEqual:@"Choose Reset Button to Default for: Buttons.Math.6.Shapes, Buttons.Math.6.Chosen"],
-		  @"what Math.6 shows: Reset Button to Default");
-	[pane showGroup:@"Math" button:@"Math.6"];
+	Check([exportAdvice() isEqual:@"Choose Reset Button to Default for: Buttons.Symbols.52.Chosen, Buttons.Symbols.52.Shapes"] || [advice isEqual:@"Choose Reset Button to Default for: Buttons.Symbols.52.Shapes, Buttons.Symbols.52.Chosen"],
+		  @"what Symbols.52 shows: Reset Button to Default");
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
 	[pane resetButton:nil];
-	Check(exportAdvice() == nil, @"Math.6 reset, the buttons can be exported");
+	Check(exportAdvice() == nil, @"Symbols.52 reset, the buttons can be exported");
 
 	// Reset Button that removes a repeat the button does not show: asked as Reset All is, kept in the backups first,
 	// and undone to the stored value as it was.
 	NSString *mine = @"u:00000000-0000-0000-0002-0000000000b1";
-	NSDictionary *withRepeat = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset"}, Shape(mine, @"\\u"),
+	NSDictionary *withRepeat = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": @"Symbols.52/emptyset"}, Shape(mine, @"\\u"),
 		@{@"ID": mine, @"Command": @"backup literal", @"FutureStyle": @"keep"}]}}};
 	defaults.values[TSLaTeXPanelButtonsKey] = withRepeat;
 	[store takeInStoredValue];
@@ -637,7 +659,7 @@ static void CheckPane(void)
 	NSUInteger backupsBefore = [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count];
 	__block NSString *question = nil;
 	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { question = alert.messageText; advice = alert.informativeText; completion(NSAlertSecondButtonReturn); };
-	[pane showGroup:@"Math" button:@"Math.6"];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
 	[pane resetButton:nil];
 	Check([question isEqual:@"Reset this LaTeX Panel button to its default?"] && [advice containsString:@"Items the LaTeX Panel does not show that are removed: 1."] && ![advice containsString:@"another version"]
 		  && [advice containsString:@"The present settings are saved in"] && ![advice containsString:@"Buttons that change"]
@@ -651,40 +673,40 @@ static void CheckPane(void)
 		  [NSString stringWithFormat:@"Reset All tells what the panel does not show and goes, not who made it: %@ / %@", question, advice]);
 	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { question = alert.messageText; advice = alert.informativeText; completion(NSAlertFirstButtonReturn); };
 	[pane resetButton:nil];
-	Check(![store hasStoredEntryForButton:@"Math.6"] && [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count] == backupsBefore + 1,
+	Check(![store hasStoredEntryForButton:@"Symbols.52"] && [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count] == backupsBefore + 1,
 		  @"confirmed, the stored value is in the backups and the button is reset");
 	[pane undo:nil];
 	Check([defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"] isEqual:withRepeat[@"Buttons"]], @"Undo brings back the stored buttons with the repeat");
 	// Changes only: no question.
 	question = nil;
-	[pane showGroup:@"Math" button:@"Math.6"];
-	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"\\e")]}}};
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"\\e")]}}};
 	[store takeInStoredValue];
 	[pane resetButton:nil];
-	Check(question == nil && ![store hasStoredEntryForButton:@"Math.6"], @"Reset Button of changes only asks nothing");
+	Check(question == nil && ![store hasStoredEntryForButton:@"Symbols.52"], @"Reset Button of changes only asks nothing");
 	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { advice = alert.informativeText; completion(NSAlertFirstButtonReturn); };
 	// A repeat not shown of a shape of the user's, in a button TeXShop comes with that shows that shape alone: Reset
 	// Button takes it away with the shape (asked, kept in the backups), so that is advised and not Reset All, and the
 	// change of another button stays (thirteenth audit 01).
 	NSString *repeated = @"u:00000000-0000-0000-0000-000000000003";
 	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{
-		@"Math.6": @{@"Removed": @[@"Math.6/emptyset", @"Math.6/varnothing"], @"Shapes": @[Shape(repeated, @"custom-one"), @{@"ID": repeated, @"Command": @42}]},
-		@"Symbols.10": @{@"Shapes": @[Shape(@"Symbols.10/cdots", @"\\cdotp")]}}};
+		@"Symbols.52": @{@"Removed": @[@"Symbols.52/emptyset", @"Symbols.52/varnothing"], @"Shapes": @[Shape(repeated, @"custom-one"), @{@"ID": repeated, @"Command": @42}]},
+		@"Symbols.8": @{@"Shapes": @[Shape(@"Symbols.8/cdots", @"\\cdotp")]}}};
 	[store takeInStoredValue];
 	NSString *repeatAdvice = exportAdvice();
-	Check([repeatAdvice isEqual:[NSString stringWithFormat:@"Choose Reset Button to Default for: Buttons.Math.6.Shapes (%@)", repeated]],
-		  [NSString stringWithFormat:@"a repeat of the user's only shape of Math.6: Reset Button, not Reset All: %@", repeatAdvice]);
+	Check([repeatAdvice isEqual:[NSString stringWithFormat:@"Choose Reset Button to Default for: Buttons.Symbols.52.Shapes (%@)", repeated]],
+		  [NSString stringWithFormat:@"a repeat of the user's only shape of Symbols.52: Reset Button, not Reset All: %@", repeatAdvice]);
 	backupsBefore = [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count];
 	question = nil;
 	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { question = alert.messageText; advice = alert.informativeText; completion(NSAlertFirstButtonReturn); };
-	[pane showGroup:@"Math" button:@"Math.6"];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
 	[pane resetButton:nil];
-	Check([question isEqual:@"Reset this LaTeX Panel button to its default?"] && ![store hasStoredEntryForButton:@"Math.6"]
+	Check([question isEqual:@"Reset this LaTeX Panel button to its default?"] && ![store hasStoredEntryForButton:@"Symbols.52"]
 		  && [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count] == backupsBefore + 1,
 		  [NSString stringWithFormat:@"Reset Button as advised asks first and keeps the stored value in the backups: %@", question]);
 	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { advice = alert.informativeText; completion(NSAlertFirstButtonReturn); };
-	Check(exportAdvice() == nil && [CommandOf(store, @"Symbols.10", @"Symbols.10/cdots") isEqual:@"\\cdotp"],
-		  @"Math.6 reset as advised, the buttons can be exported and the change of Symbols.10 stays");
+	Check(exportAdvice() == nil && [CommandOf(store, @"Symbols.8", @"Symbols.8/cdots") isEqual:@"\\cdotp"],
+		  @"Symbols.52 reset as advised, the buttons can be exported and the change of Symbols.8 stays");
 
 	// A Buttons that is not a dictionary: those buttons cannot be changed one by one, the custom ones can; a shape
 	// chosen on the panel is inserted and neither kept nor shown, and the pane keeps its records.
@@ -696,14 +718,14 @@ static void CheckPane(void)
 	[pane commitPendingEdit];
 	Check([[store buttonWithIdentifier:@"Customized.1"].explicitTitle isEqual:@"Kept"] && [defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"] isEqual:@42] && pane.canUndo,
 		  @"a custom button changed, Buttons is left as it is");
-	[pane showGroup:@"Math" button:@"Math.6"];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
 	Check(!pane.commandView.isEditable && !pane.addShapeButton.enabled && !pane.removeShapeButton.enabled && !pane.resetButtonButton.enabled
 		  && !pane.noteField.hidden && [pane.noteField.stringValue hasSuffix:@"Reset All to Defaults…"] && pane.resetAllButton.enabled,
-		  @"Buttons broken: Math cannot be changed, and the note tells Reset All");
+		  @"Buttons broken: Symbols cannot be changed, and the note tells Reset All");
 	id broken = defaults.values[TSLaTeXPanelButtonsKey];
-	Check([store chooseShape:@"Math.6/varnothing" ofButton:@"Math.6"] == TSLaTeXPanelChoiceNotSaved && [defaults.values[TSLaTeXPanelButtonsKey] isEqual:broken]
-		  && [store buttonWithIdentifier:@"Math.6"].chosenShapeIdentifier == nil && pane.canUndo, @"a shape chosen in Math is not kept, not shown, and the pane keeps its records");
-	Check(![store modifyButton:@"Math.6" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) { return [b buttonWithChosenShapeIdentifier:@"Math.6/varnothing"]; }]
+	Check([store chooseShape:@"Symbols.52/varnothing" ofButton:@"Symbols.52"] == TSLaTeXPanelChoiceNotSaved && [defaults.values[TSLaTeXPanelButtonsKey] isEqual:broken]
+		  && [store buttonWithIdentifier:@"Symbols.52"].chosenShapeIdentifier == nil && pane.canUndo, @"a shape chosen in Symbols is not kept, not shown, and the pane keeps its records");
+	Check(![store modifyButton:@"Symbols.52" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) { return [b buttonWithChosenShapeIdentifier:@"Symbols.52/varnothing"]; }]
 		  && [defaults.values[TSLaTeXPanelButtonsKey] isEqual:broken], @"nothing writes into a Buttons that is not a dictionary");
 	NSMutableArray *many = [NSMutableArray array];
 	for (NSInteger i = 0; i < 31; i++)
@@ -713,16 +735,16 @@ static void CheckPane(void)
 	Check([exportAdvice() isEqual:@"Choose Reset All to Defaults…: Buttons, Custom (31 > 30)"], @"a place only Reset All puts right: Reset All only, for every place");
 	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @"x"};
 	[store takeInStoredValue];
-	[pane showGroup:@"Math" button:@"Math.6"];
-	Check(pane.commandView.isEditable && pane.noteField.hidden, @"Custom broken: Math can be changed");
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	Check(pane.commandView.isEditable && pane.noteField.hidden, @"Custom broken: Symbols can be changed");
 	[pane showGroup:@"Customized" button:nil];
 	Check(!pane.addButtonButton.enabled && !pane.noteField.hidden, @"Custom broken: no custom button can be added");
 	[pane resetAllButtons:nil];
-	Check([store canChangeGroup:@"Customized"] && [store canChangeGroup:@"Math"], @"Reset All makes every group changeable again");
+	Check([store canChangeGroup:@"Customized"] && [store canChangeGroup:@"Symbols"], @"Reset All makes every group changeable again");
 
 	// The search of the whole settings is made from the catalog and the names of the groups, never from the user's
 	// values; a button deleted is found too and shows its group.
-	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[], @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"privateSnippet")]}}};
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[], @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"privateSnippet")]}}};
 	[store takeInStoredValue];
 	BOOL userValue = NO, section = NO, greek = NO;
 	for (TSSettingsSearchEntry *entry in [pane settingsSearchEntries]) {
@@ -738,26 +760,26 @@ static void CheckPane(void)
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 
 	// Equal items and shapes are equal both ways, with no picture as nil or as an empty name.
-	TSLaTeXPanelGridItem *a = [[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"Math.6" title:@"x" pictureName:nil accessibilityLabel:@"x" changed:NO shapeCount:1 enabled:YES];
-	TSLaTeXPanelGridItem *b = [[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"Math.6" title:@"x" pictureName:@"" accessibilityLabel:@"x" changed:NO shapeCount:1 enabled:YES];
-	TSLaTeXPanelShape *c = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Math.6/x" command:@"x" defaultCommand:nil pictureName:nil];
-	TSLaTeXPanelShape *d = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Math.6/x" command:@"x" defaultCommand:nil pictureName:@""];
+	TSLaTeXPanelGridItem *a = [[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"Symbols.52" title:@"x" pictureName:nil accessibilityLabel:@"x" changed:NO shapeCount:1 enabled:YES];
+	TSLaTeXPanelGridItem *b = [[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"Symbols.52" title:@"x" pictureName:@"" accessibilityLabel:@"x" changed:NO shapeCount:1 enabled:YES];
+	TSLaTeXPanelShape *c = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Symbols.52/x" command:@"x" defaultCommand:nil pictureName:nil];
+	TSLaTeXPanelShape *d = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Symbols.52/x" command:@"x" defaultCommand:nil pictureName:@""];
 	Check([a isEqual:b] && [b isEqual:a] && a.hash == b.hash && [c isEqual:d] && [d isEqual:c], @"equal items and shapes are equal both ways");
 
 	// VoiceOver tells as many shapes as the list shows, drafts too; the chevron goes by the usable ones (06 of the
 	// second audit): two, one, a draft among two, none.
-	[pane selectGroup:@"Math"];
+	[pane selectGroup:@"Symbols"];
 	NSString *single = nil;
-	for (TSLaTeXPanelButton *button in [Catalog defaultButtonsOfGroup:@"Math"])
+	for (TSLaTeXPanelButton *button in [Catalog defaultButtonsOfGroup:@"Symbols"])
 		if (single == nil && button.shapes.count == 1)
 			single = button.identifier;
-	Check(single != nil && [[[pane.grid cellOfButton:@"Math.6"] accessibilityValue] isEqual:@"2 shapes"] && [[[pane.grid cellOfButton:single] accessibilityValue] isEqual:@"1 shape"],
-		  [NSString stringWithFormat:@"the grid tells 2 shapes and 1 shape (%@, %@ %@)", [[pane.grid cellOfButton:@"Math.6"] accessibilityValue], single, [[pane.grid cellOfButton:single ?: @""] accessibilityValue]]);
+	Check(single != nil && [[[pane.grid cellOfButton:@"Symbols.52"] accessibilityValue] isEqual:@"2 shapes"] && [[[pane.grid cellOfButton:single] accessibilityValue] isEqual:@"1 shape"],
+		  [NSString stringWithFormat:@"the grid tells 2 shapes and 1 shape (%@, %@ %@)", [[pane.grid cellOfButton:@"Symbols.52"] accessibilityValue], single, [[pane.grid cellOfButton:single ?: @""] accessibilityValue]]);
 	NSString *empty = @"u:00000000-0000-0000-0000-0000000000AA";
-	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"")]}}, @"Custom": @[@{@"ID": empty, @"Title": @"E", @"Shapes": @[]}]};
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"")]}}, @"Custom": @[@{@"ID": empty, @"Title": @"E", @"Shapes": @[]}]};
 	[store takeInStoredValue];
-	[pane showGroup:@"Math" button:@"Math.6"];
-	TSLaTeXPanelGridCell *drafted = [pane.grid cellOfButton:@"Math.6"];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	TSLaTeXPanelGridCell *drafted = [pane.grid cellOfButton:@"Symbols.52"];
 	Check(pane.shapeTable.numberOfRows == 2 && drafted.item.shapeCount == 1 && [[drafted accessibilityValue] containsString:@"2 shapes"],
 		  [NSString stringWithFormat:@"a draft among two shapes: no chevron, still 2 shapes told (%@)", [drafted accessibilityValue]]);
 	[pane showGroup:@"Customized" button:empty];
@@ -770,10 +792,10 @@ static void CheckPane(void)
 	// the word for empty only (seventh audit 02).
 	{
 		NSString *draft = @"u:00000000-0000-0000-0000-0000000000AB";
-		defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes":
-			@[Shape(@"Math.6/emptyset", @"\n\\auditFace"), @{@"ID": @"Math.6/varnothing"}, Shape(draft, @"")]}}};
+		defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes":
+			@[Shape(@"Symbols.52/emptyset", @"\n\\auditFace"), @{@"ID": @"Symbols.52/varnothing"}, Shape(draft, @"")]}}};
 		[store takeInStoredValue];
-		[pane showGroup:@"Math" button:@"Math.6"];
+		[pane showGroup:@"Symbols" button:@"Symbols.52"];
 		id<NSTableViewDelegate> rows = (id<NSTableViewDelegate>)pane;
 		NSTableCellView *(^row)(NSInteger) = ^NSTableCellView *(NSInteger index) {
 			return (NSTableCellView *)[rows tableView:pane.shapeTable viewForTableColumn:pane.shapeTable.tableColumns.firstObject row:index];
@@ -783,7 +805,7 @@ static void CheckPane(void)
 		Check(pane.shapeTable.numberOfRows == 3 && !blankTitle.hidden && [blankTitle.stringValue isEqual:@"\\auditFace"]
 			  && [((NSImageView *)[blankFirst valueForKey:@"picture"]) isHidden] && blankFirst.textField.stringValue.length == 0,
 			  [NSString stringWithFormat:@"seventh 02: a command beginning with an empty line shows its title (%@ | %@)", blankTitle.stringValue, blankFirst.textField.stringValue]);
-		Check(picturedTitle.hidden && ![((NSImageView *)[pictured valueForKey:@"picture"]) isHidden] && [pictured.textField.stringValue isEqual:@"\\varnothing"],
+		Check(picturedTitle.hidden && ![((NSImageView *)[pictured valueForKey:@"picture"]) isHidden] && [pictured.textField.stringValue isEqual:@"\\varnothing "],
 			  [NSString stringWithFormat:@"seventh 02: a shape with its picture shows no title (%@)", picturedTitle.stringValue]);
 		Check(emptyTitle.hidden && [empty.textField.stringValue isEqual:NSLocalizedString(@"(Empty)", @"")] && empty.textField.textColor == NSColor.tertiaryLabelColor,
 			  [NSString stringWithFormat:@"seventh 02: a draft shows the word for empty, dimmed (%@ | %@)", emptyTitle.stringValue, empty.textField.stringValue]);
@@ -792,7 +814,7 @@ static void CheckPane(void)
 	}
 
 	// The search in the pane finds a button by a command it came with whose shape is removed (seventh audit 01).
-	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset"}], @"Removed": @[@"Math.6/varnothing"]}}};
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": @"Symbols.52/emptyset"}], @"Removed": @[@"Symbols.52/varnothing"]}}};
 	[store takeInStoredValue];
 	[pane selectGroup:@"Greek"];
 	[pane setSearchText:@"varnothing"];
@@ -800,16 +822,16 @@ static void CheckPane(void)
 		NSInteger index = -1;
 		for (NSInteger i = 0; i < pane.resultTable.numberOfRows; i++) {
 			NSDictionary *result = [[pane valueForKey:@"results"] objectAtIndex:(NSUInteger)i];
-			if (index < 0 && [result[@"Button"] isEqual:@"Math.6"])
+			if (index < 0 && [result[@"Button"] isEqual:@"Symbols.52"])
 				index = i;
 		}
-		Check(index >= 0, @"seventh 01: the search finds Math.6 by \\varnothing removed");
+		Check(index >= 0, @"seventh 01: the search finds Symbols.52 by \\varnothing removed");
 		if (index >= 0) {
 			[pane.resultTable selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)index] byExtendingSelection:NO];
 			[NSApp sendAction:pane.resultTable.action to:pane.resultTable.target from:pane.resultTable];
 		}
-		Check([pane.group isEqual:@"Math"] && [pane.buttonIdentifier isEqual:@"Math.6"] && pane.searchField.stringValue.length == 0,
-			  [NSString stringWithFormat:@"seventh 01: the result chooses Math.6 (%@ %@)", pane.group, pane.buttonIdentifier]);
+		Check([pane.group isEqual:@"Symbols"] && [pane.buttonIdentifier isEqual:@"Symbols.52"] && pane.searchField.stringValue.length == 0,
+			  [NSString stringWithFormat:@"seventh 01: the result chooses Symbols.52 (%@ %@)", pane.group, pane.buttonIdentifier]);
 	}
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
@@ -825,11 +847,11 @@ static void CheckPane(void)
 			return nil;
 		};
 		[pane setSearchText:@"emptyset"];
-		NSTableCellView *found = resultRow(@"Math.6");
+		NSTableCellView *found = resultRow(@"Symbols.52");
 		NSImageView *picture = [found valueForKey:@"picture"];
 		NSTextField *title = [found valueForKey:@"title"], *command = [found valueForKey:@"command"], *groupName = [found valueForKey:@"groupName"];
-		Check(found != nil && !picture.hidden && [picture.image.name isEqual:@"m7"] && title.hidden && [command.stringValue isEqual:@"\\emptyset"]
-			  && [groupName.stringValue isEqual:[store.catalog titleOfGroup:@"Math" language:nil]] && [picture.accessibilityLabel isEqual:@"\\emptyset"],
+		Check(found != nil && !picture.hidden && [picture.image.name isEqual:@"m7"] && title.hidden && [command.stringValue isEqual:@"\\emptyset "]
+			  && [groupName.stringValue isEqual:[store.catalog titleOfGroup:@"Symbols" language:nil]] && [picture.accessibilityLabel isEqual:@"\\emptyset"],
 			  [NSString stringWithFormat:@"eighth 01: the result of \\emptyset shows m7 and its command (%@ | %@ | %@)", picture.image.name, title.stringValue, command.stringValue]);
 		double light = picture.image != nil ? InkLuminance(picture.image, NSAppearanceNameAqua) : -1;
 		double dark = picture.image != nil ? InkLuminance(picture.image, NSAppearanceNameDarkAqua) : -1;
@@ -996,7 +1018,7 @@ static void CheckPane(void)
 	// chosen, the place scrolled to and what is typed (with the focus and its selection) kept (fourteenth audit 01).
 	{
 		[store modifyButton:@"Functions.0" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
-			return [b buttonWithCommand:@"\\averyveryverylongoperatornameforthecheck" ofShape:@"Functions.0/cos"]; }];
+			return [b buttonWithCommand:@"\\averyveryverylongoperatornameforthecheck" ofShape:@"Functions.0/sin"]; }];
 		TSLaTeXPanelLayout.visibleFrameForChecks = [NSValue valueWithRect:NSMakeRect(0, 0, 1440, 900)];
 		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
 		NSString *chosen = [store buttonsOfGroup:@"Customized"][1].identifier;
@@ -1066,26 +1088,26 @@ static void CheckPanel(NSString *nib)
 		return;
 	}
 	[panel windowDidLoad];
-	NSMatrix *math = [panel valueForKey:@"mathbuttonmatrix"], *greek = [panel valueForKey:@"greekbuttonmatrix"];
+	NSMatrix *math = [panel valueForKey:@"symbolsbuttonmatrix"], *greek = [panel valueForKey:@"greekbuttonmatrix"];
 
 	// A press saves what is typed in the pane first, and inserts it.
-	[pane showGroup:@"Math" button:@"Math.6"];
-	[pane selectShape:@"Math.6/emptyset"];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane selectShape:@"Symbols.52/emptyset"];
 	Type(pane, pane.commandView, @"\\typed");
-	[math selectCellWithTag:6];
-	[panel putmath:math];
-	Check([listener.posted.lastObject isEqual:@"\\typed"] && [CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\typed"], @"a press inserts what was typed in the pane, saved first");
+	[math selectCellWithTag:52];
+	[panel putsymbols:math];
+	Check([listener.posted.lastObject isEqual:@"\\typed"] && [CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\typed"], @"a press inserts what was typed in the pane, saved first");
 
 	// VoiceOver: Insert, the shapes, Edit This Button…
-	NSArray<NSAccessibilityCustomAction *> *actions = [math cellWithTag:6].accessibilityCustomActions;
+	NSArray<NSAccessibilityCustomAction *> *actions = [math cellWithTag:52].accessibilityCustomActions;
 	Check(actions.count == 4 && [actions[0].name containsString:@"\\typed"] && [actions[3].name hasPrefix:@"Edit This Button"], @"the actions: Insert, the two shapes, Edit This Button…");
 	[pane showGroup:@"Greek" button:@"Greek.0"];
 	settings.sheetOpen = YES;
 	Check(!actions[3].handler() && [pane.buttonIdentifier isEqual:@"Greek.0"], @"Edit This Button… fails while a sheet is open on Settings");
 	settings.sheetOpen = NO;
-	Check(actions[3].handler() && [pane.buttonIdentifier isEqual:@"Math.6"], @"the same action chooses the button when the sheet is closed");
+	Check(actions[3].handler() && [pane.buttonIdentifier isEqual:@"Symbols.52"], @"the same action chooses the button when the sheet is closed");
 	NSInteger one = 0;
-	while (one < 55 && [store buttonOfTag:one inGroup:@"Math"].usableShapes.count != 1)
+	while (one < 55 && [store buttonOfTag:one inGroup:@"Symbols"].usableShapes.count != 1)
 		one++;
 	NSArray<NSAccessibilityCustomAction *> *single = [math cellWithTag:one].accessibilityCustomActions;
 	Check(single.count == 2, @"a button with one shape has Insert and Edit This Button…");
@@ -1105,12 +1127,12 @@ static void CheckPanel(NSString *nib)
 	[pane showGroup:@"Customized" button:@"Customized.1"];
 	Type(pane, pane.titleView, @"Record");
 	[pane commitPendingEdit];
-	NSButtonCell *emptyset = [math cellWithTag:6];
+	NSButtonCell *emptyset = [math cellWithTag:52];
 	NSString *picture = emptyset.image.name;
 	NSArray<NSAccessibilityCustomAction *> *choices = emptyset.accessibilityCustomActions;
 	[listener.posted removeAllObjects];
 	BOOL done = choices.count == 4 && choices[2].handler();
-	Check(done && listener.posted.count == 1 && [listener.posted.lastObject isEqual:@"\\varnothing"] && [emptyset.image.name isEqual:picture]
+	Check(done && listener.posted.count == 1 && [listener.posted.lastObject isEqual:@"\\varnothing "] && [emptyset.image.name isEqual:picture]
 		  && [[defaults objectForKey:TSLaTeXPanelButtonsKey][@"Buttons"] isEqual:@42] && pane.canUndo,
 		  @"Buttons broken: a shape chosen on the panel is inserted once, not kept, not shown, and the pane keeps its records");
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
@@ -1129,42 +1151,42 @@ static void CheckPanel(NSString *nib)
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
 	[listener.posted removeAllObjects];
-	ClickAt(math, 6, YES, NSEventTypeLeftMouseUp);
-	[panel putmath:math];
+	ClickAt(math, 52, YES, NSEventTypeLeftMouseUp);
+	[panel putsymbols:math];
 	CurrentFake = nil;
 	Check(PoppedMenus == 1 && listener.posted.count == 0, @"the corner of a button with two shapes opens their menu and inserts nothing");
-	[pane showGroup:@"Math" button:@"Math.6"];
-	[pane selectShape:@"Math.6/emptyset"];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane selectShape:@"Symbols.52/emptyset"];
 	Type(pane, pane.commandView, @"");
-	ClickAt(math, 6, YES, NSEventTypeLeftMouseUp);
-	[panel putmath:math];
+	ClickAt(math, 52, YES, NSEventTypeLeftMouseUp);
+	[panel putsymbols:math];
 	CurrentFake = nil;
-	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@""] && PoppedMenus == 1 && listener.posted.count == 0,
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@""] && PoppedMenus == 1 && listener.posted.count == 0,
 		  [NSString stringWithFormat:@"the corner, pressed while a shape is emptied, saves it and then neither opens a menu nor inserts (%@)", listener.posted]);
-	ClickAt(math, 6, NO, NSEventTypeLeftMouseUp);
-	[panel putmath:math];
+	ClickAt(math, 52, NO, NSEventTypeLeftMouseUp);
+	[panel putsymbols:math];
 	CurrentFake = nil;
-	Check([listener.posted isEqual:@[@"\\varnothing"]], @"the button itself still inserts the shape left");
+	Check([listener.posted isEqual:@[@"\\varnothing "]], @"the button itself still inserts the shape left");
 	// Edit This Button… of the right-click menu and of VoiceOver, taken while the button still has a shape left.
-	ClickAt(math, 6, NO, NSEventTypeRightMouseDown);
+	ClickAt(math, 52, NO, NSEventTypeRightMouseDown);
 	[math.menu.delegate menuNeedsUpdate:math.menu];
 	CurrentFake = nil;
 	NSMenuItem *editLeft = math.menu.itemArray.lastObject;
-	NSArray<NSAccessibilityCustomAction *> *leftActions = [math cellWithTag:6].accessibilityCustomActions;
+	NSArray<NSAccessibilityCustomAction *> *leftActions = [math cellWithTag:52].accessibilityCustomActions;
 	Check([editLeft.title hasPrefix:@"Edit This Button"] && leftActions.count == 2 && [leftActions.lastObject.name hasPrefix:@"Edit This Button"],
 		  [NSString stringWithFormat:@"a button with one shape left: its menu and its actions end with Edit This Button… (%lu actions)", (unsigned long)leftActions.count]);
 	// That shape emptied and not saved yet: the action taken before saves it, and then, the button left with drafts
 	// only and so not pressable, fails and asks the settings for nothing.
-	[pane selectShape:@"Math.6/varnothing"];
+	[pane selectShape:@"Symbols.52/varnothing"];
 	Type(pane, pane.commandView, @"");
 	asked = settings.asked.count;
 	BOOL editDone = leftActions.lastObject.handler();
-	Check(!editDone && settings.asked.count == asked && [CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@""] && listener.posted.count == 1,
+	Check(!editDone && settings.asked.count == asked && [CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@""] && listener.posted.count == 1,
 		  [NSString stringWithFormat:@"Edit This Button… of VoiceOver on a button left with drafts only once saved fails and asks nothing (%d, %lu asked)",
 		   editDone, (unsigned long)(settings.asked.count - asked)]);
 	// The button with drafts only: disabled and read by its title as before, with no menu and no VoiceOver action;
 	// the item of the menu taken before asks nothing either.
-	NSButtonCell *drafts = [math cellWithTag:6];
+	NSButtonCell *drafts = [math cellWithTag:52];
 	BOOL listed = NO;
 	for (id child in math.accessibilityChildren)
 		listed = listed || [[child accessibilityAttributeValue:NSAccessibilityDescriptionAttribute] isEqual:drafts.accessibilityLabel]
@@ -1175,27 +1197,27 @@ static void CheckPanel(NSString *nib)
 	// The item of the menu taken before: the shape brought back by Undo and emptied again, not saved yet when it is
 	// chosen; choosing it saves that, which leaves drafts only, and asks the settings for nothing.
 	[pane undo:nil];
-	[pane selectShape:@"Math.6/varnothing"];
+	[pane selectShape:@"Symbols.52/varnothing"];
 	Type(pane, pane.commandView, @"");
-	Check([CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@"\\varnothing"],
-		  [NSString stringWithFormat:@"undone, \\varnothing is stored again while its emptying is only typed (%@)", CommandOf(store, @"Math.6", @"Math.6/varnothing")]);
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@"\\varnothing "],
+		  [NSString stringWithFormat:@"undone, \\varnothing is stored again while its emptying is only typed (%@)", CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing")]);
 	[NSApp sendAction:editLeft.action to:editLeft.target from:editLeft];
-	Check(settings.asked.count == asked && [CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@""] && pane.canUndo,
+	Check(settings.asked.count == asked && [CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@""] && pane.canUndo,
 		  @"Edit This Button… of the menu taken before saves what is typed, which leaves drafts only, and asks nothing");
 	// A new right-click on a button that saving what is typed leaves with no shape: no menu.
 	[pane undo:nil];
-	[pane selectShape:@"Math.6/varnothing"];
+	[pane selectShape:@"Symbols.52/varnothing"];
 	Type(pane, pane.commandView, @"");
-	Check([CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@"\\varnothing"],
-		  [NSString stringWithFormat:@"undone again, \\varnothing is stored while its emptying is only typed (%@)", CommandOf(store, @"Math.6", @"Math.6/varnothing")]);
-	ClickAt(math, 6, NO, NSEventTypeRightMouseDown);
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@"\\varnothing "],
+		  [NSString stringWithFormat:@"undone again, \\varnothing is stored while its emptying is only typed (%@)", CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing")]);
+	ClickAt(math, 52, NO, NSEventTypeRightMouseDown);
 	[math.menu.delegate menuNeedsUpdate:math.menu];
 	CurrentFake = nil;
-	Check([CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@""] && math.menu.numberOfItems == 0 && settings.asked.count == asked,
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@""] && math.menu.numberOfItems == 0 && settings.asked.count == asked,
 		  @"a right-click on a button that saving what is typed leaves with no shape saves it and makes no menu");
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
-	ClickAt(math, 6, NO, NSEventTypeRightMouseDown);
+	ClickAt(math, 52, NO, NSEventTypeRightMouseDown);
 	[math.menu.delegate menuNeedsUpdate:math.menu];
 	CurrentFake = nil;
 	Check(math.menu.numberOfItems == 6, @"a right-click on a button with two shapes: Insert, the shapes, Edit This Button…");
@@ -1206,41 +1228,41 @@ static void CheckPanel(NSString *nib)
 	// audit 03).
 	void (^use)(NSMenuItem *) = ^(NSMenuItem *item) { [NSApp sendAction:item.action to:item.target from:item]; };
 	NSMenuItem *oldInsert = [math.menu itemAtIndex:0], *oldVarnothing = [math.menu itemAtIndex:3];
-	[pane showGroup:@"Math" button:@"Math.6"];
-	[pane selectShape:@"Math.6/emptyset"];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane selectShape:@"Symbols.52/emptyset"];
 	Type(pane, pane.commandView, @"\\auditPending");
 	[listener.posted removeAllObjects];
 	use(oldInsert);
-	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\auditPending"] && [listener.posted isEqual:@[@"\\auditPending"]] && pane.canUndo,
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\auditPending"] && [listener.posted isEqual:@[@"\\auditPending"]] && pane.canUndo,
 		  [NSString stringWithFormat:@"fifth 03: Insert of a menu made before saves what is typed and inserts it once (%@, %@)",
-		   CommandOf(store, @"Math.6", @"Math.6/emptyset"), listener.posted]);
-	[pane selectShape:@"Math.6/varnothing"];
+		   CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset"), listener.posted]);
+	[pane selectShape:@"Symbols.52/varnothing"];
 	Type(pane, pane.commandView, @"\\auditVar");
 	[listener.posted removeAllObjects];
 	use(oldVarnothing);
-	Check([CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@"\\auditVar"] && [listener.posted isEqual:@[@"\\auditVar"]]
-		  && [[store buttonWithIdentifier:@"Math.6"].chosenShapeIdentifier isEqual:@"Math.6/varnothing"],
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@"\\auditVar"] && [listener.posted isEqual:@[@"\\auditVar"]]
+		  && [[store buttonWithIdentifier:@"Symbols.52"].chosenShapeIdentifier isEqual:@"Symbols.52/varnothing"],
 		  [NSString stringWithFormat:@"fifth 03: a shape of a menu made before saves what is typed, is kept and inserts it once (%@)", listener.posted]);
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
-	ClickAt(math, 6, NO, NSEventTypeRightMouseDown);
+	ClickAt(math, 52, NO, NSEventTypeRightMouseDown);
 	[math.menu.delegate menuNeedsUpdate:math.menu];
 	CurrentFake = nil;
 	oldInsert = [math.menu itemAtIndex:0];
 	NSMenuItem *oldEmptyset = [math.menu itemAtIndex:2];
 	LastPoppedMenu = nil;
-	ClickAt(math, 6, YES, NSEventTypeLeftMouseUp);
-	[panel putmath:math];
+	ClickAt(math, 52, YES, NSEventTypeLeftMouseUp);
+	[panel putsymbols:math];
 	CurrentFake = nil;
 	NSMenuItem *oldChevronEmptyset = [LastPoppedMenu itemAtIndex:0];
-	[defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"external-new")]}}} forKey:TSLaTeXPanelButtonsKey];
+	[defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"external-new")]}}} forKey:TSLaTeXPanelButtonsKey];
 	[listener.posted removeAllObjects];
 	use(oldInsert);
 	use(oldEmptyset);
 	use(oldChevronEmptyset);
 	Check([listener.posted isEqual:@[@"external-new", @"external-new", @"external-new"]],
 		  [NSString stringWithFormat:@"fifth 03: changed elsewhere after the menus were made, Insert and the shape insert the command now (%@)", listener.posted]);
-	[defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"")], @"Removed": @[@"Math.6/varnothing"]}}} forKey:TSLaTeXPanelButtonsKey];
+	[defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"")], @"Removed": @[@"Symbols.52/varnothing"]}}} forKey:TSLaTeXPanelButtonsKey];
 	[listener.posted removeAllObjects];
 	use(oldInsert);
 	use(oldEmptyset);
@@ -1278,10 +1300,10 @@ static void CheckPanel(NSString *nib)
 	NSMutableArray *eleven = [NSMutableArray array];
 	for (NSInteger i = 0; i < 11; i++) [eleven addObject:@{@"ID": [NSString stringWithFormat:@"Customized.%ld", (long)i]}];
 	[defaults setObject:@{@"Version": @1, @"Custom": eleven} forKey:TSLaTeXPanelButtonsKey];
-	[pane showGroup:@"Math" button:@"Math.6"];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
 	asked = settings.asked.count;
 	use(editEleven);
-	Check(settings.asked.count == asked && [pane.group isEqual:@"Math"] && [pane.buttonIdentifier isEqual:@"Math.6"],
+	Check(settings.asked.count == asked && [pane.group isEqual:@"Symbols"] && [pane.buttonIdentifier isEqual:@"Symbols.52"],
 		  [NSString stringWithFormat:@"sixth 02: Edit This Button… of a button deleted since asks nothing (%@, %@)", pane.group, pane.buttonIdentifier]);
 	// Moved past the 30 shown: nothing is asked either.
 	NSMutableArray *past = [NSMutableArray array];
@@ -1291,7 +1313,7 @@ static void CheckPanel(NSString *nib)
 	[past addObject:@{@"ID": @"Customized.0"}];
 	[defaults setObject:@{@"Version": @1, @"Custom": past} forKey:TSLaTeXPanelButtonsKey];
 	use(editFirst);
-	Check(settings.asked.count == asked && [pane.buttonIdentifier isEqual:@"Math.6"],
+	Check(settings.asked.count == asked && [pane.buttonIdentifier isEqual:@"Symbols.52"],
 		  [NSString stringWithFormat:@"sixth 02: Edit This Button… of a button moved past the 30 shown asks nothing (%@)", pane.buttonIdentifier]);
 	// Moved within the 30: the settings show it by its ID.
 	[defaults setObject:@{@"Version": @1, @"Custom": @[@{@"ID": @"Customized.1"}, @{@"ID": @"Customized.0"}]} forKey:TSLaTeXPanelButtonsKey];
@@ -1306,16 +1328,16 @@ static void CheckPanel(NSString *nib)
 	CurrentFake = nil;
 	NSMenuItem *editGreek = greek.menu.itemArray.lastObject;
 	NSString *greekButton = [store buttonOfTag:2 inGroup:@"Greek"].identifier;
-	[pane showGroup:@"Math" button:@"Math.6"];
-	[pane selectShape:@"Math.6/emptyset"];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane selectShape:@"Symbols.52/emptyset"];
 	Type(pane, pane.commandView, @"\\sheetPending");
 	settings.sheetOpen = YES;
 	asked = settings.asked.count;
 	use(editGreek);
-	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\sheetPending"] && settings.asked.count == asked + 1
-		  && [pane.buttonIdentifier isEqual:@"Math.6"] && pane.canUndo,
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\sheetPending"] && settings.asked.count == asked + 1
+		  && [pane.buttonIdentifier isEqual:@"Symbols.52"] && pane.canUndo,
 		  [NSString stringWithFormat:@"sixth 02: with a sheet open, Edit This Button… saves what is typed and leaves the pane at its button (%@, %@)",
-		   CommandOf(store, @"Math.6", @"Math.6/emptyset"), pane.buttonIdentifier]);
+		   CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset"), pane.buttonIdentifier]);
 	settings.sheetOpen = NO;
 	use(editGreek);
 	Check(greekButton != nil && [pane.buttonIdentifier isEqual:greekButton], [NSString stringWithFormat:@"sixth 02: the sheet closed, the same item shows the button (%@)", pane.buttonIdentifier]);
@@ -1324,24 +1346,24 @@ static void CheckPanel(NSString *nib)
 
 	// A shape whose command is a mark alone is named by the mark, as the title of the button is (rule iv): in the
 	// right-click menu, the chevron's menu and the VoiceOver actions (fourth audit 04).
-	TSLaTeXPanelShape *sample = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Math.6/x" command:@"  #INS#\n" defaultCommand:nil pictureName:nil];
+	TSLaTeXPanelShape *sample = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Symbols.52/x" command:@"  #INS#\n" defaultCommand:nil pictureName:nil];
 	Check([TSLaTeXPanelShapeName(sample.command) isEqual:@"#INS#"] && [TSLaTeXPanelShapeName(@"\\a#SEL#") isEqual:@"\\a"]
 		  && [TSLaTeXPanelShapeName(@"#SEL##PASTE#") isEqual:@"#SEL##PASTE#"] && [TSLaTeXPanelShapeName(@"#IN#SEL#S#") isEqual:@"#INS#"]
 		  && [TSLaTeXPanelShapeName(@"#SE#INS#L#") isEqual:@"#SEL#"],
 		  [NSString stringWithFormat:@"the name of a shape: the marks only when nothing else shows (%@)", TSLaTeXPanelShapeName(sample.command)]);
 	for (NSString *mark in @[@"#SEL#", @"#PASTE#", @"#INS#"]) {
-		[pane showGroup:@"Math" button:@"Math.6"];
-		[pane selectShape:@"Math.6/emptyset"];
+		[pane showGroup:@"Symbols" button:@"Symbols.52"];
+		[pane selectShape:@"Symbols.52/emptyset"];
 		Type(pane, pane.commandView, mark);
 		[pane commitPendingEdit];
-		NSArray<NSAccessibilityCustomAction *> *named = [math cellWithTag:6].accessibilityCustomActions;
-		ClickAt(math, 6, NO, NSEventTypeRightMouseDown);
+		NSArray<NSAccessibilityCustomAction *> *named = [math cellWithTag:52].accessibilityCustomActions;
+		ClickAt(math, 52, NO, NSEventTypeRightMouseDown);
 		[math.menu.delegate menuNeedsUpdate:math.menu];
 		CurrentFake = nil;
 		NSString *insert = [NSString stringWithFormat:@"Insert “%@”", mark];
 		LastPoppedMenu = nil;
-		ClickAt(math, 6, YES, NSEventTypeLeftMouseUp);
-		[panel putmath:math];
+		ClickAt(math, 52, YES, NSEventTypeLeftMouseUp);
+		[panel putsymbols:math];
 		CurrentFake = nil;
 		NSMenu *chevron = LastPoppedMenu;
 		Check(named.count == 4 && [named[0].name isEqual:insert] && [named[1].name isEqual:mark]
@@ -1563,7 +1585,7 @@ static void CheckPanel(NSString *nib)
 		NSString *medium = @"\\mediumfunctionname";
 		void (^longName)(void) = ^{
 			[store modifyButton:@"Functions.0" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
-				return [b buttonWithCommand:medium ofShape:@"Functions.0/cos"]; }];
+				return [b buttonWithCommand:medium ofShape:@"Functions.0/sin"]; }];
 		};
 		void (^shortNames)(void) = ^{
 			[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
@@ -1784,29 +1806,29 @@ static void CheckPanel(NSString *nib)
 		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && NSMinX(panelWindow.frame) == 640,
 			  [NSString stringWithFormat:@"nineteenth 01: covered by other windows on the active Space: still shown (%@)", state()]);
 
-		// Twentieth 01: shown at x = 1050 inside the right screen, hidden as a Preview becomes key; the right screen
+		// Twentieth 01: shown at x = 1000 inside the right screen, hidden as a Preview becomes key; the right screen
 		// made narrower meanwhile, the panel no longer fits it. Shown again as a source becomes key, by the same screen
-		// at the same size and nothing more told: kept inside it then, x = 948. Moved partly off it while shown, hidden
+		// at the same size and nothing more told: kept inside it then, x = 882. Moved partly off it while shown, hidden
 		// and shown again with nothing changed: left there.
 		right.standInFrame = NSMakeRect(640, 0, 1440, 900);
 		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
-		[panelWindow setFrameOrigin:NSMakePoint(1050, 100)];
-		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && NSWidth(panelWindow.frame) == 972 && kept() == 1050,
-			  [NSString stringWithFormat:@"twentieth 01: shown at x = 1050 inside the right screen (%@)", state()]);
+		[panelWindow setFrameOrigin:NSMakePoint(1000, 100)];
+		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && NSWidth(panelWindow.frame) == 1038 && kept() == 1000,
+			  [NSString stringWithFormat:@"twentieth 01: shown at x = 1000 inside the right screen (%@)", state()]);
 		told = 0;
 		PanelVisibleForCheck = NO;
 		[panel pdfWindowDidBecomeKey:nil];
-		Check(!TSLaTeXPanelLayout.panelShown && told == 0 && width() == byRight && NSMinX(panelWindow.frame) == 1050 && kept() == 1050,
+		Check(!TSLaTeXPanelLayout.panelShown && told == 0 && width() == byRight && NSMinX(panelWindow.frame) == 1000 && kept() == 1000,
 			  [NSString stringWithFormat:@"twentieth 01: hidden as a Preview becomes key: by the right screen of its place still (%@)", state()]);
 		right.standInFrame = NSMakeRect(640, 0, 1280, 900);
 		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
 		NSUInteger toldNarrower = told;
-		Check(toldNarrower == 1 && width() == byRight && same() && NSMinX(panelWindow.frame) == 1050 && kept() == 1050,
+		Check(toldNarrower == 1 && width() == byRight && same() && NSMinX(panelWindow.frame) == 1000 && kept() == 1000,
 			  [NSString stringWithFormat:@"twentieth 01: the right screen narrower while hidden: not moved, its place kept (%@)", state()]);
 		PanelVisibleForCheck = YES;
 		DeepestLayOut = 0;
 		[panel textWindowDidBecomeKey:nil];
-		Check(TSLaTeXPanelLayout.panelShown && told == toldNarrower && width() == byRight && same() && NSMinX(panelWindow.frame) == 948 && kept() == 948,
+		Check(TSLaTeXPanelLayout.panelShown && told == toldNarrower && width() == byRight && same() && NSMinX(panelWindow.frame) == 882 && kept() == 882,
 			  [NSString stringWithFormat:@"twentieth 01: shown again as a source becomes key, nothing more told: kept inside the right screen (%@)", state()]);
 		[panelWindow setFrameOrigin:NSMakePoint(1100, 100)];
 		PanelVisibleForCheck = NO;
@@ -2186,6 +2208,268 @@ static void CheckPanel(NSString *nib)
 	[paneWindow close];
 }
 
+// The write of a button that fails (a stand-in for the store's own write): nothing is written.
+static BOOL FailWrites;
+static IMP OriginalModify;
+static id FailingModify(id store, SEL selector, NSString *identifier, NSInteger origin, id change)
+{
+	if (FailWrites)
+		return nil;
+	return ((id (*)(id, SEL, NSString *, NSInteger, id))OriginalModify)(store, selector, identifier, origin, change);
+}
+
+// The undo manager of a text view in no window, as a document gives its own.
+@interface UndoGiver : NSObject <NSTextViewDelegate>
+@property (strong) NSUndoManager *undo;
+@end
+@implementation UndoGiver
+- (NSUndoManager *)undoManagerForTextView:(NSTextView *)view { return self.undo; }
+@end
+
+// The marks as Edit › Marks › Next Mark finds them (TSDocument doNextBullet:): the first • after the selection, with
+// the comment •‹…› that follows it when there is one.
+static NSRange NextMark(NSTextView *view)
+{
+	NSString *text = view.string;
+	NSUInteger from = NSMaxRange(view.selectedRange);
+	NSRange mark = [text rangeOfString:@"•" options:NSLiteralSearch range:NSMakeRange(from, text.length - from)];
+	if (mark.location == NSNotFound)
+		return mark;
+	if ([[text substringFromIndex:mark.location] hasPrefix:@"•‹"]) {
+		NSRange end = [text rangeOfString:@"›" options:NSLiteralSearch range:NSMakeRange(mark.location, text.length - mark.location)];
+		if (end.location != NSNotFound)
+			mark.length = NSMaxRange(end) - mark.location;
+	}
+	view.selectedRange = mark;
+	return mark;
+}
+
+// What the panel inserts and keeps (§3.2, the table of what is inserted and kept; §3.4; §3.6; requirements 1-17,
+// 1-19): every way of inserting tells whether it was; a shape is kept as chosen only once inserted, not with no source,
+// a source that refuses it, settings that cannot be written, nor undone by Undo; the gear opens the group of the last
+// button inserted. The marks: where the selection and the insertion point go, and the order Next Mark takes them in.
+// The name and what it is for, told apart: VoiceOver reads the name as the label and what it is for as the help; the
+// tooltip is the name, then what it is for; the menus give what it is for under each name.
+static void CheckInsertionOutcome(NSString *nib)
+{
+	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	TSLaTeXPanelStore *store = TSLaTeXPanelStore.sharedStore;
+	[store takeInStoredValue];
+	SettingsStandIn *settings = (SettingsStandIn *)NSApp.delegate;
+	Listener *listener = [Listener new];
+	listener.posted = [NSMutableArray array];
+	[NSNotificationCenter.defaultCenter addObserver:listener selector:@selector(got:) name:@"completionpanel" object:nil];
+	TSLaTeXPanelController *panel = [[TSLaTeXPanelController alloc] initWithWindow:nil];
+	NSArray *objects = nil;
+	if (![[[NSNib alloc] initWithNibData:[NSData dataWithContentsOfFile:nib] bundle:nil] instantiateWithOwner:panel topLevelObjects:&objects]) {
+		Check(NO, @"the panel loads again");
+		return;
+	}
+	[panel windowDidLoad];
+	NSMatrix *math = [panel valueForKey:@"mathbuttonmatrix"], *greek = [panel valueForKey:@"greekbuttonmatrix"];
+	NSMatrix *environments = [panel valueForKey:@"environbuttonmatrix"], *arrows = [panel valueForKey:@"arrowsbuttonmatrix"];
+	NSButton *gear = [panel valueForKey:@"settingsButton"];
+	NSString *(^chosen)(NSString *, NSString *) = ^NSString *(NSString *group, NSString *button) {
+		id item = [defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Buttons"][button];
+		return [item isKindOfClass:NSDictionary.class] ? item[@"Chosen"] : nil;
+	};
+	// The fraction, with three shapes: Insert, \frac, \dfrac, \tfrac, Edit This Button….
+	NSButtonCell *fraction = [math cellWithTag:3];
+	NSArray<NSAccessibilityCustomAction *> *actions = fraction.accessibilityCustomActions;
+	Check(actions.count == 5, [NSString stringWithFormat:@"the fraction has Insert, three shapes and Edit This Button… (%lu)", (unsigned long)actions.count]);
+	if (actions.count != 5)
+		return;
+
+	// A Greek letter inserted: the gear opens Greek.
+	[greek selectCellWithTag:2];
+	[panel putgreek:greek];
+	// The source refuses it: the action fails, nothing is kept, and the gear still opens Greek.
+	listener.refuses = YES;
+	[listener.posted removeAllObjects];
+	BOOL refused = actions[2].handler();
+	listener.refuses = NO;
+	[gear performClick:nil];
+	Check(!refused && listener.posted.count == 0 && chosen(@"Math", @"Math.3") == nil && [settings.asked.lastObject isEqual:@"Greek|"],
+		  [NSString stringWithFormat:@"refused by the source: VoiceOver's choice fails, \\dfrac is not kept, the gear opens the group inserted before (%@)", settings.asked.lastObject]);
+	// No source at all: the same.
+	[NSNotificationCenter.defaultCenter removeObserver:listener];
+	BOOL noSource = actions[2].handler();
+	Check(!noSource && chosen(@"Math", @"Math.3") == nil, @"no source to insert in: the choice fails and nothing is kept");
+	[math selectCellWithTag:3];
+	[panel putmath:math];
+	[gear performClick:nil];
+	Check([settings.asked.lastObject isEqual:@"Greek|"], @"no source to insert in: a press leaves the gear's group as it was");
+	[NSNotificationCenter.defaultCenter addObserver:listener selector:@selector(got:) name:@"completionpanel" object:nil];
+	// The Insert action tells whether it was inserted.
+	listener.refuses = YES;
+	BOOL insertRefused = actions[0].handler();
+	listener.refuses = NO;
+	BOOL insertDone = actions[0].handler();
+	Check(!insertRefused && insertDone && [listener.posted.lastObject isEqual:@"\\frac{#SEL##INS#}{•}"], @"VoiceOver's Insert tells whether the source inserted it");
+
+	// Inserted: kept, and the gear opens Math.
+	[listener.posted removeAllObjects];
+	BOOL done = actions[2].handler();
+	[gear performClick:nil];
+	Check(done && [listener.posted isEqual:@[@"\\dfrac{#SEL##INS#}{•}"]] && [chosen(@"Math", @"Math.3") isEqual:@"Math.3/dfrac"] && [settings.asked.lastObject isEqual:@"Math|"],
+		  @"inserted: \\dfrac is kept as chosen, and the gear opens Math");
+
+	// A write that fails: inserted, not kept.
+	OriginalModify = method_setImplementation(class_getInstanceMethod(TSLaTeXPanelStore.class, NSSelectorFromString(@"modifyButton:origin:using:")), (IMP)FailingModify);
+	FailWrites = YES;
+	[listener.posted removeAllObjects];
+	BOOL failedWrite = actions[3].handler();
+	FailWrites = NO;
+	Check(failedWrite && [listener.posted isEqual:@[@"\\tfrac{#SEL##INS#}{•}"]] && [chosen(@"Math", @"Math.3") isEqual:@"Math.3/dfrac"],
+		  @"a write that fails: \\tfrac is inserted, \\dfrac stays kept");
+	// Read only: inserted, not kept.
+	[defaults setObject:@{@"Version": @99} forKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	NSArray<NSAccessibilityCustomAction *> *readOnlyActions = fraction.accessibilityCustomActions;
+	[listener.posted removeAllObjects];
+	BOOL readOnly = readOnlyActions.count == 5 && readOnlyActions[3].handler();
+	Check(store.readOnly && readOnly && [listener.posted isEqual:@[@"\\tfrac{#SEL##INS#}{•}"]] && [[defaults objectForKey:TSLaTeXPanelButtonsKey] isEqual:@{@"Version": @99}],
+		  @"read only: \\tfrac is inserted and nothing is written");
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+
+	// Into a text view, as the document inserts (TSInsertSpecialIntoTextView): Undo takes the text back, and the shape
+	// stays kept (the choice is not part of the text's changes).
+	NSTextView *view = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 200)];
+	UndoGiver *giver = [UndoGiver new];
+	giver.undo = [NSUndoManager new];
+	giver.undo.groupsByEvent = NO;
+	view.delegate = giver;
+	view.allowsUndo = YES;
+	listener.textView = view;
+	actions = fraction.accessibilityCustomActions;
+	BOOL intoView = actions[3].handler();
+	Check(intoView && [view.string isEqual:@"\\tfrac{}{•}"] && NSEqualRanges(view.selectedRange, NSMakeRange(7, 0)) && [chosen(@"Math", @"Math.3") isEqual:@"Math.3/tfrac"],
+		  [NSString stringWithFormat:@"inserted into the text: \\tfrac{}{•}, the insertion point in the first braces, kept (%@, %@)", view.string, NSStringFromRange(view.selectedRange)]);
+	[giver.undo undo];
+	Check(view.string.length == 0 && [chosen(@"Math", @"Math.3") isEqual:@"Math.3/tfrac"], @"Undo takes the text back; \\tfrac stays kept");
+
+	// The marks: with nothing selected, the insertion point where #INS# was and Next Mark at the •; with a selection,
+	// it goes where #SEL# was.
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	view.string = @"";
+	[math selectCellWithTag:3];
+	[panel putmath:math];
+	NSRange first = view.selectedRange, mark = NextMark(view);
+	Check([view.string isEqual:@"\\frac{}{•}"] && NSEqualRanges(first, NSMakeRange(6, 0)) && NSEqualRanges(mark, NSMakeRange(8, 1)) && NextMark(view).location == NSNotFound,
+		  [NSString stringWithFormat:@"\\frac with nothing selected: in the first braces, Next Mark selects the • of the second, then none (%@)", view.string]);
+	view.string = @"a";
+	view.selectedRange = NSMakeRange(0, 1);
+	[panel putmath:math];
+	first = view.selectedRange;
+	mark = NextMark(view);
+	Check([view.string isEqual:@"\\frac{a}{•}"] && NSEqualRanges(first, NSMakeRange(7, 0)) && NSEqualRanges(mark, NSMakeRange(9, 1)),
+		  [NSString stringWithFormat:@"\\frac with a selected: a in the first braces, the insertion point after it, Next Mark at the • (%@)", view.string]);
+	// The environments: description and tabular, with a selection and without; Next Mark goes through every • in
+	// order, from where it was inserted.
+	struct { NSInteger tag; NSString *selection; NSUInteger marks; } environmentChecks[] = {{2, @"", 5}, {2, @"Label", 5}, {17, @"", 5}, {17, @"x", 5}};
+	for (NSUInteger i = 0; i < sizeof environmentChecks / sizeof environmentChecks[0]; i++) {
+		NSString *selection = environmentChecks[i].selection;
+		view.string = selection;
+		view.selectedRange = NSMakeRange(0, selection.length);
+		[environments selectCellWithTag:environmentChecks[i].tag];
+		[panel putenvironments:environments];
+		NSString *text = view.string;
+		NSUInteger point = view.selectedRange.location, count = 0, last = 0;
+		BOOL inOrder = view.selectedRange.length == 0 && (selection.length == 0 || [[text substringToIndex:point] hasSuffix:selection]);
+		for (NSRange next = NextMark(view); next.location != NSNotFound; next = NextMark(view)) {
+			inOrder = inOrder && next.location > last && next.location > point && next.length == 1;
+			last = next.location;
+			count++;
+		}
+		NSUInteger all = [text componentsSeparatedByString:@"•"].count - 1;
+		Check(inOrder && count == environmentChecks[i].marks && all == count,
+			  [NSString stringWithFormat:@"Environments.%ld with %@ selected: the insertion point after it, then Next Mark takes the %lu marks in order (%lu of %lu)",
+			   (long)environmentChecks[i].tag, selection.length ? selection : @"nothing", (unsigned long)environmentChecks[i].marks, (unsigned long)count, (unsigned long)all]);
+	}
+	// A mark with a comment, •‹…›: Next Mark selects it whole.
+	view.string = @"";
+	[defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.0": @{@"Shapes": @[Shape(@"Math.0/shape", @"\\begin{•‹name›}#INS#")]}}} forKey:TSLaTeXPanelButtonsKey];
+	[math selectCellWithTag:0];
+	[panel putmath:math];
+	view.selectedRange = NSMakeRange(0, 0);
+	mark = NextMark(view);
+	Check([[view.string substringWithRange:mark] isEqual:@"•‹name›"], [NSString stringWithFormat:@"Next Mark selects a mark with its comment (%@)", view.string]);
+	listener.textView = nil;
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+
+	// The name and what it is for, apart (§3.4): the label is the name, the help what it is for, ending in what the
+	// marks are for; the tooltip the name, a new line, then what it is for. A shape changed has a name made of what
+	// it inserts (rule iii), and nothing it is for.
+	TSLaTeXPanelCatalog *catalog = store.catalog;
+	NSString *marks = [catalog usageOfShape:[[store buttonWithIdentifier:@"Math.3"] shapeWithIdentifier:@"Math.3/frac"] language:nil];
+	NSString *markUsage = @"The other places to fill in have marks (•): Edit › Marks › Next Mark selects each in turn.";
+	fraction = [math cellWithTag:3];
+	NSString *label = fraction.accessibilityLabel, *help = fraction.accessibilityHelp, *tip = [math toolTipForCell:fraction];
+	Check(label.length && ![label containsString:@"•"] && ![label containsString:markUsage] && [help isEqual:marks] && [help hasSuffix:markUsage]
+		  && [tip isEqual:[NSString stringWithFormat:@"%@\n%@", label, help]],
+		  [NSString stringWithFormat:@"the fraction: its name (%@) apart from what it is for (%@), the tooltip both on two lines", label, help]);
+	NSButtonCell *description = [environments cellWithTag:2];
+	Check([description.accessibilityHelp hasPrefix:@"The selection becomes the item label."] && [description.accessibilityHelp hasSuffix:markUsage]
+		  && ![description.accessibilityLabel containsString:@"selection"] && [[environments toolTipForCell:description] hasPrefix:[description.accessibilityLabel stringByAppendingString:@"\n"]],
+		  [NSString stringWithFormat:@"description: what its shape is for, then what the marks are for, apart from its name (%@ / %@)", description.accessibilityLabel, description.accessibilityHelp]);
+	NSButtonCell *rightArrow = [arrows cellWithTag:0];
+	Check(rightArrow.accessibilityLabel.length && rightArrow.isEnabled && [[arrows toolTipForCell:rightArrow] hasPrefix:rightArrow.accessibilityLabel],
+		  [NSString stringWithFormat:@"Arrows & Logic: its first button is named (%@)", rightArrow.accessibilityLabel]);
+	// The menus: each shape named as VoiceOver names it, what it is for below its name; a button of one shape tells
+	// it under Insert.
+	ClickAt(math, 3, NO, NSEventTypeRightMouseDown);
+	[math.menu.delegate menuNeedsUpdate:math.menu];
+	CurrentFake = nil;
+	NSMutableArray<NSString *> *names = [NSMutableArray array], *subtitles = [NSMutableArray array];
+	for (NSMenuItem *item in math.menu.itemArray)
+		if (item.action == NSSelectorFromString(@"chooseShapeFromMenu:")) {
+			[names addObject:item.title];
+			[subtitles addObject:item.subtitle ?: @""];
+		}
+	NSArray<NSAccessibilityCustomAction *> *named = fraction.accessibilityCustomActions;
+	Check(names.count == 3 && [names[0] isEqual:named[1].name] && [names[1] isEqual:named[2].name] && [names[2] isEqual:named[3].name]
+		  && [subtitles[0] isEqual:marks] && [subtitles[1] hasSuffix:markUsage] && [NSSet setWithArray:names].count == 3,
+		  [NSString stringWithFormat:@"the right-click menu: the three shapes named as VoiceOver names them, what each is for below (%@)", names]);
+	ClickAt(environments, 2, NO, NSEventTypeRightMouseDown);
+	[environments.menu.delegate menuNeedsUpdate:environments.menu];
+	CurrentFake = nil;
+	NSMenuItem *insertItem = environments.menu.itemArray.firstObject;
+	Check(insertItem.action == NSSelectorFromString(@"insertFromMenu:") && [insertItem.subtitle isEqual:description.accessibilityHelp],
+		  [NSString stringWithFormat:@"a button of one shape: what it is for under Insert (%@)", insertItem.subtitle]);
+	// The names of shapes changed or of the user's: what they insert (rule iii).
+	NSString *u1 = @"u:7C1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B01", *u2 = @"u:7C1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B02", *u3 = @"u:7C1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B03";
+	NSString *u0 = @"u:7C1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B00";
+	[defaults setObject:@{@"Version": @1, @"Custom": @[@{@"ID": u0, @"Shapes": @[Shape(u1, @"\\begin{•‹環境名›}"), Shape(u2, @"\\begin{#SEL#theorem}"), Shape(u3, @"\\frac{#SEL##INS#}{•}")]}]}
+				 forKey:TSLaTeXPanelButtonsKey];
+	TSLaTeXPanelButton *mine = [store buttonWithIdentifier:u0];
+	NSString *n1 = [catalog nameOfShape:[mine shapeWithIdentifier:u1] language:nil], *n2 = [catalog nameOfShape:[mine shapeWithIdentifier:u2] language:nil];
+	NSString *n3 = [catalog nameOfShape:[mine shapeWithIdentifier:u3] language:nil];
+	Check([n1 isEqual:@"\\begin{…}"] && [n2 isEqual:@"theorem"] && [n3 isEqual:@"\\frac"] && [catalog usageOfShape:[mine shapeWithIdentifier:u3] language:nil] == nil,
+		  [NSString stringWithFormat:@"shapes of the user's named by what they insert, with nothing they are for: %@, %@, %@", n1, n2, n3]);
+
+	// The same command twice (§3.6): a shape of the user's in the fraction inserting what \frac does. Chosen, it is
+	// the one kept, also for a store that reads the settings again.
+	NSString *twin = @"u:7C1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B10";
+	[defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.3": @{@"Shapes": @[Shape(@"Math.3/frac", @"\\frac{#SEL##INS#}{•}"), Shape(twin, @"\\frac{#SEL##INS#}{•}")]}}}
+				 forKey:TSLaTeXPanelButtonsKey];
+	NSArray<NSAccessibilityCustomAction *> *twins = fraction.accessibilityCustomActions;
+	[listener.posted removeAllObjects];
+	BOOL twinDone = twins.count == 6 && ![twins[1].name isEqual:twins[2].name] && twins[2].handler();
+	TSLaTeXPanelStore *again = MakeStore(defaults);
+	Check(twinDone && [listener.posted isEqual:@[@"\\frac{#SEL##INS#}{•}"]] && [chosen(@"Math", @"Math.3") isEqual:twin]
+		  && [[again buttonWithIdentifier:@"Math.3"].chosenShapeIdentifier isEqual:twin],
+		  [NSString stringWithFormat:@"the same command twice, told apart by their places: the second shape, chosen, is the one kept (%@), also when read again (%@ / %@)",
+		   chosen(@"Math", @"Math.3"), twins.count > 2 ? twins[1].name : @"", twins.count > 2 ? twins[2].name : @""]);
+
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	method_setImplementation(class_getInstanceMethod(TSLaTeXPanelStore.class, NSSelectorFromString(@"modifyButton:origin:using:")), OriginalModify);
+	[NSNotificationCenter.defaultCenter removeObserver:listener];
+	[NSNotificationCenter.defaultCenter removeObserver:panel];
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
 	TSInstallAppKitIsolation();
 	[NSApplication sharedApplication];
@@ -2195,6 +2479,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 	Catalog = TSLaTeXPanelStore.sharedStore.catalog;
 	CheckPane();
 	CheckPanel(@(argv[1]));
+	CheckInsertionOutcome(@(argv[1]));
 	if (failures) {
 		printf("FAIL: %d of %d checks\n", failures, failures + passes);
 		return 1;

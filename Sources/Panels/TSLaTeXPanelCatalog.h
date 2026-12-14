@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The LaTeX Panel's buttons as TeXShop comes with them (Resources/LaTeXPanel/DefaultButtons.plist, made by
-// Tests/make-latexpanel-catalog.py): the groups, the identifier of each button and shape, the tag of each button's
-// cell, the commands and pictures of the shapes, the titles of the compiled panels in each language and the sizes
-// of their matrices. The panel, the settings and the store of the user's changes share it; it never changes.
+// Tests/make-latexpanel-catalog.py from the layout file): the groups, the row of the panel each is in, the columns and
+// rows of each page and its empty places, the identifier of each button and shape, the tag of each button's cell, the
+// commands and pictures of the shapes, their titles and descriptions, the titles of the pages in each language and the
+// least sizes of their cells, and what the former versions kept. The panel, the settings and the store of the user's
+// changes share it; it never changes.
 #import <Foundation/Foundation.h>
 #import "TSLaTeXPanelButton.h"
 
@@ -11,14 +13,21 @@ NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupMath;
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupGreek;
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupSymbols;
-FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupFunctions;
+FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupArrowsLogic;
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupInternational;
+FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupFunctions;
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupEnvironments;
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupTypeface;
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupCustomized;
 
 /// The most custom buttons there are: 5 rows of 6.
 FOUNDATION_EXPORT const NSUInteger TSLaTeXPanelCustomLimit;
+
+/// The two rows of the panel, each showing one of its pages.
+typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
+	TSLaTeXPanelTierUpper = 0,
+	TSLaTeXPanelTierLower = 1,
+};
 
 @interface TSLaTeXPanelCatalog : NSObject
 
@@ -29,58 +38,98 @@ FOUNDATION_EXPORT const NSUInteger TSLaTeXPanelCustomLimit;
 - (nullable instancetype)initWithPropertyList:(NSDictionary<NSString *, id> *)propertyList NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
-/// The groups in the order of the panel's pages.
+/// The groups in the order of the panel's pages: those of the upper row, then those of the lower row.
 @property (readonly, copy) NSArray<NSString *> *groups;
-/// The key of a group in completion.plist of the former versions.
+/// The row of the panel a group is in.
+- (TSLaTeXPanelTier)tierOfGroup:(NSString *)group;
+/// The groups of a row of the panel, in their order.
+- (NSArray<NSString *> *)groupsOfTier:(TSLaTeXPanelTier)tier;
+/// The key of a group in completion.plist of the former versions, for the groups migration takes (the custom buttons).
 - (nullable NSString *)legacyKeyOfGroup:(NSString *)group;
 
-/// The buttons of a group as TeXShop comes with them, in the order of their cells; for the
-/// custom buttons, the twelve TeXShop comes with.
+/// The buttons of a group as TeXShop comes with them, in the order of their tags; for the custom buttons, the twelve
+/// TeXShop comes with.
 - (NSArray<TSLaTeXPanelButton *> *)defaultButtonsOfGroup:(NSString *)group;
 - (nullable TSLaTeXPanelButton *)defaultButtonWithIdentifier:(NSString *)identifier;
 /// The group of a button TeXShop comes with.
 - (nullable NSString *)groupOfButton:(NSString *)identifier;
 /// Whether a shape identifier is one of the shapes a button comes with.
 - (BOOL)isDefaultShape:(NSString *)shapeIdentifier ofButton:(NSString *)buttonIdentifier;
+/// The button TeXShop comes with that has a shape.
+- (nullable NSString *)buttonOfDefaultShape:(NSString *)shapeIdentifier;
+/// Where a button TeXShop comes with is used: m (in math), d (in displayed math), md (in math, inline or displayed),
+/// t (in text), tp (in text, as a paragraph), mt (in math or in text).
+- (nullable NSString *)modeOfButton:(NSString *)identifier;
 
 /// The button of a cell of a group other than the custom buttons (whose tags are their places in the list).
 - (nullable NSString *)buttonIdentifierOfTag:(NSInteger)tag inGroup:(NSString *)group;
 /// The tag of the cell of a button TeXShop comes with; NSNotFound for none.
 - (NSInteger)tagOfButton:(NSString *)identifier;
+/// The empty places of a page: the tags with no button TeXShop comes with. None for the custom buttons.
+- (NSIndexSet *)emptyTagsOfGroup:(NSString *)group;
 
-/// The key under which the former versions kept the shape chosen for a button (LaTeXPanelShapes), if any.
-- (nullable NSString *)legacyShapesKeyOfButton:(NSString *)identifier;
-/// The button whose shape the former versions kept under a key of LaTeXPanelShapes.
-- (nullable NSString *)buttonOfLegacyShapesKey:(NSString *)key;
-/// The title one of the twelve custom buttons came with (Section, Subsection, ...).
+/// What a shape TeXShop comes with has, by its identifier: its short title (Functions, Environments, Typeface), its
+/// title in a language (an .lproj name; Base when the language has none, nil for a shape without titles), what it is
+/// for in a language (Base when the language has none), whether it cannot be typeset without a selection, the
+/// commands of the same meaning a search finds it by, and the shape of the former catalog with the same command.
+- (nullable NSString *)titleBaseOfShapeIdentifier:(NSString *)shapeIdentifier;
+- (nullable NSString *)titleOfShapeIdentifier:(NSString *)shapeIdentifier language:(nullable NSString *)language;
+- (nullable NSString *)usageOfShapeIdentifier:(NSString *)shapeIdentifier language:(nullable NSString *)language;
+- (BOOL)shapeIdentifierNeedsSelection:(NSString *)shapeIdentifier;
+- (NSArray<NSString *> *)aliasesOfShapeIdentifier:(NSString *)shapeIdentifier;
+- (nullable NSString *)legacyIdentifierOfShapeIdentifier:(NSString *)shapeIdentifier;
+/// What a Mode tells of where a shape is used, in a language (Base when the language has none): only md and mt have it.
+- (nullable NSString *)usageOfMode:(NSString *)mode language:(nullable NSString *)language;
+/// What the description of a shape with marks adds, in a language (Base when the language has none).
+- (NSString *)markUsageInLanguage:(nullable NSString *)language;
+
+/// The title one of the twelve custom buttons came with (Section, Subsection, ...), and its command.
 - (nullable NSString *)legacyTitleOfButton:(NSString *)identifier;
-/// The shape the former versions had under a number of LaTeXPanelShapes for a button (0 its own, the one its entry
-/// of completion.plist filled), for the custom buttons and the buttons with a key of LaTeXPanelShapes, by a table fixed
-/// once and for all: not the order of the shapes here, which a later
-/// catalog may change. Nil for a number they had not; the shape may be one this catalog no longer has.
+- (nullable NSString *)legacyCommandOfButton:(NSString *)identifier;
+/// The shape that took the place of what an entry of completion.plist filled for one of the twelve custom buttons
+/// (number 0); nil for any other number or button.
 - (nullable NSString *)legacyShapeOfButton:(NSString *)identifier number:(NSInteger)number;
+/// The keys under which the former versions kept the shapes chosen (LaTeXPanelShapes), in order.
+@property (readonly, copy) NSArray<NSString *> *legacyShapesKeys;
+/// The shape a number kept under a key of LaTeXPanelShapes meant, by a table fixed once and for all: not the order of
+/// the shapes here. Nil for a number the former versions had not, and for one whose shape is no longer one to choose
+/// (it moved to a button of one shape).
+- (nullable NSString *)legacyShapeOfKey:(NSString *)key number:(NSInteger)number;
+/// The button of the former versions whose shape a key of LaTeXPanelShapes kept.
+- (nullable NSString *)legacyButtonOfKey:(NSString *)key;
 
-/// The title a compiled panel gives the cell of a button of words, in a language (an .lproj name; Base when the
-/// language has none).
-- (nullable NSString *)compiledTitleOfButton:(NSString *)identifier language:(nullable NSString *)language;
 /// The languages of the compiled panels.
 @property (readonly, copy) NSArray<NSString *> *languages;
 /// The language of the compiled panels TeXShop shows: the first of the main bundle's localizations the catalog has;
 /// nil for Base.
 @property (readonly, copy, nullable) NSString *currentLanguage;
-/// The title of a group, as the page of the compiled panel of a language has it (Base when the language has none).
+/// The title of a group in a language (Base when the language has none).
 - (NSString *)titleOfGroup:(NSString *)group language:(nullable NSString *)language;
 
-/// How a button looks (the title rules of the LaTeX Panel). The present title of a button of words is the one its
-/// compiled panel gives it: compiledTitle when the caller has it, else the catalog's in the language.
-- (TSLaTeXPanelFace *)faceOfButton:(TSLaTeXPanelButton *)button compiledTitle:(nullable NSString *)compiledTitle
-						  language:(nullable NSString *)language;
+/// How a button looks on the panel and in the settings (the title rules of the LaTeX Panel): its picture or title,
+/// whether it can be pressed, and its name as VoiceOver reads it (nameOfButton:language:).
+- (TSLaTeXPanelFace *)faceOfButton:(TSLaTeXPanelButton *)button language:(nullable NSString *)language;
+/// The name of a button: the name the user gave it, else the name of the shape it shows (nameOfShape:language:), else
+/// the title it shows without a usable shape.
+- (NSString *)nameOfButton:(TSLaTeXPanelButton *)button language:(nullable NSString *)language;
+/// The name of a shape (menus, the settings' list of shapes, tooltips, VoiceOver): for a shape TeXShop comes with that
+/// inserts what it came with, its title in the language, else its short title; else, and for a shape changed or of the
+/// user's, the name of what it inserts or its text title (rules iii and iv).
+- (NSString *)nameOfShape:(TSLaTeXPanelShape *)shape language:(nullable NSString *)language;
+/// The name of a usable shape of a button in the chevron's and the right-click menus and the VoiceOver actions: its
+/// name (nameOfShape:language:), told apart from the names of the button's other usable shapes by
+/// TSLaTeXPanelDistinctNames with their places among them. A shape the button cannot use has its name alone.
+- (NSString *)nameOfShape:(TSLaTeXPanelShape *)shape inButton:(TSLaTeXPanelButton *)button language:(nullable NSString *)language;
+/// What a shape is for: for a shape TeXShop comes with that inserts what it came with, the description of where its
+/// button is used (Mode md, mt), then its own, then what its marks are for when it has any, in the language (Base when
+/// the language has none); nil when it has none of them, and for a shape changed or of the user's.
+- (nullable NSString *)usageOfShape:(TSLaTeXPanelShape *)shape language:(nullable NSString *)language;
 
-/// The matrix of a group: rows, columns and the tags of its cells from the top left, row by row (-1 for none).
+/// The matrix of a group: rows, columns and the tags of its cells from the top left, row by row.
 - (NSInteger)rowsOfGroup:(NSString *)group;
 - (NSInteger)columnsOfGroup:(NSString *)group;
 - (NSArray<NSNumber *> *)tagsOfGroup:(NSString *)group;
-/// The size of a cell of a group in the compiled panel of a language: the least width of a button of words.
+/// The least size of a cell of a group in a language, as the compiled panel has it.
 - (NSSize)cellSizeOfGroup:(NSString *)group language:(nullable NSString *)language;
 /// Whether the cells of a group are as wide as their widest title needs (Functions, Environments, Typeface,
 /// Customized), or keep their width (the symbols and International).
