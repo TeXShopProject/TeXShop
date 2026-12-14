@@ -548,10 +548,12 @@ static id _sharedInstance = nil;
 }
 
 // The VoiceOver actions of a button, made from the store as saved: Insert, one for each usable shape when it has two
-// or more, and Edit This Button. Used, an action has what is typed in the settings saved first; it is done only when
-// the button, found again by its ID among those of its group wherever it moved, would have it again (Insert of the
-// same shape inserting the same, the shape among its usable shapes inserting the same); else it inserts nothing,
-// keeps nothing, fails and tells VoiceOver to ask for the actions again.
+// or more, and Edit This Button; none for a button with no usable shape (only drafts), which cannot be pressed and so
+// has no right-click menu either (§3.2). Used, an action has what is typed in the settings saved first; it is done
+// only when the button, found again by its ID among those of its group wherever it moved, would have it again (Insert
+// of the same shape inserting the same, the shape among its usable shapes inserting the same, Edit This Button of a
+// button that can still be pressed); else it inserts nothing, keeps nothing, asks the settings for nothing, fails and
+// tells VoiceOver to ask for the actions again.
 - (nullable NSArray<NSAccessibilityCustomAction *> *)actionsOfTag:(NSInteger)tag inGroup:(NSString *)group matrix:(nullable NSMatrix *)matrix
 {
 	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
@@ -559,6 +561,8 @@ static id _sharedInstance = nil;
 	TSLaTeXPanelButton *button = [store buttonOfTag:tag inGroup:group];
 	if (button == nil)
 		return nil;
+	if (![button isUsable])
+		return @[];
 	NSMutableArray<NSAccessibilityCustomAction *> *actions = [NSMutableArray array];
 	__weak TSLaTeXPanelController *weakSelf = self;
 	__weak NSMatrix *weakMatrix = matrix;
@@ -601,7 +605,8 @@ static id _sharedInstance = nil;
 			}]];
 		}
 	[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:NSLocalizedString(@"Edit This Button…", @"LaTeX Panel: opens the button in Settings") handler:^BOOL{
-		if (again() == nil)
+		TSLaTeXPanelButton *now = again();
+		if (now == nil || ![now isUsable])
 			return fail();
 		weakSelf.lastGroup = group;
 		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];
@@ -705,13 +710,15 @@ static id _sharedInstance = nil;
 }
 
 // Edit This Button, used: what is typed in the settings is saved, and the settings show the button by its ID only when
-// its group still shows it (§3.1, as VoiceOver's action); a button gone is not looked for (a beep).
+// its group still shows it and it can still be pressed (§3.1, as VoiceOver's action); else nothing is looked for (a
+// beep).
 - (void)editFromMenu:(NSMenuItem *)item
 {
 	TSLaTeXPanelShapeChoice *choice = [item representedObject];
 	if (![choice isKindOfClass:[TSLaTeXPanelShapeChoice class]])
 		return;
-	if ([self buttonAgain:choice.button inGroup:choice.group] == nil) {
+	TSLaTeXPanelButton *now = [self buttonAgain:choice.button inGroup:choice.group];
+	if (now == nil || ![now isUsable]) {
 		NSBeep();
 		return;
 	}

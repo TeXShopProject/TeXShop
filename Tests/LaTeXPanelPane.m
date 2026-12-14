@@ -995,6 +995,35 @@ static void CheckPanel(NSString *nib)
 	[panel putmath:math];
 	CurrentFake = nil;
 	Check([listener.posted isEqual:@[@"\\varnothing"]], @"the button itself still inserts the shape left");
+	// Edit This Button… of the right-click menu and of VoiceOver, taken while the button still has a shape left.
+	ClickAt(math, 6, NO, NSEventTypeRightMouseDown);
+	[math.menu.delegate menuNeedsUpdate:math.menu];
+	CurrentFake = nil;
+	NSMenuItem *editLeft = math.menu.itemArray.lastObject;
+	NSArray<NSAccessibilityCustomAction *> *leftActions = [math cellWithTag:6].accessibilityCustomActions;
+	Check([editLeft.title hasPrefix:@"Edit This Button"] && leftActions.count == 2 && [leftActions.lastObject.name hasPrefix:@"Edit This Button"],
+		  [NSString stringWithFormat:@"a button with one shape left: its menu and its actions end with Edit This Button… (%lu actions)", (unsigned long)leftActions.count]);
+	// That shape emptied and not saved yet: the action taken before saves it, and then, the button left with drafts
+	// only and so not pressable, fails and asks the settings for nothing.
+	[pane selectShape:@"Math.6/varnothing"];
+	Type(pane, pane.commandView, @"");
+	asked = settings.asked.count;
+	BOOL editDone = leftActions.lastObject.handler();
+	Check(!editDone && settings.asked.count == asked && [CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@""] && listener.posted.count == 1,
+		  [NSString stringWithFormat:@"Edit This Button… of VoiceOver on a button left with drafts only once saved fails and asks nothing (%d, %lu asked)",
+		   editDone, (unsigned long)(settings.asked.count - asked)]);
+	// The button with drafts only: disabled and read by its title as before, with no menu and no VoiceOver action;
+	// the item of the menu taken before asks nothing either.
+	NSButtonCell *drafts = [math cellWithTag:6];
+	BOOL listed = NO;
+	for (id child in math.accessibilityChildren)
+		listed = listed || [[child accessibilityAttributeValue:NSAccessibilityDescriptionAttribute] isEqual:drafts.accessibilityLabel]
+			|| [[child accessibilityLabel] isEqual:drafts.accessibilityLabel];
+	Check(!drafts.isEnabled && drafts.isAccessibilityElement && drafts.accessibilityLabel.length > 0 && listed && drafts.accessibilityCustomActions.count == 0,
+		  [NSString stringWithFormat:@"a button with drafts only is disabled, read by its title (%@, listed %d) and has no VoiceOver action (%lu)",
+		   drafts.accessibilityLabel, listed, (unsigned long)drafts.accessibilityCustomActions.count]);
+	[NSApp sendAction:editLeft.action to:editLeft.target from:editLeft];
+	Check(settings.asked.count == asked, @"Edit This Button… of the menu taken before the button was left with drafts only asks nothing");
 	// A right-click on a button that saving what is typed leaves with no shape: no menu.
 	[pane selectShape:@"Math.6/varnothing"];
 	Type(pane, pane.commandView, @"");
