@@ -82,19 +82,23 @@ static __weak NSWindow *TSPanelWindow;
 	return [NSScreen screens];
 }
 
-// Whether the panel was last told to be hidden while its window was still visible: as it closes.
-static BOOL TSPanelClosing;
+// Whether the panel is shown, as the panel sets it (not its window's visibility).
+static BOOL TSPanelShown;
+
++ (BOOL)panelShown
+{
+	return TSPanelShown;
+}
+
++ (void)setPanelShown:(BOOL)panelShown
+{
+	TSPanelShown = panelShown;
+}
 
 + (NSScreen *)referenceScreenWithKeptOrigin:(NSPoint)origin
 {
 	NSWindow *panel = TSPanelWindow;
-	return [self referenceScreenWithKeptOrigin:origin panelShown:panel != nil && [panel isVisible] && !TSPanelClosing];
-}
-
-+ (NSScreen *)referenceScreenWithKeptOrigin:(NSPoint)origin panelShown:(BOOL)panelShown
-{
-	NSWindow *panel = TSPanelWindow;
-	if (panel != nil && panelShown) {
+	if (panel != nil && TSPanelShown) {
 		NSScreen *best = nil;
 		CGFloat area = 0;
 		for (NSScreen *screen in [self screens]) {
@@ -118,21 +122,19 @@ static __weak NSScreen *TSLastReferenceScreen;
 static BOOL TSReferenceScreenKnown;
 static NSRect TSLastReferenceFrame, TSLastReferenceVisible;
 
-+ (void)checkReferenceScreenWithKeptOrigin:(NSPoint)origin panelShown:(BOOL)panelShown
++ (BOOL)checkReferenceScreenWithKeptOrigin:(NSPoint)origin
 {
-	NSWindow *panel = TSPanelWindow;
-	// The settings, measuring as they are told, take the panel as closed too.
-	TSPanelClosing = !panelShown && panel != nil && [panel isVisible];
-	NSScreen *screen = [self referenceScreenWithKeptOrigin:origin panelShown:panelShown];
+	NSScreen *screen = [self referenceScreenWithKeptOrigin:origin];
 	NSRect frame = screen != nil ? [screen frame] : NSZeroRect, visible = [self visibleFrameOfScreen:screen];
 	NSScreen *last = TSLastReferenceScreen;
 	if (TSReferenceScreenKnown && last == screen && NSEqualRects(frame, TSLastReferenceFrame) && NSEqualRects(visible, TSLastReferenceVisible))
-		return;
+		return NO;
 	TSReferenceScreenKnown = YES;
 	TSLastReferenceScreen = screen;
 	TSLastReferenceFrame = frame;
 	TSLastReferenceVisible = visible;
 	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelReferenceScreenDidChangeNotification object:nil];
+	return YES;
 }
 
 static NSValue *TSVisibleFrameForChecks;

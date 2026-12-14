@@ -78,10 +78,18 @@ static void PostMoveIfMoved(NSWindow *window, NSPoint was)
 	if (window == TSLaTeXPanelLayout.panelWindow && !NSEqualPoints(was, window.frame.origin))
 		[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidMoveNotification object:window];
 }
+// Once, as the panel's frame is set and before setFrame:display: returns: what AppKit may tell then (a notice of
+// the window going to another screen).
+static void (^DuringSetFrame)(void);
 static void MovingSetFrame(NSWindow *window, SEL selector, NSRect frame, BOOL display)
 {
 	NSPoint was = window.frame.origin;
 	((void (*)(id, SEL, NSRect, BOOL))OriginalSetFrame)(window, selector, frame, display);
+	if (window == TSLaTeXPanelLayout.panelWindow && DuringSetFrame != nil) {
+		void (^during)(void) = DuringSetFrame;
+		DuringSetFrame = nil;
+		during();
+	}
 	PostMoveIfMoved(window, was);
 }
 static void MovingSetFrameOrigin(NSWindow *window, SEL selector, NSPoint origin)
@@ -90,7 +98,6 @@ static void MovingSetFrameOrigin(NSWindow *window, SEL selector, NSPoint origin)
 	((void (*)(id, SEL, NSPoint))OriginalSetFrameOrigin)(window, selector, origin);
 	PostMoveIfMoved(window, was);
 }
-static void IgnoreNotice(id object, SEL selector, NSNotification *notification) {}
 static NSInteger LayOutDepth, DeepestLayOut;
 static void CountingLayOut(id panel, SEL selector, BOOL keepTop)
 {
@@ -1507,10 +1514,11 @@ static void CheckPanel(NSString *nib)
 	StandInOrder = nil;
 	[NSNotificationCenter.defaultCenter removeObserver:listener];
 
-	// The screen the cells go by changes as the panel is shown and hidden (§4.6, fifteenth audit 01): a screen 640
-	// points wide on the left, one 1440 wide on the right, and the panel at x = 620, 1100 wide. Shown, it goes by the
-	// right one (cells of 180); closed or hidden as a Preview becomes key, by the one holding its place (96); shown again,
-	// by the right one. The button chosen, the place scrolled to and what is typed (its focus and selection) are kept.
+	// The screen the cells go by (§4.6; fifteenth to seventeenth audits), the panel following its notice as the
+	// settings do: a screen 640 points wide on the left, one 1440 wide on the right. The panel's window is told it moved
+	// as AppKit tells a window on screen, and is visible as AppKit has it (still as it closes); the panel goes by being
+	// shown or hidden as it is told, not by that. The button chosen in the settings, the place scrolled to and what is
+	// typed (its focus and selection) are kept throughout; the notice is never posted while the panel is laid out.
 	{
 		TSLaTeXPanelLayout.visibleFrameForChecks = nil;
 		StandInScreen *left = [StandInScreen new], *right = [StandInScreen new];
@@ -1518,40 +1526,63 @@ static void CheckPanel(NSString *nib)
 		right.standInFrame = NSMakeRect(640, 0, 1440, 900);
 		OriginalScreens = method_setImplementation(class_getClassMethod(TSLaTeXPanelLayout.class, @selector(screens)), (IMP)StandInScreensOf);
 		OriginalIsVisible = method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(isVisible)), (IMP)StandInIsVisible);
+		OriginalSetFrame = method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(setFrame:display:)), (IMP)MovingSetFrame);
+		OriginalSetFrameOrigin = method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(setFrameOrigin:)), (IMP)MovingSetFrameOrigin);
+		OriginalLayOut = method_setImplementation(class_getInstanceMethod(TSLaTeXPanelController.class, NSSelectorFromString(@"layOutPagesKeepingTop:")), (IMP)CountingLayOut);
 		StandInScreens = @[left, right];
-		__block NSUInteger told = 0;
+		__block NSUInteger told = 0, toldInLayOut = 0, windowScreenNotices = 0;
 		id observer = [NSNotificationCenter.defaultCenter addObserverForName:TSLaTeXPanelReferenceScreenDidChangeNotification object:nil queue:nil
-																  usingBlock:^(NSNotification *note) { told++; }];
+																  usingBlock:^(NSNotification *note) { told++; if (LayOutDepth > 0) toldInLayOut++; }];
 		NSWindow *panelWindow = panel.window;
-		// The settings alone follow the screen here, the panel kept where the check puts it (it follows too below).
-		SEL follow = NSSelectorFromString(@"referenceScreenDidChange:");
-		IMP following = method_setImplementation(class_getInstanceMethod(TSLaTeXPanelController.class, follow), (IMP)IgnoreNotice);
-		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
-		[store takeInStoredValue];
-		[store modifyButton:@"Functions.0" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
-			return [b buttonWithCommand:@"\\averyveryverylongoperatornameforthecheck" ofShape:@"Functions.0/cos"]; }];
+		id screenObserver = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidChangeScreenNotification object:panelWindow queue:nil
+																		usingBlock:^(NSNotification *note) { windowScreenNotices++; }];
+		NSMatrix *functions = [panel valueForKey:@"functionsbuttonmatrix"], *customs = [panel valueForKey:@"custombuttonmatrix"];
+		CGFloat (^width)(void) = ^CGFloat { return NSWidth(pane.grid.cells.firstObject.frame); };
+		CGFloat (^panelWidth)(void) = ^CGFloat { return functions.cellSize.width; };
+		BOOL (^same)(void) = ^BOOL { return panelWidth() == width() && customs.cellSize.width == width(); };
+		CGFloat (^kept)(void) = ^CGFloat { return [defaults floatForKey:@"PanelOriginX"]; };
+		NSString *medium = @"\\mediumfunctionname";
+		void (^longName)(void) = ^{
+			[store modifyButton:@"Functions.0" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
+				return [b buttonWithCommand:medium ofShape:@"Functions.0/cos"]; }];
+		};
+		void (^shortNames)(void) = ^{
+			[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+			[store takeInStoredValue];
+		};
+		NSString *(^state)(void) = ^NSString * {
+			return [NSString stringWithFormat:@"panel %.0f, settings %.0f, custom %.0f; window x %.0f wide %.0f, kept x %.0f; told %lu (in layout %lu), deepest %ld",
+				panelWidth(), width(), customs.cellSize.width, NSMinX(panelWindow.frame), NSWidth(panelWindow.frame), kept(),
+				(unsigned long)told, (unsigned long)toldInLayOut, (long)DeepestLayOut];
+		};
+
+		// Hidden, its place kept at x = 700 on the right screen; the long function name set.
+		[panel hideWindow:nil];
 		PanelVisibleForCheck = NO;
-		// A window never ordered is not told it moved: the notice AppKit posts is posted here.
-		void (^moved)(void) = ^{ [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidMoveNotification object:panelWindow]; };
-		[panelWindow setFrame:NSMakeRect(620, 100, 1100, NSHeight(panelWindow.frame)) display:NO];
-		moved();
-		PanelVisibleForCheck = YES;
-		[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:panelWindow];
+		shortNames();
+		[defaults setFloat:700 forKey:@"PanelOriginX"];
+		[defaults setFloat:100 forKey:@"PanelOriginY"];
+		[panelWindow setFrameOrigin:NSMakePoint(700, 100)];
 		NSString *chosen = [store buttonsOfGroup:@"Customized"][1].identifier;
 		[pane showGroup:@"Customized" button:chosen];
+		longName();
+		CGFloat byRight = panelWidth();
+		Check(byRight > 96 && byRight < 180 && same() && kept() == 700, [NSString stringWithFormat:@"hidden, its place on the right screen: by the right screen (%@)", state()]);
+
+		// Shown from the menu where it is: inside the right screen, not moved.
+		PanelVisibleForCheck = YES;
+		[panel showWithSourceInFront:YES];
+		Check(width() == byRight && same() && NSMinX(panelWindow.frame) == 700 && kept() == 700, [NSString stringWithFormat:@"shown inside the right screen (%@)", state()]);
 		NSScrollView *scroll = pane.grid.enclosingScrollView;
-		CGFloat (^width)(void) = ^CGFloat { return NSWidth(pane.grid.cells.firstObject.frame); };
-		Check(width() == 180 && [defaults floatForKey:@"PanelOriginX"] == 620, [NSString stringWithFormat:@"fifteenth 01: shown across the two screens, the cells go by the right one (%.0f)", width()]);
 		[scroll.contentView scrollToPoint:NSMakePoint(40, scroll.contentView.bounds.origin.y)];
 		[scroll reflectScrolledClipView:scroll.contentView];
-		CGFloat scrolled = scroll.contentView.bounds.origin.x;
 		NSString *saved = [store buttonWithIdentifier:chosen].displayedShape.command;
 		Type(pane, pane.commandView, @"\\typedwhilethepanelcloses");
 		[pane.commandView setSelectedRange:NSMakeRange(3, 4)];
 		id storedBefore = store.storedValue;
 		// The place scrolled to stays where it was, as far as the grid still lets it.
-		__block CGFloat place = scrolled;
-		BOOL (^kept)(void) = ^BOOL {
+		__block CGFloat place = scroll.contentView.bounds.origin.x;
+		BOOL (^paneKept)(void) = ^BOOL {
 			CGFloat most = MAX(0, NSWidth(pane.grid.frame) - NSWidth(scroll.contentView.bounds)), was = place;
 			place = scroll.contentView.bounds.origin.x;
 			return [pane.group isEqual:@"Customized"] && [pane.buttonIdentifier isEqual:chosen] && [pane.grid cellOfButton:chosen].selected
@@ -1560,108 +1591,100 @@ static void CheckPanel(NSString *nib)
 				&& NSEqualRanges(pane.commandView.selectedRange, NSMakeRange(3, 4)) && [[store buttonWithIdentifier:chosen].displayedShape.command isEqual:saved]
 				&& (store.storedValue == storedBefore || [store.storedValue isEqual:storedBefore]);
 		};
-		// Closed: the window is still visible as it closes.
-		told = 0;
-		[NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:panelWindow];
-		PanelVisibleForCheck = NO;
-		Check(width() == 96 && told == 1 && kept(), [NSString stringWithFormat:@"fifteenth 01: closed, the cells go by the screen of its place at once (%.0f, told %lu), all else kept", width(), (unsigned long)told]);
-		// Hidden, nothing that changes the screen tells again.
-		[panel pdfWindowDidBecomeKey:nil];
-		Check(told == 1, @"fifteenth 01: nothing changed, nothing is told");
-		// Shown again.
-		PanelVisibleForCheck = YES;
-		// Shown again, inside the right screen so that it is not moved, its place kept still on the left screen (the
-		// panel not told of the move): showing it is what tells.
-		[NSNotificationCenter.defaultCenter removeObserver:panel name:NSWindowDidMoveNotification object:panelWindow];
-		[panelWindow setFrame:NSMakeRect(700, 100, 1100, NSHeight(panelWindow.frame)) display:NO];
-		[NSNotificationCenter.defaultCenter addObserver:panel selector:@selector(panelDidMove:) name:NSWindowDidMoveNotification object:panelWindow];
-		[panel showWithSourceInFront:YES];
-		Check(NSMinX(panelWindow.frame) == 700 && [defaults floatForKey:@"PanelOriginX"] == 620, [NSString stringWithFormat:@"fifteenth 01: shown again where it is (%.0f, kept %.0f)", NSMinX(panelWindow.frame), [defaults floatForKey:@"PanelOriginX"]]);
-		Check(width() == 180 && told == 2 && kept(), [NSString stringWithFormat:@"fifteenth 01: shown again, the cells go by the right screen again (%.0f)", width()]);
-		// Moved within the same screen: nothing is told.
-		moved();
-		Check(told == 2 && width() == 180, [NSString stringWithFormat:@"fifteenth 01: moved on the same screen, nothing is told (%lu)", (unsigned long)told]);
-		// Back at x = 620, and hidden as a Preview becomes key; then a source window becoming key shows it again.
-		[scroll.contentView scrollToPoint:NSMakePoint(40, scroll.contentView.bounds.origin.y)];
-		[scroll reflectScrolledClipView:scroll.contentView];
-		place = scroll.contentView.bounds.origin.x;
-		[panelWindow setFrameOrigin:NSMakePoint(620, 100)];
-		moved();
-		Check([defaults floatForKey:@"PanelOriginX"] == 620 && width() == 180, @"fifteenth 01: moved back across the two screens, still the right one");
-		// The left screen 1100 wide this time (from x = -460): its cells still let the grid scroll.
-		left.standInFrame = NSMakeRect(-460, 0, 1100, 900);
-		PanelVisibleForCheck = NO;
-		[panel pdfWindowDidBecomeKey:nil];
-		Check(width() == 173 && place == 40 && kept(), [NSString stringWithFormat:@"fifteenth 01: hidden as a Preview becomes key, the cells go by the screen of its place (%.0f), the place scrolled to kept (%.0f)",
-			width(), scroll.contentView.bounds.origin.x]);
-		PanelVisibleForCheck = YES;
-		[panel textWindowDidBecomeKey:nil];
-		Check(width() == 180 && kept(), [NSString stringWithFormat:@"fifteenth 01: shown as a source becomes key, by the right screen (%.0f)", width()]);
-		// Moved wholly onto the left screen while shown.
-		left.standInFrame = NSMakeRect(0, 0, 640, 900);
-		[panelWindow setFrameOrigin:NSMakePoint(0, 100)];
-		moved();
-		Check(width() == 96 && kept(), [NSString stringWithFormat:@"fifteenth 01: moved onto the left screen, the cells go by it (%.0f)", width()]);
+		Check(place == 40 && paneKept(), @"the settings scrolled, a button chosen and a command typed");
 
-		// The panel itself is laid out again by the screen it goes by, as the settings are (sixteenth audit 01): at
-		// x = 620, hidden as a Preview becomes key, a long function name is set; a source becoming key shows it again,
-		// with no notice of the window going to another screen. The panel's cells and the settings' are then the same,
-		// by the right screen, and the panel is moved inside that screen at its new size. The window is told it moved
-		// as AppKit tells a window on screen.
-		[pane commitPendingEdit];
-		method_setImplementation(class_getInstanceMethod(TSLaTeXPanelController.class, follow), following);
-		OriginalSetFrame = method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(setFrame:display:)), (IMP)MovingSetFrame);
-		OriginalSetFrameOrigin = method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(setFrameOrigin:)), (IMP)MovingSetFrameOrigin);
-		OriginalLayOut = method_setImplementation(class_getInstanceMethod(TSLaTeXPanelController.class, NSSelectorFromString(@"layOutPagesKeepingTop:")), (IMP)CountingLayOut);
-		NSMatrix *functions = [panel valueForKey:@"functionsbuttonmatrix"], *customs = [panel valueForKey:@"custombuttonmatrix"];
-		CGFloat (^panelWidth)(void) = ^CGFloat { return functions.cellSize.width; };
-		BOOL (^same)(void) = ^BOOL { return panelWidth() == width() && customs.cellSize.width == width(); };
-		__block NSUInteger windowScreenNotices = 0;
-		id screenObserver = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidChangeScreenNotification object:panelWindow queue:nil
-																		usingBlock:^(NSNotification *note) { windowScreenNotices++; }];
-		NSString *medium = @"\\mediumfunctionname";
-		PanelVisibleForCheck = NO;
-		[panel pdfWindowDidBecomeKey:nil];
-		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
-		[store takeInStoredValue];
+		// Dragged to x = 620: mostly on the right screen still, its place on the left one. Nothing is told.
+		told = 0;
 		[panelWindow setFrameOrigin:NSMakePoint(620, 100)];
-		CGFloat shortWide = NSWidth(panelWindow.frame), shortCell = width();
-		[store modifyButton:@"Functions.0" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
-			return [b buttonWithCommand:medium ofShape:@"Functions.0/cos"]; }];
-		CGFloat leftWide = NSWidth(panelWindow.frame);
-		Check(width() == 96 && same() && NSMinX(panelWindow.frame) == 620 && [defaults floatForKey:@"PanelOriginX"] == 620,
-			  [NSString stringWithFormat:@"sixteenth 01: hidden at x = 620, the long name set: the panel's cells and the settings' by the left screen (%.0f, %.0f)", panelWidth(), width()]);
+		Check(told == 0 && width() == byRight && same() && NSMinX(panelWindow.frame) == 620 && kept() == 620 && paneKept(),
+			  [NSString stringWithFormat:@"dragged to x = 620, mostly on the right screen: nothing told, its place kept (%@)", state()]);
+
+		// Hidden as a Preview becomes key: by the screen of its place; shown as a source becomes key: by the right one,
+		// kept inside it at its new size.
+		PanelVisibleForCheck = NO;
+		DeepestLayOut = 0;
+		[panel pdfWindowDidBecomeKey:nil];
+		Check(width() == 96 && same() && told == 1 && toldInLayOut == 0 && DeepestLayOut == 1 && NSMinX(panelWindow.frame) == 620 && kept() == 620 && paneKept(),
+			  [NSString stringWithFormat:@"hidden as a Preview becomes key: by the left screen of its place, not moved (%@)", state()]);
+		PanelVisibleForCheck = YES;
+		DeepestLayOut = 0;
+		[panel textWindowDidBecomeKey:nil];
+		Check(width() == byRight && same() && told == 2 && toldInLayOut == 0 && DeepestLayOut == 1 && windowScreenNotices == 0
+			  && NSMinX(panelWindow.frame) == 640 && kept() == 640 && paneKept(),
+			  [NSString stringWithFormat:@"shown as a source becomes key: by the right screen, kept inside it at its new size (%@)", state()]);
+
+		// Seventeenth 01: dragged back to x = 620 and closed, its window still visible as it closes. Hidden from then:
+		// by the left screen of its place, the panel and the settings alike, neither kept on the screen nor its place
+		// changed, and told once.
+		[panelWindow setFrameOrigin:NSMakePoint(620, 100)];
 		told = 0;
 		DeepestLayOut = 0;
-		PanelVisibleForCheck = YES;
-		[panel textWindowDidBecomeKey:nil];
-		CGFloat byRight = width();
-		Check(byRight > 96 && byRight < 180 && same() && told == 1 && windowScreenNotices == 0 && DeepestLayOut == 1,
-			  [NSString stringWithFormat:@"sixteenth 01: shown as a source becomes key, the panel's cells and the settings' by the right screen (%.0f, %.0f, custom %.0f; told %lu, deepest %ld)",
-			   panelWidth(), width(), customs.cellSize.width, (unsigned long)told, (long)DeepestLayOut]);
-		Check(NSMinX(panelWindow.frame) == 640 && NSWidth(panelWindow.frame) > leftWide && [defaults floatForKey:@"PanelOriginX"] == 640,
-			  [NSString stringWithFormat:@"sixteenth 01: laid out again, the panel is kept inside the right screen at its new size (%@)", NSStringFromRect(panelWindow.frame)]);
+		Check(width() == byRight && kept() == 620, [NSString stringWithFormat:@"dragged back to x = 620 (%@)", state()]);
+		[NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:panelWindow];
+		Check(width() == 96 && same() && told == 1 && toldInLayOut == 0 && NSMinX(panelWindow.frame) == 620 && kept() == 620 && paneKept(),
+			  [NSString stringWithFormat:@"seventeenth 01: closed while still visible: by the left screen of its place, at x = 620, told once (%@)", state()]);
+		// Moved while it closes and after: its place is kept, nothing is told.
+		[panelWindow setFrameOrigin:NSMakePoint(660, 100)];
+		PanelVisibleForCheck = NO;
+		[panelWindow setFrameOrigin:NSMakePoint(700, 100)];
+		Check(width() == 96 && same() && told == 1 && kept() == 620, [NSString stringWithFormat:@"seventeenth 01: moved as it closes and after, its place kept (%@)", state()]);
+		[panelWindow setFrameOrigin:NSMakePoint(620, 100)];
+		// Hidden, a Preview becoming key changes nothing.
+		[panel pdfWindowDidBecomeKey:nil];
+		Check(told == 1 && width() == 96, @"closed, nothing changed: nothing is told");
 
-		// The layout moving the window asks nothing until it is done (no layout inside a layout, told once): shown on
-		// the left screen, mostly, with the short names; the long name set, the panel by the left screen is wider and
-		// mostly on the right one, and then goes by it.
+		// Shown again from the menu at x = 620: by the right screen, kept inside it.
+		PanelVisibleForCheck = YES;
+		DeepestLayOut = 0;
+		[panel showWithSourceInFront:YES];
+		Check(width() == byRight && same() && told == 2 && toldInLayOut == 0 && DeepestLayOut == 1 && NSMinX(panelWindow.frame) == 640 && kept() == 640 && paneKept(),
+			  [NSString stringWithFormat:@"shown again: by the right screen, kept inside it (%@)", state()]);
+		// Moved within the same screen: nothing is told.
+		[panelWindow setFrameOrigin:NSMakePoint(700, 100)];
+		Check(told == 2 && width() == byRight && kept() == 700, [NSString stringWithFormat:@"moved on the same screen, nothing is told (%@)", state()]);
+		// Moved wholly onto the left screen while shown.
+		DeepestLayOut = 0;
+		[panelWindow setFrameOrigin:NSMakePoint(0, 100)];
+		Check(width() == 96 && same() && told == 3 && toldInLayOut == 0 && DeepestLayOut == 1 && NSMinX(panelWindow.frame) == 0 && kept() == 0 && paneKept(),
+			  [NSString stringWithFormat:@"moved onto the left screen: by it (%@)", state()]);
+		// Hidden as a Preview becomes key, on the screen of its place: nothing is told.
 		PanelVisibleForCheck = NO;
 		[panel pdfWindowDidBecomeKey:nil];
-		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
-		[store takeInStoredValue];
+		Check(told == 3 && width() == 96, [NSString stringWithFormat:@"hidden on the screen of its place: nothing told (%@)", state()]);
+		// The screens change while it is hidden: the left one 1100 wide (from x = -460), then 640 again.
+		left.standInFrame = NSMakeRect(-460, 0, 1100, 900);
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+		Check(width() == byRight && same() && told == 4 && toldInLayOut == 0 && NSMinX(panelWindow.frame) == 0 && paneKept(),
+			  [NSString stringWithFormat:@"the screen of its place made wider while hidden: by it, not moved (%@)", state()]);
+		left.standInFrame = NSMakeRect(0, 0, 640, 900);
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+		Check(width() == 96 && same() && told == 5 && toldInLayOut == 0 && paneKept(), [NSString stringWithFormat:@"and narrower again (%@)", state()]);
+		[pane commitPendingEdit];
+
+		// Seventeenth 02: shown mostly on the left screen with the short names; the long name set, the window is wider
+		// and mostly on the right screen, and AppKit tells it went to another screen before setFrame:display: returns.
+		// Asked once the layout is done: by the right screen, the panel and the settings alike, told once.
+		CGFloat leftWide = NSWidth(panelWindow.frame);
+		shortNames();
+		CGFloat shortWide = NSWidth(panelWindow.frame), shortCell = width();
 		CGFloat x = round(640 - (shortWide + leftWide) / 4);
+		[defaults setFloat:x forKey:@"PanelOriginX"];
 		[panelWindow setFrameOrigin:NSMakePoint(x, 100)];
 		PanelVisibleForCheck = YES;
 		[panel textWindowDidBecomeKey:nil];
 		Check(shortWide < leftWide && width() == shortCell && same() && NSMinX(panelWindow.frame) == x && NSWidth(panelWindow.frame) == shortWide,
-			  [NSString stringWithFormat:@"sixteenth 01: shown at x = %.0f with the short names, mostly on the left screen (%.0f, %.0f; %.0f, %.0f)", x, panelWidth(), width(), shortWide, leftWide]);
+			  [NSString stringWithFormat:@"seventeenth 02: shown at x = %.0f with the short names, mostly on the left screen (%@)", x, state()]);
 		told = 0;
+		toldInLayOut = 0;
 		DeepestLayOut = 0;
-		[store modifyButton:@"Functions.0" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
-			return [b buttonWithCommand:medium ofShape:@"Functions.0/cos"]; }];
-		Check(width() == byRight && same() && told == 1 && DeepestLayOut == 1 && windowScreenNotices == 0 && NSMinX(panelWindow.frame) == 640,
-			  [NSString stringWithFormat:@"sixteenth 01: the long name set, the panel wider goes by the right screen, as the settings (%.0f, %.0f; told %lu, deepest %ld, x %.0f)",
-			   panelWidth(), width(), (unsigned long)told, (long)DeepestLayOut, NSMinX(panelWindow.frame)]);
+		windowScreenNotices = 0;
+		DuringSetFrame = ^{ [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeScreenNotification object:panelWindow]; };
+		longName();
+		Check(DuringSetFrame == nil && windowScreenNotices == 1 && width() == byRight && same() && told == 1 && toldInLayOut == 0 && DeepestLayOut == 1
+			  && NSMinX(panelWindow.frame) == 640 && kept() == 640,
+			  [NSString stringWithFormat:@"seventeenth 02: the long name set, told of another screen inside the layout: by the right screen after it (%@)", state()]);
+		DuringSetFrame = nil;
+
 		method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(setFrame:display:)), OriginalSetFrame);
 		method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(setFrameOrigin:)), OriginalSetFrameOrigin);
 		method_setImplementation(class_getInstanceMethod(TSLaTeXPanelController.class, NSSelectorFromString(@"layOutPagesKeepingTop:")), OriginalLayOut);

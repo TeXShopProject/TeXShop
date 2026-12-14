@@ -55,18 +55,19 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeN
 + (CGFloat)panelMargin;
 /// The panel's window, kept weakly while it is made (the panel sets it): the screen the panel and the settings measure by.
 @property (class, nullable) NSWindow *panelWindow;
-/// The screen the panel and the settings measure by: the one the panel overlaps most while it is shown; else the
-/// one holding the place kept for it (`origin`, PanelOriginX and PanelOriginY); else the main screen. A panel told to
-/// be hidden (checkReferenceScreenWithKeptOrigin:panelShown:) while its window is still visible, as it closes, is
-/// taken as hidden.
+/// Whether the panel is shown, as the screen to measure by goes: set by the panel alone, YES as it is shown (Window ›
+/// LaTeX Panel…, a source window coming to the front) and NO as it is hidden (a Preview coming to the front) or as it
+/// begins to close. Never taken from its window, which is still visible as it closes. While NO, the panel is neither
+/// kept on a screen nor is its place kept.
+@property (class) BOOL panelShown;
+/// The screen the panel and the settings measure by: the one the panel overlaps most while it is shown (panelShown);
+/// else the one holding the place kept for it (`origin`, PanelOriginX and PanelOriginY); else the main screen.
 + (nullable NSScreen *)referenceScreenWithKeptOrigin:(NSPoint)origin;
-/// The same as if the panel were shown (`panelShown`) or not, whatever its window is now: as the panel closes, its
-/// window is still visible.
-+ (nullable NSScreen *)referenceScreenWithKeptOrigin:(NSPoint)origin panelShown:(BOOL)panelShown;
 /// Finds the screen to measure by again and, when it is not the one found last (or its size has changed since, or
-/// none was found before), posts TSLaTeXPanelReferenceScreenDidChangeNotification. The panel asks after everything
-/// that may change it; the panel and the settings follow the notice, both laying out again by the screen found.
-+ (void)checkReferenceScreenWithKeptOrigin:(NSPoint)origin panelShown:(BOOL)panelShown;
+/// none was found before), posts TSLaTeXPanelReferenceScreenDidChangeNotification and returns YES. Only the panel
+/// asks, never while it is being laid out; the panel and the settings follow the notice, both laying out again by the
+/// screen found.
++ (BOOL)checkReferenceScreenWithKeptOrigin:(NSPoint)origin;
 /// The widest a group may be on a screen: its visible width less the panel's margins; unlimited without a screen.
 + (CGFloat)maximumGroupWidthOnScreen:(nullable NSScreen *)screen;
 /// The cells of each group as the panel and the settings make them, from the titles of the groups' buttons and
