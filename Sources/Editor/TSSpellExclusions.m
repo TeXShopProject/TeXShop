@@ -1549,6 +1549,15 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
 
 #pragma mark - TSSpellExclusions
 
+// The modification date and size of the file at `path`, where its links point; nil when there is none.
+static NSDictionary *TSRulesFileState(NSString *path)
+{
+    struct stat info;
+    if (stat(path.fileSystemRepresentation, &info) != 0) return nil;
+    NSTimeInterval seconds = (NSTimeInterval)info.st_mtimespec.tv_sec + (NSTimeInterval)info.st_mtimespec.tv_nsec / 1e9;
+    return @{NSFileModificationDate: [NSDate dateWithTimeIntervalSince1970:seconds], NSFileSize: @(info.st_size)};
+}
+
 @implementation TSSpellExclusions {
     NSString *_path;
     TSSpellRules *_rules;
@@ -1721,7 +1730,7 @@ static void (^TSRulesUpdateStep)(NSString *step);
 {
     NSError *error = nil;
     NSString *text = [NSString stringWithContentsOfFile:_path encoding:NSUTF8StringEncoding error:&error];
-    NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:_path error:NULL];
+    NSDictionary *attrs = TSRulesFileState(_path);
     TSSpellRules *rules;
     if (text) {
         rules = ParseRules(text);
@@ -1753,13 +1762,14 @@ static void (^TSRulesUpdateStep)(NSString *step);
     if (now - _lastCheck < 1) return NO;
     _lastCheck = now;
     if (!_path) return NO;
-    NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:_path error:NULL];
+    // The file where its links point: a link whose file was deleted counts as missing.
+    NSDictionary *attrs = TSRulesFileState(_path);
     if (!attrs && now - _lastRestore >= 10 && [_path isEqualToString:[TSSpellExclusions userRulesPath]]) {
         // The file is missing, for example because it could not be put back when it was updated: TeXShop's copy
-        // is put in its place, tried again every 10 seconds.
-        _lastRestore = now;
+        // is put in its place (where a link points), tried again 10 seconds after a failure.
         TSLibraryRestoreMissingFile(_path, [TSSpellExclusions bundledRulesPath], TSLibraryUTF8TextCheck());
-        attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:_path error:NULL];
+        attrs = TSRulesFileState(_path);
+        if (!attrs) _lastRestore = now;
     }
     NSDate *date = attrs[NSFileModificationDate];
     NSNumber *size = attrs[NSFileSize];

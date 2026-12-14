@@ -138,13 +138,33 @@ int main(int argc, char **argv)
             printf("FAIL: rules missing after a failed update: missing=%d, TeXShop's rules used=%d, restored=%d\n", rulesMissing, bundledRules, reloaded);
             failures++;
         }
+        // A rules file behind a link: when the file it points to is deleted, TeXShop's copy is put there, the link
+        // stays, and the rules are read again.
         [NSFileManager.defaultManager removeItemAtPath:rules error:NULL];
+        NSString *linked = [work stringByAppendingPathComponent:@"linked.txt"];
+        [[NSData data] writeToFile:linked atomically:YES];
+        [NSFileManager.defaultManager createSymbolicLinkAtPath:rules withDestinationPath:linked error:NULL];
+        [NSThread sleepForTimeInterval:1.1];
+        [shared reloadIfChanged];
+        BOOL emptyRead = [[shared maskForText:@"\\label{zzlabel} prose"].masked rangeOfString:@"zzlabel"].location != NSNotFound;
+        [NSFileManager.defaultManager removeItemAtPath:linked error:NULL];
+        [NSThread sleepForTimeInterval:1.1];
+        BOOL reread = [shared reloadIfChanged];
+        BOOL stillLink = [[NSFileManager.defaultManager attributesOfItemAtPath:rules error:NULL][NSFileType] isEqual:NSFileTypeSymbolicLink];
+        BOOL excluded = [[shared maskForText:@"\\label{zzlabel} prose"].masked rangeOfString:@"zzlabel"].location == NSNotFound;
+        if (!emptyRead || !reread || !stillLink || ![[NSData dataWithContentsOfFile:linked] isEqualToData:current] || !excluded) {
+            printf("FAIL: a deleted file behind a link: empty rules read=%d, read again=%d, link kept=%d, rules used=%d\n",
+                   emptyRead, reread, stillLink, excluded);
+            failures++;
+        }
+        [NSFileManager.defaultManager removeItemAtPath:rules error:NULL];
+        [NSFileManager.defaultManager removeItemAtPath:linked error:NULL];
         NSArray *left = [NSFileManager.defaultManager contentsOfDirectoryAtPath:work error:NULL];
         NSArray *expectedLeft = @[@"SpellingExclusions.txt"];
         for (NSString *name in left)
             if (![expectedLeft containsObject:name]) { printf("FAIL: %s is left in the folder\n", name.UTF8String); failures++; }
         if (failures) return 1;
-        printf("PASS: %d earlier rules files replaced when unedited and kept when edited; the current one is left alone; the earlier file stays in the backups; files saved meanwhile or written to an open file, links and a bundled file that is not UTF-8 are safe; a file left missing is restored, with TeXShop's rules in the meantime.\n", argc - 3);
+        printf("PASS: %d earlier rules files replaced when unedited and kept when edited; the current one is left alone; the earlier file stays in the backups; files saved meanwhile or written to an open file, links and a bundled file that is not UTF-8 are safe; a file left missing, also behind a link, is restored, with TeXShop's rules in the meantime.\n", argc - 3);
     }
     return 0;
 }
