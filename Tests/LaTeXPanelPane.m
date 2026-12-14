@@ -1684,11 +1684,11 @@ static void CheckPanel(NSString *nib)
 		shortNames();
 		CGFloat shortWide = NSWidth(panelWindow.frame), shortCell = width();
 		CGFloat x = round(640 - (shortWide + leftWide) / 4);
-		[defaults setFloat:x forKey:@"PanelOriginX"];
-		[panelWindow setFrameOrigin:NSMakePoint(x, 100)];
+		// Shown where it is, then moved there by its user.
 		PanelVisibleForCheck = YES;
 		[panel textWindowDidBecomeKey:nil];
-		Check(shortWide < leftWide && width() == shortCell && same() && NSMinX(panelWindow.frame) == x && NSWidth(panelWindow.frame) == shortWide,
+		[panelWindow setFrameOrigin:NSMakePoint(x, 100)];
+		Check(kept() == x && shortWide < leftWide && width() == shortCell && same() && NSMinX(panelWindow.frame) == x && NSWidth(panelWindow.frame) == shortWide,
 			  [NSString stringWithFormat:@"seventeenth 02: shown at x = %.0f with the short names, mostly on the left screen (%@)", x, state()]);
 		told = 0;
 		toldInLayOut = 0;
@@ -1830,6 +1830,237 @@ static void CheckPanel(NSString *nib)
 		[panelWindow setFrameOrigin:NSMakePoint(948, 100)];
 		right.standInFrame = NSMakeRect(640, 0, 1440, 900);
 		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+
+		// Twenty-second 01: hidden and shown again at x = 948 inside the right screen (it fitted as it was hidden), then
+		// moved to x = 300 across both screens, mostly on the right one, its place on the left one. Hidden as a Preview
+		// becomes key: laid out by the left screen as it hides, not fitting it. Shown again by the screen it is now
+		// mostly on, the left one, nothing told: left at x = 300.
+		PanelVisibleForCheck = NO;
+		[panel pdfWindowDidBecomeKey:nil];
+		PanelVisibleForCheck = YES;
+		[panel textWindowDidBecomeKey:nil];
+		[panelWindow setFrameOrigin:NSMakePoint(300, 100)];
+		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && NSMinX(panelWindow.frame) == 300 && kept() == 300,
+			  [NSString stringWithFormat:@"twenty-second 01: shown at x = 300 across both screens, mostly on the right one (%@)", state()]);
+		PanelVisibleForCheck = NO;
+		[panel pdfWindowDidBecomeKey:nil];
+		Check(!TSLaTeXPanelLayout.panelShown && width() == 96 && same() && NSMinX(panelWindow.frame) == 300 && kept() == 300,
+			  [NSString stringWithFormat:@"twenty-second 01: hidden: by the left screen of its place, not moved (%@)", state()]);
+		told = 0;
+		PanelVisibleForCheck = YES;
+		[panel textWindowDidBecomeKey:nil];
+		Check(TSLaTeXPanelLayout.panelShown && told == 0 && width() == 96 && NSMinX(panelWindow.frame) == 300 && kept() == 300,
+			  [NSString stringWithFormat:@"twenty-second 01: shown again, mostly on the left screen, nothing told: left at x = 300 (%@)", state()]);
+		[panelWindow setFrameOrigin:NSMakePoint(948, 100)];
+
+		// Twenty-second: sequences of what may happen to the panel, from the panel shown at x = 1100 on the right screen
+		// of 1440 (it fits, not on one of 1280) after one of four beginnings: shown again after it was hidden there;
+		// hidden there; hidden partly off the screen; moved across both screens after it was hidden and shown again.
+		// After each beginning every sequence of one and two, and after none some of three to five drawn from a fixed
+		// seed. A move while hidden is AppKit's. After each event:
+		// (a) hidden, neither its window (but as AppKit moves it) nor its place moves; (b) shown again with no layout,
+		// its window moves only if it fitted as it was hidden and does not now, and then inside its screen; laid out, it
+		// is inside its screen;
+		// (c) the cells go by the screen it overlaps most while shown, by the screen of its place while hidden;
+		// (d) the panel, its custom buttons and the settings have the same cells; (e) the change of that screen is told
+		// once, and nothing when it does not change, never inside a layout; shown, its place is where its window is.
+		// The first sequence that fails is told, the shortest as they go by length.
+		{
+			NSArray<NSString *> *names = @[@"menu", @"source key", @"Preview key", @"close", @"TeXShop inactive", @"TeXShop active",
+				@"other Space", @"this Space", @"move inside left", @"move inside right", @"move across", @"move partly off",
+				@"right 1280", @"right 1600", @"right 1440", @"custom title"];
+			const NSInteger eventCount = (NSInteger)names.count;
+			__block BOOL mOpen = YES, mActive = YES, mSpace = YES, mToBeShown = YES, fitAtHide = NO, strayed = NO;
+			__block NSInteger titleTurn = 0;
+			NSScreen *(^expectedScreen)(BOOL) = ^NSScreen *(BOOL shownNow) {
+				if (shownNow) {
+					NSScreen *best = nil;
+					CGFloat area = 0;
+					for (NSScreen *screen in StandInScreens) {
+						NSRect common = NSIntersectionRect(screen.frame, panelWindow.frame);
+						if (NSWidth(common) * NSHeight(common) > area) {
+							area = NSWidth(common) * NSHeight(common);
+							best = screen;
+						}
+					}
+					if (best != nil)
+						return best;
+				}
+				NSPoint place = NSMakePoint(kept(), [defaults floatForKey:@"PanelOriginY"]);
+				for (NSScreen *screen in StandInScreens)
+					if (NSPointInRect(place, screen.frame))
+						return screen;
+				return nil;
+			};
+			BOOL (^fits)(NSRect, NSScreen *) = ^BOOL(NSRect frame, NSScreen *screen) {
+				return screen != nil && NSContainsRect(screen.frame, frame);
+			};
+			NSString *customId = [store buttonsOfGroup:TSLaTeXPanelGroupCustomized].firstObject.identifier;
+			__block NSScreen *lastScreen = nil;
+			__block NSRect lastScreenFrame = NSZeroRect;
+			void (^reset)(void) = ^{
+				mActive = YES; mSpace = YES; mOpen = YES; mToBeShown = YES; strayed = NO;
+				PanelOnActiveSpaceForCheck = YES;
+				PanelVisibleForCheck = YES;
+				[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidBecomeActiveNotification object:NSApp];
+				[NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceActiveSpaceDidChangeNotification object:NSWorkspace.sharedWorkspace];
+				right.standInFrame = NSMakeRect(640, 0, 1440, 900);
+				[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+				if (titleTurn != 0) {
+					shortNames();
+					longName();
+					titleTurn = 0;
+				}
+				[panel showWithSourceInFront:YES];
+				// Moved there by its user, its place kept, wherever it was.
+				[panelWindow setFrameOrigin:NSMakePoint(1101, 100)];
+				[panelWindow setFrameOrigin:NSMakePoint(1100, 100)];
+				lastScreen = expectedScreen(YES);
+				lastScreenFrame = lastScreen.frame;
+			};
+			// Applies an event; NO with what went wrong when a check fails.
+			NSString *(^step)(NSInteger) = ^NSString *(NSInteger event) {
+				BOOL shownBefore = mOpen && mActive && mSpace;
+				NSPoint before = panelWindow.frame.origin;
+				NSRect frameBefore = panelWindow.frame;
+				CGFloat keptXBefore = kept(), keptYBefore = [defaults floatForKey:@"PanelOriginY"];
+				NSUInteger laidOutBefore = LayOutCount;
+				told = 0;
+				toldInLayOut = 0;
+				CGFloat target = -1;
+				switch (event) {
+					case 0: mOpen = YES; mToBeShown = YES; break;
+					case 1: if (mToBeShown) mOpen = YES; break;
+					case 2: if (mToBeShown) mOpen = NO; break;
+					case 3: mOpen = NO; mToBeShown = NO; break;
+					case 4: mActive = NO; break;
+					case 5: mActive = YES; break;
+					case 6: mSpace = NO; break;
+					case 7: mSpace = YES; break;
+				}
+				PanelVisibleForCheck = mOpen && mActive;
+				PanelOnActiveSpaceForCheck = mSpace;
+				switch (event) {
+					case 0: [panel showWithSourceInFront:YES]; break;
+					case 1: [panel textWindowDidBecomeKey:nil]; break;
+					case 2: [panel pdfWindowDidBecomeKey:nil]; break;
+					case 3: [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:panelWindow]; break;
+					case 4: [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidResignActiveNotification object:NSApp]; break;
+					case 5: [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidBecomeActiveNotification object:NSApp]; break;
+					case 6: case 7:
+						[NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceActiveSpaceDidChangeNotification object:NSWorkspace.sharedWorkspace];
+						break;
+					case 8: case 9: case 10: case 11:
+						// Shown, by its user; hidden, by AppKit.
+						target = ((const CGFloat[]){0, 1100, 300, 1500})[event - 8];
+						[panelWindow setFrameOrigin:NSMakePoint(target, 100)];
+						break;
+					case 12: case 13: case 14:
+						right.standInFrame = NSMakeRect(640, 0, ((const CGFloat[]){1280, 1600, 1440})[event - 12], 900);
+						[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+						break;
+					case 15:
+						titleTurn++;
+						[store modifyButton:customId using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
+							return [b buttonWithExplicitTitle:titleTurn % 2 ? @"Audit" : @"Audit 2"]; }];
+						break;
+				}
+				BOOL shownAfter = mOpen && mActive && mSpace;
+				BOOL laidOut = LayOutCount != laidOutBefore;
+				NSRect frame = panelWindow.frame;
+				NSScreen *screen = expectedScreen(shownAfter);
+				if (mToBeShown != panel.toBeShown)
+					return @"to be shown as the panel has it";
+				if (TSLaTeXPanelLayout.panelShown != shownAfter)
+					return [NSString stringWithFormat:@"shown %d, expected %d", TSLaTeXPanelLayout.panelShown, shownAfter];
+				if (!shownAfter && (NSMinX(frame) != (target >= 0 ? target : before.x) || kept() != keptXBefore || [defaults floatForKey:@"PanelOriginY"] != keptYBefore))
+					return @"(a) hidden, its window or its place moved";
+				if (!shownAfter && target >= 0)
+					strayed = YES;
+				if (shownAfter && target >= 0)
+					strayed = NO;
+				if (shownAfter && !strayed && (kept() != NSMinX(frame) || [defaults floatForKey:@"PanelOriginY"] != NSMinY(frame)))
+					return @"shown, its place is not where its window is";
+				if (shownAfter && !shownBefore) {
+					if (!laidOut) {
+						BOOL expectMove = fitAtHide && !fits(frameBefore, screen);
+						BOOL moved = !NSEqualPoints(frame.origin, before);
+						if (moved != expectMove || (expectMove && !fits(frame, screen)))
+							return [NSString stringWithFormat:@"(b) shown again: moved %d, expected %d (fitted as hidden %d)", moved, expectMove, fitAtHide];
+					} else if (!fits(frame, screen))
+						return @"(b) shown again and laid out: not inside its screen";
+				} else if (shownAfter) {
+					if (laidOut && !fits(frame, screen))
+						return @"shown and laid out: not inside its screen";
+					if (!laidOut && target >= 0 && NSMinX(frame) != target)
+						return @"shown and moved: not where it was moved";
+					if (!laidOut && target < 0 && !NSEqualPoints(frame.origin, before))
+						return @"shown, nothing laid out: moved";
+				}
+				if (shownBefore && !shownAfter)
+					fitAtHide = fits(frame, screen);
+				if (screen == nil || width() != (screen == left ? 96 : byRight))
+					return [NSString stringWithFormat:@"(c) cells %.0f by the %@ screen", width(), screen == left ? @"left" : screen == right ? @"right" : @"no"];
+				if (!same())
+					return @"(d) the panel, its custom buttons and the settings differ";
+				BOOL changed = screen != lastScreen || !NSEqualRects(screen.frame, lastScreenFrame);
+				if (told != (changed ? 1u : 0u) || toldInLayOut != 0)
+					return [NSString stringWithFormat:@"(e) told %lu (in layout %lu), the screen changed %d", (unsigned long)told, (unsigned long)toldInLayOut, changed];
+				lastScreen = screen;
+				lastScreenFrame = screen.frame;
+				return nil;
+			};
+			__block NSUInteger sequences = 0;
+			__block NSString *failure = nil;
+			BOOL (^run)(NSArray<NSNumber *> *) = ^BOOL(NSArray<NSNumber *> *events) {
+				// The events of `events` are all checked; the beginning is among them. What each event leaves to be
+				// released is released after it, as an event loop would.
+				@autoreleasepool { reset(); }
+				sequences++;
+				for (NSUInteger i = 0; i < events.count; i++) {
+					NSString *wrong = nil;
+					@autoreleasepool { wrong = step(events[i].integerValue); }
+					if (wrong != nil) {
+						NSMutableArray *told = [NSMutableArray array];
+						for (NSNumber *e in events)
+							[told addObject:names[e.integerValue]];
+						failure = [NSString stringWithFormat:@"%@; after step %lu (%@): %@ (%@)", [told componentsJoinedByString:@", "],
+							(unsigned long)i + 1, names[events[i].integerValue], wrong, state()];
+						return NO;
+					}
+				}
+				return YES;
+			};
+			BOOL good = YES;
+			NSArray<NSArray<NSNumber *> *> *beginnings = @[@[], @[@2, @1], @[@2, @1, @2], @[@11, @2], @[@2, @1, @10]];
+			for (NSArray<NSNumber *> *beginning in beginnings) {
+				for (NSInteger a = 0; a < eventCount && good; a++)
+					good = run([beginning arrayByAddingObject:@(a)]);
+				for (NSInteger a = 0; a < eventCount && good; a++)
+					for (NSInteger b = 0; b < eventCount && good; b++)
+						good = run([beginning arrayByAddingObjectsFromArray:@[@(a), @(b)]]);
+			}
+			uint64_t seed = 22;
+			for (NSInteger length = 3; length <= 5 && good; length++)
+				for (NSInteger n = 0; n < 80 && good; n++) {
+					NSMutableArray<NSNumber *> *events = [NSMutableArray array];
+					for (NSInteger i = 0; i < length; i++) {
+						seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+						[events addObject:@((NSInteger)((seed >> 33) % (uint64_t)eventCount))];
+					}
+					good = run(events);
+				}
+			Check(good, good ? [NSString stringWithFormat:@"twenty-second: %lu sequences of events keep (a) to (e)", (unsigned long)sequences]
+				  : [NSString stringWithFormat:@"twenty-second: a sequence of events breaks (a) to (e): %@", failure]);
+			if (good)
+				printf("%lu sequences of events checked\n", (unsigned long)sequences);
+			reset();
+			if (titleTurn != 0) {
+				shortNames();
+				longName();
+			}
+			[panelWindow setFrameOrigin:NSMakePoint(948, 100)];
+		}
 
 		// Eighteenth 01: a panel whose nib is not loaded yet, shown from the menu or as a source window becomes key with
 		// it set to be shown, its place at x = 620. Shown once its nib is loaded: by the right screen, kept inside it,

@@ -209,12 +209,9 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 @property (nonatomic, readonly) BOOL referenceShown;
 // Whether the panel was shown as it last followed the screen (followScreenAfter:), to find it being shown again.
 @property BOOL followedShown;
-// Whether the panel fitted inside the screen it goes by as it was hidden: only then is it marked when it no longer fits
-// (keepOnScreenPending), never a panel moved partly off its screen before.
+// Whether the panel fitted inside the screen it goes by as it was hidden: only then is it kept inside the screen it is
+// shown on next, never a panel moved partly off its screen before.
 @property BOOL fitWhenHidden;
-// Whether the panel, hidden, no longer fits inside the screen it goes by though it did as it was hidden: kept inside
-// the screen it is shown on next.
-@property BOOL keepOnScreenPending;
 @end
 
 // The custom buttons: 5 rows of 6, tags 0-29 from the top left, row by row.
@@ -1100,7 +1097,8 @@ static id _sharedInstance = nil;
 // it has changed, the panel is laid out again by it, a few rounds at most, as the panel's new size may put it on
 // another screen. Asked during that, `change` is done at once and the screen is asked in the rounds already going.
 // Last, the one place the panel is found shown again, however that came (the menu, a source window, TeXShop or the
-// Space becoming active): kept inside its screen then if it no longer fit as it was hidden (keepOnScreenPending).
+// Space becoming active): kept inside its screen then if it fitted as it was hidden (fitWhenHidden) and no longer does,
+// whatever changed meanwhile (the screens, its size, AppKit moving it).
 - (void)followScreenAfter:(nullable NS_NOESCAPE void (^)(void))change
 {
 	if (self.laysOutPages) {
@@ -1135,11 +1133,12 @@ static id _sharedInstance = nil;
 	BOOL nowShown = self.referenceShown, shownAgain = nowShown && !self.followedShown;
 	BOOL hiddenNow = !nowShown && self.followedShown;
 	self.followedShown = nowShown;
+	// Hidden now: whether it fits is taken as it is now, laid out as it hides.
 	if (hiddenNow) {
 		NSPoint kept;
 		self.fitWhenHidden = [self originKeptOnScreen:&kept] && NSEqualPoints(kept, [[self window] frame].origin);
 	}
-	if (shownAgain && self.keepOnScreenPending)
+	if (shownAgain && self.fitWhenHidden)
 		[self keepOnScreen];
 }
 
@@ -1153,15 +1152,10 @@ static id _sharedInstance = nil;
 	NSWindow *window = [self window];
 	NSPoint origin = [window frame].origin;
 	// Only a panel shown is kept on screen: one hidden or closing stays where its place is kept, to be kept inside the
-	// screen it is shown on next if it does not fit now though it did as it was hidden. Hidden, it is found here
-	// whenever it is laid out again, as it is when the screen of its place changes, the one screen it goes by then.
-	if (!self.referenceShown) {
-		self.keepOnScreenPending = self.fitWhenHidden && !NSEqualPoints(placed, origin);
+	// screen it is shown on next if it fitted as it was hidden (followScreenAfter:).
+	if (!self.referenceShown || NSEqualPoints(placed, origin))
 		return;
-	}
-	self.keepOnScreenPending = NO;
-	if (!NSEqualPoints(placed, origin))
-		[window setFrameOrigin:placed];
+	[window setFrameOrigin:placed];
 }
 
 // Where the panel's window is inside the visible part of the screen it goes by, its top left corner kept when it
