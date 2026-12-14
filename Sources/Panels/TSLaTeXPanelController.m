@@ -202,8 +202,10 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 @property (nonatomic) BOOL panelOpen;
 // Whether TeXShop is inactive, as its notices tell (not known inactive before the first of them).
 @property (nonatomic) BOOL applicationInactive;
-// Whether the panel is shown, as the screen it goes by and its place go (TSLaTeXPanelLayout panelShown): open and
-// TeXShop active. Covered by other windows, it is still shown.
+// Whether the panel is on the active Space: its window's, a panel not made yet taken as on it.
+@property (nonatomic, readonly) BOOL onActiveSpace;
+// Whether the panel is shown, as the screen it goes by and its place go (TSLaTeXPanelLayout panelShown): open, TeXShop
+// active and on the active Space. Covered by other windows, it is still shown.
 @property (nonatomic, readonly) BOOL referenceShown;
 @end
 
@@ -243,6 +245,9 @@ static id _sharedInstance = nil;
 													 name:NSApplicationDidResignActiveNotification object:nil];
 		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applicationActiveDidChange:)
 													 name:NSApplicationDidBecomeActiveNotification object:nil];
+		// Another Space made active: the panel may be left on the one before, out of sight though TeXShop is active.
+		[[[NSWorkspace sharedWorkspace] notificationCenter] addObserver:self selector:@selector(activeSpaceDidChange:)
+																   name:NSWorkspaceActiveSpaceDidChangeNotification object:nil];
 	}
 	return self;
 }
@@ -250,6 +255,7 @@ static id _sharedInstance = nil;
 - (void)dealloc
 {
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
+	[[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:self];
 	if (self.observesOutlines)
 		[[NSUserDefaults standardUserDefaults] removeObserver:self forKeyPath:LPanelOutlinesKey context:(void *)TSOutlineCandidateKey];
 }
@@ -992,10 +998,16 @@ static id _sharedInstance = nil;
 }
 
 // Whether the panel is shown, as the screen it goes by and its place go (TSLaTeXPanelLayout panelShown): the one
-// state they follow, from the panel being open and TeXShop active, never read from its window.
+// state they follow, from the panel being open, TeXShop active and the panel on the active Space, never from its
+// window being visible.
 - (BOOL)referenceShown
 {
-	return self.panelOpen && !self.applicationInactive;
+	return self.panelOpen && !self.applicationInactive && self.onActiveSpace;
+}
+
+- (BOOL)onActiveSpace
+{
+	return ![self isWindowLoaded] || [[self window] isOnActiveSpace];
 }
 
 - (void)setPanelOpen:(BOOL)panelOpen
@@ -1029,6 +1041,18 @@ static id _sharedInstance = nil;
 	[self followScreenAfter:^{
 		self.applicationInactive = inactive;
 	}];
+	[self keepOnScreen];
+}
+
+// Left on a Space no longer active, the panel goes by the screen of its place, neither kept on a screen nor its place
+// kept; on the active Space again, it goes by the screen it is on, kept inside it. (The checks stand in for AppKit's
+// Space of the window and its notices; the order of these as Spaces change or a window goes full screen is checked on
+// a Mac.)
+- (void)activeSpaceDidChange:(NSNotification *)notification
+{
+	if (![self isWindowLoaded])
+		return;
+	[self followScreenAfter:nil];
 	[self keepOnScreen];
 }
 
@@ -1085,6 +1109,8 @@ static id _sharedInstance = nil;
 	for (NSInteger round = 0; round < 3; round++) {
 		if (self.screenToBeAsked) {
 			self.screenToBeAsked = NO;
+			// Whether it is on the active Space is its window's, asked here each time.
+			[self publishReferenceShown];
 			if (TSLaTeXPanelLayout.panelWindow == [self window]) {
 				NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 				[TSLaTeXPanelLayout checkReferenceScreenWithKeptOrigin:NSMakePoint([defaults floatForKey:PanelOriginXKey], [defaults floatForKey:PanelOriginYKey])];

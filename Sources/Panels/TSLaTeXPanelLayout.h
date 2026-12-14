@@ -57,9 +57,10 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeN
 @property (class, nullable) NSWindow *panelWindow;
 /// Whether the panel is shown, as the screen to measure by goes: set by the panel alone, YES while it is open (from
 /// Window › LaTeX Panel… or a source window coming to the front, until a Preview comes to the front or it begins to
-/// close) and TeXShop is active; NO while TeXShop is inactive and AppKit hides it, though it stays open. Never taken
-/// from its window, which is still visible as it closes; covered by other windows, it is still shown. While NO, the
-/// panel is neither kept on a screen nor is its place kept.
+/// close), TeXShop is active and the panel is on the active Space; NO while TeXShop is inactive and AppKit hides it, or
+/// while it is left on another Space, though it stays open. Never taken from its window being visible, as it still is
+/// while it closes; covered by other windows, it is still shown. While NO, the panel is neither kept on a screen nor is
+/// its place kept.
 @property (class) BOOL panelShown;
 /// The screen the panel and the settings measure by: the one the panel overlaps most while it is shown (panelShown);
 /// else the one holding the place kept for it (`origin`, PanelOriginX and PanelOriginY); else the main screen.

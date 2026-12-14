@@ -70,6 +70,16 @@ static BOOL StandInIsVisible(NSWindow *window, SEL selector)
 	return ((BOOL (*)(id, SEL))OriginalIsVisible)(window, selector);
 }
 
+// The panel's window on the active Space or not as a check says (never ordered in, AppKit would say it is not).
+static IMP OriginalIsOnActiveSpace;
+static BOOL PanelOnActiveSpaceForCheck = YES;
+static BOOL StandInIsOnActiveSpace(NSWindow *window, SEL selector)
+{
+	if (window == TSLaTeXPanelLayout.panelWindow)
+		return PanelOnActiveSpaceForCheck;
+	return ((BOOL (*)(id, SEL))OriginalIsOnActiveSpace)(window, selector);
+}
+
 // The panel's window told it moved as AppKit tells a window on screen whose origin changes, and how deep the panel's
 // layout goes inside itself.
 static IMP OriginalSetFrame, OriginalSetFrameOrigin, OriginalLayOut;
@@ -99,8 +109,11 @@ static void MovingSetFrameOrigin(NSWindow *window, SEL selector, NSPoint origin)
 	PostMoveIfMoved(window, was);
 }
 static NSInteger LayOutDepth, DeepestLayOut;
+// Whether the panel was taken as shown at each layout, from when a check starts to keep it.
+static NSMutableArray<NSNumber *> *LayOutShown;
 static void CountingLayOut(id panel, SEL selector, BOOL keepTop)
 {
+	[LayOutShown addObject:@(TSLaTeXPanelLayout.panelShown)];
 	LayOutDepth++;
 	DeepestLayOut = MAX(DeepestLayOut, LayOutDepth);
 	((void (*)(id, SEL, BOOL))OriginalLayOut)(panel, selector, keepTop);
@@ -1040,6 +1053,7 @@ static void CheckPanel(NSString *nib)
 	listener.posted = [NSMutableArray array];
 	[NSNotificationCenter.defaultCenter addObserver:listener selector:@selector(got:) name:@"completionpanel" object:nil];
 
+	OriginalIsOnActiveSpace = method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(isOnActiveSpace)), (IMP)StandInIsOnActiveSpace);
 	TSLaTeXPanelController *panel = [[TSLaTeXPanelController alloc] initWithWindow:nil];
 	NSArray *objects = nil;
 	if (![[[NSNib alloc] initWithNibData:[NSData dataWithContentsOfFile:nib] bundle:nil] instantiateWithOwner:panel topLevelObjects:&objects]) {
@@ -1724,6 +1738,46 @@ static void CheckPanel(NSString *nib)
 		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && same() && told == 1 && toldInLayOut == 0 && DeepestLayOut == 1
 			  && NSMinX(panelWindow.frame) == 640 && kept() == 640,
 			  [NSString stringWithFormat:@"eighteenth 02: active again: by the right screen, kept inside it (%@)", state()]);
+
+		// Nineteenth 01: TeXShop active, the panel left on another Space as it becomes active. Out of sight: by the left
+		// screen of its place, still open, the screens changing then neither moving it nor changing its place, nor a
+		// move of its window; on the active Space again: by the screen it is on, kept inside it.
+		NSNotificationCenter *spaces = NSWorkspace.sharedWorkspace.notificationCenter;
+		[panelWindow setFrameOrigin:NSMakePoint(620, 100)];
+		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && kept() == 620, [NSString stringWithFormat:@"nineteenth 01: shown at x = 620 (%@)", state()]);
+		told = 0;
+		PanelOnActiveSpaceForCheck = NO;
+		[spaces postNotificationName:NSWorkspaceActiveSpaceDidChangeNotification object:NSWorkspace.sharedWorkspace];
+		[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:panelWindow];
+		Check(!TSLaTeXPanelLayout.panelShown && panel.toBeShown && width() == 96 && same() && told == 1 && toldInLayOut == 0
+			  && NSMinX(panelWindow.frame) == 620 && kept() == 620,
+			  [NSString stringWithFormat:@"nineteenth 01: left on another Space: by the left screen of its place, still open (%@)", state()]);
+		right.standInFrame = NSMakeRect(640, 0, 1280, 900);
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+		Check(!TSLaTeXPanelLayout.panelShown && width() == 96 && same() && NSMinX(panelWindow.frame) == 620 && kept() == 620,
+			  [NSString stringWithFormat:@"nineteenth 01: the right screen narrower meanwhile: not moved, its place kept (%@)", state()]);
+		[panelWindow setFrameOrigin:NSMakePoint(660, 100)];
+		Check(kept() == 620 && width() == 96, [NSString stringWithFormat:@"nineteenth 01: its window moved meanwhile: its place kept (%@)", state()]);
+		PanelOnActiveSpaceForCheck = YES;
+		told = 0;
+		[spaces postNotificationName:NSWorkspaceActiveSpaceDidChangeNotification object:NSWorkspace.sharedWorkspace];
+		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && same() && told == 1 && NSMinX(panelWindow.frame) == 660,
+			  [NSString stringWithFormat:@"nineteenth 01: on the active Space again inside the right screen: by it, not moved (%@)", state()]);
+		[panelWindow setFrameOrigin:NSMakePoint(620, 100)];
+		PanelOnActiveSpaceForCheck = NO;
+		[spaces postNotificationName:NSWorkspaceActiveSpaceDidChangeNotification object:NSWorkspace.sharedWorkspace];
+		Check(!TSLaTeXPanelLayout.panelShown && width() == 96 && kept() == 620, [NSString stringWithFormat:@"nineteenth 01: on another Space again at x = 620 (%@)", state()]);
+		PanelOnActiveSpaceForCheck = YES;
+		told = 0;
+		DeepestLayOut = 0;
+		[spaces postNotificationName:NSWorkspaceActiveSpaceDidChangeNotification object:NSWorkspace.sharedWorkspace];
+		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && same() && told == 1 && toldInLayOut == 0 && DeepestLayOut == 1
+			  && NSMinX(panelWindow.frame) == 640 && kept() == 640,
+			  [NSString stringWithFormat:@"nineteenth 01: on the active Space again at x = 620: by the right screen, kept inside it (%@)", state()]);
+		// Covered by other windows only: still shown.
+		[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:panelWindow];
+		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && NSMinX(panelWindow.frame) == 640,
+			  [NSString stringWithFormat:@"nineteenth 01: covered by other windows on the active Space: still shown (%@)", state()]);
 		right.standInFrame = NSMakeRect(640, 0, 1440, 900);
 		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
 
@@ -1732,6 +1786,7 @@ static void CheckPanel(NSString *nib)
 		// the panel and the settings alike. The panel made first is hidden and no longer listens.
 		[panel pdfWindowDidBecomeKey:nil];
 		[NSNotificationCenter.defaultCenter removeObserver:panel];
+		[spaces removeObserver:panel];
 		NSString *nibPath = [[nib lastPathComponent] hasPrefix:@"keyedobjects"] ? [nib stringByDeletingLastPathComponent] : nib;
 		for (NSInteger way = 0; way < 2; way++) {
 			// Hidden at x = 620: by the left screen first.
@@ -1748,6 +1803,7 @@ static void CheckPanel(NSString *nib)
 			BroughtForward = 0;
 			told = 0;
 			PanelVisibleForCheck = YES;
+			LayOutShown = [NSMutableArray array];
 			if (way == 0)
 				[fresh showWindow:nil];
 			else {
@@ -1755,6 +1811,8 @@ static void CheckPanel(NSString *nib)
 				Check(!fresh.isWindowLoaded, @"eighteenth 01: set to be shown, not made");
 				[fresh textWindowDidBecomeKey:nil];
 			}
+			Check(LayOutShown.count > 0 && [LayOutShown.firstObject boolValue], [NSString stringWithFormat:@"eighteenth 01 %@: laid out from the first, as its nib is loaded, as shown (%@)", wayName, LayOutShown]);
+			LayOutShown = nil;
 			NSMatrix *freshFunctions = [fresh valueForKey:@"functionsbuttonmatrix"], *freshCustoms = [fresh valueForKey:@"custombuttonmatrix"];
 			NSWindow *freshWindow = fresh.window;
 			Check(fresh.isWindowLoaded && TSLaTeXPanelLayout.panelWindow == freshWindow && TSLaTeXPanelLayout.panelShown && BroughtForward == 1
@@ -1770,8 +1828,15 @@ static void CheckPanel(NSString *nib)
 			PanelVisibleForCheck = YES;
 			[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidBecomeActiveNotification object:NSApp];
 			Check(hiddenInactive && TSLaTeXPanelLayout.panelShown, [NSString stringWithFormat:@"eighteenth 01 %@: TeXShop inactive and active again is followed", wayName]);
+			PanelOnActiveSpaceForCheck = NO;
+			[spaces postNotificationName:NSWorkspaceActiveSpaceDidChangeNotification object:NSWorkspace.sharedWorkspace];
+			BOOL hiddenOnSpace = !TSLaTeXPanelLayout.panelShown;
+			PanelOnActiveSpaceForCheck = YES;
+			[spaces postNotificationName:NSWorkspaceActiveSpaceDidChangeNotification object:NSWorkspace.sharedWorkspace];
+			Check(hiddenOnSpace && TSLaTeXPanelLayout.panelShown, [NSString stringWithFormat:@"nineteenth 01 %@: another Space and back is followed from the panel's making", wayName]);
 			[fresh pdfWindowDidBecomeKey:nil];
 			[NSNotificationCenter.defaultCenter removeObserver:fresh];
+			[spaces removeObserver:fresh];
 			PanelVisibleForCheck = NO;
 		}
 

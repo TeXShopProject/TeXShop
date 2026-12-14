@@ -101,8 +101,17 @@ MUTATIONS = {
     'the screen goes by the window being visible': (layout_source, '	if (panel != nil && TSPanelShown) {', '	if (panel != nil && [panel isVisible]) {'),
     'the panel is kept on the screen while its window is visible': (panel_source, '	if (!self.referenceShown)\n		return;\n	NSWindow *window = [self window];', '	if (![[self window] isVisible])\n		return;\n	NSWindow *window = [self window];'),
     'the place of a panel closing or hidden is kept': (panel_source, '	if (!self.referenceShown)\n		return;\n	myFrame = [[self window] frame];', '	myFrame = [[self window] frame];'),
-    'loading the nib takes the panel as hidden': (panel_source, '	TSLaTeXPanelLayout.panelWindow = [self window];\n	TSLaTeXPanelLayout.panelShown = self.referenceShown;\n', '	TSLaTeXPanelLayout.panelWindow = [self window];\n	TSLaTeXPanelLayout.panelShown = NO;\n'),
-    'TeXShop becoming inactive is not looked at': (panel_source, '	return self.panelOpen && !self.applicationInactive;', '	return self.panelOpen;'),
+    # Loading the nib inside the panel's own showing, its first layout waits for the rounds, which publish the state
+    # again: alone, taking the panel as hidden there changes nothing, so both are taken out.
+    'loading the nib takes the panel as hidden': (panel_source, ['	TSLaTeXPanelLayout.panelWindow = [self window];\n	TSLaTeXPanelLayout.panelShown = self.referenceShown;\n',
+                                                                 '			[self publishReferenceShown];\n			if (TSLaTeXPanelLayout.panelWindow'],
+                                                  ['	TSLaTeXPanelLayout.panelWindow = [self window];\n	TSLaTeXPanelLayout.panelShown = NO;\n',
+                                                   '			if (TSLaTeXPanelLayout.panelWindow']),
+    'the state is not published as the screen is asked': (panel_source, '			[self publishReferenceShown];\n			if (TSLaTeXPanelLayout.panelWindow', '			if (TSLaTeXPanelLayout.panelWindow'),
+    'TeXShop becoming inactive is not looked at': (panel_source, '	return self.panelOpen && !self.applicationInactive && self.onActiveSpace;', '	return self.panelOpen && self.onActiveSpace;'),
+    'the Space of the panel is not looked at': (panel_source, '	return self.panelOpen && !self.applicationInactive && self.onActiveSpace;', '	return self.panelOpen && !self.applicationInactive;'),
+    'the place of a panel left on another Space is kept': (panel_source, '	if (!self.referenceShown)\n		return;\n	myFrame = [[self window] frame];', '	if (!self.panelOpen || self.applicationInactive)\n		return;\n	myFrame = [[self window] frame];'),
+    'the panel back on the active Space is not followed': (panel_source, '		return;\n	[self followScreenAfter:nil];\n	[self keepOnScreen];\n}', '		return;\n	[self keepOnScreen];\n}'),
     'the place of a panel hidden as TeXShop becomes inactive is kept': (panel_source, '	if (!self.referenceShown)\n		return;\n	myFrame = [[self window] frame];', '	if (!self.panelOpen)\n		return;\n	myFrame = [[self window] frame];'),
     'the panel hidden as TeXShop becomes inactive is kept on the screen': (panel_source, '	if (!self.referenceShown)\n		return;\n	NSWindow *window = [self window];', '	if (!self.panelOpen)\n		return;\n	NSWindow *window = [self window];'),
     'TeXShop becoming active again is not followed': (panel_source, '	[self followScreenAfter:^{\n		self.applicationInactive = inactive;\n	}];\n', '	self.applicationInactive = inactive;\n'),
@@ -159,7 +168,12 @@ if '--mutations' in sys.argv:
         if only and not any(o in name for o in only[0]):
             continue
         original = path.read_text(encoding='utf-8')
-        assert original.count(before) == 1, name
-        r = run((path, original.replace(before, after)))
+        # One replacement, or several made together.
+        befores, afters = (before, after) if isinstance(before, list) else ([before], [after])
+        mutated = original
+        for b, a in zip(befores, afters):
+            assert mutated.count(b) == 1, name
+            mutated = mutated.replace(b, a)
+        r = run((path, mutated))
         assert r.returncode != 0, 'mutation went unnoticed: ' + name
         print('DETECTED %s: %s' % (name, ([l for l in r.stderr.splitlines() if 'FAIL' in l] or ['failed'])[0]))
