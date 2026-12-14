@@ -242,25 +242,29 @@ static char TSSpellPiecesKey;
     if (!segments) add(NSMakeRange(0, masked.length), nil, YES, greekDocument);
     // Segments next to each other that are checked in the same language are one
     // stretch, so that a paragraph of Ancient Greek is found across them (Greek
-    // in a Greek document marked as Greek).
+    // in a Greek document marked as Greek). A segment without words (a blank or
+    // the braces between two language commands) joins the stretch before it, and
+    // the stretch after it when it is the first.
     NSRange stretch = NSMakeRange(NSNotFound, 0);
     NSString *stretchLanguage = nil;
-    BOOL stretchChecked = NO;
+    BOOL stretchChecked = NO, stretchWordless = NO;
     for (NSUInteger k = 0; k <= segments.count; k++) {
         TSSpellLanguageSegment *segment = k < segments.count ? segments[k] : nil;
         BOOL isDocument = YES;
         NSString *language = segment.language ? [self checkerLanguageForCode:segment.language isDocumentLanguage:&isDocument] : nil;
         if (isDocument) language = nil;
         BOOL checked = isDocument || language != nil;       // nil: no checker for this language
-        if (segment && stretch.location != NSNotFound && checked == stretchChecked
-            && (language == stretchLanguage || [language isEqualToString:stretchLanguage])) {
+        BOOL wordless = segment && [masked rangeOfCharacterFromSet:wordCharacters options:NSLiteralSearch range:segment.range].location == NSNotFound;
+        if (segment && stretch.location != NSNotFound && (wordless || stretchWordless || (checked == stretchChecked
+            && (language == stretchLanguage || [language isEqualToString:stretchLanguage])))) {
             stretch.length = NSMaxRange(segment.range) - stretch.location;
+            if (stretchWordless && !wordless) { stretchLanguage = language; stretchChecked = checked; stretchWordless = NO; }
             continue;
         }
         if (stretch.location != NSNotFound)
             add(stretch, stretchLanguage, stretchChecked, stretchLanguage ? IsGreekLanguage(stretchLanguage) : greekDocument);
         if (!segment) break;
-        stretch = segment.range; stretchLanguage = language; stretchChecked = checked;
+        stretch = segment.range; stretchLanguage = language; stretchChecked = checked; stretchWordless = wordless;
     }
     cache[document] = pieces;
     return pieces;

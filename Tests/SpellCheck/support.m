@@ -118,13 +118,26 @@ int main(void)
         mask = [[TSSpellExclusions sharedExclusions] maskForText:view.string];
         word = [TSSpellSupport findNextMisspellingInTextView:view mask:mask];
         printf("Ancient Greek passage: %s\n", [[sChecked componentsJoinedByString:@" | "] UTF8String]);
-        if (![word isEqualToString:@"zzbad"] || ![sChecked isEqualToArray:@[@"-:one{", @"-:}two{", @"el:σπίτιzzbad"]]) {
+        if (![word isEqualToString:@"zzbad"] || ![sChecked isEqualToArray:@[@"-:one{", @"-:}two{", @"el:σπίτιzzbad}"]]) {
             puts("FAIL: a passage of Ancient Greek is checked"); failures++;
         }
+        // Two pieces marked as Greek with only a blank between them are one paragraph.
+        [sChecked removeAllObjects];
+        view.string = @"\\foreignlanguage{greek}{ἀσκόν} \\foreignlanguage{greek}{zzbad}\n\n\\foreignlanguage{greek}{σπίτι zzbad}";
+        view.selectedRange = NSMakeRange(0, 0);
+        mask = [[TSSpellExclusions sharedExclusions] maskForText:view.string];
+        word = [TSSpellSupport findNextMisspellingInTextView:view mask:mask];
+        printf("Ancient Greek in two pieces: %s; found at %lu\n", [[sChecked componentsJoinedByString:@" | "] UTF8String], (unsigned long)view.selectedRange.location);
+        if (![word isEqualToString:@"zzbad"] || view.selectedRange.location != [view.string rangeOfString:@"zzbad" options:NSBackwardsSearch].location) {
+            puts("FAIL: Ancient Greek in two pieces marked as Greek"); failures++;
+        }
+        view.selectedRange = NSMakeRange(0, 0);
         sDocumentLanguage = @"el";
-        // Greek marked as Greek in a Greek document is in the same paragraph as the text around it.
+        // Greek marked as Greek in a Greek document is in the same paragraph as the text around it,
+        // and so is Greek on the other side of a piece without words in another language.
         for (NSString *text in @[@"\\foreignlanguage{greek}{ἀσκόν} zzbad\n\nσπίτι zzbad",
                                  @"ἀσκόν \\foreignlanguage{greek}{zzbad}\n\nσπίτι zzbad",
+                                 @"ἀσκόν \\foreignlanguage{german}{--} zzbad\n\nσπίτι zzbad",
                                  @"ἐν ἀρχῇ zzbad\n\nσπίτι zzbad", @"\\selectlanguage{greek}τὸν zzbad\n  \nσπίτι zzbad",
                                  @"ὁ\u0300 zzbad\n\nσπίτι zzbad", @"\\foreignlanguage{greek}{ε\u0313ν zzbad}\n\nσπίτι zzbad"]) {
             [sChecked removeAllObjects];
@@ -161,7 +174,7 @@ int main(void)
         for (NSArray<NSString *> *pair in @[@[@"σπ\u1F77τι zzbad", @"-:σπ\u1F77τιzzbad", @"checked"],
                                              @[@"σπίτι m\u0313 zzbad", @"-:σπίτιm\u0313zzbad", @"checked"],
                                              @[@"σπίτι \u0375\u0313 zzbad", @"-:σπίτι\u0375\u0313zzbad", @"checked"],
-                                             @[@"\\foreignlanguage{german}{ἀσκόν} zzbad\n\nσπίτι zzbad", @"de:ἀσκόν", @"checked"],
+                                             @[@"\\foreignlanguage{german}{ἀσκόν} zzbad\n\nσπίτι zzbad", @"de:{ἀσκόν", @"checked"],
                                              @[@"ἀσκόν\n% note\nzzbad\n\nσπίτι zzbad", @"-:σπίτιzzbad", @"excluded"],
                                              @[@"ἀσκόν\n\\begin{verbatim}\n  \n\\end{verbatim}\nzzbad", @"-:zzbad", @"checked"],
                                              @[@"ἀσκόν\n\\begin{verbatim}\n\n\\end{verbatim}\nzzbad", @"-:zzbad", @"checked"]]) {
