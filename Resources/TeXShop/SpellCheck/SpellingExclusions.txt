@@ -6,7 +6,8 @@
 # Nothing is built into TeXShop: if a pattern is not listed here, the text it
 # matches is spell checked. Edit this file and save it; TeXShop picks up the
 # changes the next time it spell checks, with no restart. To start again from
-# the default, delete the file and TeXShop will put a fresh copy back.
+# the default, delete the file and TeXShop will put a fresh copy back. As long
+# as the file is not edited, a newer version of TeXShop replaces it with its own.
 #
 # Format: one directive per line, words separated by spaces or tabs. A '#'
 # starts a comment. Names are case-sensitive, and commands and environments

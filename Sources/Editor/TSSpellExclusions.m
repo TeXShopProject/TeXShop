@@ -14,6 +14,7 @@
 
 #import "TSSpellExclusions.h"
 #import "TSLibraryRepair.h"
+#import <CommonCrypto/CommonDigest.h>
 
 #ifndef TSSPELL_STANDALONE_TEST
 #import "globals.h"
@@ -1570,6 +1571,49 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
     // Missing: restored from the copy inside TeXShop. Not readable as UTF-8: repaired at the next launch
     // (TSLibraryRepairAll), the damaged file kept in the backups.
     TSLibraryRestoreMissingFile([self userRulesPath], [self bundledRulesPath], TSLibraryUTF8TextCheck());
+    [self updateUnchangedRulesAtPath:[self userRulesPath] bundledPath:[self bundledRulesPath]];
+}
+
+// The SHA-256 of the rules files that earlier versions of TeXShop put in place, in lowercase hexadecimal: every
+// version in the history of SpellingExclusions.txt. Add the digest of the current file when the file is changed
+// (run-spell-rules-update.py fails until it is there).
+static NSSet<NSString *> *TSEarlierBundledRules(void)
+{
+    return [NSSet setWithArray:@[
+        @"5297df6dd57cc4f82cf2275d14fc6ae2cbdab2c91adac5dda069fa8d06244ae1",
+        @"60ec2a4a635aac64c7938d8de21314f55414d15d75d61a5149878365c92ce711",
+        @"651238044dc5077b71be5ee3066c345c09c7a789943f3b1ebfd64906780c55dd",
+        @"68280c0fbfcbc5a3c4fa03fa0b1efe53806faa8e7fb04896b4614965dd067fcc",
+        @"861ecafd2a75d6deaf6478ac16adbf2e2f84964059fa49df440b4df3c8915892",
+        @"98817a772ef766e127bde057699feee6ba9e4926fc143786eaac708920d3e3ea",
+        @"c21d316ea520d07b1eca94224fa3e4432f07964ddaf880646a681827513d519b",
+        @"c6bf2321ac6a86e15f85b586135b2328cef5f7024398e553898a3c89ce1c8d5c",
+        @"c74e2748cfa17c778231382015a337e0b05a4ab56a656d420f04bc5d1c323bea",
+        @"d01c3d3ff14a7cf33e0bd6c6cffa7446ee0ec7b6c576e22381243af962067699",
+        @"d326e80d789fec0d03e5c1b57eccb1a71aea2a98eaddb9f1d10a1853ec02e604",
+        @"e45d3f050793110ba2ed0abaa0aff14f8c6a535fefa2499b431e4bedf3fb838e",
+        @"866fbe2599c1fd0e86d94cd36bbb746d719fb0ba00ddd3f04c66fe3c2d1ccc15",
+    ]];
+}
+
+static NSString *TSRulesDigest(NSData *data)
+{
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+    NSMutableString *key = [NSMutableString stringWithCapacity:2 * CC_SHA256_DIGEST_LENGTH];
+    for (NSUInteger i = 0; i < CC_SHA256_DIGEST_LENGTH; i++)
+        [key appendFormat:@"%02x", digest[i]];
+    return key;
+}
+
++ (BOOL)updateUnchangedRulesAtPath:(NSString *)path bundledPath:(NSString *)bundledPath
+{
+    if (path.length == 0 || bundledPath.length == 0) return NO;
+    NSData *user = [NSData dataWithContentsOfFile:path];
+    NSData *bundled = [NSData dataWithContentsOfFile:bundledPath];
+    if (!user || !bundled || [user isEqualToData:bundled]) return NO;
+    if (![TSEarlierBundledRules() containsObject:TSRulesDigest(user)]) return NO;
+    return [bundled writeToFile:path options:NSDataWritingAtomic error:NULL];
 }
 
 + (TSSpellExclusions *)sharedExclusions

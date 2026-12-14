@@ -83,8 +83,14 @@
 + (NSString *)bundledRulesPath;
 
 /*" Create ~/Library/TeXShop/SpellCheck and copy the bundled default rules file
-    there if the user has none. "*/
+    there if the user has none, or if the user's is an unedited earlier one. "*/
 + (void)installDefaultRulesIfNeeded;
+
+/*" Replace the rules file at `path` by the one at `bundledPath` if it is still
+    exactly a rules file that an earlier version of TeXShop put in place, so
+    that people who never edited it get the current rules. An edited file is
+    left as it is. Returns YES if the file was replaced. "*/
++ (BOOL)updateUnchangedRulesAtPath:(NSString *)path bundledPath:(NSString *)bundledPath;
 
 - (instancetype)initWithRulesFile:(NSString *)path;
 - (instancetype)initWithRulesText:(NSString *)text;
