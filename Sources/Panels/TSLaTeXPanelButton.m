@@ -47,12 +47,34 @@ NSString *TSLaTeXPanelInsertedName(NSString *command)
 	return found != nil ? [text substringWithRange:[found rangeAtIndex:1]] : nil;
 }
 
+// The marks #SEL#, #INS# and #PASTE# of a text, found once in the text as it is: what joins around a mark taken out is
+// not a mark.
+static NSArray<NSTextCheckingResult *> *TSMarksOfCommand(NSString *command)
+{
+	static NSRegularExpression *pattern;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		pattern = [NSRegularExpression regularExpressionWithPattern:@"#(?:SEL|INS|PASTE)#" options:0 error:NULL];
+	});
+	return [pattern matchesInString:command options:0 range:NSMakeRange(0, [command length])];
+}
+
 NSString *TSLaTeXPanelPlainCommand(NSString *command)
 {
-	NSString *plain = command;
-	for (NSString *mark in @[@"#SEL#", @"#INS#", @"#PASTE#"])
-		plain = [plain stringByReplacingOccurrencesOfString:mark withString:@""];
-	return plain;
+	NSMutableString *plain = [NSMutableString string];
+	NSUInteger from = 0;
+	for (NSTextCheckingResult *mark in TSMarksOfCommand(command)) {
+		NSRange range = [mark range];
+		[plain appendString:[command substringWithRange:NSMakeRange(from, range.location - from)]];
+		from = NSMaxRange(range);
+	}
+	[plain appendString:[command substringFromIndex:from]];
+	return [plain copy];
+}
+
+NSString *TSLaTeXPanelBlankTitle(void)
+{
+	return NSLocalizedString(@"(Blank)", @"LaTeX Panel: the title of a button whose text shows nothing");
 }
 
 // What is not seen in a title: White_Space, Default_Ignorable_Code_Point and the controls (Cc).
@@ -88,8 +110,7 @@ static BOOL TSIsInvisibleGrapheme(NSString *grapheme)
 NSString *TSLaTeXPanelTextTitle(NSString *command)
 {
 	NSMutableArray<NSString *> *marks = [NSMutableArray array];
-	NSRegularExpression *markPattern = [NSRegularExpression regularExpressionWithPattern:@"#(SEL|INS|PASTE)#" options:0 error:NULL];
-	for (NSTextCheckingResult *mark in [markPattern matchesInString:command options:0 range:NSMakeRange(0, [command length])])
+	for (NSTextCheckingResult *mark in TSMarksOfCommand(command))
 		[marks addObject:[command substringWithRange:[mark range]]];
 	NSString *text = TSLaTeXPanelPlainCommand(command);
 	__block NSString *title = nil;
@@ -132,9 +153,8 @@ NSString *TSLaTeXPanelShapeName(NSString *command)
 	NSString *plain = TSLaTeXPanelPlainCommand(command);
 	if (!TSIsInvisibleGrapheme(plain))
 		return plain;
-	// Nothing visible without the marks: the marks, as the title of the button has them (rule iv).
-	NSString *title = TSLaTeXPanelTextTitle(command);
-	return title ?: plain;
+	// Nothing visible without the marks: the marks, as the title of the button has them (rule iv), or the word for blank.
+	return TSLaTeXPanelTextTitle(command) ?: TSLaTeXPanelBlankTitle();
 }
 
 #pragma mark -
@@ -240,6 +260,23 @@ static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 	return [self.shapes filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(TSLaTeXPanelShape *shape, NSDictionary *bindings) {
 		return [shape isUsable];
 	}]];
+}
+
+- (NSString *)spokenNameOfShape:(TSLaTeXPanelShape *)shape
+{
+	NSArray<TSLaTeXPanelShape *> *usable = [self usableShapes];
+	NSUInteger index = [usable indexOfObjectIdenticalTo:shape];
+	if (index == NSNotFound)
+		index = [usable indexOfObject:shape];
+	NSString *name = TSLaTeXPanelShapeName(shape.command);
+	if (index == NSNotFound)
+		return name;
+	// A name another usable shape of the button has too: the place of the shape among them tells them apart.
+	for (NSUInteger other = 0; other < [usable count]; other++)
+		if (other != index && [TSLaTeXPanelShapeName(usable[other].command) isEqualToString:name])
+			return [NSString stringWithFormat:NSLocalizedString(@"%@, shape %lu", @"LaTeX Panel: the name of a shape and its place among the button's usable shapes, when another has the same name"),
+					name, (unsigned long)(index + 1)];
+	return name;
 }
 
 - (TSLaTeXPanelShape *)shapeWithIdentifier:(NSString *)identifier

@@ -145,6 +145,18 @@ static void CheckTitles(void)
 	Check([TSLaTeXPanelTextTitle(@"abcdefghijklmnop") isEqual:@"abcdefghijkl…"] && [TSLaTeXPanelTextTitle(@"abcdefghijkl") isEqual:@"abcdefghijkl"], @"titles: 12 visible characters, … only when more follow");
 	Check([TSLaTeXPanelTextTitle(@"  \n​\t\n  ab c  \nlater") isEqual:@"ab c"], @"titles: the first line with visible characters, without invisible ones at its ends");
 	Check([TSLaTeXPanelTextTitle(@"#SEL##INS#") isEqual:@"#SEL##INS#"] && TSLaTeXPanelTextTitle(@" \n ") == nil, @"titles: marks alone, or blank");
+	// The marks are found once in the text as it is: what joins around a mark taken out is kept (ninth audit 02).
+	NSDictionary<NSString *, NSString *> *joined = @{@"#IN#SEL#S#": @"#INS#", @"#SE#INS#L#": @"#SEL#", @"#PA#SEL#STE#": @"#PASTE#",
+		@"#IN#PASTE#S#x": @"#INS#x", @"##SEL#INS##": @"#INS##", @"#SEL##INS#": @""};
+	for (NSString *command in joined) {
+		NSString *plain = TSLaTeXPanelPlainCommand(command), *title = TSLaTeXPanelTextTitle(command), *name = TSLaTeXPanelShapeName(command);
+		NSString *expected = [joined[command] length] ? joined[command] : nil;
+		Check([plain isEqual:joined[command]] && (expected != nil ? [title isEqual:expected] && [name isEqual:expected]
+												  : [title isEqual:command] && [name isEqual:command]),
+			  [NSString stringWithFormat:@"titles: %@ loses only the marks it has (%@ | %@ | %@)", command, plain, title, name]);
+	}
+	Check([TSLaTeXPanelShapeName(@" ") isEqual:TSLaTeXPanelBlankTitle()] && [TSLaTeXPanelShapeName(@"\t\n") isEqual:TSLaTeXPanelBlankTitle()]
+		  && [TSLaTeXPanelBlankTitle() length] > 0, @"names of shapes: blank is named by the word for blank (ninth audit 01)");
 	Check([TSLaTeXPanelTextTitle(@"\U0001F468‍\U0001F469‍\U0001F467#SEL#x") isEqual:@"\U0001F468‍\U0001F469‍\U0001F467x"], @"titles: a family emoji is one character with its joiners");
 	Check([TSLaTeXPanelTextTitle(@"a​b​c​d​e​f​g​h​i​j​k​l​m") isEqual:@"a​b​c​d​e​f​g​h​i​j​k​l…"],
 		  @"titles: invisible characters between are kept and not counted");

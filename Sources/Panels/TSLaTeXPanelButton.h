@@ -26,8 +26,11 @@ FOUNDATION_EXPORT NSString *_Nullable TSLaTeXPanelTextTitle(NSString *command);
 /// A text without the marks #SEL#, #INS# and #PASTE#, as VoiceOver reads a command.
 FOUNDATION_EXPORT NSString *TSLaTeXPanelPlainCommand(NSString *command);
 /// The name of a shape in the menus of a button and its VoiceOver actions: its command without the marks #SEL#, #INS#
-/// and #PASTE#, or the marks themselves when nothing else is visible (as rule iv of a title).
+/// and #PASTE#, or the marks themselves when nothing else is visible (as rule iv of a title), or the word for blank
+/// when not even a mark is there.
 FOUNDATION_EXPORT NSString *TSLaTeXPanelShapeName(NSString *command);
+/// The title of a text that shows nothing and has no mark: "(Blank)" in the language of the app.
+FOUNDATION_EXPORT NSString *TSLaTeXPanelBlankTitle(void);
 
 @interface TSLaTeXPanelShape : NSObject <NSCopying>
 
@@ -68,6 +71,9 @@ FOUNDATION_EXPORT NSString *TSLaTeXPanelShapeName(NSString *command);
 @property (readonly, copy, nullable) NSString *chosenShapeIdentifier;
 
 @property (readonly, copy) NSArray<TSLaTeXPanelShape *> *usableShapes;
+/// The name of a usable shape of the button as menus and VoiceOver say it: TSLaTeXPanelShapeName, with its place
+/// among the usable shapes when another of them has the same name.
+- (NSString *)spokenNameOfShape:(TSLaTeXPanelShape *)shape;
 /// The shape the button shows and inserts: the one chosen, or when it is not usable the first usable one.
 @property (readonly, nullable) TSLaTeXPanelShape *displayedShape;
 /// The shape chosen when none is kept: the first usable shape in the present order.

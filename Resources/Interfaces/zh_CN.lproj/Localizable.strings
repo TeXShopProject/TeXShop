@@ -700,6 +700,7 @@
 "%@ could not be checked: %@" = "无法检查“%@”：%@";
 
 /* Settings › LaTeX Panel, and the LaTeX Panel */
+"%@, shape %lu" = "%@，第%lu个";
 "%lu shapes" = "%lu个字形";
 "1 shape" = "1个字形";
 "(Blank)" = "（空白）";

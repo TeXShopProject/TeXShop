@@ -703,6 +703,7 @@
 "%@ could not be checked: %@" = "Não foi possível verificar %@: %@";
 
 /* Settings › LaTeX Panel, and the LaTeX Panel */
+"%@, shape %lu" = "%@, forma %lu";
 "%lu shapes" = "%lu formas";
 "1 shape" = "1 forma";
 "(Blank)" = "(Espaços)";

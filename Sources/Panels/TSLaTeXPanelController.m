@@ -571,7 +571,7 @@ static id _sharedInstance = nil;
 	if ([shapes count] >= 2)
 		for (TSLaTeXPanelShape *shape in shapes) {
 			NSString *shapeIdentifier = shape.identifier, *command = shape.command;
-			[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:TSLaTeXPanelShapeName(command) handler:^BOOL{
+			[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:[button spokenNameOfShape:shape] handler:^BOOL{
 				TSLaTeXPanelButton *now = again();
 				TSLaTeXPanelShape *chosen = [now shapeWithIdentifier:shapeIdentifier];
 				if (now == nil || [now.usableShapes count] < 2 || ![chosen isUsable] || ![chosen.command isEqualToString:command])
@@ -654,7 +654,7 @@ static id _sharedInstance = nil;
 	if ([button.usableShapes count] >= 2) {
 		[menu addItem:[NSMenuItem separatorItem]];
 		for (TSLaTeXPanelShape *shape in button.usableShapes) {
-			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSLaTeXPanelShapeName(shape.command) action:@selector(chooseShapeFromMenu:) keyEquivalent:@""];
+			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:[button spokenNameOfShape:shape] action:@selector(chooseShapeFromMenu:) keyEquivalent:@""];
 			[item setTarget:self];
 			[item setRepresentedObject:choice(shape)];
 			[item setState:[shape.identifier isEqualToString:displayed.identifier ?: @""] ? NSControlStateValueOn : NSControlStateValueOff];
@@ -733,7 +733,7 @@ static id _sharedInstance = nil;
 	NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
 	TSLaTeXPanelShape *displayed = button.displayedShape;
 	for (TSLaTeXPanelShape *shape in button.usableShapes) {
-		NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSLaTeXPanelShapeName(shape.command)
+		NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:[button spokenNameOfShape:shape]
 													  action:@selector(chooseShapeFromMenu:) keyEquivalent:@""];
 		TSLaTeXPanelShapeChoice *choice = [[TSLaTeXPanelShapeChoice alloc] init];
 		choice.button = button.identifier;

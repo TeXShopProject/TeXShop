@@ -723,6 +723,7 @@
 "“%@” is not found." = "“%@”が見つかりません。";
 
 /* Settings › LaTeX Panel, and the LaTeX Panel */
+"%@, shape %lu" = "%@、%lu番目";
 "%lu shapes" = "字形%lu個";
 "1 shape" = "字形1個";
 "(Blank)" = "（空白）";

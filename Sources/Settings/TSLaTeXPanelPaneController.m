@@ -2056,8 +2056,9 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	cell.radio.state = [shape.identifier isEqualToString:button.displayedShape.identifier ?: @""] ? NSControlStateValueOn : NSControlStateValueOff;
 	cell.radio.enabled = [shape isUsable] && [self canChange];
 	NSString *first = TSFirstLineOfCommand(shape.command);
-	// A command of marks only is named by its marks, as its title and the panel's menus name it.
-	cell.radio.accessibilityLabel = [shape isUsable] ? TSLaTeXPanelShapeName(shape.command)
+	// Named as the panel's menus name the shape: a command of marks only by its marks, a blank one by the word for
+	// blank, and a name two shapes share with the place of the shape.
+	cell.radio.accessibilityLabel = [shape isUsable] ? [button spokenNameOfShape:shape]
 		: NSLocalizedString(@"Draft", @"Settings › LaTeX Panel: a shape that inserts nothing, as VoiceOver reads it");
 	cell.picture = [[NSImageView alloc] init];
 	cell.picture.translatesAutoresizingMaskIntoConstraints = NO;

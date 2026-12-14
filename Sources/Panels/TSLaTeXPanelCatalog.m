@@ -267,11 +267,6 @@ static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 	return [[TSLaTeXPanelFace alloc] initWithTitle:title pictureName:nil accessibilityLabel:title enabled:enabled];
 }
 
-static NSString *TSBlankTitle(void)
-{
-	return NSLocalizedString(@"(Blank)", @"LaTeX Panel: the title of a button whose text shows nothing");
-}
-
 static NSString *TSEmptyTitle(void)
 {
 	return NSLocalizedString(@"(Empty)", @"LaTeX Panel: the title of a button that inserts nothing");
@@ -310,7 +305,7 @@ static NSString *TSEmptyTitle(void)
 				return face;
 		}
 	}
-	NSString *title = TSLaTeXPanelInsertedName(shape.command) ?: TSLaTeXPanelTextTitle(shape.command) ?: TSBlankTitle();
+	NSString *title = TSLaTeXPanelInsertedName(shape.command) ?: TSLaTeXPanelTextTitle(shape.command) ?: TSLaTeXPanelBlankTitle();
 	return [[TSLaTeXPanelFace alloc] initWithTitle:title pictureName:nil accessibilityLabel:title enabled:YES];
 }
 

@@ -775,6 +775,39 @@ static void CheckPane(void)
 		[store takeInStoredValue];
 	}
 
+	// Blank shapes are named by the word for blank, two of them apart by their places; a draft is named Draft (ninth
+	// audit 01).
+	{
+		NSString *custom = @"u:00000000-0000-0000-0000-0000000000E1";
+		defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[@{@"ID": custom, @"Shapes": @[
+			Shape(@"u:00000000-0000-0000-0000-0000000000E2", @" "), Shape(@"u:00000000-0000-0000-0000-0000000000E3", @"\t"),
+			Shape(@"u:00000000-0000-0000-0000-0000000000E4", @"")]}]};
+		[store takeInStoredValue];
+		[pane showGroup:@"Customized" button:custom];
+		id<NSTableViewDelegate> rows = (id<NSTableViewDelegate>)pane;
+		NSButton *(^radio)(NSInteger) = ^NSButton *(NSInteger index) {
+			return [(NSTableCellView *)[rows tableView:pane.shapeTable viewForTableColumn:pane.shapeTable.tableColumns.firstObject row:index] valueForKey:@"radio"];
+		};
+		NSButton *space = radio(0), *tab = radio(1), *draft = radio(2);
+		NSString *blank = NSLocalizedString(@"(Blank)", @"");
+		NSString *first = [NSString stringWithFormat:NSLocalizedString(@"%@, shape %lu", @""), blank, 1UL];
+		NSString *second = [NSString stringWithFormat:NSLocalizedString(@"%@, shape %lu", @""), blank, 2UL];
+		Check(pane.shapeTable.numberOfRows == 3 && space.enabled && tab.enabled && [space.accessibilityLabel isEqual:first]
+			  && [tab.accessibilityLabel isEqual:second] && ![first isEqual:second] && [first hasPrefix:blank],
+			  [NSString stringWithFormat:@"ninth 01: the radio buttons of a space and a tab are named blank, apart (%@ | %@)", space.accessibilityLabel, tab.accessibilityLabel]);
+		Check(!draft.enabled && [draft.accessibilityLabel isEqual:NSLocalizedString(@"Draft", @"")],
+			  [NSString stringWithFormat:@"ninth 01: a draft is named Draft (%@)", draft.accessibilityLabel]);
+		// One blank shape alone is named blank, with no place.
+		defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[@{@"ID": custom, @"Shapes": @[
+			Shape(@"u:00000000-0000-0000-0000-0000000000E2", @" "), Shape(@"u:00000000-0000-0000-0000-0000000000E3", @"x")]}]};
+		[store takeInStoredValue];
+		[pane showGroup:@"Customized" button:custom];
+		Check([radio(0).accessibilityLabel isEqual:blank] && [radio(1).accessibilityLabel isEqual:@"x"],
+			  [NSString stringWithFormat:@"ninth 01: a blank shape no other shares its name with is named blank (%@ | %@)", radio(0).accessibilityLabel, radio(1).accessibilityLabel]);
+		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+	}
+
 	// The chevron in the color of the cell's text: at least 3:1 to the cell, light and dark, chosen or not (07).
 	for (NSAppearanceName name in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
 		for (NSNumber *selected in @[@NO, @YES]) {
@@ -1027,7 +1060,8 @@ static void CheckPanel(NSString *nib)
 	// right-click menu, the chevron's menu and the VoiceOver actions (fourth audit 04).
 	TSLaTeXPanelShape *sample = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Math.6/x" command:@"  #INS#\n" defaultCommand:nil pictureName:nil];
 	Check([TSLaTeXPanelShapeName(sample.command) isEqual:@"#INS#"] && [TSLaTeXPanelShapeName(@"\\a#SEL#") isEqual:@"\\a"]
-		  && [TSLaTeXPanelShapeName(@"#SEL##PASTE#") isEqual:@"#SEL##PASTE#"],
+		  && [TSLaTeXPanelShapeName(@"#SEL##PASTE#") isEqual:@"#SEL##PASTE#"] && [TSLaTeXPanelShapeName(@"#IN#SEL#S#") isEqual:@"#INS#"]
+		  && [TSLaTeXPanelShapeName(@"#SE#INS#L#") isEqual:@"#SEL#"],
 		  [NSString stringWithFormat:@"the name of a shape: the marks only when nothing else shows (%@)", TSLaTeXPanelShapeName(sample.command)]);
 	for (NSString *mark in @[@"#SEL#", @"#PASTE#", @"#INS#"]) {
 		[pane showGroup:@"Math" button:@"Math.6"];
@@ -1052,6 +1086,37 @@ static void CheckPanel(NSString *nib)
 	}
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
+
+	// Blank shapes of one button are named by the word for blank and their places in the VoiceOver actions, the
+	// right-click menu and the chevron's menu (ninth audit 01).
+	{
+		NSString *custom = @"u:00000000-0000-0000-0000-0000000000F1";
+		[defaults setObject:@{@"Version": @1, @"Custom": @[@{@"ID": custom, @"Shapes": @[
+			Shape(@"u:00000000-0000-0000-0000-0000000000F2", @" "), Shape(@"u:00000000-0000-0000-0000-0000000000F3", @"\t"),
+			Shape(@"u:00000000-0000-0000-0000-0000000000F4", @"")]}]} forKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+		NSMatrix *blanks = [panel valueForKey:@"custombuttonmatrix"];
+		NSString *blank = NSLocalizedString(@"(Blank)", @"");
+		NSString *first = [NSString stringWithFormat:NSLocalizedString(@"%@, shape %lu", @""), blank, 1UL];
+		NSString *second = [NSString stringWithFormat:NSLocalizedString(@"%@, shape %lu", @""), blank, 2UL];
+		NSArray<NSAccessibilityCustomAction *> *named = [blanks cellWithTag:0].accessibilityCustomActions;
+		ClickAt(blanks, 0, NO, NSEventTypeRightMouseDown);
+		[blanks.menu.delegate menuNeedsUpdate:blanks.menu];
+		CurrentFake = nil;
+		LastPoppedMenu = nil;
+		ClickAt(blanks, 0, YES, NSEventTypeLeftMouseUp);
+		[panel putcustomized:blanks];
+		CurrentFake = nil;
+		NSMenu *chevron = LastPoppedMenu;
+		NSString *insert = [NSString stringWithFormat:NSLocalizedString(@"Insert “%@”", @""), blank];
+		Check(named.count == 4 && [named[0].name isEqual:insert] && [named[1].name isEqual:first] && [named[2].name isEqual:second]
+			  && blanks.menu.numberOfItems == 6 && [[blanks.menu itemAtIndex:2].title isEqual:first] && [[blanks.menu itemAtIndex:3].title isEqual:second]
+			  && chevron.numberOfItems == 2 && [[chevron itemAtIndex:0].title isEqual:first] && [[chevron itemAtIndex:1].title isEqual:second],
+			  [NSString stringWithFormat:@"ninth 01: a space and a tab are blank, apart: actions %@, menu %@, chevron %@",
+			   [named valueForKey:@"name"], [blanks.menu.itemArray valueForKey:@"title"], [chevron.itemArray valueForKey:@"title"]]);
+		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+	}
 
 	// An action is for its button wherever the button goes: moved, the actions made before still work; deleted, they
 	// fail (fourth audit 03).
