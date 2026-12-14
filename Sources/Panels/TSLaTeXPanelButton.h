@@ -33,6 +33,10 @@ FOUNDATION_EXPORT NSString *TSLaTeXPanelShapeName(NSString *command);
 FOUNDATION_EXPORT NSString *TSLaTeXPanelCommandName(NSString *command);
 /// The title of a text that shows nothing and has no mark: "(Blank)" in the language of the app.
 FOUNDATION_EXPORT NSString *TSLaTeXPanelBlankTitle(void);
+/// Names told apart: while some are the same, each of those not numbered yet gets its place (1 for the first) by the
+/// format, a string with %@ for the name and %lu for the place; when all of those are numbered already, all of them
+/// get it again. Places are each their own, so the names end up all different.
+FOUNDATION_EXPORT NSArray<NSString *> *TSLaTeXPanelDistinctNames(NSArray<NSString *> *names, NSString *format);
 
 @interface TSLaTeXPanelShape : NSObject <NSCopying>
 
@@ -73,8 +77,8 @@ FOUNDATION_EXPORT NSString *TSLaTeXPanelBlankTitle(void);
 @property (readonly, copy, nullable) NSString *chosenShapeIdentifier;
 
 @property (readonly, copy) NSArray<TSLaTeXPanelShape *> *usableShapes;
-/// The name of a usable shape of the button as menus and VoiceOver say it: TSLaTeXPanelShapeName, with its place
-/// among the usable shapes when another of them has the same name.
+/// The name of a usable shape of the button as menus and VoiceOver say it: TSLaTeXPanelShapeName, told apart from the
+/// names of the other usable shapes by TSLaTeXPanelDistinctNames with their places among them.
 - (NSString *)spokenNameOfShape:(TSLaTeXPanelShape *)shape;
 /// The shape the button shows and inserts: the one chosen, or when it is not usable the first usable one.
 @property (readonly, nullable) TSLaTeXPanelShape *displayedShape;

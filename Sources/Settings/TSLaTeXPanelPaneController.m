@@ -937,14 +937,6 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	return [self.store.catalog faceOfButton:button compiledTitle:nil language:[self language]];
 }
 
-// How the button would look showing this shape alone, without the name the user gave it.
-- (TSLaTeXPanelFace *)faceOfShape:(TSLaTeXPanelShape *)shape ofButton:(TSLaTeXPanelButton *)button
-{
-	TSLaTeXPanelButton *alone = [[TSLaTeXPanelButton alloc] initWithIdentifier:button.identifier group:button.group explicitTitle:nil
-																	   shapes:@[shape] chosenShapeIdentifier:shape.identifier];
-	return [self faceOf:alone];
-}
-
 - (NSString *)titleOf:(TSLaTeXPanelButton *)button
 {
 	TSLaTeXPanelFace *face = [self faceOf:button];
@@ -2066,9 +2058,9 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	NSString *pictureName = shape.shownPictureName;
 	cell.picture.image = pictureName != nil ? [NSImage imageNamed:pictureName] : nil;
 	// With no picture the place of the picture takes no width and is not there for VoiceOver; a usable shape shows its
-	// title there instead, as a button showing it would.
+	// name there instead (the title of rule iv), as its radio button and the panel's menus name it.
 	cell.picture.hidden = cell.picture.image == nil;
-	NSString *title = cell.picture.hidden && [shape isUsable] ? [self faceOfShape:shape ofButton:button].title : @"";
+	NSString *title = cell.picture.hidden && [shape isUsable] ? TSLaTeXPanelShapeName(shape.command) : @"";
 	cell.title = [NSTextField labelWithString:title];
 	cell.title.translatesAutoresizingMaskIntoConstraints = NO;
 	cell.title.hidden = [title length] == 0;

@@ -832,6 +832,57 @@ static void CheckPane(void)
 		[store takeInStoredValue];
 	}
 
+	// A name with a place added that is the name of another shape is told apart again, so the radio buttons of one
+	// button are all named differently; a row with no picture shows the title of rule iv, as its radio button is named
+	// (tenth audit 01, 02).
+	{
+		NSString *custom = @"u:00000000-0000-0000-0000-0000000000E9";
+		NSString *format = NSLocalizedString(@"%@, shape %lu", @"");
+		NSString *numbered = [NSString stringWithFormat:format, @"x", 1UL];
+		defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[@{@"ID": custom, @"Shapes": @[
+			Shape(@"u:00000000-0000-0000-0000-0000000000EA", @"x"), Shape(@"u:00000000-0000-0000-0000-0000000000EB", @"x#INS#"),
+			Shape(@"u:00000000-0000-0000-0000-0000000000EC", numbered), Shape(@"u:00000000-0000-0000-0000-0000000000ED", @"\\textbf{X}")]}]};
+		[store takeInStoredValue];
+		[pane showGroup:@"Customized" button:custom];
+		id<NSTableViewDelegate> rows = (id<NSTableViewDelegate>)pane;
+		NSTableCellView *(^row)(NSInteger) = ^NSTableCellView *(NSInteger index) {
+			return (NSTableCellView *)[rows tableView:pane.shapeTable viewForTableColumn:pane.shapeTable.tableColumns.firstObject row:index];
+		};
+		NSMutableArray<NSString *> *labels = [NSMutableArray array], *titles = [NSMutableArray array];
+		for (NSInteger index = 0; index < 4; index++) {
+			NSTableCellView *cell = row(index);
+			[labels addObject:((NSButton *)[cell valueForKey:@"radio"]).accessibilityLabel ?: @""];
+			[titles addObject:((NSTextField *)[cell valueForKey:@"title"]).stringValue ?: @""];
+		}
+		NSArray *expected = @[numbered, [NSString stringWithFormat:format, @"x", 2UL], [NSString stringWithFormat:format, numbered, 3UL], @"\\textbf{X}"];
+		Check(pane.shapeTable.numberOfRows == 4 && [labels isEqual:expected] && [[NSSet setWithArray:labels] count] == 4,
+			  [NSString stringWithFormat:@"tenth 01: the radio buttons of x, x#INS# and %@ are all named apart (%@)", numbered, [labels componentsJoinedByString:@" | "]]);
+		Check([titles[3] isEqual:@"\\textbf{X}"] && [titles[3] isEqual:labels[3]] && [titles[3] isEqual:TSLaTeXPanelShapeName(@"\\textbf{X}")]
+			  && [titles[0] isEqual:@"x"] && [titles[1] isEqual:@"x"] && [titles[2] isEqual:numbered],
+			  [NSString stringWithFormat:@"tenth 02: a row with no picture shows the title of rule iv, as its radio button (%@)", [titles componentsJoinedByString:@" | "]]);
+		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+	}
+
+	// Names are told apart with the formats of English and Japanese alike (tenth audit 01).
+	for (NSString *format in @[@"%@, shape %lu", @"%@\u3001%lu\u756A\u76EE"]) {
+		NSString *numbered = [NSString stringWithFormat:format, @"x", 1UL];
+		NSArray<NSString *> *names = TSLaTeXPanelDistinctNames(@[@"x", TSLaTeXPanelShapeName(@"x#INS#"), TSLaTeXPanelShapeName(numbered)], format);
+		NSArray *expected = @[numbered, [NSString stringWithFormat:format, @"x", 2UL], [NSString stringWithFormat:format, numbered, 3UL]];
+		Check([names isEqual:expected] && [[NSSet setWithArray:names] count] == 3,
+			  [NSString stringWithFormat:@"tenth 01: x, x#INS# and %@ are named apart (%@)", numbered, [names componentsJoinedByString:@" | "]]);
+		NSArray<NSString *> *blanks = TSLaTeXPanelDistinctNames(@[@"(Blank)", @"(Blank)", @"y"], format);
+		Check([blanks isEqual:@[[NSString stringWithFormat:format, @"(Blank)", 1UL], [NSString stringWithFormat:format, @"(Blank)", 2UL], @"y"]],
+			  [NSString stringWithFormat:@"tenth 01: two blanks are numbered once, the other name kept (%@)", [blanks componentsJoinedByString:@" | "]]);
+	}
+	// The Japanese format is the one the app has.
+	{
+		NSString *strings = [[NSString stringWithUTF8String:__FILE__] stringByDeletingLastPathComponent];
+		strings = [[strings stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"Resources/Interfaces/ja.lproj/Localizable.strings"];
+		NSDictionary *japanese = [NSDictionary dictionaryWithContentsOfFile:strings];
+		Check([japanese[@"%@, shape %lu"] isEqual:@"%@\u3001%lu\u756A\u76EE"], [NSString stringWithFormat:@"tenth 01: the Japanese format is %@", japanese[@"%@, shape %lu"]]);
+	}
+
 	// The chevron in the color of the cell's text: at least 3:1 to the cell, light and dark, chosen or not (07).
 	for (NSAppearanceName name in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
 		for (NSNumber *selected in @[@NO, @YES]) {
@@ -1170,6 +1221,36 @@ static void CheckPanel(NSString *nib)
 			  && chevron.numberOfItems == 3 && [[chevron.itemArray valueForKey:@"title"] isEqual:expected],
 			  [NSString stringWithFormat:@"ninth 01: long and many-line shapes are named by their titles: actions %@, menu %@, chevron %@",
 			   [named valueForKey:@"name"], [longs.menu.itemArray valueForKey:@"title"], [chevron.itemArray valueForKey:@"title"]]);
+		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+	}
+
+	// A name with a place added that is the name of another shape is told apart again in the VoiceOver actions, the
+	// right-click menu and the chevron's menu (tenth audit 01).
+	{
+		NSString *custom = @"u:00000000-0000-0000-0000-0000000000F9";
+		NSString *format = NSLocalizedString(@"%@, shape %lu", @"");
+		NSString *numbered = [NSString stringWithFormat:format, @"x", 1UL];
+		[defaults setObject:@{@"Version": @1, @"Custom": @[@{@"ID": custom, @"Shapes": @[
+			Shape(@"u:00000000-0000-0000-0000-0000000000FA", @"x"), Shape(@"u:00000000-0000-0000-0000-0000000000FB", @"x#INS#"),
+			Shape(@"u:00000000-0000-0000-0000-0000000000FC", numbered)]}]} forKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+		NSMatrix *xs = [panel valueForKey:@"custombuttonmatrix"];
+		NSArray<NSAccessibilityCustomAction *> *named = [xs cellWithTag:0].accessibilityCustomActions;
+		ClickAt(xs, 0, NO, NSEventTypeRightMouseDown);
+		[xs.menu.delegate menuNeedsUpdate:xs.menu];
+		CurrentFake = nil;
+		LastPoppedMenu = nil;
+		ClickAt(xs, 0, YES, NSEventTypeLeftMouseUp);
+		[panel putcustomized:xs];
+		CurrentFake = nil;
+		NSMenu *chevron = LastPoppedMenu;
+		NSArray *expected = @[numbered, [NSString stringWithFormat:format, @"x", 2UL], [NSString stringWithFormat:format, numbered, 3UL]];
+		Check(named.count == 5 && [[[named valueForKey:@"name"] subarrayWithRange:NSMakeRange(1, 3)] isEqual:expected]
+			  && xs.menu.numberOfItems == 7 && [[[xs.menu.itemArray valueForKey:@"title"] subarrayWithRange:NSMakeRange(2, 3)] isEqual:expected]
+			  && chevron.numberOfItems == 3 && [[chevron.itemArray valueForKey:@"title"] isEqual:expected] && [[NSSet setWithArray:expected] count] == 3,
+			  [NSString stringWithFormat:@"tenth 01: x, x#INS# and %@ are named apart: actions %@, menu %@, chevron %@", numbered,
+			   [named valueForKey:@"name"], [xs.menu.itemArray valueForKey:@"title"], [chevron.itemArray valueForKey:@"title"]]);
 		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 		[store takeInStoredValue];
 	}

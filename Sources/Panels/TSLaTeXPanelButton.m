@@ -155,6 +155,31 @@ NSString *TSLaTeXPanelShapeName(NSString *command)
 	return TSLaTeXPanelTextTitle(command) ?: TSLaTeXPanelBlankTitle();
 }
 
+NSArray<NSString *> *TSLaTeXPanelDistinctNames(NSArray<NSString *> *names, NSString *format)
+{
+	NSMutableArray<NSString *> *result = [names mutableCopy];
+	NSMutableIndexSet *numbered = [NSMutableIndexSet indexSet];
+	// Each round numbers at least one name or numbers again names that differ only by their places, so a few rounds
+	// end it; the bound only keeps a format without the place from going on for ever.
+	for (NSUInteger round = 0; round <= 2 * [names count]; round++) {
+		NSCountedSet<NSString *> *counted = [[NSCountedSet alloc] initWithArray:result];
+		NSMutableIndexSet *shared = [NSMutableIndexSet indexSet];
+		for (NSUInteger index = 0; index < [result count]; index++)
+			if ([counted countForObject:result[index]] > 1)
+				[shared addIndex:index];
+		if ([shared count] == 0)
+			break;
+		NSMutableIndexSet *fresh = [shared mutableCopy];
+		[fresh removeIndexes:numbered];
+		NSIndexSet *toNumber = [fresh count] ? fresh : shared;
+		[toNumber enumerateIndexesUsingBlock:^(NSUInteger index, BOOL *stop) {
+			result[index] = [NSString stringWithFormat:format, result[index], (unsigned long)(index + 1)];
+		}];
+		[numbered addIndexes:toNumber];
+	}
+	return [result copy];
+}
+
 NSString *TSLaTeXPanelCommandName(NSString *command)
 {
 	NSString *plain = TSLaTeXPanelPlainCommand(command);
@@ -272,15 +297,15 @@ static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 	NSUInteger index = [usable indexOfObjectIdenticalTo:shape];
 	if (index == NSNotFound)
 		index = [usable indexOfObject:shape];
-	NSString *name = TSLaTeXPanelShapeName(shape.command);
 	if (index == NSNotFound)
-		return name;
-	// A name another usable shape of the button has too: the place of the shape among them tells them apart.
-	for (NSUInteger other = 0; other < [usable count]; other++)
-		if (other != index && [TSLaTeXPanelShapeName(usable[other].command) isEqualToString:name])
-			return [NSString stringWithFormat:NSLocalizedString(@"%@, shape %lu", @"LaTeX Panel: the name of a shape and its place among the button's usable shapes, when another has the same name"),
-					name, (unsigned long)(index + 1)];
-	return name;
+		return TSLaTeXPanelShapeName(shape.command);
+	// The names of all the usable shapes of the button are told apart together, so that a name with a place added
+	// is not the name of another shape either.
+	NSMutableArray<NSString *> *names = [NSMutableArray arrayWithCapacity:[usable count]];
+	for (TSLaTeXPanelShape *each in usable)
+		[names addObject:TSLaTeXPanelShapeName(each.command)];
+	NSString *format = NSLocalizedString(@"%@, shape %lu", @"LaTeX Panel: the name of a shape and its place among the button's usable shapes, when another has the same name");
+	return TSLaTeXPanelDistinctNames(names, format)[index];
 }
 
 - (TSLaTeXPanelShape *)shapeWithIdentifier:(NSString *)identifier
