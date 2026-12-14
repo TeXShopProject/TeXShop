@@ -911,6 +911,53 @@ static void CheckPane(void)
 			double contrast = ChevronContrast(name, selected.boolValue);
 			Check(contrast >= 3, [NSString stringWithFormat:@"the chevron stands out %.2f:1 (%@, %@)", contrast, name, selected.boolValue ? @"chosen" : @"not chosen"]);
 		}
+
+	// The pane follows the screen as the panel does: a narrower screen makes the cells narrower at once, the button
+	// chosen, the place scrolled to and what is typed (with the focus and its selection) kept (fourteenth audit 01).
+	{
+		[store modifyButton:@"Functions.0" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
+			return [b buttonWithCommand:@"\\averyveryverylongoperatornameforthecheck" ofShape:@"Functions.0/cos"]; }];
+		TSLaTeXPanelLayout.visibleFrameForChecks = [NSValue valueWithRect:NSMakeRect(0, 0, 1440, 900)];
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+		NSString *chosen = [store buttonsOfGroup:@"Customized"][1].identifier;
+		[pane showGroup:@"Customized" button:chosen];
+		CGFloat wide = NSWidth(pane.grid.cells.firstObject.frame);
+		NSScrollView *scroll = pane.grid.enclosingScrollView;
+		[scroll.contentView scrollToPoint:NSMakePoint(40, scroll.contentView.bounds.origin.y)];
+		[scroll reflectScrolledClipView:scroll.contentView];
+		CGFloat scrolled = scroll.contentView.bounds.origin.x;
+		NSString *saved = [store buttonWithIdentifier:chosen].displayedShape.command;
+		Type(pane, pane.commandView, @"\\typedwhilethescreenchanges");
+		[pane.commandView setSelectedRange:NSMakeRange(3, 4)];
+		id storedBefore = store.storedValue;
+		TSLaTeXPanelLayout.visibleFrameForChecks = [NSValue valueWithRect:NSMakeRect(0, 0, 640, 900)];
+		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+		CGFloat narrow = NSWidth(pane.grid.cells.firstObject.frame);
+		CGFloat most = MAX(0, NSWidth(pane.grid.frame) - NSWidth(scroll.contentView.bounds));
+		Check(wide > narrow && [pane.group isEqual:@"Customized"] && [pane.buttonIdentifier isEqual:chosen]
+			  && [pane.grid cellOfButton:chosen].selected && scroll.contentView.bounds.origin.x == MIN(scrolled, most),
+			  [NSString stringWithFormat:@"fourteenth 01: a narrower screen narrows the cells at once (%.0f to %.0f), the button chosen and the place scrolled to kept (%.0f to %.0f)",
+			   wide, narrow, scrolled, scroll.contentView.bounds.origin.x]);
+		Check([pane.commandView.string isEqual:@"\\typedwhilethescreenchanges"] && pane.view.window.firstResponder == pane.commandView
+			  && NSEqualRanges(pane.commandView.selectedRange, NSMakeRange(3, 4)) && [[store buttonWithIdentifier:chosen].displayedShape.command isEqual:saved]
+			  && (store.storedValue == storedBefore || [store.storedValue isEqual:storedBefore]),
+			  @"fourteenth 01: what is typed is neither saved nor dropped, and keeps the focus and its selection");
+		// Reselected, the group has the same cells.
+		[pane commitPendingEdit];
+		[pane showGroup:@"Customized" button:chosen];
+		Check(NSWidth(pane.grid.cells.firstObject.frame) == narrow, @"fourteenth 01: the cells as the group chosen again has them");
+		// The window of the pane moving to another screen asks again too; another window does not.
+		TSLaTeXPanelLayout.visibleFrameForChecks = [NSValue valueWithRect:NSMakeRect(0, 0, 1440, 900)];
+		NSWindow *other = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 10, 10) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+		other.releasedWhenClosed = NO;
+		[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeScreenNotification object:other];
+		Check(NSWidth(pane.grid.cells.firstObject.frame) == narrow, @"fourteenth 01: another window changing its screen leaves the cells");
+		[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeScreenNotification object:window];
+		Check(NSWidth(pane.grid.cells.firstObject.frame) == wide, @"fourteenth 01: the pane's window changing its screen sizes the cells again");
+		TSLaTeXPanelLayout.visibleFrameForChecks = nil;
+		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+	}
 	[window close];
 }
 

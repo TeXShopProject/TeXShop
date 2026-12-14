@@ -368,6 +368,11 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 														 name:TSLaTeXPanelWillMakeMenuNotification object:nil];
 		}
 		[defaults addObserver:self forKeyPath:TSOutlinesKey options:0 context:NULL];
+		// The cells take their sizes from the screen the panel goes by (TSLaTeXPanelLayout), as the panel does.
+		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)
+													 name:NSApplicationDidChangeScreenParametersNotification object:nil];
+		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)
+													 name:NSWindowDidChangeScreenNotification object:nil];
 	}
 	return self;
 }
@@ -1004,6 +1009,25 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	CGFloat scroller = NSWidth([self.grid frame]) > NSWidth([self.gridScroll frame]) && NSWidth([self.gridScroll frame]) > 0
 		? [NSScroller scrollerWidthForControlSize:NSControlSizeRegular scrollerStyle:[NSScroller preferredScrollerStyle]] : 0;
 	self.gridHeight.constant = NSHeight([self.grid frame]) + 2 + scroller;
+}
+
+// The screen the sizes go by may have changed: only the sizes of the cells are made again. The selection, the place
+// scrolled to and what is being typed (with the focus) stay as they are.
+- (void)screensDidChange:(NSNotification *)notification
+{
+	if (![self isViewLoaded] || self.store == nil)
+		return;
+	if ([notification.name isEqualToString:NSWindowDidChangeScreenNotification]) {
+		id window = notification.object;
+		if (window == nil || (window != TSLaTeXPanelLayout.panelWindow && window != self.view.window))
+			return;
+	}
+	NSClipView *clip = self.gridScroll.contentView;
+	NSPoint place = clip.bounds.origin;
+	[self reloadGrid];
+	[self.gridScroll layoutSubtreeIfNeeded];
+	[clip scrollToPoint:[clip constrainBoundsRect:NSMakeRect(place.x, place.y, NSWidth(clip.bounds), NSHeight(clip.bounds))].origin];
+	[self.gridScroll reflectScrolledClipView:clip];
 }
 
 // Shows the store: the groups, the buttons, the shapes and the fields, all but what is being typed.
