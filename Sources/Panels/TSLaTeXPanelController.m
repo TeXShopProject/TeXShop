@@ -290,6 +290,7 @@ static id _sharedInstance = nil;
 					[cell setEnabled:NO];
 					[cell setTitle:@""];
 					[cell setImage:nil];
+					[cell setAccessibilityElement:NO];
 					[cell setAccessibilityLabel:nil];
 					[cell setAccessibilityCustomActions:nil];
 					objc_setAssociatedObject(cell, TSActionMakerKey, nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
@@ -301,11 +302,13 @@ static id _sharedInstance = nil;
 			if (button == nil) {
 				// A place with no button (tags 8 and 9 of Symbols, where the compiled panel still has | and \|) is
 				// empty, as the empty places of the Greek and International pages: no frame, nothing to press or read.
+				// VoiceOver passes over it: the matrix leaves it out of its children.
 				[cell setShowsBorderOnlyWhileMouseInside:NO];
 				[cell setBordered:NO];
 				[cell setEnabled:NO];
 				[cell setTitle:@""];
 				[cell setImage:nil];
+				[cell setAccessibilityElement:NO];
 				[cell setAccessibilityLabel:nil];
 				[cell setAccessibilityCustomActions:nil];
 				objc_setAssociatedObject(cell, TSOutlineCandidateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -328,6 +331,7 @@ static id _sharedInstance = nil;
 				[cell setTitle:[face.title length] ? face.title : TSLaTeXPanelCommandName(button.displayedShape.command ?: @"")];
 			}
 			[cell setEnabled:face.enabled];
+			[cell setAccessibilityElement:YES];
 			[cell setAccessibilityLabel:face.accessibilityLabel];
 			NSArray<TSLaTeXPanelShape *> *shapes = button.usableShapes;
 			if ([shapes count] >= 2)

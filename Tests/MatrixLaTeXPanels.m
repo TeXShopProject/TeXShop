@@ -565,6 +565,16 @@ static void CheckMatrixSpreadsheet(NSString *language, NSString *path, Listener 
 }
 
 // The VoiceOver actions of a button that choose its shapes: between Insert and Edit This Button….
+// What VoiceOver reads for a child of a matrix: AppKit hands a proxy of the cell, which answers the old attributes.
+static NSString *ChildName(id child) {
+    id name = [child respondsToSelector:@selector(accessibilityLabel)] ? [child accessibilityLabel] : nil;
+    if ([name length] == 0)
+        name = [child accessibilityAttributeValue:NSAccessibilityDescriptionAttribute];
+    if ([name length] == 0)
+        name = [child accessibilityAttributeValue:NSAccessibilityTitleAttribute];
+    return [name isKindOfClass:[NSString class]] && [name length] ? name : [NSString stringWithFormat:@"<%@>", NSStringFromClass([child class])];
+}
+
 static NSArray<NSAccessibilityCustomAction *> *ShapeActions(NSCell *cell) {
     NSArray<NSAccessibilityCustomAction *> *all = cell.accessibilityCustomActions;
     return all.count >= 2 ? [all subarrayWithRange:NSMakeRange(1, all.count - 2)] : @[];
@@ -790,6 +800,41 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
             Expect(cell.image == nil && cell.title.length == 0 && !cell.isEnabled && !cell.isBordered && cell.accessibilityLabel.length == 0
                    && ShapeActions(cell).count == 0, name([NSString stringWithFormat:@"Symbols place %ld is empty", (long)tag]));
         }
+        // VoiceOver passes over the empty places: the matrix's children are its buttons, tags 7 and 10 among them,
+        // and not tags 8 and 9.
+        NSMutableArray<NSString *> *read = [NSMutableArray array];
+        for (id child in m.accessibilityChildren)
+            [read addObject:ChildName(child)];
+        NSUInteger seven = [read indexOfObject:@"\\lceil \\rceil"], ten = [read indexOfObject:@"\\cdots"];
+        Expect(read.count == m.cells.count - 2 && seven != NSNotFound && ten == seven + 1,
+               name([NSString stringWithFormat:@"Symbols tags 7 and 10 are next to each other for VoiceOver, 8 and 9 left out (%lu of %lu: %@ | %@)",
+                     (unsigned long)read.count, (unsigned long)m.cells.count, seven != NSNotFound ? read[seven] : @"-", seven + 1 < read.count ? read[seven + 1] : @"-"]));
+    }
+    // Every page leaves its empty places out of what VoiceOver reads, and only them.
+    {
+        NSDictionary<NSString *, NSString *> *outlets = @{@"Math": @"mathbuttonmatrix", @"Symbols": @"symbolsbuttonmatrix", @"Greek": @"greekbuttonmatrix",
+            @"International": @"intlbuttonmatrix", @"Functions": @"functionsbuttonmatrix", @"Environments": @"environbuttonmatrix",
+            @"Typeface": @"typefacebuttonmatrix", @"Customized": @"custombuttonmatrix"};
+        NSInteger emptyPlaces = 0;
+        for (NSString *group in TSLaTeXPanelStore.sharedStore.catalog.groups) {
+            NSMatrix *m = [panel valueForKey:outlets[group] ?: @""];
+            NSInteger buttons = 0, empty = 0;
+            BOOL apart = YES;
+            for (NSButtonCell *cell in m.cells) {
+                BOOL has = [TSLaTeXPanelStore.sharedStore buttonOfTag:cell.tag inGroup:group] != nil;
+                has ? buttons++ : empty++;
+                apart = apart && cell.isAccessibilityElement == has;
+            }
+            NSInteger blank = 0;
+            for (id child in m.accessibilityChildren)
+                if ([ChildName(child) hasPrefix:@"<"])
+                    blank++;
+            emptyPlaces += empty;
+            Expect(m != nil && apart && (NSInteger)m.accessibilityChildren.count == buttons && blank == 0,
+                   name([NSString stringWithFormat:@"%@ shows VoiceOver its %ld buttons and none of its %ld empty places (%lu children, %ld unnamed)",
+                         group, (long)buttons, (long)empty, (unsigned long)m.accessibilityChildren.count, (long)blank]));
+        }
+        Expect(emptyPlaces > 2, name([NSString stringWithFormat:@"the pages have empty places besides Symbols 8 and 9 (%ld)", (long)emptyPlaces]));
     }
     // The empty set button offers \varnothing as another shape: a click inserts the shape chosen, the menu of its
     // corner (here its VoiceOver actions, which choose the same way) chooses a shape, which the button then shows
