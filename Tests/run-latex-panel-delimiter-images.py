@@ -8,7 +8,9 @@ Graphics in a bitmap at 1x and at 4x, in the light and the dark appearance; no w
 - each pair has an opening half that opens to the right and a closing half that opens to the left (| and \\| the same
   both sides), a little apart, with one stroke across its middle on each side (two for \\|);
 - the five sizes grow one after the other, and \\Bigg fits the picture with room above and below;
-- the \\left ... \\right picture is two lines of small text, lower than \\Big;
+- the \\left ... \\right picture is two lines of small text, lower than \\Big, each ending with the half of its own
+  pair on its side (the most alike of the halves of the eight pairs, made as tall as each other), the floor with its
+  bar at the bottom and the ceiling at the top, as the square brackets have both and the pairs as they are the same;
 - every picture is drawn in black ink for the light appearance and in white ink for the dark one;
 - the former pictures s1 to s10 (the braces, brackets and bars of the former first row) are gone.
 --assets reads another catalog, for example one with a picture changed, which must fail."""
@@ -124,6 +126,164 @@ static Ink InkOf(NSString *pdf, CGFloat scale) {
     return ink;
 }
 
+
+// The alpha of a picture drawn at a scale, rows from the top.
+static NSData *AlphaOf(NSString *pdf, CGFloat scale, size_t *width, size_t *height) {
+    *width = *height = 0;
+    CGPDFDocumentRef document = CGPDFDocumentCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:pdf]);
+    if (!document || CGPDFDocumentGetNumberOfPages(document) != 1) { if (document) CGPDFDocumentRelease(document); return nil; }
+    CGPDFPageRef page = CGPDFDocumentGetPage(document, 1);
+    CGRect box = CGPDFPageGetBoxRect(page, kCGPDFCropBox);
+    size_t w = (size_t)lround(box.size.width * scale), h = (size_t)lround(box.size.height * scale);
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef context = CGBitmapContextCreate(NULL, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedLast);
+    CGContextScaleCTM(context, scale, scale);
+    CGContextTranslateCTM(context, -box.origin.x, -box.origin.y);
+    CGContextDrawPDFPage(context, page);
+    const uint8_t *p = CGBitmapContextGetData(context);
+    NSMutableData *alpha = [NSMutableData dataWithLength:w * h];
+    uint8_t *a = alpha.mutableBytes;
+    for (size_t i = 0; i < w * h; i++) a[i] = p[i * 4 + 3];
+    CGContextRelease(context); CGColorSpaceRelease(space); CGPDFDocumentRelease(document);
+    *width = w; *height = h;
+    return alpha;
+}
+
+// A glyph: the ink (alpha >= 96) inside a box of the picture.
+typedef struct { long x0, y0, x1, y1; } Box; // x1, y1 included
+
+static BOOL InkAt(const uint8_t *a, size_t w, long x, long y) { return a[(size_t)y * w + (size_t)x] >= 96; }
+
+// The glyph at the end of each of the two lines of a \left ... \right picture: the tall shapes at the end of the line,
+// as tall as the line nearly (a bracket reaches from above the letters to below them; the letters before it are
+// lower), next to each other from the right. NO when the picture is not two lines.
+static BOOL LineEnds(const uint8_t *a, size_t w, size_t h, Box ends[2]) {
+    long lines[2][2], count = 0;
+    BOOL inLine = NO;
+    for (long y = 0; y <= (long)h; y++) {
+        BOOL any = NO;
+        if (y < (long)h) for (long x = 0; x < (long)w; x++) if (InkAt(a, w, x, y)) { any = YES; break; }
+        if (any && !inLine) { if (count == 2) return NO; lines[count][0] = y; }
+        if (!any && inLine) lines[count++][1] = y - 1;
+        inLine = any;
+    }
+    if (count != 2) return NO;
+    for (int l = 0; l < 2; l++) {
+        long top = lines[l][0], bottom = lines[l][1], rows = bottom - top + 1;
+        // The shapes of the line, 8-connected.
+        NSMutableData *labels = [NSMutableData dataWithLength:w * (size_t)rows * sizeof(int)];
+        int *label = labels.mutableBytes, shapes = 0;
+        NSMutableArray<NSValue *> *boxes = [NSMutableArray array];
+        NSMutableData *stackData = [NSMutableData dataWithLength:w * (size_t)rows * sizeof(long)];
+        long *stack = stackData.mutableBytes;
+        for (long y = 0; y < rows; y++) for (long x = 0; x < (long)w; x++) {
+            if (!InkAt(a, w, x, top + y) || label[y * (long)w + x]) continue;
+            Box box = {x, y, x, y};
+            long depth = 0;
+            label[y * (long)w + x] = ++shapes;
+            stack[depth++] = y * (long)w + x;
+            while (depth) {
+                long at = stack[--depth], cy = at / (long)w, cx = at % (long)w;
+                box.x0 = MIN(box.x0, cx); box.x1 = MAX(box.x1, cx); box.y0 = MIN(box.y0, cy); box.y1 = MAX(box.y1, cy);
+                for (long dy = -1; dy <= 1; dy++) for (long dx = -1; dx <= 1; dx++) {
+                    long ny = cy + dy, nx = cx + dx;
+                    if (ny < 0 || ny >= rows || nx < 0 || nx >= (long)w || label[ny * (long)w + nx] || !InkAt(a, w, nx, top + ny)) continue;
+                    label[ny * (long)w + nx] = shapes;
+                    stack[depth++] = ny * (long)w + nx;
+                }
+            }
+            [boxes addObject:[NSValue valueWithBytes:&box objCType:@encode(Box)]];
+        }
+        [boxes sortUsingComparator:^NSComparisonResult(NSValue *one, NSValue *other) {
+            Box b1, b2; [one getValue:&b1]; [other getValue:&b2];
+            return b1.x1 > b2.x1 ? NSOrderedAscending : b1.x1 < b2.x1 ? NSOrderedDescending : NSOrderedSame;
+        }];
+        Box end = {LONG_MAX, LONG_MAX, -1, -1};
+        for (NSValue *value in boxes) {
+            Box box; [value getValue:&box];
+            if (box.y1 - box.y0 + 1 < 0.85 * rows) break;
+            end.x0 = MIN(end.x0, box.x0); end.x1 = MAX(end.x1, box.x1);
+            end.y0 = MIN(end.y0, box.y0 + top); end.y1 = MAX(end.y1, box.y1 + top);
+        }
+        if (end.x1 < 0) return NO;
+        ends[l] = end;
+    }
+    return YES;
+}
+
+// The halves of a pair as it is: the ink on each side of the widest empty run of columns, each in its own box.
+static BOOL Halves(const uint8_t *a, size_t w, size_t h, Box halves[2]) {
+    long left = (long)w, right = -1;
+    for (long y = 0; y < (long)h; y++) for (long x = 0; x < (long)w; x++) if (InkAt(a, w, x, y)) { left = MIN(left, x); right = MAX(right, x); }
+    if (right < 0) return NO;
+    long gapStart = -1, bestStart = -1, bestLength = 0;
+    for (long x = left; x <= right + 1; x++) {
+        BOOL any = NO;
+        if (x <= right) for (long y = 0; y < (long)h; y++) if (InkAt(a, w, x, y)) { any = YES; break; }
+        if (!any && gapStart < 0) gapStart = x;
+        if (any && gapStart >= 0) { if (x - gapStart > bestLength) { bestLength = x - gapStart; bestStart = gapStart; } gapStart = -1; }
+    }
+    if (bestStart < 0) return NO;
+    long sides[2][2] = {{left, bestStart - 1}, {bestStart + bestLength, right}};
+    for (int i = 0; i < 2; i++) {
+        Box box = {sides[i][0], LONG_MAX, sides[i][1], -1};
+        for (long y = 0; y < (long)h; y++) for (long x = box.x0; x <= box.x1; x++) if (InkAt(a, w, x, y)) { box.y0 = MIN(box.y0, y); box.y1 = MAX(box.y1, y); }
+        halves[i] = box;
+    }
+    return YES;
+}
+
+// A glyph as tall as a grid of 64 rows, its width in the same proportion, in the middle of 64 columns: the share of
+// each square that is ink, above one third.
+enum { Grid = 64 };
+typedef struct { BOOL ink[Grid][Grid]; } Shape;
+
+static Shape ShapeOf(const uint8_t *a, size_t w, Box box) {
+    Shape shape = {0};
+    double side = (double)(box.y1 - box.y0 + 1) / Grid;
+    double width = (box.x1 - box.x0 + 1) / side, offset = (Grid - width) / 2;
+    for (int r = 0; r < Grid; r++) for (int c = 0; c < Grid; c++) {
+        double gx0 = box.x0 + (c - offset) * side, gy0 = box.y0 + r * side;
+        long n = 0, inked = 0;
+        for (long y = (long)floor(gy0); y < (long)ceil(gy0 + side); y++) for (long x = (long)floor(gx0); x < (long)ceil(gx0 + side); x++) {
+            if (x < box.x0 || x > box.x1 || y < box.y0 || y > box.y1) { n++; continue; }
+            n++; inked += InkAt(a, w, x, y);
+        }
+        shape.ink[r][c] = n && inked * 3 > n;
+    }
+    return shape;
+}
+
+// How alike two shapes are, whatever the weight of their strokes: the share of the inked squares of each that have an
+// inked square of the other at most one square away.
+static BOOL Near(const Shape *shape, int r, int c) {
+    for (int dr = -1; dr <= 1; dr++) for (int dc = -1; dc <= 1; dc++) {
+        int nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < Grid && nc >= 0 && nc < Grid && shape->ink[nr][nc]) return YES;
+    }
+    return NO;
+}
+
+static double Alike(const Shape *one, const Shape *other) {
+    long met = 0, all = 0;
+    for (int r = 0; r < Grid; r++) for (int c = 0; c < Grid; c++) {
+        if (one->ink[r][c]) { all++; met += Near(other, r, c); }
+        if (other->ink[r][c]) { all++; met += Near(one, r, c); }
+    }
+    return all ? (double)met / all : 0;
+}
+
+// Whether a glyph has a bar across its top or its bottom: the longest run of ink in its top or bottom rows, against
+// its width.
+static double Bar(const uint8_t *a, size_t w, Box box, BOOL top) {
+    long rows = MAX(1, (box.y1 - box.y0 + 1) / 12), best = 0;
+    for (long i = 0; i < rows; i++) {
+        long y = top ? box.y0 + i : box.y1 - i, run = 0;
+        for (long x = box.x0; x <= box.x1; x++) { run = InkAt(a, w, x, y) ? run + 1 : 0; best = MAX(best, run); }
+    }
+    return (double)best / (box.x1 - box.x0 + 1);
+}
+
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
         NSString *assets = @(argv[1]);
@@ -184,8 +344,73 @@ int main(int argc, const char *argv[]) {
                            name([NSString stringWithFormat:@"\\left ... \\right: drawn in %@ ink (%.2f)", dark ? @"white" : @"black", words.lightness]));
             }
         }
+
+        // The glyph at the end of each line of the \left ... \right pictures is the opening and the closing half of
+        // its own pair: of the halves of the eight pairs as they are, drawn at 16x and made as tall as each other, it
+        // is most like the half of its pair on its side. The square brackets have bars at the top and the bottom, the
+        // floor at the bottom only and the ceiling at the top only, in the pairs as they are and at the line ends.
+        for (NSString *mode in @[@"light", @"dark"]) {
+            BOOL dark = [mode isEqual:@"dark"];
+            const CGFloat scale = 16;
+            NSString *(^file)(NSString *) = ^NSString *(NSString *set) {
+                return [NSString stringWithFormat:@"%@/%@.imageset/%@%@.pdf", assets, set, set, dark ? @"-dark" : @""];
+            };
+            Shape known[8][2];
+            BOOL knownOK[8];
+            for (NSUInteger k = 0; k < keys.count; k++) {
+                size_t w, h;
+                NSData *alpha = AlphaOf(file([NSString stringWithFormat:@"s%lu", (unsigned long)(56 + k)]), scale, &w, &h);
+                Box halves[2];
+                knownOK[k] = alpha != nil && Halves(alpha.bytes, w, h, halves);
+                Expect(knownOK[k], [NSString stringWithFormat:@"%@: the pair as it is has two halves (%@)", keys[k], mode]);
+                if (!knownOK[k]) continue;
+                for (int i = 0; i < 2; i++) {
+                    known[k][i] = ShapeOf(alpha.bytes, w, halves[i]);
+                    if (k == 2 || k == 6 || k == 7) {
+                        double top = Bar(alpha.bytes, w, halves[i], YES), bottom = Bar(alpha.bytes, w, halves[i], NO);
+                        BOOL wantTop = k != 6, wantBottom = k != 7;
+                        Expect((top >= 0.6) == wantTop && (bottom >= 0.6) == wantBottom,
+                               [NSString stringWithFormat:@"%@: the %@ half as it is has a bar %@ (top %.2f, bottom %.2f; %@)", keys[k], i ? @"closing" : @"opening",
+                                k == 2 ? @"at the top and the bottom" : k == 6 ? @"at the bottom only" : @"at the top only", top, bottom, mode]);
+                    }
+                }
+            }
+            for (NSUInteger k = 0; k < keys.count; k++) {
+                NSString *set = [NSString stringWithFormat:@"s%luv6", (unsigned long)(56 + k)];
+                size_t w, h;
+                NSData *alpha = AlphaOf(file(set), scale, &w, &h);
+                Box ends[2];
+                BOOL found = alpha != nil && LineEnds(alpha.bytes, w, h, ends);
+                Expect(found, [NSString stringWithFormat:@"%@: \\left ... \\right (%@) ends each of its two lines with a bracket (%@)", keys[k], set, mode]);
+                if (!found) continue;
+                checked++;
+                for (int i = 0; i < 2; i++) {
+                    Shape end = ShapeOf(alpha.bytes, w, ends[i]);
+                    // The half of its own pair is clearly the most alike: ahead of every other by a tenth of the squares.
+                    NSUInteger best = NSNotFound;
+                    double bestScore = -1, own = 0, others = 0;
+                    for (NSUInteger j = 0; j < keys.count; j++) {
+                        if (!knownOK[j]) continue;
+                        double score = Alike(&end, &known[j][i]);
+                        if (j == k) own = score;
+                        else others = MAX(others, score);
+                        if (score > bestScore) { bestScore = score; best = j; }
+                    }
+                    Expect(best == k && own >= others + 0.1,
+                           [NSString stringWithFormat:@"%@: line %d of \\left ... \\right (%@) ends with the %@ half of %@ (most like %@, %.2f; its own %.2f, the next %.2f; %@)", keys[k], i + 1, set,
+                            i ? @"closing" : @"opening", keys[k], best != NSNotFound ? keys[best] : @"none", bestScore, own, others, mode]);
+                    if (k == 2 || k == 6 || k == 7) {
+                        double top = Bar(alpha.bytes, w, ends[i], YES), bottom = Bar(alpha.bytes, w, ends[i], NO);
+                        BOOL wantTop = k != 6, wantBottom = k != 7;
+                        Expect((top >= 0.6) == wantTop && (bottom >= 0.6) == wantBottom,
+                               [NSString stringWithFormat:@"%@: line %d of \\left ... \\right (%@) ends with a bar %@ (top %.2f, bottom %.2f; %@)", keys[k], i + 1, set,
+                                k == 2 ? @"at the top and the bottom" : k == 6 ? @"at the bottom only" : @"at the top only", top, bottom, mode]);
+                    }
+                }
+            }
+        }
         if (!failures)
-            printf("PASS: %d pictures of the 8 bracket keys of the LaTeX Panel open the right way, are apart, grow by size and fit, with \\left ... \\right as two lines, in black and in white; s1-s10 are gone\n", checked);
+            printf("PASS: %d pictures of the 8 bracket keys of the LaTeX Panel open the right way, are apart, grow by size and fit, with \\left ... \\right as two lines ending with the halves of their own pair, in black and in white; s1-s10 are gone\n", checked);
     }
     return failures ? 1 : 0;
 }
