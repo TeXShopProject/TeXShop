@@ -15,7 +15,9 @@
 #import "TSSpellExclusions.h"
 #import "TSLibraryRepair.h"
 #import <CommonCrypto/CommonDigest.h>
+#include <errno.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -1553,6 +1555,7 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
     NSDate *_loadedModificationDate;
     NSNumber *_loadedSize;
     NSTimeInterval _lastCheck;
+    NSTimeInterval _lastRestore;
     NSUInteger _generation;
     NSString *_loadProblems;
 }
@@ -1568,6 +1571,9 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
 
 + (NSString *)bundledRulesPath
 {
+#ifdef TSSPELL_STANDALONE_TEST
+    if (getenv("TSSPELL_BUNDLED_RULES")) return [NSString stringWithUTF8String:getenv("TSSPELL_BUNDLED_RULES")];
+#endif
     NSBundle *b = [NSBundle mainBundle];
     return [b pathForResource:@"SpellingExclusions" ofType:@"txt" inDirectory:@"TeXShop/SpellCheck"];
 }
@@ -1619,6 +1625,13 @@ static NSString *TSRulesDigest(NSData *data)
 // unedited earlier file is the current one put in its place, and only where no
 // file has been saved since. Otherwise the file moved goes back, unless a newer
 // file is in its place. A link, or anything but a plain file, is left alone.
+// Puts the file moved to the backups back at `path` where nothing is there; else it stays in the backups.
+static void TSRulesPutBack(NSString *aside, NSString *path)
+{
+    if (renamex_np(aside.fileSystemRepresentation, path.fileSystemRepresentation, RENAME_EXCL) != 0)
+        NSLog(@"TeXShop kept the earlier %@ in %@ (%s)", path.lastPathComponent, aside.stringByAbbreviatingWithTildeInPath, strerror(errno));
+}
+
 #ifdef TSSPELL_STANDALONE_TEST
 // Test builds can save a file at the moments between the steps ("read", "moved aside").
 static void (^TSRulesUpdateStep)(NSString *step);
@@ -1640,12 +1653,17 @@ static void (^TSRulesUpdateStep)(NSString *step);
 
     TS_RULES_UPDATE_STEP(@"read");
     NSString *aside = TSLibraryBackupTarget(path);
-    if (!aside || renamex_np(path.fileSystemRepresentation, aside.fileSystemRepresentation, RENAME_EXCL) != 0) return NO;
+    if (!aside || renamex_np(path.fileSystemRepresentation, aside.fileSystemRepresentation, RENAME_EXCL) != 0) {
+        // For example when the folder is on another volume than the backups: the file stays as it is.
+        NSLog(@"TeXShop did not update %@, which was not edited: it could not be moved to Backups (%s)",
+              path.stringByAbbreviatingWithTildeInPath, strerror(errno));
+        return NO;
+    }
     NSData *moved = [NSData dataWithContentsOfFile:aside];
     if (lstat(aside.fileSystemRepresentation, &info) != 0 || !S_ISREG(info.st_mode) || !moved ||
         ![TSEarlierBundledRules() containsObject:TSRulesDigest(moved)]) {
         // Edited in the meantime: it goes back where nothing newer is, else it stays in the backups.
-        renamex_np(aside.fileSystemRepresentation, path.fileSystemRepresentation, RENAME_EXCL);
+        TSRulesPutBack(aside, path);
         return NO;
     }
     TS_RULES_UPDATE_STEP(@"moved aside");
@@ -1658,7 +1676,7 @@ static void (^TSRulesUpdateStep)(NSString *step);
     if (!placed) {
         // A file was saved in the meantime, or the current one could not be written: the earlier file goes back
         // where nothing is, else it stays in the backups. A missing file is then restored (installDefaultRulesIfNeeded).
-        renamex_np(aside.fileSystemRepresentation, path.fileSystemRepresentation, RENAME_EXCL);
+        TSRulesPutBack(aside, path);
         return NO;
     }
     NSLog(@"TeXShop updated %@, which was not edited; the earlier file is in %@", path.stringByAbbreviatingWithTildeInPath,
@@ -1708,8 +1726,11 @@ static void (^TSRulesUpdateStep)(NSString *step);
     if (text) {
         rules = ParseRules(text);
     } else {
-        // No rules file: nothing is excluded (nothing is built in).
-        rules = [[TSSpellRules alloc] init];
+        // No rules file: the rules read before stay. With none read yet, TeXShop's copy is used until the file
+        // is back (reloadIfChanged restores it); without that either, nothing is excluded (nothing is built in).
+        NSString *bundledPath = _rules ? nil : [TSSpellExclusions bundledRulesPath];
+        NSString *bundled = bundledPath ? [NSString stringWithContentsOfFile:bundledPath encoding:NSUTF8StringEncoding error:NULL] : nil;
+        rules = bundled ? ParseRules(bundled) : [[TSSpellRules alloc] init];
         rules.problems = [NSString stringWithFormat:@"Could not read %@\n", _path];
     }
     @synchronized (self) {
@@ -1733,6 +1754,13 @@ static void (^TSRulesUpdateStep)(NSString *step);
     _lastCheck = now;
     if (!_path) return NO;
     NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:_path error:NULL];
+    if (!attrs && now - _lastRestore >= 10 && [_path isEqualToString:[TSSpellExclusions userRulesPath]]) {
+        // The file is missing, for example because it could not be put back when it was updated: TeXShop's copy
+        // is put in its place, tried again every 10 seconds.
+        _lastRestore = now;
+        TSLibraryRestoreMissingFile(_path, [TSSpellExclusions bundledRulesPath], TSLibraryUTF8TextCheck());
+        attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:_path error:NULL];
+    }
     NSDate *date = attrs[NSFileModificationDate];
     NSNumber *size = attrs[NSFileSize];
     BOOL same;

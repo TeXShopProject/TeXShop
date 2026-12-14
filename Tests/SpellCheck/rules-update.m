@@ -116,12 +116,35 @@ int main(int argc, char **argv)
         if ([TSSpellExclusions updateUnchangedRulesAtPath:missing bundledPath:bundled] ||
             [NSFileManager.defaultManager fileExistsAtPath:missing]) { puts("FAIL: a missing rules file is made"); failures++; }
         [NSFileManager.defaultManager removeItemAtPath:path error:NULL];
+
+        // TeXShop's first use of the rules: when the update cannot put the current file in place and the
+        // restore cannot either, TeXShop's copy is used, and the file is restored once it can be.
+        NSString *rules = [work stringByAppendingPathComponent:@"SpellingExclusions.txt"];
+        [earliest writeToFile:rules atomically:YES];
+        setenv("TSSPELL_RULES", rules.fileSystemRepresentation, 1);
+        setenv("TSSPELL_BUNDLED_RULES", bundled.fileSystemRepresentation, 1);
+        [TSSpellExclusions setRulesUpdateStepHandler:^(NSString *step) {
+            if ([step isEqualToString:@"moved aside"]) chmod(work.fileSystemRepresentation, 0555);
+        }];
+        TSSpellExclusions *shared = [TSSpellExclusions sharedExclusions];
+        [TSSpellExclusions setRulesUpdateStepHandler:nil];
+        BOOL rulesMissing = ![NSFileManager.defaultManager fileExistsAtPath:rules];
+        TSSpellMask *mask = [shared maskForText:@"\\label{zzlabel} prose"];
+        BOOL bundledRules = [mask.masked rangeOfString:@"zzlabel"].location == NSNotFound;
+        chmod(work.fileSystemRepresentation, 0755);
+        [NSThread sleepForTimeInterval:1.1];
+        BOOL reloaded = [shared reloadIfChanged];
+        if (!rulesMissing || !bundledRules || !reloaded || ![[NSData dataWithContentsOfFile:rules] isEqualToData:current]) {
+            printf("FAIL: rules missing after a failed update: missing=%d, TeXShop's rules used=%d, restored=%d\n", rulesMissing, bundledRules, reloaded);
+            failures++;
+        }
+        [NSFileManager.defaultManager removeItemAtPath:rules error:NULL];
         NSArray *left = [NSFileManager.defaultManager contentsOfDirectoryAtPath:work error:NULL];
         NSArray *expectedLeft = @[@"SpellingExclusions.txt"];
         for (NSString *name in left)
             if (![expectedLeft containsObject:name]) { printf("FAIL: %s is left in the folder\n", name.UTF8String); failures++; }
         if (failures) return 1;
-        printf("PASS: %d earlier rules files replaced when unedited and kept when edited; the current one is left alone; the earlier file stays in the backups; files saved meanwhile or written to an open file, links and a bundled file that is not UTF-8 are safe.\n", argc - 3);
+        printf("PASS: %d earlier rules files replaced when unedited and kept when edited; the current one is left alone; the earlier file stays in the backups; files saved meanwhile or written to an open file, links and a bundled file that is not UTF-8 are safe; a file left missing is restored, with TeXShop's rules in the meantime.\n", argc - 3);
     }
     return 0;
 }
