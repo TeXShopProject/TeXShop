@@ -255,7 +255,8 @@ static void CheckWrites(void)
 	TSLaTeXPanelButton *math6 = [store buttonWithIdentifier:@"Math.6"];
 	[store updateButton:[math6 buttonWithCommand:@"\\varnothing{}" ofShape:@"Math.6/varnothing"]];
 	NSDictionary *value = defaults.values[TSLaTeXPanelButtonsKey];
-	Check([value[@"Buttons"][@"Math.6"] isEqual:(@{@"Shapes": @[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/varnothing", @"Command": @"\\varnothing{}"}, @{@"ID": @"Math.6/future"}],
+	// The unknown shape stays first, before the shapes read after it (fifth audit 02).
+	Check([value[@"Buttons"][@"Math.6"] isEqual:(@{@"Shapes": @[@{@"ID": @"Math.6/future"}, @{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/varnothing", @"Command": @"\\varnothing{}"}],
 		@"Removed": @[@"Math.6/gone"], @"Later": @YES, @"Chosen": @"Math.6/future"})] && value[@"Buttons"][@"Future.1"] && [value[@"TopLater"] isEqual:@"keep"],
 		  [NSString stringWithFormat:@"unknown items stay through a change %@", value]);
 	[store updateButton:math6];
@@ -545,7 +546,7 @@ static void CheckMigration(void)
 	NSMutableArray *greek = [Bundled[@"Greek"] mutableCopy];
 	greek[40] = @"\\Omega";
 	value = Migrated(With(@"Math", math), shapes, &result, &store);
-	Check(result == TSLaTeXPanelMigrationResultImported && [value[@"Buttons"][@"Math.6"] isEqual:(@{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\emptyset "}, @{@"ID": @"Math.6/varnothing"}], @"Chosen": @"Math.6/varnothing"})]
+	Check(result == TSLaTeXPanelMigrationResultImported && [value[@"Buttons"][@"Math.6"] isEqual:(@{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\emptyset "}], @"Chosen": @"Math.6/varnothing"})]
 		  && value[@"Buttons"][@"Math.54"] == nil, [NSString stringWithFormat:@"migration: a value differing in spaces is the user's, with the former choice %@", value[@"Buttons"]]);
 	// The custom buttons: in so many words none; only unusable pairs; some usable; 17 pairs; renamed and empty.
 	value = Migrated(With(@"Customized", @[]), nil, &result, NULL);
@@ -735,7 +736,7 @@ static void CheckHidden(void)
 	math6 = [store buttonWithIdentifier:@"Math.6"];
 	TSLaTeXPanelShape *added = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"u:00000000-0000-0000-0000-0000000000E1" command:@"\\A" defaultCommand:nil pictureName:nil];
 	[store updateButton:[math6 buttonWithShapes:@[math6.shapes[0], added, math6.shapes[1]]]];
-	Check([Raw(defaults, @"Math.6") isEqual:(@[@{@"ID": @"Math.6/emptyset", @"Command": @"\\A"}, @{@"ID": added.identifier, @"Command": @"\\A"}, @{@"ID": @"Math.6/varnothing"}, @{@"ID": @"Math.6/emptyset", @"Command": @"\\B"}])],
+	Check([Raw(defaults, @"Math.6") isEqual:(@[@{@"ID": @"Math.6/emptyset", @"Command": @"\\A"}, @{@"ID": added.identifier, @"Command": @"\\A"}, @{@"ID": @"Math.6/emptyset", @"Command": @"\\B"}])],
 		  [NSString stringWithFormat:@"hidden: a shape duplicated right after it, the repeat where it was %@", Raw(defaults, @"Math.6")]);
 
 	// Deleting: every element of the identifier goes.
@@ -824,7 +825,7 @@ static void CheckFormerNumbers(void)
 	completion[@"Math"] = math;
 	// This catalog: no choice is written for number 0 or none.
 	value = migrate(Catalog, completion, nil, &store);
-	Check([value[@"Buttons"][@"Math.6"] isEqual:(@{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\myempty"}, @{@"ID": @"Math.6/varnothing"}]})],
+	Check([value[@"Buttons"][@"Math.6"] isEqual:(@{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\myempty"}]})],
 		  [NSString stringWithFormat:@"former numbers: the command into the shape numbered 0, no choice %@", value[@"Buttons"][@"Math.6"]]);
 	// A catalog with varnothing first: the former command still goes to emptyset, which stays chosen.
 	TSLaTeXPanelCatalog *reordered = CatalogChanged(^(NSMutableArray *shapes) { [shapes exchangeObjectAtIndex:0 withObjectAtIndex:1]; });
@@ -1190,6 +1191,192 @@ static void CheckFourthAudit(void)
 		  [NSString stringWithFormat:@"fourth 02: an unknown shape last stays third, both shapes keep their IDs %@", raw]);
 }
 
+// The shortest Shapes that keeps each element not shown (`hidden`, at `places` in the list before) where it was and
+// reads as `shown` (with `elements`, those of the shapes listed): an explicit beginning of `elements`, the hidden ones
+// in their places. Nil when there is none. `reader` reads each try.
+static NSArray *_Nullable ShortestKeepingPlaces(TSLaTeXPanelStore *reader, TSMemoryDefaults *defaults, NSString *identifier,
+												 NSArray<TSLaTeXPanelShape *> *shown, NSArray<NSDictionary *> *elements,
+												 NSArray *hidden, NSArray<NSNumber *> *places)
+{
+	for (NSUInteger keep = 0; keep <= [elements count]; keep++) {
+		BOOL plain = YES;
+		for (NSUInteger k = keep; k < [elements count]; k++)
+			plain = plain && [elements[k] count] == 1;
+		if (!plain)
+			continue;
+		NSUInteger length = keep + [hidden count];
+		BOOL fits = YES;
+		for (NSNumber *place in places)
+			fits = fits && [place unsignedIntegerValue] < length;
+		if (!fits)
+			continue;
+		NSMutableArray *candidate = [NSMutableArray array];
+		NSUInteger next = 0, nextHidden = 0;
+		for (NSUInteger i = 0; i < length; i++)
+			if (nextHidden < [places count] && [places[nextHidden] unsignedIntegerValue] == i)
+				[candidate addObject:hidden[nextHidden++]];
+			else
+				[candidate addObject:elements[next++]];
+		defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Buttons": @{identifier: @{@"Shapes": candidate}}});
+		[reader takeInStoredValue];
+		if ([[reader buttonWithIdentifier:identifier].shapes isEqualToArray:shown])
+			return candidate;
+	}
+	return nil;
+}
+
+// Every way to put the elements not shown among those of the shapes listed, in their order.
+static void Interleave(NSArray *listed, NSArray *hidden, NSArray *sofar, void (^each)(NSArray *list))
+{
+	if ([listed count] == 0 || [hidden count] == 0) {
+		each([[sofar arrayByAddingObjectsFromArray:listed] arrayByAddingObjectsFromArray:hidden]);
+		return;
+	}
+	Interleave([listed subarrayWithRange:NSMakeRange(1, [listed count] - 1)], hidden, [sofar arrayByAddingObject:listed[0]], each);
+	Interleave(listed, [hidden subarrayWithRange:NSMakeRange(1, [hidden count] - 1)], [sofar arrayByAddingObject:hidden[0]], each);
+}
+
+// The ordered choices of some of `shapes`.
+static void Arrangements(NSArray<TSLaTeXPanelShape *> *shapes, NSArray<TSLaTeXPanelShape *> *sofar, void (^each)(NSArray<TSLaTeXPanelShape *> *))
+{
+	each(sofar);
+	for (TSLaTeXPanelShape *shape in shapes)
+		if (![sofar containsObject:shape])
+			Arrangements(shapes, [sofar arrayByAddingObject:shape], each);
+}
+
+// Fifth audit of the implementation: 01 Reset Button and 02 saving keep the elements not shown in their places, the
+// shapes at the end being left out instead when they read the same; and, for every small list, both write the
+// shortest list that keeps those places when there is one.
+static void CheckFifthAudit(void)
+{
+	TSMemoryDefaults *defaults = nil;
+	NSDictionary *future = @{@"ID": @"Math.6/Future", @"FutureStyle": @"keep"};
+	// 01: a changed varnothing, then Future. Reset: emptyset fills the place of varnothing, varnothing is read after.
+	NSDictionary *value = V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/varnothing", @"Command": @"changed V"}, future]}}});
+	TSLaTeXPanelStore *store = StoreWith(value, &defaults);
+	TSLaTeXPanelStoreWrite *write = ResetAsked(store, @"Math.6", NULL);
+	NSArray *expected = @[@{@"ID": @"Math.6/emptyset"}, future];
+	Check(write != nil && TSLaTeXPanelPropertyListsEqual(Raw(defaults, @"Math.6"), expected)
+		  && [Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])]
+		  && [Commands([MakeStore(defaults, NULL) buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])],
+		  [NSString stringWithFormat:@"fifth 01: Reset keeps Future second, varnothing read after it %@", Raw(defaults, @"Math.6")]);
+	NSString *exported = [[NSString alloc] initWithData:[store exportedDataWithProblems:NULL] encoding:NSUTF8StringEncoding];
+	Check([exported containsString:@"Math.6/Future"], @"fifth 01: Future is exported");
+	TSLaTeXPanelStoreWrite *undo = [store restoreValue:write.previousValue expecting:write.writtenValue];
+	Check(TSLaTeXPanelPropertyListsEqual(Raw(defaults, @"Math.6"), value[@"Buttons"][@"Math.6"][@"Shapes"])
+		  && [Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"changed V", @"\\emptyset"])], @"fifth 01: undo, the list as it was");
+	[store restoreValue:undo.previousValue expecting:undo.writtenValue];
+	Check(TSLaTeXPanelPropertyListsEqual(Raw(defaults, @"Math.6"), expected), @"fifth 01: redo, the list reset again");
+
+	// 02: emptyset (an ID), Future, a changed varnothing; varnothing set back to its command. emptyset keeps its ID.
+	value = V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset"}, future, @{@"ID": @"Math.6/varnothing", @"Command": @"changed V"}]}}});
+	store = StoreWith(value, &defaults);
+	write = [store updateButton:[[store buttonWithIdentifier:@"Math.6"] buttonWithCommand:@"\\varnothing" ofShape:@"Math.6/varnothing"]];
+	Check(write != nil && TSLaTeXPanelPropertyListsEqual(Raw(defaults, @"Math.6"), expected)
+		  && [Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])]
+		  && [Commands([MakeStore(defaults, NULL) buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])],
+		  [NSString stringWithFormat:@"fifth 02: saving keeps Future second, emptyset by its ID %@", Raw(defaults, @"Math.6")]);
+	undo = [store restoreValue:write.previousValue expecting:write.writtenValue];
+	Check(TSLaTeXPanelPropertyListsEqual(Raw(defaults, @"Math.6"), value[@"Buttons"][@"Math.6"][@"Shapes"])
+		  && [Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"changed V"])], @"fifth 02: undo, the list as it was");
+	[store restoreValue:undo.previousValue expecting:undo.writtenValue];
+	Check(TSLaTeXPanelPropertyListsEqual(Raw(defaults, @"Math.6"), expected), @"fifth 02: redo, the command set back again");
+
+	// Every small list: the shapes of a button of two and of one of three listed in any order, changed, with no, one or
+	// two unknown shapes and a repeat, anywhere. Saving one shape back to its command, and Reset Button, write the
+	// shortest list that keeps every element not shown where it was, when there is one; else the shapes come first and
+	// the elements not shown follow in their order. Read again, the button shows what it should.
+	NSMutableArray<TSLaTeXPanelButton *> *buttons = [NSMutableArray arrayWithObject:[Catalog defaultButtonWithIdentifier:@"Math.6"]];
+	for (NSString *group in Catalog.groups)
+		for (TSLaTeXPanelButton *button in [Catalog defaultButtonsOfGroup:group])
+			if ([button.shapes count] == 3 && [buttons count] == 1)
+				[buttons addObject:button];
+	Check([buttons count] == 2, @"fifth: a button of three shapes to try");
+	TSMemoryDefaults *readerDefaults = [TSMemoryDefaults new];
+	TSLaTeXPanelStore *reader = MakeStore(readerDefaults, NULL);
+	TSMemoryDefaults *own = [TSMemoryDefaults new];
+	TSLaTeXPanelStore *tried = MakeStore(own, NULL);
+	__block NSUInteger cases = 0, keptPlaces = 0, wrong = 0;
+	__block NSString *firstWrong = nil;
+	for (TSLaTeXPanelButton *original in buttons) {
+		NSString *identifier = original.identifier;
+		NSDictionary *unknown1 = @{@"ID": [identifier stringByAppendingString:@"/Future1"], @"FutureStyle": @"keep"};
+		NSDictionary *unknown2 = @{@"ID": [identifier stringByAppendingString:@"/Future2"]};
+		Arrangements(original.shapes, @[], ^(NSArray<TSLaTeXPanelShape *> *listed) {
+			NSMutableArray *elements = [NSMutableArray array];
+			for (TSLaTeXPanelShape *shape in listed)
+				[elements addObject:@{@"ID": shape.identifier, @"Command": [@"changed " stringByAppendingString:shape.identifier]}];
+			NSMutableArray<NSArray *> *hiddenSets = [NSMutableArray arrayWithObjects:@[], @[unknown1], @[unknown1, unknown2], nil];
+			if ([listed count] > 0 && [original.shapes count] == 2) {
+				NSDictionary *repeat = @{@"ID": listed[0].identifier, @"Command": @"hidden repeat"};
+				[hiddenSets addObject:@[repeat]];
+				[hiddenSets addObject:@[unknown1, repeat]];
+			}
+			for (NSArray *hidden in hiddenSets)
+				Interleave(elements, hidden, @[], ^(NSArray *list) {
+					// A repeat before the element of its shape would be shown: not a list of this kind.
+					NSDictionary *first = [listed count] ? elements[0] : nil;
+					for (NSUInteger i = 0; i < [list count]; i++)
+						if (first != nil && list[i] != first && [list[i][@"ID"] isEqual:first[@"ID"]] && [list indexOfObjectIdenticalTo:first] > i)
+							return;
+					NSMutableArray<NSNumber *> *places = [NSMutableArray array];
+					for (NSUInteger i = 0; i < [list count]; i++)
+						if ([hidden indexOfObjectIdenticalTo:list[i]] != NSNotFound)
+							[places addObject:@(i)];
+					NSDictionary *start = V(@{@"Buttons": @{identifier: @{@"Shapes": list}}});
+					NSMutableArray<NSArray<TSLaTeXPanelShape *> *> *shownAfter = [NSMutableArray array];
+					NSMutableArray<NSString *> *operations = [NSMutableArray array];
+					// Saving each shape listed back to its command, and Reset Button.
+					for (TSLaTeXPanelShape *shape in listed) {
+						[operations addObject:shape.identifier];
+						own.values[TSLaTeXPanelButtonsKey] = start;
+						[tried takeInStoredValue];
+						[shownAfter addObject:[[tried buttonWithIdentifier:identifier] buttonWithCommand:shape.command ofShape:shape.identifier].shapes];
+					}
+					[operations addObject:@"reset"];
+					[shownAfter addObject:original.shapes];
+					for (NSUInteger o = 0; o < [operations count]; o++) {
+						own.values[TSLaTeXPanelButtonsKey] = start;
+						[tried takeInStoredValue];
+						BOOL reset = [operations[o] isEqual:@"reset"];
+						if (reset)
+							ResetAsked(tried, identifier, NULL);
+						else
+							[tried updateButton:[[tried buttonWithIdentifier:identifier] buttonWithCommand:[original shapeWithIdentifier:operations[o]].command ofShape:operations[o]]];
+						NSArray *raw = own.values[TSLaTeXPanelButtonsKey][@"Buttons"][identifier][@"Shapes"] ?: @[];
+						NSArray<TSLaTeXPanelShape *> *shown = shownAfter[o];
+						NSMutableArray<NSDictionary *> *wanted = [NSMutableArray array];
+						for (TSLaTeXPanelShape *shape in shown)
+							[wanted addObject:[shape.command isEqual:shape.defaultCommand] ? @{@"ID": shape.identifier} : @{@"ID": shape.identifier, @"Command": shape.command}];
+						NSArray *shortest = ShortestKeepingPlaces(reader, readerDefaults, identifier, shown, wanted, hidden, places);
+						readerDefaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Buttons": @{identifier: @{@"Shapes": raw}}});
+						[reader takeInStoredValue];
+						BOOL reads = [[reader buttonWithIdentifier:identifier].shapes isEqualToArray:shown];
+						NSMutableArray *rawHidden = [NSMutableArray array];
+						for (id element in raw)
+							if ([hidden containsObject:element])
+								[rawHidden addObject:element];
+						BOOL ok = reads && TSLaTeXPanelPropertyListsEqual(rawHidden, hidden);
+						if (shortest != nil) {
+							ok = ok && TSLaTeXPanelPropertyListsEqual(raw, shortest);
+							keptPlaces++;
+						} else
+							ok = ok && [raw count] <= [wanted count] + [hidden count];
+						cases++;
+						if (!ok) {
+							wrong++;
+							if (firstWrong == nil)
+								firstWrong = [NSString stringWithFormat:@"%@ %@ from %@: %@, expected %@", identifier, operations[o], list, raw, shortest];
+						}
+					}
+				});
+		});
+	}
+	Check(wrong == 0 && cases > 500, [NSString stringWithFormat:@"fifth: %lu small lists (%lu keeping places): the shortest list that keeps the places (%lu wrong; first %@)",
+		(unsigned long)cases, (unsigned long)keptPlaces, (unsigned long)wrong, firstWrong]);
+}
+
 int main(int argc, char **argv)
 {
 	@autoreleasepool {
@@ -1221,6 +1408,7 @@ int main(int argc, char **argv)
 		CheckSecondAudit();
 		CheckThirdAudit();
 		CheckFourthAudit();
+		CheckFifthAudit();
 		if (failures) {
 			fprintf(stderr, "%d of %d checks failed\n", failures, failures + passes);
 			return 1;

@@ -164,11 +164,12 @@ static NSString *_Nullable TSElementIdentifier(id _Nullable element)
 // - an item shown before takes the place of its element, and a new one goes right after the item before it (before
 //   the first item shown, when it comes first); the elements not shown keep their places;
 // - the elements of an item gone go, every one of its identifier;
-// - when the items shown before (`previous`, in the order they were shown, those with no element of their own too)
-//   come in another order, all the items are written in their order, and the elements not shown follow in theirs (so
-//   that a repeat never comes before the element shown, nor an element not shown moves among them).
+// - when the items shown before come in another order than their places, all the items are written in their order,
+//   and the elements not shown follow in theirs (so that a repeat never comes before the element shown, nor an
+//   element not shown moves among them). Every item shown before has a place: the shapes a button reads after its
+//   Shapes are given places after it (entryOfButton:old:).
 static NSArray *TSMergedList(NSArray *old, NSDictionary<NSString *, NSNumber *> *shown, NSSet<NSString *> *gone,
-							 NSArray<NSString *> *items, NSArray *elements, NSArray<NSString *> *previous)
+							 NSArray<NSString *> *items, NSArray *elements)
 {
 	NSMutableIndexSet *used = [NSMutableIndexSet indexSet];
 	NSMutableArray<NSNumber *> *order = [NSMutableArray array];
@@ -189,16 +190,6 @@ static NSArray *TSMergedList(NSArray *old, NSDictionary<NSString *, NSNumber *> 
 		return identifier == nil || ![gone containsObject:TSLaTeXPanelNormalizedIdentifier(identifier)];
 	};
 	BOOL moved = NO;
-	NSUInteger last = 0;
-	BOOL any = NO;
-	for (NSString *item in items) {
-		NSUInteger was = [previous indexOfObject:item];
-		if (was == NSNotFound)
-			continue;
-		moved = moved || (any && was < last);
-		last = was;
-		any = YES;
-	}
 	for (NSUInteger i = 1; i < [order count]; i++)
 		moved = moved || [order[i] compare:order[i - 1]] == NSOrderedAscending;
 	NSMutableArray *list = [NSMutableArray array];
@@ -908,6 +899,50 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	return [[TSLaTeXPanelStoreWrite alloc] initWithPrevious:previous written:value];
 }
 
+// The shortest Shapes that reads as `full` does (§2.3), `full` holding the element of each shape shown (`elements`,
+// of `shapes`, in their order) and the elements not shown in their places. Elements of shapes are left out from the
+// end only: a shape left out is added after those listed, as TeXShop has it. Each one left out must be an ID alone of
+// a shape TeXShop comes with, at its command, and come after every element not shown (else that element would move);
+// and the list read again (with `removed`) must show `shapes`, each by its element kept, so that none comes after a
+// repeat of it nor in another order. `full` itself when nothing can be left out.
+- (NSArray *)shortestListOf:(NSArray *)full shapes:(NSArray<TSLaTeXPanelShape *> *)shapes elements:(NSArray *)elements
+				   original:(TSLaTeXPanelButton *_Nullable)original removed:(NSArray *)removed
+{
+	NSUInteger count = [elements count];
+	NSInteger lastHidden = -1;
+	for (NSUInteger i = 0; i < [full count]; i++)
+		if ([elements indexOfObjectIdenticalTo:full[i]] == NSNotFound)
+			lastHidden = (NSInteger)i;
+	// How many elements from the end may be left out, at most, as each is.
+	NSUInteger keep = count;
+	while (keep > 0) {
+		TSLaTeXPanelShape *shape = shapes[keep - 1];
+		NSDictionary *element = TSAs(elements[keep - 1], [NSDictionary class]);
+		NSUInteger at = [full indexOfObjectIdenticalTo:elements[keep - 1]];
+		TSLaTeXPanelShape *own = [self isDefaultShape:shape.identifier ofButton:original] ? [original shapeWithIdentifier:shape.identifier] : nil;
+		if (own == nil || [element count] != 1 || ![TSAs(element[TSIDKey], [NSString class]) isEqualToString:shape.identifier]
+			|| ![own isEqual:shape] || at == NSNotFound || (NSInteger)at <= lastHidden)
+			break;
+		keep--;
+	}
+	for (; keep < count; keep++) {
+		NSMutableArray *candidate = [full mutableCopy];
+		for (NSUInteger k = keep; k < count; k++)
+			[candidate removeObjectIdenticalTo:elements[k]];
+		NSDictionary<NSString *, NSNumber *> *places = nil;
+		NSArray<TSLaTeXPanelShape *> *read = [self shapesOfEntry:@{TSShapesKey: candidate, TSRemovedKey: removed} original:original
+														   places:&places rescued:NULL];
+		BOOL same = [read isEqualToArray:shapes];
+		for (NSUInteger k = 0; same && k < keep; k++) {
+			NSNumber *place = places[TSLaTeXPanelNormalizedIdentifier(shapes[k].identifier)];
+			same = place != nil && [candidate indexOfObjectIdenticalTo:elements[k]] == [place unsignedIntegerValue];
+		}
+		if (same)
+			return candidate;
+	}
+	return full;
+}
+
 // What the stored value keeps of a button: what differs from the button TeXShop comes with, and whatever this
 // version does not know in the entry it had (`old`), and what the entry does not show. Empty for a button TeXShop
 // comes with that is as it came, with no shape kept as chosen and nothing else in its entry.
@@ -928,6 +963,19 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	BOOL rescued = NO;
 	NSArray<TSLaTeXPanelShape *> *before = [self shapesOfEntry:old original:original places:&places rescued:&rescued];
 	NSMutableDictionary<NSString *, NSNumber *> *shown = [places mutableCopy];
+	// The shapes it came with that Shapes does not list are read after it: they have their places there, after every
+	// element not shown, and a change keeps those elements where they are.
+	if (!rescued) {
+		NSMutableArray *read = [oldList mutableCopy];
+		for (TSLaTeXPanelShape *shape in before) {
+			NSString *normalized = TSLaTeXPanelNormalizedIdentifier(shape.identifier);
+			if (shown[normalized] == nil) {
+				shown[normalized] = @([read count]);
+				[read addObject:@{TSIDKey: shape.identifier}];
+			}
+		}
+		oldList = read;
+	}
 	// The shape shown in place of none comes out of Removed with what it showed, over the first element of its
 	// identifier (an empty command, say) where there is one.
 	NSNumber *slot = nil;
@@ -940,24 +988,23 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 			shown[TSLaTeXPanelNormalizedIdentifier(first)] = slot;
 	}
 	NSMutableSet<NSString *> *gone = [NSMutableSet set];
-	NSMutableArray<NSString *> *previous = [NSMutableArray array];
 	NSMutableDictionary<NSString *, TSLaTeXPanelShape *> *shapesBefore = [NSMutableDictionary dictionary];
 	for (TSLaTeXPanelShape *shape in before) {
 		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(shape.identifier);
 		[gone addObject:normalized];
-		[previous addObject:normalized];
 		shapesBefore[normalized] = shape;
 	}
 	for (TSLaTeXPanelShape *shape in button.shapes)
 		[gone removeObject:TSLaTeXPanelNormalizedIdentifier(shape.identifier)];
 
-	// The shapes it came with, as far as they are kept, in their order and with their commands, need no Shapes:
-	// the removed ones are told by Removed.
-	NSMutableArray<NSString *> *keptOrder = [NSMutableArray array];
+	NSMutableArray *removed = [NSMutableArray array];
 	for (TSLaTeXPanelShape *own in original.shapes)
-		if ([button shapeWithIdentifier:own.identifier] != nil)
-			[keptOrder addObject:own.identifier];
-	BOOL asItCame = original != nil && [button.shapes count] == [keptOrder count];
+		if ([button shapeWithIdentifier:own.identifier] == nil)
+			[removed addObject:own.identifier];
+	for (id item in TSAs(old[TSRemovedKey], [NSArray class]))
+		if (![item isKindOfClass:[NSString class]] || ![self isDefaultShape:item ofButton:original])
+			[removed addObject:item];
+
 	NSMutableArray<NSString *> *items = [NSMutableArray array];
 	NSMutableArray<NSDictionary *> *elements = [NSMutableArray array];
 	for (NSUInteger i = 0; i < [button.shapes count]; i++) {
@@ -968,57 +1015,27 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		// The element of the shape rescued keeps what it has but its ID and command (§2.3).
 		BOOL rescuedElement = place != nil && [place isEqual:slot];
 		NSDictionary *oldShape = place != nil ? TSAs(oldList[[place unsignedIntegerValue]], [NSDictionary class]) : nil;
-		BOOL plain = YES;
 		for (NSString *key in oldShape)
-			if (![key isEqualToString:TSIDKey] && ![key isEqualToString:TSCommandKey]) {
+			if (![key isEqualToString:TSIDKey] && ![key isEqualToString:TSCommandKey])
 				item[key] = oldShape[key];
-				plain = NO;
-			}
 		item[TSIDKey] = shape.identifier;
 		BOOL own = [self isDefaultShape:shape.identifier ofButton:original];
 		NSString *defaultCommand = [original shapeWithIdentifier:shape.identifier].defaultCommand;
-		if (!own || defaultCommand == nil || ![shape.command isEqualToString:defaultCommand]) {
+		if (!own || defaultCommand == nil || ![shape.command isEqualToString:defaultCommand])
 			item[TSCommandKey] = shape.command;
-			plain = NO;
-		}
 		// A shape not changed keeps its element as it is, whatever it holds (a command that is not text, say).
 		NSDictionary *element = item;
-		if (oldShape != nil && !rescuedElement && [shapesBefore[normalized] isEqual:shape] && !TSLaTeXPanelPropertyListsEqual(oldShape, item)) {
+		if (oldShape != nil && !rescuedElement && [shapesBefore[normalized] isEqual:shape] && !TSLaTeXPanelPropertyListsEqual(oldShape, item))
 			element = oldShape;
-			plain = NO;
-		}
-		if (!plain || (asItCame && ![keptOrder[i] isEqualToString:shape.identifier]))
-			asItCame = NO;
 		[items addObject:normalized];
 		[elements addObject:element];
 	}
-	NSMutableArray *list = [TSMergedList(oldList, shown, gone, items, elements, previous) mutableCopy];
-	if (asItCame) {
-		// As they came, the shapes need not be listed; but a shape before which an element of its identifier follows
-		// keeps its first element (its ID), or the one after would be shown in its place; and so do the shapes before
-		// it, or the order would change.
-		NSUInteger keep = 0;
-		for (NSUInteger k = 0; k < [elements count]; k++) {
-			NSUInteger at = [list indexOfObjectIdenticalTo:elements[k]];
-			for (NSUInteger j = at + 1; at != NSNotFound && j < [list count]; j++)
-				if ([TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(list[j]) ?: @"") isEqualToString:items[k]]) {
-					keep = k + 1;
-					break;
-				}
-		}
-		for (NSUInteger k = keep; k < [elements count]; k++)
-			[list removeObjectIdenticalTo:elements[k]];
-	}
+	// The shapes at the end that are as they came need not be listed, as far as the list reads the same (§2.3).
+	NSArray *list = [self shortestListOf:TSMergedList(oldList, shown, gone, items, elements) shapes:button.shapes
+								elements:elements original:original removed:removed];
 	if ([list count])
 		entry[TSShapesKey] = list;
 
-	NSMutableArray *removed = [NSMutableArray array];
-	for (TSLaTeXPanelShape *own in original.shapes)
-		if ([button shapeWithIdentifier:own.identifier] == nil)
-			[removed addObject:own.identifier];
-	for (id item in TSAs(old[TSRemovedKey], [NSArray class]))
-		if (![item isKindOfClass:[NSString class]] || ![self isDefaultShape:item ofButton:original])
-			[removed addObject:item];
 	if ([removed count])
 		entry[TSRemovedKey] = removed;
 
@@ -1035,17 +1052,15 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	return entry;
 }
 
-// What Reset Button leaves of the entry of a button TeXShop comes with (§2.3, §3.1). The elements the button shows are
-// set back, in the order the shapes came with, in the places those elements had, to what the button came with, an ID alone, whatever they held (a command that is not text shows
-// as the shape came, yet is not kept); the shapes of the user's go with every element of their identifier, and the
-// choice goes, whatever it names (the button shows the choice, a shape this version does not know too). What the
-// button does not show stays where it was, as it was: the later elements of an identifier, shapes and keys this version
-// does not know, removed shapes it does not know, keys inside the elements set back. What is not of its kind and only this puts right (a title of a button that is not custom, an element without an
-// ID, a choice that is not text) goes. When those places would put a shape after a repeat of it, the shapes come first
-// and what the button does not show follows as it was. As when saving, the shapes it came with need not be listed, but a
-// shape before which an element of its identifier follows keeps its first element (else the later one would come up in
-// its place), so does one in a place it had before which an element not shown follows (else that one would move), and
-// so do the shapes before it. Nil when nothing is left (for a custom button, nothing but its ID).
+// What Reset Button leaves of the entry of a button TeXShop comes with (§2.3, §3.1). The shapes it came with fill, in
+// their order, the places of the first elements of the shapes it came with (removed or not), each an ID alone with the keys its own element held besides ID and Command; those
+// beyond them follow at the end, and places left over go. The shapes of the user's go with every element of their
+// identifier, and the choice goes, whatever it names. What the button does not show stays where it was, as it was:
+// the later elements of an identifier, shapes and keys this version does not know, removed shapes it does not know.
+// What is not of its kind and only this puts right (a title of a button that is not custom, an element without an ID,
+// a choice that is not text) goes. When those places would put a shape after a repeat of it, the shapes come first and
+// what the button does not show follows as it was. The list is then shortened as when saving (shortestListOf:). Nil
+// when nothing is left (for a custom button, nothing but its ID).
 - (NSDictionary *_Nullable)entryResettingButton:(TSLaTeXPanelButton *)original old:(NSDictionary *_Nullable)old
 {
 	BOOL custom = [original isCustom];
@@ -1059,84 +1074,69 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	for (id item in TSAs(old[TSShapesKey], [NSArray class]))
 		if (TSElementIdentifier(item) != nil)
 			[list addObject:item];
-	NSMutableDictionary<NSString *, NSNumber *> *shown = [NSMutableDictionary dictionary];
-	NSMutableSet<NSString *> *gone = [NSMutableSet set];
+	NSMutableArray *removed = [NSMutableArray array];
+	for (id item in TSAs(old[TSRemovedKey], [NSArray class]))
+		if ([item isKindOfClass:[NSString class]] && ![self isDefaultShape:item ofButton:original])
+			[removed addObject:item];
+	// The places the shapes set back fill: the first element of each shape it came with, removed before or not.
+	NSMutableDictionary<NSString *, NSNumber *> *own = [NSMutableDictionary dictionary];
+	NSMutableIndexSet *places = [NSMutableIndexSet indexSet];
+	NSMutableSet<NSString *> *seen = [NSMutableSet set], *gone = [NSMutableSet set];
 	for (NSUInteger i = 0; i < [list count]; i++) {
 		NSString *identifier = TSElementIdentifier(list[i]) ?: @"";
 		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);
-		if ([self isDefaultShape:identifier ofButton:original]) {
-			// The first element of a shape it came with is the one set back, removed before or not.
-			if (shown[normalized] == nil)
-				shown[normalized] = @(i);
-		} else if (TSLaTeXPanelIsUserIdentifier(identifier))
+		BOOL isDefault = [self isDefaultShape:identifier ofButton:original];
+		BOOL isUser = TSLaTeXPanelIsUserIdentifier(identifier);
+		if (isUser)
 			[gone addObject:normalized];
+		else if (isDefault && ![seen containsObject:normalized]) {
+			[seen addObject:normalized];
+			[places addIndex:i];
+			own[normalized] = @(i);
+		}
 	}
 	NSMutableArray<NSString *> *items = [NSMutableArray array];
 	NSMutableArray<NSDictionary *> *elements = [NSMutableArray array];
-	for (TSLaTeXPanelShape *own in original.shapes) {
-		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(own.identifier);
-		NSNumber *place = shown[normalized];
+	for (TSLaTeXPanelShape *shape in original.shapes) {
+		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(shape.identifier);
+		NSNumber *place = own[normalized];
 		NSMutableDictionary *element = [NSMutableDictionary dictionary];
 		NSDictionary *oldShape = place != nil ? list[[place unsignedIntegerValue]] : nil;
 		for (NSString *key in oldShape)
 			if (![key isEqualToString:TSIDKey] && ![key isEqualToString:TSCommandKey])
 				element[key] = oldShape[key];
-		element[TSIDKey] = own.identifier;
+		element[TSIDKey] = shape.identifier;
 		[items addObject:normalized];
 		[elements addObject:[element copy]];
 	}
-	// The shapes set back fill the places their elements had, in the order they came with: the elements not shown keep
-	// their places, and nothing is moved to the end as a change of order would be (§3.1).
-	NSArray<NSNumber *> *places = [[shown allValues] sortedArrayUsingSelector:@selector(compare:)];
-	NSMutableDictionary<NSString *, NSNumber *> *refilled = [NSMutableDictionary dictionary];
-	NSMutableArray<NSString *> *inOrder = [NSMutableArray array];
-	for (NSString *item in items)
-		if (shown[item] != nil) {
-			refilled[item] = places[[inOrder count]];
-			[inOrder addObject:item];
-		}
-	NSMutableArray *merged = [TSMergedList(list, refilled, gone, items, elements, inOrder) mutableCopy];
+	// The shapes set back fill those places in the order they came with; those beyond them follow at the end, where the
+	// shapes not listed are read (so that they need not be listed), and places left over go. The elements not shown
+	// keep their places, as they were, but the elements of the shapes of the user's, which go with them (§3.1).
+	NSMutableArray *merged = [NSMutableArray array];
+	NSUInteger next = 0;
+	for (NSUInteger i = 0; i < [list count]; i++) {
+		if ([places containsIndex:i]) {
+			if (next < [elements count])
+				[merged addObject:elements[next++]];
+		} else if (![gone containsObject:TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(list[i]) ?: @"")])
+			[merged addObject:list[i]];
+	}
+	while (next < [elements count])
+		[merged addObject:elements[next++]];
 	// Refilled so, a shape may come after a repeat of its identifier (the place of varnothing behind the repeat of it
 	// that followed the first), and the repeat would be shown in its place. Then the shapes come first in the order
 	// they came with, and what the button does not show follows as it was: the order shown and every element are kept,
 	// though not the places of the elements not shown.
-	BOOL inPlaces = TSElementsComeFirst(merged, items, elements);
-	if (!inPlaces) {
-		NSMutableIndexSet *used = [NSMutableIndexSet indexSet];
-		for (NSNumber *place in [shown allValues])
-			[used addIndex:[place unsignedIntegerValue]];
+	if (!TSElementsComeFirst(merged, items, elements)) {
 		merged = [elements mutableCopy];
 		for (NSUInteger i = 0; i < [list count]; i++)
-			if (![used containsIndex:i] && ![gone containsObject:TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(list[i]) ?: @"")])
+			if (![places containsIndex:i] && ![gone containsObject:TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(list[i]) ?: @"")])
 				[merged addObject:list[i]];
 	}
-	// A shape set back keeps its element, an ID alone at least, when a repeat of it follows (the repeat would come up in
-	// its place), and, in the place of an element it had, when an element not shown follows (that element would lose
-	// its place). So do the shapes before it, or the order would change.
-	NSUInteger keep = 0;
-	for (NSUInteger k = 0; k < [elements count]; k++) {
-		if ([elements[k] count] > 1) {
-			keep = k + 1;
-			continue;
-		}
-		BOOL holdsPlace = inPlaces && refilled[items[k]] != nil;
-		NSUInteger at = [merged indexOfObjectIdenticalTo:elements[k]];
-		for (NSUInteger j = at + 1; at != NSNotFound && j < [merged count]; j++)
-			if ([TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(merged[j]) ?: @"") isEqualToString:items[k]]
-				|| (holdsPlace && [elements indexOfObjectIdenticalTo:merged[j]] == NSNotFound)) {
-				keep = k + 1;
-				break;
-			}
-	}
-	for (NSUInteger k = keep; k < [elements count]; k++)
-		[merged removeObjectIdenticalTo:elements[k]];
+	// As when saving, the shapes at the end that are as they came need not be listed, as far as the list reads the same.
+	merged = [[self shortestListOf:merged shapes:original.shapes elements:elements original:original removed:removed] mutableCopy];
 	if ([merged count])
 		entry[TSShapesKey] = merged;
-
-	NSMutableArray *removed = [NSMutableArray array];
-	for (id item in TSAs(old[TSRemovedKey], [NSArray class]))
-		if ([item isKindOfClass:[NSString class]] && ![self isDefaultShape:item ofButton:original])
-			[removed addObject:item];
 	if ([removed count])
 		entry[TSRemovedKey] = removed;
 	if (custom) {
@@ -1157,11 +1157,8 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	NSArray *elements = [self customElementsOfValue:current];
 	NSIndexSet *shownIndexes = [self shownCustomIndexesOf:elements displayable:NULL];
 	NSMutableDictionary<NSString *, NSNumber *> *shown = [NSMutableDictionary dictionary];
-	NSMutableArray<NSString *> *previous = [NSMutableArray array];
 	[shownIndexes enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) {
-		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(elements[i]) ?: @"");
-		shown[normalized] = @(i);
-		[previous addObject:normalized];
+		shown[TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(elements[i]) ?: @"")] = @(i);
 	}];
 	TSLaTeXPanelOverlay *overlay = [self overlayOfValue:current];
 	NSMutableArray<NSString *> *items = [NSMutableArray array];
@@ -1181,7 +1178,7 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	}
 	NSMutableSet<NSString *> *gone = [NSMutableSet setWithArray:[shown allKeys]];
 	[gone minusSet:[NSSet setWithArray:items]];
-	NSArray *list = TSMergedList(elements, shown, gone, items, encoded, previous);
+	NSArray *list = TSMergedList(elements, shown, gone, items, encoded);
 	// The twelve as TeXShop comes with them, and nothing else: no list.
 	NSArray<TSLaTeXPanelButton *> *originals = [self.catalog defaultButtonsOfGroup:TSLaTeXPanelGroupCustomized];
 	BOOL asTheyCame = [list count] == [originals count];
