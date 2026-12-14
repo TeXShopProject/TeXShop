@@ -191,6 +191,11 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 // What the layout depends on as it was last laid out: the titles of the buttons and which have other shapes.
 @property (copy) NSArray<NSString *> *laidOutFaces;
 @property BOOL observesOutlines;
+// While the panel is laid out: the window's frame changing then asks nothing (layoutPagesKeepingTop:).
+@property BOOL laysOutPages;
+// While the panel follows a change of the screen it goes by, and whether its new size changed that screen again.
+@property BOOL followsReferenceScreen;
+@property BOOL referenceScreenChangedAgain;
 @end
 
 // The custom buttons: 5 rows of 6, tags 0-29 from the top left, row by row.
@@ -438,6 +443,10 @@ static id _sharedInstance = nil;
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(panelDidChangeOcclusion:)
 												 name:NSWindowDidChangeOcclusionStateNotification object:[self window]];
 	[self checkReferenceScreen];
+	// The panel, as the settings, is laid out again when the screen it goes by changes: the one way it follows it
+	// (after the check above, as it was just laid out by the screen found there).
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(referenceScreenDidChange:)
+												 name:TSLaTeXPanelReferenceScreenDidChangeNotification object:nil];
 	// Always Show Button Outlines, from the settings, is followed at once.
 	[[NSUserDefaults standardUserDefaults] addObserver:self forKeyPath:LPanelOutlinesKey options:0 context:(void *)TSOutlineCandidateKey];
 	self.observesOutlines = YES;
@@ -905,8 +914,9 @@ static id _sharedInstance = nil;
 {
 	shown = YES;
 	[super showWindow:sender];
-	[self keepOnScreen];
+	// Laid out first by the screen it now goes by, then kept on that screen at the size it has then.
 	[self checkReferenceScreen];
+	[self keepOnScreen];
 }
 
 - (void)showWithSourceInFront:(BOOL)sourceInFront
@@ -957,8 +967,30 @@ static id _sharedInstance = nil;
 {
 	if (![self isWindowLoaded])
 		return;
-	[self layoutPagesKeepingTop:YES];
+	// The panel is laid out again when the screen it goes by has changed (referenceScreenDidChange:).
 	[self checkReferenceScreen];
+}
+
+// The screen the panel and the settings go by has changed: the cells, the scrolling and the window's frame are made
+// again for it, the top left corner kept, and the panel kept on the screen at its new size (layoutPagesKeepingTop:).
+- (void)referenceScreenDidChange:(NSNotification *)notification
+{
+	if (![self isWindowLoaded])
+		return;
+	if (self.laysOutPages || self.followsReferenceScreen) {
+		self.referenceScreenChangedAgain = YES;
+		return;
+	}
+	self.followsReferenceScreen = YES;
+	// The panel's new size may put it on the other screen, and that screen may size it back: a few rounds at most.
+	for (NSInteger round = 0; round < 3; round++) {
+		self.referenceScreenChangedAgain = NO;
+		[self layoutPagesKeepingTop:YES];
+		if (!self.referenceScreenChangedAgain)
+			break;
+	}
+	self.referenceScreenChangedAgain = NO;
+	self.followsReferenceScreen = NO;
 }
 
 // The one place that tells the settings the screen to measure by may have changed (TSLaTeXPanelLayout): after the
@@ -1032,6 +1064,9 @@ static id _sharedInstance = nil;
 	[[NSUserDefaults standardUserDefaults] setFloat:x forKey:PanelOriginXKey];
 	[[NSUserDefaults standardUserDefaults] setFloat:y forKey:PanelOriginYKey];
 	// [[self window] saveFrameUsingName:@"theLatexPanel"];
+	// Moved by the layout itself: the screen is asked once it is done (layoutPagesKeepingTop:).
+	if (self.laysOutPages)
+		return;
 	[self checkReferenceScreen];
 }
 
@@ -1154,9 +1189,21 @@ static NSRect TSUnionOfSubviews(NSView *view)
 }
 
 // The buttons of words as wide as their titles need (TSLaTeXPanelLayout), each page as large as its largest group of
-// buttons and the panel as wide as the widest page. Done again when the buttons change, with the top left corner of
-// the panel where it was.
+// buttons and the panel as wide as the widest page. Done again when the buttons change and when the screen the panel
+// goes by does, with the top left corner of the panel where it was. The window's frame changing meanwhile asks
+// nothing; the screen is asked once after, as the panel's new size may put it on another one.
 - (void)layoutPagesKeepingTop:(BOOL)keepTop
+{
+	if (self.laysOutPages)
+		return;
+	self.laysOutPages = YES;
+	[self layOutPagesKeepingTop:keepTop];
+	self.laysOutPages = NO;
+	if (TSLaTeXPanelLayout.panelWindow == [self window])
+		[self checkReferenceScreen];
+}
+
+- (void)layOutPagesKeepingTop:(BOOL)keepTop
 {
 	self.laidOutFaces = [self faces];
 	NSWindow *window = [self window];

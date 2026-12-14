@@ -65,7 +65,7 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeN
 + (nullable NSScreen *)referenceScreenWithKeptOrigin:(NSPoint)origin panelShown:(BOOL)panelShown;
 /// Finds the screen to measure by again and, when it is not the one found last (or its size has changed since, or
 /// none was found before), posts TSLaTeXPanelReferenceScreenDidChangeNotification. The panel asks after everything
-/// that may change it; the settings follow the notice.
+/// that may change it; the panel and the settings follow the notice, both laying out again by the screen found.
 + (void)checkReferenceScreenWithKeptOrigin:(NSPoint)origin panelShown:(BOOL)panelShown;
 /// The widest a group may be on a screen: its visible width less the panel's margins; unlimited without a screen.
 + (CGFloat)maximumGroupWidthOnScreen:(nullable NSScreen *)screen;
