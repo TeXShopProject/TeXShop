@@ -162,14 +162,12 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 
 @end
 
-// The shape a menu item or a VoiceOver action of a button chooses.
+// What a menu item of a button is for: the button and its group, and the shape it chooses (empty for Insert and Edit
+// This Button…). Used, the item finds them again by these IDs, not by the place the button had.
 @interface TSLaTeXPanelShapeChoice : NSObject
 @property (copy) NSString *button;
 @property (copy) NSString *shape;
-// The place of the button, and what it inserted when the menu was made (Insert).
 @property (copy) NSString *group;
-@property NSInteger tag;
-@property (copy) NSString *command;
 @end
 
 @implementation TSLaTeXPanelShapeChoice
@@ -502,6 +500,20 @@ static id _sharedInstance = nil;
 	[notifcenter postNotificationName:@"completionpanel" object:command];
 }
 
+// The button an action made before is for, as it is now: what is typed in the settings is saved first, and the button
+// is found by its ID among those its group shows, wherever it moved (not by the cell, which may show another button
+// since). Nil when the group no longer shows it.
+- (nullable TSLaTeXPanelButton *)buttonAgain:(NSString *)buttonIdentifier inGroup:(NSString *)group
+{
+	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
+	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:self];
+	[store takeInStoredValue];
+	for (TSLaTeXPanelButton *now in [store buttonsOfGroup:group])
+		if (TSLaTeXPanelIdentifiersMatch(now.identifier, buttonIdentifier))
+			return now;
+	return nil;
+}
+
 // Choosing a shape, with the chevron's menu or VoiceOver: it is kept and inserted. A shape that is gone or became a
 // draft is neither (a beep); with read-only settings it is inserted and not kept.
 - (void)chooseShape:(NSString *)shapeIdentifier ofButton:(NSString *)buttonIdentifier
@@ -532,15 +544,9 @@ static id _sharedInstance = nil;
 	__weak TSLaTeXPanelController *weakSelf = self;
 	__weak NSMatrix *weakMatrix = matrix;
 	NSString *buttonIdentifier = button.identifier;
-	// Found again: the button the actions were made for, by its ID among the buttons the group shows, wherever it is
-	// now (not by the cell, which may show another button since).
+	// Found again: the button the actions were made for, as the right-click menu finds it.
 	TSLaTeXPanelButton *_Nullable (^again)(void) = ^TSLaTeXPanelButton *{
-		[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:weakSelf];
-		[store takeInStoredValue];
-		for (TSLaTeXPanelButton *now in [store buttonsOfGroup:group])
-			if (TSLaTeXPanelIdentifiersMatch(now.identifier, buttonIdentifier))
-				return now;
-		return nil;
+		return [weakSelf buttonAgain:buttonIdentifier inGroup:group];
 	};
 	BOOL (^fail)(void) = ^BOOL{
 		if (weakMatrix != nil)
@@ -634,9 +640,7 @@ static id _sharedInstance = nil;
 		TSLaTeXPanelShapeChoice *one = [[TSLaTeXPanelShapeChoice alloc] init];
 		one.button = button.identifier;
 		one.shape = shape.identifier ?: @"";
-		one.command = shape.command ?: @"";
 		one.group = group;
-		one.tag = tag;
 		return one;
 	};
 	TSLaTeXPanelShape *displayed = button.displayedShape;
@@ -665,21 +669,20 @@ static id _sharedInstance = nil;
 	[menu addItem:edit];
 }
 
+// Insert, used: what is typed in the settings is saved, and what the button shows then is inserted once, as a click
+// on it would (§3.1); nothing when the button is gone or has no usable shape left.
 - (void)insertFromMenu:(NSMenuItem *)item
 {
 	TSLaTeXPanelShapeChoice *choice = [item representedObject];
 	if (![choice isKindOfClass:[TSLaTeXPanelShapeChoice class]])
 		return;
-	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
-	[store takeInStoredValue];
-	TSLaTeXPanelButton *now = [store buttonOfTag:choice.tag inGroup:choice.group];
-	if (!TSLaTeXPanelIdentifiersMatch(now.identifier, choice.button) || ![now.displayedShape isUsable]
-		|| ![now.displayedShape.command isEqualToString:choice.command]) {
+	TSLaTeXPanelShape *shape = [self buttonAgain:choice.button inGroup:choice.group].displayedShape;
+	if (![shape isUsable]) {
 		NSBeep();
 		return;
 	}
 	self.lastGroup = choice.group;
-	[self insert:choice.command];
+	[self insert:shape.command];
 }
 
 - (void)editFromMenu:(NSMenuItem *)item
@@ -703,13 +706,18 @@ static id _sharedInstance = nil;
 	[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:nil] send];
 }
 
+// A shape chosen in the right-click or the chevron's menu: what is typed in the settings is saved, and the shape is
+// found again by its ID in the button as it then is (§3.2); one gone or left a draft is neither kept nor inserted.
 - (void)chooseShapeFromMenu:(NSMenuItem *)item
 {
 	TSLaTeXPanelShapeChoice *choice = [item representedObject];
 	if (![choice isKindOfClass:[TSLaTeXPanelShapeChoice class]])
 		return;
-	if (choice.group != nil)
-		self.lastGroup = choice.group;
+	if ([self buttonAgain:choice.button inGroup:choice.group] == nil) {
+		NSBeep();
+		return;
+	}
+	self.lastGroup = choice.group;
 	[self chooseShape:choice.shape ofButton:choice.button];
 }
 

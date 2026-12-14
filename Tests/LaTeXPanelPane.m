@@ -762,6 +762,68 @@ static void CheckPanel(NSString *nib)
 	Check(math.menu.numberOfItems == 6, @"a right-click on a button with two shapes: Insert, the shapes, Edit This Button…");
 	CurrentFake = nil;
 
+	// A menu item, used, saves what is typed in the settings first and finds its button and shape again by their IDs in
+	// the store as it then is: Insert inserts what the button shows then, once; a shape inserts its command then (fifth
+	// audit 03).
+	void (^use)(NSMenuItem *) = ^(NSMenuItem *item) { [NSApp sendAction:item.action to:item.target from:item]; };
+	NSMenuItem *oldInsert = [math.menu itemAtIndex:0], *oldVarnothing = [math.menu itemAtIndex:3];
+	[pane showGroup:@"Math" button:@"Math.6"];
+	[pane selectShape:@"Math.6/emptyset"];
+	Type(pane, pane.commandView, @"\\auditPending");
+	[listener.posted removeAllObjects];
+	use(oldInsert);
+	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\auditPending"] && [listener.posted isEqual:@[@"\\auditPending"]] && pane.canUndo,
+		  [NSString stringWithFormat:@"fifth 03: Insert of a menu made before saves what is typed and inserts it once (%@, %@)",
+		   CommandOf(store, @"Math.6", @"Math.6/emptyset"), listener.posted]);
+	[pane selectShape:@"Math.6/varnothing"];
+	Type(pane, pane.commandView, @"\\auditVar");
+	[listener.posted removeAllObjects];
+	use(oldVarnothing);
+	Check([CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@"\\auditVar"] && [listener.posted isEqual:@[@"\\auditVar"]]
+		  && [[store buttonWithIdentifier:@"Math.6"].chosenShapeIdentifier isEqual:@"Math.6/varnothing"],
+		  [NSString stringWithFormat:@"fifth 03: a shape of a menu made before saves what is typed, is kept and inserts it once (%@)", listener.posted]);
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	ClickAt(math, 6, NO, NSEventTypeRightMouseDown);
+	[math.menu.delegate menuNeedsUpdate:math.menu];
+	CurrentFake = nil;
+	oldInsert = [math.menu itemAtIndex:0];
+	NSMenuItem *oldEmptyset = [math.menu itemAtIndex:2];
+	LastPoppedMenu = nil;
+	ClickAt(math, 6, YES, NSEventTypeLeftMouseUp);
+	[panel putmath:math];
+	CurrentFake = nil;
+	NSMenuItem *oldChevronEmptyset = [LastPoppedMenu itemAtIndex:0];
+	[defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"external-new")]}}} forKey:TSLaTeXPanelButtonsKey];
+	[listener.posted removeAllObjects];
+	use(oldInsert);
+	use(oldEmptyset);
+	use(oldChevronEmptyset);
+	Check([listener.posted isEqual:@[@"external-new", @"external-new", @"external-new"]],
+		  [NSString stringWithFormat:@"fifth 03: changed elsewhere after the menus were made, Insert and the shape insert the command now (%@)", listener.posted]);
+	[defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"")], @"Removed": @[@"Math.6/varnothing"]}}} forKey:TSLaTeXPanelButtonsKey];
+	[listener.posted removeAllObjects];
+	use(oldInsert);
+	use(oldEmptyset);
+	Check(listener.posted.count == 0, [NSString stringWithFormat:@"fifth 03: with no usable shape left, Insert and the shape insert nothing (%@)", listener.posted]);
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	// Moved since, the button of a menu item is found by its ID, not by its place.
+	NSMatrix *customs = [panel valueForKey:@"custombuttonmatrix"];
+	ClickAt(customs, 0, NO, NSEventTypeRightMouseDown);
+	[customs.menu.delegate menuNeedsUpdate:customs.menu];
+	CurrentFake = nil;
+	NSMenuItem *firstInsert = [customs.menu itemAtIndex:0];
+	NSMutableArray<TSLaTeXPanelButton *> *swapped = [[store buttonsOfGroup:TSLaTeXPanelGroupCustomized] mutableCopy];
+	NSString *firstCommand = [swapped[0].displayedShape.command copy];
+	[swapped exchangeObjectAtIndex:0 withObjectAtIndex:1];
+	[store setCustomButtons:swapped];
+	[listener.posted removeAllObjects];
+	use(firstInsert);
+	Check([listener.posted isEqual:@[firstCommand]], [NSString stringWithFormat:@"fifth 03: Insert of a button moved since inserts that button's (%@)", listener.posted]);
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+
 	// A shape whose command is a mark alone is named by the mark, as the title of the button is (rule iv): in the
 	// right-click menu, the chevron's menu and the VoiceOver actions (fourth audit 04).
 	TSLaTeXPanelShape *sample = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Math.6/x" command:@"  #INS#\n" defaultCommand:nil pictureName:nil];
