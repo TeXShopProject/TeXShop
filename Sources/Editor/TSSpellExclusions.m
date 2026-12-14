@@ -1569,15 +1569,18 @@ static NSDictionary *TSRulesFileState(NSString *path)
 }
 
 // The text of the file at `path` and its state, both from one open file, so that they belong together even when
-// the file is replaced while it is read. Nil when it cannot be read.
+// the file is replaced while it is read. Nil when it cannot be read; the state is nil only when the file could not
+// be opened, so that it is tried again at the next look.
 static NSString *TSRulesFileText(NSString *path, NSDictionary *__autoreleasing *state)
 {
     NSFileHandle *handle = [NSFileHandle fileHandleForReadingAtPath:path];
     struct stat info;
+    *state = nil;
     if (!handle || fstat(handle.fileDescriptor, &info) != 0) return nil;
     NSData *data = [handle readDataToEndOfFileAndReturnError:NULL];
     [handle closeFile];
     TS_RULES_UPDATE_STEP(@"rules read");
+    // The state of the file read, even when its text is not UTF-8: a file put in its place later is then a change.
     *state = TSRulesFileStateOf(&info);
     return data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
 }
@@ -1760,7 +1763,6 @@ static void TSRulesPutBack(NSString *aside, NSString *path)
 {
     NSDictionary *attrs = nil;
     NSString *text = TSRulesFileText(_path, &attrs);
-    if (!text) attrs = TSRulesFileState(_path);
     TSSpellRules *rules;
     if (text) {
         rules = ParseRules(text);

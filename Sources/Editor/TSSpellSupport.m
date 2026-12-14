@@ -51,11 +51,12 @@ static BOOL RangeHasPolytonicGreek(NSString *s, NSRange range)
     for (NSUInteger i = 0; i < decomposed.length; i++) {
         unichar c = [decomposed characterAtIndex:i];
         switch (c) {
-            case 0x0313: case 0x0314: case 0x0343:      // breathings, koronis
-            case 0x0342: case 0x0345: case 0x037A:      // perispomeni, ypogegrammeni
+            case 0x037A:                                // spacing ypogegrammeni
             case 0x1FBD: case 0x1FBF: case 0x1FC0: case 0x1FFE:   // spacing koronis, psili, perispomeni, dasia
                 return YES;
-            case 0x0300:                                // the grave accent, on a Greek letter
+            case 0x0313: case 0x0314: case 0x0343:      // breathings, koronis,
+            case 0x0342: case 0x0345:                   // perispomeni, ypogegrammeni
+            case 0x0300:                                // and the grave accent, on a Greek letter
                 if (previous >= 0x0370 && previous <= 0x03FF) return YES;
                 break;
         }

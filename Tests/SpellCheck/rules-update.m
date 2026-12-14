@@ -199,6 +199,34 @@ int main(int argc, char **argv)
             printf("FAIL: a link moved while the rules are read: moved=%d, read again=%d, rules of the new file=%d\n", switched, seen, thirdRules);
             failures++;
         }
+        // A link moved from a file that is not UTF-8 to good rules right after the first was read: the change is
+        // still seen, and the problem goes away.
+        NSString *bad = [work stringByAppendingPathComponent:@"bad.txt"];
+        [[NSData dataWithBytes:"skip-args 1 \xff\xfe\n" length:15] writeToFile:bad atomically:YES];
+        NSString *toBad = [work stringByAppendingPathComponent:@"bad-link"];
+        [NSFileManager.defaultManager createSymbolicLinkAtPath:toBad withDestinationPath:bad error:NULL];
+        rename(toBad.fileSystemRepresentation, rules.fileSystemRepresentation);
+        __block BOOL switchedFromBad = NO;
+        [TSSpellExclusions setRulesUpdateStepHandler:^(NSString *step) {
+            if (![step isEqualToString:@"rules read"] || switchedFromBad) return;
+            switchedFromBad = YES;
+            NSString *next = [work stringByAppendingPathComponent:@"next-link"];
+            [NSFileManager.defaultManager createSymbolicLinkAtPath:next withDestinationPath:labels error:NULL];
+            rename(next.fileSystemRepresentation, rules.fileSystemRepresentation);
+        }];
+        [NSThread sleepForTimeInterval:1.1];
+        [shared reloadIfChanged];       // reads the bad file, then the link moves to the label rules
+        [TSSpellExclusions setRulesUpdateStepHandler:nil];
+        BOOL badProblem = shared.problems.length > 0;
+        [NSThread sleepForTimeInterval:1.1];
+        BOOL seenAfterBad = [shared reloadIfChanged];
+        BOOL goodRules = [[shared maskForText:@"\\label{zzlabel}"].masked rangeOfString:@"zzlabel"].location == NSNotFound;
+        if (!switchedFromBad || !badProblem || !seenAfterBad || !goodRules || shared.problems.length) {
+            printf("FAIL: a link moved from a file that is not UTF-8 while it is read: moved=%d, problem=%d, read again=%d, good rules=%d, problem left=%d\n",
+                   switchedFromBad, badProblem, seenAfterBad, goodRules, (int)(shared.problems.length > 0));
+            failures++;
+        }
+        [NSFileManager.defaultManager removeItemAtPath:bad error:NULL];
         [NSFileManager.defaultManager removeItemAtPath:third error:NULL];
         [NSFileManager.defaultManager removeItemAtPath:labels error:NULL];
         if (!inputSkipped || !changed || !labelSkipped) {

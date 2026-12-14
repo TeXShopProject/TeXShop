@@ -153,7 +153,9 @@ int main(void)
         // oxia, U+1F77) is modern Greek; a comment line does not end a paragraph.
         // A line blank in the source ends a paragraph even inside an environment the rules skip,
         // whether it is empty or has spaces.
+        // A breathing on a Latin letter is not polytonic Greek.
         for (NSArray<NSString *> *pair in @[@[@"σπ\u1F77τι zzbad", @"-:σπ\u1F77τιzzbad", @"checked"],
+                                             @[@"σπίτι m\u0313 zzbad", @"-:σπίτιm\u0313zzbad", @"checked"],
                                              @[@"ἀσκόν\n% note\nzzbad\n\nσπίτι zzbad", @"-:σπίτιzzbad", @"excluded"],
                                              @[@"ἀσκόν\n\\begin{verbatim}\n  \n\\end{verbatim}\nzzbad", @"-:zzbad", @"checked"],
                                              @[@"ἀσκόν\n\\begin{verbatim}\n\n\\end{verbatim}\nzzbad", @"-:zzbad", @"checked"]]) {
