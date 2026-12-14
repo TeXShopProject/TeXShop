@@ -157,6 +157,27 @@ int main(int argc, char **argv)
                    emptyRead, reread, stillLink, excluded);
             failures++;
         }
+        // A link moved to another file of the same date and size is a change.
+        NSString *other = [work stringByAppendingPathComponent:@"other.txt"];
+        [@"skip-args 1 input\n" writeToFile:linked atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        [@"skip-args 1 label\n" writeToFile:other atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        NSDate *date = [NSDate dateWithTimeIntervalSince1970:1700000000];
+        for (NSString *file in @[linked, other])
+            [NSFileManager.defaultManager setAttributes:@{NSFileModificationDate: date} ofItemAtPath:file error:NULL];
+        [NSThread sleepForTimeInterval:1.1];
+        [shared reloadIfChanged];
+        BOOL inputSkipped = [[shared maskForText:@"\\label{zzlabel}"].masked rangeOfString:@"zzlabel"].location != NSNotFound;
+        NSString *moved = [work stringByAppendingPathComponent:@"moved-link"];
+        [NSFileManager.defaultManager createSymbolicLinkAtPath:moved withDestinationPath:other error:NULL];
+        rename(moved.fileSystemRepresentation, rules.fileSystemRepresentation);
+        [NSThread sleepForTimeInterval:1.1];
+        BOOL changed = [shared reloadIfChanged];
+        BOOL labelSkipped = [[shared maskForText:@"\\label{zzlabel}"].masked rangeOfString:@"zzlabel"].location == NSNotFound;
+        if (!inputSkipped || !changed || !labelSkipped) {
+            printf("FAIL: a link moved to another file of the same date and size: read=%d, rules of the other file=%d\n", changed, labelSkipped);
+            failures++;
+        }
+        [NSFileManager.defaultManager removeItemAtPath:other error:NULL];
         [NSFileManager.defaultManager removeItemAtPath:rules error:NULL];
         [NSFileManager.defaultManager removeItemAtPath:linked error:NULL];
         NSArray *left = [NSFileManager.defaultManager contentsOfDirectoryAtPath:work error:NULL];

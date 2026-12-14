@@ -1549,13 +1549,16 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
 
 #pragma mark - TSSpellExclusions
 
-// The modification date and size of the file at `path`, where its links point; nil when there is none.
+// The modification date and size of the file at `path`, where its links point, with the file itself (its device
+// and inode), so that a link moved to another file of the same date and size counts as a change; nil when there is
+// no file.
 static NSDictionary *TSRulesFileState(NSString *path)
 {
     struct stat info;
     if (stat(path.fileSystemRepresentation, &info) != 0) return nil;
     NSTimeInterval seconds = (NSTimeInterval)info.st_mtimespec.tv_sec + (NSTimeInterval)info.st_mtimespec.tv_nsec / 1e9;
-    return @{NSFileModificationDate: [NSDate dateWithTimeIntervalSince1970:seconds], NSFileSize: @(info.st_size)};
+    return @{NSFileModificationDate: [NSDate dateWithTimeIntervalSince1970:seconds],
+             NSFileSize: @[@(info.st_size), @(info.st_dev), @(info.st_ino)]};
 }
 
 @implementation TSSpellExclusions {
@@ -1615,6 +1618,7 @@ static NSSet<NSString *> *TSEarlierBundledRules(void)
         @"d326e80d789fec0d03e5c1b57eccb1a71aea2a98eaddb9f1d10a1853ec02e604",
         @"e45d3f050793110ba2ed0abaa0aff14f8c6a535fefa2499b431e4bedf3fb838e",
         @"866fbe2599c1fd0e86d94cd36bbb746d719fb0ba00ddd3f04c66fe3c2d1ccc15",
+        @"213671da2f2c87529358a3552de0e4b0bdd5ea116211a760831b0c4cfd5c304a",
     ]];
 }
 
