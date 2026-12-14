@@ -16,6 +16,7 @@ panel_source = source_file(root, 'TSLaTeXPanelController.m')
 store_source = source_file(root, 'TSLaTeXPanelStore.m')
 grid_source = source_file(root, 'TSLaTeXPanelButtonGrid.m')
 button_source = source_file(root, 'TSLaTeXPanelButton.m')
+layout_source = source_file(root, 'TSLaTeXPanelLayout.m')
 MUTATIONS = {
     'a save of what is saved clears the field': (pane_source, '		// As saved already: nothing is written, and the field keeps its own Undo and Redo.\n		self.committing = NO;\n',
                                                  '		self.committing = NO;\n		[[view undoManager] removeAllActions];\n'),
@@ -89,7 +90,15 @@ MUTATIONS = {
     'names with places are not told apart again': (button_source, '	for (NSUInteger round = 0; round <= 2 * [names count]; round++) {', '	for (NSUInteger round = 0; round < 1; round++) {'),
     'numbered names are numbered again first': (button_source, '		NSIndexSet *toNumber = [fresh count] ? fresh : shared;', '		NSIndexSet *toNumber = shared;'),
     'the pane does not follow the screen': (pane_source, '		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)\n													 name:NSApplicationDidChangeScreenParametersNotification object:nil];\n', ''),
-    'the pane does not follow its window to another screen': (pane_source, '		if (window == nil || (window != TSLaTeXPanelLayout.panelWindow && window != self.view.window))\n			return;\n', '		if (window == nil || window != TSLaTeXPanelLayout.panelWindow)\n			return;\n'),
+    'the pane does not follow its window to another screen': (pane_source, '		if (window == nil || window != self.view.window)\n			return;\n', '		if (window == nil || window != TSLaTeXPanelLayout.panelWindow)\n			return;\n'),
+    'the panel never tells the screen it goes by changed': (layout_source, '	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelReferenceScreenDidChangeNotification object:nil];\n', ''),
+    'the panel tells the screen changed every time it is asked': (layout_source, '	if (TSReferenceScreenKnown && last == screen', '	if (NO && last == screen'),
+    'the pane does not follow the screen the panel goes by': (pane_source, '		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)\n													 name:TSLaTeXPanelReferenceScreenDidChangeNotification object:nil];\n', ''),
+    'closing the panel is not looked at as hiding it': (panel_source, '        [myItem setTag:0];\n	[self checkReferenceScreenWithPanelShown:NO];\n', '        [myItem setTag:0];\n	[self checkReferenceScreen];\n'),
+    'a Preview hiding the panel does not ask the screen again': (panel_source, '		[[self window] orderOut:self];\n		[self checkReferenceScreen];\n', '		[[self window] orderOut:self];\n'),
+    'a source showing the panel does not ask the screen again': (panel_source, '		[[self window] orderFront:self];\n		[self checkReferenceScreen];\n', '		[[self window] orderFront:self];\n'),
+    'showing the panel does not ask the screen again': (panel_source, '	[self keepOnScreen];\n	[self checkReferenceScreen];\n}', '	[self keepOnScreen];\n}'),
+    'moving the panel does not ask the screen again': (panel_source, '	// [[self window] saveFrameUsingName:@"theLatexPanel"];\n	[self checkReferenceScreen];\n', '	// [[self window] saveFrameUsingName:@"theLatexPanel"];\n'),
     'the pane follows the screen by building everything again': (pane_source, '	NSPoint place = clip.bounds.origin;\n	[self reloadGrid];', '	NSPoint place = clip.bounds.origin;\n	[self commitPendingEdit];\n	[self reloadAll];'),
     'Edit This Button… always succeeds': (panel_source, '		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];',
                                           '		[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];\n		return YES;'),

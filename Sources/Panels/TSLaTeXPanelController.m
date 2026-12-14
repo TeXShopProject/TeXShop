@@ -434,6 +434,10 @@ static id _sharedInstance = nil;
 												 name:NSWindowDidChangeScreenNotification object:[self window]];
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)
 												 name:NSApplicationDidChangeScreenParametersNotification object:nil];
+	// Shown or hidden some other way (as TeXShop becomes inactive, say): the screen to measure by may change.
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(panelDidChangeOcclusion:)
+												 name:NSWindowDidChangeOcclusionStateNotification object:[self window]];
+	[self checkReferenceScreen];
 	// Always Show Button Outlines, from the settings, is followed at once.
 	[[NSUserDefaults standardUserDefaults] addObserver:self forKeyPath:LPanelOutlinesKey options:0 context:(void *)TSOutlineCandidateKey];
 	self.observesOutlines = YES;
@@ -884,14 +888,17 @@ static id _sharedInstance = nil;
 	if (shown)
     {
 		[[self window] orderFront:self];
+		[self checkReferenceScreen];
     }
 }
 
 - (void)pdfWindowDidBecomeKey:(NSNotification *)note
 {
 	// if latex panel is visible, hide it
-	if (shown)
+	if (shown) {
 		[[self window] orderOut:self];
+		[self checkReferenceScreen];
+	}
 }
 
 - (IBAction)showWindow:(id)sender
@@ -899,6 +906,7 @@ static id _sharedInstance = nil;
 	shown = YES;
 	[super showWindow:sender];
 	[self keepOnScreen];
+	[self checkReferenceScreen];
 }
 
 - (void)showWithSourceInFront:(BOOL)sourceInFront
@@ -950,6 +958,28 @@ static id _sharedInstance = nil;
 	if (![self isWindowLoaded])
 		return;
 	[self layoutPagesKeepingTop:YES];
+	[self checkReferenceScreen];
+}
+
+// The one place that tells the settings the screen to measure by may have changed (TSLaTeXPanelLayout): after the
+// panel is shown, hidden, closed or moved, and after the screens change. `panelShown` is NO as the panel closes,
+// when its window is still visible.
+- (void)checkReferenceScreenWithPanelShown:(BOOL)panelShown
+{
+	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+	[TSLaTeXPanelLayout checkReferenceScreenWithKeptOrigin:NSMakePoint([defaults floatForKey:PanelOriginXKey], [defaults floatForKey:PanelOriginYKey])
+												panelShown:panelShown];
+}
+
+- (void)checkReferenceScreen
+{
+	NSWindow *window = [self isWindowLoaded] ? [self window] : nil;
+	[self checkReferenceScreenWithPanelShown:window != nil && [window isVisible]];
+}
+
+- (void)panelDidChangeOcclusion:(NSNotification *)notification
+{
+	[self checkReferenceScreen];
 }
 
 // The panel inside the visible part of its screen (TSLaTeXPanelLayout referenceScreenWithKeptOrigin:), its top left
@@ -958,7 +988,9 @@ static id _sharedInstance = nil;
 {
 	NSWindow *window = [self window];
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-	NSScreen *screen = [TSLaTeXPanelLayout referenceScreenWithKeptOrigin:NSMakePoint([defaults floatForKey:PanelOriginXKey], [defaults floatForKey:PanelOriginYKey])];
+	// Only a panel shown is kept on screen, even before it is told to the settings as shown again after closing.
+	NSScreen *screen = [TSLaTeXPanelLayout referenceScreenWithKeptOrigin:NSMakePoint([defaults floatForKey:PanelOriginXKey], [defaults floatForKey:PanelOriginYKey])
+															  panelShown:YES];
 	NSRect visible = [TSLaTeXPanelLayout visibleFrameOfScreen:screen], frame = [window frame];
 	if (window == nil || NSIsEmptyRect(visible))
 		return;
@@ -987,6 +1019,7 @@ static id _sharedInstance = nil;
         NSMenuItem *myItem = [[NSApp windowsMenu] itemWithTitle:NSLocalizedString(@"Close LaTeX Panel", @"Close LaTeX Panel")];
         [myItem  setTitle:NSLocalizedString(@"LaTeX Panel...", @"LaTeX Panel...")];
         [myItem setTag:0];
+	[self checkReferenceScreenWithPanelShown:NO];
 }
 
 - (void)panelDidMove:(NSNotification *)notification
@@ -999,6 +1032,7 @@ static id _sharedInstance = nil;
 	[[NSUserDefaults standardUserDefaults] setFloat:x forKey:PanelOriginXKey];
 	[[NSUserDefaults standardUserDefaults] setFloat:y forKey:PanelOriginYKey];
 	// [[self window] saveFrameUsingName:@"theLatexPanel"];
+	[self checkReferenceScreen];
 }
 
 - (void)setIconTemplate:(BOOL)value

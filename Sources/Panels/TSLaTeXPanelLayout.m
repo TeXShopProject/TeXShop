@@ -5,6 +5,7 @@ const CGFloat TSLaTeXPanelVariantCorner = 11;
 const CGFloat TSLaTeXPanelCellSpacing = 4;
 const CGFloat TSLaTeXPanelLongestWord = 180;
 const CGFloat TSLaTeXPanelSmallestTitleSize = 9;
+NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeNotification = @"TSLaTeXPanelReferenceScreenDidChangeNotification";
 
 @interface TSLaTeXPanelFit ()
 @property (readwrite) NSSize contentSize;
@@ -75,13 +76,28 @@ static __weak NSWindow *TSPanelWindow;
 	TSPanelWindow = panelWindow;
 }
 
+// The screens the panel and the settings measure by (checks put others in their place).
++ (NSArray<NSScreen *> *)screens
+{
+	return [NSScreen screens];
+}
+
+// Whether the panel was last told to be hidden while its window was still visible: as it closes.
+static BOOL TSPanelClosing;
+
 + (NSScreen *)referenceScreenWithKeptOrigin:(NSPoint)origin
 {
 	NSWindow *panel = TSPanelWindow;
-	if (panel != nil && [panel isVisible]) {
+	return [self referenceScreenWithKeptOrigin:origin panelShown:panel != nil && [panel isVisible] && !TSPanelClosing];
+}
+
++ (NSScreen *)referenceScreenWithKeptOrigin:(NSPoint)origin panelShown:(BOOL)panelShown
+{
+	NSWindow *panel = TSPanelWindow;
+	if (panel != nil && panelShown) {
 		NSScreen *best = nil;
 		CGFloat area = 0;
-		for (NSScreen *screen in [NSScreen screens]) {
+		for (NSScreen *screen in [self screens]) {
 			NSRect common = NSIntersectionRect([screen frame], [panel frame]);
 			if (NSWidth(common) * NSHeight(common) > area) {
 				area = NSWidth(common) * NSHeight(common);
@@ -91,10 +107,32 @@ static __weak NSWindow *TSPanelWindow;
 		if (best != nil)
 			return best;
 	}
-	for (NSScreen *screen in [NSScreen screens])
+	for (NSScreen *screen in [self screens])
 		if (NSPointInRect(origin, [screen frame]))
 			return screen;
 	return [NSScreen mainScreen];
+}
+
+// The screen found last, with its frame and visible frame then.
+static __weak NSScreen *TSLastReferenceScreen;
+static BOOL TSReferenceScreenKnown;
+static NSRect TSLastReferenceFrame, TSLastReferenceVisible;
+
++ (void)checkReferenceScreenWithKeptOrigin:(NSPoint)origin panelShown:(BOOL)panelShown
+{
+	NSWindow *panel = TSPanelWindow;
+	// The settings, measuring as they are told, take the panel as closed too.
+	TSPanelClosing = !panelShown && panel != nil && [panel isVisible];
+	NSScreen *screen = [self referenceScreenWithKeptOrigin:origin panelShown:panelShown];
+	NSRect frame = screen != nil ? [screen frame] : NSZeroRect, visible = [self visibleFrameOfScreen:screen];
+	NSScreen *last = TSLastReferenceScreen;
+	if (TSReferenceScreenKnown && last == screen && NSEqualRects(frame, TSLastReferenceFrame) && NSEqualRects(visible, TSLastReferenceVisible))
+		return;
+	TSReferenceScreenKnown = YES;
+	TSLastReferenceScreen = screen;
+	TSLastReferenceFrame = frame;
+	TSLastReferenceVisible = visible;
+	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelReferenceScreenDidChangeNotification object:nil];
 }
 
 static NSValue *TSVisibleFrameForChecks;

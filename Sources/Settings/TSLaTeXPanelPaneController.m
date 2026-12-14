@@ -368,7 +368,11 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 														 name:TSLaTeXPanelWillMakeMenuNotification object:nil];
 		}
 		[defaults addObserver:self forKeyPath:TSOutlinesKey options:0 context:NULL];
-		// The cells take their sizes from the screen the panel goes by (TSLaTeXPanelLayout), as the panel does.
+		// The cells take their sizes from the screen the panel goes by (TSLaTeXPanelLayout), as the panel does: the
+		// panel tells when that screen changes as it is shown, hidden, closed or moved; the screens changing, and the
+		// pane's own window going to another screen, are followed here too.
+		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)
+													 name:TSLaTeXPanelReferenceScreenDidChangeNotification object:nil];
 		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)
 													 name:NSApplicationDidChangeScreenParametersNotification object:nil];
 		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)
@@ -1019,7 +1023,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 		return;
 	if ([notification.name isEqualToString:NSWindowDidChangeScreenNotification]) {
 		id window = notification.object;
-		if (window == nil || (window != TSLaTeXPanelLayout.panelWindow && window != self.view.window))
+		if (window == nil || window != self.view.window)
 			return;
 	}
 	NSClipView *clip = self.gridScroll.contentView;
