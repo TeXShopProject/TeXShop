@@ -1576,8 +1576,9 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
 {
     // Missing: restored from the copy inside TeXShop. Not readable as UTF-8: repaired at the next launch
     // (TSLibraryRepairAll), the damaged file kept in the backups.
-    TSLibraryRestoreMissingFile([self userRulesPath], [self bundledRulesPath], TSLibraryUTF8TextCheck());
+    // An unedited earlier file is updated first; the restore then puts back a file that the update left missing.
     [self updateUnchangedRulesAtPath:[self userRulesPath] bundledPath:[self bundledRulesPath]];
+    TSLibraryRestoreMissingFile([self userRulesPath], [self bundledRulesPath], TSLibraryUTF8TextCheck());
 }
 
 // The SHA-256 of the rules files that earlier versions of TeXShop put in place, in lowercase hexadecimal: every
@@ -1613,12 +1614,11 @@ static NSString *TSRulesDigest(NSData *data)
 }
 
 // The rules file is replaced in steps that never lose an edit, even one saved
-// in the middle: the file at `path` is first moved aside, which takes whatever
-// was saved last; only if what was moved aside is an unedited earlier file is
-// the current one written, and only where no file has been saved since.
-// Otherwise the file moved aside goes back, unless a newer file is in its place,
-// in which case it stays beside it. A link, or anything but a plain file, is
-// left alone.
+// in the middle: the file at `path` is first moved to the backups, which takes
+// whatever was saved last, and stays there; only if what was moved is an
+// unedited earlier file is the current one put in its place, and only where no
+// file has been saved since. Otherwise the file moved goes back, unless a newer
+// file is in its place. A link, or anything but a plain file, is left alone.
 #ifdef TSSPELL_STANDALONE_TEST
 // Test builds can save a file at the moments between the steps ("read", "moved aside").
 static void (^TSRulesUpdateStep)(NSString *step);
@@ -1639,12 +1639,12 @@ static void (^TSRulesUpdateStep)(NSString *step);
     if (!user || [user isEqualToData:bundled] || ![TSEarlierBundledRules() containsObject:TSRulesDigest(user)]) return NO;
 
     TS_RULES_UPDATE_STEP(@"read");
-    NSString *aside = [NSString stringWithFormat:@"%@.%@.previous", path, NSUUID.UUID.UUIDString];
-    if (rename(path.fileSystemRepresentation, aside.fileSystemRepresentation) != 0) return NO;
+    NSString *aside = TSLibraryBackupTarget(path);
+    if (!aside || renamex_np(path.fileSystemRepresentation, aside.fileSystemRepresentation, RENAME_EXCL) != 0) return NO;
     NSData *moved = [NSData dataWithContentsOfFile:aside];
     if (lstat(aside.fileSystemRepresentation, &info) != 0 || !S_ISREG(info.st_mode) || !moved ||
         ![TSEarlierBundledRules() containsObject:TSRulesDigest(moved)]) {
-        // Edited in the meantime: put it back where nothing newer is.
+        // Edited in the meantime: it goes back where nothing newer is, else it stays in the backups.
         renamex_np(aside.fileSystemRepresentation, path.fileSystemRepresentation, RENAME_EXCL);
         return NO;
     }
@@ -1656,12 +1656,13 @@ static void (^TSRulesUpdateStep)(NSString *step);
                   link(fresh.fileSystemRepresentation, path.fileSystemRepresentation) == 0;
     unlink(fresh.fileSystemRepresentation);
     if (!placed) {
-        // A file was saved in the meantime: it stays, and the unedited earlier file is not needed.
-        if (renamex_np(aside.fileSystemRepresentation, path.fileSystemRepresentation, RENAME_EXCL) != 0)
-            unlink(aside.fileSystemRepresentation);
+        // A file was saved in the meantime, or the current one could not be written: the earlier file goes back
+        // where nothing is, else it stays in the backups. A missing file is then restored (installDefaultRulesIfNeeded).
+        renamex_np(aside.fileSystemRepresentation, path.fileSystemRepresentation, RENAME_EXCL);
         return NO;
     }
-    unlink(aside.fileSystemRepresentation);
+    NSLog(@"TeXShop updated %@, which was not edited; the earlier file is in %@", path.stringByAbbreviatingWithTildeInPath,
+          aside.stringByAbbreviatingWithTildeInPath);
     return YES;
 }
 

@@ -41,4 +41,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-spell-rules-update-') as td:
                     '-framework', 'Foundation', str(root / 'Tests/SpellCheck/rules-update.m'),
                     str(root / 'Sources/Editor/TSSpellExclusions.m'), str(root / 'Sources/App/TSLibraryRepair.m'),
                     '-o', str(t / 'probe')], check=True)
-    subprocess.run([str(t / 'probe'), str(root / rules), str(t / 'work'), *files], check=True, timeout=60)
+    home = t / 'home'
+    home.mkdir()
+    env = dict(__import__('os').environ, HOME=str(home), CFFIXED_USER_HOME=str(home))
+    subprocess.run([str(t / 'probe'), str(root / rules), str(t / 'work'), *files], check=True, timeout=60, env=env)

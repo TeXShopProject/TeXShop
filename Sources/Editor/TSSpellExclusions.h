@@ -91,9 +91,9 @@
 
 /*" Replace the rules file at `path` by the one at `bundledPath` if it is still
     exactly a rules file that an earlier version of TeXShop put in place, so
-    that people who never edited it get the current rules. An edited file, one
-    saved meanwhile, and a link are left as they are. Returns YES if the file
-    was replaced. "*/
+    that people who never edited it get the current rules. The earlier file is
+    kept in ~/Library/TeXShop/Backups. An edited file, one saved meanwhile, and
+    a link are left as they are. Returns YES if the file was replaced. "*/
 + (BOOL)updateUnchangedRulesAtPath:(NSString *)path bundledPath:(NSString *)bundledPath;
 #ifdef TSSPELL_STANDALONE_TEST
 + (void)setRulesUpdateStepHandler:(void (^)(NSString *step))handler;

@@ -2,6 +2,20 @@
 // an edited file, and the current one, are left as they are.
 #import <Foundation/Foundation.h>
 #import "TSSpellExclusions.h"
+#import "TSLibraryRepair.h"
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+// The files in the backups (~/Library/TeXShop/Backups, below the test's own home) that hold `data`.
+static NSUInteger BackupsHolding(NSData *data)
+{
+    NSUInteger count = 0;
+    NSString *folder = TSLibraryBackupFolder();
+    for (NSString *name in [NSFileManager.defaultManager subpathsOfDirectoryAtPath:folder error:NULL])
+        if ([[NSData dataWithContentsOfFile:[folder stringByAppendingPathComponent:name]] isEqualToData:data]) count++;
+    return count;
+}
 
 int main(int argc, char **argv)
 {
@@ -16,9 +30,10 @@ int main(int argc, char **argv)
             NSString *path = [work stringByAppendingPathComponent:@"SpellingExclusions.txt"];
             // Unedited: replaced.
             [data writeToFile:path atomically:YES];
+            NSUInteger kept = BackupsHolding(data);
             BOOL replaced = [TSSpellExclusions updateUnchangedRulesAtPath:path bundledPath:bundled];
-            if (!replaced || ![[NSData dataWithContentsOfFile:path] isEqualToData:current]) {
-                printf("FAIL: the unedited rules file %s is not replaced\n", earlier.lastPathComponent.UTF8String); failures++;
+            if (!replaced || ![[NSData dataWithContentsOfFile:path] isEqualToData:current] || BackupsHolding(data) != kept + 1) {
+                printf("FAIL: the unedited rules file %s is not replaced, with the earlier file in the backups\n", earlier.lastPathComponent.UTF8String); failures++;
             }
             // Edited: left as it is.
             NSMutableData *edited = [data mutableCopy];
@@ -44,6 +59,29 @@ int main(int argc, char **argv)
             if (replaced || ![[NSData dataWithContentsOfFile:path] isEqualToData:saved]) {
                 printf("FAIL: a file saved after the step '%s' is lost\n", moment.UTF8String); failures++;
             }
+        }
+        // What is written through a descriptor still open on the earlier file is kept: the earlier
+        // file stays in the backups.
+        [earliest writeToFile:path atomically:YES];
+        int descriptor = open(path.fileSystemRepresentation, O_WRONLY | O_APPEND);
+        NSMutableData *appended = [earliest mutableCopy];
+        [appended appendData:saved];
+        BOOL replaced = [TSSpellExclusions updateUnchangedRulesAtPath:path bundledPath:bundled];
+        write(descriptor, saved.bytes, saved.length);
+        close(descriptor);
+        if (!replaced || BackupsHolding(appended) != 1) { puts("FAIL: what is written to the open earlier file is lost"); failures++; }
+        // When the current file cannot be put in place, the earlier file is not lost: it goes back,
+        // or stays in the backups when it cannot.
+        [earliest writeToFile:path atomically:YES];
+        NSUInteger kept = BackupsHolding(earliest);
+        [TSSpellExclusions setRulesUpdateStepHandler:^(NSString *step) {
+            if ([step isEqualToString:@"moved aside"]) chmod(work.fileSystemRepresentation, 0555);
+        }];
+        replaced = [TSSpellExclusions updateUnchangedRulesAtPath:path bundledPath:bundled];
+        [TSSpellExclusions setRulesUpdateStepHandler:nil];
+        chmod(work.fileSystemRepresentation, 0755);
+        if (replaced || BackupsHolding(earliest) != kept + 1 || [NSFileManager.defaultManager fileExistsAtPath:path]) {
+            puts("FAIL: the earlier file is lost when the current one cannot be written"); failures++;
         }
         // A link to an earlier file stays a link, and what it points to is not changed.
         NSString *target = [work stringByAppendingPathComponent:@"target.txt"];
@@ -83,7 +121,7 @@ int main(int argc, char **argv)
         for (NSString *name in left)
             if (![expectedLeft containsObject:name]) { printf("FAIL: %s is left in the folder\n", name.UTF8String); failures++; }
         if (failures) return 1;
-        printf("PASS: %d earlier rules files replaced when unedited and kept when edited; the current one is left alone; files saved meanwhile, links and a bundled file that is not UTF-8 are safe.\n", argc - 3);
+        printf("PASS: %d earlier rules files replaced when unedited and kept when edited; the current one is left alone; the earlier file stays in the backups; files saved meanwhile or written to an open file, links and a bundled file that is not UTF-8 are safe.\n", argc - 3);
     }
     return 0;
 }
