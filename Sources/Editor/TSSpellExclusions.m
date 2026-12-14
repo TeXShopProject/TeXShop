@@ -37,7 +37,8 @@
                        accents:(NSIndexSet *)accents
                       language:(uint8_t *)language    // takes ownership (malloc); nil if none
                  languageNames:(NSArray<NSString *> *)languageNames // index 1... into `language`
-                originalLength:(NSUInteger)originalLength;
+                originalLength:(NSUInteger)originalLength
+                      original:(NSString *)original;
 @end
 
 @implementation TSSpellMask {
@@ -57,8 +58,10 @@
                       language:(uint8_t *)language
                  languageNames:(NSArray<NSString *> *)languageNames
                 originalLength:(NSUInteger)originalLength
+                      original:(NSString *)original
 {
     if ((self = [super init])) {
+        _original = [original copy];
         _masked = [masked copy];
         _maskedLength = [masked length];
         _origin = origin;
@@ -1768,7 +1771,7 @@ static NSString *TSRulesDigest(NSData *data)
     free(maskedChars); free(src); free(out); free(deleted); free(excluded); free(accent);
     if ([languageNames count] == 0) { free(language); language = NULL; }
     return [[TSSpellMask alloc] initWithMasked:masked origin:origin excluded:excludedSet accents:accentSet
-                                      language:language languageNames:languageNames originalLength:n];
+                                      language:language languageNames:languageNames originalLength:n original:text];
 }
 
 @end

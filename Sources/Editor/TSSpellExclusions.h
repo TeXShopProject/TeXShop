@@ -67,6 +67,9 @@
 /*" Length of the original text this mask was made from. "*/
 @property (nonatomic, readonly) NSUInteger originalLength;
 
+/*" The original text this mask was made from. "*/
+@property (nonatomic, readonly, copy) NSString *original;
+
 @end
 
 

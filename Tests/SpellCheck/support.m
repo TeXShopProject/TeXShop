@@ -151,15 +151,19 @@ int main(void)
         view.selectedRange = NSMakeRange(0, 0);
         // A letter of the Greek Extended block that is the same as a monotonic one (ί with
         // oxia, U+1F77) is modern Greek; a comment line does not end a paragraph.
-        for (NSArray<NSString *> *pair in @[@[@"σπ\u1F77τι zzbad", @"-:σπ\u1F77τιzzbad"],
-                                             @[@"ἀσκόν\n% note\nzzbad\n\nσπίτι zzbad", @"-:σπίτιzzbad"]]) {
+        // A line blank in the source ends a paragraph even inside an environment the rules skip,
+        // whether it is empty or has spaces.
+        for (NSArray<NSString *> *pair in @[@[@"σπ\u1F77τι zzbad", @"-:σπ\u1F77τιzzbad", @"checked"],
+                                             @[@"ἀσκόν\n% note\nzzbad\n\nσπίτι zzbad", @"-:σπίτιzzbad", @"excluded"],
+                                             @[@"ἀσκόν\n\\begin{verbatim}\n  \n\\end{verbatim}\nzzbad", @"-:zzbad", @"checked"],
+                                             @[@"ἀσκόν\n\\begin{verbatim}\n\n\\end{verbatim}\nzzbad", @"-:zzbad", @"checked"]]) {
             [sChecked removeAllObjects];
             view.string = pair[0];
             mask = [[TSSpellExclusions sharedExclusions] maskForText:view.string];
             word = [TSSpellSupport findNextMisspellingInTextView:view mask:mask];
             NSRange first = [view.string rangeOfString:@"zzbad"];
             BOOL typing = [TSSpellSupport mask:mask excludesSpellingInRange:first];
-            BOOL ancient = [pair[0] hasPrefix:@"ἀ"];
+            BOOL ancient = [pair[2] isEqualToString:@"excluded"];
             printf("Greek document: %s; first zzbad excluded while typing=%d\n", [[sChecked componentsJoinedByString:@" | "] UTF8String], typing);
             if (![word isEqualToString:@"zzbad"] || ![sChecked.firstObject isEqualToString:pair[1]] || typing != ancient) {
                 puts("FAIL: what counts as Ancient Greek, and where its paragraph ends"); failures++;

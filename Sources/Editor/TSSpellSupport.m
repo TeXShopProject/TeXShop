@@ -64,15 +64,16 @@ static BOOL RangeHasPolytonicGreek(NSString *s, NSRange range)
     return NO;
 }
 
-// YES if the line `line` of the masked text is blank in the original text: a
-// line left blank only by what the rules exclude, such as a comment, does not
-// end a paragraph.
+// YES if the line `line` of the masked text is blank in the original text, as
+// a line that ends a paragraph is: a line left blank only by what the rules
+// exclude, such as a comment, does not end one.
 static BOOL LineIsBlank(TSSpellMask *mask, NSRange line)
 {
-    NSString *masked = mask.masked;
     NSCharacterSet *text = NSCharacterSet.whitespaceAndNewlineCharacterSet.invertedSet;
-    if ([masked rangeOfCharacterFromSet:text options:NSLiteralSearch range:line].location != NSNotFound) return NO;
-    return ![mask rangeTouchesExclusion:[mask originalRangeForMaskedRange:line]];
+    if ([mask.masked rangeOfCharacterFromSet:text options:NSLiteralSearch range:line].location != NSNotFound) return NO;
+    NSString *original = mask.original;
+    NSRange source = NSIntersectionRange([mask originalRangeForMaskedRange:line], NSMakeRange(0, original.length));
+    return [original rangeOfCharacterFromSet:text options:NSLiteralSearch range:source].location == NSNotFound;
 }
 
 // The paragraph of the masked text around `index`, within `bounds`: the lines up
