@@ -732,6 +732,7 @@
 "Reset All to Defaults…" = "Repor tudo para as predefinições…";
 "Reset Button to Default" = "Repor o botão para a predefinição";
 "Reset all LaTeX Panel buttons to their defaults?" = "Repor todos os botões do Painel LaTeX para as predefinições?";
+"Reset this LaTeX Panel button to its default?" = "Repor este botão do Painel LaTeX para a predefinição?";
 "Choose Reset Button to Default for: %@" = "Escolha “Repor o botão para a predefinição” para: %@";
 "Delete the shape: %@" = "Elimine a forma: %@";
 "Delete the button: %@" = "Elimine o botão: %@";

@@ -729,6 +729,7 @@
 "Reset All to Defaults…" = "全部复位为默认值…";
 "Reset Button to Default" = "将按钮复位为默认值";
 "Reset all LaTeX Panel buttons to their defaults?" = "要将LaTeX面板的所有按钮复位为默认值吗？";
+"Reset this LaTeX Panel button to its default?" = "要将LaTeX面板的此按钮复位为默认值吗？";
 "Choose Reset Button to Default for: %@" = "请使用“将按钮复位为默认值”：%@";
 "Delete the shape: %@" = "请删除该字形：%@";
 "Delete the button: %@" = "请删除该按钮：%@";

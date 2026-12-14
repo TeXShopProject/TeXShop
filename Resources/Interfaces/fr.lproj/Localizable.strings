@@ -732,6 +732,7 @@
 "Reset All to Defaults…" = "Tout réinitialiser…";
 "Reset Button to Default" = "Réinitialiser le bouton";
 "Reset all LaTeX Panel buttons to their defaults?" = "Réinitialiser tous les boutons de la palette LaTeX ?";
+"Reset this LaTeX Panel button to its default?" = "Réinitialiser ce bouton de la palette LaTeX ?";
 "Choose Reset Button to Default for: %@" = "Choisissez « Réinitialiser le bouton » pour : %@";
 "Delete the shape: %@" = "Supprimez la forme : %@";
 "Delete the button: %@" = "Supprimez le bouton : %@";

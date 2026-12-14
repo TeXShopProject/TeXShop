@@ -405,6 +405,9 @@ TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id value, TSLaTeXPanelCat
 		// The rank of each button among those that can be shown, by its first element.
 		NSMutableDictionary<NSString *, NSNumber *> *ranks = [NSMutableDictionary dictionary];
 		NSMutableSet<NSString *> *seen = [NSMutableSet set];
+		// The buttons among the first 30 that deleting puts right, and the problems of those past them.
+		NSMutableSet<NSString *> *deleted = [NSMutableSet set];
+		NSMutableIndexSet *beyondProblems = [NSMutableIndexSet indexSet];
 		NSUInteger index = 0;
 		for (id item in (NSArray *)custom) {
 			NSDictionary *button = TSAs(item, [NSDictionary class]);
@@ -427,12 +430,20 @@ TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id value, TSLaTeXPanelCat
 			[checker checkButton:button identifier:identifier custom:YES hidden:hidden at:place];
 			for (NSUInteger i = before; i < [checker.problems count]; i++) {
 				checker.problems[i] = [NSString stringWithFormat:@"%@ (%@)", checker.problems[i], identifier];
-				if (beyond)
+				if (beyond) {
 					checker.repairs[i] = @(TSLaTeXPanelRepairDeleteToLimit);
+					[beyondProblems addIndex:i];
+				} else if ([checker.repairs[i] integerValue] == TSLaTeXPanelRepairDeleteButton)
+					[deleted addObject:normalized];
 			}
 			[seen addObject:normalized];
 		}
-		if ([seen count] > TSLaTeXPanelCustomLimit)
+		// When deleting the buttons shown that are to be deleted anyway leaves no more than 30, only that is advised
+		// (§2.4): what the buttons past them show is checked again once they are shown.
+		if ([seen count] > TSLaTeXPanelCustomLimit && [deleted count] > 0 && [seen count] - [deleted count] <= TSLaTeXPanelCustomLimit) {
+			[checker.problems removeObjectsAtIndexes:beyondProblems];
+			[checker.repairs removeObjectsAtIndexes:beyondProblems];
+		} else if ([seen count] > TSLaTeXPanelCustomLimit)
 			[checker addProblem:[NSString stringWithFormat:@"Custom (%lu > %lu)", (unsigned long)[seen count], (unsigned long)TSLaTeXPanelCustomLimit]
 						 repair:TSLaTeXPanelRepairDeleteToLimit];
 	}
@@ -463,6 +474,7 @@ TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id value, TSLaTeXPanelCat
 @end
 
 @interface TSLaTeXPanelReplacement ()
+@property (readwrite, copy, nullable) NSString *buttonIdentifier;
 @property (readwrite, copy, nullable) id originalValue;
 @property (readwrite) TSLaTeXPanelStoredState originalState;
 @property (readwrite, copy) NSDictionary<NSString *, id> *candidate;
@@ -485,6 +497,8 @@ TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id value, TSLaTeXPanelCat
 
 - (BOOL)needsBackup
 {
+	if (self.buttonIdentifier != nil)
+		return self.originalValue != nil && self.lostUnknownItemCount > 0;
 	return self.originalValue != nil;
 }
 
@@ -1006,8 +1020,8 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	return entry;
 }
 
-// What Reset Button leaves of the entry of a button TeXShop comes with (§2.3). The elements the button shows are set
-// back in their places to what the button came with, an ID alone, whatever they held (a command that is not text shows
+// What Reset Button leaves of the entry of a button TeXShop comes with (§2.3, §3.1). The elements the button shows are
+// set back, in the order the shapes came with, in the places those elements had, to what the button came with, an ID alone, whatever they held (a command that is not text shows
 // as the shape came, yet is not kept); the shapes of the user's go with every element of their identifier, and the
 // choice goes, whatever it names (the button shows the choice, a shape this version does not know too). What the
 // button does not show stays where it was, as it was: the later elements of an identifier, shapes and keys this version
@@ -1029,17 +1043,14 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		if (TSElementIdentifier(item) != nil)
 			[list addObject:item];
 	NSMutableDictionary<NSString *, NSNumber *> *shown = [NSMutableDictionary dictionary];
-	NSMutableArray<NSString *> *previous = [NSMutableArray array];
 	NSMutableSet<NSString *> *gone = [NSMutableSet set];
 	for (NSUInteger i = 0; i < [list count]; i++) {
 		NSString *identifier = TSElementIdentifier(list[i]) ?: @"";
 		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);
 		if ([self isDefaultShape:identifier ofButton:original]) {
 			// The first element of a shape it came with is the one set back, removed before or not.
-			if (shown[normalized] == nil) {
+			if (shown[normalized] == nil)
 				shown[normalized] = @(i);
-				[previous addObject:normalized];
-			}
 		} else if (TSLaTeXPanelIsUserIdentifier(identifier))
 			[gone addObject:normalized];
 	}
@@ -1057,7 +1068,17 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		[items addObject:normalized];
 		[elements addObject:[element copy]];
 	}
-	NSMutableArray *merged = [TSMergedList(list, shown, gone, items, elements, previous) mutableCopy];
+	// The shapes set back fill the places their elements had, in the order they came with: the elements not shown keep
+	// their places, and nothing is moved to the end as a change of order would be (§3.1).
+	NSArray<NSNumber *> *places = [[shown allValues] sortedArrayUsingSelector:@selector(compare:)];
+	NSMutableDictionary<NSString *, NSNumber *> *refilled = [NSMutableDictionary dictionary];
+	NSMutableArray<NSString *> *inOrder = [NSMutableArray array];
+	for (NSString *item in items)
+		if (shown[item] != nil) {
+			refilled[item] = places[[inOrder count]];
+			[inOrder addObject:item];
+		}
+	NSMutableArray *merged = [TSMergedList(list, refilled, gone, items, elements, inOrder) mutableCopy];
 	NSUInteger keep = 0;
 	for (NSUInteger k = 0; k < [elements count]; k++) {
 		if ([elements[k] count] > 1) {
@@ -1262,36 +1283,116 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	}];
 }
 
+// The stored value with a button TeXShop comes with set back (Reset Button), and the entry it had (nil for none);
+// nil when nothing is to be written.
+- (NSDictionary *_Nullable)value:(NSDictionary *)current resettingButton:(NSString *)identifier entry:(NSDictionary *_Nullable *_Nonnull)entry
+{
+	*entry = nil;
+	if (TSLaTeXPanelIsUserIdentifier(identifier) || ![self hasStoredEntryForButton:identifier])
+		return nil;
+	TSLaTeXPanelButton *original = [self.catalog defaultButtonWithIdentifier:identifier];
+	if (original == nil)
+		return nil;
+	if ([original isCustom]) {
+		NSMutableArray *custom = [[self buttonsOfGroup:TSLaTeXPanelGroupCustomized] mutableCopy];
+		TSLaTeXPanelButton *shownButton = [self buttonWithIdentifier:identifier];
+		NSUInteger index = shownButton != nil ? [custom indexOfObject:shownButton] : NSNotFound;
+		if (index == NSNotFound)
+			return nil;
+		custom[index] = original;
+		// As for the other buttons TeXShop comes with, the later elements of a shape it came with, which the button
+		// does not show, stay (only Reset All puts them right).
+		NSArray *elements = [self customElementsOfValue:current];
+		NSIndexSet *shown = [self shownCustomIndexesOf:elements displayable:NULL];
+		NSDictionary *old = nil;
+		for (NSUInteger i = [shown firstIndex]; i != NSNotFound; i = [shown indexGreaterThanIndex:i])
+			if (TSLaTeXPanelIdentifiersMatch(TSElementIdentifier(elements[i]), identifier))
+				old = TSAs(elements[i], [NSDictionary class]);
+		*entry = old;
+		NSDictionary *element = [self entryResettingButton:original old:old] ?: @{TSIDKey: TSElementIdentifier(old) ?: identifier};
+		return [self value:current setting:TSCustomKey
+						to:[self customListOf:current with:custom replacing:@{TSLaTeXPanelNormalizedIdentifier(identifier): element}]];
+	}
+	NSMutableDictionary *buttons = [TSAs(current[TSButtonsKey], [NSDictionary class]) mutableCopy];
+	NSDictionary *old = TSAs(buttons[identifier], [NSDictionary class]);
+	*entry = old;
+	buttons[identifier] = [self entryResettingButton:original old:old];
+	return [self value:current setting:TSButtonsKey to:[buttons count] ? buttons : nil];
+}
+
+// What Reset Button loses that the button does not show (§3.1): each later element of a shape of the user's (the
+// shapes of the user's go with every element of their identifier) once, with what it holds, and the unknown items of
+// the stored value that go besides.
+- (NSUInteger)lostItemsResettingButton:(NSString *)identifier entry:(NSDictionary *_Nullable)entry
+								  from:(NSDictionary *)current to:(NSDictionary *)candidate
+{
+	NSMutableArray *repeats = [NSMutableArray array];
+	NSMutableSet<NSString *> *seen = [NSMutableSet set];
+	for (id item in TSAs(entry[TSShapesKey], [NSArray class])) {
+		NSString *shape = TSElementIdentifier(item);
+		if (shape == nil || !TSLaTeXPanelIsUserIdentifier(shape))
+			continue;
+		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(shape);
+		if ([seen containsObject:normalized])
+			[repeats addObject:item];
+		[seen addObject:normalized];
+	}
+	// The unknown items inside those repeats are counted with them.
+	TSLaTeXPanelButton *original = [self.catalog defaultButtonWithIdentifier:identifier];
+	NSDictionary *alone = [original isCustom] ? @{TSCustomKey: @[@{TSIDKey: TSElementIdentifier(entry) ?: identifier, TSShapesKey: repeats}]}
+		: @{TSButtonsKey: @{identifier: @{TSShapesKey: repeats}}};
+	NSCountedSet *inRepeats = [self unknownItemsOf:alone];
+	NSCountedSet *before = [self unknownItemsOf:current], *after = [self unknownItemsOf:candidate];
+	NSUInteger lost = [repeats count];
+	for (NSString *item in before) {
+		NSInteger gone = (NSInteger)[before countForObject:item] - (NSInteger)[after countForObject:item] - (NSInteger)[inRepeats countForObject:item];
+		if (gone > 0)
+			lost += (NSUInteger)gone;
+	}
+	return lost;
+}
+
+- (TSLaTeXPanelReplacement *)replacementResettingButton:(NSString *)identifier
+{
+	NSAssert([NSThread isMainThread], @"The LaTeX Panel's buttons are read and written on the main thread");
+	[self takeInStoredValue];
+	if (self.readOnly)
+		return nil;
+	NSDictionary *current = self.state == TSLaTeXPanelStoredStateCurrent ? self.storedValue : @{};
+	NSDictionary *entry = nil;
+	NSDictionary *made = [self value:current resettingButton:identifier entry:&entry];
+	if (made == nil)
+		return nil;
+	NSMutableDictionary *value = [made mutableCopy];
+	value[TSVersionKey] = @(TSLaTeXPanelButtonsVersion);
+	NSMutableDictionary *compared = [current mutableCopy];
+	compared[TSVersionKey] = @(TSLaTeXPanelButtonsVersion);
+	if (TSLaTeXPanelPropertyListsEqual(value, compared))
+		return nil;
+	if (value[TSImportedKey] == nil)
+		value[TSImportedKey] = TSSkippedRecord();
+	TSLaTeXPanelReplacement *replacement = [[TSLaTeXPanelReplacement alloc] initPrivately];
+	replacement.buttonIdentifier = identifier;
+	replacement.originalValue = self.storedValue;
+	replacement.originalState = self.state;
+	replacement.candidate = value;
+	replacement.changedButtonCount = 1;
+	replacement.lostChangeCount = [self isButtonChanged:identifier] ? 1 : 0;
+	replacement.lostUnknownItemCount = [self lostItemsResettingButton:identifier entry:entry from:current to:value];
+	return replacement;
+}
+
 - (TSLaTeXPanelStoreWrite *)resetButton:(NSString *)identifier
 {
 	if (TSLaTeXPanelIsUserIdentifier(identifier) || [self.catalog defaultButtonWithIdentifier:identifier] == nil)
 		return nil;
 	return [self writeWithOrigin:TSLaTeXPanelChangeOriginSettings exhausted:NULL make:^NSDictionary *(NSDictionary *current) {
-		if (![self hasStoredEntryForButton:identifier])
+		NSDictionary *entry = nil;
+		NSDictionary *made = [self value:current resettingButton:identifier entry:&entry];
+		// What would lose unknown items is asked first (replacementResettingButton:).
+		if (made == nil || [self lostItemsResettingButton:identifier entry:entry from:current to:made] > 0)
 			return nil;
-		TSLaTeXPanelButton *original = [self.catalog defaultButtonWithIdentifier:identifier];
-		if ([original isCustom]) {
-			NSMutableArray *custom = [[self buttonsOfGroup:TSLaTeXPanelGroupCustomized] mutableCopy];
-			TSLaTeXPanelButton *shownButton = [self buttonWithIdentifier:identifier];
-			NSUInteger index = shownButton != nil ? [custom indexOfObject:shownButton] : NSNotFound;
-			if (index == NSNotFound)
-				return nil;
-			custom[index] = original;
-			// As for the other buttons TeXShop comes with, the later elements of a shape it came with, which the button
-			// does not show, stay (only Reset All puts them right).
-			NSArray *elements = [self customElementsOfValue:current];
-			NSIndexSet *shown = [self shownCustomIndexesOf:elements displayable:NULL];
-			NSDictionary *old = nil;
-			for (NSUInteger i = [shown firstIndex]; i != NSNotFound; i = [shown indexGreaterThanIndex:i])
-				if (TSLaTeXPanelIdentifiersMatch(TSElementIdentifier(elements[i]), identifier))
-					old = TSAs(elements[i], [NSDictionary class]);
-			NSDictionary *element = [self entryResettingButton:original old:old] ?: @{TSIDKey: TSElementIdentifier(old) ?: identifier};
-			return [self value:current setting:TSCustomKey
-							to:[self customListOf:current with:custom replacing:@{TSLaTeXPanelNormalizedIdentifier(identifier): element}]];
-		}
-		NSMutableDictionary *buttons = [TSAs(current[TSButtonsKey], [NSDictionary class]) mutableCopy];
-		buttons[identifier] = [self entryResettingButton:original old:TSAs(buttons[identifier], [NSDictionary class])];
-		return [self value:current setting:TSButtonsKey to:[buttons count] ? buttons : nil];
+		return made;
 	}];
 }
 
@@ -1518,7 +1619,8 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		return TSLaTeXPanelCommitResultChanged;
 	}
 	self.storedValue = replacement.originalValue;
-	TSLaTeXPanelStoreWrite *written = [self write:replacement.candidate origin:TSLaTeXPanelChangeOriginReplacement];
+	TSLaTeXPanelStoreWrite *written = [self write:replacement.candidate
+										   origin:replacement.buttonIdentifier != nil ? TSLaTeXPanelChangeOriginSettings : TSLaTeXPanelChangeOriginReplacement];
 	if (write)
 		*write = written;
 	return TSLaTeXPanelCommitResultCommitted;

@@ -116,10 +116,13 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelMigrationResult) {
 @property (readonly, copy, nullable) id writtenValue;
 @end
 
-/// Replacing the buttons at once: Import, Reset All, and leaving the read-only state with either. Made from the
-/// stored value when the confirmation is shown, and committed once confirmed.
+/// Replacing the buttons at once: Import, Reset All, and leaving the read-only state with either; and Reset Button to
+/// Default when it removes what the button does not show. Made from the stored value when the confirmation is shown,
+/// and committed once confirmed.
 @interface TSLaTeXPanelReplacement : NSObject
 - (instancetype)init NS_UNAVAILABLE;
+/// The button Reset Button to Default sets back; nil when the buttons are replaced at once.
+@property (readonly, copy, nullable) NSString *buttonIdentifier;
 /// The stored value when the replacement was made (nil for none), and its state.
 @property (readonly, copy, nullable) id originalValue;
 @property (readonly) TSLaTeXPanelStoredState originalState;
@@ -127,9 +130,11 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelMigrationResult) {
 @property (readonly, copy) NSDictionary<NSString *, id> *candidate;
 /// Whether the replacement leaves the read-only state (cannot be undone).
 @property (readonly, getter=isRecovery) BOOL recovery;
-/// Whether the original value goes to the backups first (there is one).
+/// Whether the original value goes to the backups first: there is one; for Reset Button, it loses unknown items.
 @property (readonly) BOOL needsBackup;
-/// For the confirmation: buttons that change, buttons changed now whose changes go, unknown items that go.
+/// For the confirmation: buttons that change, buttons changed now whose changes go, unknown items that go. For Reset
+/// Button, the unknown items are those of the button and the elements its shapes of the user's have and do not show
+/// (each element counts once, with what it holds).
 @property (readonly) NSUInteger changedButtonCount;
 @property (readonly) NSUInteger lostChangeCount;
 @property (readonly) NSUInteger lostUnknownItemCount;
@@ -212,7 +217,8 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 /// Writes the custom buttons shown (at most 30): added, removed and moved ones. The buttons not shown stay where
 /// they are in the stored list.
 - (nullable TSLaTeXPanelStoreWrite *)setCustomButtons:(NSArray<TSLaTeXPanelButton *> *)buttons;
-/// Removes what the stored value has for a button TeXShop comes with; a custom one keeps its place.
+/// Removes what the stored value has for a button TeXShop comes with; a custom one keeps its place. Nothing is written
+/// when the reset would lose unknown items (replacementResettingButton: asks first and keeps the value in the backups).
 - (nullable TSLaTeXPanelStoreWrite *)resetButton:(NSString *)identifier;
 /// For undo and redo: writes a whole stored value again, when the stored value is still `expected`; the record of
 /// completion.plist taken in stays as it is now. Nil for nothing written.
@@ -221,6 +227,9 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 #pragma mark Replacing, export
 
 - (TSLaTeXPanelReplacement *)replacementResettingAll;
+/// Reset Button to Default as a replacement: nil when it writes nothing (read only, no entry, the button gone). With
+/// no unknown item lost, resetButton: writes the same without asking.
+- (nullable TSLaTeXPanelReplacement *)replacementResettingButton:(NSString *)identifier;
 /// Nil, with the problems, for a file that is not one this version exported.
 - (nullable TSLaTeXPanelReplacement *)replacementImporting:(id)fileValue kind:(TSLaTeXPanelFileKind *_Nullable)kind
 												 problems:(NSArray<NSString *> *_Nullable *_Nullable)problems;

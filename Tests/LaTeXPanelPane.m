@@ -478,6 +478,16 @@ static void CheckPane(void)
 	Check(exportAdvice() == nil, @"the button deleted with its duplicate, the buttons can be exported");
 	[pane undo:nil];
 	Check([defaults.values[TSLaTeXPanelButtonsKey][@"Custom"] count] == 2, @"Undo brings the button back with its duplicate");
+	// 31 buttons, the first with a repeat not shown at the end: deleting the first leaves 30, and only that is advised.
+	NSMutableArray *thirtyOne = [custom mutableCopy];
+	[thirtyOne addObject:@{@"ID": @"u:00000000-0000-0000-0000-000000000001", @"Shapes": @42}];
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": thirtyOne};
+	[store takeInStoredValue];
+	Check([exportAdvice() isEqual:@"Delete the button: Custom[31].Shapes (u:00000000-0000-0000-0000-000000000001)"],
+		  [NSString stringWithFormat:@"31 buttons, the first with a repeat: only deleting it is advised: %@", advice]);
+	[pane showGroup:nil button:@"u:00000000-0000-0000-0000-000000000001"];
+	[pane removeButton:nil];
+	Check(exportAdvice() == nil, @"the first deleted as advised, the buttons can be exported");
 	[pane redo:nil];
 	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/0"}, @{@"ID": @"Customized.0/0", @"Command": @42}]}]};
 	[store takeInStoredValue];
@@ -504,6 +514,38 @@ static void CheckPane(void)
 	[pane showGroup:@"Math" button:@"Math.6"];
 	[pane resetButton:nil];
 	Check(exportAdvice() == nil, @"Math.6 reset, the buttons can be exported");
+
+	// Reset Button that removes a repeat the button does not show: asked as Reset All is, kept in the backups first,
+	// and undone to the stored value as it was.
+	NSString *mine = @"u:00000000-0000-0000-0002-0000000000b1";
+	NSDictionary *withRepeat = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset"}, Shape(mine, @"\\u"),
+		@{@"ID": mine, @"Command": @"backup literal", @"FutureStyle": @"keep"}]}}};
+	defaults.values[TSLaTeXPanelButtonsKey] = withRepeat;
+	[store takeInStoredValue];
+	NSString *backups = store.backupFolder.path;
+	NSUInteger backupsBefore = [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count];
+	__block NSString *question = nil;
+	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { question = alert.messageText; advice = alert.informativeText; completion(NSAlertSecondButtonReturn); };
+	[pane showGroup:@"Math" button:@"Math.6"];
+	[pane resetButton:nil];
+	Check([question isEqual:@"Reset this LaTeX Panel button to its default?"] && [advice containsString:@"Items made by another version that are removed: 1."]
+		  && [advice containsString:@"The present settings are saved in"] && ![advice containsString:@"Buttons that change"]
+		  && [defaults.values[TSLaTeXPanelButtonsKey] isEqual:withRepeat],
+		  [NSString stringWithFormat:@"Reset Button that removes a repeat asks first; cancelled, nothing changes: %@ / %@", question, advice]);
+	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { question = alert.messageText; advice = alert.informativeText; completion(NSAlertFirstButtonReturn); };
+	[pane resetButton:nil];
+	Check(![store hasStoredEntryForButton:@"Math.6"] && [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count] == backupsBefore + 1,
+		  @"confirmed, the stored value is in the backups and the button is reset");
+	[pane undo:nil];
+	Check([defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"] isEqual:withRepeat[@"Buttons"]], @"Undo brings back the stored buttons with the repeat");
+	// Changes only: no question.
+	question = nil;
+	[pane showGroup:@"Math" button:@"Math.6"];
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"\\e")]}}};
+	[store takeInStoredValue];
+	[pane resetButton:nil];
+	Check(question == nil && ![store hasStoredEntryForButton:@"Math.6"], @"Reset Button of changes only asks nothing");
+	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { advice = alert.informativeText; completion(NSAlertFirstButtonReturn); };
 
 	// A Buttons that is not a dictionary: those buttons cannot be changed one by one, the custom ones can; a shape
 	// chosen on the panel is inserted and neither kept nor shown, and the pane keeps its records.

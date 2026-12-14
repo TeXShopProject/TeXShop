@@ -728,6 +728,7 @@
 "Reset All to Defaults…" = "Reset All to Defaults…";
 "Reset Button to Default" = "Reset Button to Default";
 "Reset all LaTeX Panel buttons to their defaults?" = "Reset all LaTeX Panel buttons to their defaults?";
+"Reset this LaTeX Panel button to its default?" = "Reset this LaTeX Panel button to its default?";
 "Choose Reset Button to Default for: %@" = "Choose Reset Button to Default for: %@";
 "Delete the shape: %@" = "Delete the shape: %@";
 "Delete the button: %@" = "Delete the button: %@";

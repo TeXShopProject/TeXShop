@@ -24,7 +24,11 @@ MUTATIONS = {
     'elements not shown stay among the moved': ('	if (moved) {\n', '	if (NO) {\n'),
     'a deleted shape keeps its repeats': ('		return identifier == nil || ![gone containsObject:TSLaTeXPanelNormalizedIdentifier(identifier)];', '		return YES;'),
     'Reset Button leaves no repeat': ('				keep = k + 1;\n				break;\n', '				break;\n'),
-    'Reset Button drops what the button does not show': ('	NSMutableArray *merged = [TSMergedList(list, shown, gone, items, elements, previous) mutableCopy];', '	NSMutableArray *merged = [elements mutableCopy];'),
+    'Reset Button drops what the button does not show': ('	NSMutableArray *merged = [TSMergedList(list, refilled, gone, items, elements, inOrder) mutableCopy];', '	NSMutableArray *merged = [elements mutableCopy];'),
+    'Reset Button moves an unknown shape to the end': ('	NSMutableArray *merged = [TSMergedList(list, refilled, gone, items, elements, inOrder) mutableCopy];', '	NSMutableArray *merged = [TSMergedList(list, shown, gone, items, elements, [[shown keysSortedByValueUsingSelector:@selector(compare:)] mutableCopy]) mutableCopy];'),
+    'Reset Button loses a repeat without asking': ('	NSUInteger lost = [repeats count];\n', '	NSUInteger lost = 0;\n'),
+    'Reset Button asks nothing': ('		if (made == nil || [self lostItemsResettingButton:identifier entry:entry from:current to:made] > 0)\n', '		if (made == nil)\n'),
+    'the limit advised beside a deletion that keeps to it': ('[deleted count] > 0 && [seen count] - [deleted count] <= TSLaTeXPanelCustomLimit', 'NO'),
     'Reset Button keeps the element that looks as it came': ('			if (![key isEqualToString:TSIDKey] && ![key isEqualToString:TSCommandKey])\n				element[key] = oldShape[key];', '			if (![key isEqualToString:TSIDKey])\n				element[key] = oldShape[key];'),
     'a repeat past 30 by its own place': ('			BOOL beyond = [ranks[normalized] unsignedIntegerValue] >= TSLaTeXPanelCustomLimit;', '			BOOL beyond = !hidden && [seen count] >= TSLaTeXPanelCustomLimit;'),
     'an unknown choice is not counted': ('		if (choice != nil && !TSLaTeXPanelIsUserIdentifier(choice) && ![self isDefaultShape:choice ofButton:original])', '		if (NO)'),
@@ -43,7 +47,7 @@ MUTATIONS = {
     'the element rescued loses its keys': ('		NSDictionary *oldShape = place != nil ? TSAs(', '		NSDictionary *oldShape = place != nil && !rescuedElement ? TSAs('),
     'Reset Button of a custom button drops its later elements': ('[self entryResettingButton:original old:old] ?: @{TSIDKey:', 'nil ?: @{TSIDKey:'),
     'a duplicate of a shape not shown is deleted as a shape': ('[shown containsObject:TSLaTeXPanelNormalizedIdentifier(duplicate)]', 'YES'),
-    'a button past 30 is reset first': ('				if (beyond)\n', '				if (NO)\n'),
+    'a button past 30 is reset first': ('				if (beyond) {\n', '				if (NO) {\n'),
     'keys inside a shape are not counted': ('					add([NSString stringWithFormat:@"%@.%@", at, key], element[key]);', '					(void)at;'),
 }
 

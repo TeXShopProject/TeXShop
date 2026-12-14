@@ -752,6 +752,7 @@
 "Reset All to Defaults…" = "すべてデフォルトに戻す…";
 "Reset Button to Default" = "このボタンをデフォルトに戻す";
 "Reset all LaTeX Panel buttons to their defaults?" = "LaTeXパネルのボタンをすべてデフォルトに戻しますか？";
+"Reset this LaTeX Panel button to its default?" = "LaTeXパネルのこのボタンをデフォルトに戻しますか？";
 "Choose Reset Button to Default for: %@" = "「このボタンをデフォルトに戻す」を使ってください：%@";
 "Delete the shape: %@" = "その字形を削除してください：%@";
 "Delete the button: %@" = "そのボタンを削除してください：%@";

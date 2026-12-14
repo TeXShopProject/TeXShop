@@ -732,6 +732,7 @@
 "Reset All to Defaults…" = "Resetați totul la valorile implicite…";
 "Reset Button to Default" = "Resetați butonul la valoarea implicită";
 "Reset all LaTeX Panel buttons to their defaults?" = "Resetați toate butoanele panoului LaTeX la valorile implicite?";
+"Reset this LaTeX Panel button to its default?" = "Resetați acest buton al panoului LaTeX la valoarea implicită?";
 "Choose Reset Button to Default for: %@" = "Alegeți „Resetați butonul la valoarea implicită” pentru: %@";
 "Delete the shape: %@" = "Ștergeți forma: %@";
 "Delete the button: %@" = "Ștergeți butonul: %@";

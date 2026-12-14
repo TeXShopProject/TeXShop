@@ -205,7 +205,7 @@ static const void *TSCompiledTitleKey = &TSCompiledTitleKey;
 
 static id _sharedInstance = nil;
 
-+ (id)sharedInstance
++ (instancetype)sharedInstance
 {
 	if (_sharedInstance == nil)
 	{
@@ -1207,9 +1207,9 @@ static NSRect TSUnionOfSubviews(NSView *view)
 			NSScrollView *scroll = self.pageScrolls[i];
 			[scroll setFrame:row];
 			// The page fills what the scroll view shows, and is as wide as its group needs.
-			NSSize shown = [scroll contentSize];
-			[page setFrame:NSMakeRect(0, 0, MAX(size.width, shown.width), MAX(size.height, shown.height))];
-			[[scroll contentView] scrollToPoint:NSMakePoint(0, MAX(0, NSHeight([page frame]) - shown.height))];
+			NSSize scrolled = [scroll contentSize];
+			[page setFrame:NSMakeRect(0, 0, MAX(size.width, scrolled.width), MAX(size.height, scrolled.height))];
+			[[scroll contentView] scrollToPoint:NSMakePoint(0, MAX(0, NSHeight([page frame]) - scrolled.height))];
 			[scroll reflectScrolledClipView:[scroll contentView]];
 		} else
 			[page setFrame:row];

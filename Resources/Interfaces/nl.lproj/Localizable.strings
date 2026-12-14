@@ -732,6 +732,7 @@
 "Reset All to Defaults…" = "Alles herstellen naar standaard…";
 "Reset Button to Default" = "Knop herstellen naar standaard";
 "Reset all LaTeX Panel buttons to their defaults?" = "Alle knoppen van het LaTeX-venster herstellen naar standaard?";
+"Reset this LaTeX Panel button to its default?" = "Deze knop van het LaTeX-venster herstellen naar standaard?";
 "Choose Reset Button to Default for: %@" = "Kies ‘Knop herstellen naar standaard’ voor: %@";
 "Delete the shape: %@" = "Verwijder de vorm: %@";
 "Delete the button: %@" = "Verwijder de knop: %@";

@@ -15,6 +15,13 @@ static NSString *const TSStateGroupKey = @"Group", *const TSStateButtonsKey = @"
 static NSPasteboardType const TSShapeRowType = @"org.texshop.latexpanel-shape-row";
 static const NSTimeInterval TSSaveDelay = 0.5;
 
+// What a confirmed replacement does, for the words of its confirmation.
+typedef NS_ENUM(NSInteger, TSReplacementKind) {
+	TSReplacementKindImport,
+	TSReplacementKindResetAll,
+	TSReplacementKindResetButton,
+};
+
 #pragma mark - Marks shown as tokens
 
 static NSArray<NSString *> *TSPaneMarks(void)
@@ -1634,7 +1641,19 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 {
 	NSString *identifier = self.buttonIdentifier;
 	[self commitPendingEdit];
-	if (identifier == nil || [self recording:^TSLaTeXPanelStoreWrite *{ return [self.store resetButton:identifier]; }] == nil) {
+	TSLaTeXPanelStore *store = self.store;
+	TSLaTeXPanelReplacement *replacement = identifier != nil ? [store replacementResettingButton:identifier] : nil;
+	if (identifier == nil || replacement == nil) {
+		NSBeep();
+		return;
+	}
+	// What the button does not show and the reset removes is asked for first, and kept in the backups (§3.1).
+	if (replacement.lostUnknownItemCount > 0) {
+		__weak TSLaTeXPanelStore *weakStore = store;
+		[self confirmReplacement:^TSLaTeXPanelReplacement *{ return [weakStore replacementResettingButton:identifier]; } kind:TSReplacementKindResetButton];
+		return;
+	}
+	if ([self recording:^TSLaTeXPanelStoreWrite *{ return [store resetButton:identifier]; }] == nil) {
 		NSBeep();
 		return;
 	}
@@ -1700,18 +1719,33 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	return [path hasPrefix:home] ? [@"~" stringByAppendingString:[path substringFromIndex:[home length]]] : path;
 }
 
-// Asks, then replaces the buttons (Import, Reset All); made again and asked again when the buttons changed meanwhile.
-- (void)confirmReplacement:(TSLaTeXPanelReplacement *_Nullable (^)(void))make importing:(BOOL)importing
+// Asks, then replaces the buttons (Import, Reset All, Reset Button that removes what the button does not show); made
+// again and asked again when the buttons changed meanwhile.
+- (void)confirmReplacement:(TSLaTeXPanelReplacement *_Nullable (^)(void))make kind:(TSReplacementKind)kind
 {
 	TSLaTeXPanelReplacement *replacement = make();
-	if (replacement == nil)
+	if (replacement == nil) {
+		if (kind == TSReplacementKindResetButton)
+			NSBeep();
 		return;
+	}
+	BOOL importing = kind == TSReplacementKindImport;
 	NSAlert *alert = [[NSAlert alloc] init];
-	alert.messageText = importing ? NSLocalizedString(@"Replace the LaTeX Panel’s buttons with those of the file?", @"Settings › LaTeX Panel: Import")
-		: NSLocalizedString(@"Reset all LaTeX Panel buttons to their defaults?", @"Settings › LaTeX Panel: Reset All");
+	switch (kind) {
+		case TSReplacementKindImport:
+			alert.messageText = NSLocalizedString(@"Replace the LaTeX Panel’s buttons with those of the file?", @"Settings › LaTeX Panel: Import");
+			break;
+		case TSReplacementKindResetAll:
+			alert.messageText = NSLocalizedString(@"Reset all LaTeX Panel buttons to their defaults?", @"Settings › LaTeX Panel: Reset All");
+			break;
+		case TSReplacementKindResetButton:
+			alert.messageText = NSLocalizedString(@"Reset this LaTeX Panel button to its default?", @"Settings › LaTeX Panel: Reset Button to Default that removes what the button does not show");
+			break;
+	}
 	NSMutableArray<NSString *> *lines = [NSMutableArray array];
-	[lines addObject:[NSString localizedStringWithFormat:NSLocalizedString(@"Buttons that change: %lu. Buttons whose changes are lost: %lu.", @"Settings › LaTeX Panel: what Import or Reset All changes"),
-		(unsigned long)replacement.changedButtonCount, (unsigned long)replacement.lostChangeCount]];
+	if (kind != TSReplacementKindResetButton)
+		[lines addObject:[NSString localizedStringWithFormat:NSLocalizedString(@"Buttons that change: %lu. Buttons whose changes are lost: %lu.", @"Settings › LaTeX Panel: what Import or Reset All changes"),
+			(unsigned long)replacement.changedButtonCount, (unsigned long)replacement.lostChangeCount]];
 	if (replacement.lostUnknownItemCount > 0)
 		[lines addObject:[NSString localizedStringWithFormat:NSLocalizedString(@"Items made by another version that are removed: %lu.", @"Settings › LaTeX Panel: what Import or Reset All removes"),
 			(unsigned long)replacement.lostUnknownItemCount]];
@@ -1748,7 +1782,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 				[pane reloadAll];
 				break;
 			case TSLaTeXPanelCommitResultChanged:
-				[pane confirmReplacement:make importing:importing];
+				[pane confirmReplacement:make kind:kind];
 				break;
 			case TSLaTeXPanelCommitResultBackupFailed:
 				[pane showProblem:NSLocalizedString(@"The present settings could not be saved in the backups.", @"Settings › LaTeX Panel: the backup failed")
@@ -1764,7 +1798,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	if (self.store == nil)
 		return;
 	__weak TSLaTeXPanelStore *store = self.store;
-	[self confirmReplacement:^TSLaTeXPanelReplacement *{ return [store replacementResettingAll]; } importing:NO];
+	[self confirmReplacement:^TSLaTeXPanelReplacement *{ return [store replacementResettingAll]; } kind:TSReplacementKindResetAll];
 }
 
 - (void)importValue:(id)value
@@ -1781,7 +1815,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 					  details:[problems count] ? [problems componentsJoinedByString:@", "] : NSLocalizedString(@"Nothing was changed.", @"")];
 		return;
 	}
-	[self confirmReplacement:^TSLaTeXPanelReplacement *{ return [store replacementImporting:value kind:NULL problems:NULL]; } importing:YES];
+	[self confirmReplacement:^TSLaTeXPanelReplacement *{ return [store replacementImporting:value kind:NULL problems:NULL]; } kind:TSReplacementKindImport];
 }
 
 - (IBAction)importButtons:(id)sender
