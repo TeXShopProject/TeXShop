@@ -122,7 +122,10 @@ int main(void)
             puts("FAIL: a passage of Ancient Greek is checked"); failures++;
         }
         sDocumentLanguage = @"el";
-        for (NSString *text in @[@"ἐν ἀρχῇ zzbad\n\nσπίτι zzbad", @"\\selectlanguage{greek}τὸν zzbad\n  \nσπίτι zzbad",
+        // Greek marked as Greek in a Greek document is in the same paragraph as the text around it.
+        for (NSString *text in @[@"\\foreignlanguage{greek}{ἀσκόν} zzbad\n\nσπίτι zzbad",
+                                 @"ἀσκόν \\foreignlanguage{greek}{zzbad}\n\nσπίτι zzbad",
+                                 @"ἐν ἀρχῇ zzbad\n\nσπίτι zzbad", @"\\selectlanguage{greek}τὸν zzbad\n  \nσπίτι zzbad",
                                  @"ὁ\u0300 zzbad\n\nσπίτι zzbad", @"\\foreignlanguage{greek}{ε\u0313ν zzbad}\n\nσπίτι zzbad"]) {
             [sChecked removeAllObjects];
             view.string = text;
@@ -153,9 +156,12 @@ int main(void)
         // oxia, U+1F77) is modern Greek; a comment line does not end a paragraph.
         // A line blank in the source ends a paragraph even inside an environment the rules skip,
         // whether it is empty or has spaces.
-        // A breathing on a Latin letter is not polytonic Greek.
+        // A breathing on a Latin letter, or on a Greek sign that is not a letter, is not polytonic
+        // Greek; Ancient Greek in another language does not leave out the Greek after it.
         for (NSArray<NSString *> *pair in @[@[@"σπ\u1F77τι zzbad", @"-:σπ\u1F77τιzzbad", @"checked"],
                                              @[@"σπίτι m\u0313 zzbad", @"-:σπίτιm\u0313zzbad", @"checked"],
+                                             @[@"σπίτι \u0375\u0313 zzbad", @"-:σπίτι\u0375\u0313zzbad", @"checked"],
+                                             @[@"\\foreignlanguage{german}{ἀσκόν} zzbad\n\nσπίτι zzbad", @"de:ἀσκόν", @"checked"],
                                              @[@"ἀσκόν\n% note\nzzbad\n\nσπίτι zzbad", @"-:σπίτιzzbad", @"excluded"],
                                              @[@"ἀσκόν\n\\begin{verbatim}\n  \n\\end{verbatim}\nzzbad", @"-:zzbad", @"checked"],
                                              @[@"ἀσκόν\n\\begin{verbatim}\n\n\\end{verbatim}\nzzbad", @"-:zzbad", @"checked"]]) {

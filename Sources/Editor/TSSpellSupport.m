@@ -47,6 +47,7 @@ static BOOL IsGreekLanguage(NSString *_Nullable language)
 static BOOL RangeHasPolytonicGreek(NSString *s, NSRange range)
 {
     NSString *decomposed = [[s substringWithRange:range] decomposedStringWithCanonicalMapping];
+    NSCharacterSet *letters = NSCharacterSet.letterCharacterSet;
     unichar previous = 0;
     for (NSUInteger i = 0; i < decomposed.length; i++) {
         unichar c = [decomposed characterAtIndex:i];
@@ -57,7 +58,7 @@ static BOOL RangeHasPolytonicGreek(NSString *s, NSRange range)
             case 0x0313: case 0x0314: case 0x0343:      // breathings, koronis,
             case 0x0342: case 0x0345:                   // perispomeni, ypogegrammeni
             case 0x0300:                                // and the grave accent, on a Greek letter
-                if (previous >= 0x0370 && previous <= 0x03FF) return YES;
+                if (previous >= 0x0370 && previous <= 0x03FF && [letters characterIsMember:previous]) return YES;
                 break;
         }
         if (c < 0x0300 || c > 0x036F) previous = c;
@@ -239,11 +240,27 @@ static char TSSpellPiecesKey;
     };
     NSArray<TSSpellLanguageSegment *> *segments = [mask languageSegments];
     if (!segments) add(NSMakeRange(0, masked.length), nil, YES, greekDocument);
-    for (TSSpellLanguageSegment *segment in segments) {
+    // Segments next to each other that are checked in the same language are one
+    // stretch, so that a paragraph of Ancient Greek is found across them (Greek
+    // in a Greek document marked as Greek).
+    NSRange stretch = NSMakeRange(NSNotFound, 0);
+    NSString *stretchLanguage = nil;
+    BOOL stretchChecked = NO;
+    for (NSUInteger k = 0; k <= segments.count; k++) {
+        TSSpellLanguageSegment *segment = k < segments.count ? segments[k] : nil;
         BOOL isDocument = YES;
         NSString *language = segment.language ? [self checkerLanguageForCode:segment.language isDocumentLanguage:&isDocument] : nil;
-        if (isDocument) add(segment.range, nil, YES, greekDocument);
-        else add(segment.range, language, language != nil, IsGreekLanguage(language));   // nil: no checker for this language
+        if (isDocument) language = nil;
+        BOOL checked = isDocument || language != nil;       // nil: no checker for this language
+        if (segment && stretch.location != NSNotFound && checked == stretchChecked
+            && (language == stretchLanguage || [language isEqualToString:stretchLanguage])) {
+            stretch.length = NSMaxRange(segment.range) - stretch.location;
+            continue;
+        }
+        if (stretch.location != NSNotFound)
+            add(stretch, stretchLanguage, stretchChecked, stretchLanguage ? IsGreekLanguage(stretchLanguage) : greekDocument);
+        if (!segment) break;
+        stretch = segment.range; stretchLanguage = language; stretchChecked = checked;
     }
     cache[document] = pieces;
     return pieces;
