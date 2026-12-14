@@ -1044,15 +1044,27 @@ static void CheckPanel(NSString *nib)
 	Check(!drafts.isEnabled && drafts.isAccessibilityElement && drafts.accessibilityLabel.length > 0 && listed && drafts.accessibilityCustomActions.count == 0,
 		  [NSString stringWithFormat:@"a button with drafts only is disabled, read by its title (%@, listed %d) and has no VoiceOver action (%lu)",
 		   drafts.accessibilityLabel, listed, (unsigned long)drafts.accessibilityCustomActions.count]);
-	[NSApp sendAction:editLeft.action to:editLeft.target from:editLeft];
-	Check(settings.asked.count == asked, @"Edit This Button… of the menu taken before the button was left with drafts only asks nothing");
-	// A right-click on a button that saving what is typed leaves with no shape: no menu.
+	// The item of the menu taken before: the shape brought back by Undo and emptied again, not saved yet when it is
+	// chosen; choosing it saves that, which leaves drafts only, and asks the settings for nothing.
+	[pane undo:nil];
 	[pane selectShape:@"Math.6/varnothing"];
 	Type(pane, pane.commandView, @"");
+	Check([CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@"\\varnothing"],
+		  [NSString stringWithFormat:@"undone, \\varnothing is stored again while its emptying is only typed (%@)", CommandOf(store, @"Math.6", @"Math.6/varnothing")]);
+	[NSApp sendAction:editLeft.action to:editLeft.target from:editLeft];
+	Check(settings.asked.count == asked && [CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@""] && pane.canUndo,
+		  @"Edit This Button… of the menu taken before saves what is typed, which leaves drafts only, and asks nothing");
+	// A new right-click on a button that saving what is typed leaves with no shape: no menu.
+	[pane undo:nil];
+	[pane selectShape:@"Math.6/varnothing"];
+	Type(pane, pane.commandView, @"");
+	Check([CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@"\\varnothing"],
+		  [NSString stringWithFormat:@"undone again, \\varnothing is stored while its emptying is only typed (%@)", CommandOf(store, @"Math.6", @"Math.6/varnothing")]);
 	ClickAt(math, 6, NO, NSEventTypeRightMouseDown);
 	[math.menu.delegate menuNeedsUpdate:math.menu];
 	CurrentFake = nil;
-	Check([CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@""] && math.menu.numberOfItems == 0, @"a right-click on a button left with no shape once saved makes no menu");
+	Check([CommandOf(store, @"Math.6", @"Math.6/varnothing") isEqual:@""] && math.menu.numberOfItems == 0 && settings.asked.count == asked,
+		  @"a right-click on a button that saving what is typed leaves with no shape saves it and makes no menu");
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
 	ClickAt(math, 6, NO, NSEventTypeRightMouseDown);
