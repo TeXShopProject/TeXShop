@@ -49,12 +49,15 @@ static TSLaTeXPanelStore *MakeStore(NSUserDefaults *defaults)
 
 // Two screens side by side, never asked of the window server (TSLaTeXPanelLayout screens; AppKit keeps its own), and the panel's window shown or not
 // as a check says (its window is never ordered).
+// Its frame and its visible frame apart: setting the frame sets the visible frame to it, which may be set after.
 @interface StandInScreen : NSScreen
-@property NSRect standInFrame;
+@property (nonatomic) NSRect standInFrame;
+@property (nonatomic) NSRect standInVisibleFrame;
 @end
 @implementation StandInScreen
+- (void)setStandInFrame:(NSRect)frame { _standInFrame = frame; _standInVisibleFrame = frame; }
 - (NSRect)frame { return self.standInFrame; }
-- (NSRect)visibleFrame { return self.standInFrame; }
+- (NSRect)visibleFrame { return self.standInVisibleFrame; }
 @end
 static NSArray<NSScreen *> *StandInScreens;
 static IMP OriginalScreens, OriginalIsVisible;
@@ -1853,12 +1856,47 @@ static void CheckPanel(NSString *nib)
 			  [NSString stringWithFormat:@"twenty-second 01: shown again, mostly on the left screen, nothing told: left at x = 300 (%@)", state()]);
 		[panelWindow setFrameOrigin:NSMakePoint(948, 100)];
 
+		// Twenty-third 01: shown at y = 100 inside the right screen, hidden as a Preview becomes key; the bottom of the
+		// visible part of the right screen raised from y = 0 to 160 meanwhile, its frame as it was (the Dock shown):
+		// hidden, neither its window nor its place moves. Shown again as a source becomes key, nothing more told: kept
+		// inside the visible part, at y = 160, its window and its place alike.
+		{
+			CGFloat (^keptY)(void) = ^CGFloat { return [defaults floatForKey:@"PanelOriginY"]; };
+			PanelVisibleForCheck = NO;
+			[panel pdfWindowDidBecomeKey:nil];
+			PanelVisibleForCheck = YES;
+			[panel textWindowDidBecomeKey:nil];
+			CGFloat height = NSHeight(panelWindow.frame);
+			Check(TSLaTeXPanelLayout.panelShown && NSMinX(panelWindow.frame) == 948 && NSMinY(panelWindow.frame) == 100 && kept() == 948 && keptY() == 100
+				  && height <= 740,
+				  [NSString stringWithFormat:@"twenty-third 01: shown at y = 100 inside the right screen (y %.0f, kept y %.0f, high %.0f; %@)",
+				   NSMinY(panelWindow.frame), keptY(), height, state()]);
+			PanelVisibleForCheck = NO;
+			[panel pdfWindowDidBecomeKey:nil];
+			right.standInVisibleFrame = NSMakeRect(640, 160, 1440, 740);
+			[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+			NSUInteger toldRaised = told;
+			Check(!TSLaTeXPanelLayout.panelShown && NSHeight(panelWindow.frame) == height && NSEqualPoints(panelWindow.frame.origin, NSMakePoint(948, 100))
+				  && kept() == 948 && keptY() == 100,
+				  [NSString stringWithFormat:@"twenty-third 01: the bottom of the visible part raised while hidden: not moved, its place kept (y %.0f, kept y %.0f; %@)",
+				   NSMinY(panelWindow.frame), keptY(), state()]);
+			PanelVisibleForCheck = YES;
+			[panel textWindowDidBecomeKey:nil];
+			Check(TSLaTeXPanelLayout.panelShown && told == toldRaised && NSEqualPoints(panelWindow.frame.origin, NSMakePoint(948, 160)) && kept() == 948 && keptY() == 160,
+				  [NSString stringWithFormat:@"twenty-third 01: shown again, nothing more told: kept inside the visible part at y = 160 (y %.0f, kept y %.0f; %@)",
+				   NSMinY(panelWindow.frame), keptY(), state()]);
+			right.standInFrame = NSMakeRect(640, 0, 1440, 900);
+			[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+			[panelWindow setFrameOrigin:NSMakePoint(948, 100)];
+		}
+
 		// Twenty-second: sequences of what may happen to the panel, from the panel shown at x = 1100 on the right screen
 		// of 1440 (it fits, not on one of 1280) after one of four beginnings: shown again after it was hidden there;
 		// hidden there; hidden partly off the screen; moved across both screens after it was hidden and shown again.
 		// After each beginning every sequence of one and two, and after none some of three to five drawn from a fixed
-		// seed. A move while hidden is AppKit's. After each event:
-		// (a) hidden, neither its window (but as AppKit moves it) nor its place moves; (b) shown again with no layout,
+		// seed. A move while hidden is AppKit's; the visible part of the right screen may change alone (its bottom
+		// raised). Fitting goes by the visible part of a screen, and its change is a change of the screen. After each event:
+		// (a) hidden, neither its window (but as AppKit moves it; laid out to another height, its top) nor its place moves; (b) shown again with no layout,
 		// its window moves only if it fitted as it was hidden and does not now, and then inside its screen; laid out, it
 		// is inside its screen;
 		// (c) the cells go by the screen it overlaps most while shown, by the screen of its place while hidden;
@@ -1868,7 +1906,7 @@ static void CheckPanel(NSString *nib)
 		{
 			NSArray<NSString *> *names = @[@"menu", @"source key", @"Preview key", @"close", @"TeXShop inactive", @"TeXShop active",
 				@"other Space", @"this Space", @"move inside left", @"move inside right", @"move across", @"move partly off",
-				@"right 1280", @"right 1600", @"right 1440", @"custom title"];
+				@"right 1280", @"right 1600", @"right 1440", @"custom title", @"right visible from 160"];
 			const NSInteger eventCount = (NSInteger)names.count;
 			__block BOOL mOpen = YES, mActive = YES, mSpace = YES, mToBeShown = YES, fitAtHide = NO, strayed = NO;
 			__block NSInteger titleTurn = 0;
@@ -1893,11 +1931,11 @@ static void CheckPanel(NSString *nib)
 				return nil;
 			};
 			BOOL (^fits)(NSRect, NSScreen *) = ^BOOL(NSRect frame, NSScreen *screen) {
-				return screen != nil && NSContainsRect(screen.frame, frame);
+				return screen != nil && NSContainsRect(screen.visibleFrame, frame);
 			};
 			NSString *customId = [store buttonsOfGroup:TSLaTeXPanelGroupCustomized].firstObject.identifier;
 			__block NSScreen *lastScreen = nil;
-			__block NSRect lastScreenFrame = NSZeroRect;
+			__block NSRect lastScreenFrame = NSZeroRect, lastScreenVisible = NSZeroRect;
 			void (^reset)(void) = ^{
 				mActive = YES; mSpace = YES; mOpen = YES; mToBeShown = YES; strayed = NO;
 				PanelOnActiveSpaceForCheck = YES;
@@ -1917,6 +1955,7 @@ static void CheckPanel(NSString *nib)
 				[panelWindow setFrameOrigin:NSMakePoint(1100, 100)];
 				lastScreen = expectedScreen(YES);
 				lastScreenFrame = lastScreen.frame;
+				lastScreenVisible = lastScreen.visibleFrame;
 			};
 			// Applies an event; NO with what went wrong when a check fails.
 			NSString *(^step)(NSInteger) = ^NSString *(NSInteger event) {
@@ -1959,6 +1998,11 @@ static void CheckPanel(NSString *nib)
 						right.standInFrame = NSMakeRect(640, 0, ((const CGFloat[]){1280, 1600, 1440})[event - 12], 900);
 						[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
 						break;
+					case 16:
+						// The visible part of the right screen only: its bottom raised, as the Dock is shown.
+						right.standInVisibleFrame = NSMakeRect(640, 160, NSWidth(right.standInFrame), 740);
+						[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
+						break;
 					case 15:
 						titleTurn++;
 						[store modifyButton:customId using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
@@ -1973,7 +2017,12 @@ static void CheckPanel(NSString *nib)
 					return @"to be shown as the panel has it";
 				if (TSLaTeXPanelLayout.panelShown != shownAfter)
 					return [NSString stringWithFormat:@"shown %d, expected %d", TSLaTeXPanelLayout.panelShown, shownAfter];
-				if (!shownAfter && (NSMinX(frame) != (target >= 0 ? target : before.x) || kept() != keptXBefore || [defaults floatForKey:@"PanelOriginY"] != keptYBefore))
+				// Hidden: at the same height its window stays where it was (or where AppKit moved it); laid out to another
+				// height, its top stays.
+				NSPoint expectedOrigin = target >= 0 ? NSMakePoint(target, 100) : before;
+				BOOL windowKept = NSHeight(frame) == NSHeight(frameBefore) ? NSEqualPoints(frame.origin, expectedOrigin)
+					: NSMinX(frame) == expectedOrigin.x && NSMaxY(frame) == expectedOrigin.y + NSHeight(frameBefore);
+				if (!shownAfter && (!windowKept || kept() != keptXBefore || [defaults floatForKey:@"PanelOriginY"] != keptYBefore))
 					return @"(a) hidden, its window or its place moved";
 				if (!shownAfter && target >= 0)
 					strayed = YES;
@@ -2003,11 +2052,12 @@ static void CheckPanel(NSString *nib)
 					return [NSString stringWithFormat:@"(c) cells %.0f by the %@ screen", width(), screen == left ? @"left" : screen == right ? @"right" : @"no"];
 				if (!same())
 					return @"(d) the panel, its custom buttons and the settings differ";
-				BOOL changed = screen != lastScreen || !NSEqualRects(screen.frame, lastScreenFrame);
+				BOOL changed = screen != lastScreen || !NSEqualRects(screen.frame, lastScreenFrame) || !NSEqualRects(screen.visibleFrame, lastScreenVisible);
 				if (told != (changed ? 1u : 0u) || toldInLayOut != 0)
 					return [NSString stringWithFormat:@"(e) told %lu (in layout %lu), the screen changed %d", (unsigned long)told, (unsigned long)toldInLayOut, changed];
 				lastScreen = screen;
 				lastScreenFrame = screen.frame;
+				lastScreenVisible = screen.visibleFrame;
 				return nil;
 			};
 			__block NSUInteger sequences = 0;

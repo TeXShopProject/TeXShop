@@ -115,6 +115,7 @@ MUTATIONS = {
     'the place of a panel hidden as TeXShop becomes inactive is kept': (panel_source, '	if (!self.referenceShown)\n		return;\n	myFrame = [[self window] frame];', '	if (!self.panelOpen)\n		return;\n	myFrame = [[self window] frame];'),
     'the panel hidden as TeXShop becomes inactive is kept on the screen': (panel_source, '	if (!self.referenceShown || NSEqualPoints(placed, origin))', '	if (!self.panelOpen || NSEqualPoints(placed, origin))'),
     'TeXShop becoming active again is not followed': (panel_source, '	[self followScreenAfter:^{\n		self.applicationInactive = inactive;\n	}];\n', '	self.applicationInactive = inactive;\n'),
+    'a panel shown again is kept inside sideways only': (panel_source, '	if (NSMinY(placed) < NSMinY(visible))\n		placed.origin.y = NSMinY(visible);\n	if (NSMaxY(placed) > NSMaxY(visible))\n		placed.origin.y = NSMaxY(visible) - NSHeight(placed);\n', ''),
     'a panel shown again is not kept inside when it fitted as it was hidden': (panel_source, '	if (shownAgain && self.fitWhenHidden)\n		[self keepOnScreen];\n', ''),
     'a panel shown again is kept inside though it did not fit as it was hidden': (panel_source, '	if (shownAgain && self.fitWhenHidden)\n', '	if (shownAgain)\n'),
     'whether it fits is not taken as the panel is hidden': (panel_source, '		self.fitWhenHidden = [self originKeptOnScreen:&kept] && NSEqualPoints(kept, [[self window] frame].origin);\n', '		(void)kept;\n'),
