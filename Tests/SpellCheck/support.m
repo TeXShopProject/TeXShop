@@ -137,6 +137,46 @@ int main(void)
                 puts("FAIL: a paragraph of Ancient Greek in a Greek document"); failures++;
             }
         }
+        // Find Next from the last paragraph, after a paragraph of Ancient Greek, checks only
+        // what follows the insertion point.
+        [sChecked removeAllObjects];
+        view.string = @"σπίτι\n\nἀσκόν\n\nzzbad";
+        view.selectedRange = NSMakeRange(14, 0);
+        mask = [[TSSpellExclusions sharedExclusions] maskForText:view.string];
+        word = [TSSpellSupport findNextMisspellingInTextView:view mask:mask];
+        printf("Greek document, from the last paragraph: %s\n", [[sChecked componentsJoinedByString:@" | "] UTF8String]);
+        if (![word isEqualToString:@"zzbad"] || ![sChecked.firstObject isEqualToString:@"-:zzbad"]) {
+            puts("FAIL: Find Next from a paragraph after Ancient Greek"); failures++;
+        }
+        view.selectedRange = NSMakeRange(0, 0);
+        // A letter of the Greek Extended block that is the same as a monotonic one (ί with
+        // oxia, U+1F77) is modern Greek; a comment line does not end a paragraph.
+        for (NSArray<NSString *> *pair in @[@[@"σπ\u1F77τι zzbad", @"-:σπ\u1F77τιzzbad"],
+                                             @[@"ἀσκόν\n% note\nzzbad\n\nσπίτι zzbad", @"-:σπίτιzzbad"]]) {
+            [sChecked removeAllObjects];
+            view.string = pair[0];
+            mask = [[TSSpellExclusions sharedExclusions] maskForText:view.string];
+            word = [TSSpellSupport findNextMisspellingInTextView:view mask:mask];
+            NSRange first = [view.string rangeOfString:@"zzbad"];
+            BOOL typing = [TSSpellSupport mask:mask excludesSpellingInRange:first];
+            BOOL ancient = [pair[0] hasPrefix:@"ἀ"];
+            printf("Greek document: %s; first zzbad excluded while typing=%d\n", [[sChecked componentsJoinedByString:@" | "] UTF8String], typing);
+            if (![word isEqualToString:@"zzbad"] || ![sChecked.firstObject isEqualToString:pair[1]] || typing != ancient) {
+                puts("FAIL: what counts as Ancient Greek, and where its paragraph ends"); failures++;
+            }
+        }
+        // Check While Typing asks about every word: in a long text, that stays quick.
+        NSMutableString *longText = [NSMutableString string];
+        for (NSUInteger line = 0; line < 4000; line++) [longText appendString:line % 50 == 0 ? @"ἀσκόν\n" : @"σπίτι\n"];
+        mask = [[TSSpellExclusions sharedExclusions] maskForText:longText];
+        NSDate *start = [NSDate date];
+        NSUInteger excluded = 0;
+        for (NSUInteger i = 0; i < longText.length; i += 6)
+            excluded += [TSSpellSupport mask:mask excludesSpellingInRange:NSMakeRange(i, 5)];
+        NSTimeInterval typingSeconds = -start.timeIntervalSinceNow;
+        printf("Check While Typing over 4000 lines of Greek: %.0f ms, %lu words excluded\n", typingSeconds * 1000, (unsigned long)excluded);
+        if (typingSeconds > 0.5 || excluded != 4000) { puts("FAIL: Check While Typing in a long Greek text"); failures++; }
+
         sDocumentLanguage = @"en";
         mask = [[TSSpellExclusions sharedExclusions] maskForText:@"ἀσκόν zzbad"];
         if ([TSSpellSupport mask:mask excludesSpellingInRange:NSMakeRange(6, 5)]) {
