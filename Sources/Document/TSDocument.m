@@ -1,4 +1,5 @@
 #import "TSDocumentWindowGlass.h"
+#import "TSDrawerSide.h"
 #import "TSSavedFrame.h"
 #import "TSFontSupport.h"
 #import "TSSourceStatusBar.h"
@@ -13522,6 +13523,8 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
             // window remains hidden. Preserve its position on the next reload.
             self.pdfKitWindow.previewClosed = NO;
             [myDrawer setParentWindow: fullSplitWindow];
+            // The single window came to the front before it had the drawer (#102).
+            TSDrawerSideRefresh(myDrawer);
             [self annotationBarFollowWindowChange];
             // The parts of both sides now count together.
             [self fullSplitKeyboardMovedTo: fullSplitWindow.firstResponder];
@@ -13742,6 +13745,8 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
             [textWindow makeKeyAndOrderFront:self];
             [fullSplitWindow orderOut:self];
             [myDrawer setParentWindow: self.pdfKitWindow];
+            // The Preview window came to the front before it had the drawer again (#102).
+            TSDrawerSideRefresh(myDrawer);
             [self removeWindowController: self.splitController];
             [self annotationBarFollowWindowChange];
             [self showActivePart];

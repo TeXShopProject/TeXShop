@@ -159,6 +159,7 @@
 		404D7902199FF471008B8D64 /* TSFullSplitWindow.m in Sources */ = {isa = PBXBuildFile; fileRef = 404D7900199FF471008B8D64 /* TSFullSplitWindow.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		26F5B11D7C0A4E9D2B3A6C01 /* TSFullSplitDivider.m in Sources */ = {isa = PBXBuildFile; fileRef = 26F5B11D7C0A4E9D2B3A6C03 /* TSFullSplitDivider.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		26F5B11D7C0A4E9D2B3A6D01 /* TSDocumentWindowGlass.m in Sources */ = {isa = PBXBuildFile; fileRef = 26F5B11D7C0A4E9D2B3A6D03 /* TSDocumentWindowGlass.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		26F5B11D7C0A4E9D2B3A6D11 /* TSDrawerSide.m in Sources */ = {isa = PBXBuildFile; fileRef = 26F5B11D7C0A4E9D2B3A6D13 /* TSDrawerSide.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		26F5B11D7C0A4E9D2B3A6E01 /* TSSourceStatusBar.m in Sources */ = {isa = PBXBuildFile; fileRef = 26F5B11D7C0A4E9D2B3A6E03 /* TSSourceStatusBar.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		26F5B11D7C0A4E9D2B3A6E04 /* TSStatusBarCounting.m in Sources */ = {isa = PBXBuildFile; fileRef = 26F5B11D7C0A4E9D2B3A6E06 /* TSStatusBarCounting.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		26F5B11D7C0A4E9D2B3A6E20 /* TSStyledCopy.m in Sources */ = {isa = PBXBuildFile; fileRef = 26F5B11D7C0A4E9D2B3A6E22 /* TSStyledCopy.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
@@ -791,6 +792,8 @@
 		26F5B11D7C0A4E9D2B3A6C03 /* TSFullSplitDivider.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSFullSplitDivider.m; sourceTree = "<group>"; };
 		26F5B11D7C0A4E9D2B3A6D02 /* TSDocumentWindowGlass.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSDocumentWindowGlass.h; sourceTree = "<group>"; };
 		26F5B11D7C0A4E9D2B3A6D03 /* TSDocumentWindowGlass.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSDocumentWindowGlass.m; sourceTree = "<group>"; };
+		26F5B11D7C0A4E9D2B3A6D12 /* TSDrawerSide.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSDrawerSide.h; sourceTree = "<group>"; };
+		26F5B11D7C0A4E9D2B3A6D13 /* TSDrawerSide.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSDrawerSide.m; sourceTree = "<group>"; };
 		26F5B11D7C0A4E9D2B3A6E02 /* TSSourceStatusBar.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSSourceStatusBar.h; sourceTree = "<group>"; };
 		26F5B11D7C0A4E9D2B3A6E03 /* TSSourceStatusBar.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSSourceStatusBar.m; sourceTree = "<group>"; };
 		26F5B11D7C0A4E9D2B3A6E05 /* TSStatusBarCounting.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSStatusBarCounting.h; sourceTree = "<group>"; };
@@ -1795,6 +1798,8 @@
 				26F5B11D7C0A4E9D2B3A6C03 /* TSFullSplitDivider.m */,
 				26F5B11D7C0A4E9D2B3A6D02 /* TSDocumentWindowGlass.h */,
 				26F5B11D7C0A4E9D2B3A6D03 /* TSDocumentWindowGlass.m */,
+				26F5B11D7C0A4E9D2B3A6D12 /* TSDrawerSide.h */,
+				26F5B11D7C0A4E9D2B3A6D13 /* TSDrawerSide.m */,
 				26F5B11D7C0A4E9D2B3A6E02 /* TSSourceStatusBar.h */,
 				26F5B11D7C0A4E9D2B3A6E03 /* TSSourceStatusBar.m */,
 				26F5B11D7C0A4E9D2B3A6E11 /* TSTextStatisticsPopover.h */,
@@ -2574,6 +2579,7 @@
 				404D7902199FF471008B8D64 /* TSFullSplitWindow.m in Sources */,
 				26F5B11D7C0A4E9D2B3A6C01 /* TSFullSplitDivider.m in Sources */,
 				26F5B11D7C0A4E9D2B3A6D01 /* TSDocumentWindowGlass.m in Sources */,
+				26F5B11D7C0A4E9D2B3A6D11 /* TSDrawerSide.m in Sources */,
 				26F5B11D7C0A4E9D2B3A6E01 /* TSSourceStatusBar.m in Sources */,
 				26F5B11D7C0A4E9D2B3A6E04 /* TSStatusBarCounting.m in Sources */,
 				26F5B11D7C0A4E9D2B3A6E20 /* TSStyledCopy.m in Sources */,

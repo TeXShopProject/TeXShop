@@ -1330,7 +1330,7 @@
                                     <action selector="switchSplitViews:" target="-1" id="uob-6P-dL5"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="소스 ⇔ 미리보기" keyEquivalent="1" id="209" identifier="TSShortcut.associatedWindow:.0">
+                            <menuItem title="소스와 미리보기 간 전환" keyEquivalent="1" id="209" identifier="TSShortcut.associatedWindow:.0">
                                 <connections>
                                     <action selector="associatedWindow:" target="-1" id="386"/>
                                 </connections>

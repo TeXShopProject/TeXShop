@@ -86,6 +86,7 @@
 #import "TSLibraryRepair.h"
 #import "TSBundledMacroUpdate.h"
 #import "TSExperimentConsoleController.h"
+#import "TSDrawerSide.h"
 
 /*
 #define NSAppKitVersionNumber10_8 1187
@@ -1379,6 +1380,12 @@ static void TSInstallAdvancedFindFieldStyle(void)
     return NO;
 }
 
+// Preview › Drawer when no Preview takes it: off and unchecked, so that a check it had for a
+// document does not stay (#102).
+- (IBAction)toggleDrawer:(id)sender
+{
+}
+
 // Source > Show Status Bar: the bars of all documents, also those opened later.
 - (IBAction)toggleStatusBar:(id)sender
 {
@@ -1389,6 +1396,10 @@ static void TSInstallAdvancedFindFieldStyle(void)
 {
     BOOL value1, value2;
     
+    if ([anItem action] == @selector(toggleDrawer:)) {
+        TSCheckDrawerItem(anItem, nil);
+        return NO;
+    }
     if ([anItem action] == @selector(toggleStatusBar:)) {
         [anItem setState:TSSourceStatusBar.shown ? NSControlStateValueOn : NSControlStateValueOff];
         return YES;

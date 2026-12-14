@@ -45,8 +45,6 @@
 \newcommand{\CCT}{\texttt{CommandCompletion.txt}}
 
 % | is a command character within verbatim, so that commands can be executed there
-\usepackage{newunicodechar}
-\newunicodechar{⇔}{\ensuremath{\Leftrightarrow}}
 \usepackage{verbatim}
 \makeatletter
 \addto@hook\every@verbatim{\catcode`|=0}
@@ -293,8 +291,8 @@ source, so give each document a folder of its own: in the save dialog, go to a c
 
 From then on the work is a cycle: change the source, press \cmdkey-T, look at the Preview. TeXShop saves the source
 before every typesetting, and the Preview stays at the page you were reading. \cmdkey-T works in the source window,
-the Preview and the console, and \mnu{Window}\To\mnu{Source ⇔ Preview} (\cmdkey-1) switches between the source and its
-Preview.
+the Preview and the console, and \mnu{Window}\To\mnu{Switch Between Source and Preview} (\cmdkey-1) brings the Preview
+forward from the source, and the source from the Preview.
 
 Opening a \texttt{.tex} file also opens the PDF file of the same name, if there is one. Recently used documents are
 listed in \mnu{File}\To\mnu{Open Recent}.
@@ -1316,7 +1314,7 @@ The \mnu{Set Root File…} macro in the \mnu{Macros} menu writes the line: it as
 \item \mnu{Goto Error} opens the file that contains an error, if it is not open, and goes to the line (\cref{sec:goto-error}).
 \item Synchronization from the Preview window opens the chapter file that contains the clicked spot (\cref{sec:synctex}).
 \item \mnu{Trash Aux Files} removes the auxiliary files of the root file (\cref{sec:trash-aux}).
-\item \mnu{Window}\To\mnu{Source \(\Leftrightarrow\) Preview} (\cmdkey-1) in a chapter file brings the Preview window of the root file to the front. Pressing it again in the Preview window returns to the source window from which you came.
+\item \mnu{Window}\To\mnu{Switch Between Source and Preview} (\cmdkey-1) in a chapter file brings the Preview window of the root file to the front. Pressing it again in the Preview window returns to the source window from which you came.
 \item \mnu{Edit}\To\mnu{Find}\To\mnu{Find in TeX Sources with the Same TEX root\ldots} finds and replaces in the root file and in the \verb|.tex| files in its folder and the folders below it that name it in a root line (\cref{TeXRootSearchSection}). In the root file itself the item is \mnu{Find in TeX Sources with This File as TEX root\ldots}.
 \end{itemize}
 
@@ -3085,7 +3083,8 @@ reading. Its settings are in the \mnu{Preview} category of Settings: the items u
 how a window starts, and the \mnu{Preview} menu changes them for the window in front while it is open.
 
 Command-click in the Preview to go to the matching place in the source (SyncTeX, \cref{sec:synctex}).
-\mnu{Window}\To\mnu{Source ⇔ Preview} (\cmdkey-1) switches between the source and its Preview. A Preview window you
+\mnu{Window}\To\mnu{Switch Between Source and Preview} (\cmdkey-1) brings the Preview forward from the source, and the
+source from the Preview. A Preview window you
 have closed opens again at the same place, with \cmdkey-1 or after the next typesetting.
 \mnu{Preview}\To\mnu{Save Preview Position} makes new Preview windows open at the place and size of the window in
 front.
@@ -3435,7 +3434,8 @@ these windows in order, which can be combined:
 \item one window that shows the source and the Preview of a document side by side;
 \item tabs, which gather many windows into one.
 \end{itemize}
-In every arrangement, \mnu{Window}\To\mnu{Source ⇔ Preview} (\cmdkey-1) switches between the source and its Preview,
+In every arrangement, \mnu{Window}\To\mnu{Switch Between Source and Preview} (\cmdkey-1) goes from the source to its
+Preview and back,
 and \mnu{File}\To\mnu{Show Console} (\cmdkey-0) brings the console forward (\cref{ConsoleSection}). Choose an
 arrangement and keep to it; mixing them can make windows open in unexpected places.
 
@@ -3470,7 +3470,7 @@ left it last. To choose where combined windows open, arrange one and choose \mnu
 
 Neither side can be made narrower than about 150 points. Drag the divider close to the edge of the window and that side
 folds away, as the sidebar of a Finder window does; the divider stays at the edge. To bring the side back, drag the
-divider out of the edge, or choose \mnu{Window}\To\mnu{Source ⇔ Preview} (\cmdkey-1): the side opens as wide as it was.
+divider out of the edge, or choose \mnu{Window}\To\mnu{Switch Between Source and Preview} (\cmdkey-1): the side opens as wide as it was.
 It also opens when TeXShop shows something there, as when you sync with the Preview or go to an error in the source;
 typesetting alone leaves it folded. A folded side stays folded until the window is closed, also when TeXShop opens the
 window again on the next launch; a new window opens with both sides.

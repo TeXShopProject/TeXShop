@@ -41,7 +41,7 @@ for item in nib.iter('menuItem'):
     seen.add((key, modifiers))
     items.append({'identifier': ident, 'key': key, 'modifiers': modifiers})
 fixture = {i['identifier']: i for i in items}
-assert fixture['TSShortcut.associatedWindow:.0']['key'] == '1', 'Source ⇔ Preview is Command-1 in the nib'
+assert fixture['TSShortcut.associatedWindow:.0']['key'] == '1', 'Switch Between Source and Preview is Command-1 in the nib'
 assert fixture['TSShortcut.displayConsole:.0']['key'] == '0'
 # Keys the probe assigns must be free in the nib.
 for key in ('j', 'k'):
@@ -127,7 +127,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-layout-dispatch-') as directory
             ('Settings act before the layout keys are known', pane,
              '    if (self.runningAfterLayoutKeys || [self.store knowsKeysOfCurrentLayout]) return NO;',
              '    if (YES) return NO;',
-             'FAIL: restoring Source ⇔ Preview in the pass French is chosen'),
+             'FAIL: restoring Switch Between Source and Preview in the pass French is chosen'),
             ('a key every variant of which is in use left unknown', store,
              '                if (candidates.count == 1) keys[base] = candidates.anyObject;\n                else if',
              '                if',

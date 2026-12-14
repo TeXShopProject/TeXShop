@@ -33,5 +33,6 @@ def sources(root):
     """Production files the Experiment preview needs at link time."""
     # OverView.m draws the outlines of the page boxes in the magnifying glass and leaves out the
     # link popups there; the Experiment preview has neither (stand-ins in Tests).
+    # TSDrawerSide.m unchecks Preview › Drawer for the panel, which has no drawer.
     return [str(Path(root)/'Sources/Preview/OverView.m'), str(Path(root)/'Tests/PageBoxOutlineStubs.m'),
-            str(Path(root)/'Tests/LinkPreviewViewStub.m')]
+            str(Path(root)/'Tests/LinkPreviewViewStub.m'), str(Path(root)/'Sources/Windows/TSDrawerSide.m')]

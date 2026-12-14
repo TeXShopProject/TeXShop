@@ -25,8 +25,10 @@
 % wider than 26 pt or taller than 31 pt.
 \newcommand\sym[1]{\centered{\adjustbox{max width=26bp,max height=31bp}{\fontsize{20bp}{24bp}\selectfont
   \color{ink}$\textstyle#1$}}}
-% The delimiters of the first row of the Symbols page, all at one size, so that \big, \Big, \bigg
+% The braces of the first row of the Symbols page, all at one size, so that \big, \Big, \bigg
 % and \Bigg grow as they do in a document: \Bigg\{ is as tall as the image allows.
+% The brackets and bars after them do not grow with \big, so they are drawn as any other symbol:
+% at that small size [ and | would be thin lines hard to tell apart, almost as short as \propto.
 \newcommand\delim[1]{\centered{\fontsize{11bp}{13bp}\selectfont\color{ink}$#1$}}
 % A superscript or subscript where it goes: near the top or near the bottom of the image.
 \newcommand\script[2]{\vbox to 37bp{\vskip #1\hbox to 30bp{\hss
@@ -48,7 +50,7 @@
 \sym{\bar{a}}\sym{\vec{a}}\sym{\dot{a}}\sym{\ddot{a}}\sym{a^{\prime}}
 % Symbols
 \delim{\{}\delim{\big\{}\delim{\Big\{}\delim{\bigg\{}\delim{\Bigg\{}\delim{\}}
-\delim{[}\delim{]}\delim{|}\delim{\|}
+\sym{[}\sym{]}\sym{|}\sym{\|}
 \sym{\vphantom{(}\cdots}\sym{\subset}\sym{\supset}\sym{\subseteq}\sym{\supseteq}\sym{\in}\sym{\ni}
 \sym{\sim}\sym{\simeq}\sym{\approx}\sym{\cong}\sym{\vdots}\sym{\propto}\sym{\pm}\sym{\mp}
 \sym{\times}\sym{\div}\sym{\ast}\sym{\star}\sym{\circ}\sym{\bullet}\sym{\cdot}\sym{\ddots}

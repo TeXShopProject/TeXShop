@@ -1329,7 +1329,7 @@
                                     <action selector="switchSplitViews:" target="-1" id="36u-Bd-p4L"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Código-fonte ⇔ Pré-visualização" keyEquivalent="1" id="605" identifier="TSShortcut.associatedWindow:.0">
+                            <menuItem title="Alternar entre código-fonte e pré-visualização" keyEquivalent="1" id="605" identifier="TSShortcut.associatedWindow:.0">
                                 <connections>
                                     <action selector="associatedWindow:" target="-1" id="606"/>
                                 </connections>

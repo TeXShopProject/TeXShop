@@ -45,6 +45,7 @@
 
 
 #import "MyPDFKitView.h"
+#import "TSDrawerSide.h"
 #import "TSPreviewPageBox.h"
 #import "TSAnnotationGuard.h"
 #import "TSContentZoom.h"
@@ -366,11 +367,20 @@ static PDFSelection *TSSelectionInDocument(PDFSelection *selection, PDFDocument 
     currentMouseMode = mouseMode;
     [mouseModeMatrix selectCellWithTag: mouseMode];
     [[mouseModeMenu itemWithTag: mouseMode] setState: NSControlStateValueOn];
-    // Only the first view is connected to the page number field of the single window
-    // toolbar; the second view shows its page there too (#14).
+    // Only the first view is connected to the page number, page count and magnification of
+    // the single window toolbar; the second view shows its page (#14) and its magnification
+    // (#101) there too.
     MyPDFKitView *first = self.myDocument.myPDFKitView;
-    if (!scurrentPage && first && first != self)
-        scurrentPage = first->scurrentPage;
+    if (first && first != self) {
+        if (!scurrentPage)
+            scurrentPage = first->scurrentPage;
+        if (!stotalPage)
+            stotalPage = first->stotalPage;
+        if (!smyScale)
+            smyScale = first->smyScale;
+        if (!smyStepper)
+            smyStepper = first->smyStepper;
+    }
     // The arrows beside the magnification go through TSZoomSteps.h (-doStepper:).
     TSPrepareZoomStepper(myStepper);
     TSPrepareZoomStepper(smyStepper);
@@ -2693,12 +2703,22 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 	magsize = lround(theScale * 100.0);
 // changed by Terada (until this line)
 	scaleMag = magsize;
-	if (self == [self.myDocument topView]) {
+	if ([self isPartInUse]) {
 		[myScale setIntegerValue:magsize];
         [smyScale setIntegerValue:magsize];
 		[myScale1 setIntegerValue:magsize];
 		[myScale display];
 		}
+}
+
+// The magnification fields are shared by both parts and show the part in use: the part clicked
+// last, or the first part before either was (#101).
+- (BOOL)isPartInUse
+{
+	MyPDFKitView *active = (MyPDFKitView *)self.myPDFWindow.activeView;
+	if ([active isKindOfClass:[MyPDFKitView class]] && active.window == self.window)
+		return active == self;
+	return self == [self.myDocument topView];
 }
 
 
@@ -3181,6 +3201,16 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 	NSInteger		scale;
 	double	magSize;
 	
+	// The magnification of the single window toolbar is connected to the first view; it sets
+	// the part used last, as the arrows beside it do (#101).
+	if (sender != nil && sender == smyScale) {
+		MyPDFKitView *part = (MyPDFKitView *)self.myPDFWindow.activeView;
+		if ([part isKindOfClass:[MyPDFKitView class]] && part != self && part.window == self.window) {
+			[part changeScale: sender];
+			return;
+		}
+	}
+
 	// A pinned popup stays, growing and shrinking with the page it is on (#35).
 	[self cleanupMarqueeKeepingPinnedLinkPreview];
 
@@ -6736,6 +6766,9 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
         return [self.myDocument validatePreviewLayoutItem:anItem];
     if (anItem.action == @selector(changePDFViewSize:))
         anItem.state = anItem.tag == resizeOption ? NSControlStateValueOn : NSControlStateValueOff;
+    // The drawer this view opens and closes.
+    if (anItem.action == @selector(toggleDrawer:))
+        TSCheckDrawerItem(anItem, _drawer);
     if (anItem.action == @selector(zoomToContent:) || anItem.action == @selector(zoomToContentWidth:))
         return self.document.pageCount > 0;
     if (anItem.action == @selector(copy:) && pinnedLinkPreview.selectionIsRecent && pinnedLinkPreview.selection.string.length)
@@ -9728,24 +9761,13 @@ else
 
 - (void)setMagnification: (double)magnification
 {
-	NSInteger		scale;
-
 	[self cleanupMarqueeKeepingPinnedLinkPreview];
 
-	scale = magnification * 100.0;
-	if (scale < 20)
-		scale = 20;
-	if (scale > PDF_MAX_SCALE)
-		scale = PDF_MAX_SCALE;
-
-	scaleMag = scale;
-	[myScale setIntegerValue:scale];
-    [smyScale setIntegerValue:scale];
-	[myScale1 setIntegerValue:scale];
-	[myScale display];
-	[myScale1 display];
-
+	// The fields show the magnification rounded, as when it changes in other ways, and only for
+	// the part in use: the other part of a split takes the magnification of the first (#101).
 	[self setScaleFactor: magnification];
+	[self scaleChanged: nil];
+	[myScale1 display];
 }
 
 - (void)resetMagnification

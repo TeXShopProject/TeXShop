@@ -1327,7 +1327,7 @@
                                     <action selector="switchSplitViews:" target="-1" id="Nps-7P-gWQ"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Bron ⇔ Voorvertoning" keyEquivalent="1" id="605" identifier="TSShortcut.associatedWindow:.0">
+                            <menuItem title="Schakel tussen bron en voorvertoning" keyEquivalent="1" id="605" identifier="TSShortcut.associatedWindow:.0">
                                 <connections>
                                     <action selector="associatedWindow:" target="-1" id="606"/>
                                 </connections>
