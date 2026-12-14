@@ -252,6 +252,35 @@ static double ChevronContrast(NSAppearanceName name, BOOL selected)
 	return best;
 }
 
+// The mean luminance of the ink (the pixels mostly opaque) of a picture drawn in an appearance; -1 with no ink.
+static double InkLuminance(NSImage *picture, NSAppearanceName name)
+{
+	__block NSBitmapImageRep *rep = nil;
+	NSSize size = NSMakeSize(26, 26);
+	[[NSAppearance appearanceNamed:name] performAsCurrentDrawingAppearance:^{
+		rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:52 pixelsHigh:52 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES
+														isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+		rep.size = size;
+		[NSGraphicsContext saveGraphicsState];
+		NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+		[picture drawInRect:NSMakeRect(0, 0, size.width, size.height) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1];
+		[NSGraphicsContext restoreGraphicsState];
+	}];
+	double sum = 0;
+	NSInteger count = 0;
+	for (NSInteger y = 0; y < rep.pixelsHigh; y++)
+		for (NSInteger x = 0; x < rep.pixelsWide; x++) {
+			NSColor *color = [rep colorAtX:x y:y];
+			if (color.alphaComponent < 0.5)
+				continue;
+			// The color unpremultiplied, as it was drawn.
+			NSColor *opaque = [NSColor colorWithSRGBRed:color.redComponent green:color.greenComponent blue:color.blueComponent alpha:1];
+			sum += Luminance(opaque);
+			count++;
+		}
+	return count ? sum / count : -1;
+}
+
 static void CheckPane(void)
 {
 	TSMemoryDefaults *defaults = [TSMemoryDefaults new];
@@ -682,6 +711,69 @@ static void CheckPane(void)
 	}
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
+
+	// A row of the search in the pane shows the group, the picture of the button or else its title, and its command
+	// apart, the marks as written (eighth audit 01).
+	{
+		id<NSTableViewDelegate> rows = (id<NSTableViewDelegate>)pane;
+		NSTableCellView *(^resultRow)(NSString *) = ^NSTableCellView *(NSString *button) {
+			for (NSInteger i = 0; i < pane.resultTable.numberOfRows; i++)
+				if ([[[pane valueForKey:@"results"] objectAtIndex:(NSUInteger)i][@"Button"] isEqual:button])
+					return (NSTableCellView *)[rows tableView:pane.resultTable viewForTableColumn:pane.resultTable.tableColumns.firstObject row:i];
+			return nil;
+		};
+		[pane setSearchText:@"emptyset"];
+		NSTableCellView *found = resultRow(@"Math.6");
+		NSImageView *picture = [found valueForKey:@"picture"];
+		NSTextField *title = [found valueForKey:@"title"], *command = [found valueForKey:@"command"], *groupName = [found valueForKey:@"groupName"];
+		Check(found != nil && !picture.hidden && [picture.image.name isEqual:@"m7"] && title.hidden && [command.stringValue isEqual:@"\\emptyset"]
+			  && [groupName.stringValue isEqual:[store.catalog titleOfGroup:@"Math" language:nil]] && [picture.accessibilityLabel isEqual:@"\\emptyset"],
+			  [NSString stringWithFormat:@"eighth 01: the result of \\emptyset shows m7 and its command (%@ | %@ | %@)", picture.image.name, title.stringValue, command.stringValue]);
+		double light = picture.image != nil ? InkLuminance(picture.image, NSAppearanceNameAqua) : -1;
+		double dark = picture.image != nil ? InkLuminance(picture.image, NSAppearanceNameDarkAqua) : -1;
+		Check(light >= 0 && light < 0.2 && dark > 0.6, [NSString stringWithFormat:@"eighth 01: the picture of the result is dark in light and light in dark (%.2f, %.2f)", light, dark]);
+
+		NSString *custom = @"u:00000000-0000-0000-0000-0000000000C1";
+		defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[@{@"ID": custom, @"Title": @"Audit custom title",
+			@"Shapes": @[Shape(@"u:00000000-0000-0000-0000-0000000000C2", @"#INS#")]}]};
+		[store takeInStoredValue];
+		[pane setSearchText:@"#INS#"];
+		found = resultRow(custom);
+		picture = [found valueForKey:@"picture"];
+		title = [found valueForKey:@"title"];
+		command = [found valueForKey:@"command"];
+		Check(found != nil && picture.hidden && !title.hidden && [title.stringValue isEqual:@"Audit custom title"] && [command.stringValue isEqual:@"#INS#"],
+			  [NSString stringWithFormat:@"eighth 01: the result of a custom button of a mark alone shows its title and the mark (%@ | %@)", title.stringValue, command.stringValue]);
+		[pane setSearchText:@""];
+		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+	}
+
+	// The radio buttons of shapes of marks alone are named by their marks, each its own; a draft is named Draft
+	// (eighth audit 02).
+	{
+		NSString *custom = @"u:00000000-0000-0000-0000-0000000000D1";
+		defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[@{@"ID": custom, @"Shapes": @[
+			Shape(@"u:00000000-0000-0000-0000-0000000000D2", @"#INS#"), Shape(@"u:00000000-0000-0000-0000-0000000000D3", @"#SEL#"),
+			Shape(@"u:00000000-0000-0000-0000-0000000000D4", @"")]}]};
+		[store takeInStoredValue];
+		[pane showGroup:@"Customized" button:custom];
+		id<NSTableViewDelegate> rows = (id<NSTableViewDelegate>)pane;
+		NSButton *(^radio)(NSInteger) = ^NSButton *(NSInteger index) {
+			return [(NSTableCellView *)[rows tableView:pane.shapeTable viewForTableColumn:pane.shapeTable.tableColumns.firstObject row:index] valueForKey:@"radio"];
+		};
+		NSTextField *(^titleOfRow)(NSInteger) = ^NSTextField *(NSInteger index) {
+			return [(NSTableCellView *)[rows tableView:pane.shapeTable viewForTableColumn:pane.shapeTable.tableColumns.firstObject row:index] valueForKey:@"title"];
+		};
+		NSButton *ins = radio(0), *sel = radio(1), *draft = radio(2);
+		Check(pane.shapeTable.numberOfRows == 3 && ins.enabled && sel.enabled && [ins.accessibilityLabel isEqual:@"#INS#"] && [sel.accessibilityLabel isEqual:@"#SEL#"]
+			  && [titleOfRow(0).stringValue isEqual:ins.accessibilityLabel] && [titleOfRow(1).stringValue isEqual:sel.accessibilityLabel],
+			  [NSString stringWithFormat:@"eighth 02: the radio buttons of #INS# and #SEL# are named apart, as their titles (%@ | %@)", ins.accessibilityLabel, sel.accessibilityLabel]);
+		Check(!draft.enabled && [draft.accessibilityLabel isEqual:NSLocalizedString(@"Draft", @"")],
+			  [NSString stringWithFormat:@"eighth 02: a draft is named Draft (%@)", draft.accessibilityLabel]);
+		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+	}
 
 	// The chevron in the color of the cell's text: at least 3:1 to the cell, light and dark, chosen or not (07).
 	for (NSAppearanceName name in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])

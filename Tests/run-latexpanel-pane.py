@@ -59,6 +59,13 @@ MUTATIONS = {
                                                                   '				for (TSLaTeXPanelShape *shape in button.shapes) {'),
     'a shape row with no picture shows no title': (pane_source, '	NSString *title = cell.picture.hidden && [shape isUsable] ? [self faceOfShape:shape ofButton:button].title : @"";',
                                                    '	NSString *title = @"";'),
+    'a result of the search shows no picture': (pane_source, '							result[@"Picture"] = picture;', '							(void)picture;'),
+    'a result of the search drops the marks of its command': (pane_source, '							@"Command": command != nil ? TSFirstLineOfCommand(command) : @""}',
+                                                             '							@"Command": command != nil ? TSLaTeXPanelPlainCommand(TSFirstLineOfCommand(command)) : @""}'),
+    'a result of the search shows no title': (pane_source, '		cell.title = [NSTextField labelWithString:cell.picture.hidden ? text(@"Title") : @""];',
+                                              '		cell.title = [NSTextField labelWithString:@""];'),
+    'a radio button of a mark alone is named by nothing': (pane_source, '	cell.radio.accessibilityLabel = [shape isUsable] ? TSLaTeXPanelShapeName(shape.command)',
+                                                          '	cell.radio.accessibilityLabel = [shape isUsable] ? TSLaTeXPanelPlainCommand(shape.command)'),
     'Edit This Button… always succeeds': (panel_source, '		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];',
                                           '		[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];\n		return YES;'),
 }

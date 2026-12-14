@@ -251,7 +251,7 @@ static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 - (nullable TSLaTeXPanelFace *)presentFaceOfShape:(TSLaTeXPanelShape *)shape group:(NSString *)group
 									compiledTitle:(nullable NSString *)compiledTitle enabled:(BOOL)enabled
 {
-	NSString *spoken = TSLaTeXPanelPlainCommand(shape.command);
+	NSString *spoken = TSLaTeXPanelShapeName(shape.command);
 	if (shape.pictureName != nil)
 		return [[TSLaTeXPanelFace alloc] initWithTitle:@"" pictureName:shape.pictureName accessibilityLabel:spoken enabled:enabled];
 	NSString *defaultCommand = shape.defaultCommand ?: @"";
@@ -301,7 +301,7 @@ static NSString *TSEmptyTitle(void)
 		// The picture of the shape, while it inserts exactly what it came with.
 		NSString *picture = shape.shownPictureName;
 		if (picture != nil)
-			return [[TSLaTeXPanelFace alloc] initWithTitle:@"" pictureName:picture accessibilityLabel:TSLaTeXPanelPlainCommand(shape.command) enabled:YES];
+			return [[TSLaTeXPanelFace alloc] initWithTitle:@"" pictureName:picture accessibilityLabel:TSLaTeXPanelShapeName(shape.command) enabled:YES];
 		// The present title, while the shape is one the button came with and inserts what it came with.
 		NSString *defaultCommand = shape.defaultCommand;
 		if ([shape isDefault] && defaultCommand != nil && [shape.command isEqualToString:defaultCommand]) {

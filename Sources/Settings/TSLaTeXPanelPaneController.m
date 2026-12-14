@@ -254,6 +254,25 @@ static NSString *_Nullable TSFieldValue(TSLaTeXPanelButton *_Nullable button, TS
 @implementation TSLaTeXPanelShapeRow
 @end
 
+// A row of the search: the group, the picture or the title of the button, and its command.
+@interface TSLaTeXPanelResultRow : NSTableCellView
+@property (strong) NSTextField *groupName;
+@property (strong) NSImageView *picture;
+/// The title of the button when it has no picture (§3.4).
+@property (strong) NSTextField *title;
+/// The first line of the command the button inserts, its marks as written.
+@property (strong) NSTextField *command;
+@end
+
+@implementation TSLaTeXPanelResultRow
+@end
+
+// The first line of a command as the lists show it: the marks stay as they are written.
+static NSString *TSFirstLineOfCommand(NSString *command)
+{
+	return [[command componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]] firstObject] ?: @"";
+}
+
 #pragma mark - The pane
 
 static void (^TSCommandTextDecorator)(NSTextView *);
@@ -503,7 +522,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	NSTableView *results = [[NSTableView alloc] init];
 	results.headerView = nil;
 	results.style = NSTableViewStyleInset;
-	results.rowHeight = 24;
+	results.rowHeight = 30;
 	results.identifier = @"latexpanel.results";
 	results.accessibilityLabel = search.placeholderString;
 	NSTableColumn *resultColumn = [[NSTableColumn alloc] initWithIdentifier:@"result"];
@@ -836,7 +855,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 		for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group]) {
 			NSString *target = TSLaTeXPanelButtonViewIdentifier(button.identifier);
 			TSLaTeXPanelFace *face = [catalog faceOfButton:button compiledTitle:nil language:[self language]];
-			NSString *title = [face.title length] ? face.title : TSLaTeXPanelPlainCommand(button.displayedShape.command ?: @"");
+			NSString *title = [face.title length] ? face.title : TSLaTeXPanelShapeName(button.displayedShape.command ?: @"");
 			// The name of the group goes with each button found: a command several buttons have is found in each.
 			NSString *context = [name length] ? name : nil;
 			if ([title length])
@@ -846,7 +865,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 			for (TSLaTeXPanelShape *shape in button.shapes) {
 				NSString *defaultCommand = shape.defaultCommand;
 				if (defaultCommand != nil)
-					[commands addObject:TSLaTeXPanelPlainCommand(defaultCommand)];
+					[commands addObject:TSLaTeXPanelShapeName(defaultCommand)];
 			}
 			[commands removeObject:title];
 			for (NSString *command in commands)
@@ -929,7 +948,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 - (NSString *)titleOf:(TSLaTeXPanelButton *)button
 {
 	TSLaTeXPanelFace *face = [self faceOf:button];
-	return [face.title length] ? face.title : TSLaTeXPanelPlainCommand(button.displayedShape.command ?: @"");
+	return [face.title length] ? face.title : TSLaTeXPanelShapeName(button.displayedShape.command ?: @"");
 }
 
 - (TSLaTeXPanelGridItem *)itemOf:(TSLaTeXPanelButton *)button
@@ -1946,9 +1965,17 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 				}
 				for (NSString *text in texts)
 					if ([text rangeOfString:query options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch | NSWidthInsensitiveSearch].location != NSNotFound) {
-						[results addObject:@{@"Group": group, @"Button": button.identifier,
-							@"Text": [NSString stringWithFormat:@"%@ — %@ — %@", [self.store.catalog titleOfGroup:group language:[self language]],
-									  [self titleOf:button], TSLaTeXPanelPlainCommand(button.displayedShape.command ?: @"")]}];
+						// The row shows the picture of the button or else its title, and its command apart.
+						TSLaTeXPanelFace *face = [self faceOf:button];
+						NSString *picture = face.pictureName;
+						NSString *command = button.displayedShape.command;
+						NSMutableDictionary *result = [@{@"Group": group, @"Button": button.identifier,
+							@"GroupName": [self.store.catalog titleOfGroup:group language:[self language]] ?: @"",
+							@"Title": [self titleOf:button], @"Spoken": [face.accessibilityLabel length] ? face.accessibilityLabel : [self titleOf:button],
+							@"Command": command != nil ? TSFirstLineOfCommand(command) : @""} mutableCopy];
+						if ([picture length] && [NSImage imageNamed:picture] != nil)
+							result[@"Picture"] = picture;
+						[results addObject:result];
 						break;
 					}
 			}
@@ -1977,15 +2004,48 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)column row:(NSInteger)row
 {
 	if (tableView == self.resultTable) {
-		NSTableCellView *cell = [[NSTableCellView alloc] init];
-		NSString *text = [self.results[(NSUInteger)row][@"Text"] isKindOfClass:[NSString class]] ? self.results[(NSUInteger)row][@"Text"] : @"";
-		NSTextField *label = [NSTextField labelWithString:text];
-		label.translatesAutoresizingMaskIntoConstraints = NO;
-		label.lineBreakMode = NSLineBreakByTruncatingTail;
-		[cell addSubview:label];
-		cell.textField = label;
-		[NSLayoutConstraint activateConstraints:@[[label.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:4],
-			[label.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor constant:-4], [label.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor]]];
+		NSDictionary *result = self.results[(NSUInteger)row];
+		NSString *(^text)(NSString *) = ^NSString *(NSString *key) {
+			return [result[key] isKindOfClass:[NSString class]] ? result[key] : @"";
+		};
+		TSLaTeXPanelResultRow *cell = [[TSLaTeXPanelResultRow alloc] init];
+		cell.groupName = [NSTextField labelWithString:text(@"GroupName")];
+		cell.groupName.textColor = [NSColor secondaryLabelColor];
+		cell.picture = [[NSImageView alloc] init];
+		cell.picture.imageScaling = NSImageScaleProportionallyDown;
+		NSString *pictureName = text(@"Picture");
+		// The image of the asset catalog follows the appearance of the table, light or dark.
+		cell.picture.image = [pictureName length] ? [NSImage imageNamed:pictureName] : nil;
+		cell.picture.hidden = cell.picture.image == nil;
+		cell.picture.accessibilityLabel = text(@"Spoken");
+		cell.title = [NSTextField labelWithString:cell.picture.hidden ? text(@"Title") : @""];
+		cell.title.hidden = !cell.picture.hidden;
+		cell.title.lineBreakMode = NSLineBreakByTruncatingTail;
+		[cell.title setContentCompressionResistancePriority:250 forOrientation:NSLayoutConstraintOrientationHorizontal];
+		[cell.title setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
+		cell.command = [NSTextField labelWithString:text(@"Command")];
+		cell.command.font = TSCommandFont();
+		cell.command.lineBreakMode = NSLineBreakByTruncatingTail;
+		[cell.command setContentCompressionResistancePriority:249 forOrientation:NSLayoutConstraintOrientationHorizontal];
+		cell.textField = cell.command;
+		for (NSView *view in @[cell.groupName, cell.picture, cell.title, cell.command]) {
+			view.translatesAutoresizingMaskIntoConstraints = NO;
+			[cell addSubview:view];
+		}
+		[cell.groupName setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
+		[NSLayoutConstraint activateConstraints:@[
+			[cell.groupName.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:4],
+			[cell.groupName.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
+			[cell.picture.leadingAnchor constraintEqualToAnchor:cell.groupName.trailingAnchor constant:8],
+			[cell.picture.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
+			[cell.picture.widthAnchor constraintEqualToConstant:cell.picture.hidden ? 0 : 26],
+			[cell.picture.heightAnchor constraintEqualToConstant:26],
+			[cell.title.leadingAnchor constraintEqualToAnchor:cell.picture.trailingAnchor],
+			[cell.title.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
+			[cell.title.widthAnchor constraintLessThanOrEqualToConstant:cell.title.hidden ? 0 : 160],
+			[cell.command.leadingAnchor constraintEqualToAnchor:cell.title.trailingAnchor constant:8],
+			[cell.command.trailingAnchor constraintLessThanOrEqualToAnchor:cell.trailingAnchor constant:-4],
+			[cell.command.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor]]];
 		return cell;
 	}
 	TSLaTeXPanelButton *button = [self currentButton];
@@ -1995,8 +2055,9 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	cell.radio.translatesAutoresizingMaskIntoConstraints = NO;
 	cell.radio.state = [shape.identifier isEqualToString:button.displayedShape.identifier ?: @""] ? NSControlStateValueOn : NSControlStateValueOff;
 	cell.radio.enabled = [shape isUsable] && [self canChange];
-	NSString *first = [[shape.command componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]] firstObject] ?: @"";
-	cell.radio.accessibilityLabel = [shape isUsable] ? TSLaTeXPanelPlainCommand(shape.command)
+	NSString *first = TSFirstLineOfCommand(shape.command);
+	// A command of marks only is named by its marks, as its title and the panel's menus name it.
+	cell.radio.accessibilityLabel = [shape isUsable] ? TSLaTeXPanelShapeName(shape.command)
 		: NSLocalizedString(@"Draft", @"Settings › LaTeX Panel: a shape that inserts nothing, as VoiceOver reads it");
 	cell.picture = [[NSImageView alloc] init];
 	cell.picture.translatesAutoresizingMaskIntoConstraints = NO;
