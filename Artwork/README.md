@@ -80,8 +80,11 @@ second PDF for the dark appearance: `m1`–`m55` for Math, `s1`–`s55` for Symb
 and `g1`–`g41` for Greek, numbered as the entries of their groups in
 `Resources/TeXShop/LatexPanel/completion.plist` from 1. A symbol is set at one
 size and made smaller only where it would not fit; the braces from `\{` to
-`\Bigg\{` and the other delimiters of the first row of Symbols share a smaller
-size, so that the sizes of `\big` to `\Bigg` can be told apart.
+`\Bigg\{` and `\}` share a smaller size, so that the sizes of `\big` to `\Bigg`
+can be told apart. The brackets and bars after them (`[`, `]`, `|`, `\|`) are set at
+the size of the other symbols, taller than `\propto` as in a document; at the size
+of the braces they were hairlines hard to tell from each other.
+`Tests/run-latex-panel-delimiter-images.py` checks this.
 
 The other shapes that some buttons offer in the menu at their corner follow, named
 after the button's own image with `v` and the number of the shape (`m7v2` for
