@@ -1053,7 +1053,8 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 }
 
 // What Reset Button leaves of the entry of a button TeXShop comes with (§2.3, §3.1). The shapes it came with fill, in
-// their order, the places of the first elements of the shapes it came with (removed or not), each an ID alone with the keys its own element held besides ID and Command; those
+// their order, the places of the first elements of the shapes it came with (removed or not) and of the elements of the
+// shapes of the user's, each an ID alone with the keys its own element held besides ID and Command; those
 // beyond them follow at the end, and places left over go. The shapes of the user's go with every element of their
 // identifier, and the choice goes, whatever it names. What the button does not show stays where it was, as it was:
 // the later elements of an identifier, shapes and keys this version does not know, removed shapes it does not know.
@@ -1078,7 +1079,9 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	for (id item in TSAs(old[TSRemovedKey], [NSArray class]))
 		if ([item isKindOfClass:[NSString class]] && ![self isDefaultShape:item ofButton:original])
 			[removed addObject:item];
-	// The places the shapes set back fill: the first element of each shape it came with, removed before or not.
+	// The places the shapes set back fill: the first element of each shape it came with, removed before or not, and
+	// every element of a shape of the user's, which goes. Filling the first of them keeps each element not shown where
+	// it was when the shapes are enough, and puts each shape no later than the places of its own alone would.
 	NSMutableDictionary<NSString *, NSNumber *> *own = [NSMutableDictionary dictionary];
 	NSMutableIndexSet *places = [NSMutableIndexSet indexSet];
 	NSMutableSet<NSString *> *seen = [NSMutableSet set], *gone = [NSMutableSet set];
@@ -1087,9 +1090,11 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);
 		BOOL isDefault = [self isDefaultShape:identifier ofButton:original];
 		BOOL isUser = TSLaTeXPanelIsUserIdentifier(identifier);
-		if (isUser)
+		if (isUser) {
+			// The places the shapes of the user's leave are places for the shapes set back too (§2.3).
 			[gone addObject:normalized];
-		else if (isDefault && ![seen containsObject:normalized]) {
+			[places addIndex:i];
+		} else if (isDefault && ![seen containsObject:normalized]) {
 			[seen addObject:normalized];
 			[places addIndex:i];
 			own[normalized] = @(i);

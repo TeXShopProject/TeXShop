@@ -51,6 +51,7 @@ MUTATIONS = {
     'Reset Button moves an unknown shape to the end': ('	if (!TSElementsComeFirst(merged, items, elements)) {', '	if (YES) {'),
     'Reset Button refills the places behind a repeat': ('	if (!TSElementsComeFirst(merged, items, elements)) {', '	if (NO) {'),
     'Reset Button puts every shape in the first place': ('			if (next < [elements count])\n				[merged addObject:elements[next++]];', '			while (next < [elements count])\n				[merged addObject:elements[next++]];'),
+    "Reset Button leaves the places of the user's shapes": ('			[gone addObject:normalized];\n			[places addIndex:i];\n', '			[gone addObject:normalized];\n'),
     'keys inside a shape are not counted': ('					add([NSString stringWithFormat:@"%@.%@", at, key], element[key]);', '					(void)at;'),
 }
 
