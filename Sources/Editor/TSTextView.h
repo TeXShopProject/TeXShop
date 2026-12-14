@@ -24,6 +24,8 @@
 #import "TSDocument.h"
 #import "TSSpellExclusions.h"
 
+@class TSSpecialInsertionTemplate;
+
 @interface TSTextView : NSTextView <NSTextFinderClient>
 {
 //	TSDocument		*_document;
@@ -51,6 +53,8 @@
 // - (void)setDocument: (TSDocument *)doc;
 - (void)registerForCommandCompletion: (id)sender;
 - (NSString *)getDragnDropMacroString: (NSString *)fileExt;
+/// What a file dropped inserts: its template, and the path and names of the file as the data of its slots.
+- (TSSpecialInsertionTemplate *)insertionOfDroppedFile:(NSString *)filePath relativePath:(NSString *)relPath;
 - (NSString *)readSourceFromEquationEditorPDF: (NSString *)filePath;
 - (BOOL)acceptsFirstMouse:(NSEvent *)theEvent;
 - (NSString *)resolveAlias: (NSString *)path;

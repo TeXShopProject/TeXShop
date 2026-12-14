@@ -23,6 +23,7 @@
  */
 
 #import "TSMatrixPanelController.h"
+#import "TSSpecialInsertion.h"
 #import "TSLibraryRepair.h"
 #import "TSMatrixTableView.h"
 #import "TSWindowManager.h"
@@ -552,7 +553,11 @@ static id _sharedInstance = nil;
 {
 	// What is being typed in a cell goes in too, whether Insert is clicked or chosen from the keyboard.
 	[(TSMatrixTableView *)matrixtable endCellEditing];
-	NSMutableString *insertion = [NSMutableString stringWithCapacity:200];
+	// The pieces of matrixpanel_1.plist are the template, read for the marks; the cells and the brackets typed are data,
+	// put in as they are (TSSpecialInsertion.h).
+	NSMutableArray<TSSpecialInsertionPiece *> *pieces = [NSMutableArray array];
+	void (^piece)(NSString *) = ^(NSString *text) { [pieces addObject:[TSSpecialInsertionPiece templatePiece:text ?: @""]]; };
+	void (^data)(id) = ^(id value) { [pieces addObject:[TSSpecialInsertionPiece dataPiece:[value isKindOfClass:[NSString class]] ? value : [value description] ?: @""]]; };
 	NSInteger i, j;
 	NSInteger brstyleop = [[brselop selectedCell] tag];
 	NSInteger brstylecl = [[brselcl selectedCell] tag];
@@ -567,75 +572,75 @@ static id _sharedInstance = nil;
 	if (environment == 0) {
 		if ((brstyleop == 4) && (brstylecl == 4)) {
 		} else {
-			[insertion appendString:[self.arrayMatrix objectAtIndex:6]];
+			piece([self.arrayMatrix objectAtIndex:6]);
 			if (brstyleop == 0) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:8]];
+				piece([self.arrayMatrix objectAtIndex:8]);
 			} else if (brstyleop == 1) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:10]];
+				piece([self.arrayMatrix objectAtIndex:10]);
 			} else if (brstyleop == 2) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:12]];
+				piece([self.arrayMatrix objectAtIndex:12]);
 			} else if (brstyleop == 3) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:14]];
+				piece([self.arrayMatrix objectAtIndex:14]);
 			} else if (brstyleop == 5) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:15]];
-				[insertion appendString:[brtfop stringValue]];
+				piece([self.arrayMatrix objectAtIndex:15]);
+				data([brtfop stringValue]);
 			} else if (brstyleop == 4) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:15]];
+				piece([self.arrayMatrix objectAtIndex:15]);
 			} else if (brstylecl == 6) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:16]];
+				piece([self.arrayMatrix objectAtIndex:16]);
 			}
 
 		}
 	}
 
 	if (environment == 0) {
-		[insertion appendString:[self.arrayMatrix objectAtIndex:0]];
+		piece([self.arrayMatrix objectAtIndex:0]);
 	} else {
 		if (tablenv) {
-			[insertion appendString:[self.arrayMatrix objectAtIndex:20]];
+			piece([self.arrayMatrix objectAtIndex:20]);
 		}
-		[insertion appendString:[self.arrayMatrix objectAtIndex:17]];
+		piece([self.arrayMatrix objectAtIndex:17]);
 	}
 
 	if (drawborder)
-		[insertion appendString:[self.arrayMatrix objectAtIndex:14]];
+		piece([self.arrayMatrix objectAtIndex:14]);
 
 	for (i = 0; i < hsize; i++)  {
-		[insertion appendString:[self.arrayMatrix objectAtIndex:1]];
+		piece([self.arrayMatrix objectAtIndex:1]);
 		if ((drawgrid) && (i<hsize-1))
-			[insertion appendString:[self.arrayMatrix objectAtIndex:14]];
+			piece([self.arrayMatrix objectAtIndex:14]);
 	}
 	if (drawborder)
-		[insertion appendString:[self.arrayMatrix objectAtIndex:14]];
+		piece([self.arrayMatrix objectAtIndex:14]);
 
-	[insertion appendString:[self.arrayMatrix objectAtIndex:2]];
+	piece([self.arrayMatrix objectAtIndex:2]);
 	if (drawborder)
-		[insertion appendString:[self.arrayMatrix objectAtIndex:19]];
+		piece([self.arrayMatrix objectAtIndex:19]);
 
 	for (j = 0; j < vsize; j++) {
 		for (i = 0; i < hsize; i++) {
-			[insertion appendString:[self.myMatrix objectInRow:j inCol:[[[matrixColumns objectAtIndex:i] identifier] integerValue] ]];
+			data([self.myMatrix objectInRow:j inCol:[[[matrixColumns objectAtIndex:i] identifier] integerValue] ]);
 			if (i < hsize-1)
-				[insertion appendString:[self.arrayMatrix objectAtIndex:3]];
+				piece([self.arrayMatrix objectAtIndex:3]);
 		}
 		if (j < vsize-1) {
-			[insertion appendString:[self.arrayMatrix objectAtIndex:4]];
+			piece([self.arrayMatrix objectAtIndex:4]);
 			if (drawgrid)
-				[insertion appendString:[self.arrayMatrix objectAtIndex:19]];
+				piece([self.arrayMatrix objectAtIndex:19]);
 		}
 
 	}
 	if (drawborder) {
-		[insertion appendString:[self.arrayMatrix objectAtIndex:4]];
-		[insertion appendString:[self.arrayMatrix objectAtIndex:19]];
+		piece([self.arrayMatrix objectAtIndex:4]);
+		piece([self.arrayMatrix objectAtIndex:19]);
 	}
 
 	if (environment == 0) {
-		[insertion appendString:[self.arrayMatrix objectAtIndex:5]];
+		piece([self.arrayMatrix objectAtIndex:5]);
 	} else {
-		[insertion appendString:[self.arrayMatrix objectAtIndex:18]];
+		piece([self.arrayMatrix objectAtIndex:18]);
 		if (tablenv) {
-			[insertion appendString:[self.arrayMatrix objectAtIndex:21]];
+			piece([self.arrayMatrix objectAtIndex:21]);
 		}
 
 	}
@@ -643,26 +648,27 @@ static id _sharedInstance = nil;
 	if (environment == 0) {
 		if ((brstyleop == 4) && (brstylecl == 4)) {
 		} else {
-			[insertion appendString:[self.arrayMatrix objectAtIndex:7]];
+			piece([self.arrayMatrix objectAtIndex:7]);
 			if (brstylecl == 0) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:9]];
+				piece([self.arrayMatrix objectAtIndex:9]);
 			} else if (brstylecl == 1) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:11]];
+				piece([self.arrayMatrix objectAtIndex:11]);
 			} else if (brstylecl == 2) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:13]];
+				piece([self.arrayMatrix objectAtIndex:13]);
 			} else if (brstylecl == 3) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:14]];
+				piece([self.arrayMatrix objectAtIndex:14]);
 			} else if (brstylecl == 5) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:15]];
-				[insertion appendString:[brtfcl stringValue]];
+				piece([self.arrayMatrix objectAtIndex:15]);
+				data([brtfcl stringValue]);
 			} else if (brstylecl == 4) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:15]];
+				piece([self.arrayMatrix objectAtIndex:15]);
 			} else if (brstylecl == 6) {
-				[insertion appendString:[self.arrayMatrix objectAtIndex:16]];
+				piece([self.arrayMatrix objectAtIndex:16]);
 			}
 		}
 	}
 
+	TSSpecialInsertionTemplate *insertion = [[TSSpecialInsertionTemplate alloc] initWithPieces:pieces slots:nil];
 	[notifcenter postNotificationName:@"matrixpanel" object:insertion];
 }
 

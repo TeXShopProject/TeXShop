@@ -1,4 +1,5 @@
 #import "TSDocumentWindowGlass.h"
+#import "TSSpecialInsertion.h"
 #import "TSDrawerSide.h"
 #import "TSSavedFrame.h"
 #import "TSFontSupport.h"
@@ -9542,20 +9543,31 @@ if (! useFullSplitWindow) {
 	return NO;
 }
 
+// The notice's object: a command (a template of one piece) or the pieces of a template; whether it was inserted is
+// told back under TSSpecialInsertionOutcomeKey of its userInfo.
+- (void)insertFromNotification:(NSNotification *)notification undoKey:(NSString *)key
+{
+	if (!(([[self textWindow] isMainWindow]) || ([fullSplitWindow isMainWindow])))
+		return;
+	id object = [notification object];
+	TSSpecialInsertionTemplate *insertion = [object isKindOfClass:[TSSpecialInsertionTemplate class]] ? object
+		: [object isKindOfClass:[NSString class]] ? [TSSpecialInsertionTemplate templateWithString:object] : nil;
+	if (insertion == nil)
+		return;
+	BOOL inserted = [self insertSpecialTemplate:insertion undoKey:key];
+	TSSpecialInsertionOutcome *outcome = [notification userInfo][TSSpecialInsertionOutcomeKey];
+	if (inserted && [outcome isKindOfClass:[TSSpecialInsertionOutcome class]])
+		outcome.inserted = YES;
+}
+
 - (void)doCompletion:(NSNotification *)notification
 {
-	if (([[self textWindow] isMainWindow]) || ([fullSplitWindow isMainWindow])) {
-		[self insertSpecial: [notification object]
-					undoKey: NSLocalizedString(@"LaTeX Panel", @"LaTeX Panel")];
-	}
+	[self insertFromNotification:notification undoKey:NSLocalizedString(@"LaTeX Panel", @"LaTeX Panel")];
 }
 
 - (void)doMatrix:(NSNotification *)notification
 {
-	if (([[self textWindow] isMainWindow]) || ([fullSplitWindow isMainWindow])) {
-		[self insertSpecial: [notification object]
-					undoKey: NSLocalizedString(@"Matrix Panel", @"Matrix Panel")];
-	}
+	[self insertFromNotification:notification undoKey:NSLocalizedString(@"Matrix Panel", @"Matrix Panel")];
 }
 
 
@@ -10431,60 +10443,24 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 	return doAutoComplete;
 }
 
-// to be used in LaTeX Panel/Macro/...
-- (void)insertSpecial:(NSString *)theString undoKey:(NSString *)key
+// to be used in LaTeX Panel/Macro/...: a template of one piece (TSSpecialInsertion.h).
+- (BOOL)insertSpecial:(NSString *)theString undoKey:(NSString *)key
 {
-	NSRange		oldRange, searchRange;
-	NSMutableString	*stringBuf;
-	NSString *oldString, *newString;
+	return [self insertSpecialTemplate:[TSSpecialInsertionTemplate templateWithString:theString] undoKey:key];
+}
 
+// The template read once for its marks, the data put in as it is (TSSpecialInsertion.h); YES when it was inserted.
+- (BOOL)insertSpecialTemplate:(TSSpecialInsertionTemplate *)insertion undoKey:(NSString *)key
+{
 	autoCompleting = YES; // added by Terada
-	
-	// mutably copy the replacement text
-	stringBuf = [NSMutableString stringWithString: theString];
-	
-	// Determine the curent selection range and text
-	oldRange = [textView selectedRange];
-	oldString = [[textView string] substringWithRange: oldRange];
-	
-	// Substitute all occurances of #SEL# with the original text
-	[stringBuf replaceOccurrencesOfString: @"#SEL#" withString: oldString
-								  options: 0 range: NSMakeRange(0, [stringBuf length])];
-
-	// Substitute all occurances of #PASTE# with the text on the clipboard
-	[stringBuf replacePasteMarkersWithClipboardText];
-	
-	// Now search for #INS#, remember its position, and remove it. We will
-	// Later position the insertion mark there. Defaults to end of string.
-	searchRange = [stringBuf rangeOfString:@"#INS#" options:NSLiteralSearch];
-	if (searchRange.location != NSNotFound)
-		[stringBuf replaceCharactersInRange:searchRange withString:@""];
-	
-	// Filtering for Japanese
-	newString = [self filterBackslashes:stringBuf];
-	
-	// Replace the text--
-	// Follow Apple's guideline "Subclassing NSTextView/Notifying About Changes to the Text"
-	// in "Text System User Interface Layer".
-	// This means bracketing each batch of potential changes with
-	// "shouldChangeTextInRange:replacementString:" and "didChangeText" messages
-	if ([textView shouldChangeTextInRange:oldRange replacementString:newString]) {
-		[textView replaceCharactersInRange:oldRange withString:newString];
-		[textView didChangeText];
-		
-		if (key)
-			[[textView undoManager] setActionName: key];
-		
-		// Place insertion mark
-		if (searchRange.location != NSNotFound) {
-			searchRange.location += oldRange.location;
-			searchRange.length = 0;
-			[textView setSelectedRange:searchRange];
-		}
-	}
+	// Filtering for Japanese: all the text, the insertion point where the first #INS# is in the text filtered.
+	BOOL inserted = TSInsertSpecialIntoTextView(textView, insertion, key, ^NSString *(NSString *text) {
+		return [self filterBackslashes:text];
+	});
 	autoCompleting = NO; // added by Terada
 	contentHighlighting = NO; // added by Terada
 	braceHighlighting = NO; // added by Terada
+	return inserted;
 }
 
 

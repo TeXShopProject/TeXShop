@@ -39,6 +39,7 @@
 #import "TSAnnotationGuard.h"
 
 @class TSFileChangeMonitor;
+@class TSSpecialInsertionTemplate;
 @class TSExperimentConsoleController;
 @class TSConsoleOutputReturn;
 @class TSConsoleWaitDetector;
@@ -1021,7 +1022,8 @@ enum RootCommand
 // mitsu 1.29
 - (void)showInfo: (id)sender; // mitsu 1.29 (Q)
 - (BOOL)isDoAutoCompleteEnabled; // mitsu 1.29 (T4)
-- (void)insertSpecial:(NSString *)theString undoKey:(NSString *)key;
+- (BOOL)insertSpecial:(NSString *)theString undoKey:(NSString *)key;
+- (BOOL)insertSpecialTemplate:(TSSpecialInsertionTemplate *)insertion undoKey:(NSString *)key;
 - (void)insertSpecialNonStandard:(NSString *)theString undoKey:(NSString *)key;
 - (void)registerUndoWithString:(NSString *)oldString location:(NSUInteger)oldLocation
 	length: (NSUInteger)newLength key:(NSString *)key;

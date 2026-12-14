@@ -22,6 +22,7 @@
 #import "TSLaTeXPanelLayout.h"
 #import "PanelEnvironment.h"
 #import "TSOwnTextFileOpening.h"
+#import "TSSpecialInsertion.h"
 #import <objc/runtime.h>
 
 // Where the pointer is, for the LaTeX panel when its window is made to say so (CheckLaTeXPanel).
@@ -60,10 +61,11 @@ static void Expect(BOOL ok, NSString *what) {
 
 @interface Listener : NSObject
 @property (strong) NSMutableArray<NSString *> *posted;
+@property (strong) id lastObject;
 @end
 @implementation Listener
 - (instancetype)init { if ((self = [super init])) _posted = [NSMutableArray array]; return self; }
-- (void)got:(NSNotification *)n { [self.posted addObject:[n.object description]]; }
+- (void)got:(NSNotification *)n { [self.posted addObject:[n.object description]]; self.lastObject = n.object; }
 @end
 
 // A key as the application gets it: taken from the queue, so that it is the current event while the window
@@ -242,6 +244,68 @@ static void CheckMatrixPanel(NSString *language, NSString *path, Listener *liste
         Expect(dark ? white < 0.3 : white > 0.8, name([NSString stringWithFormat:@"the table is %@ in %@ appearance (gray %.2f)", dark ? @"dark" : @"light", dark ? @"dark" : @"light", white]));
     }
     w.appearance = nil;
+}
+
+// What the Matrix panel posts is its template (the pieces of matrixpanel_1.plist) and data (the cells and the
+// brackets typed): the marks are read in the pieces only, and never across a cell or a bracket typed, even an empty
+// one. The text and the insertion point (UTF-16) as a source gets them.
+static void CheckMatrixPieces(NSString *language, NSString *path, Listener *listener) {
+    NSWindow *w = nil;
+    TSMatrixPanelController *panel = Load(TSMatrixPanelController.class, path, &w);
+    if (!panel) { Expect(NO, [NSString stringWithFormat:@"%@ matrix panel loads", language]); return; }
+    NSString *(^name)(NSString *) = ^(NSString *what) { return [NSString stringWithFormat:@"%@ matrix panel: %@", language, what]; };
+    TSMatrixTableView *table = [panel valueForKey:@"matrixtable"];
+    NSButton *insert = nil;
+    for (NSView *v in w.contentView.subviews) if ([v isKindOfClass:NSButton.class] && ((NSButton *)v).action == @selector(insertMatrix:)) insert = (NSButton *)v;
+    NSMatrix *open = [panel valueForKey:@"brselop"], *close = [panel valueForKey:@"brselcl"], *environment = [panel valueForKey:@"envsel"];
+    NSTextField *other = [panel valueForKey:@"brtfop"], *rows = [panel valueForKey:@"vtf"], *columns = [panel valueForKey:@"htf"];
+    [environment selectCellWithTag:0]; [panel envselChange:environment];
+    rows.integerValue = 1; [panel resizeMatrix:rows]; columns.integerValue = 1; [panel resizeMatrix:columns];
+    NSArray *pieces = panel.arrayMatrix;
+    TSSpecialInsertionResult *(^inserted)(NSString *) = ^TSSpecialInsertionResult *(NSString *selection) {
+        listener.lastObject = nil;
+        [panel insertMatrix:insert];
+        id object = listener.lastObject;
+        if (![object isKindOfClass:TSSpecialInsertionTemplate.class]) return nil;
+        return TSExpandSpecialInsertion(object, selection, ^NSString * { return @"p"; }, nil);
+    };
+    void (^expect)(TSSpecialInsertionResult *, NSString *, NSUInteger, NSString *) = ^(TSSpecialInsertionResult *r, NSString *text, NSUInteger point, NSString *what) {
+        Expect(r && [r.text isEqual:text] && r.insertionPoint == point,
+               name([NSString stringWithFormat:@"%@: %@ at %lu (%@ at %lu)", what, text, (unsigned long)point, r.text ?: @"nothing", (unsigned long)r.insertionPoint]));
+    };
+    // A cell a#INS#SEL#b: as it is, the insertion point at the end.
+    [open selectCellWithTag:4]; [panel brselChange:open]; [close selectCellWithTag:4]; [panel brselChange:close];
+    [panel tableView:table setObjectValue:@"a#INS#SEL#b" forTableColumn:table.matrixColumns[0] row:0];
+    expect(inserted(@""), @"\\begin{array}{c}a#INS#SEL#b\\end{array}", 38, @"a cell is put in as it is");
+    // Another opening bracket #SEL#, x selected: as it is.
+    [open selectCellWithTag:5]; [panel brselChange:open];
+    other.stringValue = @"#SEL#";
+    [panel tableView:table setObjectValue:@"a" forTableColumn:table.matrixColumns[0] row:0];
+    TSSpecialInsertionResult *bracket = inserted(@"x");
+    Expect([bracket.text hasPrefix:@"\\left.#SEL#\\begin"], name([@"a bracket typed is put in as it is: " stringByAppendingString:bracket.text ?: @"nothing"]));
+    // The piece 15 (the bracket .) made .#IN, another opening bracket S#x, the cell a, the closing parenthesis.
+    NSMutableArray *edited = [pieces mutableCopy];
+    edited[15] = @".#IN";
+    panel.arrayMatrix = edited;
+    other.stringValue = @"S#x";
+    [close selectCellWithTag:0]; [panel brselChange:close];
+    expect(inserted(@""), @"\\left.#INS#x\\begin{array}{c}a\\end{array}\\right)", 47, @"no mark across a piece and a bracket typed");
+    // The pieces 2 and 5 made }#IN and S#\end{array}, no brackets, the cell empty: no mark across an empty cell.
+    edited = [pieces mutableCopy];
+    edited[2] = @"}#IN"; edited[5] = @"S#\\end{array}";
+    panel.arrayMatrix = edited;
+    [open selectCellWithTag:4]; [panel brselChange:open]; [close selectCellWithTag:4]; [panel brselChange:close];
+    [panel tableView:table setObjectValue:@"" forTableColumn:table.matrixColumns[0] row:0];
+    expect(inserted(@""), @"\\begin{array}{c}#INS#\\end{array}", 32, @"no mark across an empty cell");
+    // The pieces next to each other are read as one: #IN in piece 2 and S# in piece 5 with no cell between them
+    // would make a mark; with the bundled pieces, the marks in the pieces work as before.
+    edited = [pieces mutableCopy];
+    edited[0] = @"\\begin{array}{#SEL#";
+    panel.arrayMatrix = edited;
+    [panel tableView:table setObjectValue:@"a" forTableColumn:table.matrixColumns[0] row:0];
+    expect(inserted(@"x"), @"\\begin{array}{xc}a\\end{array}", 29, @"a mark in a piece is read");
+    panel.arrayMatrix = pieces;
+    [w orderOut:nil];
 }
 
 // A key with modifiers, as the window gets it.
@@ -1226,6 +1290,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSArray<NSString *> *parts = [@(argv[i]) componentsSeparatedByString:@"|"];
         CheckMatrixPanel(parts[0], parts[1], listener);
         if ([parts[0] isEqual:@"Base"]) CheckMatrixSpreadsheet(parts[0], parts[1], listener);
+        if ([parts[0] isEqual:@"Base"]) CheckMatrixPieces(parts[0], parts[1], listener);
         for (NSNumber *hover in @[@YES, @NO]) CheckLaTeXPanel(parts[0], parts[2], listener, hover.boolValue);
         if ([parts[0] isEqual:@"Base"]) CheckStoredButtons(parts[2], listener);
     }
