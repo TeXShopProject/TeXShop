@@ -685,11 +685,17 @@ static id _sharedInstance = nil;
 	[self insert:shape.command];
 }
 
+// Edit This Button, used: what is typed in the settings is saved, and the settings show the button by its ID only when
+// its group still shows it (§3.1, as VoiceOver's action); a button gone is not looked for (a beep).
 - (void)editFromMenu:(NSMenuItem *)item
 {
 	TSLaTeXPanelShapeChoice *choice = [item representedObject];
 	if (![choice isKindOfClass:[TSLaTeXPanelShapeChoice class]])
 		return;
+	if ([self buttonAgain:choice.button inGroup:choice.group] == nil) {
+		NSBeep();
+		return;
+	}
 	self.lastGroup = choice.group;
 	[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:choice.group button:choice.button] send];
 }

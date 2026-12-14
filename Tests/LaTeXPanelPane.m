@@ -824,6 +824,65 @@ static void CheckPanel(NSString *nib)
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
 
+	// Edit This Button… of the right-click menu, used, saves what is typed in the settings first and finds its button
+	// again by its ID: the settings show it only when its group still shows it (sixth audit 02).
+	ClickAt(customs, 11, NO, NSEventTypeRightMouseDown);
+	[customs.menu.delegate menuNeedsUpdate:customs.menu];
+	CurrentFake = nil;
+	NSMenuItem *editEleven = customs.menu.itemArray.lastObject;
+	ClickAt(customs, 0, NO, NSEventTypeRightMouseDown);
+	[customs.menu.delegate menuNeedsUpdate:customs.menu];
+	CurrentFake = nil;
+	NSMenuItem *editFirst = customs.menu.itemArray.lastObject;
+	Check([editEleven.title hasPrefix:@"Edit This Button"] && [editFirst.title hasPrefix:@"Edit This Button"], @"sixth 02: the right-click menus end with Edit This Button…");
+	// Deleted elsewhere since: nothing is asked and the pane keeps its button.
+	NSMutableArray *eleven = [NSMutableArray array];
+	for (NSInteger i = 0; i < 11; i++) [eleven addObject:@{@"ID": [NSString stringWithFormat:@"Customized.%ld", (long)i]}];
+	[defaults setObject:@{@"Version": @1, @"Custom": eleven} forKey:TSLaTeXPanelButtonsKey];
+	[pane showGroup:@"Math" button:@"Math.6"];
+	asked = settings.asked.count;
+	use(editEleven);
+	Check(settings.asked.count == asked && [pane.group isEqual:@"Math"] && [pane.buttonIdentifier isEqual:@"Math.6"],
+		  [NSString stringWithFormat:@"sixth 02: Edit This Button… of a button deleted since asks nothing (%@, %@)", pane.group, pane.buttonIdentifier]);
+	// Moved past the 30 shown: nothing is asked either.
+	NSMutableArray *past = [NSMutableArray array];
+	for (NSUInteger i = 0; i < 30; i++)
+		[past addObject:@{@"ID": [NSString stringWithFormat:@"u:00000000-0000-0000-0000-%012lu", (unsigned long)(900 + i)],
+						  @"Shapes": @[@{@"ID": [NSString stringWithFormat:@"u:00000000-0000-0000-0000-%012lu", (unsigned long)(950 + i)], @"Command": @"\\x"}]}];
+	[past addObject:@{@"ID": @"Customized.0"}];
+	[defaults setObject:@{@"Version": @1, @"Custom": past} forKey:TSLaTeXPanelButtonsKey];
+	use(editFirst);
+	Check(settings.asked.count == asked && [pane.buttonIdentifier isEqual:@"Math.6"],
+		  [NSString stringWithFormat:@"sixth 02: Edit This Button… of a button moved past the 30 shown asks nothing (%@)", pane.buttonIdentifier]);
+	// Moved within the 30: the settings show it by its ID.
+	[defaults setObject:@{@"Version": @1, @"Custom": @[@{@"ID": @"Customized.1"}, @{@"ID": @"Customized.0"}]} forKey:TSLaTeXPanelButtonsKey];
+	use(editFirst);
+	Check(settings.asked.count == asked + 1 && [pane.buttonIdentifier isEqual:@"Customized.0"],
+		  [NSString stringWithFormat:@"sixth 02: Edit This Button… of a button moved shows it (%@)", pane.buttonIdentifier]);
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	// A sheet open on Settings keeps the pane where it is; what is typed is saved all the same.
+	ClickAt(greek, 2, NO, NSEventTypeRightMouseDown);
+	[greek.menu.delegate menuNeedsUpdate:greek.menu];
+	CurrentFake = nil;
+	NSMenuItem *editGreek = greek.menu.itemArray.lastObject;
+	NSString *greekButton = [store buttonOfTag:2 inGroup:@"Greek"].identifier;
+	[pane showGroup:@"Math" button:@"Math.6"];
+	[pane selectShape:@"Math.6/emptyset"];
+	Type(pane, pane.commandView, @"\\sheetPending");
+	settings.sheetOpen = YES;
+	asked = settings.asked.count;
+	use(editGreek);
+	Check([CommandOf(store, @"Math.6", @"Math.6/emptyset") isEqual:@"\\sheetPending"] && settings.asked.count == asked + 1
+		  && [pane.buttonIdentifier isEqual:@"Math.6"] && pane.canUndo,
+		  [NSString stringWithFormat:@"sixth 02: with a sheet open, Edit This Button… saves what is typed and leaves the pane at its button (%@, %@)",
+		   CommandOf(store, @"Math.6", @"Math.6/emptyset"), pane.buttonIdentifier]);
+	settings.sheetOpen = NO;
+	use(editGreek);
+	Check(greekButton != nil && [pane.buttonIdentifier isEqual:greekButton], [NSString stringWithFormat:@"sixth 02: the sheet closed, the same item shows the button (%@)", pane.buttonIdentifier]);
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+
 	// A shape whose command is a mark alone is named by the mark, as the title of the button is (rule iv): in the
 	// right-click menu, the chevron's menu and the VoiceOver actions (fourth audit 04).
 	TSLaTeXPanelShape *sample = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Math.6/x" command:@"  #INS#\n" defaultCommand:nil pictureName:nil];
