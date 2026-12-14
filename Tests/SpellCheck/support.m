@@ -11,6 +11,7 @@
 static NSMutableArray<NSString *> *sAsked;
 static NSUInteger sOffMain, sChecks;
 static NSMutableArray<NSString *> *sChecked;
+static NSString *sDocumentLanguage = @"en";
 @implementation SessionChecker
 + (instancetype)sharedSpellChecker { static SessionChecker *checker; if (!checker) checker = [self new]; return checker; }
 - (BOOL)hasLearnedWord:(NSString *)word
@@ -20,8 +21,8 @@ static NSMutableArray<NSString *> *sChecked;
     return [word isEqualToString:@"zzlearned"] || [word isEqualToString:@"München"];
 }
 - (void)unlearnWord:(NSString *)word { abort(); }
-- (NSString *)language { return @"en"; }
-- (NSArray *)availableLanguages { return @[@"en", @"de"]; }
+- (NSString *)language { return sDocumentLanguage; }
+- (NSArray *)availableLanguages { return @[@"en", @"de", @"el"]; }
 - (NSArray *)guessesForWordRange:(NSRange)range inString:(NSString *)string language:(NSString *)language inSpellDocumentWithTag:(NSInteger)tag { self.guessedWord=[string substringWithRange:range]; return self.guesses; }
 - (void)updateSpellingPanelWithMisspelledWord:(NSString *)word {}
 - (NSRange)checkSpellingOfString:(NSString *)s startingAt:(NSInteger)start language:(NSString *)language
@@ -110,6 +111,38 @@ int main(void)
         NSArray *expected = @[@"-:one{two}three{", @"de:vier}{}{fuenf", @"-:}sixzzbad"];
         if (![word isEqualToString:@"zzbad"] || ![sChecked isEqualToArray:expected]) { puts("FAIL: Find Next runs"); failures++; }
 
+        // Ancient Greek (Greek with breathings, circumflexes, grave accents) is not
+        // checked: the system's Greek dictionary is for modern Greek (#104).
+        [sChecked removeAllObjects];
+        view.string = @"one \\foreignlanguage{greek}{ἀσκόν zzbad} two \\foreignlanguage{greek}{σπίτι zzbad}";
+        mask = [[TSSpellExclusions sharedExclusions] maskForText:view.string];
+        word = [TSSpellSupport findNextMisspellingInTextView:view mask:mask];
+        printf("Ancient Greek passage: %s\n", [[sChecked componentsJoinedByString:@" | "] UTF8String]);
+        if (![word isEqualToString:@"zzbad"] || ![sChecked isEqualToArray:@[@"-:one{", @"-:}two{", @"el:σπίτιzzbad"]]) {
+            puts("FAIL: a passage of Ancient Greek is checked"); failures++;
+        }
+        sDocumentLanguage = @"el";
+        for (NSString *text in @[@"ἐν ἀρχῇ zzbad\n\nσπίτι zzbad", @"\\selectlanguage{greek}τὸν zzbad\n  \nσπίτι zzbad",
+                                 @"ὁ\u0300 zzbad\n\nσπίτι zzbad", @"\\foreignlanguage{greek}{ε\u0313ν zzbad}\n\nσπίτι zzbad"]) {
+            [sChecked removeAllObjects];
+            view.string = text;
+            mask = [[TSSpellExclusions sharedExclusions] maskForText:text];
+            word = [TSSpellSupport findNextMisspellingInTextView:view mask:mask];
+            NSRange first = [text rangeOfString:@"zzbad"], second = [text rangeOfString:@"zzbad" options:NSBackwardsSearch];
+            BOOL typingFirst = [TSSpellSupport mask:mask excludesSpellingInRange:first];
+            BOOL typingSecond = [TSSpellSupport mask:mask excludesSpellingInRange:second];
+            printf("Greek document: %s; while typing, first zzbad excluded=%d, second=%d\n",
+                   [[sChecked componentsJoinedByString:@" | "] UTF8String], typingFirst, typingSecond);
+            if (![word isEqualToString:@"zzbad"] || sChecked.count != 1 || ![sChecked.firstObject hasSuffix:@"σπίτιzzbad"] || !typingFirst || typingSecond) {
+                puts("FAIL: a paragraph of Ancient Greek in a Greek document"); failures++;
+            }
+        }
+        sDocumentLanguage = @"en";
+        mask = [[TSSpellExclusions sharedExclusions] maskForText:@"ἀσκόν zzbad"];
+        if ([TSSpellSupport mask:mask excludesSpellingInRange:NSMakeRange(6, 5)]) {
+            puts("FAIL: text outside Greek passages of an English document is excluded"); failures++;
+        }
+
         // Editing the exclusion rules is offered only while TeX-aware spell checking is on.
         // The setting is given in the argument domain, which is not saved.
         NSMenuItem *edit = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(editSpellingExclusions:) keyEquivalent:@""];
@@ -146,7 +179,7 @@ int main(void)
         [[NSUserDefaults standardUserDefaults] setVolatileDomain:@{} forName:NSArgumentDomain];
 
         if (failures) return 1;
-        puts("PASS: learned words looked up among the checked words without blocking; Find Next checks one run per language; the rules file opens in TeXShop, with or without an external editor.");
+        puts("PASS: learned words looked up among the checked words without blocking; Find Next checks one run per language and leaves out Ancient Greek; the rules file opens in TeXShop, with or without an external editor.");
     }
     return 0;
 }

@@ -66,8 +66,9 @@
 + (BOOL)rangeIsInOtherLanguage:(NSRange)range mask:(TSSpellMask *)mask;
 
 /*" YES if the check while typing is not to mark a misspelling at `range`: the
-    range touches text that `mask` excludes, is next to an accent command, or is
-    in another language than the document's. "*/
+    range touches text that `mask` excludes, is next to an accent command, is
+    in another language than the document's, or is in a paragraph of Ancient
+    Greek (Greek with breathings, circumflexes or grave accents). "*/
 + (BOOL)mask:(TSSpellMask *)mask excludesSpellingInRange:(NSRange)range;
 
 /*" The words in `text` that have been learned (Learn in the Spelling panel) for

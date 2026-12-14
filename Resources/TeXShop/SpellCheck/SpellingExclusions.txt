@@ -345,6 +345,10 @@ language-map  bulgarian bg
 language-map  russian ru
 language-map  ukrainian uk
 language-map  greek el
+# Ancient Greek, for which the system has no spell checker. Greek written with
+# breathings, circumflexes or grave accents is taken as Ancient Greek anyway.
+language-map  polutonikogreek grc
+language-map  ancientgreek grc
 language-map  turkish tr
 language-map  hebrew he
 language-map  arabic ar
