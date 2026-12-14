@@ -1,7 +1,9 @@
 % Images of the buttons of the LaTeX Panel: the Math, Symbols and Greek pages.
 % Each page is one 30 x 37 pt image of what the button inserts, as TeX sets it, in the order of
-% Math, Symbols and Greek in Resources/TeXShop/LatexPanel/completion.plist, then the other shapes of
-% some symbols, in the order of VARIANTS in generate-latex-panel-images.py.
+% Math, Symbols and Greek in Tests/Fixtures/LaTeXPanelBundledCompletion.plist, the completion.plist
+% TeXShop came with (Symbols from its 11th entry: the first ten are no longer buttons), then the
+% other shapes of some symbols, in the order of VARIANTS in generate-latex-panel-images.py, then
+% the shapes of the eight bracket keys of the first row of the Symbols page, in the order of PAIRS.
 % generate-latex-panel-images.py typesets this file once for the light appearance and once
 % for the dark one (\def\mode{dark}).
 \documentclass{article}
@@ -25,11 +27,18 @@
 % wider than 26 pt or taller than 31 pt.
 \newcommand\sym[1]{\centered{\adjustbox{max width=26bp,max height=31bp}{\fontsize{20bp}{24bp}\selectfont
   \color{ink}$\textstyle#1$}}}
-% The braces of the first row of the Symbols page, all at one size, so that \big, \Big, \bigg
-% and \Bigg grow as they do in a document: \Bigg\{ is as tall as the image allows.
-% The brackets and bars after them do not grow with \big, so they are drawn as any other symbol:
-% at that small size [ and | would be thin lines hard to tell apart, almost as short as \propto.
-\newcommand\delim[1]{\centered{\fontsize{11bp}{13bp}\selectfont\color{ink}$#1$}}
+% The pair of brackets of a bracket key, at one size for all its shapes, so that \big, \Big, \bigg and
+% \Bigg grow as they do in a document: \Bigg is as tall as the image allows. The two halves are a little
+% apart, as around what they enclose.
+\newcommand\pair[2]{\centered{\fontsize{11bp}{13bp}\selectfont\color{ink}$#1\kern2bp#2$}}
+% The \left ... \right shape of a bracket key, whose size is not fixed: the two words in small
+% typewriter type, each followed by its bracket as TeX sets it.
+\newcommand\leftright[2]{\centered{\color{ink}\fontsize{6.5bp}{8bp}\selectfont\vbox{%
+  \hbox{\ttfamily\string\left$#1$}\kern1bp\hbox{\ttfamily\string\right$#2$}}}}
+% The six shapes of a bracket key: the brackets as they are, with \big, \Big, \bigg and \Bigg, and
+% with \left and \right.
+\newcommand\pairs[2]{\pair{#1}{#2}\pair{\bigl#1}{\bigr#2}\pair{\Bigl#1}{\Bigr#2}%
+  \pair{\biggl#1}{\biggr#2}\pair{\Biggl#1}{\Biggr#2}\leftright{#1}{#2}}
 % A superscript or subscript where it goes: near the top or near the bottom of the image.
 \newcommand\script[2]{\vbox to 37bp{\vskip #1\hbox to 30bp{\hss
   \fontsize{13bp}{15bp}\selectfont\color{ink}$\mathit{#2}$\hss}\vss}\newpage}
@@ -48,9 +57,7 @@
 \script{19bp}{sub}
 \sym{\hat{a}}\sym{\check{a}}\sym{\breve{a}}\sym{\acute{a}}\sym{\grave{a}}\sym{\tilde{a}}
 \sym{\bar{a}}\sym{\vec{a}}\sym{\dot{a}}\sym{\ddot{a}}\sym{a^{\prime}}
-% Symbols
-\delim{\{}\delim{\big\{}\delim{\Big\{}\delim{\bigg\{}\delim{\Bigg\{}\delim{\}}
-\sym{[}\sym{]}\sym{|}\sym{\|}
+% Symbols, from the 11th entry
 \sym{\vphantom{(}\cdots}\sym{\subset}\sym{\supset}\sym{\subseteq}\sym{\supseteq}\sym{\in}\sym{\ni}
 \sym{\sim}\sym{\simeq}\sym{\approx}\sym{\cong}\sym{\vdots}\sym{\propto}\sym{\pm}\sym{\mp}
 \sym{\times}\sym{\div}\sym{\ast}\sym{\star}\sym{\circ}\sym{\bullet}\sym{\cdot}\sym{\ddots}
@@ -70,4 +77,7 @@
 \sym{\leq}\sym{\leqq}\sym{\geq}\sym{\geqq}\sym{\nleq}\sym{\nleqq}\sym{\ngeq}\sym{\ngeqq}
 \sym{\hslash}\sym{\vartriangle}\sym{\vphantom{(}\ldots}\sym{\subseteqq}\sym{\supseteqq}\sym{\varpropto}\sym{\varkappa}
 \sym{\varGamma}\sym{\varDelta}\sym{\varTheta}\sym{\varLambda}\sym{\varXi}\sym{\varPi}\sym{\varSigma}\sym{\varUpsilon}\sym{\varPhi}\sym{\varPsi}\sym{\varOmega}
+% The bracket keys of the first row of the Symbols page (PAIRS in generate-latex-panel-images.py)
+\pairs{(}{)}\pairs{\{}{\}}\pairs{[}{]}\pairs{\langle}{\rangle}
+\pairs{|}{|}\pairs{\|}{\|}\pairs{\lfloor}{\rfloor}\pairs{\lceil}{\rceil}
 \end{document}
