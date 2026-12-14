@@ -13,7 +13,6 @@ from source_tree import include_args, source_file
 root = Path(__file__).resolve().parents[1]
 store_source = source_file(root, 'TSLaTeXPanelStore.m')
 MUTATIONS = {
-    'spaces ignored': ('if ([command isEqualToString:former])', 'if ([[command stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] isEqualToString:former])'),
     'chosen by place': ('	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]);\n', '	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]); if (chosen && [TSAs(entry[TSShapesKey], [NSArray class]) count]) chosen = [TSAs([entry[TSShapesKey] firstObject], [NSDictionary class])[TSIDKey] description];\n'),
     'unknown dropped': ('		if (![known containsObject:key])\n			entry[key] = old[key];\n', '		if (NO)\n			entry[key] = old[key];\n'),
     'record written apart': ('		return [self write:[value copy] origin:origin];', '		{ if (origin == TSLaTeXPanelChangeOriginMigration) { NSMutableDictionary *v = [value mutableCopy]; [v removeObjectForKey:TSImportedKey]; [self.defaults setObject:v forKey:TSLaTeXPanelButtonsKey]; } return [self write:[value copy] origin:origin]; }'),
@@ -52,6 +51,7 @@ MUTATIONS = {
     'Reset Button refills the places behind a repeat': ('	if (!TSElementsComeFirst(merged, items, elements)) {', '	if (NO) {'),
     'Reset Button puts every shape in the first place': ('			if (next < [elements count])\n				[merged addObject:elements[next++]];', '			while (next < [elements count])\n				[merged addObject:elements[next++]];'),
     "Reset Button leaves the places of the user's shapes": ('			[gone addObject:normalized];\n			[places addIndex:i];\n', '			[gone addObject:normalized];\n'),
+    'another group counted as usable': ('	NSString *legacyKey = [self.catalog legacyKeyOfGroup:TSLaTeXPanelGroupCustomized];\n	NSArray *entries = legacyKey != nil ? TSAs(completion[legacyKey], [NSArray class]) : nil;\n	if (entries == nil)\n		return;', '	NSString *legacyKey = [self.catalog legacyKeyOfGroup:TSLaTeXPanelGroupCustomized];\n	NSArray *entries = legacyKey != nil ? TSAs(completion[legacyKey], [NSArray class]) : nil;\n	if (TSAs(completion[@"Math"], [NSArray class]) != nil)\n		(*usable)++;\n	if (entries == nil)\n		return;'),
     'keys inside a shape are not counted': ('					add([NSString stringWithFormat:@"%@.%@", at, key], element[key]);', '					(void)at;'),
 }
 

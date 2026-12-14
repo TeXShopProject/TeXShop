@@ -760,8 +760,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.0</string>
-					<key>Position</key>
-					<integer>0</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -787,8 +785,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.1</string>
-					<key>Position</key>
-					<integer>1</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -806,8 +802,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.2</string>
-					<key>Position</key>
-					<integer>2</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -825,8 +819,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.3</string>
-					<key>Position</key>
-					<integer>3</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -844,8 +836,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.4</string>
-					<key>Position</key>
-					<integer>4</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -863,8 +853,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.5</string>
-					<key>Position</key>
-					<integer>5</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -882,8 +870,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.6</string>
-					<key>Position</key>
-					<integer>6</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -909,8 +895,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.7</string>
-					<key>Position</key>
-					<integer>7</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -928,8 +912,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.8</string>
-					<key>Position</key>
-					<integer>8</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -947,8 +929,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.9</string>
-					<key>Position</key>
-					<integer>9</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -966,8 +946,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.10</string>
-					<key>Position</key>
-					<integer>10</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -993,8 +971,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.11</string>
-					<key>Position</key>
-					<integer>11</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1012,8 +988,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.12</string>
-					<key>Position</key>
-					<integer>12</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1031,8 +1005,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.13</string>
-					<key>Position</key>
-					<integer>13</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1050,8 +1022,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.14</string>
-					<key>Position</key>
-					<integer>14</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1069,8 +1039,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.15</string>
-					<key>Position</key>
-					<integer>15</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1088,8 +1056,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.16</string>
-					<key>Position</key>
-					<integer>16</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1107,8 +1073,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.17</string>
-					<key>Position</key>
-					<integer>17</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1126,8 +1090,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.18</string>
-					<key>Position</key>
-					<integer>18</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1145,8 +1107,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.19</string>
-					<key>Position</key>
-					<integer>19</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1164,8 +1124,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.20</string>
-					<key>Position</key>
-					<integer>20</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1183,8 +1141,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.21</string>
-					<key>Position</key>
-					<integer>21</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1202,8 +1158,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.22</string>
-					<key>Position</key>
-					<integer>22</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1221,8 +1175,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.23</string>
-					<key>Position</key>
-					<integer>23</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1240,8 +1192,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.24</string>
-					<key>Position</key>
-					<integer>24</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1259,8 +1209,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.25</string>
-					<key>Position</key>
-					<integer>25</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1278,8 +1226,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.26</string>
-					<key>Position</key>
-					<integer>26</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1297,8 +1243,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.27</string>
-					<key>Position</key>
-					<integer>27</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1316,8 +1260,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.28</string>
-					<key>Position</key>
-					<integer>28</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1335,8 +1277,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.29</string>
-					<key>Position</key>
-					<integer>29</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1354,8 +1294,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.30</string>
-					<key>Position</key>
-					<integer>30</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1373,8 +1311,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.31</string>
-					<key>Position</key>
-					<integer>31</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1392,8 +1328,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.32</string>
-					<key>Position</key>
-					<integer>32</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1411,8 +1345,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.33</string>
-					<key>Position</key>
-					<integer>33</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1430,8 +1362,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.34</string>
-					<key>Position</key>
-					<integer>34</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1449,8 +1379,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.35</string>
-					<key>Position</key>
-					<integer>35</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1468,8 +1396,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.36</string>
-					<key>Position</key>
-					<integer>36</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1487,8 +1413,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.37</string>
-					<key>Position</key>
-					<integer>37</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1506,8 +1430,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.38</string>
-					<key>Position</key>
-					<integer>38</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1525,8 +1447,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.39</string>
-					<key>Position</key>
-					<integer>39</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1544,8 +1464,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.40</string>
-					<key>Position</key>
-					<integer>40</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1563,8 +1481,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.41</string>
-					<key>Position</key>
-					<integer>41</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1582,8 +1498,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.42</string>
-					<key>Position</key>
-					<integer>42</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1601,8 +1515,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.43</string>
-					<key>Position</key>
-					<integer>43</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1620,8 +1532,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.44</string>
-					<key>Position</key>
-					<integer>44</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1639,8 +1549,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.45</string>
-					<key>Position</key>
-					<integer>45</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1658,8 +1566,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.46</string>
-					<key>Position</key>
-					<integer>46</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1677,8 +1583,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.47</string>
-					<key>Position</key>
-					<integer>47</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1696,8 +1600,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.48</string>
-					<key>Position</key>
-					<integer>48</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1715,8 +1617,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.49</string>
-					<key>Position</key>
-					<integer>49</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1734,8 +1634,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.50</string>
-					<key>Position</key>
-					<integer>50</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1753,8 +1651,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.51</string>
-					<key>Position</key>
-					<integer>51</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1772,8 +1668,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.52</string>
-					<key>Position</key>
-					<integer>52</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1791,8 +1685,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.53</string>
-					<key>Position</key>
-					<integer>53</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1810,8 +1702,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Math.54</string>
-					<key>Position</key>
-					<integer>54</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1838,8 +1728,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.0</string>
-					<key>Position</key>
-					<integer>0</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1857,8 +1745,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.1</string>
-					<key>Position</key>
-					<integer>1</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1876,8 +1762,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.2</string>
-					<key>Position</key>
-					<integer>2</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1895,8 +1779,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.3</string>
-					<key>Position</key>
-					<integer>3</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1914,8 +1796,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.4</string>
-					<key>Position</key>
-					<integer>4</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1933,8 +1813,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.5</string>
-					<key>Position</key>
-					<integer>5</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1952,8 +1830,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.6</string>
-					<key>Position</key>
-					<integer>6</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1971,8 +1847,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.7</string>
-					<key>Position</key>
-					<integer>7</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -1990,8 +1864,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.8</string>
-					<key>Position</key>
-					<integer>8</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2009,8 +1881,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.9</string>
-					<key>Position</key>
-					<integer>9</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2028,8 +1898,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.10</string>
-					<key>Position</key>
-					<integer>10</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2047,8 +1915,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.11</string>
-					<key>Position</key>
-					<integer>11</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2074,8 +1940,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.12</string>
-					<key>Position</key>
-					<integer>12</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2093,8 +1957,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.13</string>
-					<key>Position</key>
-					<integer>13</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2112,8 +1974,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.14</string>
-					<key>Position</key>
-					<integer>14</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2131,8 +1991,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.15</string>
-					<key>Position</key>
-					<integer>15</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2150,8 +2008,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.16</string>
-					<key>Position</key>
-					<integer>16</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2169,8 +2025,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.17</string>
-					<key>Position</key>
-					<integer>17</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2188,8 +2042,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.18</string>
-					<key>Position</key>
-					<integer>18</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2207,8 +2059,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.19</string>
-					<key>Position</key>
-					<integer>19</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2226,8 +2076,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.20</string>
-					<key>Position</key>
-					<integer>20</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2245,8 +2093,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.21</string>
-					<key>Position</key>
-					<integer>21</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2264,8 +2110,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.22</string>
-					<key>Position</key>
-					<integer>22</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2283,8 +2127,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.23</string>
-					<key>Position</key>
-					<integer>23</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2302,8 +2144,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.24</string>
-					<key>Position</key>
-					<integer>24</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2321,8 +2161,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.25</string>
-					<key>Position</key>
-					<integer>25</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2340,8 +2178,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.26</string>
-					<key>Position</key>
-					<integer>26</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2359,8 +2195,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.27</string>
-					<key>Position</key>
-					<integer>27</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2378,8 +2212,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.28</string>
-					<key>Position</key>
-					<integer>28</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2397,8 +2229,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.29</string>
-					<key>Position</key>
-					<integer>29</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2416,8 +2246,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.30</string>
-					<key>Position</key>
-					<integer>30</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2443,8 +2271,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.31</string>
-					<key>Position</key>
-					<integer>31</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2470,8 +2296,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.32</string>
-					<key>Position</key>
-					<integer>32</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2497,8 +2321,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.33</string>
-					<key>Position</key>
-					<integer>33</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2524,8 +2346,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.34</string>
-					<key>Position</key>
-					<integer>34</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2551,8 +2371,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.35</string>
-					<key>Position</key>
-					<integer>35</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2578,8 +2396,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.36</string>
-					<key>Position</key>
-					<integer>36</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2605,8 +2421,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.37</string>
-					<key>Position</key>
-					<integer>37</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2632,8 +2446,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.38</string>
-					<key>Position</key>
-					<integer>38</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2659,8 +2471,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.39</string>
-					<key>Position</key>
-					<integer>39</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2686,8 +2496,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Greek.40</string>
-					<key>Position</key>
-					<integer>40</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2721,18 +2529,56 @@
 			<array>
 				<dict>
 					<key>ID</key>
-					<string>Symbols.0</string>
-					<key>Position</key>
-					<integer>0</integer>
+					<string>Symbols.55</string>
 					<key>Shapes</key>
 					<array>
 						<dict>
 							<key>Command</key>
-							<string>\{</string>
+							<string>(#SEL##INS#)</string>
 							<key>ID</key>
-							<string>Symbols.0/0</string>
+							<string>Symbols.55/plain</string>
 							<key>Picture</key>
-							<string>s1</string>
+							<string>s56</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\bigl(#SEL##INS#\bigr)</string>
+							<key>ID</key>
+							<string>Symbols.55/big</string>
+							<key>Picture</key>
+							<string>s56v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Bigl(#SEL##INS#\Bigr)</string>
+							<key>ID</key>
+							<string>Symbols.55/Big</string>
+							<key>Picture</key>
+							<string>s56v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\biggl(#SEL##INS#\biggr)</string>
+							<key>ID</key>
+							<string>Symbols.55/bigg</string>
+							<key>Picture</key>
+							<string>s56v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Biggl(#SEL##INS#\Biggr)</string>
+							<key>ID</key>
+							<string>Symbols.55/Bigg</string>
+							<key>Picture</key>
+							<string>s56v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\left(#SEL##INS#\right)</string>
+							<key>ID</key>
+							<string>Symbols.55/left</string>
+							<key>Picture</key>
+							<string>s56v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -2740,18 +2586,56 @@
 				</dict>
 				<dict>
 					<key>ID</key>
-					<string>Symbols.1</string>
-					<key>Position</key>
-					<integer>1</integer>
+					<string>Symbols.56</string>
 					<key>Shapes</key>
 					<array>
 						<dict>
 							<key>Command</key>
-							<string>\big\{</string>
+							<string>\{#SEL##INS#\}</string>
 							<key>ID</key>
-							<string>Symbols.1/big</string>
+							<string>Symbols.56/plain</string>
 							<key>Picture</key>
-							<string>s2</string>
+							<string>s57</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\bigl\{#SEL##INS#\bigr\}</string>
+							<key>ID</key>
+							<string>Symbols.56/big</string>
+							<key>Picture</key>
+							<string>s57v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Bigl\{#SEL##INS#\Bigr\}</string>
+							<key>ID</key>
+							<string>Symbols.56/Big</string>
+							<key>Picture</key>
+							<string>s57v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\biggl\{#SEL##INS#\biggr\}</string>
+							<key>ID</key>
+							<string>Symbols.56/bigg</string>
+							<key>Picture</key>
+							<string>s57v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Biggl\{#SEL##INS#\Biggr\}</string>
+							<key>ID</key>
+							<string>Symbols.56/Bigg</string>
+							<key>Picture</key>
+							<string>s57v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\left\{#SEL##INS#\right\}</string>
+							<key>ID</key>
+							<string>Symbols.56/left</string>
+							<key>Picture</key>
+							<string>s57v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -2759,18 +2643,56 @@
 				</dict>
 				<dict>
 					<key>ID</key>
-					<string>Symbols.2</string>
-					<key>Position</key>
-					<integer>2</integer>
+					<string>Symbols.57</string>
 					<key>Shapes</key>
 					<array>
 						<dict>
 							<key>Command</key>
-							<string>\Big\{</string>
+							<string>[#SEL##INS#]</string>
 							<key>ID</key>
-							<string>Symbols.2/Big</string>
+							<string>Symbols.57/plain</string>
 							<key>Picture</key>
-							<string>s3</string>
+							<string>s58</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\bigl[#SEL##INS#\bigr]</string>
+							<key>ID</key>
+							<string>Symbols.57/big</string>
+							<key>Picture</key>
+							<string>s58v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Bigl[#SEL##INS#\Bigr]</string>
+							<key>ID</key>
+							<string>Symbols.57/Big</string>
+							<key>Picture</key>
+							<string>s58v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\biggl[#SEL##INS#\biggr]</string>
+							<key>ID</key>
+							<string>Symbols.57/bigg</string>
+							<key>Picture</key>
+							<string>s58v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Biggl[#SEL##INS#\Biggr]</string>
+							<key>ID</key>
+							<string>Symbols.57/Bigg</string>
+							<key>Picture</key>
+							<string>s58v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\left[#SEL##INS#\right]</string>
+							<key>ID</key>
+							<string>Symbols.57/left</string>
+							<key>Picture</key>
+							<string>s58v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -2778,18 +2700,56 @@
 				</dict>
 				<dict>
 					<key>ID</key>
-					<string>Symbols.3</string>
-					<key>Position</key>
-					<integer>3</integer>
+					<string>Symbols.58</string>
 					<key>Shapes</key>
 					<array>
 						<dict>
 							<key>Command</key>
-							<string>\bigg\{</string>
+							<string>\langle #SEL##INS#\rangle</string>
 							<key>ID</key>
-							<string>Symbols.3/bigg</string>
+							<string>Symbols.58/plain</string>
 							<key>Picture</key>
-							<string>s4</string>
+							<string>s59</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\bigl\langle #SEL##INS#\bigr\rangle</string>
+							<key>ID</key>
+							<string>Symbols.58/big</string>
+							<key>Picture</key>
+							<string>s59v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Bigl\langle #SEL##INS#\Bigr\rangle</string>
+							<key>ID</key>
+							<string>Symbols.58/Big</string>
+							<key>Picture</key>
+							<string>s59v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\biggl\langle #SEL##INS#\biggr\rangle</string>
+							<key>ID</key>
+							<string>Symbols.58/bigg</string>
+							<key>Picture</key>
+							<string>s59v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Biggl\langle #SEL##INS#\Biggr\rangle</string>
+							<key>ID</key>
+							<string>Symbols.58/Bigg</string>
+							<key>Picture</key>
+							<string>s59v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\left\langle #SEL##INS#\right\rangle</string>
+							<key>ID</key>
+							<string>Symbols.58/left</string>
+							<key>Picture</key>
+							<string>s59v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -2797,18 +2757,56 @@
 				</dict>
 				<dict>
 					<key>ID</key>
-					<string>Symbols.4</string>
-					<key>Position</key>
-					<integer>4</integer>
+					<string>Symbols.59</string>
 					<key>Shapes</key>
 					<array>
 						<dict>
 							<key>Command</key>
-							<string>\Bigg\{</string>
+							<string>|#SEL##INS#|</string>
 							<key>ID</key>
-							<string>Symbols.4/Bigg</string>
+							<string>Symbols.59/plain</string>
 							<key>Picture</key>
-							<string>s5</string>
+							<string>s60</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\bigl|#SEL##INS#\bigr|</string>
+							<key>ID</key>
+							<string>Symbols.59/big</string>
+							<key>Picture</key>
+							<string>s60v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Bigl|#SEL##INS#\Bigr|</string>
+							<key>ID</key>
+							<string>Symbols.59/Big</string>
+							<key>Picture</key>
+							<string>s60v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\biggl|#SEL##INS#\biggr|</string>
+							<key>ID</key>
+							<string>Symbols.59/bigg</string>
+							<key>Picture</key>
+							<string>s60v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Biggl|#SEL##INS#\Biggr|</string>
+							<key>ID</key>
+							<string>Symbols.59/Bigg</string>
+							<key>Picture</key>
+							<string>s60v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\left|#SEL##INS#\right|</string>
+							<key>ID</key>
+							<string>Symbols.59/left</string>
+							<key>Picture</key>
+							<string>s60v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -2816,18 +2814,56 @@
 				</dict>
 				<dict>
 					<key>ID</key>
-					<string>Symbols.5</string>
-					<key>Position</key>
-					<integer>5</integer>
+					<string>Symbols.60</string>
 					<key>Shapes</key>
 					<array>
 						<dict>
 							<key>Command</key>
-							<string>\}</string>
+							<string>\|#SEL##INS#\|</string>
 							<key>ID</key>
-							<string>Symbols.5/0</string>
+							<string>Symbols.60/plain</string>
 							<key>Picture</key>
-							<string>s6</string>
+							<string>s61</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\bigl\|#SEL##INS#\bigr\|</string>
+							<key>ID</key>
+							<string>Symbols.60/big</string>
+							<key>Picture</key>
+							<string>s61v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Bigl\|#SEL##INS#\Bigr\|</string>
+							<key>ID</key>
+							<string>Symbols.60/Big</string>
+							<key>Picture</key>
+							<string>s61v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\biggl\|#SEL##INS#\biggr\|</string>
+							<key>ID</key>
+							<string>Symbols.60/bigg</string>
+							<key>Picture</key>
+							<string>s61v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Biggl\|#SEL##INS#\Biggr\|</string>
+							<key>ID</key>
+							<string>Symbols.60/Bigg</string>
+							<key>Picture</key>
+							<string>s61v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\left\|#SEL##INS#\right\|</string>
+							<key>ID</key>
+							<string>Symbols.60/left</string>
+							<key>Picture</key>
+							<string>s61v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -2835,18 +2871,56 @@
 				</dict>
 				<dict>
 					<key>ID</key>
-					<string>Symbols.6</string>
-					<key>Position</key>
-					<integer>6</integer>
+					<string>Symbols.61</string>
 					<key>Shapes</key>
 					<array>
 						<dict>
 							<key>Command</key>
-							<string>\left[</string>
+							<string>\lfloor #SEL##INS#\rfloor</string>
 							<key>ID</key>
-							<string>Symbols.6/left</string>
+							<string>Symbols.61/plain</string>
 							<key>Picture</key>
-							<string>s7</string>
+							<string>s62</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\bigl\lfloor #SEL##INS#\bigr\rfloor</string>
+							<key>ID</key>
+							<string>Symbols.61/big</string>
+							<key>Picture</key>
+							<string>s62v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Bigl\lfloor #SEL##INS#\Bigr\rfloor</string>
+							<key>ID</key>
+							<string>Symbols.61/Big</string>
+							<key>Picture</key>
+							<string>s62v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\biggl\lfloor #SEL##INS#\biggr\rfloor</string>
+							<key>ID</key>
+							<string>Symbols.61/bigg</string>
+							<key>Picture</key>
+							<string>s62v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Biggl\lfloor #SEL##INS#\Biggr\rfloor</string>
+							<key>ID</key>
+							<string>Symbols.61/Bigg</string>
+							<key>Picture</key>
+							<string>s62v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\left\lfloor #SEL##INS#\right\rfloor</string>
+							<key>ID</key>
+							<string>Symbols.61/left</string>
+							<key>Picture</key>
+							<string>s62v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -2854,66 +2928,64 @@
 				</dict>
 				<dict>
 					<key>ID</key>
-					<string>Symbols.7</string>
-					<key>Position</key>
-					<integer>7</integer>
+					<string>Symbols.62</string>
 					<key>Shapes</key>
 					<array>
 						<dict>
 							<key>Command</key>
-							<string>\right]</string>
+							<string>\lceil #SEL##INS#\rceil</string>
 							<key>ID</key>
-							<string>Symbols.7/right</string>
+							<string>Symbols.62/plain</string>
 							<key>Picture</key>
-							<string>s8</string>
+							<string>s63</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\bigl\lceil #SEL##INS#\bigr\rceil</string>
+							<key>ID</key>
+							<string>Symbols.62/big</string>
+							<key>Picture</key>
+							<string>s63v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Bigl\lceil #SEL##INS#\Bigr\rceil</string>
+							<key>ID</key>
+							<string>Symbols.62/Big</string>
+							<key>Picture</key>
+							<string>s63v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\biggl\lceil #SEL##INS#\biggr\rceil</string>
+							<key>ID</key>
+							<string>Symbols.62/bigg</string>
+							<key>Picture</key>
+							<string>s63v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Biggl\lceil #SEL##INS#\Biggr\rceil</string>
+							<key>ID</key>
+							<string>Symbols.62/Bigg</string>
+							<key>Picture</key>
+							<string>s63v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\left\lceil #SEL##INS#\right\rceil</string>
+							<key>ID</key>
+							<string>Symbols.62/left</string>
+							<key>Picture</key>
+							<string>s63v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>7</integer>
-				</dict>
-				<dict>
-					<key>ID</key>
-					<string>Symbols.8</string>
-					<key>Position</key>
-					<integer>8</integer>
-					<key>Shapes</key>
-					<array>
-						<dict>
-							<key>Command</key>
-							<string>|</string>
-							<key>ID</key>
-							<string>Symbols.8/0</string>
-							<key>Picture</key>
-							<string>s9</string>
-						</dict>
-					</array>
-					<key>Tag</key>
-					<integer>8</integer>
-				</dict>
-				<dict>
-					<key>ID</key>
-					<string>Symbols.9</string>
-					<key>Position</key>
-					<integer>9</integer>
-					<key>Shapes</key>
-					<array>
-						<dict>
-							<key>Command</key>
-							<string>\|</string>
-							<key>ID</key>
-							<string>Symbols.9/0</string>
-							<key>Picture</key>
-							<string>s10</string>
-						</dict>
-					</array>
-					<key>Tag</key>
-					<integer>9</integer>
 				</dict>
 				<dict>
 					<key>ID</key>
 					<string>Symbols.10</string>
-					<key>Position</key>
-					<integer>10</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2939,8 +3011,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.11</string>
-					<key>Position</key>
-					<integer>11</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2958,8 +3028,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.12</string>
-					<key>Position</key>
-					<integer>12</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -2977,8 +3045,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.13</string>
-					<key>Position</key>
-					<integer>13</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3004,8 +3070,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.14</string>
-					<key>Position</key>
-					<integer>14</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3031,8 +3095,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.15</string>
-					<key>Position</key>
-					<integer>15</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3050,8 +3112,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.16</string>
-					<key>Position</key>
-					<integer>16</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3069,8 +3129,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.17</string>
-					<key>Position</key>
-					<integer>17</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3088,8 +3146,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.18</string>
-					<key>Position</key>
-					<integer>18</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3107,8 +3163,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.19</string>
-					<key>Position</key>
-					<integer>19</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3126,8 +3180,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.20</string>
-					<key>Position</key>
-					<integer>20</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3145,8 +3197,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.21</string>
-					<key>Position</key>
-					<integer>21</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3164,8 +3214,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.22</string>
-					<key>Position</key>
-					<integer>22</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3191,8 +3239,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.23</string>
-					<key>Position</key>
-					<integer>23</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3210,8 +3256,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.24</string>
-					<key>Position</key>
-					<integer>24</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3229,8 +3273,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.25</string>
-					<key>Position</key>
-					<integer>25</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3248,8 +3290,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.26</string>
-					<key>Position</key>
-					<integer>26</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3267,8 +3307,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.27</string>
-					<key>Position</key>
-					<integer>27</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3286,8 +3324,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.28</string>
-					<key>Position</key>
-					<integer>28</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3305,8 +3341,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.29</string>
-					<key>Position</key>
-					<integer>29</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3324,8 +3358,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.30</string>
-					<key>Position</key>
-					<integer>30</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3343,8 +3375,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.31</string>
-					<key>Position</key>
-					<integer>31</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3362,8 +3392,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.32</string>
-					<key>Position</key>
-					<integer>32</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3381,8 +3409,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.33</string>
-					<key>Position</key>
-					<integer>33</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3400,8 +3426,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.34</string>
-					<key>Position</key>
-					<integer>34</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3419,8 +3443,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.35</string>
-					<key>Position</key>
-					<integer>35</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3438,8 +3460,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.36</string>
-					<key>Position</key>
-					<integer>36</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3457,8 +3477,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.37</string>
-					<key>Position</key>
-					<integer>37</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3476,8 +3494,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.38</string>
-					<key>Position</key>
-					<integer>38</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3495,8 +3511,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.39</string>
-					<key>Position</key>
-					<integer>39</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3514,8 +3528,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.40</string>
-					<key>Position</key>
-					<integer>40</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3533,8 +3545,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.41</string>
-					<key>Position</key>
-					<integer>41</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3552,8 +3562,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.42</string>
-					<key>Position</key>
-					<integer>42</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3571,8 +3579,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.43</string>
-					<key>Position</key>
-					<integer>43</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3606,8 +3612,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.44</string>
-					<key>Position</key>
-					<integer>44</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3641,8 +3645,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.45</string>
-					<key>Position</key>
-					<integer>45</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3676,8 +3678,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.46</string>
-					<key>Position</key>
-					<integer>46</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3695,8 +3695,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.47</string>
-					<key>Position</key>
-					<integer>47</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3714,8 +3712,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.48</string>
-					<key>Position</key>
-					<integer>48</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3733,8 +3729,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.49</string>
-					<key>Position</key>
-					<integer>49</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3752,8 +3746,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.50</string>
-					<key>Position</key>
-					<integer>50</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3771,8 +3763,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.51</string>
-					<key>Position</key>
-					<integer>51</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3790,8 +3780,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.52</string>
-					<key>Position</key>
-					<integer>52</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3809,8 +3797,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.53</string>
-					<key>Position</key>
-					<integer>53</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3828,8 +3814,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Symbols.54</string>
-					<key>Position</key>
-					<integer>54</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3872,8 +3856,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.0</string>
-					<key>Position</key>
-					<integer>0</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3889,8 +3871,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.1</string>
-					<key>Position</key>
-					<integer>1</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3906,8 +3886,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.2</string>
-					<key>Position</key>
-					<integer>2</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3923,8 +3901,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.3</string>
-					<key>Position</key>
-					<integer>3</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3940,8 +3916,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.4</string>
-					<key>Position</key>
-					<integer>4</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3957,8 +3931,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.5</string>
-					<key>Position</key>
-					<integer>5</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3974,8 +3946,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.6</string>
-					<key>Position</key>
-					<integer>6</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -3991,8 +3961,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.7</string>
-					<key>Position</key>
-					<integer>7</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4008,8 +3976,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.8</string>
-					<key>Position</key>
-					<integer>8</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4025,8 +3991,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.9</string>
-					<key>Position</key>
-					<integer>9</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4042,8 +4006,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.10</string>
-					<key>Position</key>
-					<integer>10</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4059,8 +4021,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.11</string>
-					<key>Position</key>
-					<integer>11</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4076,8 +4036,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.12</string>
-					<key>Position</key>
-					<integer>12</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4093,8 +4051,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.13</string>
-					<key>Position</key>
-					<integer>13</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4110,8 +4066,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.14</string>
-					<key>Position</key>
-					<integer>14</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4127,8 +4081,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.15</string>
-					<key>Position</key>
-					<integer>15</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4144,8 +4096,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.16</string>
-					<key>Position</key>
-					<integer>16</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4161,8 +4111,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.17</string>
-					<key>Position</key>
-					<integer>17</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4178,8 +4126,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.18</string>
-					<key>Position</key>
-					<integer>18</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4195,8 +4141,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.19</string>
-					<key>Position</key>
-					<integer>19</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4212,8 +4156,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.20</string>
-					<key>Position</key>
-					<integer>20</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4229,8 +4171,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.21</string>
-					<key>Position</key>
-					<integer>21</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4246,8 +4186,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.22</string>
-					<key>Position</key>
-					<integer>22</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4263,8 +4201,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.23</string>
-					<key>Position</key>
-					<integer>23</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4280,8 +4216,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.24</string>
-					<key>Position</key>
-					<integer>24</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4297,8 +4231,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.25</string>
-					<key>Position</key>
-					<integer>25</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4314,8 +4246,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.26</string>
-					<key>Position</key>
-					<integer>26</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4331,8 +4261,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.27</string>
-					<key>Position</key>
-					<integer>27</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4348,8 +4276,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.28</string>
-					<key>Position</key>
-					<integer>28</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4365,8 +4291,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Functions.29</string>
-					<key>Position</key>
-					<integer>29</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4391,8 +4315,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.0</string>
-					<key>Position</key>
-					<integer>0</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4408,8 +4330,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.1</string>
-					<key>Position</key>
-					<integer>1</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4425,8 +4345,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.2</string>
-					<key>Position</key>
-					<integer>2</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4442,8 +4360,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.3</string>
-					<key>Position</key>
-					<integer>3</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4459,8 +4375,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.4</string>
-					<key>Position</key>
-					<integer>4</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4476,8 +4390,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.5</string>
-					<key>Position</key>
-					<integer>5</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4493,8 +4405,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.6</string>
-					<key>Position</key>
-					<integer>6</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4510,8 +4420,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.7</string>
-					<key>Position</key>
-					<integer>7</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4527,8 +4435,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.8</string>
-					<key>Position</key>
-					<integer>8</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4544,8 +4450,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.9</string>
-					<key>Position</key>
-					<integer>9</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4561,8 +4465,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.10</string>
-					<key>Position</key>
-					<integer>10</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4578,8 +4480,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.11</string>
-					<key>Position</key>
-					<integer>11</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4595,8 +4495,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.12</string>
-					<key>Position</key>
-					<integer>12</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4612,8 +4510,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.13</string>
-					<key>Position</key>
-					<integer>13</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4629,8 +4525,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.14</string>
-					<key>Position</key>
-					<integer>14</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4646,8 +4540,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.15</string>
-					<key>Position</key>
-					<integer>15</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4663,8 +4555,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.16</string>
-					<key>Position</key>
-					<integer>16</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4680,8 +4570,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.17</string>
-					<key>Position</key>
-					<integer>17</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4697,8 +4585,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.18</string>
-					<key>Position</key>
-					<integer>18</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4714,8 +4600,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.19</string>
-					<key>Position</key>
-					<integer>19</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4731,8 +4615,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.20</string>
-					<key>Position</key>
-					<integer>20</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4748,8 +4630,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.21</string>
-					<key>Position</key>
-					<integer>21</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4765,8 +4645,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.22</string>
-					<key>Position</key>
-					<integer>22</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4782,8 +4660,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.23</string>
-					<key>Position</key>
-					<integer>23</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4799,8 +4675,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.24</string>
-					<key>Position</key>
-					<integer>24</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4816,8 +4690,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.25</string>
-					<key>Position</key>
-					<integer>25</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4833,8 +4705,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.26</string>
-					<key>Position</key>
-					<integer>26</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4850,8 +4720,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.27</string>
-					<key>Position</key>
-					<integer>27</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4867,8 +4735,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.28</string>
-					<key>Position</key>
-					<integer>28</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4884,8 +4750,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.29</string>
-					<key>Position</key>
-					<integer>29</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4901,8 +4765,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.30</string>
-					<key>Position</key>
-					<integer>30</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4918,8 +4780,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.31</string>
-					<key>Position</key>
-					<integer>31</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4935,8 +4795,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.32</string>
-					<key>Position</key>
-					<integer>32</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4952,8 +4810,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.33</string>
-					<key>Position</key>
-					<integer>33</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4969,8 +4825,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.34</string>
-					<key>Position</key>
-					<integer>34</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -4986,8 +4840,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.35</string>
-					<key>Position</key>
-					<integer>35</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5003,8 +4855,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.36</string>
-					<key>Position</key>
-					<integer>36</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5020,8 +4870,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.37</string>
-					<key>Position</key>
-					<integer>37</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5037,8 +4885,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.38</string>
-					<key>Position</key>
-					<integer>38</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5054,8 +4900,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.39</string>
-					<key>Position</key>
-					<integer>39</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5071,8 +4915,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.40</string>
-					<key>Position</key>
-					<integer>40</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5088,8 +4930,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.41</string>
-					<key>Position</key>
-					<integer>41</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5105,8 +4945,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.42</string>
-					<key>Position</key>
-					<integer>42</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5122,8 +4960,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.43</string>
-					<key>Position</key>
-					<integer>43</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5139,8 +4975,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.44</string>
-					<key>Position</key>
-					<integer>44</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5156,8 +4990,6 @@
 				<dict>
 					<key>ID</key>
 					<string>International.45</string>
-					<key>Position</key>
-					<integer>45</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5182,8 +5014,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.0</string>
-					<key>Position</key>
-					<integer>0</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5203,8 +5033,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.1</string>
-					<key>Position</key>
-					<integer>1</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5224,8 +5052,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.2</string>
-					<key>Position</key>
-					<integer>2</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5245,8 +5071,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.3</string>
-					<key>Position</key>
-					<integer>3</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5265,8 +5089,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.4</string>
-					<key>Position</key>
-					<integer>4</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5288,8 +5110,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.5</string>
-					<key>Position</key>
-					<integer>5</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5307,8 +5127,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.6</string>
-					<key>Position</key>
-					<integer>6</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5328,8 +5146,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.7</string>
-					<key>Position</key>
-					<integer>7</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5349,8 +5165,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.8</string>
-					<key>Position</key>
-					<integer>8</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5369,8 +5183,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.9</string>
-					<key>Position</key>
-					<integer>9</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5393,8 +5205,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.10</string>
-					<key>Position</key>
-					<integer>10</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5413,8 +5223,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.11</string>
-					<key>Position</key>
-					<integer>11</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5433,8 +5241,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.12</string>
-					<key>Position</key>
-					<integer>12</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5453,8 +5259,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.13</string>
-					<key>Position</key>
-					<integer>13</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5472,8 +5276,6 @@
 				<dict>
 					<key>ID</key>
 					<string>Environments.14</string>
-					<key>Position</key>
-					<integer>14</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5492,8 +5294,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Environments.15</string>
-					<key>Position</key>
-					<integer>15</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5520,8 +5320,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.0</string>
-					<key>Position</key>
-					<integer>0</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5537,8 +5335,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.1</string>
-					<key>Position</key>
-					<integer>1</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5554,8 +5350,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.2</string>
-					<key>Position</key>
-					<integer>2</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5571,8 +5365,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.3</string>
-					<key>Position</key>
-					<integer>3</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5588,8 +5380,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.4</string>
-					<key>Position</key>
-					<integer>4</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5605,8 +5395,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.5</string>
-					<key>Position</key>
-					<integer>5</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5622,8 +5410,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.6</string>
-					<key>Position</key>
-					<integer>6</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5639,8 +5425,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.7</string>
-					<key>Position</key>
-					<integer>7</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5656,8 +5440,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.8</string>
-					<key>Position</key>
-					<integer>8</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5673,8 +5455,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.9</string>
-					<key>Position</key>
-					<integer>9</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5690,8 +5470,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.10</string>
-					<key>Position</key>
-					<integer>10</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5707,8 +5485,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.11</string>
-					<key>Position</key>
-					<integer>11</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5724,8 +5500,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.12</string>
-					<key>Position</key>
-					<integer>12</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5741,8 +5515,6 @@ C &amp; = &amp; D
 				<dict>
 					<key>ID</key>
 					<string>Typeface.13</string>
-					<key>Position</key>
-					<integer>13</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5769,8 +5541,6 @@ C &amp; = &amp; D
 					<string>Customized.0</string>
 					<key>LegacyTitle</key>
 					<string>Section</string>
-					<key>Position</key>
-					<integer>0</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5788,8 +5558,6 @@ C &amp; = &amp; D
 					<string>Customized.1</string>
 					<key>LegacyTitle</key>
 					<string>Subsection</string>
-					<key>Position</key>
-					<integer>1</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5807,8 +5575,6 @@ C &amp; = &amp; D
 					<string>Customized.2</string>
 					<key>LegacyTitle</key>
 					<string>Subsubscn.</string>
-					<key>Position</key>
-					<integer>2</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5826,8 +5592,6 @@ C &amp; = &amp; D
 					<string>Customized.3</string>
 					<key>LegacyTitle</key>
 					<string>Section*</string>
-					<key>Position</key>
-					<integer>3</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5845,8 +5609,6 @@ C &amp; = &amp; D
 					<string>Customized.4</string>
 					<key>LegacyTitle</key>
 					<string>Subsection*</string>
-					<key>Position</key>
-					<integer>4</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5864,8 +5626,6 @@ C &amp; = &amp; D
 					<string>Customized.5</string>
 					<key>LegacyTitle</key>
 					<string>Subsubscn.*</string>
-					<key>Position</key>
-					<integer>5</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5883,8 +5643,6 @@ C &amp; = &amp; D
 					<string>Customized.6</string>
 					<key>LegacyTitle</key>
 					<string>Href</string>
-					<key>Position</key>
-					<integer>6</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5902,8 +5660,6 @@ C &amp; = &amp; D
 					<string>Customized.7</string>
 					<key>LegacyTitle</key>
 					<string>Footnote</string>
-					<key>Position</key>
-					<integer>7</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5921,8 +5677,6 @@ C &amp; = &amp; D
 					<string>Customized.8</string>
 					<key>LegacyTitle</key>
 					<string>Author</string>
-					<key>Position</key>
-					<integer>8</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5940,8 +5694,6 @@ C &amp; = &amp; D
 					<string>Customized.9</string>
 					<key>LegacyTitle</key>
 					<string>Title</string>
-					<key>Position</key>
-					<integer>9</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5959,8 +5711,6 @@ C &amp; = &amp; D
 					<string>Customized.10</string>
 					<key>LegacyTitle</key>
 					<string>Date</string>
-					<key>Position</key>
-					<integer>10</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -5978,8 +5728,6 @@ C &amp; = &amp; D
 					<string>Customized.11</string>
 					<key>LegacyTitle</key>
 					<string>Maketitle</string>
-					<key>Position</key>
-					<integer>11</integer>
 					<key>Shapes</key>
 					<array>
 						<dict>
@@ -6398,8 +6146,6 @@ C &amp; = &amp; D
 	<dict>
 		<key>Customized.0</key>
 		<dict>
-			<key>Command</key>
-			<string>\section{#SEL##INS#}</string>
 			<key>Shapes</key>
 			<array>
 				<string>Customized.0/0</string>
@@ -6407,8 +6153,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Customized.1</key>
 		<dict>
-			<key>Command</key>
-			<string>\subsection{#SEL##INS#}</string>
 			<key>Shapes</key>
 			<array>
 				<string>Customized.1/0</string>
@@ -6416,8 +6160,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Customized.10</key>
 		<dict>
-			<key>Command</key>
-			<string>\date{#SEL##INS#}</string>
 			<key>Shapes</key>
 			<array>
 				<string>Customized.10/0</string>
@@ -6425,8 +6167,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Customized.11</key>
 		<dict>
-			<key>Command</key>
-			<string>\maketitle</string>
 			<key>Shapes</key>
 			<array>
 				<string>Customized.11/0</string>
@@ -6434,8 +6174,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Customized.2</key>
 		<dict>
-			<key>Command</key>
-			<string>\subsubsection{#SEL##INS#}</string>
 			<key>Shapes</key>
 			<array>
 				<string>Customized.2/0</string>
@@ -6443,8 +6181,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Customized.3</key>
 		<dict>
-			<key>Command</key>
-			<string>\section*{#SEL##INS#}</string>
 			<key>Shapes</key>
 			<array>
 				<string>Customized.3/0</string>
@@ -6452,8 +6188,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Customized.4</key>
 		<dict>
-			<key>Command</key>
-			<string>\subsection*{#SEL##INS#}</string>
 			<key>Shapes</key>
 			<array>
 				<string>Customized.4/0</string>
@@ -6461,8 +6195,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Customized.5</key>
 		<dict>
-			<key>Command</key>
-			<string>\subsubsection*{#SEL##INS#}</string>
 			<key>Shapes</key>
 			<array>
 				<string>Customized.5/0</string>
@@ -6470,8 +6202,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Customized.6</key>
 		<dict>
-			<key>Command</key>
-			<string>\href{#SEL#}{#INS#}</string>
 			<key>Shapes</key>
 			<array>
 				<string>Customized.6/0</string>
@@ -6479,8 +6209,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Customized.7</key>
 		<dict>
-			<key>Command</key>
-			<string>\footnote{#SEL##INS#}</string>
 			<key>Shapes</key>
 			<array>
 				<string>Customized.7/0</string>
@@ -6488,8 +6216,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Customized.8</key>
 		<dict>
-			<key>Command</key>
-			<string>\author{#SEL##INS#}</string>
 			<key>Shapes</key>
 			<array>
 				<string>Customized.8/0</string>
@@ -6497,705 +6223,21 @@ C &amp; = &amp; D
 		</dict>
 		<key>Customized.9</key>
 		<dict>
-			<key>Command</key>
-			<string>\title{#SEL##INS#}</string>
 			<key>Shapes</key>
 			<array>
 				<string>Customized.9/0</string>
 			</array>
 		</dict>
-		<key>Environments.0</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{itemize}
-  \item #SEL##INS#
-  \item 
-  \item 
-\end{itemize}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.0/itemize</string>
-			</array>
-		</dict>
-		<key>Environments.1</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{enumerate}
-  \item #SEL##INS#
-  \item 
-  \item 
-\end{enumerate}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.1/enumerate</string>
-			</array>
-		</dict>
-		<key>Environments.10</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{array}{ }
-      &amp;    \\
-      &amp;   
-\end{array}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.10/array</string>
-			</array>
-		</dict>
-		<key>Environments.11</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{pmatrix}
-      &amp;    \\
-      &amp;  
-\end{pmatrix}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.11/pmatrix</string>
-			</array>
-		</dict>
-		<key>Environments.12</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{equation}
-\label{ }
-#SEL##INS#
-\end{equation}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.12/equation</string>
-			</array>
-		</dict>
-		<key>Environments.13</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{displaymath}
-#SEL##INS#
-\end{displaymath}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.13/displaymath</string>
-			</array>
-		</dict>
-		<key>Environments.14</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{eqnarray}
-A &amp; = &amp; B \\
-C &amp; = &amp; D 
-\end{eqnarray}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.14/eqnarray</string>
-			</array>
-		</dict>
-		<key>Environments.15</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{#SEL#}
-#INS#
-\end{#SEL#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.15/begin</string>
-			</array>
-		</dict>
-		<key>Environments.2</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{description}
-  \item[#SEL#] #INS#
-  \item[ ]
-  \item[ ]
-\end{description}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.2/description</string>
-			</array>
-		</dict>
-		<key>Environments.3</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{cases}
-      &amp; \text{ }, \\
-      &amp; \text{otherwise}.
-\end{cases}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.3/cases</string>
-			</array>
-		</dict>
-		<key>Environments.4</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{figure}
-\begin{center}
-\includegraphics[width=2in]{file_path}
-\caption{ }
-\label{ }
-\end{center}
-\end{figure}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.4/figure</string>
-			</array>
-		</dict>
-		<key>Environments.5</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{center}
-#SEL#
-\end{center}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.5/center</string>
-			</array>
-		</dict>
-		<key>Environments.6</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{align}
-\label{}
-   #SEL# &amp;   \\
-    &amp;  
-\end{align}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.6/align</string>
-			</array>
-		</dict>
-		<key>Environments.7</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{tabbing}
-    \=    \=    \kill
-    \&gt;    \&gt;    \\
-    \&gt;   \&gt;  
-\end{tabbing}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.7/tabbing</string>
-			</array>
-		</dict>
-		<key>Environments.8</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{table}
-  \centering #SEL#
-  \caption{ }\label{ }
-\end{table}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.8/table</string>
-			</array>
-		</dict>
-		<key>Environments.9</key>
-		<dict>
-			<key>Command</key>
-			<string>\begin{tabular}{||}
-\hline
-% after \\ : \hline or \cline{col1-col2} \cline{col3-col4} ...
-  #SEL##INS# &amp;  &amp;  \\
-   &amp;  &amp;  \\
-   &amp;  &amp;  \\
-\hline
-\end{tabular}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Environments.9/tabular</string>
-			</array>
-		</dict>
-		<key>Functions.0</key>
-		<dict>
-			<key>Command</key>
-			<string>\cos</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.0/cos</string>
-			</array>
-		</dict>
-		<key>Functions.1</key>
-		<dict>
-			<key>Command</key>
-			<string>\sin</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.1/sin</string>
-			</array>
-		</dict>
-		<key>Functions.10</key>
-		<dict>
-			<key>Command</key>
-			<string>\max</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.10/max</string>
-			</array>
-		</dict>
-		<key>Functions.11</key>
-		<dict>
-			<key>Command</key>
-			<string>\coth</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.11/coth</string>
-			</array>
-		</dict>
-		<key>Functions.12</key>
-		<dict>
-			<key>Command</key>
-			<string>\exp</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.12/exp</string>
-			</array>
-		</dict>
-		<key>Functions.13</key>
-		<dict>
-			<key>Command</key>
-			<string>\ln</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.13/ln</string>
-			</array>
-		</dict>
-		<key>Functions.14</key>
-		<dict>
-			<key>Command</key>
-			<string>\log</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.14/log</string>
-			</array>
-		</dict>
-		<key>Functions.15</key>
-		<dict>
-			<key>Command</key>
-			<string>\arg</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.15/arg</string>
-			</array>
-		</dict>
-		<key>Functions.16</key>
-		<dict>
-			<key>Command</key>
-			<string>\ker</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.16/ker</string>
-			</array>
-		</dict>
-		<key>Functions.17</key>
-		<dict>
-			<key>Command</key>
-			<string>\sec</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.17/sec</string>
-			</array>
-		</dict>
-		<key>Functions.18</key>
-		<dict>
-			<key>Command</key>
-			<string>\gcd</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.18/gcd</string>
-			</array>
-		</dict>
-		<key>Functions.19</key>
-		<dict>
-			<key>Command</key>
-			<string>\dim</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.19/dim</string>
-			</array>
-		</dict>
-		<key>Functions.2</key>
-		<dict>
-			<key>Command</key>
-			<string>\tan</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.2/tan</string>
-			</array>
-		</dict>
-		<key>Functions.20</key>
-		<dict>
-			<key>Command</key>
-			<string>\det</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.20/det</string>
-			</array>
-		</dict>
-		<key>Functions.21</key>
-		<dict>
-			<key>Command</key>
-			<string>\hom</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.21/hom</string>
-			</array>
-		</dict>
-		<key>Functions.22</key>
-		<dict>
-			<key>Command</key>
-			<string>\csc</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.22/csc</string>
-			</array>
-		</dict>
-		<key>Functions.23</key>
-		<dict>
-			<key>Command</key>
-			<string>\lg</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.23/lg</string>
-			</array>
-		</dict>
-		<key>Functions.24</key>
-		<dict>
-			<key>Command</key>
-			<string>\arccos</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.24/arccos</string>
-			</array>
-		</dict>
-		<key>Functions.25</key>
-		<dict>
-			<key>Command</key>
-			<string>\arcsin</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.25/arcsin</string>
-			</array>
-		</dict>
-		<key>Functions.26</key>
-		<dict>
-			<key>Command</key>
-			<string>\arctan</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.26/arctan</string>
-			</array>
-		</dict>
-		<key>Functions.27</key>
-		<dict>
-			<key>Command</key>
-			<string>\lim</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.27/lim</string>
-			</array>
-		</dict>
-		<key>Functions.28</key>
-		<dict>
-			<key>Command</key>
-			<string>\liminf</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.28/liminf</string>
-			</array>
-		</dict>
-		<key>Functions.29</key>
-		<dict>
-			<key>Command</key>
-			<string>\limsup</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.29/limsup</string>
-			</array>
-		</dict>
-		<key>Functions.3</key>
-		<dict>
-			<key>Command</key>
-			<string>\cosh</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.3/cosh</string>
-			</array>
-		</dict>
-		<key>Functions.4</key>
-		<dict>
-			<key>Command</key>
-			<string>\sinh</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.4/sinh</string>
-			</array>
-		</dict>
-		<key>Functions.5</key>
-		<dict>
-			<key>Command</key>
-			<string>\tanh</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.5/tanh</string>
-			</array>
-		</dict>
-		<key>Functions.6</key>
-		<dict>
-			<key>Command</key>
-			<string>\inf</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.6/inf</string>
-			</array>
-		</dict>
-		<key>Functions.7</key>
-		<dict>
-			<key>Command</key>
-			<string>\sup</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.7/sup</string>
-			</array>
-		</dict>
-		<key>Functions.8</key>
-		<dict>
-			<key>Command</key>
-			<string>\cot</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.8/cot</string>
-			</array>
-		</dict>
-		<key>Functions.9</key>
-		<dict>
-			<key>Command</key>
-			<string>\min</string>
-			<key>Shapes</key>
-			<array>
-				<string>Functions.9/min</string>
-			</array>
-		</dict>
-		<key>Greek.0</key>
-		<dict>
-			<key>Command</key>
-			<string>\alpha</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.0/alpha</string>
-			</array>
-		</dict>
-		<key>Greek.1</key>
-		<dict>
-			<key>Command</key>
-			<string>\beta</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.1/beta</string>
-			</array>
-		</dict>
-		<key>Greek.10</key>
-		<dict>
-			<key>Command</key>
-			<string>\iota</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.10/iota</string>
-			</array>
-		</dict>
 		<key>Greek.11</key>
 		<dict>
-			<key>Command</key>
-			<string>\kappa</string>
 			<key>Shapes</key>
 			<array>
 				<string>Greek.11/kappa</string>
 				<string>Greek.11/varkappa</string>
 			</array>
 		</dict>
-		<key>Greek.12</key>
-		<dict>
-			<key>Command</key>
-			<string>\lambda</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.12/lambda</string>
-			</array>
-		</dict>
-		<key>Greek.13</key>
-		<dict>
-			<key>Command</key>
-			<string>\mu</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.13/mu</string>
-			</array>
-		</dict>
-		<key>Greek.14</key>
-		<dict>
-			<key>Command</key>
-			<string>\nu</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.14/nu</string>
-			</array>
-		</dict>
-		<key>Greek.15</key>
-		<dict>
-			<key>Command</key>
-			<string>\xi</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.15/xi</string>
-			</array>
-		</dict>
-		<key>Greek.16</key>
-		<dict>
-			<key>Command</key>
-			<string>o</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.16/0</string>
-			</array>
-		</dict>
-		<key>Greek.17</key>
-		<dict>
-			<key>Command</key>
-			<string>\pi</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.17/pi</string>
-			</array>
-		</dict>
-		<key>Greek.18</key>
-		<dict>
-			<key>Command</key>
-			<string>\varpi</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.18/varpi</string>
-			</array>
-		</dict>
-		<key>Greek.19</key>
-		<dict>
-			<key>Command</key>
-			<string>\rho</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.19/rho</string>
-			</array>
-		</dict>
-		<key>Greek.2</key>
-		<dict>
-			<key>Command</key>
-			<string>\gamma</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.2/gamma</string>
-			</array>
-		</dict>
-		<key>Greek.20</key>
-		<dict>
-			<key>Command</key>
-			<string>\varrho</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.20/varrho</string>
-			</array>
-		</dict>
-		<key>Greek.21</key>
-		<dict>
-			<key>Command</key>
-			<string>\sigma</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.21/sigma</string>
-			</array>
-		</dict>
-		<key>Greek.22</key>
-		<dict>
-			<key>Command</key>
-			<string>\varsigma</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.22/varsigma</string>
-			</array>
-		</dict>
-		<key>Greek.23</key>
-		<dict>
-			<key>Command</key>
-			<string>\tau</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.23/tau</string>
-			</array>
-		</dict>
-		<key>Greek.24</key>
-		<dict>
-			<key>Command</key>
-			<string>\upsilon</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.24/upsilon</string>
-			</array>
-		</dict>
-		<key>Greek.25</key>
-		<dict>
-			<key>Command</key>
-			<string>\phi</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.25/phi</string>
-			</array>
-		</dict>
-		<key>Greek.26</key>
-		<dict>
-			<key>Command</key>
-			<string>\varphi</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.26/varphi</string>
-			</array>
-		</dict>
-		<key>Greek.27</key>
-		<dict>
-			<key>Command</key>
-			<string>\chi</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.27/chi</string>
-			</array>
-		</dict>
-		<key>Greek.28</key>
-		<dict>
-			<key>Command</key>
-			<string>\psi</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.28/psi</string>
-			</array>
-		</dict>
-		<key>Greek.29</key>
-		<dict>
-			<key>Command</key>
-			<string>\omega</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.29/omega</string>
-			</array>
-		</dict>
-		<key>Greek.3</key>
-		<dict>
-			<key>Command</key>
-			<string>\delta</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.3/delta</string>
-			</array>
-		</dict>
 		<key>Greek.30</key>
 		<dict>
-			<key>Command</key>
-			<string>\Gamma</string>
 			<key>Shapes</key>
 			<array>
 				<string>Greek.30/Gamma</string>
@@ -7204,8 +6246,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Greek.31</key>
 		<dict>
-			<key>Command</key>
-			<string>\Delta</string>
 			<key>Shapes</key>
 			<array>
 				<string>Greek.31/Delta</string>
@@ -7214,8 +6254,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Greek.32</key>
 		<dict>
-			<key>Command</key>
-			<string>\Theta</string>
 			<key>Shapes</key>
 			<array>
 				<string>Greek.32/Theta</string>
@@ -7224,8 +6262,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Greek.33</key>
 		<dict>
-			<key>Command</key>
-			<string>\Lambda</string>
 			<key>Shapes</key>
 			<array>
 				<string>Greek.33/Lambda</string>
@@ -7234,8 +6270,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Greek.34</key>
 		<dict>
-			<key>Command</key>
-			<string>\Xi</string>
 			<key>Shapes</key>
 			<array>
 				<string>Greek.34/Xi</string>
@@ -7244,8 +6278,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Greek.35</key>
 		<dict>
-			<key>Command</key>
-			<string>\Pi</string>
 			<key>Shapes</key>
 			<array>
 				<string>Greek.35/Pi</string>
@@ -7254,8 +6286,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Greek.36</key>
 		<dict>
-			<key>Command</key>
-			<string>\Sigma</string>
 			<key>Shapes</key>
 			<array>
 				<string>Greek.36/Sigma</string>
@@ -7264,8 +6294,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Greek.37</key>
 		<dict>
-			<key>Command</key>
-			<string>\Upsilon</string>
 			<key>Shapes</key>
 			<array>
 				<string>Greek.37/Upsilon</string>
@@ -7274,8 +6302,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Greek.38</key>
 		<dict>
-			<key>Command</key>
-			<string>\Phi</string>
 			<key>Shapes</key>
 			<array>
 				<string>Greek.38/Phi</string>
@@ -7284,1040 +6310,54 @@ C &amp; = &amp; D
 		</dict>
 		<key>Greek.39</key>
 		<dict>
-			<key>Command</key>
-			<string>\Psi</string>
 			<key>Shapes</key>
 			<array>
 				<string>Greek.39/Psi</string>
 				<string>Greek.39/varPsi</string>
 			</array>
 		</dict>
-		<key>Greek.4</key>
-		<dict>
-			<key>Command</key>
-			<string>\epsilon</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.4/epsilon</string>
-			</array>
-		</dict>
 		<key>Greek.40</key>
 		<dict>
-			<key>Command</key>
-			<string>\Omega</string>
 			<key>Shapes</key>
 			<array>
 				<string>Greek.40/Omega</string>
 				<string>Greek.40/varOmega</string>
 			</array>
 		</dict>
-		<key>Greek.5</key>
-		<dict>
-			<key>Command</key>
-			<string>\varepsilon</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.5/varepsilon</string>
-			</array>
-		</dict>
-		<key>Greek.6</key>
-		<dict>
-			<key>Command</key>
-			<string>\zeta</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.6/zeta</string>
-			</array>
-		</dict>
-		<key>Greek.7</key>
-		<dict>
-			<key>Command</key>
-			<string>\eta</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.7/eta</string>
-			</array>
-		</dict>
-		<key>Greek.8</key>
-		<dict>
-			<key>Command</key>
-			<string>\theta</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.8/theta</string>
-			</array>
-		</dict>
-		<key>Greek.9</key>
-		<dict>
-			<key>Command</key>
-			<string>\vartheta</string>
-			<key>Shapes</key>
-			<array>
-				<string>Greek.9/vartheta</string>
-			</array>
-		</dict>
-		<key>International.0</key>
-		<dict>
-			<key>Command</key>
-			<string>\'a</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.0/0</string>
-			</array>
-		</dict>
-		<key>International.1</key>
-		<dict>
-			<key>Command</key>
-			<string>\`a</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.1/0</string>
-			</array>
-		</dict>
-		<key>International.10</key>
-		<dict>
-			<key>Command</key>
-			<string>\oe</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.10/oe</string>
-			</array>
-		</dict>
-		<key>International.11</key>
-		<dict>
-			<key>Command</key>
-			<string>\^a</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.11/0</string>
-			</array>
-		</dict>
-		<key>International.12</key>
-		<dict>
-			<key>Command</key>
-			<string>\"a</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.12/0</string>
-			</array>
-		</dict>
-		<key>International.13</key>
-		<dict>
-			<key>Command</key>
-			<string>\^e</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.13/0</string>
-			</array>
-		</dict>
-		<key>International.14</key>
-		<dict>
-			<key>Command</key>
-			<string>\"e</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.14/0</string>
-			</array>
-		</dict>
-		<key>International.15</key>
-		<dict>
-			<key>Command</key>
-			<string>\^{\i}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.15/0</string>
-			</array>
-		</dict>
-		<key>International.16</key>
-		<dict>
-			<key>Command</key>
-			<string>\"{\i}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.16/0</string>
-			</array>
-		</dict>
-		<key>International.17</key>
-		<dict>
-			<key>Command</key>
-			<string>\^o</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.17/0</string>
-			</array>
-		</dict>
-		<key>International.18</key>
-		<dict>
-			<key>Command</key>
-			<string>\"o</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.18/0</string>
-			</array>
-		</dict>
-		<key>International.19</key>
-		<dict>
-			<key>Command</key>
-			<string>\^u</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.19/0</string>
-			</array>
-		</dict>
-		<key>International.2</key>
-		<dict>
-			<key>Command</key>
-			<string>\'e</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.2/0</string>
-			</array>
-		</dict>
-		<key>International.20</key>
-		<dict>
-			<key>Command</key>
-			<string>\"u</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.20/0</string>
-			</array>
-		</dict>
-		<key>International.21</key>
-		<dict>
-			<key>Command</key>
-			<string>\ae</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.21/ae</string>
-			</array>
-		</dict>
-		<key>International.22</key>
-		<dict>
-			<key>Command</key>
-			<string>\~a</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.22/0</string>
-			</array>
-		</dict>
-		<key>International.23</key>
-		<dict>
-			<key>Command</key>
-			<string>\~o</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.23/0</string>
-			</array>
-		</dict>
-		<key>International.24</key>
-		<dict>
-			<key>Command</key>
-			<string>\~{n}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.24/0</string>
-			</array>
-		</dict>
-		<key>International.25</key>
-		<dict>
-			<key>Command</key>
-			<string>\c{c}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.25/c</string>
-			</array>
-		</dict>
-		<key>International.26</key>
-		<dict>
-			<key>Command</key>
-			<string>{\ss}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.26/0</string>
-			</array>
-		</dict>
-		<key>International.27</key>
-		<dict>
-			<key>Command</key>
-			<string>\aa</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.27/aa</string>
-			</array>
-		</dict>
-		<key>International.28</key>
-		<dict>
-			<key>Command</key>
-			<string>\AA</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.28/AA</string>
-			</array>
-		</dict>
-		<key>International.29</key>
-		<dict>
-			<key>Command</key>
-			<string>\o</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.29/o</string>
-			</array>
-		</dict>
-		<key>International.3</key>
-		<dict>
-			<key>Command</key>
-			<string>\`e</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.3/0</string>
-			</array>
-		</dict>
-		<key>International.30</key>
-		<dict>
-			<key>Command</key>
-			<string>\O</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.30/O</string>
-			</array>
-		</dict>
-		<key>International.31</key>
-		<dict>
-			<key>Command</key>
-			<string>\AE</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.31/AE</string>
-			</array>
-		</dict>
-		<key>International.32</key>
-		<dict>
-			<key>Command</key>
-			<string>\OE</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.32/OE</string>
-			</array>
-		</dict>
-		<key>International.33</key>
-		<dict>
-			<key>Command</key>
-			<string>!`</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.33/0</string>
-			</array>
-		</dict>
-		<key>International.34</key>
-		<dict>
-			<key>Command</key>
-			<string>?`</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.34/0</string>
-			</array>
-		</dict>
-		<key>International.35</key>
-		<dict>
-			<key>Command</key>
-			<string>\'{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.35/0</string>
-			</array>
-		</dict>
-		<key>International.36</key>
-		<dict>
-			<key>Command</key>
-			<string>\`{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.36/0</string>
-			</array>
-		</dict>
-		<key>International.37</key>
-		<dict>
-			<key>Command</key>
-			<string>\^{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.37/0</string>
-			</array>
-		</dict>
-		<key>International.38</key>
-		<dict>
-			<key>Command</key>
-			<string>\"{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.38/0</string>
-			</array>
-		</dict>
-		<key>International.39</key>
-		<dict>
-			<key>Command</key>
-			<string>\~{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.39/0</string>
-			</array>
-		</dict>
-		<key>International.4</key>
-		<dict>
-			<key>Command</key>
-			<string>\'{\i}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.4/0</string>
-			</array>
-		</dict>
-		<key>International.40</key>
-		<dict>
-			<key>Command</key>
-			<string>\={#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.40/0</string>
-			</array>
-		</dict>
-		<key>International.41</key>
-		<dict>
-			<key>Command</key>
-			<string>\.{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.41/0</string>
-			</array>
-		</dict>
-		<key>International.42</key>
-		<dict>
-			<key>Command</key>
-			<string>\v{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.42/v</string>
-			</array>
-		</dict>
-		<key>International.43</key>
-		<dict>
-			<key>Command</key>
-			<string>\u{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.43/u</string>
-			</array>
-		</dict>
-		<key>International.44</key>
-		<dict>
-			<key>Command</key>
-			<string>\H{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.44/H</string>
-			</array>
-		</dict>
-		<key>International.45</key>
-		<dict>
-			<key>Command</key>
-			<string>\c{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.45/c</string>
-			</array>
-		</dict>
-		<key>International.5</key>
-		<dict>
-			<key>Command</key>
-			<string>\`{\i}</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.5/0</string>
-			</array>
-		</dict>
-		<key>International.6</key>
-		<dict>
-			<key>Command</key>
-			<string>\'o</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.6/0</string>
-			</array>
-		</dict>
-		<key>International.7</key>
-		<dict>
-			<key>Command</key>
-			<string>\`o</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.7/0</string>
-			</array>
-		</dict>
-		<key>International.8</key>
-		<dict>
-			<key>Command</key>
-			<string>\'u</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.8/0</string>
-			</array>
-		</dict>
-		<key>International.9</key>
-		<dict>
-			<key>Command</key>
-			<string>\`u</string>
-			<key>Shapes</key>
-			<array>
-				<string>International.9/0</string>
-			</array>
-		</dict>
 		<key>Math.0</key>
 		<dict>
-			<key>Command</key>
-			<string>\hbar</string>
 			<key>Shapes</key>
 			<array>
 				<string>Math.0/hbar</string>
 				<string>Math.0/hslash</string>
 			</array>
 		</dict>
-		<key>Math.1</key>
-		<dict>
-			<key>Command</key>
-			<string>\imath</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.1/imath</string>
-			</array>
-		</dict>
 		<key>Math.10</key>
 		<dict>
-			<key>Command</key>
-			<string>\triangle</string>
 			<key>Shapes</key>
 			<array>
 				<string>Math.10/triangle</string>
 				<string>Math.10/vartriangle</string>
 			</array>
 		</dict>
-		<key>Math.11</key>
-		<dict>
-			<key>Command</key>
-			<string>\forall</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.11/forall</string>
-			</array>
-		</dict>
-		<key>Math.12</key>
-		<dict>
-			<key>Command</key>
-			<string>\exists</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.12/exists</string>
-			</array>
-		</dict>
-		<key>Math.13</key>
-		<dict>
-			<key>Command</key>
-			<string>\nexists</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.13/nexists</string>
-			</array>
-		</dict>
-		<key>Math.14</key>
-		<dict>
-			<key>Command</key>
-			<string>\top</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.14/top</string>
-			</array>
-		</dict>
-		<key>Math.15</key>
-		<dict>
-			<key>Command</key>
-			<string>\bot</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.15/bot</string>
-			</array>
-		</dict>
-		<key>Math.16</key>
-		<dict>
-			<key>Command</key>
-			<string>\dag</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.16/dag</string>
-			</array>
-		</dict>
-		<key>Math.17</key>
-		<dict>
-			<key>Command</key>
-			<string>\ddag</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.17/ddag</string>
-			</array>
-		</dict>
-		<key>Math.18</key>
-		<dict>
-			<key>Command</key>
-			<string>\sum</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.18/sum</string>
-			</array>
-		</dict>
-		<key>Math.19</key>
-		<dict>
-			<key>Command</key>
-			<string>\prod</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.19/prod</string>
-			</array>
-		</dict>
-		<key>Math.2</key>
-		<dict>
-			<key>Command</key>
-			<string>\jmath</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.2/jmath</string>
-			</array>
-		</dict>
-		<key>Math.20</key>
-		<dict>
-			<key>Command</key>
-			<string>\int</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.20/int</string>
-			</array>
-		</dict>
-		<key>Math.21</key>
-		<dict>
-			<key>Command</key>
-			<string>\oint</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.21/oint</string>
-			</array>
-		</dict>
-		<key>Math.22</key>
-		<dict>
-			<key>Command</key>
-			<string>\bigcap</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.22/bigcap</string>
-			</array>
-		</dict>
-		<key>Math.23</key>
-		<dict>
-			<key>Command</key>
-			<string>\bigcup</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.23/bigcup</string>
-			</array>
-		</dict>
-		<key>Math.24</key>
-		<dict>
-			<key>Command</key>
-			<string>\biguplus</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.24/biguplus</string>
-			</array>
-		</dict>
-		<key>Math.25</key>
-		<dict>
-			<key>Command</key>
-			<string>\bigoplus</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.25/bigoplus</string>
-			</array>
-		</dict>
-		<key>Math.26</key>
-		<dict>
-			<key>Command</key>
-			<string>\bigotimes</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.26/bigotimes</string>
-			</array>
-		</dict>
-		<key>Math.27</key>
-		<dict>
-			<key>Command</key>
-			<string>\bigodot</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.27/bigodot</string>
-			</array>
-		</dict>
-		<key>Math.28</key>
-		<dict>
-			<key>Command</key>
-			<string>\mathbf{ #SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.28/mathbf</string>
-			</array>
-		</dict>
-		<key>Math.29</key>
-		<dict>
-			<key>Command</key>
-			<string>\mathcal{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.29/mathcal</string>
-			</array>
-		</dict>
-		<key>Math.3</key>
-		<dict>
-			<key>Command</key>
-			<string>\ell</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.3/ell</string>
-			</array>
-		</dict>
-		<key>Math.30</key>
-		<dict>
-			<key>Command</key>
-			<string>\mathbb{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.30/mathbb</string>
-			</array>
-		</dict>
-		<key>Math.31</key>
-		<dict>
-			<key>Command</key>
-			<string>\mathrm{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.31/mathrm</string>
-			</array>
-		</dict>
-		<key>Math.32</key>
-		<dict>
-			<key>Command</key>
-			<string>^{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.32/0</string>
-			</array>
-		</dict>
-		<key>Math.33</key>
-		<dict>
-			<key>Command</key>
-			<string>\widetilde{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.33/widetilde</string>
-			</array>
-		</dict>
-		<key>Math.34</key>
-		<dict>
-			<key>Command</key>
-			<string>\underbrace{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.34/underbrace</string>
-			</array>
-		</dict>
-		<key>Math.35</key>
-		<dict>
-			<key>Command</key>
-			<string>\widehat{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.35/widehat</string>
-			</array>
-		</dict>
-		<key>Math.36</key>
-		<dict>
-			<key>Command</key>
-			<string>\underline{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.36/underline</string>
-			</array>
-		</dict>
-		<key>Math.37</key>
-		<dict>
-			<key>Command</key>
-			<string>\overrightarrow{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.37/overrightarrow</string>
-			</array>
-		</dict>
-		<key>Math.38</key>
-		<dict>
-			<key>Command</key>
-			<string>\sqrt{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.38/sqrt</string>
-			</array>
-		</dict>
-		<key>Math.39</key>
-		<dict>
-			<key>Command</key>
-			<string>\sqrt[n]{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.39/sqrt</string>
-			</array>
-		</dict>
-		<key>Math.4</key>
-		<dict>
-			<key>Command</key>
-			<string>\Re</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.4/Re</string>
-			</array>
-		</dict>
-		<key>Math.40</key>
-		<dict>
-			<key>Command</key>
-			<string>\overline{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.40/overline</string>
-			</array>
-		</dict>
-		<key>Math.41</key>
-		<dict>
-			<key>Command</key>
-			<string>\overbrace{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.41/overbrace</string>
-			</array>
-		</dict>
-		<key>Math.42</key>
-		<dict>
-			<key>Command</key>
-			<string>\frac{#SEL##INS#}{}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.42/frac</string>
-			</array>
-		</dict>
-		<key>Math.43</key>
-		<dict>
-			<key>Command</key>
-			<string>_{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.43/0</string>
-			</array>
-		</dict>
-		<key>Math.44</key>
-		<dict>
-			<key>Command</key>
-			<string>\hat{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.44/hat</string>
-			</array>
-		</dict>
-		<key>Math.45</key>
-		<dict>
-			<key>Command</key>
-			<string>\check{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.45/check</string>
-			</array>
-		</dict>
-		<key>Math.46</key>
-		<dict>
-			<key>Command</key>
-			<string>\breve{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.46/breve</string>
-			</array>
-		</dict>
-		<key>Math.47</key>
-		<dict>
-			<key>Command</key>
-			<string>\acute{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.47/acute</string>
-			</array>
-		</dict>
-		<key>Math.48</key>
-		<dict>
-			<key>Command</key>
-			<string>\grave{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.48/grave</string>
-			</array>
-		</dict>
-		<key>Math.49</key>
-		<dict>
-			<key>Command</key>
-			<string>\tilde{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.49/tilde</string>
-			</array>
-		</dict>
-		<key>Math.5</key>
-		<dict>
-			<key>Command</key>
-			<string>\Im</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.5/Im</string>
-			</array>
-		</dict>
-		<key>Math.50</key>
-		<dict>
-			<key>Command</key>
-			<string>\bar{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.50/bar</string>
-			</array>
-		</dict>
-		<key>Math.51</key>
-		<dict>
-			<key>Command</key>
-			<string>\vec{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.51/vec</string>
-			</array>
-		</dict>
-		<key>Math.52</key>
-		<dict>
-			<key>Command</key>
-			<string>\dot{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.52/dot</string>
-			</array>
-		</dict>
-		<key>Math.53</key>
-		<dict>
-			<key>Command</key>
-			<string>\ddot{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.53/ddot</string>
-			</array>
-		</dict>
-		<key>Math.54</key>
-		<dict>
-			<key>Command</key>
-			<string>#SEL#^{\prime}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.54/0</string>
-			</array>
-		</dict>
 		<key>Math.6</key>
 		<dict>
-			<key>Command</key>
-			<string>\emptyset</string>
 			<key>Shapes</key>
 			<array>
 				<string>Math.6/emptyset</string>
 				<string>Math.6/varnothing</string>
 			</array>
 		</dict>
-		<key>Math.7</key>
-		<dict>
-			<key>Command</key>
-			<string>\infty</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.7/infty</string>
-			</array>
-		</dict>
-		<key>Math.8</key>
-		<dict>
-			<key>Command</key>
-			<string>\partial</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.8/partial</string>
-			</array>
-		</dict>
-		<key>Math.9</key>
-		<dict>
-			<key>Command</key>
-			<string>\nabla</string>
-			<key>Shapes</key>
-			<array>
-				<string>Math.9/nabla</string>
-			</array>
-		</dict>
-		<key>Symbols.0</key>
-		<dict>
-			<key>Command</key>
-			<string>\{</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.0/0</string>
-			</array>
-		</dict>
-		<key>Symbols.1</key>
-		<dict>
-			<key>Command</key>
-			<string>\big\{</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.1/big</string>
-			</array>
-		</dict>
 		<key>Symbols.10</key>
 		<dict>
-			<key>Command</key>
-			<string>\cdots</string>
 			<key>Shapes</key>
 			<array>
 				<string>Symbols.10/cdots</string>
 				<string>Symbols.10/ldots</string>
 			</array>
 		</dict>
-		<key>Symbols.11</key>
-		<dict>
-			<key>Command</key>
-			<string>\subset</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.11/subset</string>
-			</array>
-		</dict>
-		<key>Symbols.12</key>
-		<dict>
-			<key>Command</key>
-			<string>\supset</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.12/supset</string>
-			</array>
-		</dict>
 		<key>Symbols.13</key>
 		<dict>
-			<key>Command</key>
-			<string>\subseteq</string>
 			<key>Shapes</key>
 			<array>
 				<string>Symbols.13/subseteq</string>
@@ -8326,298 +6366,22 @@ C &amp; = &amp; D
 		</dict>
 		<key>Symbols.14</key>
 		<dict>
-			<key>Command</key>
-			<string>\supseteq</string>
 			<key>Shapes</key>
 			<array>
 				<string>Symbols.14/supseteq</string>
 				<string>Symbols.14/supseteqq</string>
 			</array>
 		</dict>
-		<key>Symbols.15</key>
-		<dict>
-			<key>Command</key>
-			<string>\in</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.15/in</string>
-			</array>
-		</dict>
-		<key>Symbols.16</key>
-		<dict>
-			<key>Command</key>
-			<string>\ni</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.16/ni</string>
-			</array>
-		</dict>
-		<key>Symbols.17</key>
-		<dict>
-			<key>Command</key>
-			<string>\sim</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.17/sim</string>
-			</array>
-		</dict>
-		<key>Symbols.18</key>
-		<dict>
-			<key>Command</key>
-			<string>\simeq</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.18/simeq</string>
-			</array>
-		</dict>
-		<key>Symbols.19</key>
-		<dict>
-			<key>Command</key>
-			<string>\approx</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.19/approx</string>
-			</array>
-		</dict>
-		<key>Symbols.2</key>
-		<dict>
-			<key>Command</key>
-			<string>\Big\{</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.2/Big</string>
-			</array>
-		</dict>
-		<key>Symbols.20</key>
-		<dict>
-			<key>Command</key>
-			<string>\cong</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.20/cong</string>
-			</array>
-		</dict>
-		<key>Symbols.21</key>
-		<dict>
-			<key>Command</key>
-			<string>\vdots</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.21/vdots</string>
-			</array>
-		</dict>
 		<key>Symbols.22</key>
 		<dict>
-			<key>Command</key>
-			<string>\propto</string>
 			<key>Shapes</key>
 			<array>
 				<string>Symbols.22/propto</string>
 				<string>Symbols.22/varpropto</string>
 			</array>
 		</dict>
-		<key>Symbols.23</key>
-		<dict>
-			<key>Command</key>
-			<string>\pm</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.23/pm</string>
-			</array>
-		</dict>
-		<key>Symbols.24</key>
-		<dict>
-			<key>Command</key>
-			<string>\mp</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.24/mp</string>
-			</array>
-		</dict>
-		<key>Symbols.25</key>
-		<dict>
-			<key>Command</key>
-			<string>\times</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.25/times</string>
-			</array>
-		</dict>
-		<key>Symbols.26</key>
-		<dict>
-			<key>Command</key>
-			<string>\div</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.26/div</string>
-			</array>
-		</dict>
-		<key>Symbols.27</key>
-		<dict>
-			<key>Command</key>
-			<string>\ast</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.27/ast</string>
-			</array>
-		</dict>
-		<key>Symbols.28</key>
-		<dict>
-			<key>Command</key>
-			<string>\star</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.28/star</string>
-			</array>
-		</dict>
-		<key>Symbols.29</key>
-		<dict>
-			<key>Command</key>
-			<string>\circ</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.29/circ</string>
-			</array>
-		</dict>
-		<key>Symbols.3</key>
-		<dict>
-			<key>Command</key>
-			<string>\bigg\{</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.3/bigg</string>
-			</array>
-		</dict>
-		<key>Symbols.30</key>
-		<dict>
-			<key>Command</key>
-			<string>\bullet</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.30/bullet</string>
-			</array>
-		</dict>
-		<key>Symbols.31</key>
-		<dict>
-			<key>Command</key>
-			<string>\cdot</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.31/cdot</string>
-			</array>
-		</dict>
-		<key>Symbols.32</key>
-		<dict>
-			<key>Command</key>
-			<string>\ddots</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.32/ddots</string>
-			</array>
-		</dict>
-		<key>Symbols.33</key>
-		<dict>
-			<key>Command</key>
-			<string>\cap</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.33/cap</string>
-			</array>
-		</dict>
-		<key>Symbols.34</key>
-		<dict>
-			<key>Command</key>
-			<string>\cup</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.34/cup</string>
-			</array>
-		</dict>
-		<key>Symbols.35</key>
-		<dict>
-			<key>Command</key>
-			<string>\uplus</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.35/uplus</string>
-			</array>
-		</dict>
-		<key>Symbols.36</key>
-		<dict>
-			<key>Command</key>
-			<string>\bigtriangleup</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.36/bigtriangleup</string>
-			</array>
-		</dict>
-		<key>Symbols.37</key>
-		<dict>
-			<key>Command</key>
-			<string>\bigtriangledown</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.37/bigtriangledown</string>
-			</array>
-		</dict>
-		<key>Symbols.38</key>
-		<dict>
-			<key>Command</key>
-			<string>\oplus</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.38/oplus</string>
-			</array>
-		</dict>
-		<key>Symbols.39</key>
-		<dict>
-			<key>Command</key>
-			<string>\otimes</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.39/otimes</string>
-			</array>
-		</dict>
-		<key>Symbols.4</key>
-		<dict>
-			<key>Command</key>
-			<string>\Bigg\{</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.4/Bigg</string>
-			</array>
-		</dict>
-		<key>Symbols.40</key>
-		<dict>
-			<key>Command</key>
-			<string>\odot</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.40/odot</string>
-			</array>
-		</dict>
-		<key>Symbols.41</key>
-		<dict>
-			<key>Command</key>
-			<string>\neq</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.41/neq</string>
-			</array>
-		</dict>
-		<key>Symbols.42</key>
-		<dict>
-			<key>Command</key>
-			<string>\dagger</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.42/dagger</string>
-			</array>
-		</dict>
 		<key>Symbols.43</key>
 		<dict>
-			<key>Command</key>
-			<string>\ngeqslant</string>
 			<key>Shapes</key>
 			<array>
 				<string>Symbols.43/ngeqslant</string>
@@ -8627,8 +6391,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Symbols.44</key>
 		<dict>
-			<key>Command</key>
-			<string>\leqslant</string>
 			<key>Shapes</key>
 			<array>
 				<string>Symbols.44/leqslant</string>
@@ -8638,8 +6400,6 @@ C &amp; = &amp; D
 		</dict>
 		<key>Symbols.45</key>
 		<dict>
-			<key>Command</key>
-			<string>\geqslant</string>
 			<key>Shapes</key>
 			<array>
 				<string>Symbols.45/geqslant</string>
@@ -8647,258 +6407,13 @@ C &amp; = &amp; D
 				<string>Symbols.45/geqq</string>
 			</array>
 		</dict>
-		<key>Symbols.46</key>
-		<dict>
-			<key>Command</key>
-			<string>\ll</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.46/ll</string>
-			</array>
-		</dict>
-		<key>Symbols.47</key>
-		<dict>
-			<key>Command</key>
-			<string>\gg</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.47/gg</string>
-			</array>
-		</dict>
-		<key>Symbols.48</key>
-		<dict>
-			<key>Command</key>
-			<string>\lll</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.48/lll</string>
-			</array>
-		</dict>
-		<key>Symbols.49</key>
-		<dict>
-			<key>Command</key>
-			<string>\ggg</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.49/ggg</string>
-			</array>
-		</dict>
-		<key>Symbols.5</key>
-		<dict>
-			<key>Command</key>
-			<string>\}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.5/0</string>
-			</array>
-		</dict>
-		<key>Symbols.50</key>
-		<dict>
-			<key>Command</key>
-			<string>\lesssim</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.50/lesssim</string>
-			</array>
-		</dict>
-		<key>Symbols.51</key>
-		<dict>
-			<key>Command</key>
-			<string>\gtrsim</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.51/gtrsim</string>
-			</array>
-		</dict>
-		<key>Symbols.52</key>
-		<dict>
-			<key>Command</key>
-			<string>\nless</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.52/nless</string>
-			</array>
-		</dict>
-		<key>Symbols.53</key>
-		<dict>
-			<key>Command</key>
-			<string>\ngtr</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.53/ngtr</string>
-			</array>
-		</dict>
 		<key>Symbols.54</key>
 		<dict>
-			<key>Command</key>
-			<string>\nleqslant</string>
 			<key>Shapes</key>
 			<array>
 				<string>Symbols.54/nleqslant</string>
 				<string>Symbols.54/nleq</string>
 				<string>Symbols.54/nleqq</string>
-			</array>
-		</dict>
-		<key>Symbols.6</key>
-		<dict>
-			<key>Command</key>
-			<string>\left[</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.6/left</string>
-			</array>
-		</dict>
-		<key>Symbols.7</key>
-		<dict>
-			<key>Command</key>
-			<string>\right]</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.7/right</string>
-			</array>
-		</dict>
-		<key>Symbols.8</key>
-		<dict>
-			<key>Command</key>
-			<string>|</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.8/0</string>
-			</array>
-		</dict>
-		<key>Symbols.9</key>
-		<dict>
-			<key>Command</key>
-			<string>\|</string>
-			<key>Shapes</key>
-			<array>
-				<string>Symbols.9/0</string>
-			</array>
-		</dict>
-		<key>Typeface.0</key>
-		<dict>
-			<key>Command</key>
-			<string>\emph{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.0/emph</string>
-			</array>
-		</dict>
-		<key>Typeface.1</key>
-		<dict>
-			<key>Command</key>
-			<string>\textrm{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.1/textrm</string>
-			</array>
-		</dict>
-		<key>Typeface.10</key>
-		<dict>
-			<key>Command</key>
-			<string>\mathbb{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.10/mathbb</string>
-			</array>
-		</dict>
-		<key>Typeface.11</key>
-		<dict>
-			<key>Command</key>
-			<string>\mathrm{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.11/mathrm</string>
-			</array>
-		</dict>
-		<key>Typeface.12</key>
-		<dict>
-			<key>Command</key>
-			<string>\texttt{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.12/texttt</string>
-			</array>
-		</dict>
-		<key>Typeface.13</key>
-		<dict>
-			<key>Command</key>
-			<string>\verb"#SEL##INS#"</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.13/verb</string>
-			</array>
-		</dict>
-		<key>Typeface.2</key>
-		<dict>
-			<key>Command</key>
-			<string>\textbf{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.2/textbf</string>
-			</array>
-		</dict>
-		<key>Typeface.3</key>
-		<dict>
-			<key>Command</key>
-			<string>\textit{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.3/textit</string>
-			</array>
-		</dict>
-		<key>Typeface.4</key>
-		<dict>
-			<key>Command</key>
-			<string>\textsc{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.4/textsc</string>
-			</array>
-		</dict>
-		<key>Typeface.5</key>
-		<dict>
-			<key>Command</key>
-			<string>\textsl{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.5/textsl</string>
-			</array>
-		</dict>
-		<key>Typeface.6</key>
-		<dict>
-			<key>Command</key>
-			<string>\textmd{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.6/textmd</string>
-			</array>
-		</dict>
-		<key>Typeface.7</key>
-		<dict>
-			<key>Command</key>
-			<string>\textsf{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.7/textsf</string>
-			</array>
-		</dict>
-		<key>Typeface.8</key>
-		<dict>
-			<key>Command</key>
-			<string>\mathbf{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.8/mathbf</string>
-			</array>
-		</dict>
-		<key>Typeface.9</key>
-		<dict>
-			<key>Command</key>
-			<string>\mathcal{#SEL##INS#}</string>
-			<key>Shapes</key>
-			<array>
-				<string>Typeface.9/mathcal</string>
 			</array>
 		</dict>
 	</dict>

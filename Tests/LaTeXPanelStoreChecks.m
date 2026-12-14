@@ -119,19 +119,28 @@ static void CheckCatalog(void)
 	Check([Catalog buttonIdentifierOfTag:35 inGroup:@"Greek"] == nil && [Catalog buttonIdentifierOfTag:40 inGroup:@"International"] == nil, @"catalog: the empty tags have no button");
 	Check([[Catalog buttonIdentifierOfTag:44 inGroup:@"International"] isEqual:@"International.35"], @"catalog: International tags 44-54 are the entries 35-45");
 	Check([Catalog buttonIdentifierOfTag:14 inGroup:@"Typeface"] == nil && [Catalog buttonIdentifierOfTag:15 inGroup:@"Typeface"] == nil, @"catalog: Typeface tags 14 and 15 have no button");
-	// Every entry of the bundled completion.plist is the first shape of its button; 23 buttons have other shapes.
-	NSUInteger entries = 0, variants = 0;
+	// Every entry of the bundled completion.plist but the first ten of Symbols is the first shape of its button; 23 of
+	// these buttons and the 8 bracket keys have other shapes.
+	NSUInteger entries = 0, variants = 0, brackets = 0;
 	for (NSString *group in Catalog.groups) {
 		NSArray *list = Bundled[[Catalog legacyKeyOfGroup:group]];
 		for (TSLaTeXPanelButton *button in [Catalog defaultButtonsOfGroup:group]) {
-			NSInteger position = [Catalog legacyPositionOfButton:button.identifier];
+			// The place of the entry in completion.plist is the number of the identifier; the bracket keys are after
+			// the entries of Symbols.
+			NSInteger position = [[button.identifier pathExtension] integerValue];
+			if ([group isEqual:@"Symbols"] && position >= 55) {
+				brackets++;
+				variants += button.shapes.count > 1;
+				continue;
+			}
 			NSString *expected = [group isEqual:@"Customized"] ? list[2 * position + 1] : list[position];
 			Check([button.shapes.firstObject.command isEqual:expected], [NSString stringWithFormat:@"catalog: %@ inserts %@", button.identifier, expected]);
 			entries++;
 			variants += button.shapes.count > 1;
 		}
 	}
-	Check(entries == 55 + 41 + 55 + 30 + 46 + 16 + 14 + 12 && variants == 23, [NSString stringWithFormat:@"catalog: %lu buttons, %lu with other shapes", (unsigned long)entries, (unsigned long)variants]);
+	Check(entries == 55 + 41 + 45 + 30 + 46 + 16 + 14 + 12 && brackets == 8 && variants == 31,
+		  [NSString stringWithFormat:@"catalog: %lu buttons of entries, %lu bracket keys, %lu with other shapes", (unsigned long)entries, (unsigned long)brackets, (unsigned long)variants]);
 	Check([[Catalog buttonOfLegacyShapesKey:@"Omega"] isEqual:@"Greek.40"] && [[Catalog legacyKeyOfGroup:@"Functions"] isEqual:@"Functions1"], @"catalog: LaTeXPanelShapes keys and completion.plist keys");
 	Check([[Catalog compiledTitleOfButton:@"Functions.28" language:@"ja"] isEqual:@"lim inf"] && [[Catalog compiledTitleOfButton:@"International.0" language:@"xx"] isEqual:@"á"], @"catalog: compiled titles by language, Base for others");
 	Check([Catalog rowsOfGroup:@"Customized"] == 5 && [Catalog columnsOfGroup:@"Customized"] == 6 && NSEqualSizes([Catalog cellSizeOfGroup:@"Customized" language:nil], [Catalog cellSizeOfGroup:@"Functions" language:nil]),
@@ -551,22 +560,47 @@ static void CheckMigration(void)
 	value = Migrated(Bundled, nil, &result, NULL);
 	Check(result == TSLaTeXPanelMigrationResultImported && value[@"Buttons"] == nil && value[@"Custom"] == nil && [value[@"ImportedCompletion"][@"Size"] integerValue] > 0
 		  && value[@"ImportedCompletion"][@"Date"] != nil, @"migration: the bundled file: imported, nothing changed, its date and size kept");
-	// Some entries changed, one only in its spaces: those are the first shapes of their buttons.
+	// Only the custom buttons are taken: entries of the other groups changed (one only in its spaces, the first ten of
+	// Symbols among them) leave their buttons as this version has them; the record and the former choices are kept.
 	NSMutableArray *math = [Bundled[@"Math"] mutableCopy];
 	math[6] = @"\\emptyset ";
 	math[54] = @42;
+	NSMutableDictionary *others = [With(@"Math", math) mutableCopy];
 	NSMutableArray *greek = [Bundled[@"Greek"] mutableCopy];
 	greek[40] = @"\\Omega";
-	value = Migrated(With(@"Math", math), shapes, &result, &store);
-	Check(result == TSLaTeXPanelMigrationResultImported && [value[@"Buttons"][@"Math.6"] isEqual:(@{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\emptyset "}], @"Chosen": @"Math.6/varnothing"})]
-		  && value[@"Buttons"][@"Math.54"] == nil, [NSString stringWithFormat:@"migration: a value differing in spaces is the user's, with the former choice %@", value[@"Buttons"]]);
+	others[@"Greek"] = greek;
+	NSMutableArray *symbols = [Bundled[@"Symbols"] mutableCopy];
+	symbols[1] = @"\\big\\lbrace";
+	symbols[8] = @"\\vert";
+	symbols[10] = @"\\dots";
+	[symbols addObject:@"\\stray"];
+	others[@"Symbols"] = symbols;
+	others[@"Functions1"] = @[@"\\mysin"];
+	value = Migrated(others, shapes, &result, &store);
+	BOOL asCame = YES;
+	for (NSString *group in Catalog.groups)
+		for (TSLaTeXPanelButton *button in [Catalog defaultButtonsOfGroup:group])
+			if (![group isEqual:@"Customized"])
+				asCame = asCame && [[[store buttonWithIdentifier:button.identifier].shapes valueForKey:@"command"] isEqual:[button.shapes valueForKey:@"command"]];
+	Check(result == TSLaTeXPanelMigrationResultImported && [value[@"ImportedCompletion"][@"Result"] isEqual:@"imported"] && value[@"Custom"] == nil
+		  && [value[@"Buttons"] isEqual:(@{@"Math.6": @{@"Chosen": @"Math.6/varnothing"}, @"Greek.40": @{@"Chosen": @"Greek.40/varOmega"}})] && asCame,
+		  [NSString stringWithFormat:@"migration: the other groups are not taken, only the former choices %@", value]);
+	// The other groups alone, without the custom buttons: nothing usable.
+	value = Migrated(@{@"Math": math, @"Symbols": symbols}, nil, &result, NULL);
+	Check(result == TSLaTeXPanelMigrationResultUnusable && value[@"Buttons"] == nil && [value[@"ImportedCompletion"][@"Result"] isEqual:@"unusable"],
+		  [NSString stringWithFormat:@"migration: a file of other groups only: unusable, nothing taken %@", value]);
+	// A custom button changed: taken.
+	NSMutableArray *renamed = [Bundled[@"Customized"] mutableCopy];
+	renamed[1] = @"\\mysection";
+	NSDictionary *changedCustom = With(@"Customized", renamed);
 	// The custom buttons: in so many words none; only unusable pairs; some usable; 17 pairs; renamed and empty.
 	value = Migrated(With(@"Customized", @[]), nil, &result, NULL);
 	Check(result == TSLaTeXPanelMigrationResultImported && [value[@"Custom"] isEqual:@[]], @"migration: Customized = () gives no custom buttons");
 	value = Migrated(@{@"Customized": @[@42, @"x"]}, nil, &result, NULL);
 	Check(result == TSLaTeXPanelMigrationResultUnusable && value[@"Custom"] == nil && [value[@"ImportedCompletion"][@"Result"] isEqual:@"unusable"], @"migration: only unusable pairs: unusable");
 	value = Migrated(With(@"Customized", @[@42, @"x"]), nil, &result, NULL);
-	Check(result == TSLaTeXPanelMigrationResultImported && value[@"Custom"] == nil, @"migration: unusable pairs leave the custom buttons, the rest is taken");
+	Check(result == TSLaTeXPanelMigrationResultUnusable && value[@"Custom"] == nil && value[@"Buttons"] == nil,
+		  @"migration: unusable pairs beside the other groups: unusable, as the other groups are not taken");
 	NSMutableArray *pairs = [Bundled[@"Customized"] mutableCopy];
 	pairs[0] = @7;
 	value = Migrated(With(@"Customized", pairs), nil, &result, &store);
@@ -608,8 +642,9 @@ static void CheckMigration(void)
 	[NSFileManager.defaultManager createSymbolicLinkAtPath:[home stringByAppendingPathComponent:@"Elsewhere/completion.plist"] withDestinationPath:@"/nonexistent/completion.plist" error:NULL];
 	Check([store migrateIfNeeded] == TSLaTeXPanelMigrationResultUnreadable && defaults.values[TSLaTeXPanelButtonsKey] == nil, @"migration: the file a broken link: nothing recorded");
 	[NSFileManager.defaultManager removeItemAtPath:[home stringByAppendingPathComponent:@"Elsewhere/completion.plist"] error:NULL];
-	[[NSPropertyListSerialization dataWithPropertyList:With(@"Math", math) format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL] writeToFile:[home stringByAppendingPathComponent:@"Elsewhere/completion.plist"] atomically:YES];
-	Check([store migrateIfNeeded] == TSLaTeXPanelMigrationResultImported && defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"] != nil, @"migration: through a link that leads to the file again: imported");
+	[[NSPropertyListSerialization dataWithPropertyList:changedCustom format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL] writeToFile:[home stringByAppendingPathComponent:@"Elsewhere/completion.plist"] atomically:YES];
+	Check([store migrateIfNeeded] == TSLaTeXPanelMigrationResultImported && [[[store buttonWithIdentifier:@"Customized.0"].shapes.firstObject command] isEqual:@"\\mysection"],
+		  @"migration: through a link that leads to the file again: imported");
 	chmod([home stringByAppendingPathComponent:@"Library"].fileSystemRepresentation, 0);
 	TSLaTeXPanelStore *locked = MakeStore([TSMemoryDefaults new], &home);
 	chmod([home stringByAppendingPathComponent:@"Library"].fileSystemRepresentation, 0);
@@ -791,15 +826,20 @@ static void CheckHidden(void)
 		  [NSString stringWithFormat:@"rescue: choosing the shape shown brings it out of Removed %@", defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"]]);
 }
 
-static TSLaTeXPanelCatalog *CatalogChanged(void (^change)(NSMutableArray *shapes))
+static TSLaTeXPanelCatalog *CatalogChangedAt(NSString *identifier, void (^change)(NSMutableArray *shapes))
 {
 	NSMutableDictionary *plist = [[NSPropertyListSerialization propertyListWithData:[NSData dataWithContentsOfFile:[Work stringByAppendingPathComponent:@"../DefaultButtons.plist"]]
 		options:NSPropertyListMutableContainersAndLeaves format:NULL error:NULL] mutableCopy];
 	for (NSMutableDictionary *group in plist[@"Groups"])
 		for (NSMutableDictionary *entry in group[@"Buttons"])
-			if ([entry[@"ID"] isEqual:@"Math.6"])
+			if ([entry[@"ID"] isEqual:identifier])
 				change(entry[@"Shapes"]);
 	return [[TSLaTeXPanelCatalog alloc] initWithPropertyList:plist];
+}
+
+static TSLaTeXPanelCatalog *CatalogChanged(void (^change)(NSMutableArray *shapes))
+{
+	return CatalogChangedAt(@"Math.6", change);
 }
 
 // The former numbers of the shapes, by the catalog's fixed table: in this catalog, one whose shapes are in another
@@ -807,8 +847,8 @@ static TSLaTeXPanelCatalog *CatalogChanged(void (^change)(NSMutableArray *shapes
 static void CheckFormerNumbers(void)
 {
 	Check([[Catalog legacyShapeOfButton:@"Symbols.44" number:2] isEqual:@"Symbols.44/leqq"] && [Catalog legacyShapeOfButton:@"Symbols.44" number:3] == nil
-		  && [[Catalog legacyShapeOfButton:@"Math.1" number:0] isEqual:[Catalog defaultButtonWithIdentifier:@"Math.1"].shapes[0].identifier]
-		  && [[Catalog legacyCommandOfButton:@"Math.6"] isEqual:@"\\emptyset"], @"catalog: the former numbers of the shapes");
+		  && [[Catalog legacyShapeOfButton:@"Customized.3" number:0] isEqual:@"Customized.3/0"] && [Catalog legacyShapeOfButton:@"Math.1" number:0] == nil
+		  && [[Catalog legacyShapeOfButton:@"Math.6" number:0] isEqual:@"Math.6/emptyset"], @"catalog: the former numbers of the shapes, for the custom buttons and the keys of LaTeXPanelShapes only");
 	NSDictionary *(^migrate)(TSLaTeXPanelCatalog *, id, id, TSLaTeXPanelStore **) = ^NSDictionary *(TSLaTeXPanelCatalog *catalog, id completion, id shapes, TSLaTeXPanelStore **out) {
 		TSMemoryDefaults *defaults = [TSMemoryDefaults new];
 		if (shapes)
@@ -832,35 +872,40 @@ static void CheckFormerNumbers(void)
 		value = migrate(Catalog, nil, shapes, &store);
 		Check(value[@"Buttons"] == nil && [value[@"ImportedCompletion"][@"Result"] isEqual:@"none"], [NSString stringWithFormat:@"former numbers: %@ keeps nothing", shapes]);
 	}
+	// Only the custom buttons are taken from completion.plist: a changed command goes into the shape numbered 0.
 	NSMutableArray *math = [Bundled[@"Math"] mutableCopy];
 	math[6] = @"\\myempty";
+	NSMutableArray *custom = [Bundled[@"Customized"] mutableCopy];
+	custom[1] = @"\\myempty";
 	NSMutableDictionary *completion = [Bundled mutableCopy];
 	completion[@"Math"] = math;
-	// This catalog: no choice is written for number 0 or none.
+	completion[@"Customized"] = custom;
 	value = migrate(Catalog, completion, nil, &store);
-	Check([value[@"Buttons"][@"Math.6"] isEqual:(@{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"\\myempty"}]})],
-		  [NSString stringWithFormat:@"former numbers: the command into the shape numbered 0, no choice %@", value[@"Buttons"][@"Math.6"]]);
-	// A catalog with varnothing first: the former command still goes to emptyset, which stays chosen.
+	Check(value[@"Buttons"] == nil && [[store buttonWithIdentifier:@"Customized.0"].shapes.firstObject.identifier isEqual:@"Customized.0/0"]
+		  && [[store buttonWithIdentifier:@"Customized.0"].displayedShape.command isEqual:@"\\myempty"] && [[store buttonWithIdentifier:@"Math.6"].displayedShape.command isEqual:@"\\emptyset"],
+		  [NSString stringWithFormat:@"former numbers: the custom command into the shape numbered 0, Math not taken %@", value]);
+	// A catalog with varnothing first: the shape the former versions inserted (number 0 or none) stays chosen.
 	TSLaTeXPanelCatalog *reordered = CatalogChanged(^(NSMutableArray *shapes) { [shapes exchangeObjectAtIndex:0 withObjectAtIndex:1]; });
 	for (id shapes in @[[NSNull null], @{@"emptyset": @0}]) {
 		value = migrate(reordered, completion, shapes == [NSNull null] ? nil : shapes, &store);
 		TSLaTeXPanelButton *button = [store buttonWithIdentifier:@"Math.6"];
-		Check([value[@"Buttons"][@"Math.6"][@"Chosen"] isEqual:@"Math.6/emptyset"] && [button.displayedShape.command isEqual:@"\\myempty"]
+		Check([value[@"Buttons"][@"Math.6"] isEqual:@{@"Chosen": @"Math.6/emptyset"}] && [button.displayedShape.command isEqual:@"\\emptyset"]
 			  && [[button shapeWithIdentifier:@"Math.6/varnothing"].command isEqual:@"\\varnothing"],
-			  [NSString stringWithFormat:@"former numbers: shapes in another order, %@: emptyset chosen with \\myempty %@", shapes, value[@"Buttons"][@"Math.6"]]);
+			  [NSString stringWithFormat:@"former numbers: shapes in another order, %@: emptyset chosen %@", shapes, value[@"Buttons"][@"Math.6"]]);
 	}
 	value = migrate(reordered, completion, @{@"emptyset": @1}, &store);
 	Check([value[@"Buttons"][@"Math.6"][@"Chosen"] isEqual:@"Math.6/varnothing"] && [[store buttonWithIdentifier:@"Math.6"].displayedShape.command isEqual:@"\\varnothing"]
-		  && [[[store buttonWithIdentifier:@"Math.6"] shapeWithIdentifier:@"Math.6/emptyset"].command isEqual:@"\\myempty"], @"former numbers: shapes in another order, emptyset = 1 is varnothing");
+		  && [[[store buttonWithIdentifier:@"Math.6"] shapeWithIdentifier:@"Math.6/emptyset"].command isEqual:@"\\emptyset"], @"former numbers: shapes in another order, emptyset = 1 is varnothing");
 	value = migrate(reordered, nil, nil, &store);
 	Check([value[@"Buttons"][@"Math.6"] isEqual:@{@"Chosen": @"Math.6/emptyset"}] && [value[@"ImportedCompletion"][@"Result"] isEqual:@"none"],
 		  @"former numbers: shapes in another order, no file: the shape the former versions inserted is chosen");
-	// A catalog without the shape numbered 0: the command as a shape of the user's, first.
-	TSLaTeXPanelCatalog *dropped = CatalogChanged(^(NSMutableArray *shapes) { [shapes removeObjectAtIndex:0]; });
-	value = migrate(dropped, completion, @{@"emptyset": @0}, &store);
-	TSLaTeXPanelButton *button = [store buttonWithIdentifier:@"Math.6"];
+	// A catalog without the shape numbered 0 of a custom button: the command as a shape of the user's, first.
+	TSLaTeXPanelCatalog *renumbered = CatalogChangedAt(@"Customized.0", ^(NSMutableArray *shapes) { shapes[0][@"ID"] = @"Customized.0/later"; });
+	value = migrate(renumbered, completion, nil, &store);
+	TSLaTeXPanelButton *button = [store buttonWithIdentifier:@"Customized.0"];
 	Check(button.shapes.count == 2 && TSLaTeXPanelIsUserIdentifier(button.shapes[0].identifier) && [button.displayedShape.command isEqual:@"\\myempty"]
-		  && value[@"Buttons"][@"Math.6"][@"Chosen"] == nil, [NSString stringWithFormat:@"former numbers: the shape numbered 0 gone: a shape of the user's first %@", value[@"Buttons"][@"Math.6"]]);
+		  && [button.shapes[1].identifier isEqual:@"Customized.0/later"], [NSString stringWithFormat:@"former numbers: the shape numbered 0 gone: a shape of the user's first %@", button.shapes]);
+	TSLaTeXPanelCatalog *dropped = CatalogChanged(^(NSMutableArray *shapes) { [shapes removeObjectAtIndex:0]; });
 	value = migrate(dropped, nil, @{@"emptyset": @1}, &store);
 	Check([value[@"Buttons"][@"Math.6"] isEqual:@{@"Chosen": @"Math.6/varnothing"}], @"former numbers: a positive number whose shape is here is kept");
 }
@@ -1450,6 +1495,56 @@ static void CheckSixthAudit(void)
 		  [NSString stringWithFormat:@"sixth 01: a user's shape after Future: Future stays first %@", Raw(defaults, @"Math.6")]);
 }
 
+// The bracket keys of the first row of the Symbols page (tags 0-7): new identifiers, six shapes each that put the
+// selection or the insertion point between the halves, pictures, names; tags 8 and 9 empty; the former first ten
+// entries of Symbols no buttons (completion.plist is taken for the custom buttons only: CheckMigration).
+static void CheckBracketKeys(void)
+{
+	NSArray<NSArray<NSString *> *> *halves = @[@[@"(", @")"], @[@"\\{", @"\\}"], @[@"[", @"]"], @[@"\\langle", @"\\rangle"],
+		@[@"|", @"|"], @[@"\\|", @"\\|"], @[@"\\lfloor", @"\\rfloor"], @[@"\\lceil", @"\\rceil"]];
+	NSArray<NSArray<NSString *> *> *sizes = @[@[@"plain", @"", @""], @[@"big", @"\\bigl", @"\\bigr"], @[@"Big", @"\\Bigl", @"\\Bigr"],
+		@[@"bigg", @"\\biggl", @"\\biggr"], @[@"Bigg", @"\\Biggl", @"\\Biggr"], @[@"left", @"\\left", @"\\right"]];
+	for (NSUInteger tag = 0; tag < 8; tag++) {
+		NSString *identifier = [NSString stringWithFormat:@"Symbols.%lu", (unsigned long)(55 + tag)];
+		TSLaTeXPanelButton *button = [Catalog defaultButtonWithIdentifier:identifier];
+		BOOL ok = [[Catalog buttonIdentifierOfTag:(NSInteger)tag inGroup:@"Symbols"] isEqual:identifier] && [Catalog tagOfButton:identifier] == (NSInteger)tag
+			&& [Catalog legacyShapeOfButton:identifier number:0] == nil && button.shapes.count == 6;
+		NSMutableArray<NSString *> *names = [NSMutableArray array];
+		for (NSUInteger i = 0; ok && i < 6; i++) {
+			TSLaTeXPanelShape *shape = button.shapes[i];
+			// A space after an opening that ends in a letter, so that a selected word does not join its name.
+			NSString *space = [[NSCharacterSet letterCharacterSet] characterIsMember:[halves[tag][0] characterAtIndex:[halves[tag][0] length] - 1]] ? @" " : @"";
+			NSString *command = [NSString stringWithFormat:@"%@%@%@#SEL##INS#%@%@", sizes[i][1], halves[tag][0], space, sizes[i][2], halves[tag][1]];
+			NSString *picture = i == 0 ? [NSString stringWithFormat:@"s%lu", (unsigned long)(56 + tag)] : [NSString stringWithFormat:@"s%luv%lu", (unsigned long)(56 + tag), (unsigned long)(i + 1)];
+			ok = [shape.identifier isEqual:[NSString stringWithFormat:@"%@/%@", identifier, sizes[i][0]]] && [shape.command isEqual:command]
+				&& [shape.defaultCommand isEqual:command] && [shape.pictureName isEqual:picture];
+			[names addObject:[button spokenNameOfShape:shape]];
+		}
+		// Each shape is named by its text without the marks, all different, so no place is added.
+		ok = ok && [[NSSet setWithArray:names] count] == 6;
+		for (NSUInteger i = 0; ok && i < 6; i++)
+			ok = [names[i] isEqual:TSLaTeXPanelShapeName(button.shapes[i].command)] && ![names[i] containsString:@"#"];
+		TSLaTeXPanelFace *face = [Catalog faceOfButton:button compiledTitle:nil language:nil];
+		ok = ok && [face.pictureName isEqual:button.shapes[0].pictureName] && face.enabled
+			&& [face.accessibilityLabel isEqual:TSLaTeXPanelPlainCommand(button.shapes[0].command)];
+		Check(ok, [NSString stringWithFormat:@"brackets: %@ at tag %lu has the six shapes of %@ %@, their pictures and names %@", identifier, (unsigned long)tag, halves[tag][0], halves[tag][1], names]);
+	}
+	Check([[ShapeIDs([Catalog defaultButtonWithIdentifier:@"Symbols.55"]) componentsJoinedByString:@" "] isEqual:@"Symbols.55/plain Symbols.55/big Symbols.55/Big Symbols.55/bigg Symbols.55/Bigg Symbols.55/left"]
+		  && [TSLaTeXPanelShapeName(@"\\bigl(#SEL##INS#\\bigr)") isEqual:@"\\bigl(\\bigr)"] && [TSLaTeXPanelShapeName(@"(#SEL##INS#)") isEqual:@"()"],
+		  @"brackets: the identifiers of the shapes, and names such as () and \\bigl(\\bigr)");
+	Check([Catalog buttonIdentifierOfTag:8 inGroup:@"Symbols"] == nil && [Catalog buttonIdentifierOfTag:9 inGroup:@"Symbols"] == nil
+		  && [[Catalog buttonIdentifierOfTag:10 inGroup:@"Symbols"] isEqual:@"Symbols.10"]
+		  && [ShapeIDs([Catalog defaultButtonWithIdentifier:@"Symbols.10"]) isEqual:(@[@"Symbols.10/cdots", @"Symbols.10/ldots"])],
+		  @"brackets: tags 8 and 9 are empty, tag 10 is \\cdots as before");
+	BOOL gone = YES;
+	for (NSUInteger i = 0; i < 10; i++)
+		gone = gone && [Catalog defaultButtonWithIdentifier:[NSString stringWithFormat:@"Symbols.%lu", (unsigned long)i]] == nil;
+	Check(gone, @"brackets: the first ten entries of Symbols are no buttons");
+	TSLaTeXPanelStore *store = StoreWith(nil, NULL);
+	Check([[store buttonOfTag:1 inGroup:@"Symbols"].identifier isEqual:@"Symbols.56"] && [store buttonOfTag:8 inGroup:@"Symbols"] == nil,
+		  @"brackets: the store has the keys at their tags and nothing at tag 8");
+}
+
 int main(int argc, char **argv)
 {
 	@autoreleasepool {
@@ -1483,6 +1578,7 @@ int main(int argc, char **argv)
 		CheckFourthAudit();
 		CheckFifthAudit();
 		CheckSixthAudit();
+		CheckBracketKeys();
 		if (failures) {
 			fprintf(stderr, "%d of %d checks failed\n", failures, failures + passes);
 			return 1;

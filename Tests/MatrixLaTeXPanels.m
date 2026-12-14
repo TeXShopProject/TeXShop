@@ -754,10 +754,10 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     }
     // Every Math, Symbols and Greek button shows the picture of what it inserts, as TeX sets it, with no title,
     // and VoiceOver reads what it inserts: \varepsilon, \vartheta, \varrho and \varsigma are not shown as
-    // other letters, and the delimiters of the Symbols page are pictures too.
+    // other letters. The first row of Symbols has the eight bracket keys (below) and two empty places.
     struct { const char *outlet, *key, *prefix; NSInteger firstTag, lastTag, shift; } pictures[] = {
         {"mathbuttonmatrix", "Math", "m", 0, 54, 0},
-        {"symbolsbuttonmatrix", "Symbols", "s", 0, 54, 0},
+        {"symbolsbuttonmatrix", "Symbols", "s", 10, 54, 0},
         {"greekbuttonmatrix", "Greek", "g", 0, 29, 0},
         {"greekbuttonmatrix", "Greek", "g", 44, 54, 14},
     };
@@ -771,6 +771,24 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
             NSString *command = [[commands[index] stringByReplacingOccurrencesOfString:@"#SEL#" withString:@""] stringByReplacingOccurrencesOfString:@"#INS#" withString:@""];
             Expect([cell.image.name isEqual:picture] && cell.title.length == 0 && cell.imagePosition == NSImageOnly && [cell.accessibilityLabel isEqual:command],
                    name([NSString stringWithFormat:@"%s button %ld shows %@ and is read as %@", pictures[i].key, (long)tag, picture, command]));
+        }
+    }
+    // The bracket keys, tags 0-7 of Symbols: the picture of the pair as it is, read as the pair, with a menu of six
+    // shapes; tags 8 and 9 are empty places with nothing to press or read.
+    {
+        NSMatrix *m = [panel valueForKey:@"symbolsbuttonmatrix"];
+        NSArray<NSString *> *pairs = @[@"()", @"\\{\\}", @"[]", @"\\langle \\rangle", @"||", @"\\|\\|", @"\\lfloor \\rfloor", @"\\lceil \\rceil"];
+        for (NSInteger tag = 0; tag < 8; tag++) {
+            NSButtonCell *cell = [m cellWithTag:tag];
+            NSString *picture = [NSString stringWithFormat:@"s%ld", (long)tag + 56];
+            Expect([cell.image.name isEqual:picture] && cell.image != nil && cell.title.length == 0 && cell.imagePosition == NSImageOnly && cell.isEnabled
+                   && [cell.accessibilityLabel isEqual:pairs[(NSUInteger)tag]] && [NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"] && ShapeActions(cell).count == 6,
+                   name([NSString stringWithFormat:@"bracket key %ld shows %@, is read as %@ and offers six shapes (%@)", (long)tag, picture, pairs[(NSUInteger)tag], cell.accessibilityLabel]));
+        }
+        for (NSInteger tag = 8; tag < 10; tag++) {
+            NSButtonCell *cell = [m cellWithTag:tag];
+            Expect(cell.image == nil && cell.title.length == 0 && !cell.isEnabled && !cell.isBordered && cell.accessibilityLabel.length == 0
+                   && ShapeActions(cell).count == 0, name([NSString stringWithFormat:@"Symbols place %ld is empty", (long)tag]));
         }
     }
     // The empty set button offers \varnothing as another shape: a click inserts the shape chosen, the menu of its
@@ -808,9 +826,10 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         }
         [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
     }
-    // Every button with other shapes: 23 of them, each offering its own command first. Choosing each shape inserts
-    // it, shows its picture (the button's own with v and the number of the shape) and makes a click insert it;
-    // choosing the button's own again keeps it as chosen.
+    // Every button with other shapes: 23 of them and the 8 bracket keys, each offering its own command first. Choosing
+    // each shape inserts it, shows its picture (the button's own with v and the number of the shape; s56 to s63 for
+    // the bracket keys) and makes a click insert it; choosing the button's own again keeps it as chosen. A shape is
+    // offered under the name of its text without the marks, and read as what it inserts.
     {
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
         NSInteger count = 0;
@@ -825,27 +844,33 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
                 if (![NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"]) continue;
                 count++;
                 NSInteger tag = cell.tag, entry = tag > 29 ? tag - groups[g].shift : tag;
-                NSString *own = completion[@(groups[g].key)][entry];
+                BOOL bracket = g == 1 && tag < 8;
+                if (bracket)
+                    entry = 55 + tag;
+                NSArray<TSLaTeXPanelShape *> *shapes = [TSLaTeXPanelStore.sharedStore buttonOfTag:tag inGroup:@(groups[g].key)].shapes;
+                NSString *own = bracket ? shapes.firstObject.command : completion[@(groups[g].key)][entry];
                 NSArray<NSAccessibilityCustomAction *> *actions = ShapeActions(cell);
-                Expect(actions.count >= 2 && [actions[0].name isEqual:own], name([NSString stringWithFormat:@"%@ offers its own command first", own]));
-                for (NSInteger i = (NSInteger)actions.count - 1; i >= 0; i--) {
+                Expect(actions.count >= 2 && actions.count == shapes.count && [shapes.firstObject.command isEqual:own] && [actions[0].name isEqual:TSLaTeXPanelShapeName(own)],
+                       name([NSString stringWithFormat:@"%@ offers its own command first", own]));
+                for (NSInteger i = (NSInteger)MIN(actions.count, shapes.count) - 1; i >= 0; i--) {
+                    NSString *command = shapes[(NSUInteger)i].command;
                     NSString *picture = i == 0 ? [NSString stringWithFormat:@"%s%ld", groups[g].prefix, (long)entry + 1]
                                                : [NSString stringWithFormat:@"%s%ldv%ld", groups[g].prefix, (long)entry + 1, (long)i + 1];
                     [listener.posted removeAllObjects];
                     actions[i].handler();
-                    BOOL chosen = [listener.posted.lastObject isEqual:actions[i].name] && [cell.image.name isEqual:picture] && cell.image != nil
-                        && [cell.accessibilityLabel isEqual:actions[i].name];
+                    BOOL chosen = [actions[i].name isEqual:TSLaTeXPanelShapeName(command)] && [listener.posted.lastObject isEqual:command]
+                        && [cell.image.name isEqual:picture] && cell.image != nil && [cell.accessibilityLabel isEqual:TSLaTeXPanelCommandName(command)];
                     [listener.posted removeAllObjects];
                     [m selectCellWithTag:tag];
                     ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@(groups[g].action)), m);
-                    Expect(chosen && [listener.posted.lastObject isEqual:actions[i].name],
+                    Expect(chosen && [listener.posted.lastObject isEqual:command],
                            name([NSString stringWithFormat:@"%@: choosing %@ shows %@ and a click inserts it", own, actions[i].name, picture]));
                 }
             }
         }
-        Expect(count == 23, name([NSString stringWithFormat:@"23 buttons offer other shapes (%ld)", (long)count]));
+        Expect(count == 31, name([NSString stringWithFormat:@"31 buttons offer other shapes (%ld)", (long)count]));
         NSDictionary *stored = [defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Buttons"];
-        BOOL first = stored.count == 23;
+        BOOL first = stored.count == 31;
         for (NSString *identifier in stored)
             first = first && [stored[identifier][@"Chosen"] isEqual:[TSLaTeXPanelStore.sharedStore buttonWithIdentifier:identifier].shapes.firstObject.identifier]
                 && [stored[identifier] count] == 1;
@@ -857,7 +882,8 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     // whether or not the application has asked for templates (TSTextView does in dark appearance).
     for (NSString *outlet in @[@"mathbuttonmatrix", @"symbolsbuttonmatrix", @"greekbuttonmatrix"])
     for (NSNumber *template in @[@NO, @YES]) {
-        NSButtonCell *symbol = [[panel valueForKey:outlet] cellWithTag:5];
+        // A symbol with strokes thick enough to have opaque pixels (\supset on Symbols, whose tag 5 is the thin \|).
+        NSButtonCell *symbol = [[panel valueForKey:outlet] cellWithTag:[outlet isEqual:@"symbolsbuttonmatrix"] ? 12 : 5];
         [panel setIconTemplate:template.boolValue];
         for (NSAppearanceName mode in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]) {
             NSAppearance *appearance = [NSAppearance appearanceNamed:mode];

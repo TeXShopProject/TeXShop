@@ -34,7 +34,7 @@ FOUNDATION_EXPORT const NSUInteger TSLaTeXPanelCustomLimit;
 /// The key of a group in completion.plist of the former versions.
 - (nullable NSString *)legacyKeyOfGroup:(NSString *)group;
 
-/// The buttons of a group as TeXShop comes with them, in the order of their places in completion.plist; for the
+/// The buttons of a group as TeXShop comes with them, in the order of their cells; for the
 /// custom buttons, the twelve TeXShop comes with.
 - (NSArray<TSLaTeXPanelButton *> *)defaultButtonsOfGroup:(NSString *)group;
 - (nullable TSLaTeXPanelButton *)defaultButtonWithIdentifier:(NSString *)identifier;
@@ -47,8 +47,6 @@ FOUNDATION_EXPORT const NSUInteger TSLaTeXPanelCustomLimit;
 - (nullable NSString *)buttonIdentifierOfTag:(NSInteger)tag inGroup:(NSString *)group;
 /// The tag of the cell of a button TeXShop comes with; NSNotFound for none.
 - (NSInteger)tagOfButton:(NSString *)identifier;
-/// The place of a button in its group's list in completion.plist; NSNotFound for none.
-- (NSInteger)legacyPositionOfButton:(NSString *)identifier;
 
 /// The key under which the former versions kept the shape chosen for a button (LaTeXPanelShapes), if any.
 - (nullable NSString *)legacyShapesKeyOfButton:(NSString *)identifier;
@@ -57,11 +55,10 @@ FOUNDATION_EXPORT const NSUInteger TSLaTeXPanelCustomLimit;
 /// The title one of the twelve custom buttons came with (Section, Subsection, ...).
 - (nullable NSString *)legacyTitleOfButton:(NSString *)identifier;
 /// The shape the former versions had under a number of LaTeXPanelShapes for a button (0 its own, the one its entry
-/// of completion.plist filled), by a table fixed once and for all: not the order of the shapes here, which a later
+/// of completion.plist filled), for the custom buttons and the buttons with a key of LaTeXPanelShapes, by a table fixed
+/// once and for all: not the order of the shapes here, which a later
 /// catalog may change. Nil for a number they had not; the shape may be one this catalog no longer has.
 - (nullable NSString *)legacyShapeOfButton:(NSString *)identifier number:(NSInteger)number;
-/// What completion.plist came with for a button: what its entry had when the user had not changed it.
-- (nullable NSString *)legacyCommandOfButton:(NSString *)identifier;
 
 /// The title a compiled panel gives the cell of a button of words, in a language (an .lproj name; Base when the
 /// language has none).

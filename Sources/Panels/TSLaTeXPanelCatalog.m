@@ -25,7 +25,6 @@ static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 @property (copy) NSDictionary<NSString *, TSLaTeXPanelButton *> *buttonsByIdentifier;
 @property (copy) NSDictionary<NSString *, NSString *> *buttonsByTag; // "group/tag"
 @property (copy) NSDictionary<NSString *, NSNumber *> *tags;
-@property (copy) NSDictionary<NSString *, NSNumber *> *positions;
 @property (copy) NSDictionary<NSString *, NSString *> *legacyShapesKeys;
 @property (copy) NSDictionary<NSString *, NSString *> *buttonsByLegacyShapesKey;
 @property (copy) NSDictionary<NSString *, NSString *> *legacyTitles;
@@ -69,7 +68,7 @@ static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 	NSMutableArray<NSString *> *names = [NSMutableArray array];
 	NSMutableDictionary *legacyKeys = [NSMutableDictionary dictionary], *byGroup = [NSMutableDictionary dictionary];
 	NSMutableDictionary *byIdentifier = [NSMutableDictionary dictionary], *byTag = [NSMutableDictionary dictionary];
-	NSMutableDictionary *tags = [NSMutableDictionary dictionary], *positions = [NSMutableDictionary dictionary];
+	NSMutableDictionary *tags = [NSMutableDictionary dictionary];
 	NSMutableDictionary *shapesKeys = [NSMutableDictionary dictionary], *byShapesKey = [NSMutableDictionary dictionary];
 	// The numbers of the former versions' shapes, fixed apart from the order of the shapes here.
 	NSDictionary *formerKeys = TSValueOfClass(propertyList[@"LegacyShapesKeys"], [NSDictionary class]) ?: @{};
@@ -94,9 +93,8 @@ static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 			NSDictionary *button = TSValueOfClass(entry, [NSDictionary class]);
 			NSString *identifier = TSValueOfClass(button[@"ID"], [NSString class]);
 			NSNumber *tag = TSValueOfClass(button[@"Tag"], [NSNumber class]);
-			NSNumber *position = TSValueOfClass(button[@"Position"], [NSNumber class]);
 			NSArray *shapes = TSValueOfClass(button[@"Shapes"], [NSArray class]);
-			if (identifier == nil || tag == nil || position == nil || [shapes count] == 0)
+			if (identifier == nil || tag == nil || [shapes count] == 0)
 				return nil;
 			NSMutableArray<TSLaTeXPanelShape *> *shapeModels = [NSMutableArray array];
 			for (id shapeEntry in shapes) {
@@ -114,7 +112,6 @@ static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 			byIdentifier[identifier] = model;
 			byTag[[NSString stringWithFormat:@"%@/%@", name, tag]] = identifier;
 			tags[identifier] = tag;
-			positions[identifier] = position;
 			NSString *legacyTitle = TSValueOfClass(button[@"LegacyTitle"], [NSString class]);
 			if (legacyTitle != nil)
 				legacyTitles[identifier] = legacyTitle;
@@ -127,7 +124,6 @@ static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 	self.buttonsByIdentifier = byIdentifier;
 	self.buttonsByTag = byTag;
 	self.tags = tags;
-	self.positions = positions;
 	self.legacyShapesKeys = shapesKeys;
 	self.buttonsByLegacyShapesKey = byShapesKey;
 	self.legacyTitles = legacyTitles;
@@ -180,12 +176,6 @@ static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 	return tag != nil ? [tag integerValue] : NSNotFound;
 }
 
-- (NSInteger)legacyPositionOfButton:(NSString *)identifier
-{
-	NSNumber *position = self.positions[identifier];
-	return position != nil ? [position integerValue] : NSNotFound;
-}
-
 - (NSString *)legacyShapesKeyOfButton:(NSString *)identifier
 {
 	return self.legacyShapesKeys[identifier];
@@ -207,11 +197,6 @@ static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 	if (number < 0 || number >= (NSInteger)[shapes count])
 		return nil;
 	return TSValueOfClass(shapes[(NSUInteger)number], [NSString class]);
-}
-
-- (NSString *)legacyCommandOfButton:(NSString *)identifier
-{
-	return TSValueOfClass(TSValueOfClass(self.legacy[identifier], [NSDictionary class])[@"Command"], [NSString class]);
 }
 
 - (NSArray<NSString *> *)languages

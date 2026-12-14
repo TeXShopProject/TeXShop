@@ -11,6 +11,8 @@ What it is made from:
 - The compiled panels, Resources/Interfaces/*.lproj/completionpanel1.2.nib, as the application loads them.
 - LEGACY_SHAPES below, the numbers the former versions kept the shape chosen under (LaTeXPanelShapes), fixed once and
   for all: the catalog's table of them (Legacy, LegacyShapesKeys) never follows the order of the catalog's shapes.
+- BRACKETS below: the eight bracket keys of the first row of the Symbols page, which took the place of the first ten
+  entries of Symbols.
 
 With --check, the catalog is made in a temporary folder and compared with the one in the source tree; any difference
 fails (run-latexpanel-catalog.py)."""
@@ -68,6 +70,44 @@ SHAPES = [
 ]
 
 
+# The bracket keys of the first row of the Symbols page, tags 0-7, with new identifiers (Symbols.55 to Symbols.62, after
+# the entries of completion.plist): the name of each and its two halves. Each has six shapes, the pair as it is, with
+# \big, \Big, \bigg and \Bigg, and with \left and \right, all putting the selection or the insertion point between
+# them (after a space where the opening ends in a letter); their pictures are s56 to s63 and v2 to v6 after them (PAIRS in Artwork/LaTeXPanel/generate-latex-panel-images.py).
+BRACKETS = [
+    ('parentheses', '(', ')'),
+    ('braces', '\\{', '\\}'),
+    ('brackets', '[', ']'),
+    ('angles', '\\langle', '\\rangle'),
+    ('bars', '|', '|'),
+    ('doublebars', '\\|', '\\|'),
+    ('floor', '\\lfloor', '\\rfloor'),
+    ('ceiling', '\\lceil', '\\rceil'),
+]
+FIRST_BRACKET = 55
+BRACKET_SIZES = [('plain', '', ''), ('big', '\\bigl', '\\bigr'), ('Big', '\\Bigl', '\\Bigr'),
+                 ('bigg', '\\biggl', '\\biggr'), ('Bigg', '\\Biggl', '\\Biggr'), ('left', '\\left', '\\right')]
+
+# The first ten entries of Symbols are no longer buttons; tags 8 and 9 stay empty.
+RETIRED = {('Symbols', p) for p in range(10)}
+
+
+def bracket_buttons():
+    buttons = []
+    for tag, (name, left, right) in enumerate(BRACKETS):
+        identifier = 'Symbols.%d' % (FIRST_BRACKET + tag)
+        picture = 's%d' % (FIRST_BRACKET + tag + 1)
+        shapes = []
+        for number, (size, opening, closing) in enumerate(BRACKET_SIZES):
+            # A space after an opening that ends in a letter (\\langle, \\lfloor, \\lceil), so that a selection that
+            # begins with a letter does not join the command's name.
+            space = ' ' if left[-1].isalpha() else ''
+            shapes.append({'ID': '%s/%s' % (identifier, size), 'Command': opening + left + space + '#SEL##INS#' + closing + right,
+                           'Picture': picture if number == 0 else '%sv%d' % (picture, number + 1)})
+        buttons.append({'ID': identifier, 'Tag': tag, 'Shapes': shapes})
+    return buttons
+
+
 # The shapes of the former versions by their numbers in LaTeXPanelShapes (0 the button's own), as the former panel's
 # code had them: the key, the button and the identifier of each number. Fixed: a later catalog may put its shapes in
 # another order, add or drop some, and these numbers still mean what they meant.
@@ -99,24 +139,20 @@ LEGACY_SHAPES = [
 
 
 def legacy_table(bundled):
-    """What the former versions had under each button: the shapes by their numbers (number 0 is the one an entry of
-    completion.plist filled, and the only one of a button without other shapes) and the command completion.plist came
-    with for it. From the bundled completion.plist and LEGACY_SHAPES only, never from the catalog."""
+    """What the former versions had under the buttons the migration still reads: the twelve custom buttons, whose
+    entries of completion.plist are taken, and the buttons whose shapes LaTeXPanelShapes chose, by the numbers of the
+    shapes (number 0 is the one an entry of completion.plist filled). From the bundled completion.plist and
+    LEGACY_SHAPES only, never from the catalog. The entries of the other groups are not taken."""
     table = {}
-    for name, legacy in GROUPS:
-        entries = bundled[legacy]
-        if name == 'Customized':
-            for i in range(len(entries) // 2):
-                table['Customized.%d' % i] = {'Shapes': ['Customized.%d/0' % i], 'Command': entries[2 * i + 1]}
-            continue
-        for position, command in enumerate(entries):
-            if isinstance(command, str):
-                identifier = '%s.%d' % (name, position)
-                table[identifier] = {'Shapes': ['%s/%s' % (identifier, shape_name(command))], 'Command': command}
+    entries = bundled['Customized']
+    for i in range(len(entries) // 2):
+        table['Customized.%d' % i] = {'Shapes': ['Customized.%d/0' % i]}
     keys = {}
     for key, button, shapes in LEGACY_SHAPES:
-        assert shapes[0] == '%s/%s' % (button, key), button
-        table[button]['Shapes'] = shapes
+        group, position = button.split('.')
+        legacy = dict(GROUPS)[group]
+        assert shapes[0] == '%s/%s' % (button, key) == '%s/%s' % (button, shape_name(bundled[legacy][int(position)])), button
+        table[button] = {'Shapes': shapes}
         keys[key] = button
     return table, keys
 
@@ -157,11 +193,13 @@ def make():
         if name == 'Customized':
             for i in range(len(entries) // 2):
                 title, command = entries[2 * i], entries[2 * i + 1]
-                buttons.append({'ID': 'Customized.%d' % i, 'Tag': i, 'Position': i, 'LegacyTitle': title,
+                buttons.append({'ID': 'Customized.%d' % i, 'Tag': i, 'LegacyTitle': title,
                                 'Shapes': [{'ID': 'Customized.%d/0' % i, 'Command': command}]})
         else:
             tags = sorted(t for t in base[name]['Tags'] if position_of_tag(name, t) is not None
-                          and position_of_tag(name, t) < len(entries))
+                          and position_of_tag(name, t) < len(entries) and (name, position_of_tag(name, t)) not in RETIRED)
+            if name == 'Symbols':
+                buttons.extend(bracket_buttons())
             for tag in tags:
                 position = position_of_tag(name, tag)
                 command = entries[position]
@@ -173,7 +211,7 @@ def make():
                 shapes = [first] + [{'ID': '%s/%s' % (identifier, shape_name(c)), 'Command': c, 'Picture': p}
                                     for c, p in zip(commands, images)]
                 assert len({s['ID'] for s in shapes}) == len(shapes), identifier
-                button = {'ID': identifier, 'Tag': tag, 'Position': position, 'Shapes': shapes}
+                button = {'ID': identifier, 'Tag': tag, 'Shapes': shapes}
                 buttons.append(button)
         groups.append({'Name': name, 'LegacyKey': legacy, 'Buttons': buttons})
     # The titles of the compiled panels for the buttons of words, by language and button.
@@ -209,6 +247,8 @@ def make():
     shapes_now = {s['ID'] for g in groups for b in g['Buttons'] for s in b['Shapes']}
     buttons_now = {b['ID'] for g in groups for b in g['Buttons']}
     assert all(i in shapes_now for b, entry in legacy.items() if b in buttons_now for i in entry['Shapes']), 'a former shape is not in the catalog'
+    # A button identifier is never used again: the bracket keys are not former entries.
+    assert not any('%s.%d' % (g, p) == b['ID'] for g, p in RETIRED for b in bracket_buttons()), 'a bracket key has the identifier of a former entry'
     return {'Version': 1, 'Survey': SURVEY, 'Groups': groups, 'Titles': titles, 'GroupTitles': pages, 'Layout': layout,
             'CellSizes': sizes, 'Legacy': legacy, 'LegacyShapesKeys': legacy_keys}
 

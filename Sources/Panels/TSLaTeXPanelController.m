@@ -298,8 +298,23 @@ static id _sharedInstance = nil;
 					continue;
 				}
 			}
-			if (button == nil)
+			if (button == nil) {
+				// A place with no button (tags 8 and 9 of Symbols, where the compiled panel still has | and \|) is
+				// empty, as the empty places of the Greek and International pages: no frame, nothing to press or read.
+				[cell setShowsBorderOnlyWhileMouseInside:NO];
+				[cell setBordered:NO];
+				[cell setEnabled:NO];
+				[cell setTitle:@""];
+				[cell setImage:nil];
+				[cell setAccessibilityLabel:nil];
+				[cell setAccessibilityCustomActions:nil];
+				objc_setAssociatedObject(cell, TSOutlineCandidateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+				objc_setAssociatedObject(cell, TSOutlineOnHoverKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+				objc_setAssociatedObject(cell, TSActionMakerKey, nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
+				if ([cell class] == [TSLaTeXPanelVariantButtonCell class])
+					object_setClass(cell, [TSLaTeXPanelButtonCell class]);
 				continue;
+			}
 			TSLaTeXPanelFace *face = [catalog faceOfButton:button compiledTitle:compiled language:nil];
 			NSString *pictureName = face.pictureName;
 			NSImage *picture = pictureName != nil ? [NSImage imageNamed:pictureName] : nil;

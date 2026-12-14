@@ -1744,66 +1744,47 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 	return [original buttonWithShapes:[@[shape] arrayByAddingObjectsFromArray:original.shapes]];
 }
 
-// What completion.plist changes: the entries that differ from what TeXShop came with, as the shapes the former
-// versions numbered 0, and the custom buttons when they differ. Counts the entries that could be used.
-- (void)takeLegacyCompletion:(NSDictionary *)completion buttons:(NSMutableDictionary *)buttons
-					  custom:(NSArray *_Nullable *_Nonnull)custom usable:(NSUInteger *)usable
+// What completion.plist changes: only the custom buttons are taken, when they differ from what TeXShop came with; the
+// other groups start from this version's buttons (their entries stay in the file). Counts the custom pairs that could
+// be used.
+- (void)takeLegacyCompletion:(NSDictionary *)completion custom:(NSArray *_Nullable *_Nonnull)custom usable:(NSUInteger *)usable
 {
 	*custom = nil;
 	*usable = 0;
-	for (NSString *group in self.catalog.groups) {
-		NSString *legacyKey = [self.catalog legacyKeyOfGroup:group];
-		NSArray *entries = legacyKey != nil ? TSAs(completion[legacyKey], [NSArray class]) : nil;
-		if (entries == nil)
+	NSString *legacyKey = [self.catalog legacyKeyOfGroup:TSLaTeXPanelGroupCustomized];
+	NSArray *entries = legacyKey != nil ? TSAs(completion[legacyKey], [NSArray class]) : nil;
+	if (entries == nil)
+		return;
+	if ([entries count] == 0) {
+		// No custom buttons, said in so many words.
+		(*usable)++;
+		*custom = @[];
+		return;
+	}
+	NSMutableArray<TSLaTeXPanelButton *> *list = [NSMutableArray array];
+	// The first 16 pairs, as the former versions showed; each judged at its own place.
+	NSUInteger pairs = MIN([entries count] / 2, 16);
+	for (NSUInteger i = 0; i < pairs; i++) {
+		NSString *title = TSAs(entries[2 * i], [NSString class]), *command = TSAs(entries[2 * i + 1], [NSString class]);
+		if (title == nil || command == nil)
 			continue;
-		if ([group isEqualToString:TSLaTeXPanelGroupCustomized]) {
-			if ([entries count] == 0) {
-				// No custom buttons, said in so many words.
-				(*usable)++;
-				*custom = @[];
-				continue;
-			}
-			NSMutableArray<TSLaTeXPanelButton *> *list = [NSMutableArray array];
-			// The first 16 pairs, as the former versions showed; each judged at its own place.
-			NSUInteger pairs = MIN([entries count] / 2, 16);
-			for (NSUInteger i = 0; i < pairs; i++) {
-				NSString *title = TSAs(entries[2 * i], [NSString class]), *command = TSAs(entries[2 * i + 1], [NSString class]);
-				if (title == nil || command == nil)
-					continue;
-				(*usable)++;
-				TSLaTeXPanelButton *original = [self.catalog defaultButtonWithIdentifier:[NSString stringWithFormat:@"Customized.%lu", (unsigned long)i]];
-				if (original != nil) {
-					// A title the button came with, in its place, over a command with a name: the button shows the name.
-					BOOL ownTitle = [title isEqualToString:[self.catalog legacyTitleOfButton:original.identifier] ?: @""]
-						&& TSLaTeXPanelInsertedName(command) != nil;
-					TSLaTeXPanelButton *button = [self button:original withFormerCommand:command];
-					[list addObject:[button buttonWithExplicitTitle:ownTitle ? nil : title]];
-				} else {
-					TSLaTeXPanelShape *shape = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:command defaultCommand:nil pictureName:nil];
-					[list addObject:[[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:TSLaTeXPanelGroupCustomized
-																	 explicitTitle:title shapes:@[shape] chosenShapeIdentifier:nil]];
-				}
-			}
-			// The twelve as TeXShop comes with them need no list.
-			if ([list count])
-				*custom = [self customListOf:@{} with:list replacing:@{}];
-			continue;
-		}
-		for (TSLaTeXPanelButton *original in [self.catalog defaultButtonsOfGroup:group]) {
-			NSInteger position = [self.catalog legacyPositionOfButton:original.identifier];
-			if (position == NSNotFound || position >= (NSInteger)[entries count])
-				continue;
-			NSString *command = TSAs(entries[(NSUInteger)position], [NSString class]);
-			if (command == nil)
-				continue;
-			(*usable)++;
-			// Only exactly what TeXShop came with is unchanged.
-			NSString *former = [self.catalog legacyCommandOfButton:original.identifier] ?: [original.shapes firstObject].defaultCommand;
-			if ([command isEqualToString:former])
-				continue;
-			buttons[original.identifier] = [self entryOfButton:[self button:original withFormerCommand:command] old:nil];
+		(*usable)++;
+		TSLaTeXPanelButton *original = [self.catalog defaultButtonWithIdentifier:[NSString stringWithFormat:@"Customized.%lu", (unsigned long)i]];
+		if (original != nil) {
+			// A title the button came with, in its place, over a command with a name: the button shows the name.
+			BOOL ownTitle = [title isEqualToString:[self.catalog legacyTitleOfButton:original.identifier] ?: @""]
+				&& TSLaTeXPanelInsertedName(command) != nil;
+			TSLaTeXPanelButton *button = [self button:original withFormerCommand:command];
+			[list addObject:[button buttonWithExplicitTitle:ownTitle ? nil : title]];
+		} else {
+			TSLaTeXPanelShape *shape = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:command defaultCommand:nil pictureName:nil];
+			[list addObject:[[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:TSLaTeXPanelGroupCustomized
+															 explicitTitle:title shapes:@[shape] chosenShapeIdentifier:nil]];
 		}
 	}
+	// The twelve as TeXShop comes with them need no list.
+	if ([list count])
+		*custom = [self customListOf:@{} with:list replacing:@{}];
 }
 
 // The shapes the former versions kept as chosen (LaTeXPanelShapes: key, number), as Chosen of their buttons, by the
@@ -1873,7 +1854,7 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 			}
 			NSUInteger usable = 0;
 			if (shaped)
-				[self takeLegacyCompletion:completion buttons:buttons custom:&custom usable:&usable];
+				[self takeLegacyCompletion:completion custom:&custom usable:&usable];
 			if (usable > 0)
 				result = TSLaTeXPanelMigrationResultImported;
 		}
