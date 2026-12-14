@@ -808,6 +808,30 @@ static void CheckPane(void)
 		[store takeInStoredValue];
 	}
 
+	// A long or many-line shape is named by its title (rule iv), and names the same once cut are told apart by their
+	// places (ninth audit 01).
+	{
+		NSString *custom = @"u:00000000-0000-0000-0000-0000000000E5";
+		defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[@{@"ID": custom, @"Shapes": @[
+			Shape(@"u:00000000-0000-0000-0000-0000000000E6", @"abcdefghijklX#INS#"), Shape(@"u:00000000-0000-0000-0000-0000000000E7", @"abcdefghijklY"),
+			Shape(@"u:00000000-0000-0000-0000-0000000000E8", @"\n  first line  \nsecond line")]}]};
+		[store takeInStoredValue];
+		[pane showGroup:@"Customized" button:custom];
+		id<NSTableViewDelegate> rows = (id<NSTableViewDelegate>)pane;
+		NSButton *(^radio)(NSInteger) = ^NSButton *(NSInteger index) {
+			return [(NSTableCellView *)[rows tableView:pane.shapeTable viewForTableColumn:pane.shapeTable.tableColumns.firstObject row:index] valueForKey:@"radio"];
+		};
+		NSString *cut = TSLaTeXPanelTextTitle(@"abcdefghijklY");
+		NSString *first = [NSString stringWithFormat:NSLocalizedString(@"%@, shape %lu", @""), cut, 1UL];
+		NSString *second = [NSString stringWithFormat:NSLocalizedString(@"%@, shape %lu", @""), cut, 2UL];
+		Check([cut isEqual:@"abcdefghijkl…"] && [radio(0).accessibilityLabel isEqual:first] && [radio(1).accessibilityLabel isEqual:second]
+			  && [radio(2).accessibilityLabel isEqual:@"first line"] && [radio(2).accessibilityLabel isEqual:TSLaTeXPanelTextTitle(@"\n  first line  \nsecond line")],
+			  [NSString stringWithFormat:@"ninth 01: the radio buttons of long and many-line shapes are named by their titles (%@ | %@ | %@)",
+			   radio(0).accessibilityLabel, radio(1).accessibilityLabel, radio(2).accessibilityLabel]);
+		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+	}
+
 	// The chevron in the color of the cell's text: at least 3:1 to the cell, light and dark, chosen or not (07).
 	for (NSAppearanceName name in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
 		for (NSNumber *selected in @[@NO, @YES]) {
@@ -1114,6 +1138,38 @@ static void CheckPanel(NSString *nib)
 			  && chevron.numberOfItems == 2 && [[chevron itemAtIndex:0].title isEqual:first] && [[chevron itemAtIndex:1].title isEqual:second],
 			  [NSString stringWithFormat:@"ninth 01: a space and a tab are blank, apart: actions %@, menu %@, chevron %@",
 			   [named valueForKey:@"name"], [blanks.menu.itemArray valueForKey:@"title"], [chevron.itemArray valueForKey:@"title"]]);
+		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+	}
+
+	// Long and many-line shapes are named by their titles (rule iv) in the VoiceOver actions, the right-click menu and the
+	// chevron's menu; names the same once cut are told apart by their places (ninth audit 01).
+	{
+		NSString *custom = @"u:00000000-0000-0000-0000-0000000000F5";
+		[defaults setObject:@{@"Version": @1, @"Custom": @[@{@"ID": custom, @"Shapes": @[
+			Shape(@"u:00000000-0000-0000-0000-0000000000F6", @"abcdefghijklX#INS#"), Shape(@"u:00000000-0000-0000-0000-0000000000F7", @"abcdefghijklY"),
+			Shape(@"u:00000000-0000-0000-0000-0000000000F8", @"\n  first line  \nsecond line")]}]} forKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+		NSMatrix *longs = [panel valueForKey:@"custombuttonmatrix"];
+		NSString *cut = TSLaTeXPanelTextTitle(@"abcdefghijklY");
+		NSString *first = [NSString stringWithFormat:NSLocalizedString(@"%@, shape %lu", @""), cut, 1UL];
+		NSString *second = [NSString stringWithFormat:NSLocalizedString(@"%@, shape %lu", @""), cut, 2UL];
+		NSArray<NSAccessibilityCustomAction *> *named = [longs cellWithTag:0].accessibilityCustomActions;
+		ClickAt(longs, 0, NO, NSEventTypeRightMouseDown);
+		[longs.menu.delegate menuNeedsUpdate:longs.menu];
+		CurrentFake = nil;
+		LastPoppedMenu = nil;
+		ClickAt(longs, 0, YES, NSEventTypeLeftMouseUp);
+		[panel putcustomized:longs];
+		CurrentFake = nil;
+		NSMenu *chevron = LastPoppedMenu;
+		NSString *insert = [NSString stringWithFormat:NSLocalizedString(@"Insert “%@”", @""), cut];
+		NSArray *expected = @[first, second, @"first line"];
+		Check(named.count == 5 && [named[0].name isEqual:insert] && [[[named valueForKey:@"name"] subarrayWithRange:NSMakeRange(1, 3)] isEqual:expected]
+			  && longs.menu.numberOfItems == 7 && [[[longs.menu.itemArray valueForKey:@"title"] subarrayWithRange:NSMakeRange(2, 3)] isEqual:expected]
+			  && chevron.numberOfItems == 3 && [[chevron.itemArray valueForKey:@"title"] isEqual:expected],
+			  [NSString stringWithFormat:@"ninth 01: long and many-line shapes are named by their titles: actions %@, menu %@, chevron %@",
+			   [named valueForKey:@"name"], [longs.menu.itemArray valueForKey:@"title"], [chevron.itemArray valueForKey:@"title"]]);
 		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 		[store takeInStoredValue];
 	}

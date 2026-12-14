@@ -855,7 +855,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 		for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group]) {
 			NSString *target = TSLaTeXPanelButtonViewIdentifier(button.identifier);
 			TSLaTeXPanelFace *face = [catalog faceOfButton:button compiledTitle:nil language:[self language]];
-			NSString *title = [face.title length] ? face.title : TSLaTeXPanelShapeName(button.displayedShape.command ?: @"");
+			NSString *title = [face.title length] ? face.title : TSLaTeXPanelCommandName(button.displayedShape.command ?: @"");
 			// The name of the group goes with each button found: a command several buttons have is found in each.
 			NSString *context = [name length] ? name : nil;
 			if ([title length])
@@ -865,7 +865,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 			for (TSLaTeXPanelShape *shape in button.shapes) {
 				NSString *defaultCommand = shape.defaultCommand;
 				if (defaultCommand != nil)
-					[commands addObject:TSLaTeXPanelShapeName(defaultCommand)];
+					[commands addObject:TSLaTeXPanelCommandName(defaultCommand)];
 			}
 			[commands removeObject:title];
 			for (NSString *command in commands)
@@ -948,7 +948,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 - (NSString *)titleOf:(TSLaTeXPanelButton *)button
 {
 	TSLaTeXPanelFace *face = [self faceOf:button];
-	return [face.title length] ? face.title : TSLaTeXPanelShapeName(button.displayedShape.command ?: @"");
+	return [face.title length] ? face.title : TSLaTeXPanelCommandName(button.displayedShape.command ?: @"");
 }
 
 - (TSLaTeXPanelGridItem *)itemOf:(TSLaTeXPanelButton *)button

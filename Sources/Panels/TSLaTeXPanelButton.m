@@ -150,11 +150,15 @@ NSString *TSLaTeXPanelTextTitle(NSString *command)
 
 NSString *TSLaTeXPanelShapeName(NSString *command)
 {
-	NSString *plain = TSLaTeXPanelPlainCommand(command);
-	if (!TSIsInvisibleGrapheme(plain))
-		return plain;
-	// Nothing visible without the marks: the marks, as the title of the button has them (rule iv), or the word for blank.
+	// The title of rule iv: the marks out, the first line with visible characters, twelve of them and … after; the marks
+	// when nothing else is visible; the word for blank when not even a mark is there.
 	return TSLaTeXPanelTextTitle(command) ?: TSLaTeXPanelBlankTitle();
+}
+
+NSString *TSLaTeXPanelCommandName(NSString *command)
+{
+	NSString *plain = TSLaTeXPanelPlainCommand(command);
+	return TSIsInvisibleGrapheme(plain) ? TSLaTeXPanelShapeName(command) : plain;
 }
 
 #pragma mark -

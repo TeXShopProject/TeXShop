@@ -25,10 +25,12 @@ FOUNDATION_EXPORT NSString *_Nullable TSLaTeXPanelInsertedName(NSString *command
 FOUNDATION_EXPORT NSString *_Nullable TSLaTeXPanelTextTitle(NSString *command);
 /// A text without the marks #SEL#, #INS# and #PASTE#, as VoiceOver reads a command.
 FOUNDATION_EXPORT NSString *TSLaTeXPanelPlainCommand(NSString *command);
-/// The name of a shape in the menus of a button and its VoiceOver actions: its command without the marks #SEL#, #INS#
-/// and #PASTE#, or the marks themselves when nothing else is visible (as rule iv of a title), or the word for blank
-/// when not even a mark is there.
+/// The name of a shape in the menus of a button, its VoiceOver actions and the pane's rows: the title of rule iv
+/// (TSLaTeXPanelTextTitle), or the word for blank when not even a mark is there.
 FOUNDATION_EXPORT NSString *TSLaTeXPanelShapeName(NSString *command);
+/// A command as a button showing a picture is read and as the settings search finds it: whole, without the marks
+/// #SEL#, #INS# and #PASTE#; the name of the shape when that shows nothing.
+FOUNDATION_EXPORT NSString *TSLaTeXPanelCommandName(NSString *command);
 /// The title of a text that shows nothing and has no mark: "(Blank)" in the language of the app.
 FOUNDATION_EXPORT NSString *TSLaTeXPanelBlankTitle(void);
 

@@ -310,7 +310,7 @@ static id _sharedInstance = nil;
 			} else {
 				[cell setImage:nil];
 				[cell setImagePosition:NSNoImage];
-				[cell setTitle:[face.title length] ? face.title : TSLaTeXPanelShapeName(button.displayedShape.command ?: @"")];
+				[cell setTitle:[face.title length] ? face.title : TSLaTeXPanelCommandName(button.displayedShape.command ?: @"")];
 			}
 			[cell setEnabled:face.enabled];
 			[cell setAccessibilityLabel:face.accessibilityLabel];

@@ -997,12 +997,12 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/varnothing", @"\\varnothing{}")]}}} forKey:TSLaTeXPanelButtonsKey];
         [listener.posted removeAllObjects];
         Expect(actions.count == 4 && !actions[2].handler() && listener.posted.count == 0, @"an action whose command changed inserts nothing and fails");
-        Expect([cell.accessibilityCustomActions[1].name isEqual:@"\\varnothing{}"], @"the actions are made again from the store");
+        Expect([cell.accessibilityCustomActions[1].name isEqual:@"\\varnothing{…"], @"the actions are made again from the store, a shape named by its title (rule iv)");
         id observer = [NSNotificationCenter.defaultCenter addObserverForName:TSLaTeXPanelWillMakeMenuNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
             [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[Shape(@"Math.6/emptyset", @"\\pending")]}}} forKey:TSLaTeXPanelButtonsKey];
         }];
         actions = cell.accessibilityCustomActions;
-        Expect([actions[1].name isEqual:@"\\varnothing{}"], @"asking for the actions saves nothing typed");
+        Expect([actions[1].name isEqual:@"\\varnothing{…"], @"asking for the actions saves nothing typed");
         [listener.posted removeAllObjects];
         Expect(!actions[2].handler() && listener.posted.count == 0, @"an action whose command changed when what was typed was saved inserts nothing and fails");
         [NSNotificationCenter.defaultCenter removeObserver:observer];
