@@ -583,6 +583,28 @@ static void CheckPane(void)
 	[pane resetButton:nil];
 	Check(question == nil && ![store hasStoredEntryForButton:@"Math.6"], @"Reset Button of changes only asks nothing");
 	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { advice = alert.informativeText; completion(NSAlertFirstButtonReturn); };
+	// A repeat not shown of a shape of the user's, in a button TeXShop comes with that shows that shape alone: Reset
+	// Button takes it away with the shape (asked, kept in the backups), so that is advised and not Reset All, and the
+	// change of another button stays (thirteenth audit 01).
+	NSString *repeated = @"u:00000000-0000-0000-0000-000000000003";
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{
+		@"Math.6": @{@"Removed": @[@"Math.6/emptyset", @"Math.6/varnothing"], @"Shapes": @[Shape(repeated, @"custom-one"), @{@"ID": repeated, @"Command": @42}]},
+		@"Symbols.10": @{@"Shapes": @[Shape(@"Symbols.10/cdots", @"\\cdotp")]}}};
+	[store takeInStoredValue];
+	NSString *repeatAdvice = exportAdvice();
+	Check([repeatAdvice isEqual:[NSString stringWithFormat:@"Choose Reset Button to Default for: Buttons.Math.6.Shapes (%@)", repeated]],
+		  [NSString stringWithFormat:@"a repeat of the user's only shape of Math.6: Reset Button, not Reset All: %@", repeatAdvice]);
+	backupsBefore = [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count];
+	question = nil;
+	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { question = alert.messageText; advice = alert.informativeText; completion(NSAlertFirstButtonReturn); };
+	[pane showGroup:@"Math" button:@"Math.6"];
+	[pane resetButton:nil];
+	Check([question isEqual:@"Reset this LaTeX Panel button to its default?"] && ![store hasStoredEntryForButton:@"Math.6"]
+		  && [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count] == backupsBefore + 1,
+		  [NSString stringWithFormat:@"Reset Button as advised asks first and keeps the stored value in the backups: %@", question]);
+	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { advice = alert.informativeText; completion(NSAlertFirstButtonReturn); };
+	Check(exportAdvice() == nil && [CommandOf(store, @"Symbols.10", @"Symbols.10/cdots") isEqual:@"\\cdotp"],
+		  @"Math.6 reset as advised, the buttons can be exported and the change of Symbols.10 stays");
 
 	// A Buttons that is not a dictionary: those buttons cannot be changed one by one, the custom ones can; a shape
 	// chosen on the panel is inserted and neither kept nor shown, and the pane keeps its records.

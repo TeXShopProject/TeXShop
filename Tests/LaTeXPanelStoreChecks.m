@@ -1495,6 +1495,40 @@ static void CheckSixthAudit(void)
 		  [NSString stringWithFormat:@"sixth 01: a user's shape after Future: Future stays first %@", Raw(defaults, @"Math.6")]);
 }
 
+// Thirteenth audit of the implementation: 01 a repeat not shown of a shape of the user's in a button TeXShop comes
+// with is put right by Reset Button, which takes it away with the shape, and Export advises that and not Reset All.
+static void CheckThirteenthAudit(void)
+{
+	TSMemoryDefaults *defaults = nil;
+	NSString *home = nil;
+	NSString *repeated = @"u:00000000-0000-0000-0000-000000000003";
+	NSDictionary *value = V(@{@"Buttons": @{
+		@"Math.6": @{@"Removed": @[@"Math.6/emptyset", @"Math.6/varnothing"], @"Shapes": @[@{@"ID": repeated, @"Command": @"custom-one"}, @{@"ID": repeated, @"Command": @42}]},
+		@"Symbols.10": @{@"Shapes": @[@{@"ID": @"Symbols.10/cdots", @"Command": @"\\cdotp"}]}}});
+	defaults = [TSMemoryDefaults new];
+	defaults.values[TSLaTeXPanelButtonsKey] = value;
+	TSLaTeXPanelStore *store = MakeStore(defaults, &home);
+	NSArray *problems = nil, *repairs = nil;
+	Check([store buttonWithIdentifier:@"Math.6"].shapes.count == 1 && [store exportedDataWithProblems:&problems repairs:&repairs] == nil
+		  && [problems isEqual:@[[NSString stringWithFormat:@"Buttons.Math.6.Shapes (%@)", repeated]]] && [repairs isEqual:@[@(TSLaTeXPanelRepairResetButton)]],
+		  [NSString stringWithFormat:@"thirteenth 01: a repeat of the user's only shape shown is put right by Reset Button %@ %@", problems, repairs]);
+	TSLaTeXPanelReplacement *replacement = [store replacementResettingButton:@"Math.6"];
+	NSURL *backup = nil;
+	Check(replacement != nil && replacement.needsBackup && [store commitReplacement:replacement backupURL:&backup write:NULL] == TSLaTeXPanelCommitResultCommitted
+		  && TSLaTeXPanelPropertyListsEqual([NSDictionary dictionaryWithContentsOfURL:backup], value) && Backups(home).count == 1,
+		  [NSString stringWithFormat:@"thirteenth 01: Reset Button as advised keeps the whole value in the backups %@", backup]);
+	NSData *data = [store exportedDataWithProblems:&problems];
+	NSDictionary *exported = data != nil ? [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL] : nil;
+	Check(exported != nil && exported[@"Buttons"][@"Math.6"] == nil
+		  && TSLaTeXPanelPropertyListsEqual(exported[@"Buttons"][@"Symbols.10"], value[@"Buttons"][@"Symbols.10"]),
+		  [NSString stringWithFormat:@"thirteenth 01: then the buttons are exported with the change of Symbols.10 %@ %@", problems, exported]);
+	// A later element of a shape the button came with stays after Reset Button: still Reset All (as advice 04 ①).
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Removed": @[@"Math.6/emptyset", @"Math.6/varnothing"],
+		@"Shapes": @[@{@"ID": repeated, @"Command": @"custom-one"}, @{@"ID": @"Math.6/emptyset", @"Command": @"x"}, @{@"ID": @"Math.6/emptyset", @"Command": @42}]}}}), NULL);
+	Check([store exportedDataWithProblems:&problems repairs:&repairs] == nil && [repairs isEqual:@[@(TSLaTeXPanelRepairResetAll)]],
+		  [NSString stringWithFormat:@"thirteenth 01: a repeat of a shape TeXShop comes with that Reset Button keeps: Reset All %@ %@", problems, repairs]);
+}
+
 // The bracket keys of the first row of the Symbols page (tags 0-7): new identifiers, six shapes each that put the
 // selection or the insertion point between the halves, pictures, names; tags 8 and 9 empty; the former first ten
 // entries of Symbols no buttons (completion.plist is taken for the custom buttons only: CheckMigration).
@@ -1578,6 +1612,7 @@ int main(int argc, char **argv)
 		CheckFourthAudit();
 		CheckFifthAudit();
 		CheckSixthAudit();
+		CheckThirteenthAudit();
 		CheckBracketKeys();
 		if (failures) {
 			fprintf(stderr, "%d of %d checks failed\n", failures, failures + passes);

@@ -251,6 +251,9 @@ static BOOL TSElementsComeFirst(NSArray *list, NSArray<NSString *> *items, NSArr
 @property (strong) TSLaTeXPanelCatalog *catalog;
 @property (strong) NSMutableArray<NSString *> *problems;
 @property (strong) NSMutableArray<NSNumber *> *repairs;
+// The button each problem is of ("" for none), and the button being checked.
+@property (strong) NSMutableArray<NSString *> *buttons;
+@property (copy) NSString *button;
 @end
 
 @implementation TSLaTeXPanelChecker
@@ -259,6 +262,7 @@ static BOOL TSElementsComeFirst(NSArray *list, NSArray<NSString *> *items, NSArr
 {
 	[self.problems addObject:place];
 	[self.repairs addObject:@(repair)];
+	[self.buttons addObject:self.button];
 }
 
 - (BOOL)isKnownButton:(NSString *)identifier custom:(BOOL)custom
@@ -356,6 +360,9 @@ static BOOL TSElementsComeFirst(NSArray *list, NSArray<NSString *> *items, NSArr
 
 @end
 
+static TSLaTeXPanelFileKind TSLaTeXPanelCheckValueOfButtons(id value, TSLaTeXPanelCatalog *catalog, NSArray<NSString *> **problems,
+															NSArray<NSNumber *> **repairs, NSArray<NSString *> **buttonsOfProblems);
+
 TSLaTeXPanelFileKind TSLaTeXPanelCheckValue(id value, TSLaTeXPanelCatalog *catalog, NSArray<NSString *> **problems)
 {
 	return TSLaTeXPanelCheckValueWithRepairs(value, catalog, problems, NULL);
@@ -364,6 +371,15 @@ TSLaTeXPanelFileKind TSLaTeXPanelCheckValue(id value, TSLaTeXPanelCatalog *catal
 TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id value, TSLaTeXPanelCatalog *catalog, NSArray<NSString *> **problems,
 													   NSArray<NSNumber *> **repairs)
 {
+	return TSLaTeXPanelCheckValueOfButtons(value, catalog, problems, repairs, NULL);
+}
+
+// The same, with the button each problem is of ("" for none).
+static TSLaTeXPanelFileKind TSLaTeXPanelCheckValueOfButtons(id value, TSLaTeXPanelCatalog *catalog, NSArray<NSString *> **problems,
+															NSArray<NSNumber *> **repairs, NSArray<NSString *> **buttonsOfProblems)
+{
+	if (buttonsOfProblems)
+		*buttonsOfProblems = @[@""];
 	NSDictionary *dictionary = TSAs(value, [NSDictionary class]);
 	NSInteger version = 0;
 	if (dictionary == nil) {
@@ -391,6 +407,8 @@ TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id value, TSLaTeXPanelCat
 	checker.catalog = catalog;
 	checker.problems = [NSMutableArray array];
 	checker.repairs = [NSMutableArray array];
+	checker.buttons = [NSMutableArray array];
+	checker.button = @"";
 	id buttons = dictionary[TSButtonsKey];
 	if (buttons != nil && TSAs(buttons, [NSDictionary class]) == nil)
 		[checker addProblem:TSButtonsKey repair:TSLaTeXPanelRepairResetAll];
@@ -398,12 +416,14 @@ TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id value, TSLaTeXPanelCat
 		for (NSString *identifier in [[(NSDictionary *)buttons allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
 			NSString *place = [NSString stringWithFormat:@"Buttons.%@", identifier];
 			NSDictionary *button = TSAs(((NSDictionary *)buttons)[identifier], [NSDictionary class]);
+			checker.button = identifier;
 			if (button == nil)
 				// A button that is not a dictionary: Reset Button removes it, if it is one TeXShop has.
 				[checker addProblem:place repair:[checker isKnownButton:identifier custom:NO] ? TSLaTeXPanelRepairResetButton : TSLaTeXPanelRepairResetAll];
 			else if ([checker isKnownButton:identifier custom:NO])
 				[checker checkButton:button identifier:identifier custom:NO hidden:NO at:place];
 		}
+	checker.button = @"";
 	id custom = dictionary[TSCustomKey];
 	if (custom != nil && TSAs(custom, [NSArray class]) == nil)
 		[checker addProblem:TSCustomKey repair:TSLaTeXPanelRepairResetAll];
@@ -419,6 +439,7 @@ TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id value, TSLaTeXPanelCat
 			NSDictionary *button = TSAs(item, [NSDictionary class]);
 			NSString *identifier = TSAs(button[TSIDKey], [NSString class]);
 			NSString *place = [NSString stringWithFormat:@"Custom[%lu]", (unsigned long)index++];
+			checker.button = identifier ?: @"";
 			if (identifier == nil) {
 				[checker addProblem:place repair:TSLaTeXPanelRepairResetAll];
 				continue;
@@ -449,14 +470,19 @@ TSLaTeXPanelFileKind TSLaTeXPanelCheckValueWithRepairs(id value, TSLaTeXPanelCat
 		if ([seen count] > TSLaTeXPanelCustomLimit && [deleted count] > 0 && [seen count] - [deleted count] <= TSLaTeXPanelCustomLimit) {
 			[checker.problems removeObjectsAtIndexes:beyondProblems];
 			[checker.repairs removeObjectsAtIndexes:beyondProblems];
-		} else if ([seen count] > TSLaTeXPanelCustomLimit)
+			[checker.buttons removeObjectsAtIndexes:beyondProblems];
+		} else if ([seen count] > TSLaTeXPanelCustomLimit) {
+			checker.button = @"";
 			[checker addProblem:[NSString stringWithFormat:@"Custom (%lu > %lu)", (unsigned long)[seen count], (unsigned long)TSLaTeXPanelCustomLimit]
 						 repair:TSLaTeXPanelRepairDeleteToLimit];
+		}
 	}
 	if (problems)
 		*problems = [checker.problems copy];
 	if (repairs)
 		*repairs = [checker.repairs copy];
+	if (buttonsOfProblems)
+		*buttonsOfProblems = [checker.buttons copy];
 	return [checker.problems count] ? TSLaTeXPanelFileKindBroken : TSLaTeXPanelFileKindCurrent;
 }
 
@@ -1664,6 +1690,36 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	return TSLaTeXPanelCommitResultCommitted;
 }
 
+// The ways `repairs` with Reset Button for the problems only Reset All was found to put right, of a button TeXShop
+// comes with whose Reset Button leaves no problem of it (§2.4: the way that loses the fewest changes). Whether it does
+// is told by checking what Reset Button would write, as the checks cannot tell every case apart (a repeat of a shape of
+// the user's goes with it, a later element of a shape the button came with stays).
+- (NSArray<NSNumber *> *)repairs:(NSArray<NSNumber *> *)repairs ofButtons:(NSArray<NSString *> *)buttons value:(NSDictionary *)value
+{
+	NSMutableArray<NSNumber *> *ways = [repairs mutableCopy];
+	NSMutableDictionary<NSString *, NSNumber *> *resettable = [NSMutableDictionary dictionary];
+	for (NSUInteger i = 0; i < [ways count] && i < [buttons count]; i++) {
+		NSString *identifier = buttons[i];
+		if ([ways[i] integerValue] != TSLaTeXPanelRepairResetAll || [identifier length] == 0 || TSLaTeXPanelIsUserIdentifier(identifier)
+			|| [self.catalog defaultButtonWithIdentifier:identifier] == nil)
+			continue;
+		if (resettable[identifier] == nil) {
+			NSDictionary *entry = nil;
+			NSDictionary *candidate = [self value:value resettingButton:identifier entry:&entry];
+			BOOL putRight = NO;
+			if (candidate != nil) {
+				NSArray<NSString *> *left = nil;
+				TSLaTeXPanelCheckValueOfButtons(candidate, self.catalog, NULL, NULL, &left);
+				putRight = ![left containsObject:identifier];
+			}
+			resettable[identifier] = @(putRight);
+		}
+		if ([resettable[identifier] boolValue])
+			ways[i] = @(TSLaTeXPanelRepairResetButton);
+	}
+	return [ways copy];
+}
+
 - (NSData *)exportedDataWithProblems:(NSArray<NSString *> **)problems
 {
 	return [self exportedDataWithProblems:problems repairs:NULL];
@@ -1682,8 +1738,15 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 	NSMutableDictionary *value = self.state == TSLaTeXPanelStoredStateCurrent ? [self.storedValue mutableCopy]
 		: [@{TSVersionKey: @(TSLaTeXPanelButtonsVersion)} mutableCopy];
 	[value removeObjectForKey:TSImportedKey];
-	if (TSLaTeXPanelCheckValueWithRepairs(value, self.catalog, problems, repairs) != TSLaTeXPanelFileKindCurrent)
+	NSArray<NSString *> *found = nil, *buttons = nil;
+	NSArray<NSNumber *> *ways = nil;
+	if (TSLaTeXPanelCheckValueOfButtons(value, self.catalog, &found, &ways, &buttons) != TSLaTeXPanelFileKindCurrent) {
+		if (repairs)
+			*repairs = [self repairs:ways ?: @[] ofButtons:buttons ?: @[] value:value];
+		if (problems)
+			*problems = found ?: @[];
 		return nil;
+	}
 	return [NSPropertyListSerialization dataWithPropertyList:value format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
 }
 
