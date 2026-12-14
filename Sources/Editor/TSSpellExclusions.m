@@ -1652,6 +1652,7 @@ static NSSet<NSString *> *TSEarlierBundledRules(void)
         @"866fbe2599c1fd0e86d94cd36bbb746d719fb0ba00ddd3f04c66fe3c2d1ccc15",
         @"213671da2f2c87529358a3552de0e4b0bdd5ea116211a760831b0c4cfd5c304a",
         @"03084a6948843b2b89ee83ba2eee7b484507e5a88ffba214df0f64eb18ca19e3",
+        @"f713cc7b0594e5d0478e2be67a513125e49357a63a452bdc2c54ef9ea1f40e02",
     ]];
 }
 

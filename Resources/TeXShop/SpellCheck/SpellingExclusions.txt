@@ -3,11 +3,14 @@
 # This file says which parts of a TeX source file the spell checker must
 # ignore: the continuous "check while typing" underlining and the review
 # panel (Edit > Spelling and Grammar > Check Document Now, Cmd-;) both use it.
-# Nothing is built into TeXShop: if a pattern is not listed here, the text it
-# matches is spell checked. Edit this file and save it; TeXShop looks for
-# changes when it spell checks, at most once a second, with no restart. To start again from
-# the default, delete the file and TeXShop will put a fresh copy back. As long
-# as the file is not edited, a newer version of TeXShop replaces it with its own.
+# No TeX syntax is built into TeXShop: if a pattern is not listed here, the
+# text it matches is spell checked. (Built in is only that, in text checked in
+# Greek, a paragraph with breathings, circumflexes or grave accents is not
+# checked: it is Ancient Greek, which the system's Greek dictionary does not
+# know.) Edit this file and save it; TeXShop looks for changes when it spell
+# checks, at most once a second, with no restart. To start again from the
+# default, delete the file and TeXShop will put a fresh copy back. As long as
+# the file is not edited, a newer version of TeXShop replaces it with its own.
 #
 # Format: one directive per line, words separated by spaces or tabs. A '#'
 # starts a comment. Names are case-sensitive, and commands and environments
@@ -346,8 +349,8 @@ language-map  bulgarian bg
 language-map  russian ru
 language-map  ukrainian uk
 language-map  greek el
-# Ancient Greek, for which the system has no spell checker. Greek written with
-# breathings, circumflexes or grave accents is taken as Ancient Greek anyway.
+# Ancient Greek, for which the system has no spell checker. A paragraph of
+# Greek with breathings, circumflexes or grave accents is not checked anyway.
 language-map  polutonikogreek grc
 language-map  ancientgreek grc
 language-map  turkish tr
