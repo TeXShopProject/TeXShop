@@ -7,6 +7,7 @@ at 4x, in the light and the dark appearance; no window is opened. What is checke
   and as tall as | and \\| (s9, s10);
 - [ and ] have serifs wide enough to tell them from |, and none of the four is a hairline;
 - [ opens to the right and ] to the left, and | has one stroke and \\| two;
+- the four are drawn in black ink for the light appearance and in white ink for the dark one;
 - \\{, \\big\\{, \\Big\\{, \\bigg\\{ and \\Bigg\\{ (s1 to s5) still grow one after the other and fit the picture.
 --assets reads another catalog, for example the pictures from before this check, which must fail."""
 from pathlib import Path
@@ -31,13 +32,13 @@ static void Expect(BOOL ok, NSString *what) {
     if (!ok) failures++;
 }
 
-typedef struct { CGFloat height, width, stem; int strokes; int serifs; } Ink;
+typedef struct { CGFloat height, width, stem; int strokes; int serifs; CGFloat lightness; } Ink;
 
 // The ink of a picture drawn at scale: its height and width, and the weight of ink across its middle line, in points;
 // the number of strokes that cross the middle line; and the side the top line reaches past the stem to
 // (1 to the right, as the serif of [, -1 to the left, as that of ], 0 neither).
 static Ink InkOf(NSString *pdf, CGFloat scale) {
-    Ink ink = {0, 0, 0, 0, 0};
+    Ink ink = {0, 0, 0, 0, 0, -1};
     CGPDFDocumentRef document = CGPDFDocumentCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:pdf]);
     if (!document || CGPDFDocumentGetNumberOfPages(document) != 1) { if (document) CGPDFDocumentRelease(document); return ink; }
     CGPDFPageRef page = CGPDFDocumentGetPage(document, 1);
@@ -59,7 +60,16 @@ static Ink InkOf(NSString *pdf, CGFloat scale) {
     if (top >= 0) {
         size_t middle = (size_t)(top + bottom) / 2, across = 0;
         for (size_t x = 0; x < w; x++) across += pixels[(middle * w + x) * 4 + 3];
-        ink = (Ink){(bottom - top + 1) / scale, (right - left + 1) / scale, across / 255.0 / scale, 0, 0};
+        ink = (Ink){(bottom - top + 1) / scale, (right - left + 1) / scale, across / 255.0 / scale, 0, 0, -1};
+        // The color of the ink: the mean of the unpremultiplied gray of its clearly inked pixels, 0 black, 1 white.
+        double graySum = 0; long grayCount = 0;
+        for (size_t i = 0; i < w * h; i++) {
+            uint8_t a = pixels[i * 4 + 3];
+            if (a < 128) continue;
+            graySum += (pixels[i * 4] + pixels[i * 4 + 1] + pixels[i * 4 + 2]) / 3.0 / a;
+            grayCount++;
+        }
+        if (grayCount) ink.lightness = graySum / grayCount;
         // Strokes: runs of clearly inked pixels across the middle line.
         BOOL inside = NO;
         double stemSum = 0, stemWeight = 0;
@@ -106,6 +116,14 @@ int main(int argc, const char *argv[]) {
             // At 1x a stroke covers less than a pixel, so the strokes are counted at 4x only.
             if (scale > 1) Expect(open.strokes == 1 && close.strokes == 1 && bar.strokes == 1 && bars.strokes == 2,
                    name([NSString stringWithFormat:@"[, ] and | have one stroke and \\| two (%d, %d, %d, %d)", open.strokes, close.strokes, bar.strokes, bars.strokes]));
+            BOOL dark = [mode isEqual:@"dark"];
+            BOOL inked = YES;
+            for (NSValue *each in @[[NSValue valueWithBytes:&open objCType:@encode(Ink)], [NSValue valueWithBytes:&close objCType:@encode(Ink)],
+                                    [NSValue valueWithBytes:&bar objCType:@encode(Ink)], [NSValue valueWithBytes:&bars objCType:@encode(Ink)]]) {
+                Ink one; [each getValue:&one];
+                inked = inked && one.lightness >= 0 && (dark ? one.lightness > 0.75 : one.lightness < 0.25);
+            }
+            if (scale > 1) Expect(inked, name([NSString stringWithFormat:@"[, ], | and \\| are drawn in %@ ink (%.2f, %.2f, %.2f, %.2f)", dark ? @"white" : @"black", open.lightness, close.lightness, bar.lightness, bars.lightness]));
             Expect(open.stem >= 0.7 && close.stem >= 0.7 && bar.stem >= 0.7,
                    name([NSString stringWithFormat:@"the strokes of [, ] and | are no hairlines (%.2f, %.2f, %.2f pt)", open.stem, close.stem, bar.stem]));
             CGFloat last = 0;
