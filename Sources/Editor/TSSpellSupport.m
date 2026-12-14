@@ -78,27 +78,27 @@ static BOOL LineIsBlank(TSSpellMask *mask, NSRange line)
     return [original rangeOfCharacterFromSet:text options:NSLiteralSearch range:source].location == NSNotFound;
 }
 
-// The paragraph of the masked text around `index`, within `bounds`: the lines up
-// to the blank lines before and after it, or the blank line at `index`.
-static NSRange ParagraphRange(TSSpellMask *mask, NSUInteger index, NSRange bounds)
+// The paragraphs of the masked text, in order and covering all of it: each is
+// the lines between blank lines, or a run of blank lines. Found in one pass.
+static NSArray<NSValue *> *Paragraphs(TSSpellMask *mask)
 {
     NSString *s = mask.masked;
-    NSRange line = [s lineRangeForRange:NSMakeRange(index, 0)];
-    if (LineIsBlank(mask, line)) return NSIntersectionRange(line, bounds);
-    NSUInteger start = line.location, end = NSMaxRange(line);
-    while (start > bounds.location) {
-        NSRange previous = [s lineRangeForRange:NSMakeRange(start - 1, 0)];
-        if (LineIsBlank(mask, previous)) break;
-        start = previous.location;
+    NSMutableArray<NSValue *> *paragraphs = [NSMutableArray array];
+    NSUInteger start = 0, index = 0;
+    BOOL blank = NO;
+    while (index < s.length) {
+        NSUInteger lineEnd;
+        [s getLineStart:NULL end:&lineEnd contentsEnd:NULL forRange:NSMakeRange(index, 0)];
+        BOOL lineBlank = LineIsBlank(mask, NSMakeRange(index, lineEnd - index));
+        if (index > start && lineBlank != blank) {
+            [paragraphs addObject:[NSValue valueWithRange:NSMakeRange(start, index - start)]];
+            start = index;
+        }
+        blank = lineBlank;
+        index = lineEnd;
     }
-    while (end < NSMaxRange(bounds)) {
-        NSRange next = [s lineRangeForRange:NSMakeRange(end, 0)];
-        if (LineIsBlank(mask, next)) break;
-        end = NSMaxRange(next);
-    }
-    start = MAX(start, bounds.location);
-    end = MIN(end, NSMaxRange(bounds));
-    return NSMakeRange(start, end - start);
+    if (s.length > start) [paragraphs addObject:[NSValue valueWithRange:NSMakeRange(start, s.length - start)]];
+    return paragraphs;
 }
 
 // A piece of the masked text that has words and is checked in one language:
@@ -219,6 +219,7 @@ static char TSSpellPiecesKey;
     BOOL greekDocument = IsGreekLanguage(document);
     NSCharacterSet *wordCharacters = [NSCharacterSet alphanumericCharacterSet];
     NSMutableArray<TSSpellPiece *> *pieces = [NSMutableArray array];
+    __block NSArray<NSValue *> *paragraphs = nil;                 // found when first needed
     void (^add)(NSRange, NSString *, BOOL, BOOL) = ^(NSRange range, NSString *language, BOOL checked, BOOL greek) {
         if ([masked rangeOfCharacterFromSet:wordCharacters options:NSLiteralSearch range:range].location == NSNotFound) return;
         if (!checked || !greek) {
@@ -227,9 +228,14 @@ static char TSSpellPiecesKey;
             [pieces addObject:piece];
             return;
         }
-        for (NSUInteger i = range.location; i < NSMaxRange(range); ) {
-            NSRange paragraph = ParagraphRange(mask, i, range);
-            i = MAX(NSMaxRange(paragraph), i + 1);
+        if (!paragraphs) paragraphs = Paragraphs(mask);
+        NSUInteger lo = 0, hi = paragraphs.count;        // the first paragraph that ends after the range starts
+        while (lo < hi) {
+            NSUInteger mid = lo + (hi - lo) / 2;
+            if (NSMaxRange(paragraphs[mid].rangeValue) <= range.location) lo = mid + 1; else hi = mid;
+        }
+        for (NSUInteger k = lo; k < paragraphs.count && paragraphs[k].rangeValue.location < NSMaxRange(range); k++) {
+            NSRange paragraph = NSIntersectionRange(paragraphs[k].rangeValue, range);
             if ([masked rangeOfCharacterFromSet:wordCharacters options:NSLiteralSearch range:paragraph].location == NSNotFound) continue;
             TSSpellPiece *piece = [TSSpellPiece new];
             piece.range = paragraph; piece.language = language;

@@ -201,6 +201,17 @@ int main(void)
         NSTimeInterval typingSeconds = -start.timeIntervalSinceNow;
         printf("Check While Typing over 4000 lines of Greek: %.0f ms, %lu words excluded\n", typingSeconds * 1000, (unsigned long)excluded);
         if (typingSeconds > 0.5 || excluded != 4000) { puts("FAIL: Check While Typing in a long Greek text"); failures++; }
+        // One long line with many pieces in another language stays quick too; the German words end
+        // the Ancient Greek before them, so the last word is checked.
+        NSMutableString *longLine = [NSMutableString string];
+        for (NSUInteger pair = 0; pair < 4000; pair++) [longLine appendString:@"ἀσκόν \\foreignlanguage{german}{Buch} "];
+        [longLine appendString:@"zzbad"];
+        mask = [[TSSpellExclusions sharedExclusions] maskForText:longLine];
+        start = [NSDate date];
+        BOOL lastExcluded = [TSSpellSupport mask:mask excludesSpellingInRange:[longLine rangeOfString:@"zzbad"]];
+        NSTimeInterval lineSeconds = -start.timeIntervalSinceNow;
+        printf("Check While Typing in one line of 4000 pieces: %.0f ms, zzbad excluded=%d\n", lineSeconds * 1000, lastExcluded);
+        if (lineSeconds > 0.1 || lastExcluded) { puts("FAIL: Check While Typing in one long line"); failures++; }
 
         sDocumentLanguage = @"en";
         mask = [[TSSpellExclusions sharedExclusions] maskForText:@"ἀσκόν zzbad"];
