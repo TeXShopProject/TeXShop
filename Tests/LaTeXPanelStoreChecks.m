@@ -988,8 +988,8 @@ static void CheckSecondAudit(void)
 	TSLaTeXPanelStore *store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset", @"Command": @"changed"}, future, @{@"ID": @"Math.6/varnothing"}]}}}), &defaults);
 	[store resetButton:@"Math.6"];
 	NSDictionary *entry = defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Math.6"];
-	Check(TSLaTeXPanelPropertyListsEqual(entry, (@{@"Shapes": @[future]})) && [[store buttonWithIdentifier:@"Math.6"] isEqual:[Catalog defaultButtonWithIdentifier:@"Math.6"]],
-		  [NSString stringWithFormat:@"second 01: Reset Button keeps an unknown shape %@", entry]);
+	Check(TSLaTeXPanelPropertyListsEqual(entry, (@{@"Shapes": @[@{@"ID": @"Math.6/emptyset"}, future]})) && [[store buttonWithIdentifier:@"Math.6"] isEqual:[Catalog defaultButtonWithIdentifier:@"Math.6"]],
+		  [NSString stringWithFormat:@"second 01: Reset Button keeps an unknown shape in its place (fourth 02) %@", entry]);
 	// The unknown shape before the shapes it came with, and they in another order: set back, the unknown one kept.
 	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[future, @{@"ID": @"Math.6/varnothing", @"Command": @"\\v"}, @{@"ID": @"Math.6/emptyset"}], @"Chosen": @"Math.6/Other",
 		@"Removed": @[@"Math.6/varnothing", @"Math.6/Gone"], @"Later": @YES}}}), &defaults);
@@ -1013,7 +1013,7 @@ static void CheckSecondAudit(void)
 	store = StoreWith(V(@{@"Custom": @[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/0", @"Command": @"changed"}, futureCustom]}]}), &defaults);
 	[store resetButton:@"Customized.0"];
 	NSArray *custom = defaults.values[TSLaTeXPanelButtonsKey][@"Custom"];
-	Check(TSLaTeXPanelPropertyListsEqual(custom, (@[@{@"ID": @"Customized.0", @"Shapes": @[futureCustom]}])) && [[store buttonWithIdentifier:@"Customized.0"] isEqual:[Catalog defaultButtonWithIdentifier:@"Customized.0"]],
+	Check(TSLaTeXPanelPropertyListsEqual(custom, (@[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/0"}, futureCustom]}])) && [[store buttonWithIdentifier:@"Customized.0"] isEqual:[Catalog defaultButtonWithIdentifier:@"Customized.0"]],
 		  [NSString stringWithFormat:@"second 01: Reset Button of Customized.0 keeps an unknown shape %@", custom]);
 	// The ID of the shape set back stays when a later element of it follows, also when a shape of the user's went before.
 	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": User(8), @"Command": @"\\u"}, @{@"ID": @"Math.6/varnothing", @"Command": @"\\v"}, @{@"ID": @"Math.6/varnothing", @"Command": @"\\w"}]}}}), &defaults);
@@ -1131,8 +1131,63 @@ static void CheckThirdAudit(void)
 	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/varnothing", @"Command": @"\\v"}, future, @{@"ID": @"Math.6/emptyset", @"Command": @"\\e"}]}}}), &defaults);
 	[store resetButton:@"Math.6"];
 	shapes = Raw(defaults, @"Math.6");
-	Check(TSLaTeXPanelPropertyListsEqual(shapes, (@[future])) && [Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])],
-		  [NSString stringWithFormat:@"third 02: with nothing to keep, only the unknown shape is listed %@", shapes]);
+	Check(TSLaTeXPanelPropertyListsEqual(shapes, (@[@{@"ID": @"Math.6/emptyset"}, future])) && [Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])],
+		  [NSString stringWithFormat:@"third 02: with nothing else to keep, the shape before the unknown one keeps its ID so that it stays second %@", shapes]);
+}
+
+// Fourth audit of the implementation: 01 Reset Button never lets a repeat not shown come before the element of its
+// shape, 02 a shape set back keeps its ID when an element not shown follows it.
+static void CheckFourthAudit(void)
+{
+	TSMemoryDefaults *defaults = nil;
+	// 01: a changed varnothing, a repeat of it not shown, a changed emptyset. The places of varnothing and emptyset
+	// cannot be refilled in the order they came with, as the repeat would come before varnothing.
+	NSDictionary *repeat = @{@"ID": @"Math.6/varnothing", @"Command": @"hidden command", @"FutureStyle": @"keep"};
+	NSDictionary *value = V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/varnothing", @"Command": @"changed V"}, repeat,
+		@{@"ID": @"Math.6/emptyset", @"Command": @"changed E"}]}}});
+	TSLaTeXPanelStore *store = StoreWith(value, &defaults);
+	TSLaTeXPanelReplacement *replacement = [store replacementResettingButton:@"Math.6"];
+	TSLaTeXPanelStoreWrite *write = [store resetButton:@"Math.6"];
+	NSArray *raw = Raw(defaults, @"Math.6");
+	TSLaTeXPanelButton *button = [store buttonWithIdentifier:@"Math.6"];
+	Check(write != nil && replacement.lostUnknownItemCount == 0 && [Commands(button) isEqual:(@[@"\\emptyset", @"\\varnothing"])]
+		  && [button.implicitShape.identifier isEqual:@"Math.6/emptyset"]
+		  && TSLaTeXPanelPropertyListsEqual(raw, (@[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/varnothing"}, repeat])),
+		  [NSString stringWithFormat:@"fourth 01: the shapes come as they came with and the repeat is kept after its shape (%lu) %@ %@",
+		   (unsigned long)replacement.lostUnknownItemCount, raw, Commands(button)]);
+	// The same with an unknown shape between them: every repeat still follows the element of its shape.
+	NSDictionary *future = @{@"ID": @"Math.6/Future"};
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/varnothing", @"Command": @"changed V"}, future, repeat,
+		@{@"ID": @"Math.6/emptyset", @"Command": @"changed E"}]}}}), &defaults);
+	[store resetButton:@"Math.6"];
+	raw = Raw(defaults, @"Math.6");
+	NSUInteger first = [raw indexOfObject:@{@"ID": @"Math.6/varnothing"}];
+	Check(first != NSNotFound && first < [raw indexOfObject:repeat] && [raw containsObject:future]
+		  && [Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])],
+		  [NSString stringWithFormat:@"fourth 01: with an unknown shape too, varnothing comes before its repeat %@", raw]);
+	// A repeat of emptyset that the places as they were keep behind it stays where it was.
+	NSDictionary *repeatE = @{@"ID": @"Math.6/emptyset", @"Command": @"hidden E"};
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/varnothing", @"Command": @"changed V"},
+		@{@"ID": @"Math.6/emptyset", @"Command": @"changed E"}, repeatE]}}}), &defaults);
+	[store resetButton:@"Math.6"];
+	raw = Raw(defaults, @"Math.6");
+	Check(TSLaTeXPanelPropertyListsEqual(raw, (@[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/varnothing"}, repeatE]))
+		  && [Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])],
+		  [NSString stringWithFormat:@"fourth 01: a repeat that follows both shapes stays last %@", raw]);
+
+	// 02: with no key to keep, the unknown shape keeps its place wherever it is.
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[future, @{@"ID": @"Math.6/varnothing", @"Command": @"\\v"},
+		@{@"ID": @"Math.6/emptyset", @"Command": @"\\e"}]}}}), &defaults);
+	[store resetButton:@"Math.6"];
+	raw = Raw(defaults, @"Math.6");
+	Check(TSLaTeXPanelPropertyListsEqual(raw, (@[future])), [NSString stringWithFormat:@"fourth 02: an unknown shape first stays first alone %@", raw]);
+	store = StoreWith(V(@{@"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/varnothing", @"Command": @"\\v"},
+		@{@"ID": @"Math.6/emptyset", @"Command": @"\\e"}, future]}}}), &defaults);
+	[store resetButton:@"Math.6"];
+	raw = Raw(defaults, @"Math.6");
+	Check(TSLaTeXPanelPropertyListsEqual(raw, (@[@{@"ID": @"Math.6/emptyset"}, @{@"ID": @"Math.6/varnothing"}, future]))
+		  && [Commands([store buttonWithIdentifier:@"Math.6"]) isEqual:(@[@"\\emptyset", @"\\varnothing"])],
+		  [NSString stringWithFormat:@"fourth 02: an unknown shape last stays third, both shapes keep their IDs %@", raw]);
 }
 
 int main(int argc, char **argv)
@@ -1165,6 +1220,7 @@ int main(int argc, char **argv)
 		CheckAdviceAndLosses();
 		CheckSecondAudit();
 		CheckThirdAudit();
+		CheckFourthAudit();
 		if (failures) {
 			fprintf(stderr, "%d of %d checks failed\n", failures, failures + passes);
 			return 1;

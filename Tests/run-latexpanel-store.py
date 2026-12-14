@@ -5,7 +5,8 @@ small, the four states of the stored value, Import, Export, Reset All and leavin
 elsewhere, and taking completion.plist and LaTeXPanelShapes in once. The catalog in the source tree must be what
 make-latexpanel-catalog.py makes.
 
-  --mutations   also check that the checks find deliberate faults"""
+  --mutations   also check that the checks find deliberate faults
+  --only=A,B     with --mutations, only those whose names contain A or B"""
 from pathlib import Path
 import os, subprocess, sys, tempfile
 from source_tree import include_args, source_file
@@ -48,6 +49,8 @@ MUTATIONS = {
     'Reset Button of a custom button drops its later elements': ('[self entryResettingButton:original old:old] ?: @{TSIDKey:', 'nil ?: @{TSIDKey:'),
     'a duplicate of a shape not shown is deleted as a shape': ('[shown containsObject:TSLaTeXPanelNormalizedIdentifier(duplicate)]', 'YES'),
     'a button past 30 is reset first': ('				if (beyond) {\n', '				if (NO) {\n'),
+    'Reset Button refills the places behind a repeat': ('	BOOL inPlaces = TSElementsComeFirst(merged, items, elements);', '	BOOL inPlaces = YES;'),
+    'Reset Button moves an unknown shape when nothing is kept': ('				|| (holdsPlace && [elements indexOfObjectIdenticalTo:merged[j]] == NSNotFound)) {', '				|| NO) {'),
     'keys inside a shape are not counted': ('					add([NSString stringWithFormat:@"%@.%@", at, key], element[key]);', '					(void)at;'),
 }
 
@@ -77,7 +80,10 @@ result = run(original)
 print(result.stdout, end=''); print(result.stderr, end='', file=sys.stderr)
 assert result.returncode == 0, 'the LaTeX Panel store checks failed'
 if '--mutations' in sys.argv:
+    only = [o for a in sys.argv if a.startswith('--only=') for o in a[len('--only='):].split(',')]
     for name, (before, after) in MUTATIONS.items():
+        if only and not any(o in name for o in only):
+            continue
         assert original.count(before) == 1, name
         r = run(original.replace(before, after))
         assert r.returncode != 0, 'mutation went unnoticed: ' + name

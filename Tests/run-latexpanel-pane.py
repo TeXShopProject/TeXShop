@@ -15,6 +15,7 @@ pane_source = source_file(root, 'TSLaTeXPanelPaneController.m')
 panel_source = source_file(root, 'TSLaTeXPanelController.m')
 store_source = source_file(root, 'TSLaTeXPanelStore.m')
 grid_source = source_file(root, 'TSLaTeXPanelButtonGrid.m')
+button_source = source_file(root, 'TSLaTeXPanelButton.m')
 MUTATIONS = {
     'a save of what is saved clears the field': (pane_source, '		// As saved already: nothing is written, and the field keeps its own Undo and Redo.\n		self.committing = NO;\n',
                                                  '		self.committing = NO;\n		[[view undoManager] removeAllActions];\n'),
@@ -44,6 +45,9 @@ MUTATIONS = {
     'the grid tells no count below two': (grid_source, '	if (item.listedShapeCount == 1)\n', '	if (item.listedShapeCount < 2)\n		;\n	else if (item.listedShapeCount == 1)\n'),
     'the chevron drawn as its template': (grid_source, '			[tinted drawInRect:place fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];',
                                          '			(void)tinted; [chevron drawInRect:place fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:0.6 respectFlipped:YES hints:nil];'),
+    'a VoiceOver action finds its button by the cell': (panel_source, '		for (TSLaTeXPanelButton *now in [store buttonsOfGroup:group])\n			if (TSLaTeXPanelIdentifiersMatch(now.identifier, buttonIdentifier))\n				return now;\n		return nil;',
+                                                        '		TSLaTeXPanelButton *now = [store buttonOfTag:tag inGroup:group];\n		return TSLaTeXPanelIdentifiersMatch(now.identifier, buttonIdentifier) ? now : nil;'),
+    'a mark alone names a shape by nothing': (button_source, '	if (!TSIsInvisibleGrapheme(plain))\n		return plain;', '	return plain;'),
     'Edit This Button… always succeeds': (panel_source, '		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];',
                                           '		[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];\n		return YES;'),
 }

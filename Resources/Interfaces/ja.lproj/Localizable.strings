@@ -741,7 +741,7 @@
 "Import…" = "読み込む…";
 "Insert “%@”" = "「%@」を入力";
 "Inserted Text" = "入る文字列";
-"Items made by another version that are removed: %lu." = "ほかのバージョンが作った項目で、消えるもの：%lu個。";
+"Items the LaTeX Panel does not show that are removed: %lu." = "LaTeXパネルに表示されない項目で、消えるもの：%lu個。";
 "LaTeX Panel Buttons" = "LaTeXパネルのボタン";
 "LaTeX Panel Settings…" = "LaTeXパネルの設定…";
 "Move Down" = "下へ";

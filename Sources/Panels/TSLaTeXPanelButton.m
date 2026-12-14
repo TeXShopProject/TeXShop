@@ -127,6 +127,16 @@ NSString *TSLaTeXPanelTextTitle(NSString *command)
 	return [marks count] ? [marks componentsJoinedByString:@""] : nil;
 }
 
+NSString *TSLaTeXPanelShapeName(NSString *command)
+{
+	NSString *plain = TSLaTeXPanelPlainCommand(command);
+	if (!TSIsInvisibleGrapheme(plain))
+		return plain;
+	// Nothing visible without the marks: the marks, as the title of the button has them (rule iv).
+	NSString *title = TSLaTeXPanelTextTitle(command);
+	return title ?: plain;
+}
+
 #pragma mark -
 
 @implementation TSLaTeXPanelShape

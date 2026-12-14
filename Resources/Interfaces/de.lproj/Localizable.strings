@@ -721,7 +721,7 @@
 "Import…" = "Importieren …";
 "Insert “%@”" = "„%@“ einsetzen";
 "Inserted Text" = "Eingesetzter Text";
-"Items made by another version that are removed: %lu." = "Entfernte Einträge einer anderen Version: %lu.";
+"Items the LaTeX Panel does not show that are removed: %lu." = "Entfernte Einträge, die die LaTeX-Palette nicht zeigt: %lu.";
 "LaTeX Panel Buttons" = "Tasten der LaTeX-Palette";
 "LaTeX Panel Settings…" = "Einstellungen der LaTeX-Palette …";
 "Move Down" = "Nach unten";

@@ -165,9 +165,11 @@ static id MakeStandIn(Class class)
 
 static NSUInteger BroughtForward;
 static void CountBringForward(id window, SEL selector, id sender) { BroughtForward++; }
+static NSMenu *LastPoppedMenu;
 static BOOL CountPopUp(id menu, SEL selector, NSMenuItem *item, NSPoint location, NSView *view)
 {
 	PoppedMenus++;
+	LastPoppedMenu = menu;
 	return NO;
 }
 // A click on a cell of a matrix: in its corner of other shapes, or in its middle.
@@ -528,10 +530,16 @@ static void CheckPane(void)
 	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { question = alert.messageText; advice = alert.informativeText; completion(NSAlertSecondButtonReturn); };
 	[pane showGroup:@"Math" button:@"Math.6"];
 	[pane resetButton:nil];
-	Check([question isEqual:@"Reset this LaTeX Panel button to its default?"] && [advice containsString:@"Items made by another version that are removed: 1."]
+	Check([question isEqual:@"Reset this LaTeX Panel button to its default?"] && [advice containsString:@"Items the LaTeX Panel does not show that are removed: 1."] && ![advice containsString:@"another version"]
 		  && [advice containsString:@"The present settings are saved in"] && ![advice containsString:@"Buttons that change"]
 		  && [defaults.values[TSLaTeXPanelButtonsKey] isEqual:withRepeat],
 		  [NSString stringWithFormat:@"Reset Button that removes a repeat asks first; cancelled, nothing changes: %@ / %@", question, advice]);
+	// Reset All tells the same line (fourth audit 05).
+	question = advice = nil;
+	[pane resetAllButtons:nil];
+	Check([question isEqual:@"Reset all LaTeX Panel buttons to their defaults?"] && [advice containsString:@"Items the LaTeX Panel does not show that are removed: "]
+		  && ![advice containsString:@"another version"] && [defaults.values[TSLaTeXPanelButtonsKey] isEqual:withRepeat],
+		  [NSString stringWithFormat:@"Reset All tells what the panel does not show and goes, not who made it: %@ / %@", question, advice]);
 	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) { question = alert.messageText; advice = alert.informativeText; completion(NSAlertFirstButtonReturn); };
 	[pane resetButton:nil];
 	Check(![store hasStoredEntryForButton:@"Math.6"] && [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count] == backupsBefore + 1,
@@ -753,6 +761,66 @@ static void CheckPanel(NSString *nib)
 	CurrentFake = nil;
 	Check(math.menu.numberOfItems == 6, @"a right-click on a button with two shapes: Insert, the shapes, Edit This Button…");
 	CurrentFake = nil;
+
+	// A shape whose command is a mark alone is named by the mark, as the title of the button is (rule iv): in the
+	// right-click menu, the chevron's menu and the VoiceOver actions (fourth audit 04).
+	TSLaTeXPanelShape *sample = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Math.6/x" command:@"  #INS#\n" defaultCommand:nil pictureName:nil];
+	Check([TSLaTeXPanelShapeName(sample.command) isEqual:@"#INS#"] && [TSLaTeXPanelShapeName(@"\\a#SEL#") isEqual:@"\\a"]
+		  && [TSLaTeXPanelShapeName(@"#SEL##PASTE#") isEqual:@"#SEL##PASTE#"],
+		  [NSString stringWithFormat:@"the name of a shape: the marks only when nothing else shows (%@)", TSLaTeXPanelShapeName(sample.command)]);
+	for (NSString *mark in @[@"#SEL#", @"#PASTE#", @"#INS#"]) {
+		[pane showGroup:@"Math" button:@"Math.6"];
+		[pane selectShape:@"Math.6/emptyset"];
+		Type(pane, pane.commandView, mark);
+		[pane commitPendingEdit];
+		NSArray<NSAccessibilityCustomAction *> *named = [math cellWithTag:6].accessibilityCustomActions;
+		ClickAt(math, 6, NO, NSEventTypeRightMouseDown);
+		[math.menu.delegate menuNeedsUpdate:math.menu];
+		CurrentFake = nil;
+		NSString *insert = [NSString stringWithFormat:@"Insert “%@”", mark];
+		LastPoppedMenu = nil;
+		ClickAt(math, 6, YES, NSEventTypeLeftMouseUp);
+		[panel putmath:math];
+		CurrentFake = nil;
+		NSMenu *chevron = LastPoppedMenu;
+		Check(named.count == 4 && [named[0].name isEqual:insert] && [named[1].name isEqual:mark]
+			  && math.menu.numberOfItems == 6 && [[math.menu itemAtIndex:0].title isEqual:insert] && [[math.menu itemAtIndex:2].title isEqual:mark]
+			  && chevron.numberOfItems == 2 && [[chevron itemAtIndex:0].title isEqual:mark],
+			  [NSString stringWithFormat:@"fourth 04: %@ alone is named by itself: actions %@, menu %@, chevron %@", mark,
+			   [named valueForKey:@"name"], [math.menu.itemArray valueForKey:@"title"], [chevron.itemArray valueForKey:@"title"]]);
+	}
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+
+	// An action is for its button wherever the button goes: moved, the actions made before still work; deleted, they
+	// fail (fourth audit 03).
+	NSMatrix *customMatrix = [panel valueForKey:@"custombuttonmatrix"];
+	NSArray<NSAccessibilityCustomAction *> *beforeMoving = [customMatrix cellWithTag:0].accessibilityCustomActions;
+	NSMutableArray<TSLaTeXPanelButton *> *reordered = [[store buttonsOfGroup:TSLaTeXPanelGroupCustomized] mutableCopy];
+	NSString *movedCommand = [reordered[0].displayedShape.command copy];
+	[reordered exchangeObjectAtIndex:0 withObjectAtIndex:1];
+	[store setCustomButtons:reordered];
+	NSArray<NSAccessibilityCustomAction *> *afterMoving = [customMatrix cellWithTag:1].accessibilityCustomActions;
+	[pane showGroup:@"Greek" button:@"Greek.0"];
+	[listener.posted removeAllObjects];
+	BOOL insertedAfterMove = beforeMoving.firstObject.handler();
+	BOOL editedAfterMove = beforeMoving.lastObject.handler();
+	Check(beforeMoving.count == afterMoving.count && [[beforeMoving valueForKey:@"name"] isEqual:[afterMoving valueForKey:@"name"]]
+		  && insertedAfterMove && [listener.posted isEqual:@[movedCommand]] && editedAfterMove && [pane.buttonIdentifier isEqual:@"Customized.0"],
+		  [NSString stringWithFormat:@"fourth 03: the actions of a button moved still do what they say (insert %d %@, edit %d, %@)",
+		   insertedAfterMove, listener.posted, editedAfterMove, pane.buttonIdentifier]);
+	NSArray<NSAccessibilityCustomAction *> *ofDeleted = [customMatrix cellWithTag:1].accessibilityCustomActions;
+	NSMutableArray<TSLaTeXPanelButton *> *without = [[store buttonsOfGroup:TSLaTeXPanelGroupCustomized] mutableCopy];
+	[without removeObjectAtIndex:1];
+	[store setCustomButtons:without];
+	[pane showGroup:@"Greek" button:@"Greek.0"];
+	[listener.posted removeAllObjects];
+	asked = settings.asked.count;
+	Check(ofDeleted.count >= 2 && !ofDeleted.firstObject.handler() && !ofDeleted.lastObject.handler() && listener.posted.count == 0
+		  && settings.asked.count == asked && [pane.buttonIdentifier isEqual:@"Greek.0"],
+		  @"fourth 03: the actions of a button deleted fail, inserting and asking for nothing");
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
 
 	// Show LaTeX Panel from the settings with no source window in front only sets the panel to be shown; a source
 	// window in front shows it.

@@ -239,6 +239,21 @@ static NSArray *TSMergedList(NSArray *old, NSDictionary<NSString *, NSNumber *> 
 	return list;
 }
 
+// Whether in `list` the element of each item (`elements`, of the normalized identifiers `items`) comes before every
+// other element of its identifier, so that it is the one shown.
+static BOOL TSElementsComeFirst(NSArray *list, NSArray<NSString *> *items, NSArray *elements)
+{
+	for (NSUInteger k = 0; k < [elements count]; k++) {
+		NSUInteger at = [list indexOfObjectIdenticalTo:elements[k]];
+		if (at == NSNotFound)
+			continue;
+		for (NSUInteger j = 0; j < at; j++)
+			if ([TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(list[j]) ?: @"") isEqualToString:items[k]])
+				return NO;
+	}
+	return YES;
+}
+
 #pragma mark - Checking a value (import and export)
 
 @interface TSLaTeXPanelChecker : NSObject
@@ -1026,9 +1041,11 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 // choice goes, whatever it names (the button shows the choice, a shape this version does not know too). What the
 // button does not show stays where it was, as it was: the later elements of an identifier, shapes and keys this version
 // does not know, removed shapes it does not know, keys inside the elements set back. What is not of its kind and only this puts right (a title of a button that is not custom, an element without an
-// ID, a choice that is not text) goes. As when saving, the shapes it came with need not be listed, but a shape before
-// which an element of its identifier follows keeps its first element (else the later one would come up in its place),
-// and so do the shapes before it. Nil when nothing is left (for a custom button, nothing but its ID).
+// ID, a choice that is not text) goes. When those places would put a shape after a repeat of it, the shapes come first
+// and what the button does not show follows as it was. As when saving, the shapes it came with need not be listed, but a
+// shape before which an element of its identifier follows keeps its first element (else the later one would come up in
+// its place), so does one in a place it had before which an element not shown follows (else that one would move), and
+// so do the shapes before it. Nil when nothing is left (for a custom button, nothing but its ID).
 - (NSDictionary *_Nullable)entryResettingButton:(TSLaTeXPanelButton *)original old:(NSDictionary *_Nullable)old
 {
 	BOOL custom = [original isCustom];
@@ -1079,15 +1096,34 @@ static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 			[inOrder addObject:item];
 		}
 	NSMutableArray *merged = [TSMergedList(list, refilled, gone, items, elements, inOrder) mutableCopy];
+	// Refilled so, a shape may come after a repeat of its identifier (the place of varnothing behind the repeat of it
+	// that followed the first), and the repeat would be shown in its place. Then the shapes come first in the order
+	// they came with, and what the button does not show follows as it was: the order shown and every element are kept,
+	// though not the places of the elements not shown.
+	BOOL inPlaces = TSElementsComeFirst(merged, items, elements);
+	if (!inPlaces) {
+		NSMutableIndexSet *used = [NSMutableIndexSet indexSet];
+		for (NSNumber *place in [shown allValues])
+			[used addIndex:[place unsignedIntegerValue]];
+		merged = [elements mutableCopy];
+		for (NSUInteger i = 0; i < [list count]; i++)
+			if (![used containsIndex:i] && ![gone containsObject:TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(list[i]) ?: @"")])
+				[merged addObject:list[i]];
+	}
+	// A shape set back keeps its element, an ID alone at least, when a repeat of it follows (the repeat would come up in
+	// its place), and, in the place of an element it had, when an element not shown follows (that element would lose
+	// its place). So do the shapes before it, or the order would change.
 	NSUInteger keep = 0;
 	for (NSUInteger k = 0; k < [elements count]; k++) {
 		if ([elements[k] count] > 1) {
 			keep = k + 1;
 			continue;
 		}
+		BOOL holdsPlace = inPlaces && refilled[items[k]] != nil;
 		NSUInteger at = [merged indexOfObjectIdenticalTo:elements[k]];
 		for (NSUInteger j = at + 1; at != NSNotFound && j < [merged count]; j++)
-			if ([TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(merged[j]) ?: @"") isEqualToString:items[k]]) {
+			if ([TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(merged[j]) ?: @"") isEqualToString:items[k]]
+				|| (holdsPlace && [elements indexOfObjectIdenticalTo:merged[j]] == NSNotFound)) {
 				keep = k + 1;
 				break;
 			}

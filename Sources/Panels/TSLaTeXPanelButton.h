@@ -25,6 +25,9 @@ FOUNDATION_EXPORT NSString *_Nullable TSLaTeXPanelInsertedName(NSString *command
 FOUNDATION_EXPORT NSString *_Nullable TSLaTeXPanelTextTitle(NSString *command);
 /// A text without the marks #SEL#, #INS# and #PASTE#, as VoiceOver reads a command.
 FOUNDATION_EXPORT NSString *TSLaTeXPanelPlainCommand(NSString *command);
+/// The name of a shape in the menus of a button and its VoiceOver actions: its command without the marks #SEL#, #INS#
+/// and #PASTE#, or the marks themselves when nothing else is visible (as rule iv of a title).
+FOUNDATION_EXPORT NSString *TSLaTeXPanelShapeName(NSString *command);
 
 @interface TSLaTeXPanelShape : NSObject <NSCopying>
 

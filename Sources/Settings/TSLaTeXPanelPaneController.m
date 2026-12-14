@@ -1747,7 +1747,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 		[lines addObject:[NSString localizedStringWithFormat:NSLocalizedString(@"Buttons that change: %lu. Buttons whose changes are lost: %lu.", @"Settings › LaTeX Panel: what Import or Reset All changes"),
 			(unsigned long)replacement.changedButtonCount, (unsigned long)replacement.lostChangeCount]];
 	if (replacement.lostUnknownItemCount > 0)
-		[lines addObject:[NSString localizedStringWithFormat:NSLocalizedString(@"Items made by another version that are removed: %lu.", @"Settings › LaTeX Panel: what Import or Reset All removes"),
+		[lines addObject:[NSString localizedStringWithFormat:NSLocalizedString(@"Items the LaTeX Panel does not show that are removed: %lu.", @"Settings › LaTeX Panel: what Import, Reset All or Reset Button removes that the panel does not show, whatever made it"),
 			(unsigned long)replacement.lostUnknownItemCount]];
 	if (replacement.isRecovery)
 		[lines addObject:NSLocalizedString(@"The present settings, which this version cannot change, are moved to the backups.", @"Settings › LaTeX Panel: leaving the read-only state")];

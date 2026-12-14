@@ -721,7 +721,7 @@
 "Import…" = "가져오기…";
 "Insert “%@”" = "“%@” 입력";
 "Inserted Text" = "입력되는 문자열";
-"Items made by another version that are removed: %lu." = "다른 버전이 만든 항목 중 삭제되는 항목: %lu개.";
+"Items the LaTeX Panel does not show that are removed: %lu." = "LaTeX 패널에 표시되지 않는 항목 중 삭제되는 항목: %lu개.";
 "LaTeX Panel Buttons" = "LaTeX 패널 버튼";
 "LaTeX Panel Settings…" = "LaTeX 패널 설정…";
 "Move Down" = "아래로";

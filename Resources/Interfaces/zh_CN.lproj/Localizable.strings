@@ -718,7 +718,7 @@
 "Import…" = "导入…";
 "Insert “%@”" = "插入“%@”";
 "Inserted Text" = "插入的文本";
-"Items made by another version that are removed: %lu." = "将删除的其他版本创建的项目：%lu个。";
+"Items the LaTeX Panel does not show that are removed: %lu." = "将删除的LaTeX面板不显示的项目：%lu个。";
 "LaTeX Panel Buttons" = "LaTeX面板按钮";
 "LaTeX Panel Settings…" = "LaTeX面板设置…";
 "Move Down" = "下移";

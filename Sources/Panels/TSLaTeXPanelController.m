@@ -312,7 +312,7 @@ static id _sharedInstance = nil;
 			} else {
 				[cell setImage:nil];
 				[cell setImagePosition:NSNoImage];
-				[cell setTitle:[face.title length] ? face.title : TSLaTeXPanelPlainCommand(button.displayedShape.command ?: @"")];
+				[cell setTitle:[face.title length] ? face.title : TSLaTeXPanelShapeName(button.displayedShape.command ?: @"")];
 			}
 			[cell setEnabled:face.enabled];
 			[cell setAccessibilityLabel:face.accessibilityLabel];
@@ -518,8 +518,9 @@ static id _sharedInstance = nil;
 
 // The VoiceOver actions of a button, made from the store as saved: Insert, one for each usable shape when it has two
 // or more, and Edit This Button. Used, an action has what is typed in the settings saved first; it is done only when
-// the actions made again would have it (the same button at this place, inserting the same, the shape among its usable
-// shapes); else it inserts nothing, keeps nothing, fails and tells VoiceOver to ask for the actions again.
+// the button, found again by its ID among those of its group wherever it moved, would have it again (Insert of the
+// same shape inserting the same, the shape among its usable shapes inserting the same); else it inserts nothing,
+// keeps nothing, fails and tells VoiceOver to ask for the actions again.
 - (nullable NSArray<NSAccessibilityCustomAction *> *)actionsOfTag:(NSInteger)tag inGroup:(NSString *)group matrix:(nullable NSMatrix *)matrix
 {
 	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
@@ -531,12 +532,15 @@ static id _sharedInstance = nil;
 	__weak TSLaTeXPanelController *weakSelf = self;
 	__weak NSMatrix *weakMatrix = matrix;
 	NSString *buttonIdentifier = button.identifier;
-	// Found again: the button at this place, as the actions were made for it.
+	// Found again: the button the actions were made for, by its ID among the buttons the group shows, wherever it is
+	// now (not by the cell, which may show another button since).
 	TSLaTeXPanelButton *_Nullable (^again)(void) = ^TSLaTeXPanelButton *{
 		[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:weakSelf];
 		[store takeInStoredValue];
-		TSLaTeXPanelButton *now = [store buttonOfTag:tag inGroup:group];
-		return TSLaTeXPanelIdentifiersMatch(now.identifier, buttonIdentifier) ? now : nil;
+		for (TSLaTeXPanelButton *now in [store buttonsOfGroup:group])
+			if (TSLaTeXPanelIdentifiersMatch(now.identifier, buttonIdentifier))
+				return now;
+		return nil;
 	};
 	BOOL (^fail)(void) = ^BOOL{
 		if (weakMatrix != nil)
@@ -545,11 +549,12 @@ static id _sharedInstance = nil;
 	};
 	TSLaTeXPanelShape *displayed = button.displayedShape;
 	if ([displayed isUsable]) {
-		NSString *command = displayed.command;
-		NSString *name = [NSString stringWithFormat:NSLocalizedString(@"Insert “%@”", @"LaTeX Panel: inserts what a button shows"), TSLaTeXPanelPlainCommand(command)];
+		NSString *command = displayed.command, *displayedIdentifier = displayed.identifier;
+		NSString *name = [NSString stringWithFormat:NSLocalizedString(@"Insert “%@”", @"LaTeX Panel: inserts what a button shows"), TSLaTeXPanelShapeName(command)];
 		[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:name handler:^BOOL{
 			TSLaTeXPanelButton *now = again();
-			if (now == nil || ![now.displayedShape isUsable] || ![now.displayedShape.command isEqualToString:command])
+			if (now == nil || ![now.displayedShape isUsable] || ![now.displayedShape.command isEqualToString:command]
+				|| !TSLaTeXPanelIdentifiersMatch(now.displayedShape.identifier, displayedIdentifier))
 				return fail();
 			weakSelf.lastGroup = group;
 			[weakSelf insert:command];
@@ -560,7 +565,7 @@ static id _sharedInstance = nil;
 	if ([shapes count] >= 2)
 		for (TSLaTeXPanelShape *shape in shapes) {
 			NSString *shapeIdentifier = shape.identifier, *command = shape.command;
-			[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:TSLaTeXPanelPlainCommand(command) handler:^BOOL{
+			[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:TSLaTeXPanelShapeName(command) handler:^BOOL{
 				TSLaTeXPanelButton *now = again();
 				TSLaTeXPanelShape *chosen = [now shapeWithIdentifier:shapeIdentifier];
 				if (now == nil || [now.usableShapes count] < 2 || ![chosen isUsable] || ![chosen.command isEqualToString:command])
@@ -636,7 +641,7 @@ static id _sharedInstance = nil;
 	};
 	TSLaTeXPanelShape *displayed = button.displayedShape;
 	if ([displayed isUsable]) {
-		NSMenuItem *insert = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:NSLocalizedString(@"Insert “%@”", @""), TSLaTeXPanelPlainCommand(displayed.command)]
+		NSMenuItem *insert = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:NSLocalizedString(@"Insert “%@”", @""), TSLaTeXPanelShapeName(displayed.command)]
 														action:@selector(insertFromMenu:) keyEquivalent:@""];
 		[insert setTarget:self];
 		[insert setRepresentedObject:choice(displayed)];
@@ -645,7 +650,7 @@ static id _sharedInstance = nil;
 	if ([button.usableShapes count] >= 2) {
 		[menu addItem:[NSMenuItem separatorItem]];
 		for (TSLaTeXPanelShape *shape in button.usableShapes) {
-			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSLaTeXPanelPlainCommand(shape.command) action:@selector(chooseShapeFromMenu:) keyEquivalent:@""];
+			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSLaTeXPanelShapeName(shape.command) action:@selector(chooseShapeFromMenu:) keyEquivalent:@""];
 			[item setTarget:self];
 			[item setRepresentedObject:choice(shape)];
 			[item setState:[shape.identifier isEqualToString:displayed.identifier ?: @""] ? NSControlStateValueOn : NSControlStateValueOff];
@@ -714,7 +719,7 @@ static id _sharedInstance = nil;
 	NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
 	TSLaTeXPanelShape *displayed = button.displayedShape;
 	for (TSLaTeXPanelShape *shape in button.usableShapes) {
-		NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSLaTeXPanelPlainCommand(shape.command)
+		NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSLaTeXPanelShapeName(shape.command)
 													  action:@selector(chooseShapeFromMenu:) keyEquivalent:@""];
 		TSLaTeXPanelShapeChoice *choice = [[TSLaTeXPanelShapeChoice alloc] init];
 		choice.button = button.identifier;

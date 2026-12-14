@@ -721,7 +721,7 @@
 "Import…" = "Importeer…";
 "Insert “%@”" = "‘%@’ invoegen";
 "Inserted Text" = "Ingevoegde tekst";
-"Items made by another version that are removed: %lu." = "Onderdelen van een andere versie die verdwijnen: %lu.";
+"Items the LaTeX Panel does not show that are removed: %lu." = "Onderdelen die het LaTeX-venster niet toont en die verdwijnen: %lu.";
 "LaTeX Panel Buttons" = "Knoppen van LaTeX-venster";
 "LaTeX Panel Settings…" = "Instellingen van LaTeX-venster…";
 "Move Down" = "Omlaag";

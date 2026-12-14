@@ -717,7 +717,7 @@
 "Import…" = "Import…";
 "Insert “%@”" = "Insert “%@”";
 "Inserted Text" = "Inserted Text";
-"Items made by another version that are removed: %lu." = "Items made by another version that are removed: %lu.";
+"Items the LaTeX Panel does not show that are removed: %lu." = "Items the LaTeX Panel does not show that are removed: %lu.";
 "LaTeX Panel Buttons" = "LaTeX Panel Buttons";
 "LaTeX Panel Settings…" = "LaTeX Panel Settings…";
 "Move Down" = "Move Down";

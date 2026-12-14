@@ -721,7 +721,7 @@
 "Import…" = "Importați…";
 "Insert “%@”" = "Inserați „%@”";
 "Inserted Text" = "Textul inserat";
-"Items made by another version that are removed: %lu." = "Elemente create de altă versiune care se elimină: %lu.";
+"Items the LaTeX Panel does not show that are removed: %lu." = "Elemente pe care panoul LaTeX nu le afișează și care se elimină: %lu.";
 "LaTeX Panel Buttons" = "Butoanele panoului LaTeX";
 "LaTeX Panel Settings…" = "Configurările panoului LaTeX…";
 "Move Down" = "Mutați în jos";
