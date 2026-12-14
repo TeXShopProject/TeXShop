@@ -34,15 +34,20 @@ NSString *TSLaTeXPanelNewUserIdentifier(void)
 
 NSString *TSLaTeXPanelInsertedName(NSString *command)
 {
+	// Made once: a title is found for every button each time the buttons are shown again.
+	static NSRegularExpression *begin, *macro;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		begin = [NSRegularExpression regularExpressionWithPattern:@"^\\\\begin\\s*\\{([^{}]*)\\}" options:0 error:NULL];
+		// The name of a command: all its letters and @, then perhaps a star, and nothing of a longer name after them.
+		macro = [NSRegularExpression regularExpressionWithPattern:@"^(\\\\[A-Za-z@]++\\*?+)(?![\\p{L}\\p{M}\\p{N}_:@*])" options:0 error:NULL];
+	});
 	NSString *text = [command stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-	NSRegularExpression *begin = [NSRegularExpression regularExpressionWithPattern:@"^\\\\begin\\s*\\{([^{}]*)\\}" options:0 error:NULL];
 	NSTextCheckingResult *found = [begin firstMatchInString:text options:0 range:NSMakeRange(0, [text length])];
 	if (found != nil) {
 		NSString *name = [text substringWithRange:[found rangeAtIndex:1]];
 		return ([name length] == 0 || [name containsString:@"#"]) ? @"\\begin{…}" : name;
 	}
-	// The name of a command: all its letters and @, then perhaps a star, and nothing of a longer name after them.
-	NSRegularExpression *macro = [NSRegularExpression regularExpressionWithPattern:@"^(\\\\[A-Za-z@]++\\*?+)(?![\\p{L}\\p{M}\\p{N}_:@*])" options:0 error:NULL];
 	found = [macro firstMatchInString:text options:0 range:NSMakeRange(0, [text length])];
 	return found != nil ? [text substringWithRange:[found rangeAtIndex:1]] : nil;
 }

@@ -27,8 +27,24 @@ with tempfile.TemporaryDirectory(prefix='texshop-panels-') as tmp:
     binary = tmp / 'MatrixLaTeXPanels'
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', DEFINE, '-I', str(root / 'Tests'), *include_args(root),
                     str(root / 'Tests/MatrixLaTeXPanels.m'), *panel_controller_sources(root), '-o', str(binary)], check=True)
-    result = subprocess.run([str(binary), *entries], capture_output=True, text=True, timeout=600, env=dict(panel_environment(root, tmp / 'home'), TS_BUNDLED_COMPLETION=str(root / 'Tests/Fixtures/LaTeXPanelBundledCompletion.plist'), TMPDIR=str(tmp) + '/'))
-    print(result.stdout, end='')
-    if result.returncode and not result.stdout.strip():
-        print(result.stderr[-3000:], file=sys.stderr)
-    sys.exit(result.returncode)
+    # One language to a process, one after another: all of them in one process grew to many gigabytes.
+    failed = []
+    for entry in entries:
+        language = entry.split('|')[0]
+        result = subprocess.run([str(binary), entry], capture_output=True, text=True, timeout=600, env=dict(panel_environment(root, tmp / 'home'), TS_BUNDLED_COMPLETION=str(root / 'Tests/Fixtures/LaTeXPanelBundledCompletion.plist'), TMPDIR=str(tmp) + '/'))
+        if result.returncode:
+            failed.append(language)
+            problems = [line for line in result.stdout.splitlines() if line.startswith('FAIL')]
+            print(f'FAIL in {language} (exit {result.returncode}):')
+            for line in problems or ['(no check failed; the end of what it wrote follows)']:
+                print('  ' + line)
+            if not problems:
+                print(result.stderr[-3000:], file=sys.stderr)
+    if failed:
+        print('FAIL: ' + ', '.join(failed))
+        sys.exit(1)
+    print(f'PASS: in {len(entries)} languages, one process each, the Matrix panel inserts what it did, numbers its rows without a ruler, '
+          'starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel '
+          'shows its groups with segmented controls, posts what it did, names its custom buttons, draws its buttons from LaTeXPanelButtons '
+          'as it changes with 30 custom buttons in 5 rows, shows on each environment, typeface and bundled custom button the environment or '
+          'command it inserts and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text')
