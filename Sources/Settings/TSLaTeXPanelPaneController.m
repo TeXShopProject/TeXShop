@@ -245,6 +245,9 @@ static NSString *_Nullable TSFieldValue(TSLaTeXPanelButton *_Nullable button, TS
 @interface TSLaTeXPanelShapeRow : NSTableCellView
 @property (strong) NSButton *radio;
 @property (strong) NSImageView *picture;
+/// The title of the shape when it has no picture (the title rules of a button showing it).
+@property (strong) NSTextField *title;
+/// The first line of the command, or the word for empty for a draft.
 @property (strong) NSTextField *label;
 @end
 
@@ -913,6 +916,14 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 - (TSLaTeXPanelFace *)faceOf:(TSLaTeXPanelButton *)button
 {
 	return [self.store.catalog faceOfButton:button compiledTitle:nil language:[self language]];
+}
+
+// How the button would look showing this shape alone, without the name the user gave it.
+- (TSLaTeXPanelFace *)faceOfShape:(TSLaTeXPanelShape *)shape ofButton:(TSLaTeXPanelButton *)button
+{
+	TSLaTeXPanelButton *alone = [[TSLaTeXPanelButton alloc] initWithIdentifier:button.identifier group:button.group explicitTitle:nil
+																	   shapes:@[shape] chosenShapeIdentifier:shape.identifier];
+	return [self faceOf:alone];
 }
 
 - (NSString *)titleOf:(TSLaTeXPanelButton *)button
@@ -1916,7 +1927,8 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	[self reloadResults];
 }
 
-// Every button whose title, or what one of its shapes inserts or came with, has the text; the custom buttons shown only.
+// Every button whose title, what one of its shapes inserts, or what any shape it came with inserts (a shape removed
+// too) has the text; the custom buttons shown only.
 - (void)reloadResults
 {
 	NSString *query = [self.searchField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -1925,8 +1937,9 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 		for (NSString *group in self.store.catalog.groups)
 			for (TSLaTeXPanelButton *button in [self.store buttonsOfGroup:group]) {
 				NSMutableArray<NSString *> *texts = [NSMutableArray arrayWithObject:[self titleOf:button]];
-				for (TSLaTeXPanelShape *shape in button.shapes) {
+				for (TSLaTeXPanelShape *shape in button.shapes)
 					[texts addObject:shape.command];
+				for (TSLaTeXPanelShape *shape in [self.store.catalog defaultButtonWithIdentifier:button.identifier].shapes) {
 					NSString *defaultCommand = shape.defaultCommand;
 					if (defaultCommand != nil)
 						[texts addObject:defaultCommand];
@@ -1990,8 +2003,16 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	cell.picture.imageScaling = NSImageScaleProportionallyDown;
 	NSString *pictureName = shape.shownPictureName;
 	cell.picture.image = pictureName != nil ? [NSImage imageNamed:pictureName] : nil;
-	// With no picture the place of the picture takes no width and is not there for VoiceOver.
+	// With no picture the place of the picture takes no width and is not there for VoiceOver; a usable shape shows its
+	// title there instead, as a button showing it would.
 	cell.picture.hidden = cell.picture.image == nil;
+	NSString *title = cell.picture.hidden && [shape isUsable] ? [self faceOfShape:shape ofButton:button].title : @"";
+	cell.title = [NSTextField labelWithString:title];
+	cell.title.translatesAutoresizingMaskIntoConstraints = NO;
+	cell.title.hidden = [title length] == 0;
+	cell.title.lineBreakMode = NSLineBreakByTruncatingTail;
+	[cell.title setContentCompressionResistancePriority:250 forOrientation:NSLayoutConstraintOrientationHorizontal];
+	[cell.title setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
 	cell.label = [NSTextField labelWithString:[shape isUsable] ? first : NSLocalizedString(@"(Empty)", @"LaTeX Panel: the title of a button that inserts nothing")];
 	cell.label.translatesAutoresizingMaskIntoConstraints = NO;
 	cell.label.font = [shape isUsable] ? TSCommandFont() : [NSFont systemFontOfSize:[NSFont systemFontSize]];
@@ -1999,7 +2020,7 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	cell.label.lineBreakMode = NSLineBreakByTruncatingTail;
 	[cell.label setContentCompressionResistancePriority:249 forOrientation:NSLayoutConstraintOrientationHorizontal];
 	cell.textField = cell.label;
-	for (NSView *view in @[cell.radio, cell.picture, cell.label])
+	for (NSView *view in @[cell.radio, cell.picture, cell.title, cell.label])
 		[cell addSubview:view];
 	[NSLayoutConstraint activateConstraints:@[
 		[cell.radio.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:6],
@@ -2008,7 +2029,10 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 		[cell.picture.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
 		[cell.picture.widthAnchor constraintEqualToConstant:cell.picture.image != nil ? 26 : 0],
 		[cell.picture.heightAnchor constraintEqualToConstant:26],
-		[cell.label.leadingAnchor constraintEqualToAnchor:cell.picture.trailingAnchor constant:6],
+		[cell.title.leadingAnchor constraintEqualToAnchor:cell.picture.trailingAnchor constant:cell.title.hidden ? 0 : 6],
+		[cell.title.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
+		[cell.title.widthAnchor constraintLessThanOrEqualToConstant:cell.title.hidden ? 0 : 160],
+		[cell.label.leadingAnchor constraintEqualToAnchor:cell.title.trailingAnchor constant:6],
 		[cell.label.trailingAnchor constraintLessThanOrEqualToAnchor:cell.trailingAnchor constant:-6],
 		[cell.label.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor]]];
 	return cell;

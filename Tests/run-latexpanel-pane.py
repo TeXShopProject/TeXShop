@@ -55,6 +55,10 @@ MUTATIONS = {
     'Edit This Button… of the menu is not found again': (panel_source, '	if ([self buttonAgain:choice.button inGroup:choice.group] == nil) {\n		NSBeep();\n		return;\n	}\n	self.lastGroup = choice.group;\n	[[[TSLaTeXPanelSettingsRequest',
                                                          '	self.lastGroup = choice.group;\n	[[[TSLaTeXPanelSettingsRequest'),
     'a mark alone names a shape by nothing': (button_source, '	if (!TSIsInvisibleGrapheme(plain))\n		return plain;', '	return plain;'),
+    'the pane search takes the commands of the shapes shown only': (pane_source, '				for (TSLaTeXPanelShape *shape in [self.store.catalog defaultButtonWithIdentifier:button.identifier].shapes) {',
+                                                                  '				for (TSLaTeXPanelShape *shape in button.shapes) {'),
+    'a shape row with no picture shows no title': (pane_source, '	NSString *title = cell.picture.hidden && [shape isUsable] ? [self faceOfShape:shape ofButton:button].title : @"";',
+                                                   '	NSString *title = @"";'),
     'Edit This Button… always succeeds': (panel_source, '		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];',
                                           '		[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];\n		return YES;'),
 }

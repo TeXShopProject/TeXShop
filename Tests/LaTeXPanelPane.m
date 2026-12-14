@@ -635,6 +635,54 @@ static void CheckPane(void)
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
 
+	// A row of a shape with no picture shows the shape's title, beside the first line of its command; a draft shows
+	// the word for empty only (seventh audit 02).
+	{
+		NSString *draft = @"u:00000000-0000-0000-0000-0000000000AB";
+		defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes":
+			@[Shape(@"Math.6/emptyset", @"\n\\auditFace"), @{@"ID": @"Math.6/varnothing"}, Shape(draft, @"")]}}};
+		[store takeInStoredValue];
+		[pane showGroup:@"Math" button:@"Math.6"];
+		id<NSTableViewDelegate> rows = (id<NSTableViewDelegate>)pane;
+		NSTableCellView *(^row)(NSInteger) = ^NSTableCellView *(NSInteger index) {
+			return (NSTableCellView *)[rows tableView:pane.shapeTable viewForTableColumn:pane.shapeTable.tableColumns.firstObject row:index];
+		};
+		NSTableCellView *blankFirst = row(0), *pictured = row(1), *empty = row(2);
+		NSTextField *blankTitle = [blankFirst valueForKey:@"title"], *picturedTitle = [pictured valueForKey:@"title"], *emptyTitle = [empty valueForKey:@"title"];
+		Check(pane.shapeTable.numberOfRows == 3 && !blankTitle.hidden && [blankTitle.stringValue isEqual:@"\\auditFace"]
+			  && [((NSImageView *)[blankFirst valueForKey:@"picture"]) isHidden] && blankFirst.textField.stringValue.length == 0,
+			  [NSString stringWithFormat:@"seventh 02: a command beginning with an empty line shows its title (%@ | %@)", blankTitle.stringValue, blankFirst.textField.stringValue]);
+		Check(picturedTitle.hidden && ![((NSImageView *)[pictured valueForKey:@"picture"]) isHidden] && [pictured.textField.stringValue isEqual:@"\\varnothing"],
+			  [NSString stringWithFormat:@"seventh 02: a shape with its picture shows no title (%@)", picturedTitle.stringValue]);
+		Check(emptyTitle.hidden && [empty.textField.stringValue isEqual:NSLocalizedString(@"(Empty)", @"")] && empty.textField.textColor == NSColor.tertiaryLabelColor,
+			  [NSString stringWithFormat:@"seventh 02: a draft shows the word for empty, dimmed (%@ | %@)", emptyTitle.stringValue, empty.textField.stringValue]);
+		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+	}
+
+	// The search in the pane finds a button by a command it came with whose shape is removed (seventh audit 01).
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Math.6": @{@"Shapes": @[@{@"ID": @"Math.6/emptyset"}], @"Removed": @[@"Math.6/varnothing"]}}};
+	[store takeInStoredValue];
+	[pane selectGroup:@"Greek"];
+	[pane setSearchText:@"varnothing"];
+	{
+		NSInteger index = -1;
+		for (NSInteger i = 0; i < pane.resultTable.numberOfRows; i++) {
+			NSDictionary *result = [[pane valueForKey:@"results"] objectAtIndex:(NSUInteger)i];
+			if (index < 0 && [result[@"Button"] isEqual:@"Math.6"])
+				index = i;
+		}
+		Check(index >= 0, @"seventh 01: the search finds Math.6 by \\varnothing removed");
+		if (index >= 0) {
+			[pane.resultTable selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)index] byExtendingSelection:NO];
+			[NSApp sendAction:pane.resultTable.action to:pane.resultTable.target from:pane.resultTable];
+		}
+		Check([pane.group isEqual:@"Math"] && [pane.buttonIdentifier isEqual:@"Math.6"] && pane.searchField.stringValue.length == 0,
+			  [NSString stringWithFormat:@"seventh 01: the result chooses Math.6 (%@ %@)", pane.group, pane.buttonIdentifier]);
+	}
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+
 	// The chevron in the color of the cell's text: at least 3:1 to the cell, light and dark, chosen or not (07).
 	for (NSAppearanceName name in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
 		for (NSNumber *selected in @[@NO, @YES]) {
