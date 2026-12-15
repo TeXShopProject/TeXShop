@@ -8889,6 +8889,8 @@ if (! useFullSplitWindow) {
 // The state is taken before loading, so a later overwrite is still noticed.
 - (void)notePDFLoadedAtPath:(NSString *)path signature:(NSString *)signature changeTime:(NSString *)changeTime
 {
+    // A PDF that could not be read leaves the Preview with no document.
+    self.loadedPDFPath = self.myPDFKitView.document != nil ? path : nil;
     BOOL unchanged = signature && [path isEqualToString:[self externalPDFPath]] &&
         [signature isEqualToString:TSExternalPDFSignature(path)];
     self.shownPDFSignature = unchanged ? signature : nil;
@@ -9908,8 +9910,8 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 	NSMutableSet<NSString *> *paths = [NSMutableSet set];
 	NSMutableArray<NSString *> *candidates = [NSMutableArray array];
 	NSString *sourcePath = [[self fileURL] path];
-	// The PDF the Preview has read, not the one its title would name before it reads one.
-	NSString *pdfPath = [self documentIsPDF] ? sourcePath : self.previewTitlePath;
+	// The PDF the Preview has read, not the one its title names before or without reading it.
+	NSString *pdfPath = [self documentIsPDF] ? sourcePath : self.loadedPDFPath;
 	if (files != TSFinderFilesPreview && sourcePath != nil)
 		[candidates addObject: sourcePath];
 	if (files != TSFinderFilesSource && pdfPath != nil)

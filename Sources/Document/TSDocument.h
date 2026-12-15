@@ -598,6 +598,8 @@ enum RootCommand
 @property (retain)  IBOutlet    MyPDFKitView				*myPDFKitView2;
 @property (retain)  IBOutlet    TSPreviewWindow				*pdfKitWindow;
 @property (copy)    NSString                    *previewTitlePath;
+// The PDF the Preview has read and shows, for File › Show in Finder; nil while it shows none.
+@property (copy)    NSString                    *loadedPDFPath;
 @property (copy)    NSString                    *consoleTitlePath;
 @property (copy)    NSString                    *imageTitlePath;
 @property (weak)    NSWindow                    *consoleReturnWindow;
