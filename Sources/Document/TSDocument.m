@@ -1,4 +1,5 @@
 #import "TSDocumentWindowGlass.h"
+#import "TSSpecialInsertion.h"
 #import "TSDrawerSide.h"
 #import "TSSavedFrame.h"
 #import "TSFontSupport.h"
@@ -4894,13 +4895,13 @@ if ( ! skipTextWindow) {
     [[slabels menu] setDelegate: self];
     
     [[NSNotificationCenter defaultCenter] addObserver:[TSWindowManager sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:textWindow];
-	[[NSNotificationCenter defaultCenter] addObserver:[TSLaTeXPanelController sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:textWindow];
+	[[TSLaTeXPanelController sharedInstance] observeSourceWindow:textWindow];
+	[[TSLaTeXPanelController sharedInstance] observeSourceWindow:fullSplitWindow];
 	[[NSNotificationCenter defaultCenter] addObserver:[TSMatrixPanelController sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:textWindow];
 	[[NSNotificationCenter defaultCenter] addObserver:[TSWindowManager sharedInstance] selector:@selector(documentWindowWillClose:) name:NSWindowWillCloseNotification object:textWindow];
     
     [[NSNotificationCenter defaultCenter] addObserver:[TSWindowManager sharedInstance] selector:@selector(textSplitWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:fullSplitWindow];
 	// The panels hidden for a separate Preview window come back with the single window as they do with the source window.
-	[[NSNotificationCenter defaultCenter] addObserver:[TSLaTeXPanelController sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:fullSplitWindow];
 	[[NSNotificationCenter defaultCenter] addObserver:[TSMatrixPanelController sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:fullSplitWindow];
 	[[NSNotificationCenter defaultCenter] addObserver:[TSWindowManager sharedInstance] selector:@selector(documentSplitWindowWillClose:) name:NSWindowWillCloseNotification object:fullSplitWindow];
     [[NSNotificationCenter defaultCenter] addObserver:[TSWindowManager sharedInstance] selector:@selector(documentSplitWindowDidResignKey:) name:NSWindowDidResignKeyNotification object:fullSplitWindow];
@@ -9544,20 +9545,36 @@ if (! useFullSplitWindow) {
 	return NO;
 }
 
+// The notice's object: a command (a template of one piece) or the pieces of a template; whether it was inserted is
+// told back under TSSpecialInsertionOutcomeKey of its userInfo. The window it is for, under
+// TSSpecialInsertionTargetWindowKey, else the main window, is this document's source window or one window.
+- (void)insertFromNotification:(NSNotification *)notification undoKey:(NSString *)key
+{
+	id target = [notification userInfo][TSSpecialInsertionTargetWindowKey];
+	if ([target isKindOfClass:[NSWindow class]]) {
+		if (target != [self textWindow] && target != fullSplitWindow)
+			return;
+	} else if (!(([[self textWindow] isMainWindow]) || ([fullSplitWindow isMainWindow])))
+		return;
+	id object = [notification object];
+	TSSpecialInsertionTemplate *insertion = [object isKindOfClass:[TSSpecialInsertionTemplate class]] ? object
+		: [object isKindOfClass:[NSString class]] ? [TSSpecialInsertionTemplate templateWithString:object] : nil;
+	if (insertion == nil)
+		return;
+	BOOL inserted = [self insertSpecialTemplate:insertion undoKey:key];
+	TSSpecialInsertionOutcome *outcome = [notification userInfo][TSSpecialInsertionOutcomeKey];
+	if (inserted && [outcome isKindOfClass:[TSSpecialInsertionOutcome class]])
+		outcome.inserted = YES;
+}
+
 - (void)doCompletion:(NSNotification *)notification
 {
-	if (([[self textWindow] isMainWindow]) || ([fullSplitWindow isMainWindow])) {
-		[self insertSpecial: [notification object]
-					undoKey: NSLocalizedString(@"LaTeX Panel", @"LaTeX Panel")];
-	}
+	[self insertFromNotification:notification undoKey:NSLocalizedString(@"LaTeX Panel", @"LaTeX Panel")];
 }
 
 - (void)doMatrix:(NSNotification *)notification
 {
-	if (([[self textWindow] isMainWindow]) || ([fullSplitWindow isMainWindow])) {
-		[self insertSpecial: [notification object]
-					undoKey: NSLocalizedString(@"Matrix Panel", @"Matrix Panel")];
-	}
+	[self insertFromNotification:notification undoKey:NSLocalizedString(@"Matrix Panel", @"Matrix Panel")];
 }
 
 
@@ -10490,17 +10507,24 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 	return doAutoComplete;
 }
 
-// to be used in LaTeX Panel/Macro/...
-// The macro editor's test document inserts the same way (TSInsertSpecialText).
-- (void)insertSpecial:(NSString *)theString undoKey:(NSString *)key
+// to be used in LaTeX Panel/Macro/...: a template of one piece (TSSpecialInsertion.h).
+- (BOOL)insertSpecial:(NSString *)theString undoKey:(NSString *)key
+{
+	return [self insertSpecialTemplate:[TSSpecialInsertionTemplate templateWithString:theString] undoKey:key];
+}
+
+// The template read once for its marks, the data put in as it is (TSSpecialInsertion.h); YES when it was inserted.
+- (BOOL)insertSpecialTemplate:(TSSpecialInsertionTemplate *)insertion undoKey:(NSString *)key
 {
 	autoCompleting = YES; // added by Terada
-	TSInsertSpecialText(textView, theString, key, ^NSString *(NSString *text) {
+	// Filtering for Japanese: all the text, the insertion point where the first #INS# is in the text filtered.
+	BOOL inserted = TSInsertSpecialIntoTextView(textView, insertion, key, ^NSString *(NSString *text) {
 		return [self filterBackslashes:text];
 	});
 	autoCompleting = NO; // added by Terada
 	contentHighlighting = NO; // added by Terada
 	braceHighlighting = NO; // added by Terada
+	return inserted;
 }
 
 

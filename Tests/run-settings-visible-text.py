@@ -16,7 +16,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 LANGUAGES = ['Base', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt-PT', 'pt', 'ro', 'zh_CN']
 CATEGORIES = {'general', 'documents', 'editor', 'spelling', 'appearance', 'preview',
-              'typesetting', 'console', 'keyboard', 'updates'}
+              'typesetting', 'console', 'keyboard', 'latexpanel', 'updates'}
 
 
 def identity(record):
@@ -58,7 +58,7 @@ def check_inventory(folder):
     results = []
     for language in LANGUAGES:
         records = json.loads((folder/(language+'.json')).read_text())
-        assert {r['category'] for r in records} == CATEGORIES, (language, 'all ten visible categories required')
+        assert {r['category'] for r in records} == CATEGORIES, (language, 'all eleven visible categories required')
         assert len(records) > 250, (language, 'incomplete visible text inventory')
         unknown = [] if language == 'Base' else failures(language, records, base, allowance)
         spacing = whitespace_failures(records, base_records)

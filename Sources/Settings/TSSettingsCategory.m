@@ -10,6 +10,7 @@ TSSettingsCategoryID const TSSettingsCategoryMiscOne = @"misc-1";
 TSSettingsCategoryID const TSSettingsCategoryMiscTwo = @"misc-2";
 TSSettingsCategoryID const TSSettingsCategoryThemes = @"themes";
 TSSettingsCategoryID const TSSettingsCategoryKeyboard = @"keyboard";
+TSSettingsCategoryID const TSSettingsCategoryLaTeXPanel = @"latexpanel";
 TSSettingsCategoryID const TSSettingsCategoryGeneral = @"general";
 TSSettingsCategoryID const TSSettingsCategoryDocuments = @"documents";
 TSSettingsCategoryID const TSSettingsCategorySpelling = @"spelling";
@@ -24,6 +25,7 @@ TSSettingsCategoryID const TSSettingsCategoryUpdates = @"updates";
         @"documents": @[@"doc.text", @0x378ADD, @NO],
         @"editor": @[@"character.cursor.ibeam", @0xBA7517, @YES],
         @"keyboard": @[@"keyboard", @0x5F5E5A, @NO],
+        @"latexpanel": @[@"square.grid.3x3.square", @0xD85A30, @NO],
         @"spelling": @[@"text.badge.checkmark", @0x639922, @NO],
         @"appearance": @[@"paintpalette", @0x7F77DD, @NO],
         @"typesetting": @[@"hammer", @0x534AB7, @YES],

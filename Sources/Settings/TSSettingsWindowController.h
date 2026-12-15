@@ -23,6 +23,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (copy, nullable) NSViewController<TSSettingsKeyboardPane> * _Nullable (^keyboardPaneProvider)(void);
 @property (weak, nullable) id<TSSettingsWindowDelegate> settingsDelegate;
 @property (copy, nullable) NSArray<NSString *> *(^commandNamesProvider)(void);
+/// More to find, made by panes from what they show; asked at every search.
+@property (copy, nullable) NSArray<TSSettingsSearchEntry *> *(^paneEntriesProvider)(void);
+/// Called before a result of a pane's own entries is shown, for the pane to bring the target into view (as LaTeX
+/// Panel choosing a button).
+@property (copy, nullable) void (^paneTargetHandler)(TSSettingsCategoryID category, NSString *target);
 @property (nonatomic, strong) NSBundle *searchBundle;
 @property (strong, nullable) TSSettingsChangeNotes *changeNotes;
 @property (copy, readonly) NSString *searchQuery;

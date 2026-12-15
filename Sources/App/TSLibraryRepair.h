@@ -12,11 +12,8 @@ typedef BOOL (^TSLibraryFileCheck)(NSData *data, NSData *_Nullable bundled);
 /// A property list whose root is a dictionary.
 FOUNDATION_EXPORT TSLibraryFileCheck TSLibraryDictionaryCheck(void);
 /// A dictionary that has every array and dictionary the copy inside TeXShop has, the arrays of strings holding strings.
-/// Each array is at least as long as TeXShop's (the LaTeX and Matrix panels take their buttons from fixed positions),
-/// except the arrays named in `anyLength`.
-FOUNDATION_EXPORT TSLibraryFileCheck TSLibraryShapeOfBundledCheck(NSSet<NSString *> *_Nullable anyLength);
-/// The arrays of the LaTeX panel that may have any length.
-FOUNDATION_EXPORT NSSet<NSString *> *TSLibraryLaTeXPanelAnyLength(void);
+/// Each array is at least as long as TeXShop's (the Matrix panel takes its buttons from fixed positions).
+FOUNDATION_EXPORT TSLibraryFileCheck TSLibraryShapeOfBundledCheck(void);
 /// The macros: a dictionary whose `submenu`, when there, holds items with a name, string contents and keys, and
 /// submenus of the same.
 FOUNDATION_EXPORT TSLibraryFileCheck TSLibraryMacrosCheck(void);

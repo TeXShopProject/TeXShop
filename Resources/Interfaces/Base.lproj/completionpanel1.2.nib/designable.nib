@@ -5069,7 +5069,7 @@
 										</array>
 										<string key="NSFrame">{{10, 25}, {360, 141}}</string>
 									</object>
-									<string key="NSLabel">Custom</string>
+									<string key="NSLabel">Document</string>
 									<reference key="NSColor" ref="95112444"/>
 									<reference key="NSTabView" ref="386638706"/>
 								</object>

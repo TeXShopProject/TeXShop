@@ -348,3 +348,5 @@
 "catalog.typesetting.9.0.note" = "When saving, replaces characters outside JIS X 0208 with \\UTF{XXXX} (or \\CID{number} for glyph variants).";
 "catalog.typesetting.9.0.former" = "otf Package Support";
 "group.typesetting.9.former" = "pTeX support (for Japan)";
+"latexpanel" = "LaTeX Panel";
+"latexpanel.summary" = "The buttons of the LaTeX Panel and what they insert.";

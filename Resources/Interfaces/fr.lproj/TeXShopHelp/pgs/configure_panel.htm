@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modifier la palette LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="palette LaTeX; onglet Personnalisé; completion.plist; dossier LatexPanel; boutons">
+<meta name="description" content="palette LaTeX; Réglages; boutons; formes; forme devant; contenu; titre; icône; description; repères; emplacements vides; vos propres boutons; rétablir par défaut; document de test; completion.plist">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -22,14 +22,30 @@
 </ul>
 </nav>
 <main id="content">
-<h1>Modifier la palette LaTeX</h1>
-<p>La palette LaTeX (Fenêtre › Palette LaTeX...) comporte un onglet « Personnalisé » pouvant accueillir jusqu’à seize boutons de votre choix. Les noms des autres boutons ne peuvent pas être modifiés, mais le texte qu’ils insèrent peut l’être.</p>
-<p>Les deux se règlent dans le fichier ~/Library/TeXShop/LatexPanel/completion.plist. Ouvrez-le dans TeXShop avec le bouton crayon situé à droite des onglets du bas de la palette et lisez les commentaires placés en tête, qui expliquent l’organisation du fichier. Chaque onglet possède une liste des textes qu’insèrent ses boutons, dans l’ordre des boutons. Dans ces textes, #SEL# représente le texte sélectionné et #INS# l’endroit où va le point d’insertion.</p>
-<p>Les boutons de l’onglet « Personnalisé » se trouvent dans la liste nommée Customized. Chaque bouton est une paire de chaînes : son nom, puis le texte qu’il insère. Par exemple,</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>crée un bouton qui insère <code>\section{}</code> autour du texte sélectionné, avec le point d’insertion entre les accolades. Le bouton affiche <code>\section</code>, la commande qu’il insère : les douze boutons personnalisés fournis avec le fichier affichent leurs commandes tant qu’ils gardent leur nom à leur place. Un bouton que vous ajoutez ou renommez affiche le nom que vous lui donnez.</p>
-<p>Enregistrez le fichier en UTF-8. La palette affiche vos modifications dès que le fichier est enregistré. Si le fichier enregistré est inutilisable, les boutons et le fichier restent tels quels, et vous pouvez corriger le fichier. Conservez toutes les entrées des listes des autres onglets : si le fichier est inutilisable quand la palette s’affiche pour la première fois, TeXShop utilise sa propre copie et, au démarrage suivant, remplace le fichier et conserve le vôtre dans ~/Library/TeXShop/Backups. Si le fichier est absent quand la palette s’affiche pour la première fois, TeXShop remet aussitôt sa propre copie.</p>
+<h1><a name="latexpanel"></a>Modifier la palette LaTeX</h1>
+<p>Les boutons de la palette LaTeX se modifient dans Réglages › Palette LaTeX. Les modifications sont enregistrées au fur et à mesure et apparaissent aussitôt dans la palette. « Modifier le bouton… » dans le menu d’un bouton de la palette (cliquez dessus en maintenant la touche Contrôle) ouvre cette catégorie avec ce bouton sélectionné, et « Ajouter un bouton… » dans le menu d’un emplacement vide y ajoute un bouton à vous. Le bouton en forme d’engrenage de la palette ouvre la catégorie à la page du bouton dont le code a été inséré en dernier. « Afficher la palette LaTeX » en bas à gauche affiche la palette, et « Masquer la palette LaTeX » la masque.</p>
+
+<h2>Choisir un bouton</h2>
+<p>Choisissez une page avec les deux rangées d’onglets, comme dans la palette, puis cliquez sur un bouton ; rien n’est inséré dans un document. Tapez dans le champ de recherche au-dessus des boutons pour trouver des boutons par leur contenu ou leur titre : les autres boutons sont estompés, et chaque onglet indique combien de boutons de sa page sont trouvés. Un point signale un bouton fourni avec TeXShop dont le contenu a été modifié. Vos propres boutons sont bleu clair, avec un triangle dans le coin supérieur gauche.</p>
+
+<h2>Formes</h2>
+<p>La liste montre les formes du bouton sélectionné. Dans la colonne « Devant », choisissez la forme que le bouton affiche et insère ; ce choix ne compte pas comme une modification. « Affichage » montre l’icône ou le titre de chaque forme, et « Contenu » le texte qu’elle insère. Sous la liste, + ajoute une forme et − supprime la forme sélectionnée. Pour un bouton fourni avec TeXShop, + propose « Nouvelle forme » et chaque forme par défaut supprimée, qui reprend sa place dans la liste.</p>
+
+<h2>Contenu, affichage et description</h2>
+<p>« Contenu » est le texte que la forme sélectionnée insère. Le texte sélectionné, le point d’insertion après l’insertion, le texte du presse-papiers, les sauts de ligne, les tabulations et les repères sont affichés sous forme de jetons ; le menu « Insérer » à côté du champ les ajoute, ainsi que « Repère avec note ». Option + Retour saisit un saut de ligne et Option + Tabulation une tabulation. Un repère (•) est inséré tel quel, pour que Édition › Repères › Repère suivant le sélectionne.</p>
+<p>« Affichage » permet de choisir entre « Titre » et « Icône ». Avec « Titre », le bouton affiche le titre saisi dans « Titre » ; s’il est vide, le titre est tiré du contenu. Avec « Icône », le bouton affiche une icône : cliquez dessus pour en choisir une autre dans une zone de dialogue, où « LaTeX » contient les images de la palette et des modèles de formules, et « Symboles » des symboles ; le champ de recherche les filtre par nom ou par contenu. Choisir « Icône » pour une forme qui n’a pas encore d’icône ouvre aussitôt la zone de dialogue. Modifier le contenu ne change ni le titre, ni l’icône, ni la description.</p>
+<p>« Description » indique à quoi sert la forme ; la palette l’affiche dans le menu du chevron et dans l’info-bulle du bouton, sauf quand le titre du bouton est le code même qu’il insère.</p>
+
+<h2>Rétablir et supprimer</h2>
+<p>« Rétablir par défaut… » rend à un bouton fourni avec TeXShop son contenu et ses formes par défaut, avec sa forme par défaut devant. « Supprimer le bouton… » supprime un de vos boutons ; un bouton où rien n’est écrit est supprimé sans confirmation. Aucune de ces actions ne peut être annulée.</p>
+
+<h2>Vos propres boutons</h2>
+<p>Les emplacements vides des pages sont dessinés avec un contour pointillé et + ; la page Document en compte douze. Cliquez sur l’un d’eux pour y ajouter un bouton à vous. Faites glisser un de vos boutons vers un emplacement vide de la même page pour le déplacer, ou sur un autre de vos boutons pour les échanger. Les boutons fournis avec TeXShop ne peuvent pas être déplacés. Dans la palette, un de vos boutons porte un petit triangle dans son coin, et les emplacements vides n’affichent rien.</p>
+
+<h2>Document de test</h2>
+<p>« Tester » insère la forme sélectionnée dans la liste dans le document de test du bas, comme le fait une fenêtre source. Édition › Annuler (<kbd>⌘Z</kbd>) revient en arrière. Rien n’est inséré dans vos documents.</p>
+<h2>L’ancienne méthode : completion.plist</h2>
+<p>Les versions antérieures de TeXShop conservaient le code des boutons dans le fichier <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, que l’on modifiait à la main. Au premier démarrage de cette version de TeXShop, les boutons personnalisés de ce fichier et les formes choisies dans la palette sont repris une seule fois : un bouton personnalisé modifié par rapport à celui que fournissait TeXShop devient un bouton de votre choix à un emplacement vide, d’abord sur la page « Document ». Les autres boutons commencent tels que cette version les fournit ; les modifications qui leur avaient été faites restent dans le fichier et peuvent être refaites dans Réglages › Palette LaTeX. Les modifications ultérieures du fichier ne sont pas utilisées ; modifiez les boutons dans Réglages › Palette LaTeX. Les versions antérieures de TeXShop continuent d’utiliser ce fichier.</p>
 </main>
 </body>
 </html>

@@ -4,7 +4,6 @@
 "Tags" = "Tag";
 "Typeset" = "Compila";
 "LaTeX Panel..." = "Pannello LaTeX...";
-"Edit LaTeX Panel Buttons…" = "Modifica i pulsanti del pannello LaTeX…";
 "Close LaTeX Panel" = "Chiudi Pannello LaTeX";
 "Matrix Panel..." = "Pannello Matrici...";
 "Close Matrix Panel" = "Chiudi Pannello Matrici";
@@ -679,3 +678,54 @@
 "A PNG file of the same name was already made in this conversion." = "Un file PNG con lo stesso nome è già stato creato in questa conversione.";
 "%@, page %ld" = "%@, pag. %ld";
 "%@ could not be checked: %@" = "Impossibile verificare %@: %@";
+
+/* Settings › LaTeX Panel, and the LaTeX Panel */
+"%@, shape %lu" = "%@, forma n. %lu";
+"%lu shapes" = "%lu forme";
+"1 shape" = "1 forma";
+"(Blank)" = "(Spazi)";
+"(Empty)" = "(Vuoto)";
+"Add Button" = "Aggiungi pulsante";
+"Add Shape" = "Aggiungi forma";
+"Changed" = "Modificato";
+"Default" = "Predefinita";
+"Edit Button…" = "Modifica pulsante…";
+"Add Button…" = "Aggiungi pulsante…";
+"Export…" = "Esporta…";
+"Import…" = "Importa…";
+"Insert “%@”" = "Inserisci «%@»";
+"LaTeX Panel Settings…" = "Impostazioni del Pannello LaTeX…";
+"Move to Row %ld, Column %ld" = "Sposta alla riga %ld, colonna %ld";
+"Shapes" = "Forme";
+"Show LaTeX Panel" = "Mostra Pannello LaTeX";
+"%@ (%lu)" = "%@ (%lu)";
+"Choose" = "Scegli";
+"Content" = "Contenuto";
+"Content:" = "Contenuto:";
+"Delete Button…" = "Elimina pulsante…";
+"Delete the button “%@”?" = "Eliminare il pulsante “%@”?";
+"Description:" = "Descrizione:";
+"Display:" = "Mostra:";
+"Filter by Content or Title" = "Filtra per contenuto o titolo";
+"Filter by Content" = "Filtra per contenuto";
+"Front" = "Davanti";
+"Hide LaTeX Panel" = "Nascondi Pannello LaTeX";
+"Icon" = "Icona";
+"LaTeX Panel" = "Pannello LaTeX";
+"LaTeX" = "LaTeX";
+"New Shape" = "Nuova forma";
+"No Button Selected" = "Nessun pulsante selezionato";
+"No Matching Icons" = "Nessuna icona corrispondente";
+"No Removed Default Shapes" = "Nessuna forma predefinita rimossa";
+"Remove Shape" = "Rimuovi forma";
+"Restore Default…" = "Ripristina predefinita…";
+"Restore Removed Default Shape" = "Ripristina forma predefinita rimossa";
+"Restore the button “%@” to its default?" = "Ripristinare il pulsante “%@” al valore predefinito?";
+"Test" = "Prova";
+"Title" = "Titolo";
+"Title:" = "Titolo:";
+"You can’t undo this action." = "Non puoi annullare questa azione.";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "Impossibile trasferire i pulsanti del Pannello LaTeX.";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "Impossibile salvare un backup delle impostazioni del Pannello LaTeX in «%@». Le impostazioni non sono state modificate. Verifica di poter scrivere in quella cartella, poi riapri TeXShop.";

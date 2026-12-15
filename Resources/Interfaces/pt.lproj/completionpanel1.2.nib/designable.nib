@@ -5083,7 +5083,7 @@
 										<string key="NSFrame">{{10, 25}, {360, 141}}</string>
 										<reference key="NSNextKeyView" ref="213638185"/>
 									</object>
-									<string key="NSLabel">Personalizado</string>
+									<string key="NSLabel">Documento</string>
 									<reference key="NSColor" ref="758684180"/>
 									<reference key="NSTabView" ref="974683514"/>
 								</object>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modificarea panoului LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="Panoul LaTeX; fila Personalizat; completion.plist; dosarul LatexPanel; butoane">
+<meta name="description" content="Panoul LaTeX; Configurări; butoane; forme; forma din față; conținut; titlu; pictogramă; descriere; marcaje; locuri goale; butoane proprii; restaurare implicită; document de test; completion.plist">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -22,14 +22,30 @@
 </ul>
 </nav>
 <main id="content">
-<h1>Modificarea panoului LaTeX</h1>
-<p>Panoul LaTeX (Fereastră › Panoul LaTeX...) are o filă „Personalizat” cu până la șaisprezece butoane proprii. Numele celorlalte butoane nu pot fi modificate, dar textul pe care îl inserează poate fi modificat.</p>
-<p>Ambele se stabilesc în fișierul ~/Library/TeXShop/LatexPanel/completion.plist. Deschideți-l în TeXShop cu butonul creion din dreapta filelor de jos ale panoului și citiți comentariile de la început, care explică modul în care este organizat fișierul. Fiecare filă are o listă a textelor pe care le inserează butoanele ei, în ordinea butoanelor. În aceste texte, #SEL# reprezintă textul selectat, iar #INS# locul în care ajunge punctul de inserare.</p>
-<p>Butoanele filei „Personalizat” se află în lista numită Customized. Fiecare buton este o pereche de șiruri: numele lui, apoi textul pe care îl inserează. De exemplu,</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>creează un buton care inserează <code>\section{}</code> în jurul textului selectat, cu punctul de inserare între acolade. Butonul arată <code>\section</code>, comanda pe care o inserează: cele douăsprezece butoane proprii cu care vine fișierul își arată comenzile cât timp își păstrează numele la locul lor. Un buton pe care îl adăugați sau îl redenumiți arată numele pe care i-l dați.</p>
-<p>Salvați fișierul în UTF-8. Panoul arată modificările imediat ce fișierul este salvat. Dacă fișierul salvat nu poate fi folosit, butoanele și fișierul rămân cum sunt, ca să puteți corecta fișierul. Păstrați fiecare intrare din listele celorlalte file: dacă fișierul nu poate fi folosit când panoul apare prima dată, TeXShop folosește propria copie, iar la următoarea pornire înlocuiește fișierul și îl păstrează pe al dvs. în ~/Library/TeXShop/Backups. Dacă fișierul lipsește când panoul apare prima dată, TeXShop pune imediat propria copie la loc.</p>
+<h1><a name="latexpanel"></a>Modificarea panoului LaTeX</h1>
+<p>Butoanele panoului LaTeX se modifică în Configurări › Panoul LaTeX. Modificările se salvează pe măsură ce le faceți și apar imediat în panou. „Editați butonul…” din meniul unui buton al panoului (faceți clic pe el ținând apăsată tasta Control) deschide această categorie cu acel buton selectat, iar „Adăugați un buton…” din meniul unui loc gol adaugă acolo un buton propriu. Butonul cu roată dințată al panoului deschide categoria la pagina butonului al cărui cod a fost inserat ultima dată. „Afișați panoul LaTeX” din stânga jos afișează panoul, iar „Ascundeți panoul LaTeX” îl ascunde.</p>
+
+<h2>Alegerea unui buton</h2>
+<p>Alegeți o pagină cu cele două rânduri de file, ca în panou, apoi faceți clic pe un buton; în niciun document nu se inserează nimic. Scrieți în câmpul de căutare de deasupra butoanelor pentru a găsi butoane după conținut sau titlu: celelalte butoane sunt estompate, iar fiecare filă arată câte butoane din pagina sa au fost găsite. Un punct marchează un buton inclus în TeXShop al cărui conținut a fost modificat. Butoanele proprii sunt albastru-deschis, cu un triunghi în colțul din stânga sus.</p>
+
+<h2>Forme</h2>
+<p>Lista arată formele butonului selectat. În coloana „În față” alegeți forma pe care butonul o afișează și o inserează; aceasta nu contează ca modificare. „Afișare” arată pictograma sau titlul fiecărei forme, iar „Conținut” textul pe care îl inserează. Sub listă, + adaugă o formă, iar − o elimină pe cea selectată. La un buton inclus în TeXShop, + oferă „Formă nouă” și fiecare formă implicită eliminată, care revine la locul ei în listă.</p>
+
+<h2>Conținut, afișare și descriere</h2>
+<p>„Conținut” este textul pe care îl inserează forma selectată. Textul selectat, punctul de inserare după inserare, textul din clipboard, întreruperile de rând, tab-urile și marcajele sunt afișate ca jetoane; meniul „Inserați” de lângă câmp le adaugă, inclusiv „Marcaj cu notă”. Opțiune-Retur introduce o întrerupere de rând, iar Opțiune-Tab un tab. Un marcaj (•) este inserat așa cum este, pentru ca Editare › Marcaje › Marcajul următor să îl selecteze.</p>
+<p>La „Afișare” alegeți între „Titlu” și „Pictogramă”. Cu „Titlu”, butonul afișează titlul scris în „Titlu”; dacă acesta este gol, titlul se face din conținut. Cu „Pictogramă”, butonul afișează o pictogramă: faceți clic pe ea pentru a alege alta într-o foaie, unde „LaTeX” conține imaginile panoului și șabloane de formule, iar „Simboluri” conține simboluri, și câmpul de căutare le filtrează după nume sau conținut. Alegerea „Pictogramă” pentru o formă care nu are încă pictogramă deschide imediat foaia. Modificarea conținutului nu schimbă titlul, pictograma sau descrierea.</p>
+<p>„Descriere” spune la ce folosește forma; panoul o afișează în meniul săgeții și în indicația butonului, cu excepția cazului în care titlul butonului este chiar codul pe care îl inserează.</p>
+
+<h2>Restaurare și ștergere</h2>
+<p>„Restaurați valoarea implicită…” readuce un buton inclus în TeXShop la conținutul și formele implicite, cu forma implicită în față. „Ștergeți butonul…” șterge un buton propriu; un buton în care nu este scris nimic se șterge fără întrebare. Niciuna dintre acțiuni nu poate fi anulată.</p>
+
+<h2>Butoane proprii</h2>
+<p>Locurile goale ale paginilor sunt desenate cu un contur punctat și +; pagina Document are douăsprezece. Faceți clic pe unul pentru a adăuga acolo un buton propriu. Trageți un buton propriu într-un loc gol al aceleiași pagini pentru a-l muta, sau peste alt buton propriu pentru a le schimba între ele. Butoanele incluse în TeXShop nu pot fi mutate. În panou, un buton propriu are un mic triunghi în colț, iar locurile goale nu afișează nimic.</p>
+
+<h2>Documentul de test</h2>
+<p>„Testați” inserează forma selectată în listă în documentul de test de jos, așa cum o face o fereastră sursă. Editare › Anulați (<kbd>⌘Z</kbd>) o retrage. În documentele dvs. nu se inserează nimic.</p>
+<h2>Metoda anterioară: completion.plist</h2>
+<p>Versiunile anterioare de TeXShop păstrau codul butoanelor în fișierul <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, care era editat manual. Când această versiune de TeXShop pornește prima dată, preia o singură dată butoanele personalizate din acel fișier și formele alese în panou: un buton personalizat schimbat față de cel cu care venea TeXShop devine un buton propriu într-un loc gol, întâi pe pagina „Document”. Celelalte butoane pornesc așa cum le are această versiune; modificările făcute lor rămân în fișier și pot fi refăcute în Configurări › Panoul LaTeX. Modificările ulterioare ale fișierului nu sunt folosite; modificați butoanele în Configurări › Panoul LaTeX. Versiunile anterioare de TeXShop folosesc în continuare fișierul.</p>
 </main>
 </body>
 </html>

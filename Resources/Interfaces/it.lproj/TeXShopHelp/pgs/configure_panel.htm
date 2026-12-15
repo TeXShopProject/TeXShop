@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modificare il Pannello LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="Pannello LaTeX; scheda Personalizzato; completion.plist; cartella LatexPanel; pulsanti">
+<meta name="description" content="Pannello LaTeX; Impostazioni; pulsanti; forme; forma davanti; contenuto; titolo; icona; descrizione; marcatori; posti vuoti; pulsanti personalizzati; ripristina predefinita; documento di prova; completion.plist">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -22,14 +22,30 @@
 </ul>
 </nav>
 <main id="content">
-<h1>Modificare il Pannello LaTeX</h1>
-<p>Il Pannello LaTeX (Finestra › Pannello LaTeX...) ha una scheda Personalizzato con un massimo di sedici pulsanti definiti da te. I nomi degli altri pulsanti non si possono cambiare, ma il testo che inseriscono sì.</p>
-<p>Entrambi si impostano nel file ~/Library/TeXShop/LatexPanel/completion.plist. Aprilo in TeXShop con il pulsante a forma di matita a destra delle schede in basso del pannello e leggi i commenti all’inizio, che spiegano come è organizzato il file. Ogni scheda ha un elenco dei testi inseriti dai suoi pulsanti, nell’ordine dei pulsanti. In questi testi, #SEL# sta per il testo selezionato e #INS# per il punto in cui va il punto di inserimento.</p>
-<p>I pulsanti della scheda Personalizzato si trovano nell’elenco chiamato Customized. Ogni pulsante è una coppia di stringhe: il suo nome, poi il testo che inserisce. Per esempio,</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>crea un pulsante che inserisce <code>\section{}</code> attorno al testo selezionato, con il punto di inserimento dentro le parentesi graffe. Il pulsante mostra <code>\section</code>, il comando che inserisce: i dodici pulsanti personalizzati forniti con il file mostrano i loro comandi finché mantengono il loro nome al loro posto. Un pulsante che aggiungi o rinomini mostra il nome che gli dai.</p>
-<p>Salva il file in UTF-8. Il pannello mostra le modifiche appena il file viene salvato. Se il file salvato non si può usare, i pulsanti e il file restano come sono, così puoi correggere il file. Mantieni tutte le voci degli elenchi delle altre schede: se il file non si può usare quando il pannello viene mostrato la prima volta, TeXShop usa la propria copia e, all’avvio successivo, sostituisce il file e conserva il tuo in ~/Library/TeXShop/Backups. Se il file manca quando il pannello viene mostrato la prima volta, TeXShop rimette subito la propria copia.</p>
+<h1><a name="latexpanel"></a>Modificare il Pannello LaTeX</h1>
+<p>I pulsanti del Pannello LaTeX si modificano in Impostazioni › Pannello LaTeX. Le modifiche vengono salvate man mano e compaiono subito nel pannello. «Modifica pulsante…» nel menu di un pulsante del pannello (fai clic tenendo premuto il tasto Ctrl) apre questa categoria con quel pulsante selezionato, e «Aggiungi pulsante…» nel menu di un posto vuoto vi aggiunge un pulsante tuo. Il pulsante a forma di ingranaggio del pannello apre la categoria alla pagina del pulsante il cui codice è stato inserito per ultimo. «Mostra Pannello LaTeX» in basso a sinistra mostra il pannello, e «Nascondi Pannello LaTeX» lo nasconde.</p>
+
+<h2>Scegliere un pulsante</h2>
+<p>Scegli una pagina con le due file di pannelli, come nel pannello, poi fai clic su un pulsante; in nessun documento viene inserito nulla. Scrivi nel campo di ricerca sopra i pulsanti per trovare i pulsanti per contenuto o titolo: gli altri pulsanti vengono attenuati, e ogni pannello indica quanti pulsanti della sua pagina sono stati trovati. Un punto segnala un pulsante incluso in TeXShop il cui contenuto è stato modificato. I pulsanti tuoi sono azzurri, con un triangolo nell’angolo in alto a sinistra.</p>
+
+<h2>Forme</h2>
+<p>L’elenco mostra le forme del pulsante selezionato. Nella colonna «Davanti» scegli la forma che il pulsante mostra e inserisce; questa scelta non conta come modifica. «Mostra» indica l’icona o il titolo di ogni forma, e «Contenuto» il testo che inserisce. Sotto l’elenco, + aggiunge una forma e − rimuove quella selezionata. Per un pulsante incluso in TeXShop, + offre «Nuova forma» e ogni forma predefinita rimossa, che torna al suo posto nell’elenco.</p>
+
+<h2>Contenuto, aspetto e descrizione</h2>
+<p>«Contenuto» è il testo che la forma selezionata inserisce. Il testo selezionato, il punto di inserimento dopo l’inserimento, il testo negli appunti, le interruzioni di riga, le tabulazioni e i marcatori sono mostrati come token; il menu «Inserisci» accanto al campo li aggiunge, insieme a «Marcatore con nota». Opzione-A capo inserisce un’interruzione di riga e Opzione-Tab una tabulazione. Un marcatore (•) viene inserito così com’è, perché Composizione › Marcatori › Marcatore successivo lo selezioni.</p>
+<p>In «Mostra» scegli tra «Titolo» e «Icona». Con «Titolo» il pulsante mostra il titolo scritto in «Titolo»; se è vuoto, il titolo viene ricavato dal contenuto. Con «Icona» il pulsante mostra un’icona: fai clic su di essa per sceglierne un’altra in una finestra, dove «LaTeX» contiene le immagini del pannello e modelli di formule e «Simboli» contiene simboli, e il campo di ricerca le filtra per nome o contenuto. Scegliere «Icona» per una forma che non ha ancora un’icona apre subito la finestra. Cambiare il contenuto non cambia il titolo, l’icona né la descrizione.</p>
+<p>«Descrizione» dice a che cosa serve la forma; il pannello la mostra nel menu della freccia e nel suggerimento del pulsante, tranne quando il titolo del pulsante è proprio il codice che inserisce.</p>
+
+<h2>Ripristinare ed eliminare</h2>
+<p>«Ripristina predefinita…» riporta un pulsante incluso in TeXShop al contenuto e alle forme predefiniti, con la forma predefinita davanti. «Elimina pulsante…» elimina un pulsante tuo; un pulsante in cui non è scritto nulla viene eliminato senza chiedere. Nessuna delle due azioni può essere annullata.</p>
+
+<h2>Pulsanti tuoi</h2>
+<p>I posti vuoti delle pagine sono disegnati con un contorno tratteggiato e +; la pagina Documento ne ha dodici. Fai clic su uno di essi per aggiungervi un pulsante tuo. Trascina un pulsante tuo su un posto vuoto della stessa pagina per spostarlo, o su un altro pulsante tuo per scambiarli. I pulsanti inclusi in TeXShop non possono essere spostati. Nel pannello, un pulsante tuo ha un piccolo triangolo nell’angolo, e i posti vuoti non mostrano nulla.</p>
+
+<h2>Documento di prova</h2>
+<p>«Prova» inserisce la forma selezionata nell’elenco nel documento di prova in basso, come fa una finestra del sorgente. Composizione › Annulla (<kbd>⌘Z</kbd>) la toglie. Nei tuoi documenti non viene inserito nulla.</p>
+<h2>Il metodo precedente: completion.plist</h2>
+<p>Le versioni precedenti di TeXShop conservavano il codice dei pulsanti nel file <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, che si modificava a mano. Al primo avvio di questa versione di TeXShop, i pulsanti personalizzati di quel file e le forme scelte nel pannello vengono ripresi una sola volta: un pulsante personalizzato cambiato rispetto a quello fornito con TeXShop diventa un pulsante definito da te in un posto vuoto, prima nella pagina «Documento». Gli altri pulsanti partono come li fornisce questa versione; le modifiche fatte a essi restano nel file e si possono rifare in Impostazioni › Pannello LaTeX. Le modifiche successive al file non vengono usate; modifica i pulsanti in Impostazioni › Pannello LaTeX. Le versioni precedenti di TeXShop continuano a usare il file.</p>
 </main>
 </body>
 </html>

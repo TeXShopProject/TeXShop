@@ -32,7 +32,7 @@ MUTATIONS = {
     # The tool tip is the missing key tiToolTipLaTeXPanel.
     'tooltip-key': ('		[toolbarItem setToolTip: [toolbarItem label]];\n', ''),
     # The single window does not bring back a panel hidden for a separate Preview window.
-    'single-window-no-reshow': ('	[[NSNotificationCenter defaultCenter] addObserver:[TSLaTeXPanelController sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:fullSplitWindow];\n', ''),
+    'single-window-no-reshow': ('	[[TSLaTeXPanelController sharedInstance] observeSourceWindow:fullSplitWindow];\n', ''),
     'in-default-set': ('					kMacrosTID,\n					kLaTeXPanelTID,', '					kMacrosTID,'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -97,11 +97,18 @@ for ident, symbol, action in [('kLaTeXPanelTID', 'square.grid.3x3', 'toggleLatex
         fail(f'{ident} is a {symbol} button that sends {action} along the responder chain')
 
 # 2b. Both panels come back with the single window as with the source window.
-for panel in ('TSLaTeXPanelController', 'TSMatrixPanelController'):
-    for window in ('textWindow', 'fullSplitWindow'):
-        line = f'addObserver:[{panel} sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:{window}];'
-        if document.count(line) != 1:
-            fail(f'{panel} shows its panel again when the {window} becomes key')
+# The Matrix panel is registered by the document; the LaTeX panel registers itself for the windows the document gives it.
+latex_panel = (root / 'Sources/Panels/TSLaTeXPanelController.m').read_text(encoding='utf-8')
+if '[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:window];' not in latex_panel:
+    fail('TSLaTeXPanelController observes the windows it is given becoming key')
+for window in ('textWindow', 'fullSplitWindow'):
+    line = f'addObserver:[TSMatrixPanelController sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:{window}];'
+    if document.count(line) != 1:
+        fail(f'TSMatrixPanelController shows its panel again when the {window} becomes key')
+    if document.count(f'[[TSLaTeXPanelController sharedInstance] observeSourceWindow:{window}];') != 1:
+        fail(f'TSLaTeXPanelController shows its panel again when the {window} becomes key')
+    if f'addObserver:[TSLaTeXPanelController sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:{window}];' in document:
+        fail(f'TSLaTeXPanelController is registered for the {window} once, by itself')
 
 # 3. The names.
 interfaces = root / 'Resources' / 'Interfaces'

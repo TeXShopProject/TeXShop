@@ -348,3 +348,5 @@
 "catalog.typesetting.9.0.note" = "저장할 때 JIS X 0208에 없는 문자를 \\UTF{XXXX}(글리프 변형은 \\CID{번호})로 바꿉니다.";
 "catalog.typesetting.9.0.former" = "otf 패키지 지원";
 "group.typesetting.9.former" = "일본어 pTeX 지원";
+"latexpanel" = "LaTeX 패널";
+"latexpanel.summary" = "LaTeX 패널의 버튼과 버튼이 입력하는 문자열을 설정합니다.";

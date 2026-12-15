@@ -9,7 +9,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 LANGUAGES = ('en', 'ja', 'ko', 'de', 'es', 'fr', 'it', 'nl', 'pt', 'pt-PT', 'ro', 'zh_CN')
 CATEGORIES = ('general', 'documents', 'editor', 'spelling', 'appearance',
-              'preview', 'typesetting', 'console', 'keyboard', 'updates')
+              'preview', 'typesetting', 'console', 'keyboard', 'latexpanel', 'updates')
 # Quoted names and HTML-wrapped names must be checked too. Source *menu* and
 # theme *settings* remain valid; the removed sidebar categories do not.
 # Themes is the current category; Appearance, its earlier 5.60 name, and the
@@ -86,7 +86,7 @@ def listed_in_order(text, names, order):
     return False
 
 def check_sidebar_order(text, names, where):
-    """The overview lists all ten categories in one place, in the order of the sidebar."""
+    """The overview lists all the categories in one place, in the order of the sidebar."""
     if not listed_in_order(plain(text), names, SIDEBAR):
         raise AssertionError((where, 'the category list does not follow the sidebar order', [names[key] for key in SIDEBAR]))
 

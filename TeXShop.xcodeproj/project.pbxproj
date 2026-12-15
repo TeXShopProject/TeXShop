@@ -7,6 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F257212DC3CB8C4E6B935B57 /* TSLaTeXPanelButton.h in Headers */ = {isa = PBXBuildFile; fileRef = 1400725FA220B8A663EA99B0 /* TSLaTeXPanelButton.h */; };
+		FBDC04A067E68C29A4C405F7 /* TSLaTeXPanelButton.m in Sources */ = {isa = PBXBuildFile; fileRef = 4852E23372DB599703CFA599 /* TSLaTeXPanelButton.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		EAA79375D1D3E61EF06F4F06 /* TSLaTeXPanelCatalog.h in Headers */ = {isa = PBXBuildFile; fileRef = 13EAED8BC9E3CCF11FC3951F /* TSLaTeXPanelCatalog.h */; };
+		33831E6E6E52DD9E7BDA4329 /* TSLaTeXPanelCatalog.m in Sources */ = {isa = PBXBuildFile; fileRef = 9002C3397893A2316E6A4E69 /* TSLaTeXPanelCatalog.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		F6517BE0D3A5778F72D251CD /* TSLaTeXPanelStore.h in Headers */ = {isa = PBXBuildFile; fileRef = 699A0A524CD90FB9780B69E0 /* TSLaTeXPanelStore.h */; };
+		FEE27DA30C26836F986C5FB4 /* TSLaTeXPanelStore.m in Sources */ = {isa = PBXBuildFile; fileRef = 06EE51D9B30C860ED766B70B /* TSLaTeXPanelStore.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		030F64C0295FB6F3ABB9DA1D /* TSLaTeXPanelLayout.h in Headers */ = {isa = PBXBuildFile; fileRef = 4C2BAA37C356A56E6CD46ACB /* TSLaTeXPanelLayout.h */; };
+		BEFBFD891B94BCCF1E6A0E2D /* TSLaTeXPanelLayout.m in Sources */ = {isa = PBXBuildFile; fileRef = 1DFA937DA5C6B2842CAF949E /* TSLaTeXPanelLayout.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		CC5C59129847DC6DF78918F2 /* LaTeXPanel in Resources */ = {isa = PBXBuildFile; fileRef = 54CB6193B99E4AEF89CCF583 /* LaTeXPanel */; };
 		2319C1143559AA364726B686 /* TSMacroContentTokens.m in Sources */ = {isa = PBXBuildFile; fileRef = A416D39112908450597128E6 /* TSMacroContentTokens.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		C69C962943C84891A9D4A517 /* TSPlaceholderToken.m in Sources */ = {isa = PBXBuildFile; fileRef = E517448419B1AE5EE15D8A27 /* TSPlaceholderToken.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		1DF7A2512BF13424ECD62E52 /* TSTestDocumentView.m in Sources */ = {isa = PBXBuildFile; fileRef = AAF63ABA74C1744F01C9FC43 /* TSTestDocumentView.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
@@ -315,7 +324,9 @@
 		5217898608A7FAD600FC1D44 /* NSString-Extras.h in Headers */ = {isa = PBXBuildFile; fileRef = 5217898408A7FAD600FC1D44 /* NSString-Extras.h */; };
 		5217898708A7FAD600FC1D44 /* NSString-Extras.m in Sources */ = {isa = PBXBuildFile; fileRef = 5217898508A7FAD600FC1D44 /* NSString-Extras.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		F264AA2798678AB4A0B0DDB3 /* NSMutableString-Extras.h in Headers */ = {isa = PBXBuildFile; fileRef = B2B202308AF8EF1F1F0B57A6 /* NSMutableString-Extras.h */; };
+		01F7EDE11877182A7F7E9275 /* TSSpecialInsertion.h in Headers */ = {isa = PBXBuildFile; fileRef = DC471986147CF9BCA7315C9F /* TSSpecialInsertion.h */; };
 		F35EC8CDAEBA92E75B5351BD /* NSMutableString-Extras.m in Sources */ = {isa = PBXBuildFile; fileRef = F837DEA890B30D0C475CE359 /* NSMutableString-Extras.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		B55D628BC19F05F4028BF354 /* TSSpecialInsertion.m in Sources */ = {isa = PBXBuildFile; fileRef = 1660D9AFC683B04551EEF1F8 /* TSSpecialInsertion.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		F622D4390A4C96776A65CC4E /* NSString-CharacterConversion.h in Headers */ = {isa = PBXBuildFile; fileRef = 2939EE6809F1B3899F01B516 /* NSString-CharacterConversion.h */; };
 		57659D7CF0C626BFAB6DAC96 /* NSString-CharacterConversion.m in Sources */ = {isa = PBXBuildFile; fileRef = 24986CA2B58F4A705143F8B8 /* NSString-CharacterConversion.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		52A4037008AE1F6C0070F041 /* Encodings.strings in Resources */ = {isa = PBXBuildFile; fileRef = 52A4036E08AE1F6C0070F041 /* Encodings.strings */; };
@@ -332,6 +343,9 @@
 		EF5590000000000000000001 /* TeXShop.icon in Resources */ = {isa = PBXBuildFile; fileRef = EF5590000000000000000002; };
 		E18300000000000000000000 = {isa = PBXBuildFile; fileRef = E18200000000000000000010; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		E18300000000000000000001 = {isa = PBXBuildFile; fileRef = E18200000000000000000110; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
+		4CE8428FFECA4009AB06BB66 /* TSLaTeXPanelButtonGrid.m in Sources */ = {isa = PBXBuildFile; fileRef = F2BD064C66DF412682535CA9 /* TSLaTeXPanelButtonGrid.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
+		4CBAD60B2B3B449BB12777E9 /* TSLaTeXPanelIconPicker.m in Sources */ = {isa = PBXBuildFile; fileRef = 9B92FA66742844E1848929AB /* TSLaTeXPanelIconPicker.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
+		FF8875FF377E4A04AD5C9052 /* TSLaTeXPanelPaneController.m in Sources */ = {isa = PBXBuildFile; fileRef = 7D3FB8B09CE54E898867B46E /* TSLaTeXPanelPaneController.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		E18300000000000000000002 = {isa = PBXBuildFile; fileRef = E18200000000000000000210; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		E18300000000000000000003 = {isa = PBXBuildFile; fileRef = E18200000000000000000310; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		E18300000000000000000005 = {isa = PBXBuildFile; fileRef = E18200000000000000000510; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
@@ -455,6 +469,15 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		1400725FA220B8A663EA99B0 /* TSLaTeXPanelButton.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelButton.h; sourceTree = "<group>"; };
+		4852E23372DB599703CFA599 /* TSLaTeXPanelButton.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelButton.m; sourceTree = "<group>"; };
+		13EAED8BC9E3CCF11FC3951F /* TSLaTeXPanelCatalog.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelCatalog.h; sourceTree = "<group>"; };
+		9002C3397893A2316E6A4E69 /* TSLaTeXPanelCatalog.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelCatalog.m; sourceTree = "<group>"; };
+		699A0A524CD90FB9780B69E0 /* TSLaTeXPanelStore.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelStore.h; sourceTree = "<group>"; };
+		06EE51D9B30C860ED766B70B /* TSLaTeXPanelStore.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelStore.m; sourceTree = "<group>"; };
+		4C2BAA37C356A56E6CD46ACB /* TSLaTeXPanelLayout.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelLayout.h; sourceTree = "<group>"; };
+		1DFA937DA5C6B2842CAF949E /* TSLaTeXPanelLayout.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelLayout.m; sourceTree = "<group>"; };
+		54CB6193B99E4AEF89CCF583 /* LaTeXPanel */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/LaTeXPanel; sourceTree = SOURCE_ROOT; };
 		AE9900010000000000000001 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Signing.xcconfig; sourceTree = "<group>"; };
 		5FFE9532AD27014213EA0D40 /* TSMacroContentTokens.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSMacroContentTokens.h; sourceTree = "<group>"; };
 		A416D39112908450597128E6 /* TSMacroContentTokens.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSMacroContentTokens.m; sourceTree = "<group>"; };
@@ -1089,7 +1112,9 @@
 		5217898408A7FAD600FC1D44 /* NSString-Extras.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSString-Extras.h"; sourceTree = "<group>"; };
 		5217898508A7FAD600FC1D44 /* NSString-Extras.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSString-Extras.m"; sourceTree = "<group>"; };
 		B2B202308AF8EF1F1F0B57A6 /* NSMutableString-Extras.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSMutableString-Extras.h"; sourceTree = "<group>"; };
+		DC471986147CF9BCA7315C9F /* TSSpecialInsertion.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "TSSpecialInsertion.h"; sourceTree = "<group>"; };
 		F837DEA890B30D0C475CE359 /* NSMutableString-Extras.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSMutableString-Extras.m"; sourceTree = "<group>"; };
+		1660D9AFC683B04551EEF1F8 /* TSSpecialInsertion.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "TSSpecialInsertion.m"; sourceTree = "<group>"; };
 		2939EE6809F1B3899F01B516 /* NSString-CharacterConversion.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSString-CharacterConversion.h"; sourceTree = "<group>"; };
 		24986CA2B58F4A705143F8B8 /* NSString-CharacterConversion.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSString-CharacterConversion.m"; sourceTree = "<group>"; };
 		527DA9F40A24F30800A76865 /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = Resources/Info.plist; sourceTree = SOURCE_ROOT; };
@@ -1121,6 +1146,12 @@
 		E18200000000000000000100 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsCategoryList.h; sourceTree = "<group>"; };
 		E18200000000000000000110 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsCategoryList.m; sourceTree = "<group>"; };
 		E18200000000000000000200 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsStateStore.h; sourceTree = "<group>"; };
+		65138D52BDEF4B079E34C15B /* TSLaTeXPanelButtonGrid.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelButtonGrid.h; sourceTree = "<group>"; };
+		F2BD064C66DF412682535CA9 /* TSLaTeXPanelButtonGrid.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelButtonGrid.m; sourceTree = "<group>"; };
+		740D913ACF4D4F478C5CA86C /* TSLaTeXPanelIconPicker.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelIconPicker.h; sourceTree = "<group>"; };
+		9B92FA66742844E1848929AB /* TSLaTeXPanelIconPicker.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelIconPicker.m; sourceTree = "<group>"; };
+		A963ACBDB9B84A97BBD1F03E /* TSLaTeXPanelPaneController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelPaneController.h; sourceTree = "<group>"; };
+		7D3FB8B09CE54E898867B46E /* TSLaTeXPanelPaneController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelPaneController.m; sourceTree = "<group>"; };
 		E18200000000000000000210 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsStateStore.m; sourceTree = "<group>"; };
 		E18200000000000000000300 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsSidebarRow.h; sourceTree = "<group>"; };
 		E18200000000000000000310 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsSidebarRow.m; sourceTree = "<group>"; };
@@ -1483,6 +1514,14 @@
 				40A9D09119AE7D4400FEFAC6 /* TSGlyphPopoverController.m */,
 				F5B8EA8E01FF59A101DF2474 /* TSLaTeXPanelController.h */,
 				F5B8EA8F01FF59A101DF2474 /* TSLaTeXPanelController.m */,
+				1400725FA220B8A663EA99B0 /* TSLaTeXPanelButton.h */,
+				4852E23372DB599703CFA599 /* TSLaTeXPanelButton.m */,
+				13EAED8BC9E3CCF11FC3951F /* TSLaTeXPanelCatalog.h */,
+				9002C3397893A2316E6A4E69 /* TSLaTeXPanelCatalog.m */,
+				699A0A524CD90FB9780B69E0 /* TSLaTeXPanelStore.h */,
+				06EE51D9B30C860ED766B70B /* TSLaTeXPanelStore.m */,
+				4C2BAA37C356A56E6CD46ACB /* TSLaTeXPanelLayout.h */,
+				1DFA937DA5C6B2842CAF949E /* TSLaTeXPanelLayout.m */,
 				4096186205824CF2000D94FD /* TSMatrixPanelController.h */,
 				4096186305824CF2000D94FD /* TSMatrixPanelController.m */,
 				40D1F2BD06040B1700087115 /* TSMatrixTableView.h */,
@@ -1611,6 +1650,12 @@
 				E18200000000000000000510 /* TSKeyBindingsController.m */,
 				E18200000000000000000200 /* TSSettingsStateStore.h */,
 				E18200000000000000000210 /* TSSettingsStateStore.m */,
+				A963ACBDB9B84A97BBD1F03E /* TSLaTeXPanelPaneController.h */,
+				7D3FB8B09CE54E898867B46E /* TSLaTeXPanelPaneController.m */,
+				65138D52BDEF4B079E34C15B /* TSLaTeXPanelButtonGrid.h */,
+				F2BD064C66DF412682535CA9 /* TSLaTeXPanelButtonGrid.m */,
+				740D913ACF4D4F478C5CA86C /* TSLaTeXPanelIconPicker.h */,
+				9B92FA66742844E1848929AB /* TSLaTeXPanelIconPicker.m */,
 				E18000000000000000000004 /* TSSettingsWindowController.h */,
 				E18000000000000000000002 /* TSSettingsWindowController.m */,
 				E17200000000000000000003 /* TSThemeFileStore.h */,
@@ -1702,7 +1747,9 @@
 			isa = PBXGroup;
 			children = (
 				B2B202308AF8EF1F1F0B57A6 /* NSMutableString-Extras.h */,
+				DC471986147CF9BCA7315C9F /* TSSpecialInsertion.h */,
 				F837DEA890B30D0C475CE359 /* NSMutableString-Extras.m */,
+				1660D9AFC683B04551EEF1F8 /* TSSpecialInsertion.m */,
 				2939EE6809F1B3899F01B516 /* NSString-CharacterConversion.h */,
 				24986CA2B58F4A705143F8B8 /* NSString-CharacterConversion.m */,
 				5217898408A7FAD600FC1D44 /* NSString-Extras.h */,
@@ -1875,6 +1922,7 @@
 				E02B7D6185C396B053047A24 /* Themes */,
 				632F4A6046D1502E0D9D7910 /* MultipleReplaceSamples */,
 				0A89878BCF6577E7A8F002E5 /* Defaults */,
+				54CB6193B99E4AEF89CCF583 /* LaTeXPanel */,
 				AA099DB51E761C0AC6FE6574 /* Gratzer */,
 				C9BDF31174EB7027DDA17F7D /* Images.xcassets */,
 				ED0C00000000000000000004,
@@ -2081,6 +2129,10 @@
 				F581F6404E539E8EA53B676E /* TSSpellSupport.h in Headers */,
 				4078806C0519249A006979EA /* TSWindowManager.h in Headers */,
 				4078806E0519249A006979EA /* TSLaTeXPanelController.h in Headers */,
+				F257212DC3CB8C4E6B935B57 /* TSLaTeXPanelButton.h in Headers */,
+				EAA79375D1D3E61EF06F4F06 /* TSLaTeXPanelCatalog.h in Headers */,
+				F6517BE0D3A5778F72D251CD /* TSLaTeXPanelStore.h in Headers */,
+				030F64C0295FB6F3ABB9DA1D /* TSLaTeXPanelLayout.h in Headers */,
 				400980DB1F13E44200C02D8C /* synctex_parser_advanced.h in Headers */,
 				407880700519249A006979EA /* TSToolbarController.h in Headers */,
 				407880710519249A006979EA /* TSTextView.h in Headers */,
@@ -2108,6 +2160,7 @@
 				40CD913807E4CE6C00DE6448 /* MyPDFKitView.h in Headers */,
 				5217898608A7FAD600FC1D44 /* NSString-Extras.h in Headers */,
 				F264AA2798678AB4A0B0DDB3 /* NSMutableString-Extras.h in Headers */,
+				01F7EDE11877182A7F7E9275 /* TSSpecialInsertion.h in Headers */,
 				F622D4390A4C96776A65CC4E /* NSString-CharacterConversion.h in Headers */,
 				400CD8BA0C66BD3900C450D6 /* HelpDocuments.h in Headers */,
 				401EF0760D0B3F8800203D7B /* MyDragView.h in Headers */,
@@ -2217,6 +2270,7 @@
 			files = (
 				D8E47C4EB3FAA770E2CF0E59 /* Themes in Resources */,
 				D20D45B3736189BFBE1C0F51 /* Defaults in Resources */,
+				CC5C59129847DC6DF78918F2 /* LaTeXPanel in Resources */,
 				A0396FBB8723C84E230BC727 /* Gratzer in Resources */,
 				0E796367828B41F3D7D63F43 /* Images.xcassets in Resources */,
 				5DA0EA3040F181A5BCB9F158,
@@ -2434,6 +2488,9 @@
 				E18300000000000000000000,
 				E18300000000000000000001,
 				E18300000000000000000002,
+				FF8875FF377E4A04AD5C9052 /* TSLaTeXPanelPaneController.m in Sources */,
+				4CE8428FFECA4009AB06BB66 /* TSLaTeXPanelButtonGrid.m in Sources */,
+				4CBAD60B2B3B449BB12777E9 /* TSLaTeXPanelIconPicker.m in Sources */,
 				E18300000000000000000003,
 				E18300000000000000000004,
 				E18300000000000000000005,
@@ -2451,6 +2508,10 @@
 				8C4C480943627392332351CF /* TSListBottomBar.m in Sources */,
 				407881840519249A006979EA /* TSWindowManager.m in Sources */,
 				407881860519249A006979EA /* TSLaTeXPanelController.m in Sources */,
+				FBDC04A067E68C29A4C405F7 /* TSLaTeXPanelButton.m in Sources */,
+				33831E6E6E52DD9E7BDA4329 /* TSLaTeXPanelCatalog.m in Sources */,
+				FEE27DA30C26836F986C5FB4 /* TSLaTeXPanelStore.m in Sources */,
+				BEFBFD891B94BCCF1E6A0E2D /* TSLaTeXPanelLayout.m in Sources */,
 				407881880519249A006979EA /* TSToolbarController.m in Sources */,
 				BFF34630FF2F234805A3056C /* TSMarkMenu.m in Sources */,
 				C69C962943C84891A9D4A517 /* TSPlaceholderToken.m in Sources */,
@@ -2508,6 +2569,7 @@
 				40D67168210A5F9C0021D69C /* TSDocument-Color.m in Sources */,
 				5217898708A7FAD600FC1D44 /* NSString-Extras.m in Sources */,
 				F35EC8CDAEBA92E75B5351BD /* NSMutableString-Extras.m in Sources */,
+				B55D628BC19F05F4028BF354 /* TSSpecialInsertion.m in Sources */,
 				57659D7CF0C626BFAB6DAC96 /* NSString-CharacterConversion.m in Sources */,
 				520C2EEB08AE92850010B1F8 /* TSDocument-Jobs.m in Sources */,
 				40ACD3702C2787F900436D64 /* MyPDFKitView-Annotations.m in Sources */,

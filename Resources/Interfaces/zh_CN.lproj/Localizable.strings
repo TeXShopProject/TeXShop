@@ -26,7 +26,6 @@
     Indent = "\U7f29\U8fdb";
     "Info: %@" = "信息：%@";
     "LaTeX Panel..." = "LaTeX面板…";
-"Edit LaTeX Panel Buttons…" = "编辑 LaTeX 面板按钮…";
     Macros = "\U5b8f";
     Magnification = "放大率";
     "Matrix Panel..." = "矩阵面板…";
@@ -676,3 +675,54 @@
 "A PNG file of the same name was already made in this conversion." = "本次转换中已经创建了同名的PNG文件。";
 "%@, page %ld" = "%@，第%ld页";
 "%@ could not be checked: %@" = "无法检查“%@”：%@";
+
+/* Settings › LaTeX Panel, and the LaTeX Panel */
+"%@, shape %lu" = "%@，第%lu个";
+"%lu shapes" = "%lu个字形";
+"1 shape" = "1个字形";
+"(Blank)" = "（空白）";
+"(Empty)" = "（空）";
+"Add Button" = "添加按钮";
+"Add Shape" = "添加字形";
+"Changed" = "已修改";
+"Default" = "默认";
+"Edit Button…" = "编辑按钮…";
+"Add Button…" = "添加按钮…";
+"Export…" = "导出…";
+"Import…" = "导入…";
+"Insert “%@”" = "插入“%@”";
+"LaTeX Panel Settings…" = "LaTeX面板设置…";
+"Move to Row %ld, Column %ld" = "移到第%ld行第%ld列";
+"Shapes" = "字形";
+"Show LaTeX Panel" = "显示LaTeX面板";
+"%@ (%lu)" = "%@（%lu）";
+"Choose" = "选取";
+"Content" = "内容";
+"Content:" = "内容：";
+"Delete Button…" = "删除按钮…";
+"Delete the button “%@”?" = "要删除按钮“%@”吗？";
+"Description:" = "描述：";
+"Display:" = "显示：";
+"Filter by Content or Title" = "按内容或标题过滤";
+"Filter by Content" = "按内容过滤";
+"Front" = "正面";
+"Hide LaTeX Panel" = "隐藏LaTeX面板";
+"Icon" = "图标";
+"LaTeX Panel" = "LaTeX面板";
+"LaTeX" = "LaTeX";
+"New Shape" = "新字形";
+"No Button Selected" = "未选择按钮";
+"No Matching Icons" = "没有匹配的图标";
+"No Removed Default Shapes" = "没有移除的默认字形";
+"Remove Shape" = "移除字形";
+"Restore Default…" = "恢复默认…";
+"Restore Removed Default Shape" = "恢复移除的默认字形";
+"Restore the button “%@” to its default?" = "要将按钮“%@”恢复为默认吗？";
+"Test" = "测试";
+"Title" = "标题";
+"Title:" = "标题：";
+"You can’t undo this action." = "此操作无法撤销。";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "未能迁移LaTeX面板的按钮。";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "未能将LaTeX面板的设置备份到“%@”。设置未作更改。请确认可以写入该文件夹，然后重新打开TeXShop。";

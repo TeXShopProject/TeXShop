@@ -29,7 +29,7 @@ def write_sources(root, directory, inc_name):
 
 
 # The test document below the contents (TSTestDocumentView) and what it is colored and filled with.
-TEST_DOCUMENT = ('TSTestDocumentView.m', 'TSAdvancedFindFieldStyle.m', 'TSSyntaxHighlighter.m', 'TSSyntaxColorScheme.m',
+TEST_DOCUMENT = ('TSTestDocumentView.m', 'TSSpecialInsertion.m', 'TSAdvancedFindFieldStyle.m', 'TSSyntaxHighlighter.m', 'TSSyntaxColorScheme.m',
                  'NSMutableString-Extras.m', 'NSText-Extras.m', 'TSColorSupport.m', 'TSLibraryRepair.m', 'TSThemeFileStore.m', 'globals.m')
 
 

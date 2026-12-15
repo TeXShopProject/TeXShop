@@ -4,7 +4,6 @@
 "Tags" = "タグ";
 "Typeset" = "タイプセット";
 "LaTeX Panel..." = "LaTeXパネル...";
-"Edit LaTeX Panel Buttons…" = "LaTeXパネルのボタンを編集…";
 "Close LaTeX Panel" = "LaTeXパネルを閉じる";
 "Matrix Panel..." = "行列パネル...";
 "Close Matrix Panel" = "行列パネルを閉じる";
@@ -699,3 +698,54 @@
 
 /* A script asked to read again an Illustrator file shown as a PDF that is missing; %@ is its name */
 "“%@” is not found." = "“%@”が見つかりません。";
+
+/* Settings › LaTeX Panel, and the LaTeX Panel */
+"%@, shape %lu" = "%@、%lu番目";
+"%lu shapes" = "字形%lu個";
+"1 shape" = "字形1個";
+"(Blank)" = "（空白）";
+"(Empty)" = "（空）";
+"Add Button" = "ボタンを追加";
+"Add Shape" = "字形を追加";
+"Changed" = "変更済み";
+"Default" = "デフォルト";
+"Edit Button…" = "ボタンを編集…";
+"Add Button…" = "ボタンを追加…";
+"Export…" = "書き出す…";
+"Import…" = "読み込む…";
+"Insert “%@”" = "「%@」を入力";
+"LaTeX Panel Settings…" = "LaTeXパネルの設定…";
+"Move to Row %ld, Column %ld" = "%ld行%ld列に移動";
+"Shapes" = "字形";
+"Show LaTeX Panel" = "LaTeXパネルを表示";
+"%@ (%lu)" = "%@（%lu）";
+"Choose" = "選ぶ";
+"Content" = "内容";
+"Content:" = "内容：";
+"Delete Button…" = "ボタンを削除…";
+"Delete the button “%@”?" = "ボタン“%@”を削除しますか？";
+"Description:" = "説明：";
+"Display:" = "表示：";
+"Filter by Content or Title" = "内容・タイトルで絞り込む";
+"Filter by Content" = "内容で絞り込む";
+"Front" = "前面";
+"Hide LaTeX Panel" = "LaTeXパネルを隠す";
+"Icon" = "アイコン";
+"LaTeX Panel" = "LaTeXパネル";
+"LaTeX" = "LaTeX";
+"New Shape" = "新しい字形を足す";
+"No Button Selected" = "ボタンが選ばれていません";
+"No Matching Icons" = "合うアイコンがありません";
+"No Removed Default Shapes" = "消したデフォルトの字形はありません";
+"Remove Shape" = "字形を削除";
+"Restore Default…" = "デフォルトに戻す…";
+"Restore Removed Default Shape" = "消したデフォルトの字形を戻す";
+"Restore the button “%@” to its default?" = "ボタン“%@”をデフォルトに戻しますか？";
+"Test" = "テスト";
+"Title" = "タイトル";
+"Title:" = "タイトル：";
+"You can’t undo this action." = "この操作は取り消せません。";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "LaTeXパネルのボタンを引き継げませんでした。";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "LaTeXパネルの設定を「%@」にバックアップできませんでした。設定はそのままです。このフォルダに書き込めることを確かめてから、TeXShopを開き直してください。";

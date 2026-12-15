@@ -32,8 +32,9 @@ def style_block(text):
 
 
 # A source window inserts macros and the commands of the LaTeX Panel with the same function as the test document.
-special = method(document, '- (void)insertSpecial:(NSString *)theString undoKey:(NSString *)key')
-assert 'TSInsertSpecialText(textView, theString, key, ' in special and '[self filterBackslashes:text]' in special, 'a source inserts with TSInsertSpecialText'
+special = method(document, '- (BOOL)insertSpecialTemplate:(TSSpecialInsertionTemplate *)insertion undoKey:(NSString *)key')
+assert 'TSInsertSpecialIntoTextView(textView, insertion, key, ' in special and '[self filterBackslashes:text]' in special, 'a source inserts with TSInsertSpecialIntoTextView'
+assert 'TSInsertSpecialIntoTextView(textView, [TSSpecialInsertionTemplate templateWithString:string], undoActionName, filter)' in component, 'the test document inserts as a source does'
 # The application gives the test document the style of a source window, and the editor puts one below Insert when it
 # lays out its window, and lets go of it when the window closes.
 assert 'TSTestDocumentView.styleProvider = ^' in style_block(delegate), 'the application gives the test document its style'
@@ -49,7 +50,7 @@ for action, key in [('spellCheckCommandPressed', 'TurnOffCommandSpellCheckKey'),
                     ('spellCheckCommentPressed', 'TurnOffCommentSpellCheckKey')]:
     assert f'[self applyEffectsForPreferenceKeys:[NSSet setWithObject:{key}]];' in method(preferences, f'- (IBAction){action}:sender'), action
 
-SOURCES = ['TSAdvancedFindFieldStyle.m', 'TSColorSupport.m', 'TSLibraryRepair.m', 'TSThemeFileStore.m', 'globals.m', 'TSMacroContentKind.m',
+SOURCES = ['TSSpecialInsertion.m', 'TSAdvancedFindFieldStyle.m', 'TSColorSupport.m', 'TSLibraryRepair.m', 'TSThemeFileStore.m', 'globals.m', 'TSMacroContentKind.m',
            'NSMutableString-Extras.m', 'NSText-Extras.m']
 
 

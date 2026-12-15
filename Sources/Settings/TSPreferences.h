@@ -277,6 +277,11 @@
 //------------------------------------------------------------------------------
 - (void)showKeyboardSettings:(id)sender;
 - (void)showThemeSettings:(id)sender;
+/// Opens Settings › LaTeX Panel with a group shown and a button chosen (see TSLaTeXPanelPaneController
+/// -showGroup:button:; either may be nil); whether the pane chose them (NO while a sheet is open on Settings).
+- (BOOL)showLaTeXPanelSettingsWithGroup:(NSString *)group button:(NSString *)button;
+/// The same with an empty place of a page chosen (TSLaTeXPanelPaneController -showGroup:emptyTag:).
+- (BOOL)showLaTeXPanelSettingsWithGroup:(NSString *)group emptyTag:(NSInteger)tag;
 - (IBAction)showPreferences:sender;
 - (IBAction)discoverEnginePaths:(id)sender;
 - (void)discoverInitialEnginePaths;

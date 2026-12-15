@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pannello LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="Pannello LaTeX; simboli; lettere greche; ambienti; stile del carattere; amssymb; completion.plist; pulsanti personalizzati">
+<meta name="description" content="Pannello LaTeX; simboli; lettere greche; Frecce e logica; funzioni; ambienti; stile del carattere; amssymb; Documento; pulsanti definiti da te; forme; forma predefinita; marcatori; impostazioni">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -40,25 +40,33 @@
 </nav>
 <main id="content">
 <h1>Pannello LaTeX</h1>
-<p>Finestra › Pannello LaTeX... apre un pannello di codice LaTeX: simboli matematici, lettere greche, funzioni, caratteri accentati e internazionali, ambienti e comandi per lo stile del carattere. Fai clic nel sorgente dove deve andare il codice, poi fai clic su un pulsante del pannello. Il suo codice viene inserito nel punto di inserimento. Il pannello resta davanti alle finestre sorgente mentre lavori. Puoi anche aggiungere un pulsante «Pannello LaTeX» alla barra degli strumenti della finestra del sorgente, o della finestra che mostra sorgente e anteprima; apre e chiude il pannello.</p>
-<p>I pulsanti sono disposti in pagine. Scegli una pagina con i pulsanti in cima a ciascuna parte del pannello: «Matematici», «Greche», «Simboli», «Funzioni» e «Internazionale», e «Ambienti», «Aspetto» e «Personalizzato».</p>
-<p>Ogni pulsante di ambiente mostra il nome dell’ambiente che inizia, come <code>figure</code> o <code>pmatrix</code>. I pulsanti di stile mostrano il comando che inseriscono, come <code>\textbf</code>, e così i pulsanti personalizzati di cui non hai cambiato il nome. Se cambi il codice che un pulsante inserisce, il suo nome cambia di conseguenza. Il pulsante <code>\begin{…}</code> usa il testo selezionato come nome dell’ambiente.</p>
+<p>Finestra › Pannello LaTeX... apre un pannello di codice LaTeX: simboli matematici, lettere greche, simboli, frecce e logica, caratteri accentati e internazionali, funzioni, ambienti e comandi per lo stile del carattere. Fai clic nel sorgente dove deve andare il codice, poi fai clic su un pulsante del pannello. Il suo codice viene inserito nel punto di inserimento. Il pannello resta davanti alle finestre sorgente mentre lavori. Puoi anche aggiungere un pulsante «Pannello LaTeX» alla barra degli strumenti della finestra del sorgente, o della finestra che mostra sorgente e anteprima; apre e chiude il pannello.</p>
+<p>Il pannello si può aprire anche quando non c’è alcun documento aperto. Un pulsante inserisce il suo codice nella finestra sorgente che è stata in primo piano per ultima; se non c’è alcuna finestra sorgente aperta, non inserisce nulla.</p>
+<p>I pulsanti sono disposti in pagine. Scegli una pagina con i pulsanti in cima a ciascuna parte del pannello: «Matematici», «Greche», «Simboli», «Frecce e logica» e «Internazionale» nella parte superiore, e «Funzioni», «Ambienti», «Aspetto» e «Documento» nella parte inferiore. La parte inferiore si apre su «Funzioni».</p>
+<p>La pagina «Ambienti» contiene anche etichette, riferimenti e spazi di una lunghezza data, e la pagina «Aspetto» le dimensioni del carattere. Ogni pulsante di ambiente mostra il nome dell’ambiente che inizia, come <code>figure</code> o <code>pmatrix</code>. I pulsanti di stile e quelli della pagina «Documento» mostrano il comando che inseriscono, come <code>\textbf</code> o <code>\section</code>, e così i pulsanti definiti da te con il titolo vuoto. Se cambi il codice che un pulsante inserisce, il titolo e l’icona restano; solo una forma con il titolo vuoto mostra ciò che inserisce. Il pulsante <code>begin…end</code> usa il testo selezionato come nome dell’ambiente.</p>
 <p>Se c’è del testo selezionato quando fai clic su un pulsante di stile del carattere o di ambiente, il testo selezionato finisce all’interno del codice inserito, come in <code>\textbf{testo selezionato}</code>.</p>
-<p>Un pulsante con una piccola freccia nell’angolo in basso a destra offre altre forme del suo simbolo: ≤ e ≦ oltre a ⩽, <code>\varnothing</code> oltre a <code>\emptyset</code> e le maiuscole greche inclinate oltre a quelle diritte, tra le altre. Fai clic sulla freccia e scegli una forma nel menu. La forma viene inserita, e il pulsante la mostra e la inserisce finché non ne scegli un’altra. Le maiuscole inclinate richiedono il pacchetto amsmath.</p>
+
+<h2>Forme</h2>
+<p>Un pulsante con una piccola freccia nell’angolo in basso a destra offre altre forme: altre varianti del suo simbolo e gli altri comandi della sua famiglia. Il pulsante ≤ offre ≦ e ⩽, tra le altre, il pulsante <code>\emptyset</code> offre <code>\varnothing</code>, le maiuscole greche le loro forme inclinate e il pulsante <code>\paragraph</code> offre <code>\subparagraph</code>. Fai clic sulla freccia e scegli una forma nel menu. Il menu elenca le forme in ordine di significato, non in base a quanto sono usate: i titoli dal livello più alto al più basso, le dimensioni del carattere dalla più grande alla più piccola, i delimitatori dal più piccolo al più grande, un simbolo prima della sua negazione. Le maiuscole inclinate richiedono il pacchetto amsmath.</p>
+<p>Finché non scegli un’altra forma, un clic sul pulsante inserisce la sua forma predefinita, quella più usata. Quando scegli una forma con la freccia e questa viene inserita nel documento, il pulsante la ricorda: da quel momento la mostra e la inserisce. Una forma che non è stato possibile inserire, per esempio perché il documento non si può modificare, non viene ricordata.</p>
+<p>La prima riga della pagina Simboli ha un tasto per ogni tipo di delimitatore: parentesi tonde, graffe, quadre, angolari, <code>|</code>, <code>\|</code>, parte intera inferiore e superiore. Un tasto inserisce la coppia con il punto di inserimento in mezzo, oppure attorno al testo selezionato. Scegli la dimensione con la freccia: così come sono, <code>\big</code>, <code>\Big</code>, <code>\bigg</code>, <code>\Bigg</code>, oppure <code>\left</code> e <code>\right</code>, che crescono con ciò che racchiudono.</p>
 <p>Alcuni simboli richiedono il pacchetto amssymb. Aggiungi questa riga al preambolo di un documento che li usa:</p>
 <pre>\usepackage{amssymb}</pre>
 
+<h2>Marcatori</h2>
+<p>Una forma predefinita con più di un posto da riempire mette il punto di inserimento, o il testo selezionato, nel primo posto e un marcatore (•) in ciascuno degli altri. Per esempio, il pulsante della frazione inserisce <code>\frac{}{•}</code> con il punto di inserimento nel numeratore. Digita il numeratore, poi scegli Modifica › Marcatori › Marcatore successivo (<kbd>⌃⌘F</kbd>) per selezionare il marcatore del denominatore e scriverci sopra. Consulta <a href="basic_commandcompletion.htm#marks">Marcatori</a>.</p>
+<p>Anche un marcatore rimasto nel sorgente viene composto. Nel testo appare come • con ogni motore. In matematica, pdfLaTeX non mostra nulla in quel punto e dà l’avviso <code>Command \textbullet invalid in math mode</code>, LuaLaTeX non mostra nulla e dà un avviso, e upLaTeX mostra un • giapponese.</p>
+
 <h2>Personalizzare il pannello</h2>
-<p>Il codice che inserisce ogni pulsante è conservato in <code>~/Library/TeXShop/LatexPanel/completion.plist</code>. Apri questo file in TeXShop per modificarlo; i commenti all’inizio spiegano come è organizzato. I nomi dei pulsanti standard non si possono cambiare, ma il codice che inseriscono sì. In questo codice:</p>
+<p>Il codice che inserisce ogni pulsante, le sue forme e i pulsanti definiti da te nei posti vuoti delle pagine si modificano in Impostazioni › Pannello LaTeX; consulta <a href="configure_panel.htm">Modificare il Pannello LaTeX</a>. Il pulsante a forma di ingranaggio a destra delle schede in basso del pannello apre questa categoria, alla pagina del pulsante il cui codice è stato inserito per ultimo. Un piccolo triangolo nell’angolo in alto a sinistra indica un pulsante definito da te.</p>
+<p>Fai Controllo-clic su un pulsante per un menu che inserisce il suo codice, offre le sue altre forme e contiene «Modifica pulsante…», che apre Impostazioni › Pannello LaTeX con quel pulsante selezionato. VoiceOver offre gli stessi comandi come azioni del pulsante. Fai Controllo-clic su un posto vuoto per «Aggiungi pulsante…», che apre Impostazioni › Pannello LaTeX con quel posto selezionato.</p>
+<p>Nel codice di un pulsante:</p>
 <ul>
 <li><code>#SEL#</code> rappresenta il testo selezionato;</li>
 <li><code>#INS#</code> indica dove va il punto di inserimento dopo l’inserimento del codice;</li>
-<li><code>#PASTE#</code> rappresenta il testo negli appunti.</li>
+<li><code>#PASTE#</code> rappresenta il testo negli appunti;</li>
+<li>un marcatore (<code>•</code>) o un marcatore con nota (<code>•‹nota›</code>) viene inserito così com’è, perché «Marcatore successivo» lo selezioni.</li>
 </ul>
-<p>La pagina «Personalizzato» ha spazio per un massimo di sedici pulsanti tuoi. Ciascuno è definito nell’elenco <code>Customized</code> del file da due stringhe, il nome del pulsante e il codice che inserisce:</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>Il pulsante a forma di matita a destra delle schede in basso del pannello apre il file in TeXShop. Salvalo in UTF-8 e il pannello mostra le modifiche. Se il file salvato non si può usare, i pulsanti e il file restano come sono, così puoi correggere il file. Se all’avvio di TeXShop il file manca o è danneggiato, TeXShop lo sostituisce con una propria copia. Consulta <a href="configure_panel.htm">Modificare il Pannello LaTeX</a> e <a href="advanced_plist.htm">File in ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>
