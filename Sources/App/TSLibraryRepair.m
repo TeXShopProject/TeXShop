@@ -436,6 +436,11 @@ static NSString *BackupTarget(NSString *path)
     return target;
 }
 
+NSString *TSLibraryBackupTarget(NSString *path)
+{
+    return BackupTarget(path);
+}
+
 // Takes the damaged file (or folder) away from `file` into the backups, but only if it is still the one that was
 // judged damaged: the same file number, and for a file the same contents and modification date as when it was judged.
 // The file itself is moved, never copied and deleted, so whatever another application writes to it at any moment stays

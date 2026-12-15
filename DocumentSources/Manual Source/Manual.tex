@@ -2686,7 +2686,7 @@ LaTeX-aware spell checking skips comments, mathematics, \TeX\ commands, and the 
 
 The macros that the document defines with \verb|\newcommand|, \verb|\def| and similar commands are read, so an argument that a definition only passes on to \verb|\ref|, into mathematics and the like is skipped too; and a command that the document defines itself, such as a macro of your own named \verb|\unit|, follows its own definition rather than the rule for the package command of that name.
 
-Text marked as another language with \verb|\foreignlanguage|, \verb|\selectlanguage|, the \verb|otherlanguage| environment and the like is checked in that language by the panel and by \mnu{Check Document Now}, but is not underlined while typing.
+Text marked as another language with \verb|\foreignlanguage|, \verb|\selectlanguage|, the \verb|otherlanguage| environment and the like is checked in that language by the panel and by \mnu{Check Document Now}, but is not underlined while typing. In text checked in Greek, a paragraph with breathings, circumflexes or grave accents is taken as Ancient Greek, for which macOS has no dictionary, and is not checked; the dictionary of Greek that comes with macOS is for modern Greek.
 
 LaTeX-aware spell checking works with the Spelling and Grammar panel, \mnu{Check Document Now} and \mnu{Check Spelling While Typing}, which then does not underline the skipped parts of the source. It applies to \TeX\ source files and to new documents not yet saved. Other files, such as Sweave files, are always checked with the legacy method.
 

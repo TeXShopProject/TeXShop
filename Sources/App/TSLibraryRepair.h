@@ -92,5 +92,8 @@ FOUNDATION_EXPORT void TSLibraryRepairAll(void);
 
 /// Where damaged files go (~/Library/TeXShop/Backups). For tests.
 FOUNDATION_EXPORT NSString *TSLibraryBackupFolder(void);
+/// Where a file of ~/Library/TeXShop is kept in the backups: ~/Library/TeXShop/Backups/<date of this run>/<its path
+/// below ~/Library/TeXShop>, with a number added when that name is taken. Nil when the folder cannot be made.
+FOUNDATION_EXPORT NSString *_Nullable TSLibraryBackupTarget(NSString *path);
 
 NS_ASSUME_NONNULL_END
