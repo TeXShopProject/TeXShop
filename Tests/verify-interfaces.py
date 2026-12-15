@@ -5,7 +5,6 @@ import subprocess, sys, xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[1]
 bundle=Path(sys.argv[1]) if len(sys.argv)>1 else None
 ORIGINAL_SOURCES='db040b9'  # Initial import of the original TeXShop 5.58 sources
-# Preferences.nib remains only as a historical migration fixture.
 # Connections of the 5.58 document window that were wrong and have been corrected
 # (#42 and the localized nib audit, run-localized-nibs.py). Each entry names the exact
 # connection removed and added; every other connection must stay as in 5.58.
@@ -85,8 +84,7 @@ for kind in ('TSDocument',):
                 result.append((e.tag,tuple(sorted(attrs.items()))))
             return sorted(result)
         if kind=='TSDocument':
-            # The document window keeps the connections of the original 5.58 sources. The Settings
-            # window has gained controls since; run-preferences-wiring.py checks its connections.
+            # The document window keeps the connections of the original 5.58 sources.
             original=ET.fromstring(subprocess.check_output(['git','show',f'{ORIGINAL_SOURCES}:{relative}'],cwd=root))
             expected=connections(original)
             removed,added=CORRECTED.get(path.parent.parent.name,([],[]))

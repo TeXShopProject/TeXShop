@@ -8,7 +8,7 @@ file: names, commands and words that are the same in that language. The check co
 - the .strings tables (other than Settings*.strings, which run-settings-visible-text.py
   checks in the composed Settings window): every English key must exist, and its value
   must not be the English text;
-- the localized nibs (all of them but Preferences.nib, which is no longer loaded):
+- the localized nibs:
   visible titles, tool tips, placeholders and labels that equal a text of the Base nib.
   Hidden views, untitled boxes and image-only buttons are skipped. A nib that exists
   only compiled is read from the compiled archive (all its texts). The tool tips are

@@ -25,9 +25,9 @@ for path, call in production.items():
 sources = []
 for lproj in sorted((root / 'Resources/Interfaces').glob('*.lproj')):
     for item in sorted(lproj.iterdir()):
-        # Preferences.nib is no longer loaded; the Settings panes, the macro editor
+        # The Settings panes, the macro editor
         # and the toolbar items are laid out and checked by their own code and tests.
-        if item.name == 'Preferences.nib' or item.name.startswith('Settings') or item.name == 'MacroEditor.nib':
+        if item.name.startswith('Settings') or item.name == 'MacroEditor.nib':
             continue
         if item.suffix == '.xib':
             sources.append((f'{lproj.stem}/{item.name}', item))

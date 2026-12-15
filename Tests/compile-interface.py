@@ -12,8 +12,6 @@ if '--check-settings' in sys.argv[1:]:
         assert (app/'Contents/Resources/Base.lproj/SettingsWindow.nib').exists(), app
         subprocess.run([sys.executable,str(Path(__file__).with_name('run-settings-panes.py')),'--app',str(app)],check=True)
     raise SystemExit(0)
-if 'Preferences' in sys.argv[1:]:
-    raise SystemExit('Preferences.nib is historical. Use --check-settings for shared XIBs; Xcode builds product nibs.')
 with tempfile.TemporaryDirectory() as td:
     for name in sys.argv[1:]:
         for path in sorted(Path('Resources/Interfaces').glob(f'*/{name}.nib/designable.nib')):

@@ -4,7 +4,6 @@ from pathlib import Path
 import subprocess
 import tempfile
 from production_fragments import verify_embedded
-import xml.etree.ElementTree as ET
 from source_tree import include_args, source_file
 
 root = Path(__file__).resolve().parents[1]
@@ -19,9 +18,6 @@ closing = source[source.index('- (void)tearDownPreferenceEditing'):source.index(
 methods += '\n' + closing
 methods += '\n' + entry + '_tetexBinPathField.stringValue = [SUD stringForKey:TetexBinPath]; _gsBinPathField.stringValue = [SUD stringForKey:GSBinPath]; [_prefsWindow makeKeyAndOrderFront:sender];\n}\n'
 verify_embedded('\n'+methods,[('engine discovery methods',source,'\n'+discovery),('closing and quitting',source,'\n'+closing),('preference entry guards',source,'\n'+entry)])
-for nib in (root / 'Resources/Interfaces').glob('*.lproj/Preferences.nib/designable.nib'):
-    actions = ET.parse(nib).findall('.//button/connections/action[@selector="discoverEnginePaths:"]')
-    assert len(actions) == 1 and actions[0].get('target') == '-2', nib
 with tempfile.TemporaryDirectory() as td:
     td = Path(td)
     generated = td / 'PreferencesMethods.h'
