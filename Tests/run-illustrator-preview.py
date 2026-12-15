@@ -23,6 +23,8 @@ FUNCTIONS = ['static BOOL TSIsIllustratorPath(NSString *path)',
              'static NSArray<NSString *> *TSIllustratorNamedComponents(NSURL *url)',
              'static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSString *> *inner)',
              'static BOOL TSIllustratorIsFile(NSURL *url)',
+             'static BOOL TSTrashAuxItemIsGone(NSError *error)',
+             'static NSError *TSTrashAuxUnknownError(void)',
              'static NSArray<NSDictionary *> *TSTrashAuxFiles(NSArray<NSString *> *paths, NSFileManager *manager, BOOL (^protects)(NSString *file))']
 METHODS = ['- (BOOL) readIllustratorFileAtURL: (NSURL *)url error: (NSError **)outError',
            '- (BOOL) illustratorShownUnconfirmed',
@@ -526,7 +528,7 @@ def build(doc_text, guard_text):
     read = doc_text[start:end]
     assert doc_text.count(read) == 1
     start = doc_text.index('    pathsToBeMoved = [NSMutableArray array];\n')
-    end = doc_text.index('    if (failures.count) {', start)
+    end = doc_text.index('    failures = [unlisted', start)
     trash = doc_text[start:end]
     assert doc_text.count(trash) == 1
     program = (PROGRAM.replace('FUNCTIONS', '\n'.join(functions))

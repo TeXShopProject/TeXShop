@@ -14,14 +14,26 @@ def function(signature):
     end = source.index('\n}\n', start) + 3
     return source[start:end]
 
-functions = function('static NSArray<NSDictionary *> *TSTrashAuxFiles(') + function('static NSAlert *TSTrashAuxFailureAlert(')
+functions = (function('static BOOL TSTrashAuxItemIsGone(') + function('static NSError *TSTrashAuxUnknownError(')
+             + function('static NSArray<NSDictionary *> *TSTrashAuxFiles(')) + function('static NSAlert *TSTrashAuxFailureAlert(')
 trash = function('- (BOOL)trashAUX\n{')
 mutation = sys.argv[1] if len(sys.argv) > 1 else ''
 if mutation == 'silent':
     # The failures are collected but nobody is told.
     trash = replace_counted(trash, '    if (failures.count) {', '    if (failures.count && NO) {', mutation)
 elif mutation == 'gone-reported':
-    functions = replace_counted(functions, '        if (! [manager fileExistsAtPath: file])\n            continue;\n', '', mutation)
+    functions = replace_counted(functions, '        if ([manager attributesOfItemAtPath: file error: &lookError] == nil && TSTrashAuxItemIsGone(lookError))\n            continue;\n', '', mutation)
+elif mutation == 'link-followed':
+    # Whether the item is there is asked through the link, as fileExistsAtPath: does.
+    functions = replace_counted(functions, '[manager attributesOfItemAtPath: file error: &lookError] == nil && TSTrashAuxItemIsGone(lookError)', '! [manager fileExistsAtPath: file]', mutation)
+elif mutation == 'unlisted-dropped':
+    trash = replace_counted(trash, '    failures = [unlisted arrayByAddingObjectsFromArray: failures];\n', '', mutation)
+elif mutation == 'folder-unmarked':
+    functions = replace_counted(functions, '        if ([failure[@"folder"] boolValue])\n            name = [name stringByAppendingString: @"/"];\n', '', mutation)
+elif mutation == 'one-line-break':
+    functions = replace_counted(functions, '        line = [[line componentsSeparatedByCharactersInSet: NSCharacterSet.newlineCharacterSet] componentsJoinedByString: @" "];\n', '', mutation)
+elif mutation == 'no-unknown-reason':
+    functions = replace_counted(functions, '@"error": error ?: TSTrashAuxUnknownError()', '@"error": error ?: [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileWriteUnknownError userInfo: nil]', mutation)
 elif mutation == 'no-remove':
     functions = replace_counted(functions, '            if ([manager removeItemAtPath: file error: &removeError])\n                continue;\n', '', mutation)
 elif mutation == 'protect-once':
@@ -36,7 +48,11 @@ elif mutation:
 # trashAUX hands its list to TSTrashAuxFiles and shows the alert when something is left.
 wired = ('TSTrashAuxFiles(pathsToBeMoved, NSFileManager.defaultManager' in trash
          and 'if (failures.count) {' in trash and 'TSTrashAuxFailureAlert(failures, path)' in trash
-         and 'trashItemAtURL' not in trash)
+         and 'trashItemAtURL' not in trash
+         # Both listings of the folder tell the folders they cannot read, and those come first in the alert.
+         and trash.count('errorHandler: unreadable]') == 2
+         and '[unlisted addObject: @{@"path": url.path, @"error": error ?: TSTrashAuxUnknownError(), @"folder": @YES}];' in trash
+         and '    failures = [unlisted arrayByAddingObjectsFromArray: failures];\n    if (failures.count) {' in trash)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -51,6 +67,7 @@ program = r'''
 {
     NSNumber *code = self.trashErrors[url.path.lastPathComponent];
     if (!code) { [self.present removeObject:url.path]; return YES; }
+    if (code.integerValue == -2) return NO; // no error at all
     if (code.integerValue == -1) { [self.present removeObject:url.path]; if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileNoSuchFileError userInfo:nil]; return NO; }
     NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObject:[NSString stringWithFormat:@"%@ could not be trashed", url.path.lastPathComponent] forKey:NSLocalizedDescriptionKey];
     // A permission error carries a reason, as macOS gives one; the others only a description.
@@ -62,7 +79,14 @@ program = r'''
 {
     [self.removed addObject:path.lastPathComponent]; [self.present removeObject:path]; return YES;
 }
-- (BOOL)fileExistsAtPath:(NSString *)path { return [self.present containsObject:path]; }
+// A link whose target is missing is there itself, but fileExistsAtPath: follows it.
+- (BOOL)fileExistsAtPath:(NSString *)path { return [self.present containsObject:path] && ![path hasSuffix:@"broken.aux"]; }
+- (NSDictionary *)attributesOfItemAtPath:(NSString *)path error:(NSError **)error
+{
+    if ([self.present containsObject:path]) return @{NSFileType: NSFileTypeRegular};
+    if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadNoSuchFileError userInfo:@{NSUnderlyingErrorKey: [NSError errorWithDomain:NSPOSIXErrorDomain code:ENOENT userInfo:nil]}];
+    return nil;
+}
 @end
 FUNCTIONS
 static int failures;
@@ -72,7 +96,7 @@ int main(void) { @autoreleasepool {
     NSSetUncaughtExceptionHandler(FailOnException);
     Check(WIRED, @"trashAUX trashes through TSTrashAuxFiles and shows the alert when files are left");
     NSString *dir = @"/tmp/doc";
-    NSArray *names = @[@"a.aux", @"a.log", @"a.synctex.gz", @"a.toc", @"a.out", @"a.ai.pdf", @"sub/a.fls"];
+    NSArray *names = @[@"a.aux", @"a.log", @"a.synctex.gz", @"a.toc", @"a.out", @"a.ai.pdf", @"sub/a.fls", @"broken.aux", @"odd\nname.aux", @"quiet.aux"];
     NSMutableArray *paths = [NSMutableArray array];
     for (NSString *n in names) [paths addObject:[dir stringByAppendingPathComponent:n]];
     FakeManager *m = [FakeManager new];
@@ -80,7 +104,8 @@ int main(void) { @autoreleasepool {
     m.removed = [NSMutableArray array];
     // a.log is busy (permission), a.synctex.gz has no Trash, a.toc is gone meanwhile, sub/a.fls is busy too.
     m.trashErrors = @{@"a.log": @(NSFileWriteNoPermissionError), @"a.synctex.gz": @(NSFeatureUnsupportedError),
-                      @"a.toc": @(-1), @"a.fls": @(NSFileWriteUnknownError)};
+                      @"a.toc": @(-1), @"a.fls": @(NSFileWriteUnknownError), @"broken.aux": @(NSFileWriteNoPermissionError),
+                      @"odd\nname.aux": @(NSFileWriteNoPermissionError), @"quiet.aux": @(-2)};
     __block NSInteger asked = 0;
     NSArray *left = TSTrashAuxFiles(paths, m, ^BOOL(NSString *file) {
         if ([file hasSuffix:@"a.ai.pdf"]) return YES;
@@ -89,17 +114,20 @@ int main(void) { @autoreleasepool {
         return NO; });
     NSMutableArray *leftNames = [NSMutableArray array];
     for (NSDictionary *f in left) [leftNames addObject:[f[@"path"] substringFromIndex:dir.length + 1]];
-    Check([leftNames isEqualToArray:@[@"a.log", @"sub/a.fls"]], [NSString stringWithFormat:@"files left are reported, gone and protected ones are not: %@", leftNames]);
+    Check([leftNames isEqualToArray:@[@"a.log", @"sub/a.fls", @"broken.aux", @"odd\nname.aux", @"quiet.aux"]], [NSString stringWithFormat:@"files left are reported, gone and protected ones are not: %@", leftNames]);
     Check(m.removed.count == 0, @"a file that became protected is not removed for good");
     Check([m.present containsObject:@"/tmp/doc/a.ai.pdf"], @"a protected file is not touched");
     // Without the late protection the file in a folder without a Trash is removed for good.
     m.present = [NSMutableSet setWithArray:paths]; m.removed = [NSMutableArray array]; asked = 0;
     left = TSTrashAuxFiles(paths, m, ^BOOL(NSString *file) { return [file hasSuffix:@"a.ai.pdf"]; });
     Check([m.removed isEqualToArray:@[@"a.synctex.gz"]], @"a file in a folder without a Trash is removed");
-    Check(left.count == 2, @"the removed file is not reported");
+    Check(left.count == 5, @"the removed file is not reported");
     NSAlert *alert = TSTrashAuxFailureAlert(left, dir);
-    Check([alert.informativeText isEqualToString:@"a.log: no permission\nsub/a.fls: a.fls could not be trashed"], [NSString stringWithFormat:@"the alert names each file with its reason: %@", alert.informativeText]);
+    Check([alert.informativeText isEqualToString:@"a.log: no permission\nsub/a.fls: a.fls could not be trashed\nbroken.aux: no permission\nodd name.aux: no permission\nquiet.aux: The reason is not known."], [NSString stringWithFormat:@"the alert names each file with its reason: %@", alert.informativeText]);
     Check(alert.messageText.length > 0 && alert.buttons.count == 1, @"the alert has a message and one button");
+    // A folder that could not be listed is marked as a folder.
+    NSAlert *folders = TSTrashAuxFailureAlert(@[@{@"path": @"/tmp/doc/sub", @"error": [NSError errorWithDomain:NSCocoaErrorDomain code:257 userInfo:@{NSLocalizedFailureReasonErrorKey: @"no permission"}], @"folder": @YES}], dir);
+    Check([folders.informativeText isEqualToString:@"sub/: no permission"], [NSString stringWithFormat:@"an unlisted folder ends with a slash: %@", folders.informativeText]);
     // A long list is cut after ten files.
     NSMutableArray *many = [NSMutableArray array];
     for (int i = 0; i < 13; i++) [many addObject:@{@"path": [NSString stringWithFormat:@"/tmp/doc/f%d.aux", i], @"error": [NSError errorWithDomain:NSCocoaErrorDomain code:1 userInfo:nil]}];

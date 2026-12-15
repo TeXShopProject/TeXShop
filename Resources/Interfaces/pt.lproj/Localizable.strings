@@ -657,6 +657,7 @@
 "The file could not be read in “%@”." = "Não foi possível ler o arquivo em “%@”.";
 "Some auxiliary files were not moved to the Trash." = "Alguns arquivos auxiliares não foram movidos para o Lixo.";
 "And %ld more." = "E mais %ld.";
+"The reason is not known." = "O motivo é desconhecido.";
 "It may have been saved in another encoding, or it may not be a text file." = "Ele pode ter sido salvo em outra codificação, ou pode não ser um arquivo de texto.";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "A codificação especificada por “%@” no arquivo é diferente da codificação selecionada.";
 "Undo: Change Encoding" = "Nova codificação";

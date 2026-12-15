@@ -75,7 +75,7 @@
 <li><a href="https://github.com/miccal">miccal</a>氏の報告により、タイプセットとDVI・PostScript・EPSファイルの変換が、Ghostscriptなど呼び出すプログラムを、HomebrewとMacPortsのフォルダや、/etc/pathsと/etc/paths.dに書かれたフォルダでも探すようになりました。このため、HomebrewでインストールしたGhostscriptは、「設定」の「Ghostscript」欄が別のフォルダを指していても見つかります。DVIファイルの変換に失敗したときは、使ったプログラムを示します（<a href="https://github.com/TeXShopProject/TeXShop/issues/97">#97</a>）。</li>
 <li>「ファイル」→「TIFFファイルを変換」が、複数ページのTIFFファイルのすべてのページを、ページごとのPNGファイルに変換するようになりました。回転や反転を付けて保存されたページは、表示されるとおりの向きで書き出します。これまでは最初のページだけを変換していました。変換できなかったページは警告で示します。</li>
 <li>プレビューから外部エディタへの同期で、othereditorスクリプトを/usr/local/binのほか~/Library/TeXShop/binでも探し、mateをHomebrewのフォルダでも探すようになりました。プログラムが見つからないときや起動できないときは、警告で知らせます。</li>
-<li><a href="https://github.com/gianlucagorni-stack">gianlucagorni-stack</a>氏の報告により、「ファイル」→「作業ファイルを削除」が、ゴミ箱に入れられなかった作業ファイルと、その理由（使用中や同期中など、macOSが伝えたもの）を知らせるようにしました。これまではそのようなファイルが何も知らせずに残っていました（<a href="https://github.com/TeXShopProject/TeXShop/issues/105">#105</a>）。</li>
+<li><a href="https://github.com/gianlucagorni-stack">gianlucagorni-stack</a>氏の報告により、「ファイル」→「作業ファイルを削除」が、ゴミ箱に入れられなかった作業ファイルと、その理由（使用中や同期中など、macOSが伝えたもの）を知らせるようにしました。中を調べられなかったフォルダも知らせます。これまではそのようなファイルが何も知らせずに残っていました（<a href="https://github.com/TeXShopProject/TeXShop/issues/105">#105</a>）。</li>
 </ul>
 </article>
 <article id="v6.00"><h2 id="v5.60">TeXShop 6.00</h2><p class="release-date">リリース日：<time datetime="2026-12-09">2026年12月9日</time></p>

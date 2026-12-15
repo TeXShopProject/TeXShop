@@ -654,6 +654,7 @@
 "The file could not be read in “%@”." = "无法以“%@”读取文件。";
 "Some auxiliary files were not moved to the Trash." = "有些Aux文件未能移到废纸篓。";
 "And %ld more." = "另有%ld个。";
+"The reason is not known." = "原因不明。";
 "It may have been saved in another encoding, or it may not be a text file." = "它可能是以其他编码存储的，也可能不是文本文件。";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "文件中“%@”指定的编码与所选编码不同。";
 "Undo: Change Encoding" = "更改编码";

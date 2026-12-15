@@ -657,6 +657,7 @@
 "The file could not be read in “%@”." = "파일을 ‘%@’(으)로 읽을 수 없었습니다.";
 "Some auxiliary files were not moved to the Trash." = "일부 부수 파일을 휴지통으로 이동하지 못했습니다.";
 "And %ld more." = "외 %ld개.";
+"The reason is not known." = "이유를 알 수 없습니다.";
 "It may have been saved in another encoding, or it may not be a text file." = "다른 인코딩으로 저장되었거나 텍스트 파일이 아닐 수 있습니다.";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "파일 안의 ‘%@’에서 지정한 인코딩이 선택한 인코딩과 다릅니다.";
 "Undo: Change Encoding" = "인코딩 변경";

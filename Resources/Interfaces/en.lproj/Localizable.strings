@@ -653,6 +653,7 @@
 "The file could not be read in “%@”." = "The file could not be read in “%@”.";
 "Some auxiliary files were not moved to the Trash." = "Some auxiliary files were not moved to the Trash.";
 "And %ld more." = "And %ld more.";
+"The reason is not known." = "The reason is not known.";
 "It may have been saved in another encoding, or it may not be a text file." = "It may have been saved in another encoding, or it may not be a text file.";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "The encoding specified by “%@” in the file differs from the selected encoding.";
 "Undo: Change Encoding" = "Change Encoding";

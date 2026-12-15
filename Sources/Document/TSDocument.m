@@ -11291,6 +11291,25 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 }
 */
 
+// Whether the item the error was given for is not there, rather than unreadable.
+static BOOL TSTrashAuxItemIsGone(NSError *error)
+{
+    if ([error.domain isEqualToString: NSCocoaErrorDomain] && error.code == NSFileReadNoSuchFileError)
+        return YES;
+    NSError *underlying = error.userInfo[NSUnderlyingErrorKey];
+    for (NSError *e in @[error ?: [NSError new], underlying ?: [NSError new]])
+        if ([e.domain isEqualToString: NSPOSIXErrorDomain] && (e.code == ENOENT || e.code == ENOTDIR))
+            return YES;
+    return NO;
+}
+
+// The error of a failure that macOS gave no reason for.
+static NSError *TSTrashAuxUnknownError(void)
+{
+    return [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileWriteUnknownError userInfo: @{
+        NSLocalizedFailureReasonErrorKey: NSLocalizedString(@"The reason is not known.", @"in the alert of Trash Aux Files, after a file macOS gave no reason for")}];
+}
+
 // Moves each file to the Trash. A file in a folder without a Trash (some cloud folders) is removed
 // instead. A file that protects says must stay is left, and so is one that is gone already. The
 // files that are still there afterwards come back with the error that kept each one (Issue #105).
@@ -11312,9 +11331,11 @@ static NSArray<NSDictionary *> *TSTrashAuxFiles(NSArray<NSString *> *paths, NSFi
                 continue;
             error = removeError ?: error;
         }
-        if (! [manager fileExistsAtPath: file])
+        // Gone already, as far as the item itself is concerned: a link is looked at, not what it points to.
+        NSError *lookError = nil;
+        if ([manager attributesOfItemAtPath: file error: &lookError] == nil && TSTrashAuxItemIsGone(lookError))
             continue;
-        [failures addObject: @{@"path": file, @"error": error ?: [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileWriteUnknownError userInfo: nil]}];
+        [failures addObject: @{@"path": file, @"error": error ?: TSTrashAuxUnknownError()}];
     }
     return failures;
 }
@@ -11330,9 +11351,15 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
             break;
         NSString *file = failure[@"path"];
         NSString *name = [file hasPrefix: prefix] ? [file substringFromIndex: prefix.length] : file.lastPathComponent;
+        // A folder that could not be listed ends with a slash, as it is not a file.
+        if ([failure[@"folder"] boolValue])
+            name = [name stringByAppendingString: @"/"];
         // The description of macOS names the file again, so its reason is enough after the name.
         NSError *error = failure[@"error"];
-        [lines addObject: [NSString stringWithFormat: @"%@: %@", name, error.localizedFailureReason ?: error.localizedDescription]];
+        NSString *line = [NSString stringWithFormat: @"%@: %@", name, error.localizedFailureReason ?: error.localizedDescription];
+        // A line break in a name would look like another entry.
+        line = [[line componentsSeparatedByCharactersInSet: NSCharacterSet.newlineCharacterSet] componentsJoinedByString: @" "];
+        [lines addObject: line];
     }
     if (failures.count > shown)
         [lines addObject: [NSString stringWithFormat: NSLocalizedString(@"And %ld more.", @"after the list of files Trash Aux Files could not trash; %ld is how many more"),
@@ -11373,13 +11400,19 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
     fileName = [[[[[self fileURL] path] lastPathComponent] stringByDeletingPathExtension] normalizedStringWithModifiedNFC];
 	NSFileManager *myFileManager = [NSFileManager defaultManager];
 	
+	// Folders that cannot be listed are told with the files that could not be trashed; the others are still gone through.
+	NSMutableArray<NSDictionary *> *unlisted = [NSMutableArray array];
+	BOOL (^unreadable)(NSURL *, NSError *) = ^BOOL(NSURL *url, NSError *error) {
+		[unlisted addObject: @{@"path": url.path, @"error": error ?: TSTrashAuxUnknownError(), @"folder": @YES}];
+		return YES;
+	};
 	if (aggressiveTrash) {
         dirEnumerator = [myFileManager enumeratorAtURL: pathURL includingPropertiesForKeys: [NSArray arrayWithObjects:NSURLNameKey, NSURLIsDirectoryKey,nil]
             options:NSDirectoryEnumerationSkipsHiddenFiles
-            errorHandler: nil];
+            errorHandler: unreadable];
 	} else
         dirEnumerator = [myFileManager enumeratorAtURL: pathURL includingPropertiesForKeys: [NSArray arrayWithObjects:NSURLNameKey, NSURLIsDirectoryKey,nil]
-                    options: NSDirectoryEnumerationSkipsSubdirectoryDescendants errorHandler: nil];
+                    options: NSDirectoryEnumerationSkipsSubdirectoryDescendants errorHandler: unreadable];
 	
 	pathsToBeMoved = [NSMutableArray arrayWithCapacity: 20];
 	
@@ -11504,6 +11537,7 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
         // An original of an Illustrator file shown as a PDF, or a folder holding one, may be one now.
         return [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: file]];
     });
+    failures = [unlisted arrayByAddingObjectsFromArray: failures];
     if (failures.count) {
         NSAlert *alert = TSTrashAuxFailureAlert(failures, path);
         NSWindow *window = [self windowForSheet];
