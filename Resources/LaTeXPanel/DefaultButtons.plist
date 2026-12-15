@@ -842,6 +842,8 @@
 			<key>Buttons</key>
 			<array>
 				<dict>
+					<key>Default</key>
+					<string>Math.0/shape</string>
 					<key>ID</key>
 					<string>Math.0</string>
 					<key>Mode</key>
@@ -868,6 +870,8 @@
 					<integer>0</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.1/shape</string>
 					<key>ID</key>
 					<string>Math.1</string>
 					<key>Mode</key>
@@ -894,6 +898,8 @@
 					<integer>1</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.2/prime</string>
 					<key>ID</key>
 					<string>Math.2</string>
 					<key>Mode</key>
@@ -908,11 +914,29 @@
 							<key>Picture</key>
 							<string>m55</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>#SEL#''</string>
+							<key>ID</key>
+							<string>Math.2/prime2</string>
+							<key>Picture</key>
+							<string>mn2v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>#SEL#'''</string>
+							<key>ID</key>
+							<string>Math.2/prime3</string>
+							<key>Picture</key>
+							<string>mn2v3</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>2</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.3/frac</string>
 					<key>ID</key>
 					<string>Math.3</string>
 					<key>Mode</key>
@@ -950,11 +974,28 @@
 							<key>Picture</key>
 							<string>mn3v3</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\cfrac{#SEL##INS#}{•}</string>
+							<key>ID</key>
+							<string>Math.3/cfrac</string>
+							<key>Picture</key>
+							<string>mn3v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Continued fraction: put the next \cfrac in the denominator.</string>
+								<key>ja</key>
+								<string>連分数：分母に次の \cfrac を入れる。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>3</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.4/sqrt</string>
 					<key>ID</key>
 					<string>Math.4</string>
 					<key>Mode</key>
@@ -981,6 +1022,8 @@
 					<integer>4</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.5/sqrt</string>
 					<key>ID</key>
 					<string>Math.5</string>
 					<key>Mode</key>
@@ -1000,6 +1043,8 @@
 					<integer>5</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.6/binom</string>
 					<key>ID</key>
 					<string>Math.6</string>
 					<key>Mode</key>
@@ -1035,6 +1080,8 @@
 					<integer>6</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.7/overset</string>
 					<key>ID</key>
 					<string>Math.7</string>
 					<key>Mode</key>
@@ -1054,6 +1101,8 @@
 					<integer>7</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.8/underset</string>
 					<key>ID</key>
 					<string>Math.8</string>
 					<key>Mode</key>
@@ -1073,6 +1122,8 @@
 					<integer>8</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.9/shape</string>
 					<key>ID</key>
 					<string>Math.9</string>
 					<key>Mode</key>
@@ -1080,6 +1131,10 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\thinspace</string>
+							</array>
 							<key>Command</key>
 							<string>\,</string>
 							<key>ID</key>
@@ -1088,6 +1143,11 @@
 							<string>mn9</string>
 						</dict>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\medspace</string>
+								<string>\&gt;</string>
+							</array>
 							<key>Command</key>
 							<string>\:</string>
 							<key>ID</key>
@@ -1096,6 +1156,10 @@
 							<string>mn9v2</string>
 						</dict>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\thickspace</string>
+							</array>
 							<key>Command</key>
 							<string>\;</string>
 							<key>ID</key>
@@ -1108,6 +1172,8 @@
 					<integer>9</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.10/displaystyle</string>
 					<key>ID</key>
 					<string>Math.10</string>
 					<key>Mode</key>
@@ -1151,6 +1217,8 @@
 					<integer>10</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.11/hat</string>
 					<key>ID</key>
 					<string>Math.11</string>
 					<key>Mode</key>
@@ -1177,6 +1245,8 @@
 					<integer>11</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.12/tilde</string>
 					<key>ID</key>
 					<string>Math.12</string>
 					<key>Mode</key>
@@ -1203,6 +1273,8 @@
 					<integer>12</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.13/bar</string>
 					<key>ID</key>
 					<string>Math.13</string>
 					<key>Mode</key>
@@ -1229,6 +1301,8 @@
 					<integer>13</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.14/overline</string>
 					<key>ID</key>
 					<string>Math.14</string>
 					<key>Mode</key>
@@ -1255,6 +1329,8 @@
 					<integer>14</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.15/vec</string>
 					<key>ID</key>
 					<string>Math.15</string>
 					<key>Mode</key>
@@ -1281,6 +1357,8 @@
 					<integer>15</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.16/overrightarrow</string>
 					<key>ID</key>
 					<string>Math.16</string>
 					<key>Mode</key>
@@ -1302,11 +1380,53 @@
 							<key>Picture</key>
 							<string>m38</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\overleftarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Math.16/overleftarrow</string>
+							<key>Picture</key>
+							<string>mn16v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\overleftrightarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Math.16/overleftrightarrow</string>
+							<key>Picture</key>
+							<string>mn16v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\underrightarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Math.16/underrightarrow</string>
+							<key>Picture</key>
+							<string>mn16v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\underleftarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Math.16/underleftarrow</string>
+							<key>Picture</key>
+							<string>mn16v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\underleftrightarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Math.16/underleftrightarrow</string>
+							<key>Picture</key>
+							<string>mn16v6</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>16</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.17/dot</string>
 					<key>ID</key>
 					<string>Math.17</string>
 					<key>Mode</key>
@@ -1328,11 +1448,28 @@
 							<key>Picture</key>
 							<string>m53</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\mathring{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Math.17/mathring</string>
+							<key>Picture</key>
+							<string>mn17v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Ring accent (as in Å).</string>
+								<key>ja</key>
+								<string>輪のアクセント（Å の輪）。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>17</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.18/ddot</string>
 					<key>ID</key>
 					<string>Math.18</string>
 					<key>Mode</key>
@@ -1354,11 +1491,29 @@
 							<key>Picture</key>
 							<string>m54</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\dddot{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Math.18/dddot</string>
+							<key>Picture</key>
+							<string>mn18v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\ddddot{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Math.18/ddddot</string>
+							<key>Picture</key>
+							<string>mn18v3</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>18</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.19/check</string>
 					<key>ID</key>
 					<string>Math.19</string>
 					<key>Mode</key>
@@ -1385,6 +1540,8 @@
 					<integer>19</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.20/breve</string>
 					<key>ID</key>
 					<string>Math.20</string>
 					<key>Mode</key>
@@ -1411,6 +1568,8 @@
 					<integer>20</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.21/acute</string>
 					<key>ID</key>
 					<string>Math.21</string>
 					<key>Mode</key>
@@ -1437,6 +1596,8 @@
 					<integer>21</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.22/grave</string>
 					<key>ID</key>
 					<string>Math.22</string>
 					<key>Mode</key>
@@ -1463,6 +1624,8 @@
 					<integer>22</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.23/underline</string>
 					<key>ID</key>
 					<string>Math.23</string>
 					<key>Mode</key>
@@ -1489,6 +1652,8 @@
 					<integer>23</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.24/overbrace</string>
 					<key>ID</key>
 					<string>Math.24</string>
 					<key>Mode</key>
@@ -1510,11 +1675,28 @@
 							<key>Picture</key>
 							<string>m42</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\overbracket{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Math.24/overbracket</string>
+							<key>Picture</key>
+							<string>mn24v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Square bracket above. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>上の角括弧。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>24</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.25/underbrace</string>
 					<key>ID</key>
 					<string>Math.25</string>
 					<key>Mode</key>
@@ -1536,11 +1718,28 @@
 							<key>Picture</key>
 							<string>m35</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\underbracket{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Math.25/underbracket</string>
+							<key>Picture</key>
+							<string>mn25v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Square bracket below. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>下の角括弧。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>25</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.26/infty</string>
 					<key>ID</key>
 					<string>Math.26</string>
 					<key>Mode</key>
@@ -1567,6 +1766,8 @@
 					<integer>26</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.27/partial</string>
 					<key>ID</key>
 					<string>Math.27</string>
 					<key>Mode</key>
@@ -1593,6 +1794,8 @@
 					<integer>27</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.28/nabla</string>
 					<key>ID</key>
 					<string>Math.28</string>
 					<key>Mode</key>
@@ -1619,6 +1822,8 @@
 					<integer>28</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.29/circ</string>
 					<key>ID</key>
 					<string>Math.29</string>
 					<key>Mode</key>
@@ -1638,6 +1843,8 @@
 					<integer>29</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.30/left</string>
 					<key>ID</key>
 					<string>Math.30</string>
 					<key>Mode</key>
@@ -1652,11 +1859,28 @@
 							<key>Picture</key>
 							<string>mn30</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\left.#SEL##INS#\right\}</string>
+							<key>ID</key>
+							<string>Math.30/right</string>
+							<key>Picture</key>
+							<string>mn30v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Brace on the right only.</string>
+								<key>ja</key>
+								<string>右側だけの波括弧。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>30</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.31/aligned</string>
 					<key>ID</key>
 					<string>Math.31</string>
 					<key>Mode</key>
@@ -1685,6 +1909,8 @@
 					<integer>31</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.32/boldsymbol</string>
 					<key>ID</key>
 					<string>Math.32</string>
 					<key>Mode</key>
@@ -1699,11 +1925,28 @@
 							<key>Picture</key>
 							<string>mn32</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\pmb{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Math.32/pmb</string>
+							<key>Picture</key>
+							<string>mn32v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Bold by overprinting, for symbols without a bold font; \boldsymbol is better when it works.</string>
+								<key>ja</key>
+								<string>重ね打ちの太字（太字のフォントが無い記号に）。使えるなら \boldsymbol がよい。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>32</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.33/sum</string>
 					<key>ID</key>
 					<string>Math.33</string>
 					<key>Mode</key>
@@ -1730,6 +1973,8 @@
 					<integer>33</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.34/prod</string>
 					<key>ID</key>
 					<string>Math.34</string>
 					<key>Mode</key>
@@ -1756,6 +2001,8 @@
 					<integer>34</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.35/int</string>
 					<key>ID</key>
 					<string>Math.35</string>
 					<key>Mode</key>
@@ -1782,6 +2029,8 @@
 					<integer>35</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.36/iint</string>
 					<key>ID</key>
 					<string>Math.36</string>
 					<key>Mode</key>
@@ -1801,6 +2050,8 @@
 					<integer>36</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.37/iiint</string>
 					<key>ID</key>
 					<string>Math.37</string>
 					<key>Mode</key>
@@ -1815,11 +2066,29 @@
 							<key>Picture</key>
 							<string>mn37</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\iiiint </string>
+							<key>ID</key>
+							<string>Math.37/iiiint</string>
+							<key>Picture</key>
+							<string>mn37v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\idotsint </string>
+							<key>ID</key>
+							<string>Math.37/idotsint</string>
+							<key>Picture</key>
+							<string>mn37v3</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>37</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.38/oint</string>
 					<key>ID</key>
 					<string>Math.38</string>
 					<key>Mode</key>
@@ -1846,6 +2115,8 @@
 					<integer>38</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.39/bigcup</string>
 					<key>ID</key>
 					<string>Math.39</string>
 					<key>Mode</key>
@@ -1872,6 +2143,8 @@
 					<integer>39</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.40/bigcap</string>
 					<key>ID</key>
 					<string>Math.40</string>
 					<key>Mode</key>
@@ -1898,6 +2171,8 @@
 					<integer>40</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.41/bigoplus</string>
 					<key>ID</key>
 					<string>Math.41</string>
 					<key>Mode</key>
@@ -1924,6 +2199,8 @@
 					<integer>41</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.42/bigotimes</string>
 					<key>ID</key>
 					<string>Math.42</string>
 					<key>Mode</key>
@@ -1950,6 +2227,8 @@
 					<integer>42</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.43/bigodot</string>
 					<key>ID</key>
 					<string>Math.43</string>
 					<key>Mode</key>
@@ -1976,6 +2255,8 @@
 					<integer>43</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.44/biguplus</string>
 					<key>ID</key>
 					<string>Math.44</string>
 					<key>Mode</key>
@@ -2002,6 +2283,8 @@
 					<integer>44</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.45/bigsqcup</string>
 					<key>ID</key>
 					<string>Math.45</string>
 					<key>Mode</key>
@@ -2021,6 +2304,8 @@
 					<integer>45</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.46/bigvee</string>
 					<key>ID</key>
 					<string>Math.46</string>
 					<key>Mode</key>
@@ -2040,6 +2325,8 @@
 					<integer>46</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.47/bigwedge</string>
 					<key>ID</key>
 					<string>Math.47</string>
 					<key>Mode</key>
@@ -2059,6 +2346,8 @@
 					<integer>47</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.48/coprod</string>
 					<key>ID</key>
 					<string>Math.48</string>
 					<key>Mode</key>
@@ -2078,6 +2367,8 @@
 					<integer>48</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.49/shape</string>
 					<key>ID</key>
 					<string>Math.49</string>
 					<key>Mode</key>
@@ -2085,6 +2376,10 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\negthinspace</string>
+							</array>
 							<key>Command</key>
 							<string>\!</string>
 							<key>ID</key>
@@ -2092,17 +2387,110 @@
 							<key>Picture</key>
 							<string>mn49</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\negmedspace </string>
+							<key>ID</key>
+							<string>Math.49/negmedspace</string>
+							<key>Picture</key>
+							<string>mn49v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\negthickspace </string>
+							<key>ID</key>
+							<string>Math.49/negthickspace</string>
+							<key>Picture</key>
+							<string>mn49v3</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>49</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.50/left</string>
 					<key>ID</key>
 					<string>Math.50</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
 					<array>
+						<dict>
+							<key>Command</key>
+							<string>\{#SEL##INS#\mid •\}</string>
+							<key>ID</key>
+							<string>Math.50/brace</string>
+							<key>Picture</key>
+							<string>mn50v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Braces of a fixed size; the spacing outside differs a little from \left…\right, as with the 8 bracket keys.</string>
+								<key>ja</key>
+								<string>大きさを固定した波括弧。括弧の8キーと同じく、外側の空きが \left…\right と少し違う。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\bigl\{#SEL##INS#\bigm|•\bigr\}</string>
+							<key>ID</key>
+							<string>Math.50/bigl</string>
+							<key>Picture</key>
+							<string>mn50v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Braces of a fixed size; the spacing outside differs a little from \left…\right, as with the 8 bracket keys.</string>
+								<key>ja</key>
+								<string>大きさを固定した波括弧。括弧の8キーと同じく、外側の空きが \left…\right と少し違う。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Bigl\{#SEL##INS#\Bigm|•\Bigr\}</string>
+							<key>ID</key>
+							<string>Math.50/Bigl</string>
+							<key>Picture</key>
+							<string>mn50v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Braces of a fixed size; the spacing outside differs a little from \left…\right, as with the 8 bracket keys.</string>
+								<key>ja</key>
+								<string>大きさを固定した波括弧。括弧の8キーと同じく、外側の空きが \left…\right と少し違う。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\biggl\{#SEL##INS#\biggm|•\biggr\}</string>
+							<key>ID</key>
+							<string>Math.50/biggl</string>
+							<key>Picture</key>
+							<string>mn50v5</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Braces of a fixed size; the spacing outside differs a little from \left…\right, as with the 8 bracket keys.</string>
+								<key>ja</key>
+								<string>大きさを固定した波括弧。括弧の8キーと同じく、外側の空きが \left…\right と少し違う。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Biggl\{#SEL##INS#\Biggm|•\Biggr\}</string>
+							<key>ID</key>
+							<string>Math.50/Biggl</string>
+							<key>Picture</key>
+							<string>mn50v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Braces of a fixed size; the spacing outside differs a little from \left…\right, as with the 8 bracket keys.</string>
+								<key>ja</key>
+								<string>大きさを固定した波括弧。括弧の8キーと同じく、外側の空きが \left…\right と少し違う。</string>
+							</dict>
+						</dict>
 						<dict>
 							<key>Command</key>
 							<string>\left\{#SEL##INS#\,\middle|\,•\right\}</string>
@@ -2116,6 +2504,8 @@
 					<integer>50</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.51/ldots</string>
 					<key>ID</key>
 					<string>Math.51</string>
 					<key>Mode</key>
@@ -2144,17 +2534,79 @@
 								<string>カンマと並べる列挙の点（a_1, \ldots, a_n）。ほかの点々は記号ページ。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\dots </string>
+							<key>ID</key>
+							<string>Math.51/dots</string>
+							<key>Picture</key>
+							<string>mn51v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Automatic dots (amsmath): low or centered, chosen from the next symbol; centered before + or =.</string>
+								<key>ja</key>
+								<string>自動の点（amsmath）。後ろの記号を見て低い点か中央の点かを選ぶ（+ や = の前では中央）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\dotsc </string>
+							<key>ID</key>
+							<string>Math.51/dotsc</string>
+							<key>Picture</key>
+							<string>mn51v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Dots with commas: a_1, \dotsc, a_n.</string>
+								<key>ja</key>
+								<string>カンマの間の点：a_1, \dotsc, a_n。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\dotso </string>
+							<key>ID</key>
+							<string>Math.51/dotso</string>
+							<key>Picture</key>
+							<string>mn51v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Other dots (low), for cases that are neither commas, operators nor integrals.</string>
+								<key>ja</key>
+								<string>そのほかの点（低い点）。カンマ・演算・積分のどれでもないときに使う。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>51</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.52/quad</string>
 					<key>ID</key>
 					<string>Math.52</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
 					<array>
+						<dict>
+							<key>Command</key>
+							<string>\enskip </string>
+							<key>ID</key>
+							<string>Math.52/enskip</string>
+							<key>Picture</key>
+							<string>mn52v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Horizontal glue of half an em (half a \quad); like \quad it does not stretch.</string>
+								<key>ja</key>
+								<string>半 em の水平の空き（\quad の半分）。\quad と同じく伸び縮みしない。</string>
+							</dict>
+						</dict>
 						<dict>
 							<key>Command</key>
 							<string>\quad </string>
@@ -2176,6 +2628,8 @@
 					<integer>52</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.53/widehat</string>
 					<key>ID</key>
 					<string>Math.53</string>
 					<key>Mode</key>
@@ -2202,6 +2656,8 @@
 					<integer>53</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Math.54/widetilde</string>
 					<key>ID</key>
 					<string>Math.54</string>
 					<key>Mode</key>
@@ -2243,6 +2699,8 @@
 			<key>Buttons</key>
 			<array>
 				<dict>
+					<key>Default</key>
+					<string>Greek.0/alpha</string>
 					<key>ID</key>
 					<string>Greek.0</string>
 					<key>Mode</key>
@@ -2269,6 +2727,8 @@
 					<integer>0</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.1/beta</string>
 					<key>ID</key>
 					<string>Greek.1</string>
 					<key>Mode</key>
@@ -2295,6 +2755,8 @@
 					<integer>1</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.2/gamma</string>
 					<key>ID</key>
 					<string>Greek.2</string>
 					<key>Mode</key>
@@ -2321,6 +2783,8 @@
 					<integer>2</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.3/delta</string>
 					<key>ID</key>
 					<string>Greek.3</string>
 					<key>Mode</key>
@@ -2347,6 +2811,8 @@
 					<integer>3</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.4/varepsilon</string>
 					<key>ID</key>
 					<string>Greek.4</string>
 					<key>Mode</key>
@@ -2373,6 +2839,8 @@
 					<integer>4</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.5/zeta</string>
 					<key>ID</key>
 					<string>Greek.5</string>
 					<key>Mode</key>
@@ -2399,6 +2867,8 @@
 					<integer>5</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.6/eta</string>
 					<key>ID</key>
 					<string>Greek.6</string>
 					<key>Mode</key>
@@ -2425,6 +2895,8 @@
 					<integer>6</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.7/theta</string>
 					<key>ID</key>
 					<string>Greek.7</string>
 					<key>Mode</key>
@@ -2451,6 +2923,8 @@
 					<integer>7</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.8/iota</string>
 					<key>ID</key>
 					<string>Greek.8</string>
 					<key>Mode</key>
@@ -2477,6 +2951,8 @@
 					<integer>8</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.9/kappa</string>
 					<key>ID</key>
 					<string>Greek.9</string>
 					<key>Mode</key>
@@ -2518,6 +2994,8 @@
 					<integer>9</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.10/lambda</string>
 					<key>ID</key>
 					<string>Greek.10</string>
 					<key>Mode</key>
@@ -2544,6 +3022,8 @@
 					<integer>10</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.11/mu</string>
 					<key>ID</key>
 					<string>Greek.11</string>
 					<key>Mode</key>
@@ -2570,6 +3050,8 @@
 					<integer>11</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.12/nu</string>
 					<key>ID</key>
 					<string>Greek.12</string>
 					<key>Mode</key>
@@ -2596,6 +3078,8 @@
 					<integer>12</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.13/xi</string>
 					<key>ID</key>
 					<string>Greek.13</string>
 					<key>Mode</key>
@@ -2622,6 +3106,8 @@
 					<integer>13</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.14/shape</string>
 					<key>ID</key>
 					<string>Greek.14</string>
 					<key>Mode</key>
@@ -2648,6 +3134,8 @@
 					<integer>14</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.15/pi</string>
 					<key>ID</key>
 					<string>Greek.15</string>
 					<key>Mode</key>
@@ -2674,6 +3162,8 @@
 					<integer>15</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.16/rho</string>
 					<key>ID</key>
 					<string>Greek.16</string>
 					<key>Mode</key>
@@ -2700,6 +3190,8 @@
 					<integer>16</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.17/sigma</string>
 					<key>ID</key>
 					<string>Greek.17</string>
 					<key>Mode</key>
@@ -2726,6 +3218,8 @@
 					<integer>17</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.18/tau</string>
 					<key>ID</key>
 					<string>Greek.18</string>
 					<key>Mode</key>
@@ -2752,6 +3246,8 @@
 					<integer>18</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.19/upsilon</string>
 					<key>ID</key>
 					<string>Greek.19</string>
 					<key>Mode</key>
@@ -2778,6 +3274,8 @@
 					<integer>19</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.20/phi</string>
 					<key>ID</key>
 					<string>Greek.20</string>
 					<key>Mode</key>
@@ -2804,6 +3302,8 @@
 					<integer>20</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.21/chi</string>
 					<key>ID</key>
 					<string>Greek.21</string>
 					<key>Mode</key>
@@ -2830,6 +3330,8 @@
 					<integer>21</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.22/psi</string>
 					<key>ID</key>
 					<string>Greek.22</string>
 					<key>Mode</key>
@@ -2856,6 +3358,8 @@
 					<integer>22</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.23/omega</string>
 					<key>ID</key>
 					<string>Greek.23</string>
 					<key>Mode</key>
@@ -2882,6 +3386,8 @@
 					<integer>23</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.24/epsilon</string>
 					<key>ID</key>
 					<string>Greek.24</string>
 					<key>Mode</key>
@@ -2908,6 +3414,8 @@
 					<integer>24</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.25/vartheta</string>
 					<key>ID</key>
 					<string>Greek.25</string>
 					<key>Mode</key>
@@ -2934,6 +3442,8 @@
 					<integer>25</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.26/varpi</string>
 					<key>ID</key>
 					<string>Greek.26</string>
 					<key>Mode</key>
@@ -2960,6 +3470,8 @@
 					<integer>26</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.27/varrho</string>
 					<key>ID</key>
 					<string>Greek.27</string>
 					<key>Mode</key>
@@ -2986,6 +3498,8 @@
 					<integer>27</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.28/varsigma</string>
 					<key>ID</key>
 					<string>Greek.28</string>
 					<key>Mode</key>
@@ -3012,6 +3526,8 @@
 					<integer>28</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.29/varphi</string>
 					<key>ID</key>
 					<string>Greek.29</string>
 					<key>Mode</key>
@@ -3038,6 +3554,8 @@
 					<integer>29</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.33/Gamma</string>
 					<key>ID</key>
 					<string>Greek.33</string>
 					<key>Mode</key>
@@ -3079,6 +3597,8 @@
 					<integer>33</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.34/Delta</string>
 					<key>ID</key>
 					<string>Greek.34</string>
 					<key>Mode</key>
@@ -3120,6 +3640,8 @@
 					<integer>34</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.35/Theta</string>
 					<key>ID</key>
 					<string>Greek.35</string>
 					<key>Mode</key>
@@ -3161,6 +3683,8 @@
 					<integer>35</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.36/Lambda</string>
 					<key>ID</key>
 					<string>Greek.36</string>
 					<key>Mode</key>
@@ -3202,6 +3726,8 @@
 					<integer>36</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.37/Xi</string>
 					<key>ID</key>
 					<string>Greek.37</string>
 					<key>Mode</key>
@@ -3243,6 +3769,8 @@
 					<integer>37</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.38/Pi</string>
 					<key>ID</key>
 					<string>Greek.38</string>
 					<key>Mode</key>
@@ -3284,6 +3812,8 @@
 					<integer>38</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.39/Sigma</string>
 					<key>ID</key>
 					<string>Greek.39</string>
 					<key>Mode</key>
@@ -3325,6 +3855,8 @@
 					<integer>39</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.40/Upsilon</string>
 					<key>ID</key>
 					<string>Greek.40</string>
 					<key>Mode</key>
@@ -3366,6 +3898,8 @@
 					<integer>40</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.41/Phi</string>
 					<key>ID</key>
 					<string>Greek.41</string>
 					<key>Mode</key>
@@ -3407,6 +3941,8 @@
 					<integer>41</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.42/Psi</string>
 					<key>ID</key>
 					<string>Greek.42</string>
 					<key>Mode</key>
@@ -3448,6 +3984,8 @@
 					<integer>42</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.43/Omega</string>
 					<key>ID</key>
 					<string>Greek.43</string>
 					<key>Mode</key>
@@ -3489,6 +4027,8 @@
 					<integer>43</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.44/ell</string>
 					<key>ID</key>
 					<string>Greek.44</string>
 					<key>Mode</key>
@@ -3515,6 +4055,8 @@
 					<integer>44</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.45/hbar</string>
 					<key>ID</key>
 					<string>Greek.45</string>
 					<key>Mode</key>
@@ -3556,6 +4098,8 @@
 					<integer>45</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.46/imath</string>
 					<key>ID</key>
 					<string>Greek.46</string>
 					<key>Mode</key>
@@ -3582,6 +4126,8 @@
 					<integer>46</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.47/jmath</string>
 					<key>ID</key>
 					<string>Greek.47</string>
 					<key>Mode</key>
@@ -3608,6 +4154,8 @@
 					<integer>47</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.48/Re</string>
 					<key>ID</key>
 					<string>Greek.48</string>
 					<key>Mode</key>
@@ -3634,6 +4182,8 @@
 					<integer>48</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.49/Im</string>
 					<key>ID</key>
 					<string>Greek.49</string>
 					<key>Mode</key>
@@ -3660,6 +4210,8 @@
 					<integer>49</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.50/aleph</string>
 					<key>ID</key>
 					<string>Greek.50</string>
 					<key>Mode</key>
@@ -3674,11 +4226,37 @@
 							<key>Picture</key>
 							<string>gn50</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\beth </string>
+							<key>ID</key>
+							<string>Greek.50/beth</string>
+							<key>Picture</key>
+							<string>gn50v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\gimel </string>
+							<key>ID</key>
+							<string>Greek.50/gimel</string>
+							<key>Picture</key>
+							<string>gn50v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\daleth </string>
+							<key>ID</key>
+							<string>Greek.50/daleth</string>
+							<key>Picture</key>
+							<string>gn50v4</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>50</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Greek.51/wp</string>
 					<key>ID</key>
 					<string>Greek.51</string>
 					<key>Mode</key>
@@ -3720,6 +4298,8 @@
 			<key>Buttons</key>
 			<array>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.0/paren</string>
 					<key>ID</key>
 					<string>Symbols.0</string>
 					<key>Mode</key>
@@ -3821,6 +4401,8 @@
 					<integer>0</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.1/shape</string>
 					<key>ID</key>
 					<string>Symbols.1</string>
 					<key>Mode</key>
@@ -3922,6 +4504,8 @@
 					<integer>1</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.2/bracket</string>
 					<key>ID</key>
 					<string>Symbols.2</string>
 					<key>Mode</key>
@@ -4023,6 +4607,8 @@
 					<integer>2</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.3/langle</string>
 					<key>ID</key>
 					<string>Symbols.3</string>
 					<key>Mode</key>
@@ -4124,6 +4710,8 @@
 					<integer>3</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.4/lvert</string>
 					<key>ID</key>
 					<string>Symbols.4</string>
 					<key>Mode</key>
@@ -4218,6 +4806,8 @@
 					<integer>4</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.5/lVert</string>
 					<key>ID</key>
 					<string>Symbols.5</string>
 					<key>Mode</key>
@@ -4312,6 +4902,8 @@
 					<integer>5</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.6/lfloor</string>
 					<key>ID</key>
 					<string>Symbols.6</string>
 					<key>Mode</key>
@@ -4413,6 +5005,8 @@
 					<integer>6</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.7/lceil</string>
 					<key>ID</key>
 					<string>Symbols.7</string>
 					<key>Mode</key>
@@ -4514,6 +5108,8 @@
 					<integer>7</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.8/cdots</string>
 					<key>ID</key>
 					<string>Symbols.8</string>
 					<key>Mode</key>
@@ -4521,6 +5117,11 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\dotsb</string>
+								<string>\dotsm</string>
+							</array>
 							<key>Command</key>
 							<string>\cdots </string>
 							<key>ID</key>
@@ -4542,11 +5143,28 @@
 								<string>演算の間の中央の点々。低い点々 \ldots は数学記号ページ。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\dotsi </string>
+							<key>ID</key>
+							<string>Symbols.8/dotsi</string>
+							<key>Picture</key>
+							<string>sn8v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Dots between integrals: \int\dotsi\int (a little tighter).</string>
+								<key>ja</key>
+								<string>積分の間の点：\int\dotsi\int（少し詰まる）。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>8</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.9/vdots</string>
 					<key>ID</key>
 					<string>Symbols.9</string>
 					<key>Mode</key>
@@ -4580,6 +5198,8 @@
 					<integer>9</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.10/ddots</string>
 					<key>ID</key>
 					<string>Symbols.10</string>
 					<key>Mode</key>
@@ -4613,6 +5233,8 @@
 					<integer>10</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.11/neq</string>
 					<key>ID</key>
 					<string>Symbols.11</string>
 					<key>Mode</key>
@@ -4620,6 +5242,10 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\ne</string>
+							</array>
 							<key>Command</key>
 							<string>\neq </string>
 							<key>ID</key>
@@ -4639,6 +5265,8 @@
 					<integer>11</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.12/leq</string>
 					<key>ID</key>
 					<string>Symbols.12</string>
 					<key>Mode</key>
@@ -4646,6 +5274,10 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\le</string>
+							</array>
 							<key>Command</key>
 							<string>\leq </string>
 							<key>ID</key>
@@ -4690,11 +5322,66 @@
 							<key>Picture</key>
 							<string>s45</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\eqslantless </string>
+							<key>ID</key>
+							<string>Symbols.12/eqslantless</string>
+							<key>Picture</key>
+							<string>sn12v7</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\lneq </string>
+							<key>ID</key>
+							<string>Symbols.12/lneq</string>
+							<key>Picture</key>
+							<string>sn12v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Strictly less: ≤ with equality excluded; not the negation ≰.</string>
+								<key>ja</key>
+								<string>より小さい（≤ から等号を除いた厳密な形）。否定の ≰ とは違う。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\lneqq </string>
+							<key>ID</key>
+							<string>Symbols.12/lneqq</string>
+							<key>Picture</key>
+							<string>sn12v5</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Strictly less (≦ form); not the negation.</string>
+								<key>ja</key>
+								<string>より小さい（≦ の形）。否定とは違う。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\lvertneqq </string>
+							<key>ID</key>
+							<string>Symbols.12/lvertneqq</string>
+							<key>Picture</key>
+							<string>sn12v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Strictly less (≦ form with a vertical stroke); not the negation.</string>
+								<key>ja</key>
+								<string>より小さい（縦線の入った ≦ の形）。否定とは違う。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>12</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.13/geq</string>
 					<key>ID</key>
 					<string>Symbols.13</string>
 					<key>Mode</key>
@@ -4702,6 +5389,10 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\ge</string>
+							</array>
 							<key>Command</key>
 							<string>\geq </string>
 							<key>ID</key>
@@ -4746,11 +5437,66 @@
 							<key>Picture</key>
 							<string>s46</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\eqslantgtr </string>
+							<key>ID</key>
+							<string>Symbols.13/eqslantgtr</string>
+							<key>Picture</key>
+							<string>sn13v7</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\gneq </string>
+							<key>ID</key>
+							<string>Symbols.13/gneq</string>
+							<key>Picture</key>
+							<string>sn13v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Strictly greater: ≥ with equality excluded; not the negation ≱.</string>
+								<key>ja</key>
+								<string>より大きい（≥ から等号を除いた厳密な形）。否定の ≱ とは違う。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\gneqq </string>
+							<key>ID</key>
+							<string>Symbols.13/gneqq</string>
+							<key>Picture</key>
+							<string>sn13v5</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Strictly greater (≧ form); not the negation.</string>
+								<key>ja</key>
+								<string>より大きい（≧ の形）。否定とは違う。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\gvertneqq </string>
+							<key>ID</key>
+							<string>Symbols.13/gvertneqq</string>
+							<key>Picture</key>
+							<string>sn13v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Strictly greater (≧ form with a vertical stroke); not the negation.</string>
+								<key>ja</key>
+								<string>より大きい（縦線の入った ≧ の形）。否定とは違う。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>13</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.14/ll</string>
 					<key>ID</key>
 					<string>Symbols.14</string>
 					<key>Mode</key>
@@ -4777,6 +5523,8 @@
 					<integer>14</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.15/gg</string>
 					<key>ID</key>
 					<string>Symbols.15</string>
 					<key>Mode</key>
@@ -4803,6 +5551,8 @@
 					<integer>15</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.16/equiv</string>
 					<key>ID</key>
 					<string>Symbols.16</string>
 					<key>Mode</key>
@@ -4817,11 +5567,180 @@
 							<key>Picture</key>
 							<string>sn16</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\triangleq </string>
+							<key>ID</key>
+							<string>Symbols.16/triangleq</string>
+							<key>Picture</key>
+							<string>sn16v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Equal by definition.</string>
+								<key>ja</key>
+								<string>定義による等号。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\circeq </string>
+							<key>ID</key>
+							<string>Symbols.16/circeq</string>
+							<key>Picture</key>
+							<string>sn16v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\eqcirc </string>
+							<key>ID</key>
+							<string>Symbols.16/eqcirc</string>
+							<key>Picture</key>
+							<string>sn16v4</string>
+						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\coloneq</string>
+							</array>
+							<key>Command</key>
+							<string>\coloneqq </string>
+							<key>ID</key>
+							<string>Symbols.16/coloneqq</string>
+							<key>Picture</key>
+							<string>sn16v5</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Defined as (:=). Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>定義（:=）。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\Coloneq</string>
+							</array>
+							<key>Command</key>
+							<string>\Coloneqq </string>
+							<key>ID</key>
+							<string>Symbols.16/Coloneqq</string>
+							<key>Picture</key>
+							<string>sn16v7</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol ::=. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は ::=。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\eqcolon</string>
+							</array>
+							<key>Command</key>
+							<string>\eqqcolon </string>
+							<key>ID</key>
+							<string>Symbols.16/eqqcolon</string>
+							<key>Picture</key>
+							<string>sn16v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Defined as, from the right (=:). Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>右から定義（=:）。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\Eqcolon</string>
+							</array>
+							<key>Command</key>
+							<string>\Eqqcolon </string>
+							<key>ID</key>
+							<string>Symbols.16/Eqqcolon</string>
+							<key>Picture</key>
+							<string>sn16v8</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol =::. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は =::。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\colondash </string>
+							<key>ID</key>
+							<string>Symbols.16/colondash</string>
+							<key>Picture</key>
+							<string>sn16v9</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol :−. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は :−。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Colondash </string>
+							<key>ID</key>
+							<string>Symbols.16/Colondash</string>
+							<key>Picture</key>
+							<string>sn16v10</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol ::−. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は ::−。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\dashcolon </string>
+							<key>ID</key>
+							<string>Symbols.16/dashcolon</string>
+							<key>Picture</key>
+							<string>sn16v11</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol −:. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は −:。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Dashcolon </string>
+							<key>ID</key>
+							<string>Symbols.16/Dashcolon</string>
+							<key>Picture</key>
+							<string>sn16v12</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol −::. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は −::。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>16</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.17/approx</string>
 					<key>ID</key>
 					<string>Symbols.17</string>
 					<key>Mode</key>
@@ -4843,11 +5762,125 @@
 							<key>Picture</key>
 							<string>s20</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\thickapprox </string>
+							<key>ID</key>
+							<string>Symbols.17/thickapprox</string>
+							<key>Picture</key>
+							<string>sn17v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\approxeq </string>
+							<key>ID</key>
+							<string>Symbols.17/approxeq</string>
+							<key>Picture</key>
+							<string>sn17v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\doteq </string>
+							<key>ID</key>
+							<string>Symbols.17/doteq</string>
+							<key>Picture</key>
+							<string>sn17v4</string>
+						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\Doteq</string>
+							</array>
+							<key>Command</key>
+							<string>\doteqdot </string>
+							<key>ID</key>
+							<string>Symbols.17/doteqdot</string>
+							<key>Picture</key>
+							<string>sn17v7</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\fallingdotseq </string>
+							<key>ID</key>
+							<string>Symbols.17/fallingdotseq</string>
+							<key>Picture</key>
+							<string>sn17v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\risingdotseq </string>
+							<key>ID</key>
+							<string>Symbols.17/risingdotseq</string>
+							<key>Picture</key>
+							<string>sn17v6</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\colonapprox </string>
+							<key>ID</key>
+							<string>Symbols.17/colonapprox</string>
+							<key>Picture</key>
+							<string>sn17v8</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol :≈. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は :≈。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Colonapprox </string>
+							<key>ID</key>
+							<string>Symbols.17/Colonapprox</string>
+							<key>Picture</key>
+							<string>sn17v9</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol ::≈. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は ::≈。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\approxcolon </string>
+							<key>ID</key>
+							<string>Symbols.17/approxcolon</string>
+							<key>Picture</key>
+							<string>sn17v10</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol ≈:. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は ≈:。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Approxcolon </string>
+							<key>ID</key>
+							<string>Symbols.17/Approxcolon</string>
+							<key>Picture</key>
+							<string>sn17v11</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol ≈::. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は ≈::。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>17</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.18/sim</string>
 					<key>ID</key>
 					<string>Symbols.18</string>
 					<key>Mode</key>
@@ -4869,11 +5902,97 @@
 							<key>Picture</key>
 							<string>s18</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\thicksim </string>
+							<key>ID</key>
+							<string>Symbols.18/thicksim</string>
+							<key>Picture</key>
+							<string>sn18v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\backsim </string>
+							<key>ID</key>
+							<string>Symbols.18/backsim</string>
+							<key>Picture</key>
+							<string>sn18v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\colonsim </string>
+							<key>ID</key>
+							<string>Symbols.18/colonsim</string>
+							<key>Picture</key>
+							<string>sn18v5</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol :∼. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は :∼。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Colonsim </string>
+							<key>ID</key>
+							<string>Symbols.18/Colonsim</string>
+							<key>Picture</key>
+							<string>sn18v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol ::∼. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は ::∼。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\simcolon </string>
+							<key>ID</key>
+							<string>Symbols.18/simcolon</string>
+							<key>Picture</key>
+							<string>sn18v7</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol ∼:. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は ∼:。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Simcolon </string>
+							<key>ID</key>
+							<string>Symbols.18/Simcolon</string>
+							<key>Picture</key>
+							<string>sn18v8</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The symbol ∼::. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>記号は ∼::。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nsim </string>
+							<key>ID</key>
+							<string>Symbols.18/nsim</string>
+							<key>Picture</key>
+							<string>sn18v4</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>18</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.19/simeq</string>
 					<key>ID</key>
 					<string>Symbols.19</string>
 					<key>Mode</key>
@@ -4895,11 +6014,29 @@
 							<key>Picture</key>
 							<string>s19</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\backsimeq </string>
+							<key>ID</key>
+							<string>Symbols.19/backsimeq</string>
+							<key>Picture</key>
+							<string>sn19v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\eqsim </string>
+							<key>ID</key>
+							<string>Symbols.19/eqsim</string>
+							<key>Picture</key>
+							<string>sn19v3</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>19</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.20/cong</string>
 					<key>ID</key>
 					<string>Symbols.20</string>
 					<key>Mode</key>
@@ -4921,11 +6058,21 @@
 							<key>Picture</key>
 							<string>s21</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\ncong </string>
+							<key>ID</key>
+							<string>Symbols.20/ncong</string>
+							<key>Picture</key>
+							<string>sn20v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>20</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.21/propto</string>
 					<key>ID</key>
 					<string>Symbols.21</string>
 					<key>Mode</key>
@@ -4967,6 +6114,8 @@
 					<integer>21</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.22/in</string>
 					<key>ID</key>
 					<string>Symbols.22</string>
 					<key>Mode</key>
@@ -4993,6 +6142,8 @@
 					<integer>22</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.23/notin</string>
 					<key>ID</key>
 					<string>Symbols.23</string>
 					<key>Mode</key>
@@ -5012,6 +6163,8 @@
 					<integer>23</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.24/ni</string>
 					<key>ID</key>
 					<string>Symbols.24</string>
 					<key>Mode</key>
@@ -5019,6 +6172,10 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\owns</string>
+							</array>
 							<key>Command</key>
 							<string>\ni </string>
 							<key>ID</key>
@@ -5038,6 +6195,8 @@
 					<integer>24</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.25/subset</string>
 					<key>ID</key>
 					<string>Symbols.25</string>
 					<key>Mode</key>
@@ -5059,11 +6218,21 @@
 							<key>Picture</key>
 							<string>s12</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Subset </string>
+							<key>ID</key>
+							<string>Symbols.25/Subset</string>
+							<key>Picture</key>
+							<string>sn25v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>25</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.26/supset</string>
 					<key>ID</key>
 					<string>Symbols.26</string>
 					<key>Mode</key>
@@ -5085,11 +6254,21 @@
 							<key>Picture</key>
 							<string>s13</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Supset </string>
+							<key>ID</key>
+							<string>Symbols.26/Supset</string>
+							<key>Picture</key>
+							<string>sn26v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>26</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.27/subseteq</string>
 					<key>ID</key>
 					<string>Symbols.27</string>
 					<key>Mode</key>
@@ -5126,11 +6305,29 @@
 							<key>Picture</key>
 							<string>s14v2</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nsubseteq </string>
+							<key>ID</key>
+							<string>Symbols.27/nsubseteq</string>
+							<key>Picture</key>
+							<string>sn27v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nsubseteqq </string>
+							<key>ID</key>
+							<string>Symbols.27/nsubseteqq</string>
+							<key>Picture</key>
+							<string>sn27v4</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>27</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.28/supseteq</string>
 					<key>ID</key>
 					<string>Symbols.28</string>
 					<key>Mode</key>
@@ -5167,11 +6364,29 @@
 							<key>Picture</key>
 							<string>s15v2</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nsupseteq </string>
+							<key>ID</key>
+							<string>Symbols.28/nsupseteq</string>
+							<key>Picture</key>
+							<string>sn28v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nsupseteqq </string>
+							<key>ID</key>
+							<string>Symbols.28/nsupseteqq</string>
+							<key>Picture</key>
+							<string>sn28v4</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>28</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.29/subsetneq</string>
 					<key>ID</key>
 					<string>Symbols.29</string>
 					<key>Mode</key>
@@ -5194,11 +6409,29 @@
 							<key>Picture</key>
 							<string>sn29v2</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\varsubsetneq </string>
+							<key>ID</key>
+							<string>Symbols.29/varsubsetneq</string>
+							<key>Picture</key>
+							<string>sn29v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\varsubsetneqq </string>
+							<key>ID</key>
+							<string>Symbols.29/varsubsetneqq</string>
+							<key>Picture</key>
+							<string>sn29v4</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>29</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.30/supsetneq</string>
 					<key>ID</key>
 					<string>Symbols.30</string>
 					<key>Mode</key>
@@ -5221,11 +6454,29 @@
 							<key>Picture</key>
 							<string>sn30v2</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\varsupsetneq </string>
+							<key>ID</key>
+							<string>Symbols.30/varsupsetneq</string>
+							<key>Picture</key>
+							<string>sn30v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\varsupsetneqq </string>
+							<key>ID</key>
+							<string>Symbols.30/varsupsetneqq</string>
+							<key>Picture</key>
+							<string>sn30v4</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>30</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.31/cap</string>
 					<key>ID</key>
 					<string>Symbols.31</string>
 					<key>Mode</key>
@@ -5247,11 +6498,40 @@
 							<key>Picture</key>
 							<string>s34</string>
 						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\doublecap</string>
+							</array>
+							<key>Command</key>
+							<string>\Cap </string>
+							<key>ID</key>
+							<string>Symbols.31/Cap</string>
+							<key>Picture</key>
+							<string>sn31v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\sqcap </string>
+							<key>ID</key>
+							<string>Symbols.31/sqcap</string>
+							<key>Picture</key>
+							<string>sn31v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Square cap, as the meet of a lattice; not the same as ∩.</string>
+								<key>ja</key>
+								<string>角ばった ∩（束の交わりなど）。∩ とは意味が違う。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>31</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.32/cup</string>
 					<key>ID</key>
 					<string>Symbols.32</string>
 					<key>Mode</key>
@@ -5273,11 +6553,40 @@
 							<key>Picture</key>
 							<string>s35</string>
 						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\doublecup</string>
+							</array>
+							<key>Command</key>
+							<string>\Cup </string>
+							<key>ID</key>
+							<string>Symbols.32/Cup</string>
+							<key>Picture</key>
+							<string>sn32v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\sqcup </string>
+							<key>ID</key>
+							<string>Symbols.32/sqcup</string>
+							<key>Picture</key>
+							<string>sn32v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Square cup, as the join of a lattice or a disjoint union; not the same as ∪.</string>
+								<key>ja</key>
+								<string>角ばった ∪（束の結び・非交和など）。∪ とは意味が違う。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>32</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.33/pm</string>
 					<key>ID</key>
 					<string>Symbols.33</string>
 					<key>Mode</key>
@@ -5304,6 +6613,8 @@
 					<integer>33</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.34/mp</string>
 					<key>ID</key>
 					<string>Symbols.34</string>
 					<key>Mode</key>
@@ -5330,6 +6641,8 @@
 					<integer>34</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.35/times</string>
 					<key>ID</key>
 					<string>Symbols.35</string>
 					<key>Mode</key>
@@ -5351,11 +6664,59 @@
 							<key>Picture</key>
 							<string>s26</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\ltimes </string>
+							<key>ID</key>
+							<string>Symbols.35/ltimes</string>
+							<key>Picture</key>
+							<string>sn35v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Semidirect product.</string>
+								<key>ja</key>
+								<string>半直積。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\rtimes </string>
+							<key>ID</key>
+							<string>Symbols.35/rtimes</string>
+							<key>Picture</key>
+							<string>sn35v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Semidirect product.</string>
+								<key>ja</key>
+								<string>半直積。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\leftthreetimes </string>
+							<key>ID</key>
+							<string>Symbols.35/leftthreetimes</string>
+							<key>Picture</key>
+							<string>sn35v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\rightthreetimes </string>
+							<key>ID</key>
+							<string>Symbols.35/rightthreetimes</string>
+							<key>Picture</key>
+							<string>sn35v5</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>35</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.36/div</string>
 					<key>ID</key>
 					<string>Symbols.36</string>
 					<key>Mode</key>
@@ -5377,11 +6738,21 @@
 							<key>Picture</key>
 							<string>s27</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\divideontimes </string>
+							<key>ID</key>
+							<string>Symbols.36/divideontimes</string>
+							<key>Picture</key>
+							<string>sn36v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>36</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.37/cdot</string>
 					<key>ID</key>
 					<string>Symbols.37</string>
 					<key>Mode</key>
@@ -5403,11 +6774,21 @@
 							<key>Picture</key>
 							<string>s32</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\centerdot </string>
+							<key>ID</key>
+							<string>Symbols.37/centerdot</string>
+							<key>Picture</key>
+							<string>sn37v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>37</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.38/circ</string>
 					<key>ID</key>
 					<string>Symbols.38</string>
 					<key>Mode</key>
@@ -5429,11 +6810,21 @@
 							<key>Picture</key>
 							<string>s30</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\bigcirc </string>
+							<key>ID</key>
+							<string>Symbols.38/bigcirc</string>
+							<key>Picture</key>
+							<string>sn38v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>38</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.39/bullet</string>
 					<key>ID</key>
 					<string>Symbols.39</string>
 					<key>Mode</key>
@@ -5460,6 +6851,8 @@
 					<integer>39</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.40/ast</string>
 					<key>ID</key>
 					<string>Symbols.40</string>
 					<key>Mode</key>
@@ -5486,6 +6879,8 @@
 					<integer>40</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.41/star</string>
 					<key>ID</key>
 					<string>Symbols.41</string>
 					<key>Mode</key>
@@ -5512,6 +6907,8 @@
 					<integer>41</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.42/oplus</string>
 					<key>ID</key>
 					<string>Symbols.42</string>
 					<key>Mode</key>
@@ -5533,11 +6930,69 @@
 							<key>Picture</key>
 							<string>s39</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\ominus </string>
+							<key>ID</key>
+							<string>Symbols.42/ominus</string>
+							<key>Picture</key>
+							<string>sn42v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\oslash </string>
+							<key>ID</key>
+							<string>Symbols.42/oslash</string>
+							<key>Picture</key>
+							<string>sn42v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\circledast </string>
+							<key>ID</key>
+							<string>Symbols.42/circledast</string>
+							<key>Picture</key>
+							<string>sn42v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\circledcirc </string>
+							<key>ID</key>
+							<string>Symbols.42/circledcirc</string>
+							<key>Picture</key>
+							<string>sn42v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\circleddash </string>
+							<key>ID</key>
+							<string>Symbols.42/circleddash</string>
+							<key>Picture</key>
+							<string>sn42v6</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\boxplus </string>
+							<key>ID</key>
+							<string>Symbols.42/boxplus</string>
+							<key>Picture</key>
+							<string>sn42v7</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\boxminus </string>
+							<key>ID</key>
+							<string>Symbols.42/boxminus</string>
+							<key>Picture</key>
+							<string>sn42v8</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>42</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.43/otimes</string>
 					<key>ID</key>
 					<string>Symbols.43</string>
 					<key>Mode</key>
@@ -5559,11 +7014,21 @@
 							<key>Picture</key>
 							<string>s40</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\boxtimes </string>
+							<key>ID</key>
+							<string>Symbols.43/boxtimes</string>
+							<key>Picture</key>
+							<string>sn43v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>43</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.44/parallel</string>
 					<key>ID</key>
 					<string>Symbols.44</string>
 					<key>Mode</key>
@@ -5578,11 +7043,37 @@
 							<key>Picture</key>
 							<string>sn44</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\shortparallel </string>
+							<key>ID</key>
+							<string>Symbols.44/shortparallel</string>
+							<key>Picture</key>
+							<string>sn44v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nparallel </string>
+							<key>ID</key>
+							<string>Symbols.44/nparallel</string>
+							<key>Picture</key>
+							<string>sn44v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nshortparallel </string>
+							<key>ID</key>
+							<string>Symbols.44/nshortparallel</string>
+							<key>Picture</key>
+							<string>sn44v4</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>44</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.45/perp</string>
 					<key>ID</key>
 					<string>Symbols.45</string>
 					<key>Mode</key>
@@ -5609,6 +7100,8 @@
 					<integer>45</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.46/angle</string>
 					<key>ID</key>
 					<string>Symbols.46</string>
 					<key>Mode</key>
@@ -5623,11 +7116,21 @@
 							<key>Picture</key>
 							<string>sn46</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\sphericalangle </string>
+							<key>ID</key>
+							<string>Symbols.46/sphericalangle</string>
+							<key>Picture</key>
+							<string>sn46v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>46</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.47/measuredangle</string>
 					<key>ID</key>
 					<string>Symbols.47</string>
 					<key>Mode</key>
@@ -5647,6 +7150,8 @@
 					<integer>47</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.48/triangle</string>
 					<key>ID</key>
 					<string>Symbols.48</string>
 					<key>Mode</key>
@@ -5668,11 +7173,37 @@
 							<key>Picture</key>
 							<string>m11</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\blacktriangle </string>
+							<key>ID</key>
+							<string>Symbols.48/blacktriangle</string>
+							<key>Picture</key>
+							<string>sn48v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\triangledown </string>
+							<key>ID</key>
+							<string>Symbols.48/triangledown</string>
+							<key>Picture</key>
+							<string>sn48v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\blacktriangledown </string>
+							<key>ID</key>
+							<string>Symbols.48/blacktriangledown</string>
+							<key>Picture</key>
+							<string>sn48v4</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>48</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.49/square</string>
 					<key>ID</key>
 					<string>Symbols.49</string>
 					<key>Mode</key>
@@ -5680,6 +7211,10 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\Box</string>
+							</array>
 							<key>Command</key>
 							<string>\square </string>
 							<key>ID</key>
@@ -5687,11 +7222,21 @@
 							<key>Picture</key>
 							<string>sn49</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\blacksquare </string>
+							<key>ID</key>
+							<string>Symbols.49/blacksquare</string>
+							<key>Picture</key>
+							<string>sn49v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>49</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.50/mid</string>
 					<key>ID</key>
 					<string>Symbols.50</string>
 					<key>Mode</key>
@@ -5706,11 +7251,69 @@
 							<key>Picture</key>
 							<string>sn50</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\bigm|</string>
+							<key>ID</key>
+							<string>Symbols.50/bigm</string>
+							<key>Picture</key>
+							<string>sn50v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Bigm|</string>
+							<key>ID</key>
+							<string>Symbols.50/Bigm</string>
+							<key>Picture</key>
+							<string>sn50v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\biggm|</string>
+							<key>ID</key>
+							<string>Symbols.50/biggm</string>
+							<key>Picture</key>
+							<string>sn50v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Biggm|</string>
+							<key>ID</key>
+							<string>Symbols.50/Biggm</string>
+							<key>Picture</key>
+							<string>sn50v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\shortmid </string>
+							<key>ID</key>
+							<string>Symbols.50/shortmid</string>
+							<key>Picture</key>
+							<string>sn50v6</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nmid </string>
+							<key>ID</key>
+							<string>Symbols.50/nmid</string>
+							<key>Picture</key>
+							<string>sn50v7</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nshortmid </string>
+							<key>ID</key>
+							<string>Symbols.50/nshortmid</string>
+							<key>Picture</key>
+							<string>sn50v8</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>50</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.51/setminus</string>
 					<key>ID</key>
 					<string>Symbols.51</string>
 					<key>Mode</key>
@@ -5725,11 +7328,21 @@
 							<key>Picture</key>
 							<string>sn51</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\smallsetminus </string>
+							<key>ID</key>
+							<string>Symbols.51/smallsetminus</string>
+							<key>Picture</key>
+							<string>sn51v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>51</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.52/emptyset</string>
 					<key>ID</key>
 					<string>Symbols.52</string>
 					<key>Mode</key>
@@ -5771,6 +7384,8 @@
 					<integer>52</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.53/dag</string>
 					<key>ID</key>
 					<string>Symbols.53</string>
 					<key>Mode</key>
@@ -5804,6 +7419,8 @@
 					<integer>53</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Symbols.54/ddag</string>
 					<key>ID</key>
 					<string>Symbols.54</string>
 					<key>Mode</key>
@@ -5852,6 +7469,8 @@
 			<key>Buttons</key>
 			<array>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.0/to</string>
 					<key>ID</key>
 					<string>ArrowsLogic.0</string>
 					<key>Mode</key>
@@ -5878,11 +7497,109 @@
 							<key>Picture</key>
 							<string>an0v2</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\twoheadrightarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.0/twoheadrightarrow</string>
+							<key>Picture</key>
+							<string>an0v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\rightarrowtail </string>
+							<key>ID</key>
+							<string>ArrowsLogic.0/rightarrowtail</string>
+							<key>Picture</key>
+							<string>an0v4</string>
+						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\dasharrow</string>
+							</array>
+							<key>Command</key>
+							<string>\dashrightarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.0/dashrightarrow</string>
+							<key>Picture</key>
+							<string>an0v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\rightharpoonup </string>
+							<key>ID</key>
+							<string>ArrowsLogic.0/rightharpoonup</string>
+							<key>Picture</key>
+							<string>an0v7</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\rightharpoondown </string>
+							<key>ID</key>
+							<string>ArrowsLogic.0/rightharpoondown</string>
+							<key>Picture</key>
+							<string>an0v8</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\looparrowright </string>
+							<key>ID</key>
+							<string>ArrowsLogic.0/looparrowright</string>
+							<key>Picture</key>
+							<string>an0v9</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\curvearrowright </string>
+							<key>ID</key>
+							<string>ArrowsLogic.0/curvearrowright</string>
+							<key>Picture</key>
+							<string>an0v10</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\circlearrowright </string>
+							<key>ID</key>
+							<string>ArrowsLogic.0/circlearrowright</string>
+							<key>Picture</key>
+							<string>an0v11</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Rsh </string>
+							<key>ID</key>
+							<string>ArrowsLogic.0/Rsh</string>
+							<key>Picture</key>
+							<string>an0v12</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nrightarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.0/nrightarrow</string>
+							<key>Picture</key>
+							<string>an0v13</string>
+						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\leadsto</string>
+							</array>
+							<key>Command</key>
+							<string>\rightsquigarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.0/rightsquigarrow</string>
+							<key>Picture</key>
+							<string>an0v6</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>0</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.1/leftarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.1</string>
 					<key>Mode</key>
@@ -5909,11 +7626,93 @@
 							<key>Picture</key>
 							<string>an1v2</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\twoheadleftarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.1/twoheadleftarrow</string>
+							<key>Picture</key>
+							<string>an1v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\leftarrowtail </string>
+							<key>ID</key>
+							<string>ArrowsLogic.1/leftarrowtail</string>
+							<key>Picture</key>
+							<string>an1v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\dashleftarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.1/dashleftarrow</string>
+							<key>Picture</key>
+							<string>an1v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\leftharpoonup </string>
+							<key>ID</key>
+							<string>ArrowsLogic.1/leftharpoonup</string>
+							<key>Picture</key>
+							<string>an1v6</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\leftharpoondown </string>
+							<key>ID</key>
+							<string>ArrowsLogic.1/leftharpoondown</string>
+							<key>Picture</key>
+							<string>an1v7</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\looparrowleft </string>
+							<key>ID</key>
+							<string>ArrowsLogic.1/looparrowleft</string>
+							<key>Picture</key>
+							<string>an1v8</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\curvearrowleft </string>
+							<key>ID</key>
+							<string>ArrowsLogic.1/curvearrowleft</string>
+							<key>Picture</key>
+							<string>an1v9</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\circlearrowleft </string>
+							<key>ID</key>
+							<string>ArrowsLogic.1/circlearrowleft</string>
+							<key>Picture</key>
+							<string>an1v10</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Lsh </string>
+							<key>ID</key>
+							<string>ArrowsLogic.1/Lsh</string>
+							<key>Picture</key>
+							<string>an1v11</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nleftarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.1/nleftarrow</string>
+							<key>Picture</key>
+							<string>an1v12</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>1</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.2/leftrightarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.2</string>
 					<key>Mode</key>
@@ -5936,11 +7735,29 @@
 							<key>Picture</key>
 							<string>an2v2</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\leftrightsquigarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.2/leftrightsquigarrow</string>
+							<key>Picture</key>
+							<string>an2v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nleftrightarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.2/nleftrightarrow</string>
+							<key>Picture</key>
+							<string>an2v4</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>2</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.3/Rightarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.3</string>
 					<key>Mode</key>
@@ -5963,11 +7780,29 @@
 							<key>Picture</key>
 							<string>an3v2</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Rrightarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.3/Rrightarrow</string>
+							<key>Picture</key>
+							<string>an3v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nRightarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.3/nRightarrow</string>
+							<key>Picture</key>
+							<string>an3v4</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>3</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.4/Leftarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.4</string>
 					<key>Mode</key>
@@ -5990,11 +7825,29 @@
 							<key>Picture</key>
 							<string>an4v2</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Lleftarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.4/Lleftarrow</string>
+							<key>Picture</key>
+							<string>an4v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nLeftarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.4/nLeftarrow</string>
+							<key>Picture</key>
+							<string>an4v4</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>4</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.5/Leftrightarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.5</string>
 					<key>Mode</key>
@@ -6017,11 +7870,21 @@
 							<key>Picture</key>
 							<string>an5v2</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nLeftrightarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.5/nLeftrightarrow</string>
+							<key>Picture</key>
+							<string>an5v3</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>5</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.6/mapsto</string>
 					<key>ID</key>
 					<string>ArrowsLogic.6</string>
 					<key>Mode</key>
@@ -6049,6 +7912,8 @@
 					<integer>6</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.7/rightleftarrows</string>
 					<key>ID</key>
 					<string>ArrowsLogic.7</string>
 					<key>Mode</key>
@@ -6063,11 +7928,53 @@
 							<key>Picture</key>
 							<string>an7</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\leftrightarrows </string>
+							<key>ID</key>
+							<string>ArrowsLogic.7/leftrightarrows</string>
+							<key>Picture</key>
+							<string>an7v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\rightrightarrows </string>
+							<key>ID</key>
+							<string>ArrowsLogic.7/rightrightarrows</string>
+							<key>Picture</key>
+							<string>an7v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\leftleftarrows </string>
+							<key>ID</key>
+							<string>ArrowsLogic.7/leftleftarrows</string>
+							<key>Picture</key>
+							<string>an7v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\upuparrows </string>
+							<key>ID</key>
+							<string>ArrowsLogic.7/upuparrows</string>
+							<key>Picture</key>
+							<string>an7v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\downdownarrows </string>
+							<key>ID</key>
+							<string>ArrowsLogic.7/downdownarrows</string>
+							<key>Picture</key>
+							<string>an7v6</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>7</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.8/rightleftharpoons</string>
 					<key>ID</key>
 					<string>ArrowsLogic.8</string>
 					<key>Mode</key>
@@ -6082,11 +7989,21 @@
 							<key>Picture</key>
 							<string>an8</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\leftrightharpoons </string>
+							<key>ID</key>
+							<string>ArrowsLogic.8/leftrightharpoons</string>
+							<key>Picture</key>
+							<string>an8v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>8</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.9/xrightarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.9</string>
 					<key>Mode</key>
@@ -6101,11 +8018,163 @@
 							<key>Picture</key>
 							<string>an9</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xlongrightarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.9/xlongrightarrow</string>
+							<key>Picture</key>
+							<string>an9v10</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xRightarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.9/xRightarrow</string>
+							<key>Picture</key>
+							<string>an9v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xLongrightarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.9/xLongrightarrow</string>
+							<key>Picture</key>
+							<string>an9v11</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xhookrightarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.9/xhookrightarrow</string>
+							<key>Picture</key>
+							<string>an9v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xrightharpoonup{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.9/xrightharpoonup</string>
+							<key>Picture</key>
+							<string>an9v5</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xrightharpoondown{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.9/xrightharpoondown</string>
+							<key>Picture</key>
+							<string>an9v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xrightleftharpoons{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.9/xrightleftharpoons</string>
+							<key>Picture</key>
+							<string>an9v7</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xmapsto{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.9/xmapsto</string>
+							<key>Picture</key>
+							<string>an9v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xleftrightarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.9/xleftrightarrow</string>
+							<key>Picture</key>
+							<string>an9v8</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xLeftrightarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.9/xLeftrightarrow</string>
+							<key>Picture</key>
+							<string>an9v9</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>9</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.10/xleftarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.10</string>
 					<key>Mode</key>
@@ -6120,11 +8189,118 @@
 							<key>Picture</key>
 							<string>an10</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xlongleftarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.10/xlongleftarrow</string>
+							<key>Picture</key>
+							<string>an10v7</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xLeftarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.10/xLeftarrow</string>
+							<key>Picture</key>
+							<string>an10v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xLongleftarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.10/xLongleftarrow</string>
+							<key>Picture</key>
+							<string>an10v8</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xhookleftarrow{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.10/xhookleftarrow</string>
+							<key>Picture</key>
+							<string>an10v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xleftharpoonup{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.10/xleftharpoonup</string>
+							<key>Picture</key>
+							<string>an10v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xleftharpoondown{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.10/xleftharpoondown</string>
+							<key>Picture</key>
+							<string>an10v5</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xleftrightharpoons{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.10/xleftrightharpoons</string>
+							<key>Picture</key>
+							<string>an10v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the note above the arrow; a note below is written as [..] before the brace. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>選択は矢印の上の注記。下の注記は波括弧の前に [..] で書く。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>10</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.11/uparrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.11</string>
 					<key>Mode</key>
@@ -6139,11 +8315,33 @@
 							<key>Picture</key>
 							<string>an11</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\upharpoonleft </string>
+							<key>ID</key>
+							<string>ArrowsLogic.11/upharpoonleft</string>
+							<key>Picture</key>
+							<string>an11v3</string>
+						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\restriction</string>
+							</array>
+							<key>Command</key>
+							<string>\upharpoonright </string>
+							<key>ID</key>
+							<string>ArrowsLogic.11/upharpoonright</string>
+							<key>Picture</key>
+							<string>an11v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>11</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.12/downarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.12</string>
 					<key>Mode</key>
@@ -6158,11 +8356,29 @@
 							<key>Picture</key>
 							<string>an12</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\downharpoonleft </string>
+							<key>ID</key>
+							<string>ArrowsLogic.12/downharpoonleft</string>
+							<key>Picture</key>
+							<string>an12v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\downharpoonright </string>
+							<key>ID</key>
+							<string>ArrowsLogic.12/downharpoonright</string>
+							<key>Picture</key>
+							<string>an12v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>12</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.13/nearrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.13</string>
 					<key>Mode</key>
@@ -6182,6 +8398,8 @@
 					<integer>13</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.14/searrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.14</string>
 					<key>Mode</key>
@@ -6201,6 +8419,8 @@
 					<integer>14</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.15/nwarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.15</string>
 					<key>Mode</key>
@@ -6220,6 +8440,8 @@
 					<integer>15</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.16/swarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.16</string>
 					<key>Mode</key>
@@ -6239,6 +8461,8 @@
 					<integer>16</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.17/updownarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.17</string>
 					<key>Mode</key>
@@ -6258,6 +8482,8 @@
 					<integer>17</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.18/Uparrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.18</string>
 					<key>Mode</key>
@@ -6277,6 +8503,8 @@
 					<integer>18</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.19/Downarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.19</string>
 					<key>Mode</key>
@@ -6296,6 +8524,8 @@
 					<integer>19</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.20/Updownarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.20</string>
 					<key>Mode</key>
@@ -6315,6 +8545,8 @@
 					<integer>20</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.21/hookrightarrow</string>
 					<key>ID</key>
 					<string>ArrowsLogic.21</string>
 					<key>Mode</key>
@@ -6329,11 +8561,21 @@
 							<key>Picture</key>
 							<string>an21</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\hookleftarrow </string>
+							<key>ID</key>
+							<string>ArrowsLogic.21/hookleftarrow</string>
+							<key>Picture</key>
+							<string>an21v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>21</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.22/forall</string>
 					<key>ID</key>
 					<string>ArrowsLogic.22</string>
 					<key>Mode</key>
@@ -6360,6 +8602,8 @@
 					<integer>22</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.23/exists</string>
 					<key>ID</key>
 					<string>ArrowsLogic.23</string>
 					<key>Mode</key>
@@ -6386,6 +8630,8 @@
 					<integer>23</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.24/nexists</string>
 					<key>ID</key>
 					<string>ArrowsLogic.24</string>
 					<key>Mode</key>
@@ -6412,6 +8658,8 @@
 					<integer>24</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.25/neg</string>
 					<key>ID</key>
 					<string>ArrowsLogic.25</string>
 					<key>Mode</key>
@@ -6435,6 +8683,8 @@
 					<integer>25</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.26/land</string>
 					<key>ID</key>
 					<string>ArrowsLogic.26</string>
 					<key>Mode</key>
@@ -6453,11 +8703,37 @@
 							<key>Picture</key>
 							<string>an26</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\barwedge </string>
+							<key>ID</key>
+							<string>ArrowsLogic.26/barwedge</string>
+							<key>Picture</key>
+							<string>an26v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\doublebarwedge </string>
+							<key>ID</key>
+							<string>ArrowsLogic.26/doublebarwedge</string>
+							<key>Picture</key>
+							<string>an26v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\curlywedge </string>
+							<key>ID</key>
+							<string>ArrowsLogic.26/curlywedge</string>
+							<key>Picture</key>
+							<string>an26v3</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>26</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.27/lor</string>
 					<key>ID</key>
 					<string>ArrowsLogic.27</string>
 					<key>Mode</key>
@@ -6476,11 +8752,29 @@
 							<key>Picture</key>
 							<string>an27</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\veebar </string>
+							<key>ID</key>
+							<string>ArrowsLogic.27/veebar</string>
+							<key>Picture</key>
+							<string>an27v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\curlyvee </string>
+							<key>ID</key>
+							<string>ArrowsLogic.27/curlyvee</string>
+							<key>Picture</key>
+							<string>an27v3</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>27</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.28/implies</string>
 					<key>ID</key>
 					<string>ArrowsLogic.28</string>
 					<key>Mode</key>
@@ -6507,6 +8801,8 @@
 					<integer>28</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.29/impliedby</string>
 					<key>ID</key>
 					<string>ArrowsLogic.29</string>
 					<key>Mode</key>
@@ -6533,6 +8829,8 @@
 					<integer>29</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.30/iff</string>
 					<key>ID</key>
 					<string>ArrowsLogic.30</string>
 					<key>Mode</key>
@@ -6559,6 +8857,8 @@
 					<integer>30</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.31/therefore</string>
 					<key>ID</key>
 					<string>ArrowsLogic.31</string>
 					<key>Mode</key>
@@ -6578,6 +8878,8 @@
 					<integer>31</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.32/because</string>
 					<key>ID</key>
 					<string>ArrowsLogic.32</string>
 					<key>Mode</key>
@@ -6597,6 +8899,8 @@
 					<integer>32</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.33/top</string>
 					<key>ID</key>
 					<string>ArrowsLogic.33</string>
 					<key>Mode</key>
@@ -6623,6 +8927,8 @@
 					<integer>33</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.34/bot</string>
 					<key>ID</key>
 					<string>ArrowsLogic.34</string>
 					<key>Mode</key>
@@ -6656,6 +8962,8 @@
 					<integer>34</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.35/vdash</string>
 					<key>ID</key>
 					<string>ArrowsLogic.35</string>
 					<key>Mode</key>
@@ -6670,11 +8978,53 @@
 							<key>Picture</key>
 							<string>an35</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\dashv </string>
+							<key>ID</key>
+							<string>ArrowsLogic.35/dashv</string>
+							<key>Picture</key>
+							<string>an35v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Vdash </string>
+							<key>ID</key>
+							<string>ArrowsLogic.35/Vdash</string>
+							<key>Picture</key>
+							<string>an35v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\Vvdash </string>
+							<key>ID</key>
+							<string>ArrowsLogic.35/Vvdash</string>
+							<key>Picture</key>
+							<string>an35v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nvdash </string>
+							<key>ID</key>
+							<string>ArrowsLogic.35/nvdash</string>
+							<key>Picture</key>
+							<string>an35v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nVdash </string>
+							<key>ID</key>
+							<string>ArrowsLogic.35/nVdash</string>
+							<key>Picture</key>
+							<string>an35v6</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>35</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.36/models</string>
 					<key>ID</key>
 					<string>ArrowsLogic.36</string>
 					<key>Mode</key>
@@ -6689,11 +9039,44 @@
 							<key>Picture</key>
 							<string>an36</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\vDash </string>
+							<key>ID</key>
+							<string>ArrowsLogic.36/vDash</string>
+							<key>Picture</key>
+							<string>an36v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nvDash </string>
+							<key>ID</key>
+							<string>ArrowsLogic.36/nvDash</string>
+							<key>Picture</key>
+							<string>an36v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\nVDash </string>
+							<key>ID</key>
+							<string>ArrowsLogic.36/nVDash</string>
+							<key>Picture</key>
+							<string>an36v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Negated double turnstile with a double bar (its positive form is not in amssymb).</string>
+								<key>ja</key>
+								<string>二重線の縦棒の ⊨ の否定（肯定の形は amssymb に無い）。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>36</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.37/not</string>
 					<key>ID</key>
 					<string>ArrowsLogic.37</string>
 					<key>Mode</key>
@@ -6713,6 +9096,8 @@
 					<integer>37</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.38/nless</string>
 					<key>ID</key>
 					<string>ArrowsLogic.38</string>
 					<key>Mode</key>
@@ -6739,6 +9124,8 @@
 					<integer>38</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.39/ngtr</string>
 					<key>ID</key>
 					<string>ArrowsLogic.39</string>
 					<key>Mode</key>
@@ -6765,6 +9152,8 @@
 					<integer>39</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.40/nleq</string>
 					<key>ID</key>
 					<string>ArrowsLogic.40</string>
 					<key>Mode</key>
@@ -6821,6 +9210,8 @@
 					<integer>40</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.41/ngeq</string>
 					<key>ID</key>
 					<string>ArrowsLogic.41</string>
 					<key>Mode</key>
@@ -6877,6 +9268,8 @@
 					<integer>41</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.42/lesssim</string>
 					<key>ID</key>
 					<string>ArrowsLogic.42</string>
 					<key>Mode</key>
@@ -6898,11 +9291,51 @@
 							<key>Picture</key>
 							<string>s51</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\lessapprox </string>
+							<key>ID</key>
+							<string>ArrowsLogic.42/lessapprox</string>
+							<key>Picture</key>
+							<string>an42v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\lnsim </string>
+							<key>ID</key>
+							<string>ArrowsLogic.42/lnsim</string>
+							<key>Picture</key>
+							<string>an42v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Less than but not similar: keeps the direction of &lt;, negates the ∼ part.</string>
+								<key>ja</key>
+								<string>より小さいが ∼ ではない（&lt; の向きを残し、∼ の部分を否定する形）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\lnapprox </string>
+							<key>ID</key>
+							<string>ArrowsLogic.42/lnapprox</string>
+							<key>Picture</key>
+							<string>an42v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Less than but not approximately equal: keeps the direction of &lt;, negates the ≈ part.</string>
+								<key>ja</key>
+								<string>より小さいが ≈ ではない（&lt; の向きを残し、≈ の部分を否定する形）。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>42</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.43/gtrsim</string>
 					<key>ID</key>
 					<string>ArrowsLogic.43</string>
 					<key>Mode</key>
@@ -6924,11 +9357,51 @@
 							<key>Picture</key>
 							<string>s52</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\gtrapprox </string>
+							<key>ID</key>
+							<string>ArrowsLogic.43/gtrapprox</string>
+							<key>Picture</key>
+							<string>an43v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\gnsim </string>
+							<key>ID</key>
+							<string>ArrowsLogic.43/gnsim</string>
+							<key>Picture</key>
+							<string>an43v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Greater than but not similar: keeps the direction of &gt;, negates the ∼ part.</string>
+								<key>ja</key>
+								<string>より大きいが ∼ ではない（&gt; の向きを残し、∼ の部分を否定する形）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\gnapprox </string>
+							<key>ID</key>
+							<string>ArrowsLogic.43/gnapprox</string>
+							<key>Picture</key>
+							<string>an43v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Greater than but not approximately equal: keeps the direction of &gt;, negates the ≈ part.</string>
+								<key>ja</key>
+								<string>より大きいが ≈ ではない（&gt; の向きを残し、≈ の部分を否定する形）。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>43</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.44/lll</string>
 					<key>ID</key>
 					<string>ArrowsLogic.44</string>
 					<key>Mode</key>
@@ -6936,6 +9409,10 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\llless</string>
+							</array>
 							<key>Command</key>
 							<string>\lll </string>
 							<key>ID</key>
@@ -6955,6 +9432,8 @@
 					<integer>44</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.45/ggg</string>
 					<key>ID</key>
 					<string>ArrowsLogic.45</string>
 					<key>Mode</key>
@@ -6962,6 +9441,10 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\gggtr</string>
+							</array>
 							<key>Command</key>
 							<string>\ggg </string>
 							<key>ID</key>
@@ -6981,6 +9464,8 @@
 					<integer>45</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.46/uplus</string>
 					<key>ID</key>
 					<string>ArrowsLogic.46</string>
 					<key>Mode</key>
@@ -7007,6 +9492,8 @@
 					<integer>46</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.47/bigtriangleup</string>
 					<key>ID</key>
 					<string>ArrowsLogic.47</string>
 					<key>Mode</key>
@@ -7033,6 +9520,8 @@
 					<integer>47</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.48/bigtriangledown</string>
 					<key>ID</key>
 					<string>ArrowsLogic.48</string>
 					<key>Mode</key>
@@ -7059,6 +9548,8 @@
 					<integer>48</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.49/odot</string>
 					<key>ID</key>
 					<string>ArrowsLogic.49</string>
 					<key>Mode</key>
@@ -7080,11 +9571,21 @@
 							<key>Picture</key>
 							<string>s41</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\boxdot </string>
+							<key>ID</key>
+							<string>ArrowsLogic.49/boxdot</string>
+							<key>Picture</key>
+							<string>an49v2</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>49</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.50/vartriangle</string>
 					<key>ID</key>
 					<string>ArrowsLogic.50</string>
 					<key>Mode</key>
@@ -7106,11 +9607,93 @@
 							<key>Picture</key>
 							<string>m11v2</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\vartriangleleft </string>
+							<key>ID</key>
+							<string>ArrowsLogic.50/vartriangleleft</string>
+							<key>Picture</key>
+							<string>an50v2</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\vartriangleright </string>
+							<key>ID</key>
+							<string>ArrowsLogic.50/vartriangleright</string>
+							<key>Picture</key>
+							<string>an50v3</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\blacktriangleleft </string>
+							<key>ID</key>
+							<string>ArrowsLogic.50/blacktriangleleft</string>
+							<key>Picture</key>
+							<string>an50v6</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\blacktriangleright </string>
+							<key>ID</key>
+							<string>ArrowsLogic.50/blacktriangleright</string>
+							<key>Picture</key>
+							<string>an50v7</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\trianglelefteq </string>
+							<key>ID</key>
+							<string>ArrowsLogic.50/trianglelefteq</string>
+							<key>Picture</key>
+							<string>an50v4</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\trianglerighteq </string>
+							<key>ID</key>
+							<string>ArrowsLogic.50/trianglerighteq</string>
+							<key>Picture</key>
+							<string>an50v5</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\ntriangleleft </string>
+							<key>ID</key>
+							<string>ArrowsLogic.50/ntriangleleft</string>
+							<key>Picture</key>
+							<string>an50v8</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\ntriangleright </string>
+							<key>ID</key>
+							<string>ArrowsLogic.50/ntriangleright</string>
+							<key>Picture</key>
+							<string>an50v9</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\ntrianglelefteq </string>
+							<key>ID</key>
+							<string>ArrowsLogic.50/ntrianglelefteq</string>
+							<key>Picture</key>
+							<string>an50v10</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\ntrianglerighteq </string>
+							<key>ID</key>
+							<string>ArrowsLogic.50/ntrianglerighteq</string>
+							<key>Picture</key>
+							<string>an50v11</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>50</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.51/dagger</string>
 					<key>ID</key>
 					<string>ArrowsLogic.51</string>
 					<key>Mode</key>
@@ -7144,6 +9727,8 @@
 					<integer>51</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>ArrowsLogic.52/ddagger</string>
 					<key>ID</key>
 					<string>ArrowsLogic.52</string>
 					<key>Mode</key>
@@ -7188,6 +9773,8 @@
 			<key>Buttons</key>
 			<array>
 				<dict>
+					<key>Default</key>
+					<string>International.0/shape</string>
 					<key>ID</key>
 					<string>International.0</string>
 					<key>Mode</key>
@@ -7239,6 +9826,8 @@
 					<integer>0</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.1/shape</string>
 					<key>ID</key>
 					<string>International.1</string>
 					<key>Mode</key>
@@ -7290,6 +9879,8 @@
 					<integer>1</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.2/shape</string>
 					<key>ID</key>
 					<string>International.2</string>
 					<key>Mode</key>
@@ -7341,6 +9932,8 @@
 					<integer>2</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.3/shape</string>
 					<key>ID</key>
 					<string>International.3</string>
 					<key>Mode</key>
@@ -7392,6 +9985,8 @@
 					<integer>3</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.4/i</string>
 					<key>ID</key>
 					<string>International.4</string>
 					<key>Mode</key>
@@ -7443,6 +10038,8 @@
 					<integer>4</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.5/i</string>
 					<key>ID</key>
 					<string>International.5</string>
 					<key>Mode</key>
@@ -7494,6 +10091,8 @@
 					<integer>5</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.6/shape</string>
 					<key>ID</key>
 					<string>International.6</string>
 					<key>Mode</key>
@@ -7545,6 +10144,8 @@
 					<integer>6</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.7/shape</string>
 					<key>ID</key>
 					<string>International.7</string>
 					<key>Mode</key>
@@ -7596,6 +10197,8 @@
 					<integer>7</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.8/shape</string>
 					<key>ID</key>
 					<string>International.8</string>
 					<key>Mode</key>
@@ -7647,6 +10250,8 @@
 					<integer>8</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.9/shape</string>
 					<key>ID</key>
 					<string>International.9</string>
 					<key>Mode</key>
@@ -7698,6 +10303,8 @@
 					<integer>9</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.10/oe</string>
 					<key>ID</key>
 					<string>International.10</string>
 					<key>Mode</key>
@@ -7749,6 +10356,8 @@
 					<integer>10</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.11/shape</string>
 					<key>ID</key>
 					<string>International.11</string>
 					<key>Mode</key>
@@ -7800,6 +10409,8 @@
 					<integer>11</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.12/shape</string>
 					<key>ID</key>
 					<string>International.12</string>
 					<key>Mode</key>
@@ -7851,6 +10462,8 @@
 					<integer>12</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.13/shape</string>
 					<key>ID</key>
 					<string>International.13</string>
 					<key>Mode</key>
@@ -7902,6 +10515,8 @@
 					<integer>13</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.14/shape</string>
 					<key>ID</key>
 					<string>International.14</string>
 					<key>Mode</key>
@@ -7953,6 +10568,8 @@
 					<integer>14</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.15/i</string>
 					<key>ID</key>
 					<string>International.15</string>
 					<key>Mode</key>
@@ -8004,6 +10621,8 @@
 					<integer>15</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.16/i</string>
 					<key>ID</key>
 					<string>International.16</string>
 					<key>Mode</key>
@@ -8055,6 +10674,8 @@
 					<integer>16</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.17/shape</string>
 					<key>ID</key>
 					<string>International.17</string>
 					<key>Mode</key>
@@ -8106,6 +10727,8 @@
 					<integer>17</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.18/shape</string>
 					<key>ID</key>
 					<string>International.18</string>
 					<key>Mode</key>
@@ -8157,6 +10780,8 @@
 					<integer>18</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.19/shape</string>
 					<key>ID</key>
 					<string>International.19</string>
 					<key>Mode</key>
@@ -8208,6 +10833,8 @@
 					<integer>19</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.20/shape</string>
 					<key>ID</key>
 					<string>International.20</string>
 					<key>Mode</key>
@@ -8259,6 +10886,8 @@
 					<integer>20</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.21/ae</string>
 					<key>ID</key>
 					<string>International.21</string>
 					<key>Mode</key>
@@ -8310,6 +10939,8 @@
 					<integer>21</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.22/shape</string>
 					<key>ID</key>
 					<string>International.22</string>
 					<key>Mode</key>
@@ -8361,6 +10992,8 @@
 					<integer>22</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.23/shape</string>
 					<key>ID</key>
 					<string>International.23</string>
 					<key>Mode</key>
@@ -8412,6 +11045,8 @@
 					<integer>23</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.24/shape</string>
 					<key>ID</key>
 					<string>International.24</string>
 					<key>Mode</key>
@@ -8463,6 +11098,8 @@
 					<integer>24</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.25/c</string>
 					<key>ID</key>
 					<string>International.25</string>
 					<key>Mode</key>
@@ -8514,6 +11151,8 @@
 					<integer>25</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.26/ss</string>
 					<key>ID</key>
 					<string>International.26</string>
 					<key>Mode</key>
@@ -8565,6 +11204,8 @@
 					<integer>26</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.27/aa</string>
 					<key>ID</key>
 					<string>International.27</string>
 					<key>Mode</key>
@@ -8616,6 +11257,8 @@
 					<integer>27</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.28/AA</string>
 					<key>ID</key>
 					<string>International.28</string>
 					<key>Mode</key>
@@ -8667,6 +11310,8 @@
 					<integer>28</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.29/o</string>
 					<key>ID</key>
 					<string>International.29</string>
 					<key>Mode</key>
@@ -8718,6 +11363,8 @@
 					<integer>29</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.30/O</string>
 					<key>ID</key>
 					<string>International.30</string>
 					<key>Mode</key>
@@ -8769,6 +11416,8 @@
 					<integer>30</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.31/AE</string>
 					<key>ID</key>
 					<string>International.31</string>
 					<key>Mode</key>
@@ -8820,6 +11469,8 @@
 					<integer>31</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.32/OE</string>
 					<key>ID</key>
 					<string>International.32</string>
 					<key>Mode</key>
@@ -8871,6 +11522,8 @@
 					<integer>32</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.33/shape</string>
 					<key>ID</key>
 					<string>International.33</string>
 					<key>Mode</key>
@@ -8922,6 +11575,8 @@
 					<integer>33</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.34/shape</string>
 					<key>ID</key>
 					<string>International.34</string>
 					<key>Mode</key>
@@ -8973,6 +11628,291 @@
 					<integer>34</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.35/l</string>
+					<key>ID</key>
+					<string>International.35</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
+						<dict>
+							<key>Command</key>
+							<string>\l{}</string>
+							<key>ID</key>
+							<string>International.35/l</string>
+							<key>Titles</key>
+							<dict>
+								<key>Base</key>
+								<string>ł</string>
+								<key>de</key>
+								<string>ł</string>
+								<key>es</key>
+								<string>ł</string>
+								<key>fr</key>
+								<string>ł</string>
+								<key>it</key>
+								<string>ł</string>
+								<key>ja</key>
+								<string>ł</string>
+								<key>ko</key>
+								<string>ł</string>
+								<key>nl</key>
+								<string>ł</string>
+								<key>pt</key>
+								<string>ł</string>
+								<key>pt-PT</key>
+								<string>ł</string>
+								<key>ro</key>
+								<string>ł</string>
+								<key>zh_CN</key>
+								<string>ł</string>
+							</dict>
+						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>35</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>International.36/L</string>
+					<key>ID</key>
+					<string>International.36</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
+						<dict>
+							<key>Command</key>
+							<string>\L{}</string>
+							<key>ID</key>
+							<string>International.36/L</string>
+							<key>Titles</key>
+							<dict>
+								<key>Base</key>
+								<string>Ł</string>
+								<key>de</key>
+								<string>Ł</string>
+								<key>es</key>
+								<string>Ł</string>
+								<key>fr</key>
+								<string>Ł</string>
+								<key>it</key>
+								<string>Ł</string>
+								<key>ja</key>
+								<string>Ł</string>
+								<key>ko</key>
+								<string>Ł</string>
+								<key>nl</key>
+								<string>Ł</string>
+								<key>pt</key>
+								<string>Ł</string>
+								<key>pt-PT</key>
+								<string>Ł</string>
+								<key>ro</key>
+								<string>Ł</string>
+								<key>zh_CN</key>
+								<string>Ł</string>
+							</dict>
+						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>36</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>International.37/i</string>
+					<key>ID</key>
+					<string>International.37</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
+						<dict>
+							<key>Command</key>
+							<string>\i{}</string>
+							<key>ID</key>
+							<string>International.37/i</string>
+							<key>Titles</key>
+							<dict>
+								<key>Base</key>
+								<string>ı</string>
+								<key>de</key>
+								<string>ı</string>
+								<key>es</key>
+								<string>ı</string>
+								<key>fr</key>
+								<string>ı</string>
+								<key>it</key>
+								<string>ı</string>
+								<key>ja</key>
+								<string>ı</string>
+								<key>ko</key>
+								<string>ı</string>
+								<key>nl</key>
+								<string>ı</string>
+								<key>pt</key>
+								<string>ı</string>
+								<key>pt-PT</key>
+								<string>ı</string>
+								<key>ro</key>
+								<string>ı</string>
+								<key>zh_CN</key>
+								<string>ı</string>
+							</dict>
+						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>37</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>International.38/j</string>
+					<key>ID</key>
+					<string>International.38</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
+						<dict>
+							<key>Command</key>
+							<string>\j{}</string>
+							<key>ID</key>
+							<string>International.38/j</string>
+							<key>Titles</key>
+							<dict>
+								<key>Base</key>
+								<string>ȷ</string>
+								<key>de</key>
+								<string>ȷ</string>
+								<key>es</key>
+								<string>ȷ</string>
+								<key>fr</key>
+								<string>ȷ</string>
+								<key>it</key>
+								<string>ȷ</string>
+								<key>ja</key>
+								<string>ȷ</string>
+								<key>ko</key>
+								<string>ȷ</string>
+								<key>nl</key>
+								<string>ȷ</string>
+								<key>pt</key>
+								<string>ȷ</string>
+								<key>pt-PT</key>
+								<string>ȷ</string>
+								<key>ro</key>
+								<string>ȷ</string>
+								<key>zh_CN</key>
+								<string>ȷ</string>
+							</dict>
+						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>38</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>International.42/r</string>
+					<key>ID</key>
+					<string>International.42</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
+						<dict>
+							<key>Command</key>
+							<string>\r{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>International.42/r</string>
+							<key>Titles</key>
+							<dict>
+								<key>Base</key>
+								<string>ů</string>
+								<key>de</key>
+								<string>ů</string>
+								<key>es</key>
+								<string>ů</string>
+								<key>fr</key>
+								<string>ů</string>
+								<key>it</key>
+								<string>ů</string>
+								<key>ja</key>
+								<string>ů</string>
+								<key>ko</key>
+								<string>ů</string>
+								<key>nl</key>
+								<string>ů</string>
+								<key>pt</key>
+								<string>ů</string>
+								<key>pt-PT</key>
+								<string>ů</string>
+								<key>ro</key>
+								<string>ů</string>
+								<key>zh_CN</key>
+								<string>ů</string>
+							</dict>
+						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>42</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>International.43/t</string>
+					<key>ID</key>
+					<string>International.43</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
+						<dict>
+							<key>Command</key>
+							<string>\t{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>International.43/t</string>
+							<key>Titles</key>
+							<dict>
+								<key>Base</key>
+								<string>o͡o</string>
+								<key>de</key>
+								<string>o͡o</string>
+								<key>es</key>
+								<string>o͡o</string>
+								<key>fr</key>
+								<string>o͡o</string>
+								<key>it</key>
+								<string>o͡o</string>
+								<key>ja</key>
+								<string>o͡o</string>
+								<key>ko</key>
+								<string>o͡o</string>
+								<key>nl</key>
+								<string>o͡o</string>
+								<key>pt</key>
+								<string>o͡o</string>
+								<key>pt-PT</key>
+								<string>o͡o</string>
+								<key>ro</key>
+								<string>o͡o</string>
+								<key>zh_CN</key>
+								<string>o͡o</string>
+							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Tie over two letters: select both (for example oo).</string>
+								<key>ja</key>
+								<string>2字にまたがる弧：2字を選ぶ（例 oo）。</string>
+							</dict>
+						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>43</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>International.44/shape</string>
 					<key>ID</key>
 					<string>International.44</string>
 					<key>Mode</key>
@@ -9024,6 +11964,8 @@
 					<integer>44</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.45/shape</string>
 					<key>ID</key>
 					<string>International.45</string>
 					<key>Mode</key>
@@ -9075,6 +12017,8 @@
 					<integer>45</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.46/shape</string>
 					<key>ID</key>
 					<string>International.46</string>
 					<key>Mode</key>
@@ -9126,6 +12070,8 @@
 					<integer>46</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.47/shape</string>
 					<key>ID</key>
 					<string>International.47</string>
 					<key>Mode</key>
@@ -9177,6 +12123,8 @@
 					<integer>47</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.48/shape</string>
 					<key>ID</key>
 					<string>International.48</string>
 					<key>Mode</key>
@@ -9228,6 +12176,8 @@
 					<integer>48</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.49/shape</string>
 					<key>ID</key>
 					<string>International.49</string>
 					<key>Mode</key>
@@ -9274,11 +12224,46 @@
 								<string>ō</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\b{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>International.49/b</string>
+							<key>Titles</key>
+							<dict>
+								<key>Base</key>
+								<string>o̱</string>
+								<key>de</key>
+								<string>o̱</string>
+								<key>es</key>
+								<string>o̱</string>
+								<key>fr</key>
+								<string>o̱</string>
+								<key>it</key>
+								<string>o̱</string>
+								<key>ja</key>
+								<string>o̱</string>
+								<key>ko</key>
+								<string>o̱</string>
+								<key>nl</key>
+								<string>o̱</string>
+								<key>pt</key>
+								<string>o̱</string>
+								<key>pt-PT</key>
+								<string>o̱</string>
+								<key>ro</key>
+								<string>o̱</string>
+								<key>zh_CN</key>
+								<string>o̱</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>49</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.50/shape</string>
 					<key>ID</key>
 					<string>International.50</string>
 					<key>Mode</key>
@@ -9325,11 +12310,46 @@
 								<string>ż</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\d{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>International.50/d</string>
+							<key>Titles</key>
+							<dict>
+								<key>Base</key>
+								<string>ọ</string>
+								<key>de</key>
+								<string>ọ</string>
+								<key>es</key>
+								<string>ọ</string>
+								<key>fr</key>
+								<string>ọ</string>
+								<key>it</key>
+								<string>ọ</string>
+								<key>ja</key>
+								<string>ọ</string>
+								<key>ko</key>
+								<string>ọ</string>
+								<key>nl</key>
+								<string>ọ</string>
+								<key>pt</key>
+								<string>ọ</string>
+								<key>pt-PT</key>
+								<string>ọ</string>
+								<key>ro</key>
+								<string>ọ</string>
+								<key>zh_CN</key>
+								<string>ọ</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>50</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.51/v</string>
 					<key>ID</key>
 					<string>International.51</string>
 					<key>Mode</key>
@@ -9381,6 +12401,8 @@
 					<integer>51</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.52/u</string>
 					<key>ID</key>
 					<string>International.52</string>
 					<key>Mode</key>
@@ -9432,6 +12454,8 @@
 					<integer>52</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.53/H</string>
 					<key>ID</key>
 					<string>International.53</string>
 					<key>Mode</key>
@@ -9483,6 +12507,8 @@
 					<integer>53</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>International.54/c</string>
 					<key>ID</key>
 					<string>International.54</string>
 					<key>Mode</key>
@@ -9529,6 +12555,46 @@
 								<string>ç</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\k{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>International.54/k</string>
+							<key>Titles</key>
+							<dict>
+								<key>Base</key>
+								<string>ą</string>
+								<key>de</key>
+								<string>ą</string>
+								<key>es</key>
+								<string>ą</string>
+								<key>fr</key>
+								<string>ą</string>
+								<key>it</key>
+								<string>ą</string>
+								<key>ja</key>
+								<string>ą</string>
+								<key>ko</key>
+								<string>ą</string>
+								<key>nl</key>
+								<string>ą</string>
+								<key>pt</key>
+								<string>ą</string>
+								<key>pt-PT</key>
+								<string>ą</string>
+								<key>ro</key>
+								<string>ą</string>
+								<key>zh_CN</key>
+								<string>ą</string>
+							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Ogonek, as in \k{a} (ą) and \k{e} (ę); some letter and font combinations have no glyph. With pdfLaTeX it needs \usepackage[T1]{fontenc} (not with LuaLaTeX or XeLaTeX).</string>
+								<key>ja</key>
+								<string>オゴネク（右下のかぎ）。例 \k{a}（ą）、\k{e}（ę）。文字とフォントの組み合わせによっては字が出ない。pdfLaTeX では \usepackage[T1]{fontenc} が要る（LuaLaTeX・XeLaTeX では不要）。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>54</integer>
@@ -9538,15 +12604,9 @@
 			<integer>11</integer>
 			<key>EmptyTags</key>
 			<array>
-				<integer>35</integer>
-				<integer>36</integer>
-				<integer>37</integer>
-				<integer>38</integer>
 				<integer>39</integer>
 				<integer>40</integer>
 				<integer>41</integer>
-				<integer>42</integer>
-				<integer>43</integer>
 			</array>
 			<key>Name</key>
 			<string>International</string>
@@ -9559,6 +12619,8 @@
 			<key>Buttons</key>
 			<array>
 				<dict>
+					<key>Default</key>
+					<string>Functions.0/sin</string>
 					<key>ID</key>
 					<string>Functions.0</string>
 					<key>Mode</key>
@@ -9612,6 +12674,8 @@
 					<integer>0</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.1/cos</string>
 					<key>ID</key>
 					<string>Functions.1</string>
 					<key>Mode</key>
@@ -9665,6 +12729,8 @@
 					<integer>1</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.2/tan</string>
 					<key>ID</key>
 					<string>Functions.2</string>
 					<key>Mode</key>
@@ -9718,6 +12784,8 @@
 					<integer>2</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.3/cot</string>
 					<key>ID</key>
 					<string>Functions.3</string>
 					<key>Mode</key>
@@ -9771,6 +12839,8 @@
 					<integer>3</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.4/sec</string>
 					<key>ID</key>
 					<string>Functions.4</string>
 					<key>Mode</key>
@@ -9824,6 +12894,8 @@
 					<integer>4</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.5/csc</string>
 					<key>ID</key>
 					<string>Functions.5</string>
 					<key>Mode</key>
@@ -9877,6 +12949,8 @@
 					<integer>5</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.6/arcsin</string>
 					<key>ID</key>
 					<string>Functions.6</string>
 					<key>Mode</key>
@@ -9930,6 +13004,8 @@
 					<integer>6</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.7/arccos</string>
 					<key>ID</key>
 					<string>Functions.7</string>
 					<key>Mode</key>
@@ -9983,6 +13059,8 @@
 					<integer>7</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.8/arctan</string>
 					<key>ID</key>
 					<string>Functions.8</string>
 					<key>Mode</key>
@@ -10036,6 +13114,8 @@
 					<integer>8</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.9/sinh</string>
 					<key>ID</key>
 					<string>Functions.9</string>
 					<key>Mode</key>
@@ -10089,6 +13169,8 @@
 					<integer>9</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.10/cosh</string>
 					<key>ID</key>
 					<string>Functions.10</string>
 					<key>Mode</key>
@@ -10142,6 +13224,8 @@
 					<integer>10</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.11/tanh</string>
 					<key>ID</key>
 					<string>Functions.11</string>
 					<key>Mode</key>
@@ -10195,6 +13279,8 @@
 					<integer>11</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.12/coth</string>
 					<key>ID</key>
 					<string>Functions.12</string>
 					<key>Mode</key>
@@ -10248,6 +13334,8 @@
 					<integer>12</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.13/exp</string>
 					<key>ID</key>
 					<string>Functions.13</string>
 					<key>Mode</key>
@@ -10301,6 +13389,8 @@
 					<integer>13</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.14/log</string>
 					<key>ID</key>
 					<string>Functions.14</string>
 					<key>Mode</key>
@@ -10354,6 +13444,8 @@
 					<integer>14</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.15/ln</string>
 					<key>ID</key>
 					<string>Functions.15</string>
 					<key>Mode</key>
@@ -10407,6 +13499,8 @@
 					<integer>15</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.16/lg</string>
 					<key>ID</key>
 					<string>Functions.16</string>
 					<key>Mode</key>
@@ -10460,6 +13554,8 @@
 					<integer>16</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.17/lim</string>
 					<key>ID</key>
 					<string>Functions.17</string>
 					<key>Mode</key>
@@ -10508,11 +13604,73 @@
 								<string>lim</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\injlim </string>
+							<key>ID</key>
+							<string>Functions.17/injlim</string>
+							<key>TitleBase</key>
+							<string>inj lim</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Direct (inductive) limit.</string>
+								<key>ja</key>
+								<string>帰納極限（順極限）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\projlim </string>
+							<key>ID</key>
+							<string>Functions.17/projlim</string>
+							<key>TitleBase</key>
+							<string>proj lim</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Inverse (projective) limit.</string>
+								<key>ja</key>
+								<string>射影極限（逆極限）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\varinjlim </string>
+							<key>ID</key>
+							<string>Functions.17/varinjlim</string>
+							<key>TitleBase</key>
+							<string>lim→</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Direct limit, written as lim with an arrow below.</string>
+								<key>ja</key>
+								<string>帰納極限を、下に矢印のある lim で書く。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\varprojlim </string>
+							<key>ID</key>
+							<string>Functions.17/varprojlim</string>
+							<key>TitleBase</key>
+							<string>lim←</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Inverse limit, written as lim with an arrow below.</string>
+								<key>ja</key>
+								<string>射影極限を、下に矢印のある lim で書く。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>17</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.18/liminf</string>
 					<key>ID</key>
 					<string>Functions.18</string>
 					<key>Mode</key>
@@ -10561,11 +13719,28 @@
 								<string>lim inf</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\varliminf </string>
+							<key>ID</key>
+							<string>Functions.18/varliminf</string>
+							<key>TitleBase</key>
+							<string>l̲i̲m̲</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>lim inf, written as lim with a bar below.</string>
+								<key>ja</key>
+								<string>下極限を、下に線のある lim で書く。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>18</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.19/limsup</string>
 					<key>ID</key>
 					<string>Functions.19</string>
 					<key>Mode</key>
@@ -10614,11 +13789,28 @@
 								<string>lim sup</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\varlimsup </string>
+							<key>ID</key>
+							<string>Functions.19/varlimsup</string>
+							<key>TitleBase</key>
+							<string>l̅i̅m̅</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>lim sup, written as lim with a bar above.</string>
+								<key>ja</key>
+								<string>上極限を、上に線のある lim で書く。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>19</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.20/sup</string>
 					<key>ID</key>
 					<string>Functions.20</string>
 					<key>Mode</key>
@@ -10672,6 +13864,8 @@
 					<integer>20</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.21/inf</string>
 					<key>ID</key>
 					<string>Functions.21</string>
 					<key>Mode</key>
@@ -10725,6 +13919,8 @@
 					<integer>21</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.22/max</string>
 					<key>ID</key>
 					<string>Functions.22</string>
 					<key>Mode</key>
@@ -10778,6 +13974,8 @@
 					<integer>22</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.23/min</string>
 					<key>ID</key>
 					<string>Functions.23</string>
 					<key>Mode</key>
@@ -10831,6 +14029,8 @@
 					<integer>23</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.24/det</string>
 					<key>ID</key>
 					<string>Functions.24</string>
 					<key>Mode</key>
@@ -10884,6 +14084,8 @@
 					<integer>24</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.25/dim</string>
 					<key>ID</key>
 					<string>Functions.25</string>
 					<key>Mode</key>
@@ -10937,6 +14139,8 @@
 					<integer>25</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.26/ker</string>
 					<key>ID</key>
 					<string>Functions.26</string>
 					<key>Mode</key>
@@ -10990,6 +14194,8 @@
 					<integer>26</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.27/hom</string>
 					<key>ID</key>
 					<string>Functions.27</string>
 					<key>Mode</key>
@@ -11043,6 +14249,8 @@
 					<integer>27</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.28/arg</string>
 					<key>ID</key>
 					<string>Functions.28</string>
 					<key>Mode</key>
@@ -11096,6 +14304,8 @@
 					<integer>28</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.29/deg</string>
 					<key>ID</key>
 					<string>Functions.29</string>
 					<key>Mode</key>
@@ -11115,6 +14325,8 @@
 					<integer>29</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.30/gcd</string>
 					<key>ID</key>
 					<string>Functions.30</string>
 					<key>Mode</key>
@@ -11168,6 +14380,8 @@
 					<integer>30</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.31/Pr</string>
 					<key>ID</key>
 					<string>Functions.31</string>
 					<key>Mode</key>
@@ -11187,6 +14401,8 @@
 					<integer>31</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.32/pmod</string>
 					<key>ID</key>
 					<string>Functions.32</string>
 					<key>Mode</key>
@@ -11229,6 +14445,8 @@
 					<integer>32</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Functions.33/bmod</string>
 					<key>ID</key>
 					<string>Functions.33</string>
 					<key>Mode</key>
@@ -11266,6 +14484,8 @@
 			<key>Buttons</key>
 			<array>
 				<dict>
+					<key>Default</key>
+					<string>Environments.0/itemize</string>
 					<key>ID</key>
 					<string>Environments.0</string>
 					<key>Mode</key>
@@ -11289,6 +14509,8 @@
 					<integer>0</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.1/enumerate</string>
 					<key>ID</key>
 					<string>Environments.1</string>
 					<key>Mode</key>
@@ -11312,6 +14534,8 @@
 					<integer>1</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.2/description</string>
 					<key>ID</key>
 					<string>Environments.2</string>
 					<key>Mode</key>
@@ -11343,6 +14567,8 @@
 					<integer>2</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.3/center</string>
 					<key>ID</key>
 					<string>Environments.3</string>
 					<key>Mode</key>
@@ -11359,11 +14585,33 @@
 							<key>TitleBase</key>
 							<string>center</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{flushleft}
+  #SEL##INS# %
+\end{flushleft}</string>
+							<key>ID</key>
+							<string>Environments.3/flushleft</string>
+							<key>TitleBase</key>
+							<string>flushleft</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{flushright}
+  #SEL##INS# %
+\end{flushright}</string>
+							<key>ID</key>
+							<string>Environments.3/flushright</string>
+							<key>TitleBase</key>
+							<string>flushright</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>3</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.4/shape</string>
 					<key>ID</key>
 					<string>Environments.4</string>
 					<key>Mode</key>
@@ -11371,6 +14619,11 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>equation*</string>
+								<string>displaymath</string>
+							</array>
 							<key>Command</key>
 							<string>\[ #SEL##INS# %
 \]</string>
@@ -11386,11 +14639,29 @@
 								<string>番号なしの別行立ての数式1つを囲む。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{multline*} #SEL##INS# %
+\end{multline*}</string>
+							<key>ID</key>
+							<string>Environments.4/multline*</string>
+							<key>TitleBase</key>
+							<string>multline*</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Unnumbered. One long formula broken over lines with \\: the first line at the left, the last at the right. Do not end the last line with \\.</string>
+								<key>ja</key>
+								<string>番号なし。長い1つの式を \\ で複数行に分ける（最初の行は左、最後の行は右に寄る）。最終行に \\ を付けない。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>4</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.5/align*</string>
 					<key>ID</key>
 					<string>Environments.5</string>
 					<key>Mode</key>
@@ -11413,11 +14684,29 @@
 								<string>番号なし。行を \\ で区切り、&amp; で揃える。最終行に \\ を付けない。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{flalign*} #SEL##INS# %
+\end{flalign*}</string>
+							<key>ID</key>
+							<string>Environments.5/flalign*</string>
+							<key>TitleBase</key>
+							<string>flalign*</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Unnumbered. Like align*, with the columns spread over the full line. Do not end the last row with \\.</string>
+								<key>ja</key>
+								<string>番号なし。align* と同じ書き方で、列を行の幅いっぱいに広げる。最終行に \\ を付けない。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>5</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.6/gather*</string>
 					<key>ID</key>
 					<string>Environments.6</string>
 					<key>Mode</key>
@@ -11445,6 +14734,8 @@
 					<integer>6</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.7/label</string>
 					<key>ID</key>
 					<string>Environments.7</string>
 					<key>Mode</key>
@@ -11464,6 +14755,8 @@
 					<integer>7</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.8/equation</string>
 					<key>ID</key>
 					<string>Environments.8</string>
 					<key>Mode</key>
@@ -11486,11 +14779,29 @@
 								<string>番号つき。別行立ての数式1つを囲む。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{multline} #SEL##INS# %
+\end{multline}</string>
+							<key>ID</key>
+							<string>Environments.8/multline</string>
+							<key>TitleBase</key>
+							<string>multline</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Numbered. One long formula broken over lines with \\: the first line at the left, the last at the right; one number. Do not end the last line with \\.</string>
+								<key>ja</key>
+								<string>番号つき。長い1つの式を \\ で複数行に分ける（最初の行は左、最後の行は右に寄る）。番号は1つ。最終行に \\ を付けない。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>8</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.9/align</string>
 					<key>ID</key>
 					<string>Environments.9</string>
 					<key>Mode</key>
@@ -11513,11 +14824,29 @@
 								<string>番号つき。行を \\ で区切り、&amp; で揃える。最終行に \\ を付けない（空の行にも番号が付く）。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{flalign} #SEL##INS# %
+\end{flalign}</string>
+							<key>ID</key>
+							<string>Environments.9/flalign</string>
+							<key>TitleBase</key>
+							<string>flalign</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Numbered. Like align, with the columns spread over the full line. Do not end the last row with \\ (an empty row would get a number).</string>
+								<key>ja</key>
+								<string>番号つき。align と同じ書き方で、列を行の幅いっぱいに広げる。最終行に \\ を付けない（空の行にも番号が付く）。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>9</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.10/gather</string>
 					<key>ID</key>
 					<string>Environments.10</string>
 					<key>Mode</key>
@@ -11545,6 +14874,8 @@
 					<integer>10</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.11/eqref</string>
 					<key>ID</key>
 					<string>Environments.11</string>
 					<key>Mode</key>
@@ -11559,11 +14890,70 @@
 							<key>TitleBase</key>
 							<string>\eqref</string>
 						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\ref*</string>
+							</array>
+							<key>Command</key>
+							<string>\ref{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Environments.11/ref</string>
+							<key>TitleBase</key>
+							<string>\ref</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The number of any label (section, figure; an equation number without parentheses).</string>
+								<key>ja</key>
+								<string>任意のラベルの番号（節・図など。式番号は括弧なし）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\Ref*</string>
+							</array>
+							<key>Command</key>
+							<string>\Ref{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Environments.11/Ref</string>
+							<key>TitleBase</key>
+							<string>\Ref</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Like \ref, with the first letter in upper case, for references whose text starts with a word set by \labelformat, at the start of a sentence (LaTeX 2019-10 and later).</string>
+								<key>ja</key>
+								<string>\ref と同じで、先頭の文字を大文字にする。\labelformat で語を付けた参照を文頭に置くときに使う（LaTeX 2019-10 以降）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\pageref*</string>
+							</array>
+							<key>Command</key>
+							<string>\pageref{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Environments.11/pageref</string>
+							<key>TitleBase</key>
+							<string>\pageref</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The page number of the label.</string>
+								<key>ja</key>
+								<string>ラベルのあるページの番号。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>11</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.12/cases</string>
 					<key>ID</key>
 					<string>Environments.12</string>
 					<key>Mode</key>
@@ -11586,11 +14976,61 @@
 								<string>各行は「値 &amp; 条件」の2列。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{dcases} #SEL##INS# %
+\end{dcases}</string>
+							<key>ID</key>
+							<string>Environments.12/dcases</string>
+							<key>TitleBase</key>
+							<string>dcases</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Each row has two columns: value &amp; condition, in display style. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>各行は「値 &amp; 条件」の2列。別行立ての大きさで組む。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{rcases} #SEL##INS# %
+\end{rcases}</string>
+							<key>ID</key>
+							<string>Environments.12/rcases</string>
+							<key>TitleBase</key>
+							<string>rcases</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Each row has two columns; the brace is on the right. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>各行は2列。波括弧は右側。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{drcases} #SEL##INS# %
+\end{drcases}</string>
+							<key>ID</key>
+							<string>Environments.12/drcases</string>
+							<key>TitleBase</key>
+							<string>drcases</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Each row has two columns; the brace is on the right, in display style. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>各行は2列。波括弧は右側で、別行立ての大きさで組む。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>12</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.13/pmatrix</string>
 					<key>ID</key>
 					<string>Environments.13</string>
 					<key>Mode</key>
@@ -11661,11 +15101,77 @@
 								<string>整列済みの本体（a&amp;b\\c&amp;d）をそのまま囲む。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{psmallmatrix} #SEL##INS# %
+\end{psmallmatrix}</string>
+							<key>ID</key>
+							<string>Environments.13/psmallmatrix</string>
+							<key>TitleBase</key>
+							<string>psmallmatrix</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Small matrix in parentheses, for formulas in text. Wraps an aligned body (a&amp;b\\c&amp;d) as it is. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>本文の中の式に使う小さい行列（丸括弧）。整列済みの本体（a&amp;b\\c&amp;d）をそのまま囲む。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{bsmallmatrix} #SEL##INS# %
+\end{bsmallmatrix}</string>
+							<key>ID</key>
+							<string>Environments.13/bsmallmatrix</string>
+							<key>TitleBase</key>
+							<string>bsmallmatrix</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Small matrix in brackets, for formulas in text. Wraps an aligned body (a&amp;b\\c&amp;d) as it is. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>本文の中の式に使う小さい行列（角括弧）。整列済みの本体（a&amp;b\\c&amp;d）をそのまま囲む。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{Bsmallmatrix} #SEL##INS# %
+\end{Bsmallmatrix}</string>
+							<key>ID</key>
+							<string>Environments.13/Bsmallmatrix</string>
+							<key>TitleBase</key>
+							<string>Bsmallmatrix</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Small matrix in braces, for formulas in text. Wraps an aligned body (a&amp;b\\c&amp;d) as it is. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>本文の中の式に使う小さい行列（波括弧）。整列済みの本体（a&amp;b\\c&amp;d）をそのまま囲む。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{smallmatrix} #SEL##INS# %
+\end{smallmatrix}</string>
+							<key>ID</key>
+							<string>Environments.13/smallmatrix</string>
+							<key>TitleBase</key>
+							<string>smallmatrix</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Small matrix for formulas in text, without delimiters. Wraps an aligned body (a&amp;b\\c&amp;d) as it is.</string>
+								<key>ja</key>
+								<string>本文の中の式に使う小さい行列（括弧なし）。整列済みの本体（a&amp;b\\c&amp;d）をそのまま囲む。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>13</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.14/vmatrix</string>
 					<key>ID</key>
 					<string>Environments.14</string>
 					<key>Mode</key>
@@ -11688,11 +15194,29 @@
 								<string>行列式。整列済みの本体（a&amp;b\\c&amp;d）をそのまま囲む。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{vsmallmatrix} #SEL##INS# %
+\end{vsmallmatrix}</string>
+							<key>ID</key>
+							<string>Environments.14/vsmallmatrix</string>
+							<key>TitleBase</key>
+							<string>vsmallmatrix</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Small determinant, for formulas in text. Wraps an aligned body (a&amp;b\\c&amp;d) as it is. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>本文の中の式に使う小さい行列式。整列済みの本体（a&amp;b\\c&amp;d）をそのまま囲む。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>14</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.15/Vmatrix</string>
 					<key>ID</key>
 					<string>Environments.15</string>
 					<key>Mode</key>
@@ -11715,11 +15239,29 @@
 								<string>ノルムの行列。整列済みの本体（a&amp;b\\c&amp;d）をそのまま囲む。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{Vsmallmatrix} #SEL##INS# %
+\end{Vsmallmatrix}</string>
+							<key>ID</key>
+							<string>Environments.15/Vsmallmatrix</string>
+							<key>TitleBase</key>
+							<string>Vsmallmatrix</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Small norm of a matrix, for formulas in text. Wraps an aligned body (a&amp;b\\c&amp;d) as it is. Needs the mathtools package.</string>
+								<key>ja</key>
+								<string>本文の中の式に使う小さいノルムの行列。整列済みの本体（a&amp;b\\c&amp;d）をそのまま囲む。mathtools パッケージが要る。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>15</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.16/array</string>
 					<key>ID</key>
 					<string>Environments.16</string>
 					<key>Mode</key>
@@ -11750,6 +15292,8 @@
 					<integer>16</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.17/tabular</string>
 					<key>ID</key>
 					<string>Environments.17</string>
 					<key>Mode</key>
@@ -11782,6 +15326,8 @@
 					<integer>17</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.18/table</string>
 					<key>ID</key>
 					<string>Environments.18</string>
 					<key>Mode</key>
@@ -11800,11 +15346,32 @@
 							<key>TitleBase</key>
 							<string>table</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{table*}[htbp]
+  \centering
+  #SEL##INS# %
+  \caption{•}
+\end{table*}</string>
+							<key>ID</key>
+							<string>Environments.18/table*</string>
+							<key>TitleBase</key>
+							<string>table*</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Spans both columns of a two-column document.</string>
+								<key>ja</key>
+								<string>2段組の文書で2段にまたがる。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>18</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.19/figure</string>
 					<key>ID</key>
 					<string>Environments.19</string>
 					<key>Mode</key>
@@ -11823,11 +15390,32 @@
 							<key>TitleBase</key>
 							<string>figure</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{figure*}[htbp]
+  \centering
+  #SEL##INS# %
+  \caption{•}
+\end{figure*}</string>
+							<key>ID</key>
+							<string>Environments.19/figure*</string>
+							<key>TitleBase</key>
+							<string>figure*</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Spans both columns of a two-column document.</string>
+								<key>ja</key>
+								<string>2段組の文書で2段にまたがる。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>19</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.20/minipage</string>
 					<key>ID</key>
 					<string>Environments.20</string>
 					<key>Mode</key>
@@ -11849,6 +15437,8 @@
 					<integer>20</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.21/quote</string>
 					<key>ID</key>
 					<string>Environments.21</string>
 					<key>Mode</key>
@@ -11870,6 +15460,8 @@
 					<integer>21</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.22/quotation</string>
 					<key>ID</key>
 					<string>Environments.22</string>
 					<key>Mode</key>
@@ -11886,11 +15478,30 @@
 							<key>TitleBase</key>
 							<string>quotation</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{verse}
+  #SEL##INS# %
+\end{verse}</string>
+							<key>ID</key>
+							<string>Environments.22/verse</string>
+							<key>TitleBase</key>
+							<string>verse</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>For poetry: end lines with \\ and separate stanzas with a blank line.</string>
+								<key>ja</key>
+								<string>詩：行は \\ で終え、連の間は空行で区切る。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>22</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.23/verbatim</string>
 					<key>ID</key>
 					<string>Environments.23</string>
 					<key>Mode</key>
@@ -11914,11 +15525,30 @@
 								<string>選択の中に \end{verbatim} を含めない。選択の末尾の改行を含めずに選ぶと、余分な空行が入らない。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{verbatim*}
+#SEL##INS#
+\end{verbatim*}</string>
+							<key>ID</key>
+							<string>Environments.23/verbatim*</string>
+							<key>TitleBase</key>
+							<string>verbatim*</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Spaces are shown as ␣. The selection must not contain \end{verbatim*}. Leave out the final line break to avoid an extra blank line.</string>
+								<key>ja</key>
+								<string>空白は ␣ で出る。選択の中に \end{verbatim*} を含めない。選択の末尾の改行を含めずに選ぶと、余分な空行が入らない。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>23</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.24/tabbing</string>
 					<key>ID</key>
 					<string>Environments.24</string>
 					<key>Mode</key>
@@ -11940,6 +15570,8 @@
 					<integer>24</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Environments.25/begin</string>
 					<key>ID</key>
 					<string>Environments.25</string>
 					<key>Mode</key>
@@ -12003,12 +15635,58 @@
 					<key>Tag</key>
 					<integer>25</integer>
 				</dict>
+				<dict>
+					<key>Default</key>
+					<string>Environments.26/hspace</string>
+					<key>ID</key>
+					<string>Environments.26</string>
+					<key>Mode</key>
+					<string>mt</string>
+					<key>Shapes</key>
+					<array>
+						<dict>
+							<key>Command</key>
+							<string>\hspace{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Environments.26/hspace</string>
+							<key>NeedsSelection</key>
+							<true/>
+							<key>TitleBase</key>
+							<string>\hspace</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the length (for example 1em); it does not typeset while empty.</string>
+								<key>ja</key>
+								<string>選択は長さ（例 1em）。空のままでは組めない。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\hspace*{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Environments.26/hspace*</string>
+							<key>NeedsSelection</key>
+							<true/>
+							<key>TitleBase</key>
+							<string>\hspace*</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The selection is the length (for example 1em); kept also at the start of a line; it does not typeset while empty.</string>
+								<key>ja</key>
+								<string>選択は長さ（例 1em）。行頭でも消えない。空のままでは組めない。</string>
+							</dict>
+						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>26</integer>
+				</dict>
 			</array>
 			<key>Columns</key>
 			<integer>4</integer>
 			<key>EmptyTags</key>
 			<array>
-				<integer>26</integer>
 				<integer>27</integer>
 			</array>
 			<key>Name</key>
@@ -12022,6 +15700,8 @@
 			<key>Buttons</key>
 			<array>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.0/emph</string>
 					<key>ID</key>
 					<string>Typeface.0</string>
 					<key>Mode</key>
@@ -12070,11 +15750,28 @@
 								<string>强调</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\em #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.0/em</string>
+							<key>TitleBase</key>
+							<string>\em</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Declaration form, inside braces; it also works across paragraphs.</string>
+								<key>ja</key>
+								<string>宣言の形（波括弧の中で効く）。段落をまたいでも使える。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>0</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.1/textbf</string>
 					<key>ID</key>
 					<string>Typeface.1</string>
 					<key>Mode</key>
@@ -12123,11 +15820,28 @@
 								<string>粗体</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\bfseries #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.1/bfseries</string>
+							<key>TitleBase</key>
+							<string>\bfseries</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Declaration form, inside braces; it also works across paragraphs.</string>
+								<key>ja</key>
+								<string>宣言の形（波括弧の中で効く）。段落をまたいでも使える。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>1</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.2/textit</string>
 					<key>ID</key>
 					<string>Typeface.2</string>
 					<key>Mode</key>
@@ -12218,11 +15932,43 @@
 								<string>倾斜体</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\itshape #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.2/itshape</string>
+							<key>TitleBase</key>
+							<string>\itshape</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Declaration form, inside braces; it also works across paragraphs.</string>
+								<key>ja</key>
+								<string>宣言の形（波括弧の中で効く）。段落をまたいでも使える。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\slshape #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.2/slshape</string>
+							<key>TitleBase</key>
+							<string>\slshape</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Declaration form, inside braces; it also works across paragraphs.</string>
+								<key>ja</key>
+								<string>宣言の形（波括弧の中で効く）。段落をまたいでも使える。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>2</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.3/textsc</string>
 					<key>ID</key>
 					<string>Typeface.3</string>
 					<key>Mode</key>
@@ -12271,11 +16017,28 @@
 								<string>小型大写</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\scshape #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.3/scshape</string>
+							<key>TitleBase</key>
+							<string>\scshape</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Declaration form, inside braces; it also works across paragraphs.</string>
+								<key>ja</key>
+								<string>宣言の形（波括弧の中で効く）。段落をまたいでも使える。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>3</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.4/textrm</string>
 					<key>ID</key>
 					<string>Typeface.4</string>
 					<key>Mode</key>
@@ -12324,11 +16087,28 @@
 								<string>罗马体</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\rmfamily #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.4/rmfamily</string>
+							<key>TitleBase</key>
+							<string>\rmfamily</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Declaration form, inside braces; it also works across paragraphs.</string>
+								<key>ja</key>
+								<string>宣言の形（波括弧の中で効く）。段落をまたいでも使える。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>4</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.5/textsf</string>
 					<key>ID</key>
 					<string>Typeface.5</string>
 					<key>Mode</key>
@@ -12377,11 +16157,28 @@
 								<string>无衬线</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\sffamily #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.5/sffamily</string>
+							<key>TitleBase</key>
+							<string>\sffamily</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Declaration form, inside braces; it also works across paragraphs.</string>
+								<key>ja</key>
+								<string>宣言の形（波括弧の中で効く）。段落をまたいでも使える。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>5</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.6/texttt</string>
 					<key>ID</key>
 					<string>Typeface.6</string>
 					<key>Mode</key>
@@ -12437,11 +16234,28 @@
 								<string>引数はふつうの TeX：特殊文字は \%・\#・\textbackslash などと書く。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\ttfamily #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.6/ttfamily</string>
+							<key>TitleBase</key>
+							<string>\ttfamily</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Declaration form, inside braces. Its text is ordinary TeX: write \%, \#, \textbackslash and so on for special characters.</string>
+								<key>ja</key>
+								<string>宣言の形（波括弧の中で効く）。中はふつうの TeX：特殊文字は \%・\#・\textbackslash などと書く。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>6</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.7/verb</string>
 					<key>ID</key>
 					<string>Typeface.7</string>
 					<key>Mode</key>
@@ -12463,11 +16277,28 @@
 								<string>1行だけ。選択に | を含めない。命令の引数の中では使えない（そこでは \texttt）。</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\verb*|#SEL##INS#|</string>
+							<key>ID</key>
+							<string>Typeface.7/verb*</string>
+							<key>TitleBase</key>
+							<string>\verb*</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>One line only; the selection must not contain |; not usable inside command arguments (use \texttt there). Spaces are shown as ␣.</string>
+								<key>ja</key>
+								<string>1行だけ。選択に | を含めない。命令の引数の中では使えない（そこでは \texttt）。空白は ␣ で出る。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>7</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.8/text</string>
 					<key>ID</key>
 					<string>Typeface.8</string>
 					<key>Mode</key>
@@ -12482,11 +16313,28 @@
 							<key>TitleBase</key>
 							<string>\text</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\mbox{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.8/mbox</string>
+							<key>TitleBase</key>
+							<string>\mbox</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Text in a box: unlike \text, it keeps the full size in subscripts (x_{\mbox{max}} versus x_{\text{max}}).</string>
+								<key>ja</key>
+								<string>箱の中の文字。\text と違い、添字の中でも小さくならない（x_{\mbox{max}} と x_{\text{max}}）。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>8</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.9/mathrm</string>
 					<key>ID</key>
 					<string>Typeface.9</string>
 					<key>Mode</key>
@@ -12513,6 +16361,8 @@
 					<integer>9</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.10/mathbf</string>
 					<key>ID</key>
 					<string>Typeface.10</string>
 					<key>Mode</key>
@@ -12566,6 +16416,8 @@
 					<integer>10</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.11/mathit</string>
 					<key>ID</key>
 					<string>Typeface.11</string>
 					<key>Mode</key>
@@ -12580,11 +16432,28 @@
 							<key>TitleBase</key>
 							<string>\mathit</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\mathnormal{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.11/mathnormal</string>
+							<key>TitleBase</key>
+							<string>\mathnormal</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>The glyphs of ordinary math variables: \mathnormal{abc123} gives math italic letters and old-style digits, \mathit{abc123} the text italic letters and digits.</string>
+								<key>ja</key>
+								<string>数式のふつうの変数の字形。\mathnormal{abc123} は数式用の斜体の文字と古風な形の数字、\mathit{abc123} は本文の斜体の文字と数字になる。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>11</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.12/mathbb</string>
 					<key>ID</key>
 					<string>Typeface.12</string>
 					<key>Mode</key>
@@ -12592,6 +16461,10 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\Bbb</string>
+							</array>
 							<key>Command</key>
 							<string>\mathbb{#SEL##INS#}</string>
 							<key>ID</key>
@@ -12618,6 +16491,8 @@
 					<integer>12</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.13/mathcal</string>
 					<key>ID</key>
 					<string>Typeface.13</string>
 					<key>Mode</key>
@@ -12651,6 +16526,8 @@
 					<integer>13</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.14/mathfrak</string>
 					<key>ID</key>
 					<string>Typeface.14</string>
 					<key>Mode</key>
@@ -12658,6 +16535,10 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\frak</string>
+							</array>
 							<key>Command</key>
 							<string>\mathfrak{#SEL##INS#}</string>
 							<key>ID</key>
@@ -12670,6 +16551,8 @@
 					<integer>14</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.15/mathsf</string>
 					<key>ID</key>
 					<string>Typeface.15</string>
 					<key>Mode</key>
@@ -12689,6 +16572,8 @@
 					<integer>15</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.16/mathtt</string>
 					<key>ID</key>
 					<string>Typeface.16</string>
 					<key>Mode</key>
@@ -12708,6 +16593,8 @@
 					<integer>16</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.17/textup</string>
 					<key>ID</key>
 					<string>Typeface.17</string>
 					<key>Mode</key>
@@ -12722,11 +16609,28 @@
 							<key>TitleBase</key>
 							<string>\textup</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\upshape #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.17/upshape</string>
+							<key>TitleBase</key>
+							<string>\upshape</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Declaration form, inside braces; it also works across paragraphs.</string>
+								<key>ja</key>
+								<string>宣言の形（波括弧の中で効く）。段落をまたいでも使える。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>17</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.18/textmd</string>
 					<key>ID</key>
 					<string>Typeface.18</string>
 					<key>Mode</key>
@@ -12775,11 +16679,28 @@
 								<string>中等粗细</string>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\mdseries #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.18/mdseries</string>
+							<key>TitleBase</key>
+							<string>\mdseries</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Declaration form, inside braces; it also works across paragraphs.</string>
+								<key>ja</key>
+								<string>宣言の形（波括弧の中で効く）。段落をまたいでも使える。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>18</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Typeface.19/textnormal</string>
 					<key>ID</key>
 					<string>Typeface.19</string>
 					<key>Mode</key>
@@ -12794,19 +16715,201 @@
 							<key>TitleBase</key>
 							<string>\textnormal</string>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\normalfont #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.19/normalfont</string>
+							<key>TitleBase</key>
+							<string>\normalfont</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Declaration form, inside braces; it also works across paragraphs.</string>
+								<key>ja</key>
+								<string>宣言の形（波括弧の中で効く）。段落をまたいでも使える。</string>
+							</dict>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>19</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>Typeface.20/small</string>
+					<key>ID</key>
+					<string>Typeface.20</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
+						<dict>
+							<key>Command</key>
+							<string>{\Huge #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.20/Huge</string>
+							<key>TitleBase</key>
+							<string>\Huge</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Changes the size of the selection. To change whole paragraphs, put \par before the closing brace so that the line spacing changes too.</string>
+								<key>ja</key>
+								<string>選択の文字の大きさを変える。段落ごと変えるときは、閉じ波括弧の前に \par を入れる（行送りも変わる）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\huge #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.20/huge</string>
+							<key>TitleBase</key>
+							<string>\huge</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Changes the size of the selection. To change whole paragraphs, put \par before the closing brace so that the line spacing changes too.</string>
+								<key>ja</key>
+								<string>選択の文字の大きさを変える。段落ごと変えるときは、閉じ波括弧の前に \par を入れる（行送りも変わる）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\LARGE #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.20/LARGE</string>
+							<key>TitleBase</key>
+							<string>\LARGE</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Changes the size of the selection. To change whole paragraphs, put \par before the closing brace so that the line spacing changes too.</string>
+								<key>ja</key>
+								<string>選択の文字の大きさを変える。段落ごと変えるときは、閉じ波括弧の前に \par を入れる（行送りも変わる）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\Large #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.20/Large</string>
+							<key>TitleBase</key>
+							<string>\Large</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Changes the size of the selection. To change whole paragraphs, put \par before the closing brace so that the line spacing changes too.</string>
+								<key>ja</key>
+								<string>選択の文字の大きさを変える。段落ごと変えるときは、閉じ波括弧の前に \par を入れる（行送りも変わる）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\large #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.20/large</string>
+							<key>TitleBase</key>
+							<string>\large</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Changes the size of the selection. To change whole paragraphs, put \par before the closing brace so that the line spacing changes too.</string>
+								<key>ja</key>
+								<string>選択の文字の大きさを変える。段落ごと変えるときは、閉じ波括弧の前に \par を入れる（行送りも変わる）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\normalsize #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.20/normalsize</string>
+							<key>TitleBase</key>
+							<string>\normalsize</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Changes the size of the selection. To change whole paragraphs, put \par before the closing brace so that the line spacing changes too.</string>
+								<key>ja</key>
+								<string>選択の文字の大きさを変える。段落ごと変えるときは、閉じ波括弧の前に \par を入れる（行送りも変わる）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\small #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.20/small</string>
+							<key>TitleBase</key>
+							<string>\small</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Changes the size of the selection. To change whole paragraphs, put \par before the closing brace so that the line spacing changes too.</string>
+								<key>ja</key>
+								<string>選択の文字の大きさを変える。段落ごと変えるときは、閉じ波括弧の前に \par を入れる（行送りも変わる）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\footnotesize #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.20/footnotesize</string>
+							<key>TitleBase</key>
+							<string>\footnotesize</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Changes the size of the selection. To change whole paragraphs, put \par before the closing brace so that the line spacing changes too.</string>
+								<key>ja</key>
+								<string>選択の文字の大きさを変える。段落ごと変えるときは、閉じ波括弧の前に \par を入れる（行送りも変わる）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\scriptsize #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.20/scriptsize</string>
+							<key>TitleBase</key>
+							<string>\scriptsize</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Changes the size of the selection. To change whole paragraphs, put \par before the closing brace so that the line spacing changes too.</string>
+								<key>ja</key>
+								<string>選択の文字の大きさを変える。段落ごと変えるときは、閉じ波括弧の前に \par を入れる（行送りも変わる）。</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>{\tiny #SEL##INS#}</string>
+							<key>ID</key>
+							<string>Typeface.20/tiny</string>
+							<key>TitleBase</key>
+							<string>\tiny</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Changes the size of the selection. To change whole paragraphs, put \par before the closing brace so that the line spacing changes too.</string>
+								<key>ja</key>
+								<string>選択の文字の大きさを変える。段落ごと変えるときは、閉じ波括弧の前に \par を入れる（行送りも変わる）。</string>
+							</dict>
+						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>20</integer>
 				</dict>
 			</array>
 			<key>Columns</key>
 			<integer>4</integer>
 			<key>EmptyTags</key>
-			<array/>
+			<array>
+				<integer>21</integer>
+				<integer>22</integer>
+				<integer>23</integer>
+			</array>
 			<key>Name</key>
 			<string>Typeface</string>
 			<key>Rows</key>
-			<integer>5</integer>
+			<integer>6</integer>
 			<key>Tier</key>
 			<string>Lower</string>
 		</dict>
@@ -12814,6 +16917,8 @@
 			<key>Buttons</key>
 			<array>
 				<dict>
+					<key>Default</key>
+					<string>Customized.0/section</string>
 					<key>ID</key>
 					<string>Customized.0</string>
 					<key>LegacyCommand</key>
@@ -12824,6 +16929,25 @@
 					<string>t</string>
 					<key>Shapes</key>
 					<array>
+						<dict>
+							<key>Command</key>
+							<string>\part{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Customized.0/part</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\chapter{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Customized.0/chapter</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Usable in classes with chapters, such as report and book. The article class has no chapters.</string>
+								<key>ja</key>
+								<string>report・book などの章のあるクラスで使える。article には無い。</string>
+							</dict>
+						</dict>
 						<dict>
 							<key>Command</key>
 							<string>\section{#SEL##INS#}</string>
@@ -12842,6 +16966,8 @@
 					<integer>0</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Customized.1/subsection</string>
 					<key>ID</key>
 					<string>Customized.1</string>
 					<key>LegacyCommand</key>
@@ -12870,6 +16996,8 @@
 					<integer>1</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Customized.2/subsubsection</string>
 					<key>ID</key>
 					<string>Customized.2</string>
 					<key>LegacyCommand</key>
@@ -12893,11 +17021,25 @@
 								<integer>2</integer>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\paragraph{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Customized.2/paragraph</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\subparagraph{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Customized.2/subparagraph</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>2</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Customized.3/section</string>
 					<key>ID</key>
 					<string>Customized.3</string>
 					<key>LegacyCommand</key>
@@ -12908,6 +17050,25 @@
 					<string>t</string>
 					<key>Shapes</key>
 					<array>
+						<dict>
+							<key>Command</key>
+							<string>\part*{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Customized.3/part*</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\chapter*{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Customized.3/chapter*</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Usable in classes with chapters, such as report and book. The article class has no chapters.</string>
+								<key>ja</key>
+								<string>report・book などの章のあるクラスで使える。article には無い。</string>
+							</dict>
+						</dict>
 						<dict>
 							<key>Command</key>
 							<string>\section*{#SEL##INS#}</string>
@@ -12926,6 +17087,8 @@
 					<integer>3</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Customized.4/subsection</string>
 					<key>ID</key>
 					<string>Customized.4</string>
 					<key>LegacyCommand</key>
@@ -12954,6 +17117,8 @@
 					<integer>4</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Customized.5/subsubsection</string>
 					<key>ID</key>
 					<string>Customized.5</string>
 					<key>LegacyCommand</key>
@@ -12977,11 +17142,25 @@
 								<integer>5</integer>
 							</dict>
 						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\paragraph*{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Customized.5/paragraph*</string>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\subparagraph*{#SEL##INS#}</string>
+							<key>ID</key>
+							<string>Customized.5/subparagraph*</string>
+						</dict>
 					</array>
 					<key>Tag</key>
 					<integer>5</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Customized.6/href</string>
 					<key>ID</key>
 					<string>Customized.6</string>
 					<key>LegacyCommand</key>
@@ -13010,6 +17189,8 @@
 					<integer>6</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Customized.7/footnote</string>
 					<key>ID</key>
 					<string>Customized.7</string>
 					<key>LegacyCommand</key>
@@ -13038,6 +17219,8 @@
 					<integer>7</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Customized.8/author</string>
 					<key>ID</key>
 					<string>Customized.8</string>
 					<key>LegacyCommand</key>
@@ -13066,6 +17249,8 @@
 					<integer>8</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Customized.9/title</string>
 					<key>ID</key>
 					<string>Customized.9</string>
 					<key>LegacyCommand</key>
@@ -13094,6 +17279,8 @@
 					<integer>9</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Customized.10/date</string>
 					<key>ID</key>
 					<string>Customized.10</string>
 					<key>LegacyCommand</key>
@@ -13122,6 +17309,8 @@
 					<integer>10</integer>
 				</dict>
 				<dict>
+					<key>Default</key>
+					<string>Customized.11/maketitle</string>
 					<key>ID</key>
 					<string>Customized.11</string>
 					<key>LegacyCommand</key>
@@ -13555,7 +17744,7 @@
 		<key>BaseCommit</key>
 		<string>6ef94055d</string>
 		<key>Layout</key>
-		<string>第10版</string>
+		<string>第22版</string>
 	</dict>
 	<key>Survey</key>
 	<array>

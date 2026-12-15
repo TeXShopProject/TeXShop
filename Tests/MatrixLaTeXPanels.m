@@ -1040,13 +1040,18 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         }
         [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
     }
-    // Every button with other shapes on the Math, Symbols and Greek pages (34, the 8 bracket keys among them), each
+    // Every button with other shapes on the Math, Symbols and Greek pages (as many as the catalog has: 69 in the 22nd
+    // version of the layout file, the 8 bracket keys among them), each
     // offering its first shape first. Choosing each shape inserts it, shows its picture and makes a click insert it;
     // choosing the first again keeps it as chosen. A shape is offered under the name of its text without the
     // tokens, and read by its name.
     {
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-        NSInteger count = 0;
+        NSInteger count = 0, offering = 0;
+        for (NSString *group in @[@"Math", @"Symbols", @"Greek"])
+            for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group])
+                if (button.shapes.count > 1)
+                    offering++;
         struct { const char *outlet, *action, *key; } groups[] = {
             {"mathbuttonmatrix", "putmath:", "Math"},
             {"symbolsbuttonmatrix", "putsymbols:", "Symbols"},
@@ -1081,9 +1086,9 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
                 }
             }
         }
-        Expect(count == 34, name([NSString stringWithFormat:@"34 buttons offer other shapes (%ld)", (long)count]));
+        Expect(count == offering && offering > 8, name([NSString stringWithFormat:@"the %ld buttons of the catalog with other shapes offer them (%ld)", (long)offering, (long)count]));
         NSDictionary *stored = [defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Buttons"];
-        BOOL first = stored.count == 34;
+        BOOL first = (NSInteger)stored.count == offering;
         for (NSString *identifier in stored)
             first = first && [stored[identifier][@"Chosen"] isEqual:[TSLaTeXPanelStore.sharedStore buttonWithIdentifier:identifier].shapes.firstObject.identifier]
                 && [stored[identifier] count] == 1;

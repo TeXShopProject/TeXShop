@@ -57,8 +57,8 @@ static void CheckGroups(void)
 		  @"groups: Math, Greek, Symbols, Arrows & Logic and International above; Functions, Environments, Typeface and Customized below");
 	Check([Catalog tierOfGroup:TSLaTeXPanelGroupArrowsLogic] == TSLaTeXPanelTierUpper && [Catalog tierOfGroup:TSLaTeXPanelGroupFunctions] == TSLaTeXPanelTierLower,
 		  @"groups: the row of a group");
-	NSDictionary<NSString *, NSArray<NSNumber *> *> *matrices = @{@"Math": @[@11, @5], @"Greek": @[@11, @5], @"Symbols": @[@11, @5], @"ArrowsLogic": @[@11, @5],
-		@"International": @[@11, @5], @"Functions": @[@6, @6], @"Environments": @[@4, @7], @"Typeface": @[@4, @5], @"Customized": @[@6, @5]};
+	NSDictionary<NSString *, NSArray<NSNumber *> *> *matrices = Expected[@"Matrices"];
+	Check([matrices count] == 9, @"matrices: the columns and rows of the nine pages are expected");
 	for (NSString *group in matrices) {
 		NSInteger columns = [matrices[group][0] integerValue], rows = [matrices[group][1] integerValue];
 		NSArray<NSNumber *> *tags = [Catalog tagsOfGroup:group];
@@ -126,7 +126,8 @@ static void CheckShapes(void)
 		  && [Shape(@"Math.3/frac").pictureName isEqual:@"mn3"], @"shapes: the picture of a shape, the one it shares, none for words");
 	Check([[Catalog modeOfButton:@"Environments.12"] isEqual:@"md"] && [[Catalog modeOfButton:@"Symbols.53"] isEqual:@"mt"] && [[Catalog modeOfButton:@"Math.0"] isEqual:@"m"],
 		  @"shapes: the Mode of a button");
-	// NeedsSelection only for the environment of any name.
+	// NeedsSelection only for the shapes that cannot be typeset without a selection (the environment of any name, and the
+	// space of a given length).
 	NSMutableArray<NSString *> *needing = [NSMutableArray array];
 	NSMutableArray<NSString *> *aliased = [NSMutableArray array];
 	for (NSString *group in Catalog.groups)
@@ -137,9 +138,10 @@ static void CheckShapes(void)
 				if ([[Catalog aliasesOfShapeIdentifier:shape.identifier] count])
 					[aliased addObject:shape.identifier];
 			}
-	Check([needing isEqual:@[@"Environments.25/begin"]], [@"NeedsSelection: only Environments.25/begin, not " stringByAppendingString:Describe(needing)]);
-	Check([aliased count] == 5 && [[Catalog aliasesOfShapeIdentifier:@"ArrowsLogic.0/to"] isEqual:@[@"\\rightarrow"]]
-		  && [[Catalog aliasesOfShapeIdentifier:@"ArrowsLogic.26/land"] isEqual:@[@"\\wedge"]], @"aliases: five shapes, \\to found by \\rightarrow");
+	Check([needing isEqual:Expected[@"NeedsSelection"]], [NSString stringWithFormat:@"NeedsSelection: only %@, not %@", Describe(Expected[@"NeedsSelection"]), Describe(needing)]);
+	Check([aliased count] == [Expected[@"Aliased"] unsignedIntegerValue] && [[Catalog aliasesOfShapeIdentifier:@"ArrowsLogic.0/to"] isEqual:@[@"\\rightarrow"]]
+		  && [[Catalog aliasesOfShapeIdentifier:@"ArrowsLogic.26/land"] isEqual:@[@"\\wedge"]],
+		  [NSString stringWithFormat:@"aliases: %@ shapes, not %lu; \\to found by \\rightarrow", Expected[@"Aliased"], (unsigned long)[aliased count]]);
 	Check([[Catalog legacyIdentifierOfShapeIdentifier:@"International.44/shape"] isEqual:@"International.35"] && [Catalog legacyIdentifierOfShapeIdentifier:@"Math.3/dfrac"] == nil,
 		  @"shapes: the button of the former catalog with the same command");
 	// The former versions: the twelve custom buttons, and the 23 keys of LaTeXPanelShapes by their numbers.
@@ -234,7 +236,11 @@ static void CheckTitleRules(void)
 		  @"names: buttons named 授業用 and 演習用 are told apart; their shapes are \\digamma");
 	TSLaTeXPanelButton *emptyName = UserButton(TSLaTeXPanelGroupCustomized, @"", @"plain text");
 	Check([[Catalog faceOfButton:emptyName language:nil].title isEqual:@"plain text"] && [[Catalog nameOfButton:emptyName language:nil] isEqual:@"plain text"], @"names: an empty name is no name");
-	TSLaTeXPanelButton *draft = [[Button(@"Customized.0") buttonWithCommand:@"" ofShape:@"Customized.0/section"] buttonWithExplicitTitle:@"Section"];
+	// Drafts only: every shape of the button emptied.
+	TSLaTeXPanelButton *draft = Button(@"Customized.0");
+	for (TSLaTeXPanelShape *shape in Button(@"Customized.0").shapes)
+		draft = [draft buttonWithCommand:@"" ofShape:shape.identifier];
+	draft = [draft buttonWithExplicitTitle:@"Section"];
 	TSLaTeXPanelFace *face = [Catalog faceOfButton:draft language:nil];
 	Check([face.title isEqual:@"Section"] && [face.accessibilityLabel isEqual:@"Section"] && !face.enabled, @"titles: a button of drafts only keeps its name and cannot be pressed");
 	TSLaTeXPanelButton *bare = [Button(@"Customized.1") buttonWithCommand:@"" ofShape:@"Customized.1/subsection"];

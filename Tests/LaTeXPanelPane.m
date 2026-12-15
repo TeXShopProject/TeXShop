@@ -649,12 +649,13 @@ static void CheckPane(void)
 	[pane removeButton:nil];
 	Check(exportAdvice() == nil, @"the first deleted as advised, the buttons can be exported");
 	[pane redo:nil];
-	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/section"}, @{@"ID": @"Customized.0/section", @"Command": @42}]}]};
+	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Custom": @[@{@"ID": @"Customized.1", @"Shapes": @[@{@"ID": @"Customized.1/subsection"}, @{@"ID": @"Customized.1/subsection", @"Command": @42}]}]};
 	[store takeInStoredValue];
-	Check([exportAdvice() isEqual:@"Delete the button: Custom[0].Shapes (Customized.0/section) (Customized.0)"], @"a duplicate shape in one of the 12 custom buttons with one shape: delete the button");
-	[pane showGroup:nil button:@"Customized.0"];
+	Check([Catalog defaultButtonWithIdentifier:@"Customized.1"].shapes.count == 1 && [exportAdvice() isEqual:@"Delete the button: Custom[0].Shapes (Customized.1/subsection) (Customized.1)"],
+		  [NSString stringWithFormat:@"a duplicate shape in one of the 12 custom buttons with one shape (Customized.1): delete the button: %@", advice]);
+	[pane showGroup:nil button:@"Customized.1"];
 	[pane removeButton:nil];
-	Check(exportAdvice() == nil, @"Customized.0 deleted, the buttons can be exported");
+	Check(exportAdvice() == nil, @"Customized.1 deleted, the buttons can be exported");
 	defaults.values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": @"Symbols.52/emptyset"}, @{@"ID": @"Symbols.52/emptyset", @"Command": @42}, Shape(@"Symbols.52/varnothing", @"\\vn")]},
 		@"Greek.3": @{@"Chosen": @"Greek.3/delta"}}};
 	[store takeInStoredValue];
@@ -2328,11 +2329,12 @@ static void CheckInsertionOutcome(NSString *nib)
 		id item = [defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Buttons"][button];
 		return [item isKindOfClass:NSDictionary.class] ? item[@"Chosen"] : nil;
 	};
-	// The fraction, with three shapes: Insert, \frac, \dfrac, \tfrac, Edit This Button….
+	// The fraction, with four shapes: Insert, \frac, \dfrac, \tfrac, \cfrac, Edit This Button….
 	NSButtonCell *fraction = [math cellWithTag:3];
 	NSArray<NSAccessibilityCustomAction *> *actions = fraction.accessibilityCustomActions;
-	Check(actions.count == 5, [NSString stringWithFormat:@"the fraction has Insert, three shapes and Edit This Button… (%lu)", (unsigned long)actions.count]);
-	if (actions.count != 5)
+	Check(actions.count == 6 && [actions.lastObject.name hasPrefix:@"Edit This Button"],
+		  [NSString stringWithFormat:@"the fraction has Insert, four shapes and Edit This Button… (%lu)", (unsigned long)actions.count]);
+	if (actions.count != 6)
 		return;
 
 	// A Greek letter inserted: the gear opens Greek.
@@ -2382,7 +2384,7 @@ static void CheckInsertionOutcome(NSString *nib)
 	[store takeInStoredValue];
 	NSArray<NSAccessibilityCustomAction *> *readOnlyActions = fraction.accessibilityCustomActions;
 	[listener.posted removeAllObjects];
-	BOOL readOnly = readOnlyActions.count == 5 && readOnlyActions[3].handler();
+	BOOL readOnly = readOnlyActions.count == 6 && readOnlyActions[3].handler();
 	Check(store.readOnly && readOnly && [listener.posted isEqual:@[@"\\tfrac{#SEL##INS#}{•}"]] && [[defaults objectForKey:TSLaTeXPanelButtonsKey] isEqual:@{@"Version": @99}],
 		  @"read only: \\tfrac is inserted and nothing is written");
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
@@ -2483,9 +2485,9 @@ static void CheckInsertionOutcome(NSString *nib)
 			[subtitles addObject:item.subtitle ?: @""];
 		}
 	NSArray<NSAccessibilityCustomAction *> *named = fraction.accessibilityCustomActions;
-	Check(names.count == 3 && [names[0] isEqual:named[1].name] && [names[1] isEqual:named[2].name] && [names[2] isEqual:named[3].name]
-		  && [subtitles[0] isEqual:marks] && [subtitles[1] hasSuffix:markUsage] && [NSSet setWithArray:names].count == 3,
-		  [NSString stringWithFormat:@"the right-click menu: the three shapes named as VoiceOver names them, what each is for below (%@)", names]);
+	Check(names.count == 4 && [names[0] isEqual:named[1].name] && [names[1] isEqual:named[2].name] && [names[2] isEqual:named[3].name] && [names[3] isEqual:named[4].name]
+		  && [subtitles[0] isEqual:marks] && [subtitles[1] hasSuffix:markUsage] && [subtitles[3] hasSuffix:markUsage] && [NSSet setWithArray:names].count == 4,
+		  [NSString stringWithFormat:@"the right-click menu: the four shapes named as VoiceOver names them, what each is for below (%@)", names]);
 	ClickAt(environments, 2, NO, NSEventTypeRightMouseDown);
 	[environments.menu.delegate menuNeedsUpdate:environments.menu];
 	CurrentFake = nil;
@@ -2510,7 +2512,8 @@ static void CheckInsertionOutcome(NSString *nib)
 				 forKey:TSLaTeXPanelButtonsKey];
 	NSArray<NSAccessibilityCustomAction *> *twins = fraction.accessibilityCustomActions;
 	[listener.posted removeAllObjects];
-	BOOL twinDone = twins.count == 6 && ![twins[1].name isEqual:twins[2].name] && twins[2].handler();
+	// Insert, \frac and its twin, the three other shapes of the fraction after them, Edit This Button….
+	BOOL twinDone = twins.count == 7 && ![twins[1].name isEqual:twins[2].name] && twins[2].handler();
 	TSLaTeXPanelStore *again = MakeStore(defaults);
 	Check(twinDone && [listener.posted isEqual:@[@"\\frac{#SEL##INS#}{•}"]] && [chosen(@"Math", @"Math.3") isEqual:twin]
 		  && [[again buttonWithIdentifier:@"Math.3"].chosenShapeIdentifier isEqual:twin],
@@ -3116,10 +3119,10 @@ static void CheckStageThree(NSString *nib)
 	NSString *usage = [Catalog usageOfShape:pmatrix language:Catalog.currentLanguage];
 	NSArray<NSMenuItem *> *items = RightClickItems(environments, TagOfButton(@"Environments.13", @"Environments"));
 	NSMenuItem *insert = ItemWithAction(items, @"insertFromMenu:");
-	Check(matrixButton.shapes.count == 4 && [store buttonWithIdentifier:@"Environments.13"].usableShapes.count == 1 && usage.length
+	Check(matrixButton.shapes.count == 8 && [store buttonWithIdentifier:@"Environments.13"].usableShapes.count == 1 && usage.length
 		  && ItemWithAction(items, @"chooseShapeFromMenu:") == nil && [insert.subtitle isEqual:usage],
 		  [NSString stringWithFormat:@"stage 3-2: pmatrix the one usable shape left: no shapes in the menu, what it is for under Insert (%@)", insert.subtitle]);
-	// Four usable shapes: each tells what it is for, Insert does not.
+	// Eight usable shapes: each tells what it is for, Insert does not.
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
 	items = RightClickItems(environments, TagOfButton(@"Environments.13", @"Environments"));
@@ -3127,8 +3130,8 @@ static void CheckStageThree(NSString *nib)
 	for (NSMenuItem *item in items)
 		if (item.action == NSSelectorFromString(@"chooseShapeFromMenu:") && item.subtitle.length)
 			listed++;
-	Check(listed == 4 && ItemWithAction(items, @"insertFromMenu:").subtitle == nil,
-		  @"stage 3-2: with four usable shapes, each tells what it is for and Insert tells nothing");
+	Check(listed == 8 && ItemWithAction(items, @"insertFromMenu:").subtitle == nil,
+		  [NSString stringWithFormat:@"stage 3-2: with eight usable shapes, each tells what it is for (%lu) and Insert tells nothing", (unsigned long)listed]);
 
 	[NSNotificationCenter.defaultCenter removeObserver:listener];
 	[NSNotificationCenter.defaultCenter removeObserver:panel];
@@ -3136,8 +3139,9 @@ static void CheckStageThree(NSString *nib)
 
 #pragma mark - The default shapes (Default, §2.2, §3.1)
 
-// The catalog of the source tree with Default on Symbols.52 (varnothing, the second shape), and for the pictured
-// emptyset a short title its command does not have and names apart from it.
+// The catalog of the source tree with Default on Symbols.52 (varnothing, the second shape: no button of two shapes
+// has its second one as its default), none on Symbols.12, and for the pictured emptyset a short title its command does
+// not have and names apart from it.
 static TSLaTeXPanelCatalog *CatalogWithDefault(void)
 {
 	NSMutableDictionary *plist = [NSPropertyListSerialization propertyListWithData:[NSData dataWithContentsOfFile:@(getenv("TS_LATEXPANEL_CATALOG"))]
@@ -3148,7 +3152,8 @@ static TSLaTeXPanelCatalog *CatalogWithDefault(void)
 				button[@"Default"] = @"Symbols.52/varnothing";
 				button[@"Shapes"][0][@"TitleBase"] = @"Nullmenge";
 				button[@"Shapes"][0][@"Titles"] = [@{@"Base": @"Empty Set", @"ja": @"空集合"} mutableCopy];
-			}
+			} else if ([button[@"ID"] isEqual:@"Symbols.12"])
+				[button removeObjectForKey:@"Default"];
 	return [[TSLaTeXPanelCatalog alloc] initWithPropertyList:plist];
 }
 

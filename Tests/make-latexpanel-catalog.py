@@ -34,7 +34,7 @@ root = Path(__file__).resolve().parents[1]
 CATALOG = root / 'Resources/LaTeXPanel/DefaultButtons.plist'
 BUNDLED = root / 'Tests/Fixtures/LaTeXPanelBundledCompletion.plist'
 SURVEY = ['TeXShop 3.92', 'TeXShop 4.25', 'TeXShop 4.41.1 (in-house)', 'TeXShop 5.58', 'TeXShop 6.00']
-LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第10版.json'
+LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第22版.json'
 DEFAULT_LAYOUT = root.parent / 'TeXShop-audit' / LAYOUT_NAME
 
 # The pages of the lower row of the panel begin with this group; those before it are in the upper row.

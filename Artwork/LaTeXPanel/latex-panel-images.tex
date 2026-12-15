@@ -7,7 +7,7 @@
 % generate-latex-panel-images.py typesets this file once for the light appearance and once
 % for the dark one (\def\mode{dark}).
 \documentclass{article}
-\usepackage{amsmath}
+\usepackage{mathtools}
 \usepackage{amssymb}
 \usepackage{xcolor}
 \usepackage{adjustbox}
@@ -108,6 +108,14 @@
   \sidemarks{3.333bp}{#1}{2bp}}}}
 \newcommand\binop[1]{\canvas{\centerat(15,18.5){\fontsize{20bp}{24bp}\selectfont
   \sidemarks{4.444bp}{#1}{3bp}}}}
+% \symabove{math}: math as \sym draws it, but all above the bottom 11 pt (at most 26 pt tall, centered on y = 24), for
+% math tall enough that \sym, centering it on the page, would take the corner of the menu arrow.
+\newcommand\symabove[1]{\canvas{\centerat(15,24){\adjustbox{max width=26bp,max totalheight=26bp}{\inkmath{#1}}}}}
+% \sizedmath{step}{scale}{math}: one of the five sizes of something with brackets or a bar (as it is, \big, \Big,
+% \bigg, \Bigg), with the steps of a bracket key: at one scale for the five, on one bottom 11 pt from the bottom of the
+% image, centered on x = 15.
+\newcommand\sizedmath[3]{\canvas{\steps{#1}\bottomat(15,11){\scalebox{#2}{\fontsize{11bp}{13bp}%
+  \selectfont\color{ink}$#3$}}}}
 % Every picture the generator asks for, in its order.
 \newcommand\allstems{\ifdefined\stems \@for\stem:=\stems\do{\usestem\stem}\else
   \PackageError{latex-panel-images}{\string\stems is not defined}{generate-latex-panel-images.py defines it.}\fi}
@@ -242,6 +250,103 @@
 \img{an37}{\sym{\not\slot}}
 % \ddagger, a binary operation (\ddag in m18 is the same sign without the spaces).
 \img{an52}{\binop{\ddagger}}
+
+% --- New for the layout file, 第11版 to 第22版 (the shapes added to the buttons of the four pages of symbols) ---
+% Math
+\img{mn2v2}{\sym{a''}}\img{mn2v3}{\sym{a'''}}
+% \cfrac: a continued fraction, which is what it is for (one level would look as \frac above), as large as it can be
+% above the corner of the menu arrow.
+\img{mn3v4}{\symabove{\cfrac{1}{a+\cfrac{1}{b}}}}
+\img{mn16v2}{\sym{\overleftarrow{abc}}}\img{mn16v3}{\sym{\overleftrightarrow{abc}}}
+% The arrows and brackets below: above the corner of the menu arrow.
+\img{mn16v4}{\symabove{\underrightarrow{abc}}}\img{mn16v5}{\symabove{\underleftarrow{abc}}}\img{mn16v6}{\symabove{\underleftrightarrow{abc}}}
+\img{mn17v2}{\sym{\mathring{a}}}
+\img{mn18v2}{\sym{\dddot{a}}}\img{mn18v3}{\sym{\ddddot{a}}}
+\img{mn24v2}{\symabove{\overbracket{abc}}}\img{mn25v2}{\symabove{\underbracket{abc}}}
+\img{mn30v2}{\leftright{.}{\}}}
+\img{mn32v2}{\sym{\pmb{\alpha}}}
+\img{mn37v2}{\sym{\iiiint}}\img{mn37v3}{\sym{\idotsint}}
+% \negmedspace and \negthickspace: as far apart as \: and \; (mn9v2, mn9v3), with the minus of \! (mn49).
+\img{mn49v2}{\canvas{\guide{11.6}\guide{17.6}\put(13.5,20.6){\color{ink}\rule{3bp}{.8bp}}}}
+\img{mn49v3}{\canvas{\guide{10.85}\guide{18.35}\put(13.5,20.6){\color{ink}\rule{3bp}{.8bp}}}}
+% The set with a condition in its five sizes, as the bracket keys: steps 0 to 4.
+\newcommand\setscale{0.62}
+\img{mn50v2}{\sizedmath0\setscale{\{a\mid b\}}}
+\img{mn50v3}{\sizedmath1\setscale{\bigl\{a\bigm|b\bigr\}}}
+\img{mn50v4}{\sizedmath2\setscale{\Bigl\{a\Bigm|b\Bigr\}}}
+\img{mn50v5}{\sizedmath3\setscale{\biggl\{a\biggm|b\biggr\}}}
+\img{mn50v6}{\sizedmath4\setscale{\Biggl\{a\Biggm|b\Biggr\}}}
+% \dots, \dotsc and \dotso are the low dots of \ldots (s11v2); the menu tells them apart.
+\img{mn51v2}{\sym{\vphantom{(}\dots}}\img{mn51v3}{\sym{\vphantom{(}\dotsc}}\img{mn51v4}{\sym{\vphantom{(}\dotso}}
+% \enskip: half of \quad (mn52), at its scale.
+\img{mn52v3}{\guides{11.85}{17.35}}
+% Greek
+\img{gn50v2}{\sym{\beth}}\img{gn50v3}{\sym{\gimel}}\img{gn50v4}{\sym{\daleth}}
+% Symbols
+\img{sn8v3}{\sym{\vphantom{(}\dotsi}}
+\img{sn12v4}{\sym{\lneq}}\img{sn12v5}{\sym{\lneqq}}\img{sn12v6}{\sym{\lvertneqq}}\img{sn12v7}{\sym{\eqslantless}}
+\img{sn13v4}{\sym{\gneq}}\img{sn13v5}{\sym{\gneqq}}\img{sn13v6}{\sym{\gvertneqq}}\img{sn13v7}{\sym{\eqslantgtr}}
+\img{sn16v2}{\sym{\triangleq}}\img{sn16v3}{\sym{\circeq}}\img{sn16v4}{\sym{\eqcirc}}
+\img{sn16v5}{\sym{\coloneqq}}\img{sn16v6}{\sym{\eqqcolon}}\img{sn16v7}{\sym{\Coloneqq}}\img{sn16v8}{\sym{\Eqqcolon}}
+\img{sn16v9}{\sym{\colondash}}\img{sn16v10}{\sym{\Colondash}}\img{sn16v11}{\sym{\dashcolon}}\img{sn16v12}{\sym{\Dashcolon}}
+\img{sn17v2}{\sym{\thickapprox}}\img{sn17v3}{\sym{\approxeq}}\img{sn17v4}{\sym{\doteq}}
+\img{sn17v5}{\sym{\fallingdotseq}}\img{sn17v6}{\sym{\risingdotseq}}\img{sn17v7}{\sym{\doteqdot}}
+\img{sn17v8}{\sym{\colonapprox}}\img{sn17v9}{\sym{\Colonapprox}}\img{sn17v10}{\sym{\approxcolon}}\img{sn17v11}{\sym{\Approxcolon}}
+\img{sn18v2}{\sym{\thicksim}}\img{sn18v3}{\sym{\backsim}}\img{sn18v4}{\sym{\nsim}}
+\img{sn18v5}{\sym{\colonsim}}\img{sn18v6}{\sym{\Colonsim}}\img{sn18v7}{\sym{\simcolon}}\img{sn18v8}{\sym{\Simcolon}}
+\img{sn19v2}{\sym{\backsimeq}}\img{sn19v3}{\sym{\eqsim}}\img{sn20v2}{\sym{\ncong}}
+\img{sn25v2}{\sym{\Subset}}\img{sn26v2}{\sym{\Supset}}
+\img{sn27v3}{\sym{\nsubseteq}}\img{sn27v4}{\sym{\nsubseteqq}}\img{sn28v3}{\sym{\nsupseteq}}\img{sn28v4}{\sym{\nsupseteqq}}
+\img{sn29v3}{\sym{\varsubsetneq}}\img{sn29v4}{\sym{\varsubsetneqq}}\img{sn30v3}{\sym{\varsupsetneq}}\img{sn30v4}{\sym{\varsupsetneqq}}
+\img{sn31v2}{\sym{\Cap}}\img{sn31v3}{\sym{\sqcap}}\img{sn32v2}{\sym{\Cup}}\img{sn32v3}{\sym{\sqcup}}
+\img{sn35v2}{\sym{\ltimes}}\img{sn35v3}{\sym{\rtimes}}\img{sn35v4}{\sym{\leftthreetimes}}\img{sn35v5}{\sym{\rightthreetimes}}
+\img{sn36v2}{\sym{\divideontimes}}\img{sn37v2}{\sym{\centerdot}}\img{sn38v2}{\sym{\bigcirc}}
+\img{sn42v2}{\sym{\ominus}}\img{sn42v3}{\sym{\oslash}}\img{sn42v4}{\sym{\circledast}}\img{sn42v5}{\sym{\circledcirc}}
+\img{sn42v6}{\sym{\circleddash}}\img{sn42v7}{\sym{\boxplus}}\img{sn42v8}{\sym{\boxminus}}\img{sn43v2}{\sym{\boxtimes}}
+\img{sn44v2}{\sym{\shortparallel}}\img{sn44v3}{\sym{\nparallel}}\img{sn44v4}{\sym{\nshortparallel}}
+\img{sn46v2}{\sym{\sphericalangle}}
+\img{sn48v2}{\sym{\blacktriangle}}\img{sn48v3}{\sym{\triangledown}}\img{sn48v4}{\sym{\blacktriangledown}}
+\img{sn49v2}{\sym{\blacksquare}}
+% \bigm| to \Biggm|: the bar in the four larger sizes, at the scale and on the bottom of the bracket keys, steps 1 to 4.
+\img{sn50v2}{\sizedmath1\pairscale{\bigm|}}\img{sn50v3}{\sizedmath2\pairscale{\Bigm|}}
+\img{sn50v4}{\sizedmath3\pairscale{\biggm|}}\img{sn50v5}{\sizedmath4\pairscale{\Biggm|}}
+\img{sn50v6}{\sym{\shortmid}}\img{sn50v7}{\sym{\nmid}}\img{sn50v8}{\sym{\nshortmid}}
+\img{sn51v2}{\sym{\smallsetminus}}
+% Arrows & Logic: the shapes of the horizontal arrows of tags 0 to 5 at the size of their first shapes (\arrow).
+\img{an0v3}{\arrow{\twoheadrightarrow}}\img{an0v4}{\arrow{\rightarrowtail}}\img{an0v5}{\arrow{\dashrightarrow}}
+\img{an0v6}{\arrow{\rightsquigarrow}}\img{an0v7}{\arrow{\rightharpoonup}}\img{an0v8}{\arrow{\rightharpoondown}}
+\img{an0v9}{\arrow{\looparrowright}}\img{an0v10}{\arrow{\curvearrowright}}\img{an0v11}{\arrow{\circlearrowright}}
+\img{an0v12}{\arrow{\Rsh}}\img{an0v13}{\arrow{\nrightarrow}}
+\img{an1v3}{\arrow{\twoheadleftarrow}}\img{an1v4}{\arrow{\leftarrowtail}}\img{an1v5}{\arrow{\dashleftarrow}}
+\img{an1v6}{\arrow{\leftharpoonup}}\img{an1v7}{\arrow{\leftharpoondown}}\img{an1v8}{\arrow{\looparrowleft}}
+\img{an1v9}{\arrow{\curvearrowleft}}\img{an1v10}{\arrow{\circlearrowleft}}\img{an1v11}{\arrow{\Lsh}}\img{an1v12}{\arrow{\nleftarrow}}
+\img{an2v3}{\arrow{\leftrightsquigarrow}}\img{an2v4}{\arrow{\nleftrightarrow}}
+\img{an3v3}{\arrow{\Rrightarrow}}\img{an3v4}{\arrow{\nRightarrow}}
+\img{an4v3}{\arrow{\Lleftarrow}}\img{an4v4}{\arrow{\nLeftarrow}}
+\img{an5v3}{\arrow{\nLeftrightarrow}}
+\img{an7v2}{\sym{\leftrightarrows}}\img{an7v3}{\sym{\rightrightarrows}}\img{an7v4}{\sym{\leftleftarrows}}
+\img{an7v5}{\sym{\upuparrows}}\img{an7v6}{\sym{\downdownarrows}}
+\img{an8v2}{\sym{\leftrightharpoons}}
+\img{an9v2}{\sym{\xRightarrow{abc}}}\img{an9v3}{\sym{\xhookrightarrow{abc}}}\img{an9v4}{\sym{\xmapsto{abc}}}
+\img{an9v5}{\sym{\xrightharpoonup{abc}}}\img{an9v6}{\sym{\xrightharpoondown{abc}}}\img{an9v7}{\sym{\xrightleftharpoons{abc}}}
+\img{an9v8}{\sym{\xleftrightarrow{abc}}}\img{an9v9}{\sym{\xLeftrightarrow{abc}}}
+\img{an9v10}{\sym{\xlongrightarrow{abc}}}\img{an9v11}{\sym{\xLongrightarrow{abc}}}
+\img{an10v2}{\sym{\xLeftarrow{abc}}}\img{an10v3}{\sym{\xhookleftarrow{abc}}}\img{an10v4}{\sym{\xleftharpoonup{abc}}}
+\img{an10v5}{\sym{\xleftharpoondown{abc}}}\img{an10v6}{\sym{\xleftrightharpoons{abc}}}
+\img{an10v7}{\sym{\xlongleftarrow{abc}}}\img{an10v8}{\sym{\xLongleftarrow{abc}}}
+\img{an11v2}{\sym{\upharpoonright}}\img{an11v3}{\sym{\upharpoonleft}}
+\img{an12v2}{\sym{\downharpoonright}}\img{an12v3}{\sym{\downharpoonleft}}
+\img{an21v2}{\sym{\hookleftarrow}}
+\img{an26v2}{\sym{\barwedge}}\img{an26v3}{\sym{\curlywedge}}\img{an26v4}{\sym{\doublebarwedge}}
+\img{an27v2}{\sym{\veebar}}\img{an27v3}{\sym{\curlyvee}}
+\img{an35v2}{\sym{\dashv}}\img{an35v3}{\sym{\Vdash}}\img{an35v4}{\sym{\Vvdash}}\img{an35v5}{\sym{\nvdash}}\img{an35v6}{\sym{\nVdash}}
+\img{an36v2}{\sym{\vDash}}\img{an36v3}{\sym{\nvDash}}\img{an36v4}{\sym{\nVDash}}
+\img{an42v2}{\sym{\lessapprox}}\img{an42v3}{\sym{\lnsim}}\img{an42v4}{\sym{\lnapprox}}
+\img{an43v2}{\sym{\gtrapprox}}\img{an43v3}{\sym{\gnsim}}\img{an43v4}{\sym{\gnapprox}}
+\img{an49v2}{\sym{\boxdot}}
+\img{an50v2}{\sym{\vartriangleleft}}\img{an50v3}{\sym{\vartriangleright}}\img{an50v4}{\sym{\trianglelefteq}}\img{an50v5}{\sym{\trianglerighteq}}
+\img{an50v6}{\sym{\blacktriangleleft}}\img{an50v7}{\sym{\blacktriangleright}}
+\img{an50v8}{\sym{\ntriangleleft}}\img{an50v9}{\sym{\ntriangleright}}\img{an50v10}{\sym{\ntrianglelefteq}}\img{an50v11}{\sym{\ntrianglerighteq}}
 
 \begin{document}
 \allstems

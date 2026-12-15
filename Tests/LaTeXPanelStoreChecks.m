@@ -126,8 +126,8 @@ static void CheckCatalog(void)
 	for (TSLaTeXPanelButton *button in [Catalog defaultButtonsOfGroup:@"Customized"]) {
 		NSUInteger position = (NSUInteger)[[button.identifier pathExtension] integerValue];
 		Check([[Catalog legacyTitleOfButton:button.identifier] isEqual:list[2 * position]] && [[Catalog legacyCommandOfButton:button.identifier] isEqual:list[2 * position + 1]]
-			  && [[Catalog legacyShapeOfButton:button.identifier number:0] isEqual:button.shapes.firstObject.identifier],
-			  [NSString stringWithFormat:@"catalog: %@ came as %@", button.identifier, list[2 * position + 1]]);
+			  && [[Catalog legacyShapeOfButton:button.identifier number:0] isEqual:button.defaultShapeIdentifier],
+			  [NSString stringWithFormat:@"catalog: %@ came as %@, into its default shape", button.identifier, list[2 * position + 1]]);
 		custom++;
 	}
 	Check(custom == 12 && [list count] == 24, @"catalog: the twelve custom buttons TeXShop came with");
@@ -167,7 +167,11 @@ static void CheckTitles(void)
 	Check([[Catalog faceOfButton:[Catalog defaultButtonWithIdentifier:@"Functions.18"] language:@"Base"].title isEqual:@"lim inf"], @"faces: a function shows its short title");
 	Check([[Catalog faceOfButton:[Catalog defaultButtonWithIdentifier:@"Environments.0"] language:@"ja"].title isEqual:@"itemize"], @"faces: an environment shows its name");
 	Check([[Catalog faceOfButton:[Catalog defaultButtonWithIdentifier:@"Customized.2"] language:nil].title isEqual:@"\\subsubsection"], @"faces: a custom button TeXShop comes with shows its command");
-	TSLaTeXPanelButton *draft = [[[Catalog defaultButtonWithIdentifier:@"Customized.0"] buttonWithCommand:@"" ofShape:@"Customized.0/section"] buttonWithExplicitTitle:@"Section"];
+	// Drafts only: every shape of the button emptied.
+	TSLaTeXPanelButton *draft = [Catalog defaultButtonWithIdentifier:@"Customized.0"];
+	for (TSLaTeXPanelShape *shape in [Catalog defaultButtonWithIdentifier:@"Customized.0"].shapes)
+		draft = [draft buttonWithCommand:@"" ofShape:shape.identifier];
+	draft = [draft buttonWithExplicitTitle:@"Section"];
 	TSLaTeXPanelFace *face = [Catalog faceOfButton:draft language:nil];
 	Check([face.title isEqual:@"Section"] && [face.accessibilityLabel isEqual:@"Section"] && !face.enabled, @"faces: a button of drafts only keeps its name and cannot be pressed");
 	TSLaTeXPanelButton *emptyTitle = [[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:@"Customized" explicitTitle:@""
@@ -255,10 +259,10 @@ static void CheckWrites(void)
 	// Nothing changed writes nothing, and adds no record.
 	store = StoreWith(nil, &defaults);
 	Check([store updateButton:[Catalog defaultButtonWithIdentifier:@"Symbols.52"]] == nil && defaults.values[TSLaTeXPanelButtonsKey] == nil, @"a change to what is stored writes nothing, not even the record");
-	// The §2.2 example: varnothing first, no choice kept.
+	// The §2.2 example: varnothing first, no choice kept: emptyset, the default shape, is shown wherever it is.
 	store = StoreWith(V(@{@"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": @"Symbols.52/varnothing"}, @{@"ID": @"Symbols.52/emptyset"}]}}}), &defaults);
-	Check([store chooseShape:@"Symbols.52/varnothing" ofButton:@"Symbols.52"] == TSLaTeXPanelChoiceUnchanged, @"choice: the first usable shape of the present order is the one chosen when none is kept");
-	Check([store chooseShape:@"Symbols.52/emptyset" ofButton:@"Symbols.52"] == TSLaTeXPanelChoiceSaved, @"choice: the other one is written");
+	Check([store chooseShape:@"Symbols.52/emptyset" ofButton:@"Symbols.52"] == TSLaTeXPanelChoiceUnchanged, @"choice: the default shape, not first in the present order, is the one chosen when none is kept");
+	Check([store chooseShape:@"Symbols.52/varnothing" ofButton:@"Symbols.52"] == TSLaTeXPanelChoiceSaved, @"choice: the other one, first, is written");
 	// Unknown items stay: keys, shapes, removed shapes; a default shape changed is written with its command.
 	NSDictionary *unknownEntry = @{@"Shapes": @[@{@"ID": @"Symbols.52/future"}], @"Removed": @[@"Symbols.52/gone"], @"Later": @YES, @"Chosen": @"Symbols.52/future"};
 	store = StoreWith(V(@{@"Buttons": @{@"Symbols.52": unknownEntry, @"Future.1": @{@"x": @1}}, @"TopLater": @"keep"}), &defaults);
@@ -307,7 +311,7 @@ static void CheckWrites(void)
 	Check([copy.chosenShapeIdentifier isEqual:copy.shapes[1].identifier] && [copy.explicitTitle isEqual:@"Two"] && ![copy.shapes[1].identifier isEqual:@"u:00000000-0000-0000-0000-0000000000C2"]
 		  && [[defaults.values[TSLaTeXPanelButtonsKey][@"Custom"][1][@"Chosen"] uppercaseString] isEqual:[copy.shapes[1].identifier uppercaseString]], @"duplicate: an explicit choice follows to the new shape");
 	store = StoreWith(V(@{@"Custom": @[@{@"ID": b1, @"Shapes": @[@{@"ID": @"u:00000000-0000-0000-0000-0000000000C1", @"Command": @"a"}], @"Chosen": @"u:00000000-0000-0000-0000-0000000000C9"},
-		@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/section", @"Command": @""}]}]}), &defaults);
+		@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/part", @"Command": @""}, @{@"ID": @"Customized.0/chapter", @"Command": @""}, @{@"ID": @"Customized.0/section", @"Command": @""}]}]}), &defaults);
 	[store duplicateCustomButton:b1 copy:&copy];
 	Check(copy.chosenShapeIdentifier == nil && defaults.values[TSLaTeXPanelButtonsKey][@"Custom"][1][@"Chosen"] == nil, @"duplicate: a choice of a shape that is not there is no choice in the copy");
 	[store duplicateCustomButton:@"Customized.0" copy:&copy];
@@ -614,9 +618,10 @@ static void CheckMigration(void)
 	Migrated(With(@"Customized", pairs), nil, &result, &store);
 	TSLaTeXPanelButton *section = [store buttonWithIdentifier:@"Customized.0"], *subsection = [store buttonWithIdentifier:@"Customized.1"];
 	TSLaTeXPanelFace *face = [store.catalog faceOfButton:section language:nil];
-	Check([face.title isEqual:@"Section"] && !face.enabled && [subsection.explicitTitle isEqual:@"Subsection"] && [[store buttonWithIdentifier:@"Customized.2"].explicitTitle isEqual:@"My title"]
+	Check([face.title isEqual:@"Section"] && face.enabled && [[section shapeWithIdentifier:@"Customized.0/section"].command isEqual:@""] && [section.displayedShape.identifier isEqual:@"Customized.0/part"]
+		  && [subsection.explicitTitle isEqual:@"Subsection"] && [[store buttonWithIdentifier:@"Customized.2"].explicitTitle isEqual:@"My title"]
 		  && [store buttonWithIdentifier:@"Customized.3"].explicitTitle == nil && [store buttonsOfGroup:@"Customized"].count == 12,
-		  @"migration: (Section, \"\") is a draft named Section; a title it came with over plain text stays; a new title stays; the odd one out is left");
+		  @"migration: (Section, \"\") makes section a draft of the button named Section, part shown; a title it came with over plain text stays; a new title stays; the odd one out is left");
 	// A broken file: unusable, and the former choices taken.
 	value = Migrated([@"not a property list" dataUsingEncoding:NSUTF8StringEncoding], shapes, &result, NULL);
 	Check(result == TSLaTeXPanelMigrationResultUnusable && value[@"Buttons"][@"Symbols.52"] != nil, @"migration: a broken file is unusable; the former choices are taken");
@@ -634,7 +639,7 @@ static void CheckMigration(void)
 	Check([store migrateIfNeeded] == TSLaTeXPanelMigrationResultUnreadable && defaults.values[TSLaTeXPanelButtonsKey] == nil, @"migration: the file a broken link: nothing recorded");
 	[NSFileManager.defaultManager removeItemAtPath:[home stringByAppendingPathComponent:@"Elsewhere/completion.plist"] error:NULL];
 	[[NSPropertyListSerialization dataWithPropertyList:changedCustom format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL] writeToFile:[home stringByAppendingPathComponent:@"Elsewhere/completion.plist"] atomically:YES];
-	Check([store migrateIfNeeded] == TSLaTeXPanelMigrationResultImported && [[[store buttonWithIdentifier:@"Customized.0"].shapes.firstObject command] isEqual:@"\\mysection"],
+	Check([store migrateIfNeeded] == TSLaTeXPanelMigrationResultImported && [[[store buttonWithIdentifier:@"Customized.0"] shapeWithIdentifier:@"Customized.0/section"].command isEqual:@"\\mysection"],
 		  @"migration: through a link that leads to the file again: imported");
 	chmod([home stringByAppendingPathComponent:@"Library"].fileSystemRepresentation, 0);
 	TSLaTeXPanelStore *locked = MakeStore([TSMemoryDefaults new], &home);
@@ -817,15 +822,20 @@ static void CheckHidden(void)
 		  [NSString stringWithFormat:@"rescue: choosing the shape shown brings it out of Removed %@", defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Symbols.52"]]);
 }
 
-static TSLaTeXPanelCatalog *CatalogChangedAt(NSString *identifier, void (^change)(NSMutableArray *shapes))
+static TSLaTeXPanelCatalog *CatalogEntryChangedAt(NSString *identifier, void (^change)(NSMutableDictionary *entry))
 {
 	NSMutableDictionary *plist = [[NSPropertyListSerialization propertyListWithData:[NSData dataWithContentsOfFile:[Work stringByAppendingPathComponent:@"../DefaultButtons.plist"]]
 		options:NSPropertyListMutableContainersAndLeaves format:NULL error:NULL] mutableCopy];
 	for (NSMutableDictionary *group in plist[@"Groups"])
 		for (NSMutableDictionary *entry in group[@"Buttons"])
 			if ([entry[@"ID"] isEqual:identifier])
-				change(entry[@"Shapes"]);
+				change(entry);
 	return [[TSLaTeXPanelCatalog alloc] initWithPropertyList:plist];
+}
+
+static TSLaTeXPanelCatalog *CatalogChangedAt(NSString *identifier, void (^change)(NSMutableArray *shapes))
+{
+	return CatalogEntryChangedAt(identifier, ^(NSMutableDictionary *entry) { change(entry[@"Shapes"]); });
 }
 
 static TSLaTeXPanelCatalog *CatalogChanged(void (^change)(NSMutableArray *shapes))
@@ -882,31 +892,39 @@ static void CheckFormerNumbers(void)
 	completion[@"Math"] = math;
 	completion[@"Customized"] = custom;
 	value = migrate(Catalog, completion, nil, &store);
-	Check(value[@"Buttons"] == nil && [[store buttonWithIdentifier:@"Customized.0"].shapes.firstObject.identifier isEqual:@"Customized.0/section"]
-		  && [[store buttonWithIdentifier:@"Customized.0"].displayedShape.command isEqual:@"\\myempty"] && [[store buttonWithIdentifier:@"Symbols.52"].displayedShape.command isEqual:@"\\emptyset "],
+	Check(value[@"Buttons"] == nil && [[[store buttonWithIdentifier:@"Customized.0"] shapeWithIdentifier:@"Customized.0/section"].command isEqual:@"\\myempty"]
+		  && [[store buttonWithIdentifier:@"Customized.0"].displayedShape.identifier isEqual:@"Customized.0/section"] && [[store buttonWithIdentifier:@"Symbols.52"].displayedShape.command isEqual:@"\\emptyset "],
 		  [NSString stringWithFormat:@"former numbers: the custom command into its shape, Math not taken %@", value]);
 	// A pair as TeXShop came with it is kept as it is now, though the command now differs (Customized.6, 11).
 	value = migrate(Catalog, Bundled, nil, &store);
 	Check(value[@"Custom"] == nil && [[store buttonWithIdentifier:@"Customized.6"].displayedShape.command isEqual:@"\\href{#SEL##INS#}{\u2022}"]
 		  && [[store buttonWithIdentifier:@"Customized.11"].displayedShape.command isEqual:@"\\maketitle "] && [store buttonWithIdentifier:@"Customized.6"].explicitTitle == nil,
 		  [NSString stringWithFormat:@"former numbers: the pairs TeXShop came with are the buttons of this version %@", value]);
-	// A catalog with varnothing first: the shape a number gives, whatever its place; no number, nothing.
+	// A catalog with varnothing first, emptyset still its default: the shape a number gives, whatever its place, chosen
+	// only when it is not shown anyway; no number, nothing.
 	TSLaTeXPanelCatalog *reordered = CatalogChanged(^(NSMutableArray *shapes) { [shapes exchangeObjectAtIndex:0 withObjectAtIndex:1]; });
 	value = migrate(reordered, completion, @{@"emptyset": @0}, &store);
 	TSLaTeXPanelButton *button = [store buttonWithIdentifier:@"Symbols.52"];
-	Check([value[@"Buttons"][@"Symbols.52"] isEqual:@{@"Chosen": @"Symbols.52/emptyset"}] && [button.displayedShape.command isEqual:@"\\emptyset "]
-		  && [[button shapeWithIdentifier:@"Symbols.52/varnothing"].command isEqual:@"\\varnothing "], @"former numbers: shapes in another order, emptyset = 0 chooses emptyset");
+	Check([button.shapes.firstObject.identifier isEqual:@"Symbols.52/varnothing"] && value[@"Buttons"][@"Symbols.52"] == nil && [button.displayedShape.command isEqual:@"\\emptyset "]
+		  && [[button shapeWithIdentifier:@"Symbols.52/varnothing"].command isEqual:@"\\varnothing "], @"former numbers: shapes in another order, emptyset = 0 is emptyset, shown anyway");
 	value = migrate(reordered, completion, @{@"emptyset": @1}, &store);
-	Check(value[@"Buttons"][@"Symbols.52"] == nil && [[store buttonWithIdentifier:@"Symbols.52"].displayedShape.command isEqual:@"\\varnothing "],
-		  @"former numbers: shapes in another order, emptyset = 1 is varnothing, shown anyway");
+	Check([value[@"Buttons"][@"Symbols.52"] isEqual:@{@"Chosen": @"Symbols.52/varnothing"}] && [[store buttonWithIdentifier:@"Symbols.52"].displayedShape.command isEqual:@"\\varnothing "],
+		  @"former numbers: shapes in another order, emptyset = 1 chooses varnothing");
 	value = migrate(reordered, nil, nil, &store);
 	Check(value[@"Buttons"] == nil && [value[@"ImportedCompletion"][@"Result"] isEqual:@"none"], @"former numbers: shapes in another order, nothing stored: nothing written");
-	// A catalog without the shape a custom button's command goes into: the command as a shape of the user's, first.
-	TSLaTeXPanelCatalog *renumbered = CatalogChangedAt(@"Customized.0", ^(NSMutableArray *shapes) { shapes[0][@"ID"] = @"Customized.0/later"; });
+	// A catalog without the shape a custom button's command goes into (section renamed later, its default): the command
+	// as a shape of the user's, first.
+	TSLaTeXPanelCatalog *renumbered = CatalogEntryChangedAt(@"Customized.0", ^(NSMutableDictionary *entry) {
+		for (NSMutableDictionary *shape in entry[@"Shapes"])
+			if ([shape[@"ID"] isEqual:@"Customized.0/section"])
+				shape[@"ID"] = @"Customized.0/later";
+		entry[@"Default"] = @"Customized.0/later";
+	});
+	NSUInteger came = [renumbered defaultButtonWithIdentifier:@"Customized.0"].shapes.count;
 	value = migrate(renumbered, completion, nil, &store);
 	button = [store buttonWithIdentifier:@"Customized.0"];
-	Check(button.shapes.count == 2 && TSLaTeXPanelIsUserIdentifier(button.shapes[0].identifier) && [button.displayedShape.command isEqual:@"\\myempty"]
-		  && [button.shapes[1].identifier isEqual:@"Customized.0/later"], [NSString stringWithFormat:@"former numbers: the shape of the custom command gone: a shape of the user's first %@", button.shapes]);
+	Check(came == 3 && button.shapes.count == came + 1 && TSLaTeXPanelIsUserIdentifier(button.shapes[0].identifier) && [button.displayedShape.command isEqual:@"\\myempty"]
+		  && [button shapeWithIdentifier:@"Customized.0/later"] != nil, [NSString stringWithFormat:@"former numbers: the shape of the custom command gone: a shape of the user's first %@", button.shapes]);
 	TSLaTeXPanelCatalog *dropped = CatalogChanged(^(NSMutableArray *shapes) { [shapes removeObjectAtIndex:0]; });
 	value = migrate(dropped, nil, @{@"emptyset": @0}, &store);
 	Check(value[@"Buttons"] == nil, @"former numbers: a number whose shape is gone keeps nothing");
@@ -996,15 +1014,16 @@ static void CheckKindsAndKeptElements(void)
 	NSDictionary *entry = defaults.values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Symbols.52"];
 	Check(TSLaTeXPanelPropertyListsEqual(entry, (@{@"Removed": @[@"Symbols.52/varnothing"], @"Shapes": @[@{@"ID": @"Symbols.52/emptyset", @"Command": @"new", @"Extra": @"keep"}]})),
 		  [NSString stringWithFormat:@"hidden: the element rescued keeps Extra %@", entry]);
-	// ③: Reset Button of a custom button TeXShop comes with keeps the later elements of its shape.
-	custom = @[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/section", @"Command": @"\\x"}, @{@"ID": @"Customized.0/section", @"Command": @42}]}];
+	// ③: Reset Button of a custom button TeXShop comes with (Customized.1, of one shape) keeps the later elements of its shape.
+	custom = @[@{@"ID": @"Customized.1", @"Shapes": @[@{@"ID": @"Customized.1/subsection", @"Command": @"\\x"}, @{@"ID": @"Customized.1/subsection", @"Command": @42}]}];
 	store = StoreWith(V(@{@"Custom": custom}), &defaults);
-	[store resetButton:@"Customized.0"];
+	[store resetButton:@"Customized.1"];
 	now = defaults.values[TSLaTeXPanelButtonsKey][@"Custom"];
 	NSArray *problems = nil;
-	Check(TSLaTeXPanelPropertyListsEqual(now, (@[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/section"}, @{@"ID": @"Customized.0/section", @"Command": @42}]}]))
+	Check([Catalog defaultButtonWithIdentifier:@"Customized.1"].shapes.count == 1
+		  && TSLaTeXPanelPropertyListsEqual(now, (@[@{@"ID": @"Customized.1", @"Shapes": @[@{@"ID": @"Customized.1/subsection"}, @{@"ID": @"Customized.1/subsection", @"Command": @42}]}]))
 		  && [store exportedDataWithProblems:&problems] == nil && problems.count == 1,
-		  [NSString stringWithFormat:@"hidden: Reset Button of Customized.0 keeps its later element, which Export still finds %@ %@", now, problems]);
+		  [NSString stringWithFormat:@"hidden: Reset Button of Customized.1 keeps its later element, which Export still finds %@ %@", now, problems]);
 }
 
 static void CheckAdviceAndLosses(void)
@@ -1070,12 +1089,12 @@ static void CheckSecondAudit(void)
 	Check(TSLaTeXPanelPropertyListsEqual(entry, (@{@"Shapes": @[@{@"ID": @"Symbols.52/emptyset", @"Style": @"keep"}]})) && [[store buttonWithIdentifier:@"Symbols.52"] isEqual:[Catalog defaultButtonWithIdentifier:@"Symbols.52"]] && lost == 1,
 		  [NSString stringWithFormat:@"second 01: Reset Button, asked, keeps a key inside a shape, drops a shape of the user's and its repeat (%lu) %@", (unsigned long)lost, entry]);
 	// The custom button TeXShop comes with, with an unknown shape.
-	NSDictionary *futureCustom = @{@"ID": @"Customized.0/Future", @"Extra": @"keep"};
-	store = StoreWith(V(@{@"Custom": @[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/section", @"Command": @"changed"}, futureCustom]}]}), &defaults);
-	[store resetButton:@"Customized.0"];
+	NSDictionary *futureCustom = @{@"ID": @"Customized.1/Future", @"Extra": @"keep"};
+	store = StoreWith(V(@{@"Custom": @[@{@"ID": @"Customized.1", @"Shapes": @[@{@"ID": @"Customized.1/subsection", @"Command": @"changed"}, futureCustom]}]}), &defaults);
+	[store resetButton:@"Customized.1"];
 	NSArray *custom = defaults.values[TSLaTeXPanelButtonsKey][@"Custom"];
-	Check(TSLaTeXPanelPropertyListsEqual(custom, (@[@{@"ID": @"Customized.0", @"Shapes": @[@{@"ID": @"Customized.0/section"}, futureCustom]}])) && [[store buttonWithIdentifier:@"Customized.0"] isEqual:[Catalog defaultButtonWithIdentifier:@"Customized.0"]],
-		  [NSString stringWithFormat:@"second 01: Reset Button of Customized.0 keeps an unknown shape %@", custom]);
+	Check(TSLaTeXPanelPropertyListsEqual(custom, (@[@{@"ID": @"Customized.1", @"Shapes": @[@{@"ID": @"Customized.1/subsection"}, futureCustom]}])) && [[store buttonWithIdentifier:@"Customized.1"] isEqual:[Catalog defaultButtonWithIdentifier:@"Customized.1"]],
+		  [NSString stringWithFormat:@"second 01: Reset Button of Customized.1 keeps an unknown shape %@", custom]);
 	// The ID of the shape set back stays when a later element of it follows, also when a shape of the user's went before.
 	store = StoreWith(V(@{@"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": User(8), @"Command": @"\\u"}, @{@"ID": @"Symbols.52/varnothing", @"Command": @"\\v"}, @{@"ID": @"Symbols.52/varnothing", @"Command": @"\\w"}]}}}), &defaults);
 	[store resetButton:@"Symbols.52"];
@@ -1575,7 +1594,7 @@ static void CheckBracketKeys(void)
 		  && [TSLaTeXPanelShapeName(@"\\bigl(#SEL##INS#\\bigr)") isEqual:@"\\bigl(\\bigr)"] && [TSLaTeXPanelShapeName(@"(#SEL##INS#)") isEqual:@"()"],
 		  @"brackets: the identifiers of the shapes, and names such as () and \\bigl(\\bigr)");
 	Check([[Catalog buttonIdentifierOfTag:8 inGroup:@"Symbols"] isEqual:@"Symbols.8"] && [[Catalog buttonIdentifierOfTag:9 inGroup:@"Symbols"] isEqual:@"Symbols.9"]
-		  && [ShapeIDs([Catalog defaultButtonWithIdentifier:@"Symbols.8"]) isEqual:(@[@"Symbols.8/cdots"])] && [Catalog defaultButtonWithIdentifier:@"Symbols.55"] == nil,
+		  && [ShapeIDs([Catalog defaultButtonWithIdentifier:@"Symbols.8"]) isEqual:(@[@"Symbols.8/cdots", @"Symbols.8/dotsi"])] && [Catalog defaultButtonWithIdentifier:@"Symbols.55"] == nil,
 		  @"brackets: tags 8 and 9 are \\cdots and \\vdots; no tag beyond the page");
 	TSLaTeXPanelStore *store = StoreWith(nil, NULL);
 	Check([[store buttonOfTag:1 inGroup:@"Symbols"].identifier isEqual:@"Symbols.1"] && [store buttonOfTag:30 inGroup:@"Greek"] == nil,
@@ -1889,34 +1908,17 @@ static void CheckMarks(void)
 	Check(![store isButtonContentChanged:@"Symbols.52"] && ![store hasStoredEntryForButton:@"Symbols.52"], @"marks: no mark while Buttons is not of its kind");
 }
 
-// The default shapes of the catalog (Default, §2.2), with a catalog for the checks made from the one of the source
-// tree: Typeface.20 (the sizes of type, in the order of meaning, small its default) and Customized.0 (part, chapter and
-// section, section its default and its former entry), with Default or not.
+// The default shapes of the catalog (Default, §2.2), with the catalog of the source tree, whose buttons all have one:
+// Typeface.20 (the sizes of type, in the order of meaning, small its default) and Customized.0 (part, chapter and
+// section, section its default and its former entry) among them; or the same catalog with no Default at all.
 static TSLaTeXPanelCatalog *CatalogWithDefaults(BOOL defaults, void (^_Nullable more)(NSMutableDictionary *plist))
 {
 	NSMutableDictionary *plist = [NSPropertyListSerialization propertyListWithData:[NSData dataWithContentsOfFile:[Work stringByAppendingPathComponent:@"../DefaultButtons.plist"]]
 		options:NSPropertyListMutableContainersAndLeaves format:NULL error:NULL];
-	for (NSMutableDictionary *group in plist[@"Groups"]) {
-		if ([group[@"Name"] isEqual:@"Typeface"]) {
-			NSMutableArray *shapes = [NSMutableArray array];
-			for (NSString *size in @[@"Huge", @"huge", @"LARGE", @"Large", @"large", @"normalsize", @"small", @"footnotesize", @"scriptsize", @"tiny"])
-				[shapes addObject:[@{@"ID": [@"Typeface.20/" stringByAppendingString:size], @"Command": [NSString stringWithFormat:@"{\\%@ #SEL##INS#}", size],
-									 @"TitleBase": [@"\\" stringByAppendingString:size]} mutableCopy]];
-			NSMutableDictionary *button = [@{@"ID": @"Typeface.20", @"Tag": @20, @"Mode": @"t", @"Shapes": shapes} mutableCopy];
-			if (defaults)
-				button[@"Default"] = @"Typeface.20/small";
-			[group[@"Buttons"] addObject:button];
-			group[@"Rows"] = @6;
-			group[@"EmptyTags"] = [@[@21, @22, @23] mutableCopy];
-		}
-		for (NSMutableDictionary *button in group[@"Buttons"])
-			if ([button[@"ID"] isEqual:@"Customized.0"]) {
-				[button[@"Shapes"] insertObject:[@{@"ID": @"Customized.0/part", @"Command": @"\\part{#SEL##INS#}"} mutableCopy] atIndex:0];
-				[button[@"Shapes"] insertObject:[@{@"ID": @"Customized.0/chapter", @"Command": @"\\chapter{#SEL##INS#}"} mutableCopy] atIndex:1];
-				if (defaults)
-					button[@"Default"] = @"Customized.0/section";
-			}
-	}
+	if (!defaults)
+		for (NSMutableDictionary *group in plist[@"Groups"])
+			for (NSMutableDictionary *button in group[@"Buttons"])
+				[button removeObjectForKey:@"Default"];
 	if (more)
 		more(plist);
 	return [[TSLaTeXPanelCatalog alloc] initWithPropertyList:plist];
@@ -1938,7 +1940,12 @@ static void CheckDefaultShapes(void)
 {
 	TSLaTeXPanelCatalog *catalog = CatalogWithDefaults(YES, nil);
 	Check(catalog != nil && [[catalog defaultButtonWithIdentifier:@"Typeface.20"].defaultShapeIdentifier isEqual:SizeShape(@"small")]
-		  && [catalog defaultButtonWithIdentifier:@"Symbols.52"].defaultShapeIdentifier == nil, @"Default: the catalog of the checks has it on Typeface.20 only of the sizes");
+		  && [ShapeIDs([catalog defaultButtonWithIdentifier:@"Typeface.20"]).firstObject isEqual:SizeShape(@"Huge")]
+		  && [[catalog defaultButtonWithIdentifier:@"Customized.0"].defaultShapeIdentifier isEqual:@"Customized.0/section"]
+		  && [ShapeIDs([catalog defaultButtonWithIdentifier:@"Customized.0"]) isEqual:(@[@"Customized.0/part", @"Customized.0/chapter", @"Customized.0/section"])]
+		  && [[catalog defaultButtonWithIdentifier:@"Symbols.52"].defaultShapeIdentifier isEqual:@"Symbols.52/emptyset"]
+		  && [CatalogWithDefaults(NO, nil) defaultButtonWithIdentifier:@"Typeface.20"].defaultShapeIdentifier == nil,
+		  @"Default: the catalog has it, small of the sizes (Huge first) and section of part, chapter and section; the one without has none");
 	// (a) Nothing changed: small inserted, Huge first in the chevron (the two apart), no entry.
 	TSHookedDefaults *defaults = [TSHookedDefaults new];
 	TSLaTeXPanelStore *store = StoreOfCatalog(catalog, defaults, NULL);

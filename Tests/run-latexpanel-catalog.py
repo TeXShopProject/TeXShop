@@ -9,9 +9,9 @@ number and places in the shapes of a button; the numbers each version of the lay
 The layout file is the one --layout names, else LATEX_PANEL_LAYOUT, else the one in the TeXShop-audit folder next to the
 repository (make-latexpanel-catalog.py).
 
-The default shapes (Default, §2.2 of the specification) are checked with layout files made from that one and with the
-layout file whose buttons all have one (--default-layout, else DEFAULT_LAYOUT_NAME beside the layout file), made into
-catalogs in a temporary folder only (the catalog of the source tree stays as it is): Default copied only where the
+The default shapes (Default, §2.2 of the specification) are checked with layout files made from that one (the Default of
+every button taken away but those of a few) and with a layout file whose buttons all have one (--default-layout, else the
+layout file itself), made into catalogs in a temporary folder only (the catalog of the source tree stays as it is): Default copied only where the
 layout file has it, the generator stopping at a Default that is not one of the button's own shapes with a command and
 at a MeaningOrder that is not the order of Shapes, the first shape of Typeface.20 Huge and its implicit one small, and
 TSLaTeXPanelCatalog reading each Default (LaTeXPanelCatalogChecks.m --defaults).
@@ -34,19 +34,28 @@ if not layout_file.exists():
 layout = json.loads(layout_file.read_text(encoding='utf-8'))
 # The compiled panels are read once for every catalog made here.
 make_catalog.nib_facts = functools.lru_cache(maxsize=None)(make_catalog.nib_facts)
-DEFAULT_LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第21版.json'
 _parser = argparse.ArgumentParser(add_help=False)
-_parser.add_argument('--default-layout', default=str(layout_file.parent / DEFAULT_LAYOUT_NAME))
+_parser.add_argument('--default-layout', default=str(layout_file))
 default_layout_file = Path(_parser.parse_known_args(sys.argv[1:])[0].default_layout)
 
 # What each version of the layout file has, stated here once (the checks below and LaTeXPanelCatalogChecks.m compare the
 # catalog with it). A new version of the layout file is taken in by adding its row: the version is the file's Version.
+# The columns and rows of the pages, the same in every version but where a version says otherwise.
+MATRICES = {'Math': [11, 5], 'Greek': [11, 5], 'Symbols': [11, 5], 'ArrowsLogic': [11, 5], 'International': [11, 5],
+            'Functions': [6, 6], 'Environments': [4, 7], 'Customized': [6, 5]}
 EXPECTED = {
-    '第10版': {'Buttons': 350, 'Shapes': 440, 'LegacyKeys': 23, 'MarkedShapes': 15, 'Marks': 27,
+    '第10版': {'Buttons': 350, 'Shapes': 440, 'LegacyKeys': 23, 'MarkedShapes': 15, 'Marks': 27, 'Aliased': 5,
                'NeedsSelection': ['Environments.25/begin'],
+               'Matrices': dict(MATRICES, Typeface=[4, 5]),
                'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
                          'International': list(range(35, 44)), 'Functions': [34, 35], 'Environments': [26, 27],
                          'Typeface': [], 'Customized': []}},
+    '第22版': {'Buttons': 358, 'Shapes': 713, 'LegacyKeys': 23, 'MarkedShapes': 23, 'Marks': 35, 'Aliased': 33,
+               'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
+               'Matrices': dict(MATRICES, Typeface=[4, 6]),
+               'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
+                         'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
+                         'Typeface': [21, 22, 23], 'Customized': []}},
 }
 if layout.get('Version') not in EXPECTED:
     sys.exit('FAIL: the layout file is %s: add what it has to EXPECTED in %s' % (layout.get('Version'), Path(__file__).name))
@@ -60,7 +69,8 @@ MARK = '•'
 
 def sel_argument(command, at):
     """The text of the argument #SEL# at `at` is in: the innermost {…} or […] around it (not \\{ or \\[), else the cell
-    of a table, the part of a pair of delimiters or the line around it (between &, \\\\, \\middle and line ends)."""
+    of a table, the part of a pair of delimiters or the line around it (between &, \\\\, \\middle, \\mid, \\bigm and its
+    larger sizes, and line ends)."""
     escaped = lambda i: i > 0 and command[i - 1] == '\\'
     depth, start = 0, None
     for i in range(at - 1, -1, -1):
@@ -88,7 +98,7 @@ def sel_argument(command, at):
                     return command[start + 1:j]
                 depth -= 1
         return command[start + 1:]
-    separators = ('&', '\\\\', '\n', '\\middle')
+    separators = ('&', '\\\\', '\n', '\\middle', '\\mid', '\\bigm', '\\Bigm', '\\biggm', '\\Biggm')
     before = max(command.rfind(s, 0, at) for s in separators)
     after = [k for k in (command.find(s, at) for s in separators) if k >= 0]
     return command[before + 1:min(after) if after else len(command)]
@@ -111,6 +121,7 @@ def check_plist(catalog):
     for group in layout['Groups']:
         mine = by_name.get(group['Name'], {})
         check((mine.get('Columns'), mine.get('Rows')) == (group['Columns'], group['Rows']), '%s: columns and rows' % group['Name'])
+        check([group['Columns'], group['Rows']] == EXPECT['Matrices'][group['Name']], '%s: %s columns and rows in the layout file' % (group['Name'], EXPECT['Matrices'][group['Name']]))
         if group['Name'] != 'Customized':
             check(mine.get('EmptyTags') == EMPTY[group['Name']], '%s: the empty places are %s, not %s' % (group['Name'], EMPTY[group['Name']], mine.get('EmptyTags')))
             check(sorted(set(range(group['Columns'] * group['Rows'])) - {b['Tag'] for b in group['Buttons']}) == EMPTY[group['Name']],
@@ -228,6 +239,9 @@ def check_defaults(generator=make_catalog, catalog_source=None, button_source=No
         if not ok:
             failures.append('Default: ' + what)
 
+    def buttons_of(group):
+        return [b for b in group['Buttons'] if b]
+
     def button_of(probe, identifier):
         return next(b for g in probe['Groups'] for b in g['Buttons'] if b and b['ID'] == identifier)
 
@@ -240,8 +254,12 @@ def check_defaults(generator=make_catalog, catalog_source=None, button_source=No
             return 'stopped otherwise: %r' % error
         return False
 
-    # Copied only where the layout file gives it, wherever the shape is in the order.
+    # Copied only where the layout file gives it, wherever the shape is in the order: the Default of every other button
+    # taken away.
     probe = copy.deepcopy(layout)
+    for group in probe['Groups']:
+        for button in buttons_of(group):
+            button.pop('Default', None)
     given = {'Symbols.52': 'Symbols.52/varnothing', 'Typeface.2': 'Typeface.2/textsl', 'Customized.0': 'Customized.0/section'}
     for identifier, shape in given.items():
         button_of(probe, identifier)['Default'] = shape
