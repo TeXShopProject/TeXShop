@@ -48,6 +48,8 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 @property (copy) NSDictionary<NSString *, NSString *> *buttonsByShape;
 @property (copy) NSArray<NSString *> *legacyCustomTitles;
 @property (copy) NSArray<NSString *> *legacyCustomCommands;
+@property (copy) NSDictionary<NSString *, TSLaTeXPanelButton *> *formerCustomButtons;
+@property (copy) NSDictionary<NSString *, NSString *> *formerCustomTitles;
 @property (copy) NSArray<NSString *> *legacyShapesKeys;
 @property (copy) NSDictionary<NSString *, NSDictionary *> *legacyShapes;
 @property (copy) NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *groupTitles;
@@ -171,6 +173,39 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 	}
 	self.legacyCustomTitles = legacyTitles;
 	self.legacyCustomCommands = legacyCommands;
+	// The buttons of the Document page before it was laid out again, by their identifiers then: one whose shapes or
+	// Default cannot be read is left out (an element of it is then kept as it is).
+	NSMutableDictionary<NSString *, TSLaTeXPanelButton *> *formerButtons = [NSMutableDictionary dictionary];
+	NSMutableDictionary<NSString *, NSString *> *formerTitles = [NSMutableDictionary dictionary];
+	NSDictionary *former = TSValueOfClass(propertyList[@"FormerCustom"], [NSDictionary class]) ?: @{};
+	for (id key in former) {
+		NSString *identifier = TSValueOfClass(key, [NSString class]);
+		NSDictionary *button = TSValueOfClass(former[key], [NSDictionary class]);
+		NSString *defaultShape = TSValueOfClass(button[@"Default"], [NSString class]);
+		NSMutableArray<TSLaTeXPanelShape *> *shapes = [NSMutableArray array];
+		BOOL whole = identifier != nil && defaultShape != nil;
+		for (id item in TSValueOfClass(button[@"Shapes"], [NSArray class]) ?: @[]) {
+			NSDictionary *shape = TSValueOfClass(item, [NSDictionary class]);
+			NSString *shapeIdentifier = TSValueOfClass(shape[@"ID"], [NSString class]), *command = TSValueOfClass(shape[@"Command"], [NSString class]);
+			if (shapeIdentifier == nil || [command length] == 0) {
+				whole = NO;
+				break;
+			}
+			[shapes addObject:[[TSLaTeXPanelShape alloc] initWithIdentifier:shapeIdentifier command:command defaultCommand:command pictureName:nil]];
+		}
+		if (!whole || [shapes count] == 0)
+			continue;
+		TSLaTeXPanelButton *model = [[TSLaTeXPanelButton alloc] initWithIdentifier:identifier group:TSLaTeXPanelGroupCustomized
+																			shapes:shapes chosenShapeIdentifier:nil defaultShapeIdentifier:defaultShape];
+		if (model.defaultShape == nil)
+			continue;
+		formerButtons[identifier] = model;
+		NSString *title = TSValueOfClass(button[@"Title"], [NSString class]);
+		if (title != nil)
+			formerTitles[identifier] = title;
+	}
+	self.formerCustomButtons = formerButtons;
+	self.formerCustomTitles = formerTitles;
 	NSDictionary *legacyShapes = TSValueOfClass(propertyList[@"LegacyShapes"], [NSDictionary class]) ?: @{};
 	self.legacyShapes = legacyShapes;
 	NSMutableArray<NSString *> *keys = [NSMutableArray array];
@@ -281,6 +316,16 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 		if (TSValueOfClass(alias, [NSString class]) != nil)
 			[aliases addObject:alias];
 	return aliases;
+}
+
+- (TSLaTeXPanelButton *)formerCustomButtonWithIdentifier:(NSString *)identifier
+{
+	return self.formerCustomButtons[identifier];
+}
+
+- (NSString *)formerCustomTitleOfButton:(NSString *)identifier
+{
+	return self.formerCustomTitles[identifier];
 }
 
 - (NSString *)legacyIdentifierOfShapeIdentifier:(NSString *)shapeIdentifier

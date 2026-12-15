@@ -88,6 +88,12 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
 /// user's in an empty place when completion.plist is taken in.
 @property (readonly, copy) NSArray<NSString *> *legacyCustomTitles;
 @property (readonly, copy) NSArray<NSString *> *legacyCustomCommands;
+/// A button of the Document page before the page was laid out again (Customized.0 to Customized.11 then, which name
+/// other buttons now), by its very identifier then: its shapes as they came and its Default. Nil for any other
+/// identifier (no number is read from it).
+- (nullable TSLaTeXPanelButton *)formerCustomButtonWithIdentifier:(NSString *)identifier;
+/// The title that button had as it came; nil for any other identifier.
+- (nullable NSString *)formerCustomTitleOfButton:(NSString *)identifier;
 /// The keys under which the former versions kept the shapes chosen (LaTeXPanelShapes), in order.
 @property (readonly, copy) NSArray<NSString *> *legacyShapesKeys;
 /// The shape a number kept under a key of LaTeXPanelShapes meant, by a table fixed once and for all: not the order of

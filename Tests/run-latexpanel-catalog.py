@@ -578,7 +578,7 @@ def check_editions(generator=make_catalog, catalog_source=None, button_source=No
     groups = {g['Name']: g for g in made['Groups']}
     shapes = {s['ID']: s for g in made['Groups'] for b in g['Buttons'] for s in b['Shapes']}
     buttons = {b['ID']: b for g in made['Groups'] for b in g['Buttons']}
-    check(not {'Legacy', 'LegacyCustom', 'LegacyShapes'} & set(made) and 'LegacyKey' not in groups['Customized']
+    check(not {'Legacy', 'LegacyCustom', 'LegacyShapes', 'FormerCustom'} & set(made) and 'LegacyKey' not in groups['Customized']
           and not any(k in b for b in buttons.values() for k in ('LegacyTitle', 'LegacyCommand'))
           and not any('Legacy' in s for s in shapes.values()), 'the in-house catalog has nothing of the former versions')
     for group in inhouse['Groups']:

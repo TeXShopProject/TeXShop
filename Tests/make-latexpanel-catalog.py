@@ -26,6 +26,11 @@ What else it reads:
   commands of the twelve custom buttons the former versions came with, in their order (LegacyCustom), the only
   entries migration compares: an entry of completion.plist that is not one of them at its place becomes a button of
   the user's in an empty place.
+- Tests/Fixtures/LaTeXPanelFormerDocumentButtons.plist, the twelve buttons of the Document page of the catalog before
+  the page was laid out again (Customized.0 to Customized.11 of Resources/LaTeXPanel/DefaultButtons.plist at the parent
+  of c16c34cbe): their shapes, commands, Default and former title, as FormerCustom of the international catalog, by
+  which migration reads an element of Custom of that layout by its very identifier (the same identifiers mean other
+  buttons now).
 - The compiled panels, Resources/Interfaces/*.lproj/completionpanel1.2.nib, as the application loads them: the titles
   of their pages and the sizes of their cells (the least width of a button of words), which the layout file has not.
   A page they do not have yet takes its title from PAGE_TITLES and the cell size of the page of symbols.
@@ -52,6 +57,7 @@ import argparse, json, os, plistlib, re, subprocess, sys, tempfile
 root = Path(__file__).resolve().parents[1]
 CATALOG = root / 'Resources/LaTeXPanel/DefaultButtons.plist'
 BUNDLED = root / 'Tests/Fixtures/LaTeXPanelBundledCompletion.plist'
+FORMER_DOCUMENT = root / 'Tests/Fixtures/LaTeXPanelFormerDocumentButtons.plist'
 SURVEY = ['TeXShop 3.92', 'TeXShop 4.25', 'TeXShop 4.41.1 (in-house)', 'TeXShop 5.58', 'TeXShop 6.00']
 LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第23版.json'
 DEFAULT_LAYOUT = root.parent / 'TeXShop-audit' / LAYOUT_NAME
@@ -315,7 +321,21 @@ def make(layout, edition='international'):
                'MarkUsage': translated(layout['MarkUsage'], translations['MarkUsage'])}
     if international:
         catalog['LegacyCustom'], catalog['LegacyShapes'] = legacy, legacy_shapes
+        catalog['FormerCustom'] = former_custom()
     return catalog
+
+
+def former_custom():
+    """The buttons of the Document page before it was laid out again, by their identifiers then."""
+    former = plistlib.loads(FORMER_DOCUMENT.read_bytes())
+    buttons = {}
+    for button in former['Buttons']:
+        shapes = [{'ID': s['ID'], 'Command': s['Command']} for s in button['Shapes']]
+        assert button['ID'].startswith('Customized.') and button['Default'] in [s['ID'] for s in shapes], button['ID']
+        assert all(s['ID'].startswith(button['ID'] + '/') and s['Command'] for s in shapes), button['ID']
+        buttons[button['ID']] = {'Default': button['Default'], 'Title': button['Title'], 'Shapes': shapes}
+    assert len(buttons) == LEGACY_CUSTOM_COUNT, len(buttons)
+    return buttons
 
 
 def legacy_of(layout, groups, bundled, shape_ids):

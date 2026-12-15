@@ -106,6 +106,9 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelMigrationResult) {
 	TSLaTeXPanelMigrationResultReadOnly,
 	/// The stored value kept changing while it was written: nothing written, tried again at the next launch.
 	TSLaTeXPanelMigrationResultAbandoned,
+	/// The stored value could not be kept in the backups before it was changed: nothing written, not even the record,
+	/// tried again at the next launch.
+	TSLaTeXPanelMigrationResultHeld,
 };
 
 /// One write of the store: the stored value before and after it, whole and raw (nil for no value), for undo.
