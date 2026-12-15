@@ -18,6 +18,9 @@ static void Check(BOOL ok, NSString *what)
 }
 
 static TSLaTeXPanelCatalog *Catalog;
+// What the version of the layout file has (EXPECTED of run-latexpanel-catalog.py, in TS_LATEXPANEL_EXPECTED).
+static NSDictionary<NSString *, id> *Expected;
+
 
 static TSLaTeXPanelButton *Button(NSString *identifier)
 {
@@ -63,13 +66,14 @@ static void CheckGroups(void)
 			  [NSString stringWithFormat:@"matrices: %@ is %ld columns by %ld rows, tags from the top left row by row", group, (long)columns, (long)rows]);
 	}
 	// The empty places of the pages (the tags without a button TeXShop comes with).
-	NSDictionary<NSString *, NSIndexSet *> *empty = @{
-		@"Math": [NSIndexSet indexSet], @"Symbols": [NSIndexSet indexSet], @"Typeface": [NSIndexSet indexSet], @"Customized": [NSIndexSet indexSet],
-		@"Greek": ({ NSMutableIndexSet *set = [NSMutableIndexSet indexSetWithIndexesInRange:NSMakeRange(30, 3)]; [set addIndexesInRange:NSMakeRange(52, 3)]; set; }),
-		@"ArrowsLogic": [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(53, 2)],
-		@"International": [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(35, 9)],
-		@"Functions": [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(34, 2)],
-		@"Environments": [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(26, 2)]};
+	NSMutableDictionary<NSString *, NSIndexSet *> *empty = [NSMutableDictionary dictionary];
+	NSDictionary<NSString *, NSArray<NSNumber *> *> *emptyExpected = Expected[@"Empty"];
+	for (NSString *group in emptyExpected) {
+		NSMutableIndexSet *set = [NSMutableIndexSet indexSet];
+		for (NSNumber *tag in emptyExpected[group])
+			[set addIndex:[tag unsignedIntegerValue]];
+		empty[group] = set;
+	}
 	NSUInteger buttons = 0, shapes = 0;
 	for (NSString *group in Catalog.groups) {
 		NSIndexSet *expected = empty[group];
@@ -97,7 +101,7 @@ static void CheckGroups(void)
 				  [NSString stringWithFormat:@"empty places: %@ has no button in an empty place", group]);
 		}
 	}
-	Check(buttons == 350 && shapes == 440, [NSString stringWithFormat:@"catalog: 350 buttons and 440 shapes, not %lu and %lu", (unsigned long)buttons, (unsigned long)shapes]);
+	Check(buttons == [Expected[@"Buttons"] unsignedIntegerValue] && shapes == [Expected[@"Shapes"] unsignedIntegerValue], [NSString stringWithFormat:@"catalog: %@ buttons and %@ shapes, not %lu and %lu", Expected[@"Buttons"], Expected[@"Shapes"], (unsigned long)buttons, (unsigned long)shapes]);
 	Check([[Catalog titleOfGroup:@"ArrowsLogic" language:@"ja"] isEqual:@"矢印・論理"] && [[Catalog titleOfGroup:@"ArrowsLogic" language:nil] isEqual:@"Arrows & Logic"]
 		  && [[Catalog titleOfGroup:@"Functions" language:@"ja"] isEqual:@"関数"] && [[Catalog titleOfGroup:@"Math" language:@"xx"] isEqual:[Catalog titleOfGroup:@"Math" language:nil]],
 		  @"groups: the titles of the pages by language, Base for others");
@@ -141,7 +145,7 @@ static void CheckShapes(void)
 		  && [[Catalog legacyCommandOfButton:@"Customized.11"] isEqual:@"\\maketitle"] && [Shape(@"Customized.11/maketitle").command isEqual:@"\\maketitle "]
 		  && [[Catalog legacyShapeOfButton:@"Customized.6" number:0] isEqual:@"Customized.6/href"] && [Catalog legacyShapeOfButton:@"Customized.6" number:1] == nil,
 		  @"former versions: the titles and commands the custom buttons came with, and the shapes that took their places");
-	Check([Catalog.legacyShapesKeys count] == 23, [NSString stringWithFormat:@"former versions: 23 keys of LaTeXPanelShapes, not %lu", (unsigned long)[Catalog.legacyShapesKeys count]]);
+	Check([Catalog.legacyShapesKeys count] == [Expected[@"LegacyKeys"] unsignedIntegerValue], [NSString stringWithFormat:@"former versions: %@ keys of LaTeXPanelShapes, not %lu", Expected[@"LegacyKeys"], (unsigned long)[Catalog.legacyShapesKeys count]]);
 	Check([[Catalog legacyShapeOfKey:@"leqslant" number:0] isEqual:@"Symbols.12/leqslant"] && [[Catalog legacyShapeOfKey:@"leqslant" number:1] isEqual:@"Symbols.12/leq"]
 		  && [[Catalog legacyShapeOfKey:@"leqslant" number:2] isEqual:@"Symbols.12/leqq"] && [Catalog legacyShapeOfKey:@"leqslant" number:3] == nil
 		  && [Catalog legacyShapeOfKey:@"leqslant" number:-1] == nil, @"former versions: ≤ 0, 1, 2 are the third, first and second shapes; nothing out of range");
@@ -274,7 +278,7 @@ static void CheckTitleRules(void)
 				Check(![name containsString:@"\u2022"] && ![name containsString:@"\u2039"] && ![name containsString:@"#SEL#"],
 					  [NSString stringWithFormat:@"names: %@ is named without its marks and tokens (%@)", shape.identifier, name]);
 			}
-	Check(marked == 15, [NSString stringWithFormat:@"marks: 15 shapes have marks, not %lu", (unsigned long)marked]);
+	Check(marked == [Expected[@"MarkedShapes"] unsignedIntegerValue], [NSString stringWithFormat:@"marks: %@ shapes have marks, not %lu", Expected[@"MarkedShapes"], (unsigned long)marked]);
 }
 
 int main(int argc, char **argv)
@@ -282,6 +286,13 @@ int main(int argc, char **argv)
 	@autoreleasepool {
 		if (argc < 2)
 			return 2;
+		NSData *expected = [@(getenv("TS_LATEXPANEL_EXPECTED") ?: "") dataUsingEncoding:NSUTF8StringEncoding];
+		NSDictionary *read = [expected length] ? [NSJSONSerialization JSONObjectWithData:expected options:0 error:NULL] : nil;
+		if (![read isKindOfClass:[NSDictionary class]]) {
+			fprintf(stderr, "FAIL: TS_LATEXPANEL_EXPECTED gives what the layout file has (run-latexpanel-catalog.py)\n");
+			return 1;
+		}
+		Expected = read;
 		Catalog = [[TSLaTeXPanelCatalog alloc] initWithContentsOfURL:[NSURL fileURLWithPath:@(argv[1])]];
 		if (Catalog == nil) {
 			fprintf(stderr, "FAIL: the catalog cannot be read\n");

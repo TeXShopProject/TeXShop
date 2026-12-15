@@ -3,7 +3,7 @@
 make-latexpanel-catalog.py makes from the layout file, that it has what the layout file has (groups, rows of the panel,
 matrices, buttons, shapes, commands, pictures, Mode, titles, descriptions, NeedsSelection, aliases, the former keys),
 the empty places of its pages, the marks of its commands (after the first #INS#, never in the argument of #SEL#, the same
-number and places in the shapes of a button: 15 shapes, 27 marks), and, with TSLaTeXPanelCatalog
+number and places in the shapes of a button; the numbers each version of the layout file has are in EXPECTED), and, with TSLaTeXPanelCatalog
 (LaTeXPanelCatalogChecks.m), the titles of the buttons and the names and descriptions of their shapes.
 
 The layout file is the one --layout names, else LATEX_PANEL_LAYOUT, else the one in the TeXShop-audit folder next to the
@@ -26,8 +26,19 @@ if not layout_file.exists():
     sys.exit('FAIL: no layout file at %s: pass --layout or set LATEX_PANEL_LAYOUT' % layout_file)
 layout = json.loads(layout_file.read_text(encoding='utf-8'))
 
-EMPTY = {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
-         'International': list(range(35, 44)), 'Functions': [34, 35], 'Environments': [26, 27], 'Typeface': []}
+# What each version of the layout file has, stated here once (the checks below and LaTeXPanelCatalogChecks.m compare the
+# catalog with it). A new version of the layout file is taken in by adding its row: the version is the file's Version.
+EXPECTED = {
+    '第10版': {'Buttons': 350, 'Shapes': 440, 'LegacyKeys': 23, 'MarkedShapes': 15, 'Marks': 27,
+               'NeedsSelection': ['Environments.25/begin'],
+               'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
+                         'International': list(range(35, 44)), 'Functions': [34, 35], 'Environments': [26, 27],
+                         'Typeface': [], 'Customized': []}},
+}
+if layout.get('Version') not in EXPECTED:
+    sys.exit('FAIL: the layout file is %s: add what it has to EXPECTED in %s' % (layout.get('Version'), Path(__file__).name))
+EXPECT = EXPECTED[layout['Version']]
+EMPTY = {group: tags for group, tags in EXPECT['Empty'].items() if group != 'Customized'}
 UPPER = ['Math', 'Greek', 'Symbols', 'ArrowsLogic', 'International']
 LOWER = ['Functions', 'Environments', 'Typeface', 'Customized']
 TOKEN = re.compile(r'#(?:SEL|INS|PASTE)#|•')
@@ -109,13 +120,13 @@ def check_plist(catalog):
                     check(s.get(key) == theirs.get(key), '%s: %s' % (s['ID'], key))
                 check(bool(s.get('NeedsSelection')) == bool(theirs.get('NeedsSelection')), '%s: NeedsSelection' % s['ID'])
                 check(s.get('Legacy') == theirs.get('Legacy'), '%s: Legacy' % s['ID'])
-    check(buttons == 350 and shapes == 440, 'catalog: 350 buttons and 440 shapes, not %d and %d' % (buttons, shapes))
+    check(buttons == EXPECT['Buttons'] and shapes == EXPECT['Shapes'], 'catalog: %d buttons and %d shapes, not %d and %d' % (EXPECT['Buttons'], EXPECT['Shapes'], buttons, shapes))
     check(catalog.get('ModeUsage') == layout['ModeUsage'] and catalog.get('MarkUsage') == layout['MarkUsage'], 'catalog: ModeUsage and MarkUsage')
     needing = [s['ID'] for g in groups for b in g['Buttons'] for s in b['Shapes'] if s.get('NeedsSelection')]
-    check(needing == ['Environments.25/begin'], 'NeedsSelection: only Environments.25/begin, not %s' % needing)
+    check(needing == EXPECT['NeedsSelection'], 'NeedsSelection: only %s, not %s' % (EXPECT['NeedsSelection'], needing))
     # The former keys of LaTeXPanelShapes: the new shape of each number the layout file writes, none for null.
     legacy = catalog.get('LegacyShapes', {})
-    check(len(legacy) == 23 and len(layout['LegacyShapes']) == 23, 'LegacyShapes: 23 keys, not %d' % len(legacy))
+    check(len(legacy) == EXPECT['LegacyKeys'] and len(layout['LegacyShapes']) == EXPECT['LegacyKeys'], 'LegacyShapes: %d keys, not %d' % (EXPECT['LegacyKeys'], len(legacy)))
     for item in layout['LegacyShapes']:
         mine = legacy.get(item['LegacyKey'], {})
         expected = {n: v['NewShape'] for n, v in item['Values'].items() if v['NewShape'] is not None}
@@ -141,7 +152,7 @@ def check_plist(catalog):
                     if t == '#SEL#':
                         check(MARK not in sel_argument(command, at), '%s: no mark in the argument of #SEL#' % s['ID'])
             check(len(patterns) == 1, '%s: its shapes have marks in the same number and places' % b['ID'])
-    check(marked == 15 and marks == 27, 'marks: 15 shapes and 27 marks, not %d and %d' % (marked, marks))
+    check(marked == EXPECT['MarkedShapes'] and marks == EXPECT['Marks'], 'marks: %d shapes and %d marks, not %d and %d' % (EXPECT['MarkedShapes'], EXPECT['Marks'], marked, marks))
     return failures
 
 
@@ -160,7 +171,8 @@ def run_objc(catalog_path, catalog_source=None, button_source=None):
                         str(root / 'Tests/LaTeXPanelCatalogChecks.m'), *sources, '-o', str(binary)], check=True)
         home = tmp / 'home'; home.mkdir()
         private = tmp / 'tmp'; private.mkdir()
-        env = dict(os.environ, CFFIXED_USER_HOME=str(home), HOME=str(home), TMPDIR=str(private) + '/')
+        env = dict(os.environ, CFFIXED_USER_HOME=str(home), HOME=str(home), TMPDIR=str(private) + '/',
+                   TS_LATEXPANEL_EXPECTED=json.dumps(EXPECT))
         return subprocess.run([str(binary), str(catalog_path)], capture_output=True, text=True, timeout=120, env=env)
 
 
@@ -208,8 +220,9 @@ if __name__ == '__main__':
     for failure in failures:
         print(failure if failure.startswith('FAIL') else 'FAIL: ' + failure, file=sys.stderr)
     assert not failures, 'the catalog checks failed'
-    print('PASS: the catalog has what the layout file has: 9 groups in 2 rows, 350 buttons, 440 shapes, the empty places, '
-          'NeedsSelection, 23 former keys, and 27 marks in 15 shapes after the first #INS#, none in the argument of #SEL#')
+    print('PASS: the catalog has what the layout file (%s) has: 9 groups in 2 rows, %d buttons, %d shapes, the empty places, '
+          'NeedsSelection, %d former keys, and %d marks in %d shapes after the first #INS#, none in the argument of #SEL#'
+          % (layout['Version'], EXPECT['Buttons'], EXPECT['Shapes'], EXPECT['LegacyKeys'], EXPECT['Marks'], EXPECT['MarkedShapes']))
     if '--mutations' in sys.argv:
         only = [o for a in sys.argv if a.startswith('--only=') for o in a[len('--only='):].split(',')]
         wanted = lambda name: not only or any(o in name for o in only)
