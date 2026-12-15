@@ -655,6 +655,10 @@
 "Reinterpret: Discard Changes" = "Annuler les modifications";
 "There is no file to read again." = "Il n’y a aucun fichier à relire.";
 "The file could not be read in “%@”." = "Le fichier n’a pas pu être lu en « %@ ».";
+"Trash Aux Files could not finish." = "« Fichiers AUX à la corbeille » n’a pas pu se terminer.";
+"%@: could not look inside. %@" = "%@ : impossible d’en examiner le contenu. %@";
+"And %ld more." = "Et %ld de plus.";
+"The reason is not known." = "La raison n’est pas connue.";
 "It may have been saved in another encoding, or it may not be a text file." = "Il a peut-être été enregistré dans un autre encodage, ou ce n’est pas un fichier texte.";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "L’encodage indiqué par « %@ » dans le fichier diffère de l’encodage choisi.";
 "Undo: Change Encoding" = "Changer l’encodage";

@@ -655,6 +655,10 @@
 "Reinterpret: Discard Changes" = "Verwijder wijzigingen";
 "There is no file to read again." = "Er is geen bestand om opnieuw te lezen.";
 "The file could not be read in “%@”." = "Het bestand kon niet in ‘%@’ worden gelezen.";
+"Trash Aux Files could not finish." = "‘Wis Aux-bestanden’ kon niet worden voltooid.";
+"%@: could not look inside. %@" = "%@: de inhoud kon niet worden bekeken. %@";
+"And %ld more." = "En nog %ld.";
+"The reason is not known." = "De reden is niet bekend.";
 "It may have been saved in another encoding, or it may not be a text file." = "Het is misschien in een andere codering bewaard, of het is geen tekstbestand.";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "De codering die ‘%@’ in het bestand opgeeft, verschilt van de gekozen codering.";
 "Undo: Change Encoding" = "Wijzig codering";
