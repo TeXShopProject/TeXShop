@@ -54,9 +54,7 @@
                 <outlet property="nextButton" destination="392" id="397"/>
                 <outlet property="oLog" destination="xRk-6e-tp7" id="bkO-uh-G9z"/>
                 <outlet property="openSaveBox" destination="497" id="560"/>
-                <outlet property="openSaveBoxHS" destination="lZJ-dW-50l" id="bDu-bn-0cf"/>
                 <outlet property="openSaveView" destination="494" id="515"/>
-                <outlet property="openSaveViewHS" destination="Klp-Tg-vOe" id="Ka0-3Z-hM9"/>
                 <outlet property="outputText" destination="w7f-dp-tha" id="6Xb-Xe-ScV"/>
                 <outlet property="outputWindow" destination="120" id="134"/>
                 <outlet property="pLog" destination="JUb-ja-bfc" id="yOX-p7-BYo"/>
@@ -76,8 +74,6 @@
                 <outlet property="requestWindow" destination="209" id="213"/>
                 <outlet property="rightView" destination="2ir-qz-E9i" id="0rW-AU-V1m"/>
                 <outlet property="sLog" destination="tey-Ba-mLd" id="hy7-pA-deO"/>
-                <outlet property="saveFormatLabel" destination="wHr-oH-OAk" id="2Wo-7v-7Xe"/>
-                <outlet property="saveFormatMenu" destination="tEF-cI-5Tl" id="bAx-hJ-VKG"/>
                 <outlet property="sbackforthKK" destination="Fdj-Gh-B18" id="XFK-em-HsW"/>
                 <outlet property="scrapPDFKitView" destination="tu2-YB-FwA" id="xCc-ps-6Vc"/>
                 <outlet property="scrapPDFWindow" destination="VPv-WF-4Pu" id="RbS-y5-8Xp"/>
@@ -1431,14 +1427,10 @@ DQ
                 <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="497">
                     <rect key="frame" x="96" y="36" width="246" height="26"/>
                     <autoresizingMask key="autoresizingMask"/>
-                    <popUpButtonCell key="cell" type="push" title="-- DO NOT LOCALIZE THIS! --" bezelStyle="rounded" alignment="left" lineBreakMode="clipping" state="on" borderStyle="borderAndBezel" inset="2" arrowPosition="arrowAtCenter" preferredEdge="maxY" selectedItem="496" id="3880">
+                    <popUpButtonCell key="cell" type="push" bezelStyle="rounded" alignment="left" lineBreakMode="clipping" state="on" borderStyle="borderAndBezel" inset="2" arrowPosition="arrowAtCenter" preferredEdge="maxY" id="3880">
                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                         <font key="font" metaFont="message"/>
-                        <menu key="menu" title="OtherViews" id="507">
-                            <items>
-                                <menuItem title="-- DO NOT LOCALIZE THIS! --" state="on" id="496"/>
-                            </items>
-                        </menu>
+                        <menu key="menu" title="OtherViews" id="507"/>
                     </popUpButtonCell>
                 </popUpButton>
             </subviews>
@@ -2398,62 +2390,6 @@ Gw
                 <outlet property="myDocument" destination="-2" id="IHA-cl-a6p"/>
             </connections>
         </window>
-        <customView id="Klp-Tg-vOe" userLabel="OpenSaveHS">
-            <rect key="frame" x="0.0" y="0.0" width="359" height="80"/>
-            <autoresizingMask key="autoresizingMask"/>
-            <subviews>
-                <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="EQI-JF-Qtw">
-                    <rect key="frame" x="12" y="45" width="82" height="17"/>
-                    <autoresizingMask key="autoresizingMask"/>
-                    <textFieldCell key="cell" sendsActionOnEndEditing="YES" alignment="right" title="Codificação:" id="RSQ-dW-YXv">
-                        <font key="font" metaFont="system"/>
-                        <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                        <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                    </textFieldCell>
-                </textField>
-                <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="lZJ-dW-50l">
-                    <rect key="frame" x="96" y="39" width="246" height="26"/>
-                    <autoresizingMask key="autoresizingMask"/>
-                    <popUpButtonCell key="cell" type="push" title="-- DO NOT LOCALIZE THIS! --" bezelStyle="rounded" alignment="left" lineBreakMode="clipping" state="on" borderStyle="borderAndBezel" inset="2" arrowPosition="arrowAtCenter" preferredEdge="maxY" selectedItem="rcS-cj-AIJ" id="U5n-QO-Qte">
-                        <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="message"/>
-                        <menu key="menu" title="OtherViews" id="iw2-ET-V30">
-                            <items>
-                                <menuItem title="-- DO NOT LOCALIZE THIS! --" state="on" id="rcS-cj-AIJ"/>
-                            </items>
-                        </menu>
-                    </popUpButtonCell>
-                </popUpButton>
-                <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="tEF-cI-5Tl">
-                    <rect key="frame" x="96" y="6" width="246" height="26"/>
-                    <autoresizingMask key="autoresizingMask"/>
-                    <popUpButtonCell key="cell" type="push" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" selectedItem="uHj-Lt-9Fw" id="JHg-tu-V8n">
-                        <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="message"/>
-                        <menu key="menu" id="PMx-fK-KlJ">
-                            <items>
-                                <menuItem state="on" id="uHj-Lt-9Fw"/>
-                                <menuItem title="Item 2" id="0iN-hg-ce9"/>
-                                <menuItem title="Item 3" id="2Ag-0k-sJg"/>
-                            </items>
-                        </menu>
-                    </popUpButtonCell>
-                    <connections>
-                        <action selector="setSaveExtension:" target="-2" id="Uo1-pi-Peg"/>
-                    </connections>
-                </popUpButton>
-                <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="wHr-oH-OAk">
-                    <rect key="frame" x="-2" y="11" width="94" height="17"/>
-                    <autoresizingMask key="autoresizingMask"/>
-                    <textFieldCell key="cell" sendsActionOnEndEditing="YES" alignment="right" title="Formato:" id="42K-jd-2Kf">
-                        <font key="font" metaFont="system"/>
-                        <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                        <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                    </textFieldCell>
-                </textField>
-            </subviews>
-            <point key="canvasLocation" x="73" y="-660"/>
-        </customView>
         <customView id="jPy-FL-zth" customClass="NSMatrix">
             <rect key="frame" x="0.0" y="0.0" width="587" height="220"/>
             <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>

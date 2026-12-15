@@ -179,9 +179,7 @@ enum RootCommand
 	IBOutlet NSPanel			*extensionPanel;
 	IBOutlet NSTextField		*extensionResult;
 	IBOutlet NSPopUpButton		*openSaveBox;		// TODO: Rename this to 'encodingPopUp' (don't forget to update the NIBs)
-    IBOutlet NSPopUpButton      *openSaveBoxHS;
 	IBOutlet NSView				*openSaveView;
-    IBOutlet NSView             *openSaveViewHS;
 	IBOutlet NSPanel			*linePanel;
 	IBOutlet NSTextField		*lineBox;
 	IBOutlet NSButton			*typesetButton;
@@ -244,8 +242,6 @@ enum RootCommand
     IBOutlet    NSControl       *wLog;
     IBOutlet    NSControl       *errorLog;
     
-    IBOutlet    NSTextField     *saveFormatLabel;
-    IBOutlet    NSPopUpButton   *saveFormatMenu;
     NSSavePanel                 *theSavePanel;
     
     IBOutlet    NSBox           *myURLField;

@@ -54,9 +54,7 @@
                 <outlet property="nextButton" destination="392" id="397"/>
                 <outlet property="oLog" destination="aOd-Ha-dmC" id="HYu-Vj-ofZ"/>
                 <outlet property="openSaveBox" destination="F7l-PI-iQ2" id="39t-HZ-7Qe"/>
-                <outlet property="openSaveBoxHS" destination="497" id="mVT-gV-6uo"/>
                 <outlet property="openSaveView" destination="KDc-6b-cQ4" id="STG-6e-G39"/>
-                <outlet property="openSaveViewHS" destination="494" id="n4h-0o-7OZ"/>
                 <outlet property="outputText" destination="Z4d-Cb-fmX" id="FOG-wV-AJ6"/>
                 <outlet property="outputWindow" destination="120" id="134"/>
                 <outlet property="pLog" destination="b84-ga-PiD" id="ap2-fe-OpD"/>
@@ -76,8 +74,6 @@
                 <outlet property="requestWindow" destination="209" id="213"/>
                 <outlet property="rightView" destination="SV4-bf-Sy6" id="zwX-oQ-iDt"/>
                 <outlet property="sLog" destination="S6b-FX-MMb" id="lTm-aa-XKk"/>
-                <outlet property="saveFormatLabel" destination="V4g-xj-3k6" id="QUy-5s-bxf"/>
-                <outlet property="saveFormatMenu" destination="lQb-gt-Zw6" id="sZW-yQ-YmI"/>
                 <outlet property="sbackforthKK" destination="Cld-d2-wfT" id="5X1-Ry-zTh"/>
                 <outlet property="scrapPDFKitView" destination="QNW-n0-grJ" id="3T5-1K-tI7"/>
                 <outlet property="scrapPDFWindow" destination="OKH-8d-Quy" id="CvY-B4-OcH"/>
@@ -1358,62 +1354,6 @@ DQ
             </view>
             <point key="canvasLocation" x="1366" y="885"/>
         </window>
-        <customView id="494" userLabel="OpenSaveHS">
-            <rect key="frame" x="0.0" y="0.0" width="359" height="80"/>
-            <autoresizingMask key="autoresizingMask"/>
-            <subviews>
-                <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="558">
-                    <rect key="frame" x="12" y="45" width="82" height="17"/>
-                    <autoresizingMask key="autoresizingMask"/>
-                    <textFieldCell key="cell" sendsActionOnEndEditing="YES" alignment="right" title="Encoding:" id="3881">
-                        <font key="font" metaFont="message"/>
-                        <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                        <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                    </textFieldCell>
-                </textField>
-                <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="497">
-                    <rect key="frame" x="96" y="39" width="246" height="26"/>
-                    <autoresizingMask key="autoresizingMask"/>
-                    <popUpButtonCell key="cell" type="push" title="-- DO NOT LOCALIZE THIS! --" bezelStyle="rounded" alignment="left" lineBreakMode="clipping" state="on" borderStyle="borderAndBezel" inset="2" arrowPosition="arrowAtCenter" preferredEdge="maxY" selectedItem="496" id="3880">
-                        <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="message"/>
-                        <menu key="menu" title="OtherViews" id="507">
-                            <items>
-                                <menuItem title="-- DO NOT LOCALIZE THIS! --" state="on" id="496"/>
-                            </items>
-                        </menu>
-                    </popUpButtonCell>
-                </popUpButton>
-                <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="lQb-gt-Zw6">
-                    <rect key="frame" x="96" y="6" width="246" height="26"/>
-                    <autoresizingMask key="autoresizingMask"/>
-                    <popUpButtonCell key="cell" type="push" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" selectedItem="bPv-3O-T2A" id="u68-2U-ae2">
-                        <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="message"/>
-                        <menu key="menu" id="QMU-ba-cFa">
-                            <items>
-                                <menuItem state="on" id="bPv-3O-T2A"/>
-                                <menuItem title="Item 2" id="17K-Sp-tEl"/>
-                                <menuItem title="Item 3" id="gfr-Dd-NmM"/>
-                            </items>
-                        </menu>
-                    </popUpButtonCell>
-                    <connections>
-                        <action selector="setSaveExtension:" target="-2" id="F2z-gW-p7S"/>
-                    </connections>
-                </popUpButton>
-                <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="V4g-xj-3k6">
-                    <rect key="frame" x="-2" y="11" width="94" height="17"/>
-                    <autoresizingMask key="autoresizingMask"/>
-                    <textFieldCell key="cell" sendsActionOnEndEditing="YES" alignment="right" title="File Format:" id="OMr-PF-LTk">
-                        <font key="font" metaFont="message"/>
-                        <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                        <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                    </textFieldCell>
-                </textField>
-            </subviews>
-            <point key="canvasLocation" x="72.5" y="-660"/>
-        </customView>
         <menu title="Menu" id="577" userLabel="KitMouseMode">
             <items>
                 <menuItem title="Scroll" tag="1" id="580">
@@ -2259,14 +2199,10 @@ Gw
                 <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="F7l-PI-iQ2">
                     <rect key="frame" x="96" y="36" width="246" height="26"/>
                     <autoresizingMask key="autoresizingMask"/>
-                    <popUpButtonCell key="cell" type="push" title="-- DO NOT LOCALIZE THIS! --" bezelStyle="rounded" alignment="left" lineBreakMode="clipping" state="on" borderStyle="borderAndBezel" inset="2" arrowPosition="arrowAtCenter" preferredEdge="maxY" selectedItem="juE-u1-M4T" id="do4-jV-qZH">
+                    <popUpButtonCell key="cell" type="push" bezelStyle="rounded" alignment="left" lineBreakMode="clipping" state="on" borderStyle="borderAndBezel" inset="2" arrowPosition="arrowAtCenter" preferredEdge="maxY" id="do4-jV-qZH">
                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                         <font key="font" metaFont="message"/>
-                        <menu key="menu" title="OtherViews" id="cfq-hr-jn6">
-                            <items>
-                                <menuItem title="-- DO NOT LOCALIZE THIS! --" state="on" id="juE-u1-M4T"/>
-                            </items>
-                        </menu>
+                        <menu key="menu" title="OtherViews" id="cfq-hr-jn6"/>
                     </popUpButtonCell>
                 </popUpButton>
             </subviews>
@@ -2276,17 +2212,6 @@ Gw
             <rect key="frame" x="0.0" y="0.0" width="587" height="220"/>
             <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
             <subviews>
-                <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="4T4-gC-vre">
-                    <rect key="frame" x="47" y="128" width="90" height="32"/>
-                    <autoresizingMask key="autoresizingMask"/>
-                    <buttonCell key="cell" type="push" title="Typeset" bezelStyle="rounded" alignment="center" borderStyle="border" inset="2" id="haa-cG-j5X">
-                        <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="system"/>
-                    </buttonCell>
-                    <connections>
-                        <action selector="doTypeset:" target="-2" id="AKU-ek-32B"/>
-                    </connections>
-                </button>
                 <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="9HU-HC-0At">
                     <rect key="frame" x="50" y="80" width="104" height="26"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
@@ -2363,52 +2288,6 @@ Gw
                         <action selector="doFindOne:" target="852" id="TRp-Nk-bcA"/>
                     </connections>
                 </searchField>
-                <matrix identifier="Automatic" verticalHuggingPriority="750" fixedFrame="YES" mode="list" allowsEmptySelection="NO" autosizesCells="NO" translatesAutoresizingMaskIntoConstraints="NO" id="dCt-d9-YXO">
-                    <rect key="frame" x="387" y="82" width="120" height="24"/>
-                    <autoresizingMask key="autoresizingMask"/>
-                    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                    <size key="cellSize" width="24" height="24"/>
-                    <size key="intercellSpacing" width="0.0" height="2"/>
-                    <buttonCell key="prototype" type="radio" title="Radio" imagePosition="left" alignment="left" inset="2" id="3BV-gi-A9Z">
-                        <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
-                        <font key="font" metaFont="miniSystem"/>
-                    </buttonCell>
-                    <cells>
-                        <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="OpenHandCursor" imagePosition="overlaps" alignment="center" state="on" borderStyle="border" toolTip="Scroll" tag="1" inset="2" id="oRn-Gb-bIt">
-                                <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                                <font key="font" metaFont="miniSystem"/>
-                            </buttonCell>
-                        </column>
-                        <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="TextTool" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="Text" tag="2" inset="2" id="aOz-Uh-adE">
-                                <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
-                                <font key="font" metaFont="miniSystem"/>
-                            </buttonCell>
-                        </column>
-                        <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="MagGlass" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="Magnify" tag="3" inset="2" id="ZQ2-SV-7w0">
-                                <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
-                                <font key="font" metaFont="miniSystem"/>
-                            </buttonCell>
-                        </column>
-                        <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="MagGlassL" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="Magnify (Large)" tag="4" inset="2" id="xcK-PO-WRg">
-                                <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
-                                <font key="font" metaFont="miniSystem"/>
-                            </buttonCell>
-                        </column>
-                        <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="Select" imagePosition="overlaps" alignment="left" borderStyle="border" toolTip="Select" tag="5" inset="2" id="9Jr-8T-f3o">
-                                <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
-                                <font key="font" metaFont="miniSystem"/>
-                            </buttonCell>
-                        </column>
-                    </cells>
-                    <connections>
-                        <action selector="changeMouseMode:" target="675" id="gvx-Yv-xuc"/>
-                    </connections>
-                </matrix>
                 <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="hTI-Lu-p9K">
                     <rect key="frame" x="371" y="128" width="48" height="32"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
@@ -2503,25 +2382,6 @@ Gw
             </connections>
             <point key="canvasLocation" x="166" y="119"/>
         </window>
-        <popUpButton verticalHuggingPriority="750" id="tZ7-ZO-gwE">
-            <rect key="frame" x="0.0" y="0.0" width="118" height="26"/>
-            <autoresizingMask key="autoresizingMask"/>
-            <popUpButtonCell key="cell" type="push" title="Item 1" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" selectedItem="Dcm-6w-9G0" id="afI-Jp-WTQ">
-                <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
-                <font key="font" metaFont="message"/>
-                <menu key="menu" id="nP1-U6-bu7">
-                    <items>
-                        <menuItem title="Item 1" state="on" id="Dcm-6w-9G0"/>
-                        <menuItem title="Item 2" id="mxc-q4-yce"/>
-                        <menuItem title="Item 3" id="XIT-bx-Zqf"/>
-                    </items>
-                </menu>
-            </popUpButtonCell>
-            <connections>
-                <action selector="setSaveExtension:" target="-2" id="J7u-tH-olq"/>
-            </connections>
-            <point key="canvasLocation" x="221" y="-535"/>
-        </popUpButton>
         <window title="HTML Window" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="HTML Window" animationBehavior="default" toolbarStyle="expanded" id="MJh-Gb-Les" customClass="TSHTMLWindow">
             <windowStyleMask key="styleMask" titled="YES" closable="YES" miniaturizable="YES" resizable="YES"/>
             <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
@@ -2542,15 +2402,6 @@ Gw
             </connections>
             <point key="canvasLocation" x="2397" y="50"/>
         </window>
-        <box title="Box" id="BTb-Y2-JyJ">
-            <rect key="frame" x="0.0" y="0.0" width="302" height="39"/>
-            <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-            <view key="contentView" id="SKy-DY-lCe">
-                <rect key="frame" x="0.0" y="0.0" width="302" height="27"/>
-                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-            </view>
-            <point key="canvasLocation" x="3075" y="26.5"/>
-        </box>
         <box boxType="custom" cornerRadius="4" title="Box" id="cJ6-ge-ZsH">
             <rect key="frame" x="0.0" y="0.0" width="298" height="49"/>
             <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
@@ -2595,16 +2446,6 @@ Gw
                 <action selector="gotoURL:" target="-2" id="8W3-p7-SAX"/>
             </connections>
             <point key="canvasLocation" x="3304" y="-24"/>
-        </textField>
-        <textField focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" id="1xC-z3-QIk">
-            <rect key="frame" x="0.0" y="0.0" width="34" height="16"/>
-            <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-            <textFieldCell key="cell" lineBreakMode="clipping" title="URL:" id="izV-aX-CWk">
-                <font key="font" metaFont="system"/>
-                <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
-                <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-            </textFieldCell>
-            <point key="canvasLocation" x="3078" y="-8"/>
         </textField>
         <menu id="TBx-4H-rU6">
             <items>
