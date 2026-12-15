@@ -241,12 +241,18 @@ static CGFloat TSSplitPartLength(NSSplitView *splitView, NSView *part)
     return self;
 }
 
-void TSRunOnMainThread(dispatch_block_t block)
+void TSLetGoOnMainThread(void *context, dispatch_function_t work)
 {
     if (NSThread.isMainThread)
-        block();
+        work(context);
     else
-        dispatch_async(dispatch_get_main_queue(), block);
+        dispatch_async_f(dispatch_get_main_queue(), context, work);
+}
+
+void TSRunHandedBlock(void *context)
+{
+    dispatch_block_t block = (__bridge_transfer dispatch_block_t)context;
+    block();
 }
 
 - (void)tearDown
@@ -257,27 +263,36 @@ void TSRunOnMainThread(dispatch_block_t block)
     [NSNotificationCenter.defaultCenter removeObserver:self];
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [self takeOutOfWindow];
-    self.settleTimer = nil;
     self.settling = NO;
-    self.mark = nil;
 }
 
 // The mark out of the window, a part closing or opening stopped, and the parts quiet during a drag
-// telling their frames again.
+// telling their frames again, on the main thread. The divider lets go of the mark and the timer here.
 - (void)takeOutOfWindow
 {
-    NSMutableArray<PDFView *> *quiet = [NSMutableArray array];
+    TSLetGoOnMainThread([self handOver], TSRunHandedBlock);
+}
+
+// What -takeOutOfWindow does, as a retained block that holds the only references to the mark and the
+// timer: once it is handed over, nothing on this thread keeps them. Nothing here is autoreleased, which
+// would keep it in this thread's pool.
+- (void *)handOver
+{
+    NSMutableArray<PDFView *> *quiet = [[NSMutableArray alloc] init];
     for (PDFView *view in _anchors.keyEnumerator.allObjects)
         if ([_anchors objectForKey:view].quiet)
             [quiet addObject:view];
     TSSplitDividerMark *mark = _mark;
     NSTimer *timer = _settleTimer;
-    TSRunOnMainThread(^{
+    _mark = nil;
+    _settleTimer = nil;
+    dispatch_block_t block = ^{
         [timer invalidate];
         for (PDFView *view in quiet)
             view.postsFrameChangedNotifications = YES;
         [mark takeAway];
-    });
+    };
+    return (__bridge_retained void *)[block copy];
 }
 
 - (void)dealloc

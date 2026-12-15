@@ -28,12 +28,12 @@ from source_tree import include_args, source_file
 MUTATIONS = {
     # Everything the divider put into the window leaves it on the thread where it goes away.
     'any-thread': ('TSPreviewSplitDivider.m',
-        '    if (NSThread.isMainThread)\n        block();\n    else\n        dispatch_async(dispatch_get_main_queue(), block);\n',
-        '    block();\n'),
+        '    if (NSThread.isMainThread)\n        work(context);\n    else\n        dispatch_async_f(dispatch_get_main_queue(), context, work);\n',
+        '    work(context);\n'),
     # A divider torn down still has its minimum widths in the window.
     'teardown-keeps-widths': ('TSFullSplitDivider.m',
-        '    NSMutableArray<NSLayoutConstraint *> *constraints = [NSMutableArray arrayWithArray:_minimumWidths ?: @[]];\n',
-        '    NSMutableArray<NSLayoutConstraint *> *constraints = [NSMutableArray array];\n'),
+        '    NSMutableArray<NSLayoutConstraint *> *constraints = [[NSMutableArray alloc] initWithArray:_minimumWidths ?: @[]];\n',
+        '    NSMutableArray<NSLayoutConstraint *> *constraints = [[NSMutableArray alloc] init];\n'),
     # A divider that goes away without being torn down leaves its mark in the window.
     'dealloc-leaves-mark': ('TSPreviewSplitDivider.m',
         '    if (!_tornDown)\n        [self takeOutOfWindow];\n', ''),
@@ -43,14 +43,18 @@ MUTATIONS = {
     'close-keeps-preview-split': ('TSDocument.m', '    [self.pdfKitWindow.previewSplitDivider tearDown];\n', ''),
     # A document gone on another thread lets its windows and views go there too.
     'document-releases-anywhere': ('TSDocument.m',
-        '    NSArray *held = NSThread.isMainThread ? @[] : TSStrongObjectIvars(self, [TSDocument class]);\n',
-        '    NSArray *held = @[];\n'),
+        '    TSLetGoOnMainThread(TSDocumentHandOver(self, ! NSThread.isMainThread), TSDocumentLetGo);\n',
+        '    TSLetGoOnMainThread(TSDocumentHandOver(self, NO), TSDocumentLetGo);\n'),
     'windows-closed-anywhere': ('TSDocument.m',
-        '        [pdfKitWindow close];\n        [htmlWindow close];\n', ''),
+        '    [objects[@"_pdfKitWindow"] close];\n    [objects[@"_htmlWindow"] close];\n', ''),
     # The weak properties are read and held as well.
     'weak-held': ('TSDocument.m',
-        "        if (type == NULL || type[0] != '@' || name == NULL || [weak containsObject:@(name)])\n",
-        "        if (type == NULL || type[0] != '@' || name == NULL)\n"),
+        "        if (type == NULL || type[0] != '@' || name == nil || [weak containsObject:name])\n",
+        "        if (type == NULL || type[0] != '@' || name == nil)\n"),
+    # What is handed over to the main thread is still held here, and can go away here last (#107, second audit).
+    'ivars-kept': ('TSDocument.m',
+        '        if (clear)\n            object_setIvarWithStrongDefault(object, ivars[i], nil);\n', ''),
+    'divider-keeps-widths': ('TSFullSplitDivider.m', '    _minimumWidths = @[];\n    _revealTabPlacement = nil;\n', '    _revealTabPlacement = nil;\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -81,13 +85,24 @@ for call in ('[self.fullSplitDivider tearDown];', '[self.sourceSplitDivider tear
 # -[TSDocument dealloc] closes the windows and lets the objects it holds go on the main thread.
 start = document.index('\n- (void)dealloc\n') + 1
 dealloc = document[start:document.index('\n}\n', start) + 3]
-block = dealloc[dealloc.find('TSRunOnMainThread(^{'):]
-check('TSStrongObjectIvars(self, [TSDocument class])' in dealloc and 'held.count' in block,
-      'a document gone on another thread hands what it holds to the main thread')
-check('[pdfKitWindow close];' in block and '[htmlWindow close];' in block and '[self.pdfKitWindow close]' not in dealloc,
-      'a document closes its Preview and HTML windows on the main thread when it goes away')
-start = document.index('static NSArray *TSStrongObjectIvars(id object, Class cls)\n')
-strong_ivars = document[start:document.index('\n}\n', start) + 3]
+def function(head):
+    start = document.index(head)
+    return document[start:document.index('\n}\n', start) + 3]
+hand_over = function('static void *TSDocumentHandOver(TSDocument *document, BOOL everything)\n')
+let_go = function('static void TSDocumentLetGo(void *context)\n')
+check('    TSLetGoOnMainThread(TSDocumentHandOver(self, ! NSThread.isMainThread), TSDocumentLetGo);\n' in dealloc
+      and 'TSStrongObjectIvars(document, [TSDocument class], YES, held);' in hand_over and 'objects[@"held"] = held;' in hand_over,
+      'a document gone on another thread hands what it holds over to the main thread')
+check('[objects[@"_pdfKitWindow"] close];' in let_go and '[objects[@"_htmlWindow"] close];' in let_go
+      and 'close]' not in dealloc and 'invalidate]' not in dealloc,
+      'a document stops its timers and closes its Preview and HTML windows on the main thread when it goes away')
+# The variables it stops are those of properties of TSDocument.h, made by the compiler.
+header = source_file(root, 'TSDocument.h').read_text(encoding='utf-8')
+stopped = re.findall(r'@"(_\w+)"', function('static NSArray<NSString *> *TSDocumentStoppedVariables(void)\n'))
+check(len(stopped) == 5 and all(re.search(r'@property \([^)]*\)[\w\s]*\*\s*' + name[1:] + r'\b', header) for name in stopped)
+      and '@synthesize' not in document and all(name in let_go for name in stopped),
+      'the variables a document stops are those of its properties')
+strong_ivars = function('static void TSStrongObjectIvars(id object, Class cls, BOOL clear, NSMutableArray *held)\n')
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -167,9 +182,10 @@ static NSString *ReleaseOffMain(id __strong *object, BOOL *gone) {
     return raised;
 }
 
-// A view that tells on which thread it went away.
+// An object that tells on which thread it went away. Not a view: AppKit can keep a view a moment longer on the
+// main thread, whichever thread let go of it last.
 static BOOL watchedGone, watchedOnMain;
-@interface Watched : NSView
+@interface Watched : NSObject
 @end
 @implementation Watched
 - (void)dealloc { watchedGone = YES; watchedOnMain = NSThread.isMainThread; }
@@ -178,18 +194,81 @@ static BOOL watchedGone, watchedOnMain;
 // weak property; gone, it hands what it holds to the main thread as -[TSDocument dealloc] does.
 @interface Holder : NSObject {
 @public
-    NSView *_outlet;
+    NSObject *_outlet;
 }
 @property (strong) NSView *strongView;
 @property (weak) NSObject *weakOne;
 @end
+static void ReleaseHeld(void *context) { (void)(__bridge_transfer NSArray *)context; }
+
+// On another thread, waits until the main thread has run what was handed over to it: the order in which
+// what is held here would go away here last (#107, second audit).
+static void WaitForMainQueue(void) {
+    if (NSThread.isMainThread)
+        return;
+    dispatch_semaphore_t ran = dispatch_semaphore_create(0);
+    dispatch_async(dispatch_get_main_queue(), ^{ dispatch_semaphore_signal(ran); });
+    dispatch_semaphore_wait(ran, DISPATCH_TIME_FOREVER);
+}
+
 @implementation Holder
 - (void)dealloc
 {
-    NSArray *held = NSThread.isMainThread ? @[] : TSStrongObjectIvars(self, [Holder class]);
-    TSRunOnMainThread(^{ (void)held.count; });
+    if (!NSThread.isMainThread) {
+        NSMutableArray *held = [[NSMutableArray alloc] init];
+        TSStrongObjectIvars(self, [Holder class], YES, held);
+        void *context = (__bridge_retained void *)held;
+        held = nil;
+        TSLetGoOnMainThread(context, ReleaseHeld);
+    }
+    WaitForMainQueue();
 }
 @end
+
+@interface TSFullSplitDivider (Handover)
+- (void)takeOutOfWindow;
+@end
+@interface TSPreviewSplitDivider (Handover)
+- (void)takeOutOfWindow;
+@end
+@interface OrderedFullSplitDivider : TSFullSplitDivider
+@end
+@implementation OrderedFullSplitDivider
+- (void)takeOutOfWindow { [super takeOutOfWindow]; WaitForMainQueue(); }
+@end
+@interface OrderedPreviewSplitDivider : TSPreviewSplitDivider
+@end
+@implementation OrderedPreviewSplitDivider
+- (void)takeOutOfWindow { [super takeOutOfWindow]; WaitForMainQueue(); }
+@end
+
+// Goes away with the object it is attached to, and tells on which thread.
+static int sentinelsOffMain, sentinelsGone;
+@interface Sentinel : NSObject
+@end
+@implementation Sentinel
+- (void)dealloc { sentinelsGone++; if (!NSThread.isMainThread) sentinelsOffMain++; }
+@end
+static char SentinelKey;
+static void Attach(NSArray *objects) {
+    for (id object in objects)
+        objc_setAssociatedObject(object, &SentinelKey, [Sentinel new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+// Lets go of the last reference on another thread while the main thread runs its queue, so that what the
+// object hands over can run there before the object is gone.
+static void ReleaseOffMainFirst(id __strong *object) {
+    __block id held = *object;
+    *object = nil;
+    __block BOOL done = NO;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        held = nil;
+        done = YES;
+    });
+    while (!done)
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+    RunMainQueue();
+}
 
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
@@ -247,25 +326,47 @@ int main(int argc, char **argv) { @autoreleasepool {
         RunMainQueue();
         Check(Over(split).count == 0, @"the mark of the parts leaves the window, on the main thread");
     }
-    // What a document holds goes away on the main thread.
+    // What a document holds goes away on the main thread, also when the main thread is done with it first.
     NSObject *target = [NSObject new];
     id holder = nil;
     @autoreleasepool {
         Holder *h = [Holder new];
-        h->_outlet = [[Watched alloc] initWithFrame:NSZeroRect];
+        h->_outlet = [Watched new];
         h.strongView = [[NSView alloc] initWithFrame:NSZeroRect];
         h.weakOne = target;
-        NSArray *strong = TSStrongObjectIvars(h, [Holder class]);
+        NSMutableArray *strong = [NSMutableArray array];
+        TSStrongObjectIvars(h, [Holder class], NO, strong);
         Check(strong.count == 2 && [strong containsObject:h->_outlet] && [strong containsObject:h.strongView],
               @"the objects held strongly are found, in instance variables and strong properties");
         Check(![strong containsObject:target], @"an object in a weak property is not held");
         holder = h;
     }
-    raised = ReleaseOffMain(&holder, &gone);
-    Check(gone && raised == nil, @"a holder goes away on another thread without raising");
-    Check(!watchedGone, @"its views do not go away on that thread");
-    RunMainQueue();
-    Check(watchedGone && watchedOnMain, @"its views go away afterwards, on the main thread");
+    ReleaseOffMainFirst(&holder);
+    Check(watchedGone && watchedOnMain, @"what a document holds goes away on the main thread, even when the main thread runs first");
+
+    // The dividers hand what they put into the window over: nothing of it goes away on the other thread,
+    // even when the main thread is done with it before the divider is gone.
+    split = NewSplitView(YES);
+    @autoreleasepool {
+        divider = [[OrderedFullSplitDivider alloc] initWithSplitView:split sourceView:split.subviews.firstObject];
+        [divider fold:YES];
+    }
+    // The minimum widths: once deactivated, only the divider holds them.
+    @autoreleasepool {
+        Attach(MinimumWidths(split));
+    }
+    sentinelsGone = sentinelsOffMain = 0;
+    ReleaseOffMainFirst(&divider);
+    Check(sentinelsGone == 2 && sentinelsOffMain == 0,
+          [NSString stringWithFormat:@"the minimum widths of the single window go away on the main thread (%d of 2, %d on another thread)",
+           sentinelsGone, sentinelsOffMain]);
+    Check(Over(split).count == 0, @"its mark and tab leave the window");
+    split = NewSplitView(NO);
+    @autoreleasepool {
+        divider = [[OrderedPreviewSplitDivider alloc] initWithSplitView:split];
+    }
+    ReleaseOffMainFirst(&divider);
+    Check(Over(split).count == 0, @"the mark of the parts leaves the window when the main thread runs first");
     return failed;
 } }
 '''

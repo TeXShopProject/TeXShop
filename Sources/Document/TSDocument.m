@@ -510,35 +510,80 @@ withDarkColors = NO;
 	return result;
 }
 
-// The objects that the instance variables of a class (not of its superclasses) hold strongly, for keeping
-// them past the end of an instance. Weak properties are left out: their variables are not read.
-static NSArray *TSStrongObjectIvars(id object, Class cls)
+// Adds the objects that the instance variables of a class (not of its superclasses) hold strongly to held; with
+// clear, the variables let go of them, so that held holds them. Weak properties are left out: their variables are
+// not read. Nothing is autoreleased, which would keep it in the pool of the thread.
+static void TSStrongObjectIvars(id object, Class cls, BOOL clear, NSMutableArray *held)
 {
-    NSMutableSet<NSString *> *weak = [NSMutableSet set];
+    NSMutableSet<NSString *> *weak = [[NSMutableSet alloc] init];
     unsigned int count = 0;
     objc_property_t *properties = class_copyPropertyList(cls, &count);
     for (unsigned int i = 0; i < count; i++) {
         char *isWeak = property_copyAttributeValue(properties[i], "W");
-        char *name = property_copyAttributeValue(properties[i], "V");
-        if (isWeak != NULL && name != NULL)
-            [weak addObject:@(name)];
+        char *variable = property_copyAttributeValue(properties[i], "V");
+        NSString *name = variable != NULL ? [[NSString alloc] initWithUTF8String:variable] : nil;
+        if (isWeak != NULL && name != nil)
+            [weak addObject:name];
         free(isWeak);
-        free(name);
+        free(variable);
     }
     free(properties);
-    NSMutableArray *held = [NSMutableArray array];
     Ivar *ivars = class_copyIvarList(cls, &count);
     for (unsigned int i = 0; i < count; i++) {
         const char *type = ivar_getTypeEncoding(ivars[i]);
-        const char *name = ivar_getName(ivars[i]);
-        if (type == NULL || type[0] != '@' || name == NULL || [weak containsObject:@(name)])
+        const char *variable = ivar_getName(ivars[i]);
+        NSString *name = variable != NULL ? [[NSString alloc] initWithUTF8String:variable] : nil;
+        if (type == NULL || type[0] != '@' || name == nil || [weak containsObject:name])
             continue;
         id value = object_getIvar(object, ivars[i]);
-        if (value != nil)
-            [held addObject:value];
+        if (value == nil)
+            continue;
+        [held addObject:value];
+        if (clear)
+            object_setIvarWithStrongDefault(object, ivars[i], nil);
     }
     free(ivars);
-    return held;
+}
+
+// The variables of a document that it stops or closes when it goes away.
+static NSArray<NSString *> *TSDocumentStoppedVariables(void)
+{
+    return @[@"_tagTimer", @"_pdfRefreshTimer", @"_pdfKitWindow", @"_htmlWindow", @"_completionConnection"];
+}
+
+// What a document stops and closes when it goes away, by the name of its variable; with everything, also
+// all the objects that its variables hold strongly, which they let go of. Retained for TSDocumentLetGo:
+// once it is handed over, nothing on this thread keeps them (#107).
+static void *TSDocumentHandOver(TSDocument *document, BOOL everything)
+{
+    NSMutableDictionary<NSString *, id> *objects = [[NSMutableDictionary alloc] init];
+    for (NSString *name in TSDocumentStoppedVariables()) {
+        Ivar ivar = class_getInstanceVariable([TSDocument class], name.UTF8String);
+        id value = ivar != NULL ? object_getIvar(document, ivar) : nil;
+        if (value != nil)
+            objects[name] = value;
+    }
+    if (everything) {
+        NSMutableArray *held = [[NSMutableArray alloc] init];
+        TSStrongObjectIvars(document, [TSDocument class], YES, held);
+        objects[@"held"] = held;
+    }
+    return (__bridge_retained void *)objects;
+}
+
+// On the main thread: the timers stop, the Preview and HTML windows close, and the connection of command
+// completion ends; then the objects handed over go away.
+static void TSDocumentLetGo(void *context)
+{
+    NSDictionary<NSString *, id> *objects = (__bridge_transfer NSDictionary *)context;
+    [objects[@"_tagTimer"] invalidate];
+    [objects[@"_pdfRefreshTimer"] invalidate];
+    [objects[@"_pdfKitWindow"] close];
+    [objects[@"_htmlWindow"] close];
+    id connection = objects[@"_completionConnection"];
+    [[connection sendPort] invalidate];
+    [[connection receivePort] invalidate];
+    [connection invalidate];
 }
 
 - (void)dealloc
@@ -621,22 +666,7 @@ static NSArray *TSStrongObjectIvars(id object, Class cls)
     // The timers, the windows and the connection are stopped and closed on the main thread. The last
     // reference to a closed document can go away on another thread, such as the queue of NSDocument's file
     // presenting: the objects of AppKit that the document holds then go away on the main thread too (#107).
-    NSTimer *tagTimer = self.tagTimer, *pdfRefreshTimer = self.pdfRefreshTimer;
-    TSPreviewWindow *pdfKitWindow = self.pdfKitWindow;
-    TSHTMLWindow *htmlWindow = self.htmlWindow;
-    __typeof__(self.completionConnection) completionConnection = self.completionConnection;
-    NSArray *held = NSThread.isMainThread ? @[] : TSStrongObjectIvars(self, [TSDocument class]);
-    TSRunOnMainThread(^{
-        [tagTimer invalidate];
-        [pdfRefreshTimer invalidate];
-        [pdfKitWindow close];
-        [htmlWindow close];
-        [[completionConnection sendPort] invalidate];
-        [[completionConnection receivePort] invalidate];
-        [completionConnection invalidate];
-        // Released here, after the windows are closed.
-        (void)held.count;
-    });
+    TSLetGoOnMainThread(TSDocumentHandOver(self, ! NSThread.isMainThread), TSDocumentLetGo);
 
 //	[super dealloc];
 }

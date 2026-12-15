@@ -346,22 +346,24 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
     [NSNotificationCenter.defaultCenter removeObserver:self];
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [self takeOutOfWindow];
-    self.minimumWidths = @[];
-    self.pressMonitor = nil;
-    self.edgeHandle = nil;
-    self.mark = nil;
-    self.revealTabPlacement = nil;
-    self.revealTab = nil;
 }
 
-// The minimum widths, the watch on presses of the mouse button, and the views over the divider
-// out of the window.
+// The minimum widths, the watch on presses of the mouse button, and the views over the divider out of
+// the window, on the main thread. The divider lets go of them here.
 - (void)takeOutOfWindow
 {
-    NSMutableArray<NSLayoutConstraint *> *constraints = [NSMutableArray arrayWithArray:_minimumWidths ?: @[]];
+    TSLetGoOnMainThread([self handOver], TSRunHandedBlock);
+}
+
+// What -takeOutOfWindow does, as a retained block that holds the only references to what the divider
+// put into the window: once it is handed over, nothing on this thread keeps them. Nothing here is
+// autoreleased, which would keep it in this thread's pool.
+- (void *)handOver
+{
+    NSMutableArray<NSLayoutConstraint *> *constraints = [[NSMutableArray alloc] initWithArray:_minimumWidths ?: @[]];
     [constraints addObjectsFromArray:_revealTabPlacement ?: @[]];
     id monitor = _pressMonitor;
-    NSMutableArray<NSView *> *views = [NSMutableArray array];
+    NSMutableArray<NSView *> *views = [[NSMutableArray alloc] init];
     TSFullSplitEdgeHandle *handle = _edgeHandle;
     if (handle != nil)
         [views addObject:handle];
@@ -369,14 +371,21 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
     if (tab != nil)
         [views addObject:tab];
     TSSplitDividerMark *mark = _mark;
-    TSRunOnMainThread(^{
+    _minimumWidths = @[];
+    _revealTabPlacement = nil;
+    _pressMonitor = nil;
+    _edgeHandle = nil;
+    _revealTab = nil;
+    _mark = nil;
+    dispatch_block_t block = ^{
         [NSLayoutConstraint deactivateConstraints:constraints];
         if (monitor != nil)
             [NSEvent removeMonitor:monitor];
         for (NSView *view in views)
             [view removeFromSuperview];
         [mark takeAway];
-    });
+    };
+    return (__bridge_retained void *)[block copy];
 }
 
 - (void)dealloc

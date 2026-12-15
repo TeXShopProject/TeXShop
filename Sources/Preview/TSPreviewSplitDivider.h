@@ -101,9 +101,12 @@ static NSString * const TSSplitDividerColorsDidChangeNotification = @"TSSplitDiv
 + (NSColor *)gripColorOnBand:(NSColor *)band;
 @end
 
-// Runs a block on the main thread: at once on it, or later from another thread. A divider takes what it
-// put into its window out again this way, as AppKit wants, also when the last reference to it goes away
-// on another thread (#107).
-FOUNDATION_EXPORT void TSRunOnMainThread(dispatch_block_t block);
+// Runs work with its context on the main thread: at once on it, or later from another thread. The context is
+// retained for work, which releases it. This is how a divider or a document that goes away on another thread hands
+// what it put into a window over to the main thread: nothing on the other thread may keep a reference to it after
+// the handover, or the last one could go away there once the main thread is done (#107).
+FOUNDATION_EXPORT void TSLetGoOnMainThread(void *context, dispatch_function_t work);
+// The work for a block handed over as the context, retained (__bridge_retained): runs it and releases it.
+FOUNDATION_EXPORT void TSRunHandedBlock(void *context);
 
 NS_ASSUME_NONNULL_END
