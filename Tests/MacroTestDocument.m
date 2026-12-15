@@ -57,6 +57,15 @@ static NSColor *Colored(NSTextView *view, NSUInteger index) {
 // Syntax coloring follows an edit once the text storage has processed it, in the next turn of the run loop.
 static void Spin(void) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]]; }
 
+// Whether the whole of range is in the visible part of the text view.
+static BOOL SelectionVisible(NSTextView *text, NSRange range) {
+    NSLayoutManager *layout = text.layoutManager;
+    [layout ensureLayoutForTextContainer:text.textContainer];
+    NSRange glyphs = [layout glyphRangeForCharacterRange:range actualCharacterRange:NULL];
+    NSRect rect = NSOffsetRect([layout boundingRectForGlyphRange:glyphs inTextContainer:text.textContainer], text.textContainerOrigin.x, text.textContainerOrigin.y);
+    return NSHeight(text.visibleRect) > 0 && NSContainsRect(text.visibleRect, rect);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
@@ -170,80 +179,64 @@ int main(int argc, char **argv) { @autoreleasepool {
     }
     REQUIRE(menu.ran.count == 2);
 
-    // A yen as the character of commands (the Japanese encodings), chosen while the editor is open: the text that is
-    // there, edited, takes it at once, with its selection and its undo, and keeps its colors; what Test inserts and
-    // what undo and redo put back have it too. Then back to a backslash the same way.
+    // A yen as the character of commands (the Japanese encodings), chosen while the editor is open: the test document
+    // starts again in it, as when the editor opens: the sample with a yen, its selection, no undo, colored. Then back
+    // to a backslash the same way. What was typed before is not converted: a yen typed stays a yen until then, also
+    // after undo and redo.
     NSColor *commandColor = [[[TSSyntaxColorScheme alloc] initWithTheme:liteColors dark:NO] attributesForRole:TSSyntaxRoleCommand][NSForegroundColorAttributeName];
-    // Until then, a yen typed in a test document of a backslash encoding stays a yen, also after undo and redo.
-    [text setSelectedRange:NSMakeRange(text.string.length, 0)];
-    [text insertText:@"\u00A5100" replacementRange:text.selectedRange];
-    [undo undo];
-    [undo redo];
-    REQUIRE([text.string hasSuffix:@"\u00A5100"]);
-    [undo undo];
-    REQUIRE([text.string isEqual:sample]);
-    [text setSelectedRange:TSTestDocumentView.sampleSelectedRange];
-    contents.string = @"\\emph{#SEL#}";
-    [editor doMacroTest:nil];
-    Spin();
-    NSString *inserted2 = text.string;
-    REQUIRE([inserted2 containsString:@"$\\emph{a^2 + b^2} = c^2$"] && undo.canUndo);
-    // \section deleted: undoing that puts a command back.
-    [text insertText:@"" replacementRange:NSMakeRange(0, [@"\\section" length])];
-    Spin();
-    NSString *edited = text.string;
-    REQUIRE([edited hasPrefix:@"{Euclid's Formula}"]);
     for (NSNumber *character in @[@0x00A5, @'\\']) {
         unichar to = character.unsignedShortValue, from = to == '\\' ? 0x00A5 : '\\';
         NSString *toString = [NSString stringWithCharacters:&to length:1], *fromString = [NSString stringWithCharacters:&from length:1];
-        NSString *(^As)(NSString *) = ^NSString *(NSString *string) { return [string stringByReplacingOccurrencesOfString:@"\\" withString:toString]; };
-        NSRange selected = text.selectedRange;
+        NSString *expected = [sample stringByReplacingOccurrencesOfString:@"\\" withString:toString];
+        // Edited first: a price typed with a yen, a macro inserted, undone and redone.
+        [text setSelectedRange:NSMakeRange(text.string.length, 0)];
+        [text insertText:@"Price: ¥100" replacementRange:text.selectedRange];
+        Spin();
+        [undo undo];
+        [undo redo];
+        REQUIRE([text.string hasSuffix:@"Price: ¥100"]);
+        [text setSelectedRange:NSMakeRange(0, 0)];
+        contents.string = @"\\emph{#SEL#}";
+        [editor doMacroTest:nil];
+        Spin();
+        REQUIRE(undo.canUndo && [text.string hasSuffix:@"Price: ¥100"]);
+        // Low, scrolled to the end, far from the selection the sample starts with.
+        NSRect frame = document.frame;
+        [document setFrameSize:NSMakeSize(400, 64)];
+        [document layoutSubtreeIfNeeded];
+        [text.layoutManager ensureLayoutForTextContainer:text.textContainer];
+        [text scrollRangeToVisible:NSMakeRange(text.string.length, 0)];
+        REQUIRE(!SelectionVisible(text, TSTestDocumentView.sampleSelectedRange));
         g_texChar = to;
         // As Settings has it: the encoding's notification (TSAppDelegate's test document style) restyles the view.
         [NSNotificationCenter.defaultCenter postNotificationName:TSPreferenceEncodingChangedNotification object:nil];
         Spin();
         REQUIRE(document.style.texOptions.texCharacter == to);
-        REQUIRE([text.string isEqual:As(edited)] && ![text.string containsString:fromString]);
-        REQUIRE(NSEqualRanges(text.selectedRange, selected) && undo.canUndo);
-        // The commands that were there and the one inserted are colored as commands.
-        NSUInteger left = [text.string rangeOfString:[toString stringByAppendingString:@"left"]].location;
-        REQUIRE(Same(Colored(text, left), commandColor) && Same(Colored(text, [text.string rangeOfString:[toString stringByAppendingString:@"emph"]].location), commandColor));
+        REQUIRE([text.string isEqual:expected] && ![text.string containsString:fromString]);
+        REQUIRE(NSEqualRanges(text.selectedRange, TSTestDocumentView.sampleSelectedRange) && !undo.canUndo && !undo.canRedo);
+        // In sight again, as when the editor opens.
+        REQUIRE(SelectionVisible(text, text.selectedRange));
+        [document setFrameSize:frame.size];
+        REQUIRE(Same(Colored(text, 0), commandColor) && Same(Colored(text, [text.string rangeOfString:[toString stringByAppendingString:@"left"]].location), commandColor));
+        // The same character again does not start it again: what is typed stays, with its undo.
+        [text setSelectedRange:NSMakeRange(text.string.length, 0)];
+        [text insertText:@"Price: ¥200" replacementRange:text.selectedRange];
+        Spin();
+        [NSNotificationCenter.defaultCenter postNotificationName:TSPreferenceEncodingChangedNotification object:nil];
+        Spin();
+        [undo undo];
+        [undo redo];
+        REQUIRE([text.string isEqual:[expected stringByAppendingString:@"Price: ¥200"]] && undo.canUndo);
+        // Test inserts with the new character, colored.
+        [text setSelectedRange:TSTestDocumentView.sampleSelectedRange];
         contents.string = @"\\textbf{#SEL#}";
         [editor doMacroTest:nil];
         Spin();
-        NSString *textbf = [NSString stringWithFormat:@"%@textbf{}", toString];
-        REQUIRE([text.string containsString:textbf] && ![text.string containsString:fromString]);
+        NSString *textbf = [toString stringByAppendingString:@"textbf{a^2 + b^2}"];
+        // Only the yen typed is not a command: the text is the sample of the character and what was typed and inserted.
+        REQUIRE([text.string containsString:textbf] && ![[text.string stringByReplacingOccurrencesOfString:@"Price: \u00A5200" withString:@""] containsString:fromString]);
         REQUIRE(Same(Colored(text, [text.string rangeOfString:textbf].location), commandColor));
-        // Undo takes back the insertion, the deletion of \section and \emph: the text has the new character all the
-        // while, and redo brings them back with it.
-        [undo undo];
-        REQUIRE([text.string isEqual:As(edited)]);
-        [undo undo];
-        Spin();
-        REQUIRE([text.string isEqual:As(inserted2)] && ![text.string containsString:fromString]);
-        REQUIRE(Same(Colored(text, 0), commandColor));
-        [undo undo];
-        Spin();
-        REQUIRE([text.string isEqual:As(sample)] && NSEqualRanges(text.selectedRange, TSTestDocumentView.sampleSelectedRange));
-        [undo redo];
-        [undo redo];
-        Spin();
-        REQUIRE([text.string isEqual:As(edited)] && ![text.string containsString:fromString]);
-        REQUIRE(Same(Colored(text, [text.string rangeOfString:[toString stringByAppendingString:@"emph"]].location), commandColor));
     }
-    // Text set again with a yen: the sample has it, with no undo.
-    g_texChar = 0x00A5;
-    [document updateStyle];
-    [document resetText];
-    Spin();
-    REQUIRE([text.string hasPrefix:@"\u00A5section{Euclid's Formula}"] && ![text.string containsString:@"\\"] && !undo.canUndo);
-    REQUIRE(Same(Colored(text, 0), commandColor));
-    contents.string = @"\\textbf{#SEL#}";
-    [editor doMacroTest:nil];
-    Spin();
-    REQUIRE([text.string containsString:@"$\u00A5textbf{a^2 + b^2} = c^2$"]);
-    g_texChar = '\\';
-    [document updateStyle];
     [document resetText];
 
     // What spell checking leaves out is colored differently: changing those settings colors the text again. With
