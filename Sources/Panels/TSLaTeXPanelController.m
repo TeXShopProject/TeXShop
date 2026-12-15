@@ -450,6 +450,14 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 			items[TSLaTeXPanelGroupArrowsLogic] = item;
 		}
 	}
+	// The compiled International page has headings over the gaps of its former layout ("Generics", the accents); the
+	// catalog's grid fills those places, so a page shows its matrix alone.
+	for (NSString *group in items) {
+		NSMatrix *matrix = [self matrixOfGroup:group];
+		for (NSView *view in [[items[group] view] subviews])
+			if (view != matrix && [view isKindOfClass:[NSTextField class]])
+				[view setHidden:YES];
+	}
 	NSString *language = [self languageOfPages:labels];
 	[items[TSLaTeXPanelGroupArrowsLogic] setLabel:[catalog titleOfGroup:TSLaTeXPanelGroupArrowsLogic language:language]];
 	// Each row as the catalog has it; a page of a row that is none of the catalog's (none is) stays after them.

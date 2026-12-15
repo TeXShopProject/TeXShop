@@ -2322,29 +2322,36 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 		[cell.title.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
 		[cell.title.widthAnchor constraintLessThanOrEqualToConstant:cell.title.hidden ? 0 : 160],
 		[cell.label.leadingAnchor constraintEqualToAnchor:cell.title.trailingAnchor constant:6],
-		[cell.defaultMark.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor constant:-6],
-		[cell.defaultMark.centerYAnchor constraintEqualToAnchor:cell.label.centerYAnchor],
-		[cell.label.trailingAnchor constraintLessThanOrEqualToAnchor:(isDefault ? cell.defaultMark.leadingAnchor : cell.trailingAnchor) constant:-6]]];
-	if (usage != nil)
-		// The command, and what the shape is for below it.
+		[cell.defaultMark.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor constant:-6]]];
+	if (usage != nil || isDefault)
+		// The command on the whole width, and what the shape is for below it with the mark of the default shape after
+		// it: the command keeps the room it needs.
 		[NSLayoutConstraint activateConstraints:@[
 			[cell.label.topAnchor constraintEqualToAnchor:cell.topAnchor constant:5],
+			[cell.label.trailingAnchor constraintLessThanOrEqualToAnchor:cell.trailingAnchor constant:-6],
+			[cell.defaultMark.topAnchor constraintEqualToAnchor:cell.label.bottomAnchor constant:1]]];
+	if (usage != nil)
+		[NSLayoutConstraint activateConstraints:@[
 			[cell.usage.topAnchor constraintEqualToAnchor:cell.label.bottomAnchor constant:1],
 			[cell.usage.leadingAnchor constraintEqualToAnchor:cell.label.leadingAnchor],
-			[cell.usage.trailingAnchor constraintLessThanOrEqualToAnchor:cell.trailingAnchor constant:-6]]];
-	else
-		[cell.label.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor].active = YES;
+			[cell.usage.trailingAnchor constraintLessThanOrEqualToAnchor:(isDefault ? cell.defaultMark.leadingAnchor : cell.trailingAnchor) constant:-6]]];
+	else if (!isDefault)
+		[NSLayoutConstraint activateConstraints:@[
+			[cell.label.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
+			[cell.label.trailingAnchor constraintLessThanOrEqualToAnchor:cell.trailingAnchor constant:-6]]];
 	return cell;
 }
 
-// A row of a shape with what it is for is two lines and a bit taller.
+// A row of a shape with what it is for, or of the default shape, is two lines and a bit taller.
 - (CGFloat)tableView:(NSTableView *)tableView heightOfRow:(NSInteger)row
 {
 	if (tableView != self.shapeTable)
 		return tableView.rowHeight;
 	NSArray<TSLaTeXPanelShape *> *shapes = [self currentButton].shapes;
 	TSLaTeXPanelShape *shape = row >= 0 && row < (NSInteger)[shapes count] ? shapes[(NSUInteger)row] : nil;
-	return [shape isUsable] && [self.store.catalog usageOfShape:shape language:[self language]] != nil ? 48 : tableView.rowHeight;
+	TSLaTeXPanelButton *button = [self currentButton];
+	BOOL isDefault = shape != nil && button.defaultShapeIdentifier != nil && TSLaTeXPanelIdentifiersMatch(shape.identifier, button.defaultShapeIdentifier);
+	return isDefault || ([shape isUsable] && [self.store.catalog usageOfShape:shape language:[self language]] != nil) ? 48 : tableView.rowHeight;
 }
 
 - (void)tableViewSelectionDidChange:(NSNotification *)notification
