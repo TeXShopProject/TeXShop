@@ -607,7 +607,6 @@ extern NSArray*			g_taggedTagSections; /*" Used by Tag menu; "*/
 extern NSArray*         g_taggedXMLSections;
 extern NSArray*         g_taggedXMLTagSections;
 extern bool             g_activeXMLTags[];
-extern NSArray*         fileExtensions; /*" Used by SaveAs Panel; "*/
 extern NSArray*         commandsToSpellCheck; /*"Used by Syntax Coloring; their parameters should all be spell checked"*/
 extern NSArray*         commandsNotToSpellCheck; /*"Used by Syntax Coloring; their parameters should all be spell checked"*/
 extern NSArray*         userCommandsToSpellCheck;

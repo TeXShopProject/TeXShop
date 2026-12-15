@@ -63,6 +63,8 @@ static void RowOrder(NSView *v,NSMutableArray *rows) {
 static void Collect(NSView *v,NSMutableDictionary *controls) {
  if([v isKindOfClass:NSControl.class] && ![v isKindOfClass:NSImageView.class] && [v.identifier hasPrefix:@"settings."]) { Check(controls[Required(v.identifier)]==nil,[NSString stringWithFormat:@"Control occurs once: %@",v.identifier]);controls[Required(v.identifier)]=v; }
  for(NSView *c in v.subviews) Collect(c,controls);
+ // The controls of a tab that is not selected are not in the view tree.
+ if([v isKindOfClass:NSTabView.class])for(NSTabViewItem *item in ((NSTabView *)v).tabViewItems)if(item.view && item.view.superview==nil)Collect(item.view,controls);
 }
 static NSView *Find(NSView *v,NSString *key) {if([v.identifier isEqual:key])return v;for(NSView *c in v.subviews){NSView *f=Find(c,key);if(f)return f;}return nil;}
 static NSUInteger HeadingCount(NSView *view) {NSUInteger count=[view.identifier hasPrefix:@"heading."]?1:0;for(NSView *child in view.subviews)count+=HeadingCount(child);return count;}

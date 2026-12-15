@@ -65,7 +65,6 @@
 "AdvancedFind.FindHistory" = "Letzte Sucheinträge";
 "AdvancedFind.FindLabel" = "Suchen nach:";
 "AdvancedFind.Found" = "%lu gefunden";
-"AdvancedFind.Highlight" = "Hervorheben";
 "AdvancedFind.HighlightAll" = "Alle hervorheben";
 "AdvancedFind.History" = "Letzte Einträge";
 "AdvancedFind.IgnoreCase" = "Groß-/Kleinschreibung ignorieren";

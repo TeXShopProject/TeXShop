@@ -39,7 +39,7 @@
       <rect key="frame" x="10" y="33" width="652" height="623" />
       <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
       <subviews>
-        <box fixedFrame="YES" title="Command Completion Triggered By:" translatesAutoresizingMaskIntoConstraints="NO" id="925" identifier="settings.925">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="925" identifier="settings.925">
           <rect key="frame" x="58" y="269" width="256" height="70" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="Pu6-MU-aNn" identifier="settings.Pu6-MU-aNn">
@@ -80,7 +80,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Document Font" translatesAutoresizingMaskIntoConstraints="NO" id="14" identifier="settings.14">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="14" identifier="settings.14">
           <rect key="frame" x="58" y="553" width="256" height="58" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="pUE-4T-xRQ" identifier="settings.pUE-4T-xRQ">
@@ -122,7 +122,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Source Window Position" translatesAutoresizingMaskIntoConstraints="NO" id="19" identifier="settings.19">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="19" identifier="settings.19">
           <rect key="frame" x="58" y="438" width="256" height="103" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="3z0-MM-qNs" identifier="settings.3z0-MM-qNs">
@@ -158,7 +158,7 @@
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="33" identifier="settings.33">
                 <rect key="frame" x="38" y="6" width="195" height="32" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="push" title="Set with current position" bezelStyle="rounded" alignment="center" borderStyle="border" inset="2" id="874">
+                <buttonCell key="cell" type="push" title="" bezelStyle="rounded" alignment="center" borderStyle="border" inset="2" id="874">
                   <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -170,7 +170,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="On Startup" translatesAutoresizingMaskIntoConstraints="NO" id="236" identifier="settings.236">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="236" identifier="settings.236">
           <rect key="frame" x="58" y="351" width="256" height="75" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="9of-71-LXe" identifier="settings.9of-71-LXe">
@@ -180,7 +180,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="272" identifier="settings.272">
                 <rect key="frame" x="17" y="9" width="204" height="18" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="check" title="Configure for External Editor" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="876">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="876">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -192,7 +192,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box autoresizesSubviews="NO" fixedFrame="YES" borderType="line" title="Parens Targets &amp; Highlight Color" translatesAutoresizingMaskIntoConstraints="NO" id="934" identifier="settings.934">
+        <box autoresizesSubviews="NO" fixedFrame="YES" borderType="line" title="" translatesAutoresizingMaskIntoConstraints="NO" id="934" identifier="settings.934">
           <rect key="frame" x="58" y="207" width="256" height="50" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="3LN-k2-0k6" identifier="settings.3LN-k2-0k6">
@@ -202,7 +202,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="949" identifier="settings.949">
                 <rect key="frame" x="17" y="7" width="53" height="22" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="{ }" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="950">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="950">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -213,7 +213,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="948" identifier="settings.948">
                 <rect key="frame" x="72" y="7" width="53" height="22" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="[ ]" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="951">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="951">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -224,7 +224,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="947" identifier="settings.947">
                 <rect key="frame" x="127" y="7" width="53" height="22" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="( )" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="952">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="952">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -235,7 +235,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="946" identifier="settings.946">
                 <rect key="frame" x="182" y="7" width="53" height="22" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="check" title="&lt; &gt;" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="953">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="953">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -247,7 +247,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Encoding" translatesAutoresizingMaskIntoConstraints="NO" id="262" identifier="settings.262">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="262" identifier="settings.262">
           <rect key="frame" x="340" y="553" width="259" height="58" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="o5n-nj-mAS" identifier="settings.o5n-nj-mAS">
@@ -274,7 +274,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Dictionary" translatesAutoresizingMaskIntoConstraints="NO" id="ENd-QB-0Uf" identifier="settings.ENd-QB-0Uf">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="ENd-QB-0Uf" identifier="settings.ENd-QB-0Uf">
           <rect key="frame" x="330" y="381" width="257" height="58" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="ldk-MN-KjH" identifier="settings.ldk-MN-KjH">
@@ -297,7 +297,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Spell Checking" translatesAutoresizingMaskIntoConstraints="NO" id="kgx-Sa-LDF" identifier="settings.kgx-Sa-LDF">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="kgx-Sa-LDF" identifier="settings.kgx-Sa-LDF">
           <rect key="frame" x="330" y="219" width="257" height="150" />
           <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
           <view key="contentView" id="nKk-Hj-6Xi" identifier="settings.nKk-Hj-6Xi">
@@ -307,7 +307,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Use exclusion rules for LaTeX documents." id="ts-aware-spelling" identifier="settings.ts-aware-spelling">
                 <rect key="frame" x="17" y="105" width="230" height="22" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="LaTeX-aware spell checking" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="ts-aware-spelling-cell">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="ts-aware-spelling-cell">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -318,7 +318,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Edit the exclusion rules used by LaTeX-aware spell checking." id="ts-edit-spelling" identifier="settings.ts-edit-spelling">
                 <rect key="frame" x="17" y="77" width="230" height="24" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="push" title="Edit LaTeX exclusion rules…" bezelStyle="rounded" borderStyle="border" alignment="center" inset="2" id="ts-edit-spelling-cell">
+                <buttonCell key="cell" type="push" title="" bezelStyle="rounded" borderStyle="border" alignment="center" inset="2" id="ts-edit-spelling-cell">
                   <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -338,21 +338,21 @@
                 </buttonCell>
                 <cells>
                   <column>
-                    <buttonCell type="check" title="Do not check LaTeX commands" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="teg-0p-Q8J">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="teg-0p-Q8J">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="spellCheckCommandPressed:" target="-2" id="a6J-B5-iq3" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="Do not check selected parameters" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="1" inset="2" id="3eF-XA-ahc">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="1" inset="2" id="3eF-XA-ahc">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="spellCheckParameterPressed:" target="-2" id="JzZ-6E-lKG" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="Do not check comments" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="2" inset="2" id="8Wq-gx-FqO">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="2" inset="2" id="8Wq-gx-FqO">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
@@ -366,7 +366,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Find Panel" translatesAutoresizingMaskIntoConstraints="NO" id="585" identifier="settings.585">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="585" identifier="settings.585">
           <rect key="frame" x="340" y="451" width="259" height="110" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="M4W-gm-CJz" identifier="settings.M4W-gm-CJz">
@@ -410,7 +410,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="find-panel-floats-button" identifier="settings.find-panel-floats-button">
                 <rect key="frame" x="16" y="9" width="230" height="18" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="check" title="Keep the Advanced Find panel on top" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="find-panel-floats-cell">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="find-panel-floats-cell">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -443,7 +443,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Open New Windows as Tabs" translatesAutoresizingMaskIntoConstraints="NO" id="aig-4m-gAG" identifier="settings.aig-4m-gAG">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="aig-4m-gAG" identifier="settings.aig-4m-gAG">
           <rect key="frame" x="58" y="138" width="256" height="57" />
           <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
           <view key="contentView" id="Ri9-vJ-bJO" identifier="settings.Ri9-vJ-bJO">
@@ -472,7 +472,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Line Number Size" translatesAutoresizingMaskIntoConstraints="NO" id="eIA-mh-q2u" identifier="settings.eIA-mh-q2u">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="eIA-mh-q2u" identifier="settings.eIA-mh-q2u">
           <rect key="frame" x="330" y="137" width="257" height="70" />
           <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
           <view key="contentView" id="QiF-2c-EEp" identifier="settings.QiF-2c-EEp">

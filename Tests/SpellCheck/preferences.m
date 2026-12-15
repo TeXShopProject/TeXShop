@@ -36,15 +36,11 @@ int main(int argc,char **argv){@autoreleasepool{
   if (!edit || !edit.bordered || edit.bezelStyle != NSBezelStyleRounded) return 8;
   if (owner->_editSpellingExclusionsButton != edit) return 11;
   if (fabs(b.font.pointSize - NSFont.systemFontSize) > .01 || fabs(edit.font.pointSize - NSFont.systemFontSize) > .01) return 9;
-  CGFloat titleWidth = [edit.title sizeWithAttributes:@{NSFontAttributeName:edit.font}].width;
-  CGFloat available = [edit.cell titleRectForBounds:edit.bounds].size.width;
-  printf("edit button %s: need %.1f have %.1f bordered=%d\n",edit.title.UTF8String,titleWidth,available,edit.bordered);
-  if (titleWidth > available + 1 || !NSContainsRect(edit.bounds, [edit.cell titleRectForBounds:edit.bounds])) return 10;
-  NSSize size=b.cell.cellSize;
-  printf("%s: checkbox %s, size %.1fx%.1f, frame %.1fx%.1f\n",lang.UTF8String,b.title.UTF8String,size.width,size.height,b.frame.size.width,b.frame.size.height);
-  if(size.width>b.frame.size.width+.5 || size.height>b.frame.size.height+.5)return 6;
+  // The titles come from the catalog of the Settings window, which also checks that they fit; the
+  // interface leaves them empty.
+  printf("%s: edit button bordered=%d, checkbox frame %.1fx%.1f\n",lang.UTF8String,edit.bordered,b.frame.size.width,b.frame.size.height);
   if(!NSContainsRect(b.superview.bounds,b.frame))return 7;
   [pane.view removeFromSuperview];
  }
- puts("PASS: all localized nibs load; checkbox toggles, fits and connects");
+ puts("PASS: all localized nibs load; checkbox toggles and connects");
 }return 0;}

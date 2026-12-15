@@ -22,14 +22,6 @@ static NSString *const TSEvenColumnsGuide = @"settings.even-columns";
 @end
 @interface TSSettingsGroupStyle : NSObject
 + (CGFloat)cornerRadiusForMajorVersion:(NSInteger)version;
-+ (void)applyToBox:(NSBox *)box;
-@end
-@interface TSSettingsControlRow : NSObject
-@property (copy, readonly) NSArray<NSView *> *controls;
-@property (readonly) NSUInteger indentation;
-- (instancetype)initWithControls:(NSArray<NSView *> *)controls indentation:(NSUInteger)indentation NS_DESIGNATED_INITIALIZER;
-- (instancetype)init NS_UNAVAILABLE;
-+ (instancetype)new NS_UNAVAILABLE;
 @end
 @interface TSPrefPaneLayout : NSObject
 + (NSView *)opacityForColorWell:(NSColorWell *)well;
@@ -42,12 +34,9 @@ static NSString *const TSEvenColumnsGuide = @"settings.even-columns";
 // line of `line`, the first line of `content`; a title in that line wraps
 // beside the button when the two do not fit side by side.
 + (NSView *)catalogContent:(NSView *)content button:(NSButton *)button line:(NSView *)line indent:(NSUInteger)indent;
-+ (NSView *)viewForRow:(TSSettingsControlRow *)row;
 + (NSView *)categoryHeaderWithTitle:(NSString *)title summary:(NSString *)summary symbol:(NSString *)symbol color:(NSColor *)color;
 + (void)decorateGroupsInView:(NSView *)view;
-+ (void)arrangeView:(NSView *)view;
 + (void)attachRows:(NSArray<NSView *> *)rows toView:(NSView *)view;
-+ (void)prepareControl:(NSView *)view;
 + (NSStackView *)stackWithViews:(NSArray<NSView *> *)views orientation:(NSUserInterfaceLayoutOrientation)orientation;
 // The yellow warning triangle used beside settings warnings, sized for font.
 + (NSImageView *)warningSymbolForFont:(NSFont *)font;

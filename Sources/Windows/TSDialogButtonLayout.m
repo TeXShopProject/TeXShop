@@ -96,12 +96,6 @@ static NSArray<NSButton *> *TSBottomPushButtons(NSWindow *window)
     return row;
 }
 
-void TSLayoutBottomActionRow(NSWindow *window)
-{
-    NSArray<NSButton *> *row = [TSBottomPushButtons(window) sortedArrayUsingComparator:^NSComparisonResult(NSButton *a, NSButton *b) { return NSMinX(a.frame) > NSMinX(b.frame) ? NSOrderedAscending : NSOrderedDescending; }];
-    if (row.count) TSLayoutTrailingButtons(window.contentView, row);
-}
-
 void TSLayoutDialogButtonRow(NSWindow *window)
 {
     NSView *host = window.contentView;

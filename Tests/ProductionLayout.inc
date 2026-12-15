@@ -64,8 +64,6 @@ static void ApplyProductionLayout(NSString *name, id owner, NSArray *objects) {
     } else if ([name isEqual:@"CustomModalWindowController.xib"]) {
         // Its constraints space the buttons; lay them out as a window would.
         for (NSWindow *w in windows) [w.contentView layoutSubtreeIfNeeded];
-    } else if ([name isEqual:@"FindPanel.nib"]) {
-        for (NSWindow *w in windows) TSLayoutBottomActionRow(w);
     }
 #ifdef TS_PANEL_CONTROLLERS
     else if ([owner isKindOfClass:NSWindowController.class]) {

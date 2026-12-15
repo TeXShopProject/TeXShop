@@ -32,14 +32,11 @@ interfaces = root / 'Resources/Interfaces'
 allowed = json.loads((root / 'Tests/localized-nib-differences.json').read_text(encoding='utf-8'))
 project = (root / 'TeXShop.xcodeproj/project.pbxproj').read_text(encoding='utf-8')
 
-# Preferences.nib is the historical settings window: it stays in the tree but is not
-# copied into the app. Every other localized nib is.
+# Every localized nib is copied into the app.
 kinds = sorted(p.stem for p in (interfaces / 'Base.lproj').glob('*.nib'))
-assert 'Preferences.nib in Resources' not in project, 'Preferences.nib is not built'
-kinds.remove('Preferences')
 for kind in kinds:
     assert '/* %s.nib in Resources */' % kind in project, kind + '.nib is copied into the app'
-assert len(kinds) == 6, kinds
+assert len(kinds) == 5, kinds
 
 
 def variants(nib):
@@ -130,8 +127,6 @@ with tempfile.TemporaryDirectory(prefix='texshop-localized-nibs-') as tmp:
         compiled = 0
         for designable in sorted(interfaces.glob('*.lproj/*.nib/designable.nib')):
             nib = designable.parent
-            if nib.stem == 'Preferences':
-                continue
             work = tmp / 'compile'; shutil.rmtree(work, ignore_errors=True); work.mkdir()
             shutil.copy2(designable, work / 'in.xib')
             subprocess.run(['xcrun', 'ibtool', '--compile', str(work / 'out.nib'), str(work / 'in.xib')], check=True, capture_output=True)

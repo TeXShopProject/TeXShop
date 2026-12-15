@@ -11,6 +11,8 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
 {
     NSString *identifier=view.identifier;if(identifier)views[identifier]=view;
     for(NSView *child in view.subviews)[self collect:child into:views];
+    // The views of the tab items that are not selected are not in the view tree.
+    if([view isKindOfClass:NSTabView.class])for(NSTabViewItem *item in ((NSTabView *)view).tabViewItems)if(item.view && item.view.superview==nil)[self collect:item.view into:views];
 }
 + (NSView *)take:(NSString *)identifier from:(NSMutableDictionary<NSString *, NSView *> *)views
 {

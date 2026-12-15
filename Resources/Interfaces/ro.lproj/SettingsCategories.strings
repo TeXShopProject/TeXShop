@@ -1,12 +1,7 @@
-"source" = "Sursă";
 "editor" = "Editor";
 "preview" = "Previzualizare";
 "console" = "Consolă";
 "typesetting" = "Compilare";
-"engines" = "Motor";
-"misc-1" = "Misc1";
-"misc-2" = "Misc2";
-"themes" = "Teme";
 
 "general" = "General";
 "documents" = "Documente și salvare";

@@ -71,16 +71,10 @@ DQ
                     </textField>
                     <popUpButton verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" translatesAutoresizingMaskIntoConstraints="NO" id="jo5-hk-3mm">
                         <rect key="frame" x="90" y="60" width="216" height="25"/>
-                        <popUpButtonCell key="cell" type="push" title="Item 1" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" selectedItem="VTQ-2K-Yam" id="zxJ-nw-qWt">
+                        <popUpButtonCell key="cell" type="push" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" id="zxJ-nw-qWt">
                             <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                             <font key="font" metaFont="menu"/>
-                            <menu key="menu" id="pjT-Ao-VHl">
-                                <items>
-                                    <menuItem title="Item 1" state="on" id="VTQ-2K-Yam"/>
-                                    <menuItem title="Item 2" id="zIv-Ih-V69"/>
-                                    <menuItem title="Item 3" id="zwX-4A-4yq"/>
-                                </items>
-                            </menu>
+                            <menu key="menu" id="pjT-Ao-VHl"/>
                         </popUpButtonCell>
                         <connections>
                             <action selector="itemChosen:" target="-2" id="KgB-1g-6gH"/>

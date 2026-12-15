@@ -52,7 +52,7 @@
       <rect key="frame" x="10" y="33" width="652" height="623" />
       <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
       <subviews>
-        <box autoresizesSubviews="NO" fixedFrame="YES" borderType="line" title="Parens Matching Settings" translatesAutoresizingMaskIntoConstraints="NO" id="935" identifier="settings.935">
+        <box autoresizesSubviews="NO" fixedFrame="YES" borderType="line" title="" translatesAutoresizingMaskIntoConstraints="NO" id="935" identifier="settings.935">
           <rect key="frame" x="318" y="473" width="235" height="138" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="xo6-RL-dNk" identifier="settings.xo6-RL-dNk">
@@ -62,7 +62,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="939" identifier="settings.939">
                 <rect key="frame" x="17" y="99" width="220" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Highlight Enclosed Characters" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="942">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="942">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -73,7 +73,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="938" identifier="settings.938">
                 <rect key="frame" x="17" y="33" width="180" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Beep for Isolated Parens" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="943">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="943">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -84,7 +84,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="937" identifier="settings.937">
                 <rect key="frame" x="17" y="11" width="261" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Flash Back for Isolated Parens" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="944">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="944">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -95,7 +95,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="936" identifier="settings.936">
                 <rect key="frame" x="17" y="77" width="182" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Show Indicator in Moving" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="945">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="945">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -106,7 +106,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="1035" identifier="settings.1035">
                 <rect key="frame" x="17" y="53" width="182" height="18" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="check" title="Blink Highlight" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="1036">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="1036">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -118,7 +118,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Editor" translatesAutoresizingMaskIntoConstraints="NO" id="63" identifier="settings.63">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="63" identifier="settings.63">
           <rect key="frame" x="46" y="281" width="262" height="330" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="c39-PI-VV1" identifier="settings.c39-PI-VV1">
@@ -137,84 +137,84 @@
                 </buttonCell>
                 <cells>
                   <column>
-                    <buttonCell type="check" title="@ as Part of Command Names" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="-1" inset="2" id="cgA-o7-Bdw">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="-1" inset="2" id="cgA-o7-Bdw">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="makeatletterChanged:" target="-2" id="5aH-Pk-2Or" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="Color expl3 Code by Default" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="-1" inset="2" id="f1k-jx-ley">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="-1" inset="2" id="f1k-jx-ley">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="expl3SyntaxColorPressed:" target="-2" id="M7q-Sq-4Zm" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="Parens Matching" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="1" inset="2" id="840">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="1" inset="2" id="840">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="parensMatchPressed:" target="-2" id="850" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="Check Spelling" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="2" inset="2" id="841">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="2" inset="2" id="841">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="spellCheckPressed:" target="-2" id="852" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="Key Bindings" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="3" inset="2" id="842">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="3" inset="2" id="842">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="autoCompletePressed:" target="-2" id="854" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="BibDesk Completions" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="4" inset="2" id="843">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="4" inset="2" id="843">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="bibDeskCompletePressed:" target="-2" id="856" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="Select on Activate" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="5" inset="2" id="844">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="5" inset="2" id="844">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="selectActivatePressed:" target="-2" id="858" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="Line Numbers" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="6" inset="2" id="845">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="6" inset="2" id="845">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="lineNumberButtonPressed:" target="-2" id="860" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="Arabic, Hebrew, Persian" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="7" inset="2" id="846">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="7" inset="2" id="846">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="midEastButtonPressed:" target="-2" id="861" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="Tags Menu in Menubar" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="-1" inset="2" id="XoX-gZ-pO3">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="-1" inset="2" id="XoX-gZ-pO3">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="tagMenuButtonPressed:" target="-2" id="bnn-dH-ubm" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="Correct Spelling" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="-1" inset="2" id="PhR-Vr-jce">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="-1" inset="2" id="PhR-Vr-jce">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
                         <action selector="spellCorrectPressed:" target="-2" id="pvj-zk-2Vc" />
                       </connections>
                     </buttonCell>
-                    <buttonCell type="check" title="Editor Can Add Brackets" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="-1" inset="2" id="CPb-hk-Gqb">
+                    <buttonCell type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" tag="-1" inset="2" id="CPb-hk-Gqb">
                       <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                       <font key="font" metaFont="system" />
                       <connections>
@@ -227,7 +227,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="9oZ-Jg-MfD" identifier="settings.9oZ-Jg-MfD">
                 <rect key="frame" x="26" y="291" width="203" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Use Tabs for Indent Menu" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="pdc-GP-Cbb">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="pdc-GP-Cbb">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -238,7 +238,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="3gb-2l-vK7" identifier="settings.3gb-2l-vK7">
                 <rect key="frame" x="26" y="271" width="203" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Highlight Current Line" bezelStyle="regularSquare" imagePosition="left" inset="2" id="87S-PS-ZQu">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" inset="2" id="87S-PS-ZQu">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -249,7 +249,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="index-highlight-button" identifier="settings.index-highlight-button">
                 <rect key="frame" x="26" y="271" width="230" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Highlight Index Entries by Default" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="index-highlight-cell">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="index-highlight-cell">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -260,7 +260,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="fullwidth-highlight-button" identifier="settings.fullwidth-highlight-button">
                 <rect key="frame" x="26" y="251" width="230" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Highlight Fullwidth Letters and Symbols" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="fullwidth-highlight-cell">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="fullwidth-highlight-cell">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -272,7 +272,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box autoresizesSubviews="NO" fixedFrame="YES" borderType="line" title="Show Invisible Characters" translatesAutoresizingMaskIntoConstraints="NO" id="933" identifier="settings.933">
+        <box autoresizesSubviews="NO" fixedFrame="YES" borderType="line" title="" translatesAutoresizingMaskIntoConstraints="NO" id="933" identifier="settings.933">
           <rect key="frame" x="52" y="111" width="256" height="158" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="1BU-WH-vph" identifier="settings.1BU-WH-vph">
@@ -282,7 +282,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="961" identifier="settings.961">
                 <rect key="frame" x="16" y="119" width="141" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Space" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="962">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="962">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -293,7 +293,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="960" identifier="settings.960">
                 <rect key="frame" x="16" y="93" width="148" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Japanese Space" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="963">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="963">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -304,7 +304,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="959" identifier="settings.959">
                 <rect key="frame" x="16" y="67" width="139" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Newline" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="964">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="964">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -315,7 +315,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="958" identifier="settings.958">
                 <rect key="frame" x="16" y="41" width="111" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Tab" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="965">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="965">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -397,7 +397,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="1043" identifier="settings.1043">
                 <rect key="frame" x="16" y="11" width="117" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="On by Default" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="1044">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="1044">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -409,7 +409,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Wrap Lines" translatesAutoresizingMaskIntoConstraints="NO" id="4a3-VM-Tgq" identifier="settings.4a3-VM-Tgq">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="4a3-VM-Tgq" identifier="settings.4a3-VM-Tgq">
           <rect key="frame" x="318" y="371" width="235" height="90" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="YHA-fP-2KS" identifier="settings.YHA-fP-2KS">
@@ -450,7 +450,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Style" translatesAutoresizingMaskIntoConstraints="NO" id="Gj7-Yx-1Hv" identifier="settings.Gj7-Yx-1Hv">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="Gj7-Yx-1Hv" identifier="settings.Gj7-Yx-1Hv">
           <rect key="frame" x="318" y="191" width="235" height="168" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="WI3-rY-4zR" identifier="settings.WI3-rY-4zR">
@@ -483,33 +483,6 @@
                   <action selector="interlineSpacingPressed:" target="-2" id="CVQ-b3-P3Z" />
                 </connections>
               </textField>
-              <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="hvY-fo-Je9" identifier="settings.hvY-fo-Je9">
-                <rect key="frame" x="15" y="81" width="116" height="34" />
-                <autoresizingMask key="autoresizingMask" />
-                <textFieldCell key="cell" selectable="YES" title="First Line Paragraph Indent:" id="LYC-Qf-9zP">
-                  <font key="font" metaFont="system" />
-                  <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
-              <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="LSg-IX-MdN" identifier="settings.LSg-IX-MdN">
-                <rect key="frame" x="15" y="42" width="116" height="34" />
-                <autoresizingMask key="autoresizingMask" />
-                <textFieldCell key="cell" selectable="YES" title="Remaining Lines Paragraph Indent:" id="YsC-bl-8G6">
-                  <font key="font" metaFont="system" />
-                  <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
-              <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="atO-Td-bwy" identifier="settings.atO-Td-bwy">
-                <rect key="frame" x="15" y="0" width="116" height="26" />
-                <autoresizingMask key="autoresizingMask" />
-                <textFieldCell key="cell" selectable="YES" title="Interline Spacing:" id="674-8W-hQ6">
-                  <font key="font" metaFont="system" />
-                  <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
               <textField focusRingType="none" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="G3h-FQ-M95" identifier="settings.G3h-FQ-M95">
                 <rect key="frame" x="140" y="87" width="69" height="22" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
@@ -522,15 +495,6 @@
                 <connections>
                   <action selector="firstParagraphIndentPressed:" target="-2" id="MPo-Te-rq8" />
                 </connections>
-              </textField>
-              <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="9yz-Dw-vpr" identifier="settings.9yz-Dw-vpr">
-                <rect key="frame" x="15" y="115" width="90" height="21" />
-                <autoresizingMask key="autoresizingMask" />
-                <textFieldCell key="cell" selectable="YES" title="Tab Size:" id="ojN-Oi-8cl">
-                  <font key="font" metaFont="system" />
-                  <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
               </textField>
               <textField focusRingType="none" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="gri-fr-HQh" identifier="settings.gri-fr-HQh">
                 <rect key="frame" x="140" y="123" width="69" height="22" />

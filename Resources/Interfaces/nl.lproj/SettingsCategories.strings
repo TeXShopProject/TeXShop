@@ -1,12 +1,7 @@
-"source" = "Bron";
 "editor" = "Editor";
 "preview" = "Voorvertoning";
 "console" = "Console";
 "typesetting" = "Zetten";
-"engines" = "Engine";
-"misc-1" = "Misc1";
-"misc-2" = "Misc2";
-"themes" = "Thema’s";
 
 "general" = "Algemeen";
 "documents" = "Documenten en bewaren";

@@ -1,9 +1,5 @@
 /* needs to be localized */
 
-tiLabelSave				= "Bewaar";
-tiPaletteLabelSave			= "Bewaar";
-tiToolTipSave				= "Bewaar de broncode van het document";
-
 /* tool tips for the default Print item. Different actions depending on the window */
 tiToolTipPrintSource			= "Druk de TeX-bron af";
 tiToolTipPrint				= "Druk het PDF-bestand af";
@@ -41,21 +37,9 @@ tiLabelMetaPost				= "MetaPost";
 tiPaletteLabelMetaPost			= "MetaPost";
 tiToolTipMetaPost			= "Voer MetaPost uit";
 
-tiLabelConTeX				= "ConTeXt";
-tiPaletteLabelConTeX			= "ConTeXt";
-tiToolTipConTeX				= "Voer ConTeXt uit";
-
 tiLabelMetaFont				= "MetaFont";
 tiPaletteLabelMetaFont			= "MetaFont";
 tiToolTipMetaFont			= "Voer MetaFont uit";
-
-tiLabelPreviousPage			= "Vorige";
-tiPaletteLabelPreviousPage		= "Vorige pagina (variant)";
-tiToolTipPreviousPage			= "Toon vorige pagina";
-
-tiLabelNextPage				= "Volgende";
-tiPaletteLabelNextPage			= "Volgende pagina (variant)";
-tiToolTipNextPage			= "Toon volgende pagina";
 
 tiLabelGotoPage				= "Ga naar pagina";
 tiPaletteLabelGotoPage			= "Ga naar pagina";
@@ -80,10 +64,6 @@ tiToolTipPreviousPageButton		= "Toon vorige pagina";
 tiLabelNextPageButton			= "Volgende";
 tiPaletteLabelNextPageButton		= "Volgende pagina";
 tiToolTipNextPageButton			= "Toon volgende pagina";
-
-tiLabelTypesetEE			= "Zet";
-tiPaletteLabelTypesetEE			= "Zet";
-tiToolTipTypesetEE			= "Voer zetprogramma uit";
 
 tiLabelProgramEE			= "Programma";
 tiPaletteLabelProgramEE			= "Programma";
@@ -132,10 +112,6 @@ tiLabelSyncMarks			= "Syncpunten";
 tiPaletteLabelSyncMarks			= "Synchronisatiepunten";
 tiToolTipSyncMarks			= "Toon synchronisatiepunten";
 
-tiLabelTypesetKIT				= "Zet";
-tiPaletteLabelTypesetKIT		= "Zet";
-tiToolTipTypesetKIT				= "Voer zetprogramma uit";
-
 tiLabelSearchKIT				= "Zoek in PDF";
 tiPaletteLabelSearchKIT         = "Zoek in PDF";
 tiToolTipSearchKIT				= "Zoek in PDF";
@@ -144,10 +120,6 @@ tiLabelSharingKIT				= "Deel voorvertoning";
 tiPaletteLabelSharingKIT		= "Deel voorvertoning";
 tiToolTipSharingKIT				= "Deel tekst en afbeeldingen";
 
-
-tiLabelProgramKIT				= "Programma";
-tiPaletteLabelProgramKIT		= "Programma";
-tiToolTipProgramKIT				= "Kies zetprogramma";
 
 tiLabelPreviousPageButtonKIT		= "Vorige";
 tiPaletteLabelPreviousPageButtonKIT	= "Vorige pagina";
@@ -165,10 +137,6 @@ tiLabelMagnificationKIT			= "Vergroting";
 tiPaletteLabelMagnificationKIT	= "Vergroting";
 tiToolTipMagnificationKIT		= "Stel vergroting in";
 
-tiLabelMacrosKIT				= "Macro’s";
-tiPaletteLabelMacrosKIT			= "Macro’s";
-tiToolTipMacrosKIT              = "Voer macro uit";
-
 tiLabelMouseModeKIT				= "Muismodus";
 tiPaletteLabelMouseModeKIT		= "Muismodus";
 tiToolTipMouseModeScroll = "Scrollen: sleep om het document te verplaatsen";
@@ -176,10 +144,6 @@ tiToolTipMouseModeSelectText = "Tekst selecteren: sleep om tekst te selecteren o
 tiToolTipMouseModeMagnify = "Vergroten: houd ingedrukt om door een kleine loep te kijken";
 tiToolTipMouseModeMagnifyLarge = "Vergroten (groot): houd ingedrukt om door een grote loep te kijken";
 tiToolTipMouseModeSelectPDF = "PDF selecteren: sleep om een gebied te selecteren om als afbeelding te kopiëren";
-
-tiLabelSyncMarksKIT				= "Syncpunten";
-tiPaletteLabelSyncMarksKIT		= "Synchronisatiepunten";
-tiToolTipSyncMarksKIT			= "Toon synchronisatiepunten";
 
 tiLabelBackForthKIT				= "Terug/Vooruit";
 tiPaletteLabelBackForthKIT		= "Terug/Vooruit";
