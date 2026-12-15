@@ -54,6 +54,8 @@ MUTATIONS = {
     # What is handed over to the main thread is still held here, and can go away here last (#107, second audit).
     'ivars-kept': ('TSDocument.m',
         '        if (clear)\n            object_setIvarWithStrongDefault(object, ivars[i], nil);\n', ''),
+    # The parts of a drag going on are held on the other thread.
+    'drag-parts-kept': ('TSPreviewSplitDivider.m', '    _dragParts = nil;\n    _mark = nil;\n', '    _mark = nil;\n'),
     'divider-keeps-widths': ('TSFullSplitDivider.m', '    _minimumWidths = @[];\n    _revealTabPlacement = nil;\n', '    _revealTabPlacement = nil;\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -98,7 +100,8 @@ check('[objects[@"_pdfKitWindow"] close];' in let_go and '[objects[@"_htmlWindow
       'a document stops its timers and closes its Preview and HTML windows on the main thread when it goes away')
 # The variables it stops are those of properties of TSDocument.h, made by the compiler.
 header = source_file(root, 'TSDocument.h').read_text(encoding='utf-8')
-stopped = re.findall(r'@"(_\w+)"', function('static NSArray<NSString *> *TSDocumentStoppedVariables(void)\n'))
+start = document.index('static const char *const TSDocumentStoppedVariables[] = {')
+stopped = re.findall(r'"(_\w+)"', document[start:document.index('};', start)])
 check(len(stopped) == 5 and all(re.search(r'@property \([^)]*\)[\w\s]*\*\s*' + name[1:] + r'\b', header) for name in stopped)
       and '@synthesize' not in document and all(name in let_go for name in stopped),
       'the variables a document stops are those of its properties')
@@ -236,10 +239,19 @@ static void WaitForMainQueue(void) {
 @implementation OrderedFullSplitDivider
 - (void)takeOutOfWindow { [super takeOutOfWindow]; WaitForMainQueue(); }
 @end
+// What keeps a part of the Preview, as its window does: let go of on the main thread right after the divider
+// has handed over what it holds.
+static NSMutableArray *partKeeper;
 @interface OrderedPreviewSplitDivider : TSPreviewSplitDivider
 @end
 @implementation OrderedPreviewSplitDivider
-- (void)takeOutOfWindow { [super takeOutOfWindow]; WaitForMainQueue(); }
+- (void)takeOutOfWindow
+{
+    [super takeOutOfWindow];
+    if (!NSThread.isMainThread)
+        dispatch_async(dispatch_get_main_queue(), ^{ partKeeper = nil; });
+    WaitForMainQueue();
+}
 @end
 
 // Goes away with the object it is attached to, and tells on which thread.
@@ -255,17 +267,28 @@ static void Attach(NSArray *objects) {
         objc_setAssociatedObject(object, &SentinelKey, [Sentinel new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+// Stands in for a part of the Preview: tells whether it was told to post its frame changes again, and on which
+// thread it went away. Not a view, for the same reason as Watched.
+static int partsOffMain, partsGone, partsPosting;
+@interface FakePart : NSObject
+@property (nonatomic) BOOL postsFrameChangedNotifications;
+@end
+@implementation FakePart
+- (void)setPostsFrameChangedNotifications:(BOOL)posts { _postsFrameChangedNotifications = posts; if (posts) partsPosting++; }
+- (void)dealloc { partsGone++; if (!NSThread.isMainThread) partsOffMain++; }
+@end
+
 // Lets go of the last reference on another thread while the main thread runs its queue, so that what the
 // object hands over can run there before the object is gone.
 static void ReleaseOffMainFirst(id __strong *object) {
     __block id held = *object;
     *object = nil;
-    __block BOOL done = NO;
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
         held = nil;
-        done = YES;
+        dispatch_semaphore_signal(done);
     });
-    while (!done)
+    while (dispatch_semaphore_wait(done, DISPATCH_TIME_NOW) != 0)
         [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
     RunMainQueue();
 }
@@ -367,6 +390,25 @@ int main(int argc, char **argv) { @autoreleasepool {
     }
     ReleaseOffMainFirst(&divider);
     Check(Over(split).count == 0, @"the mark of the parts leaves the window when the main thread runs first");
+
+    // The parts of the Preview, quiet during a drag and held by the drag going on, go away on the main thread.
+    split = NewSplitView(NO);
+    FakePart *quiet = [FakePart new], *dragged = [FakePart new];
+    @autoreleasepool {
+        divider = [[OrderedPreviewSplitDivider alloc] initWithSplitView:split];
+        id anchor = [NSClassFromString(@"TSPreviewSplitAnchor") new];
+        [anchor setValue:@YES forKey:@"quiet"];
+        [(NSMapTable *)[divider valueForKey:@"anchors"] setObject:anchor forKey:quiet];
+        [divider setValue:@[dragged] forKey:@"dragParts"];
+    }
+    partsGone = partsOffMain = partsPosting = 0;
+    partKeeper = [NSMutableArray arrayWithObject:quiet];
+    quiet = nil;
+    dragged = nil;
+    ReleaseOffMainFirst(&divider);
+    Check(partsPosting == 1, @"a part quiet during a drag posts its frame changes again");
+    Check(partsGone == 2 && partsOffMain == 0,
+          [NSString stringWithFormat:@"the parts of the Preview go away on the main thread (%d of 2, %d on another thread)", partsGone, partsOffMain]);
     return failed;
 } }
 '''

@@ -267,29 +267,37 @@ void TSRunHandedBlock(void *context)
 }
 
 // The mark out of the window, a part closing or opening stopped, and the parts quiet during a drag
-// telling their frames again, on the main thread. The divider lets go of the mark and the timer here.
+// telling their frames again, on the main thread. The divider lets go here of the mark, the timer, the
+// parts of a drag going on and what it noted of the parts.
 - (void)takeOutOfWindow
 {
     TSLetGoOnMainThread([self handOver], TSRunHandedBlock);
 }
 
-// What -takeOutOfWindow does, as a retained block that holds the only references to the mark and the
-// timer: once it is handed over, nothing on this thread keeps them. Nothing here is autoreleased, which
-// would keep it in this thread's pool.
+// What -takeOutOfWindow does, as a retained block that holds the only references to the mark, the timer,
+// the parts of a drag and the tables of the parts: once it is handed over, nothing on this thread keeps
+// them. The parts are looked up in the tables on the main thread: an array of them made here would hold
+// them in this thread's pool. Nothing here is autoreleased either.
 - (void *)handOver
 {
-    NSMutableArray<PDFView *> *quiet = [[NSMutableArray alloc] init];
-    for (PDFView *view in _anchors.keyEnumerator.allObjects)
-        if ([_anchors objectForKey:view].quiet)
-            [quiet addObject:view];
+    NSMapTable<PDFView *, TSPreviewSplitAnchor *> *anchors = _anchors;
+    NSMapTable<NSTextView *, TSTextSplitAnchor *> *textAnchors = _textAnchors;
+    NSArray<PDFView *> *dragParts = _dragParts;
     TSSplitDividerMark *mark = _mark;
     NSTimer *timer = _settleTimer;
+    _anchors = [[NSMapTable alloc] initWithKeyOptions:NSPointerFunctionsWeakMemory valueOptions:NSPointerFunctionsStrongMemory capacity:0];
+    _textAnchors = [[NSMapTable alloc] initWithKeyOptions:NSPointerFunctionsWeakMemory valueOptions:NSPointerFunctionsStrongMemory capacity:0];
+    _dragParts = nil;
     _mark = nil;
     _settleTimer = nil;
     dispatch_block_t block = ^{
         [timer invalidate];
-        for (PDFView *view in quiet)
-            view.postsFrameChangedNotifications = YES;
+        for (PDFView *view in anchors.keyEnumerator.allObjects)
+            if ([anchors objectForKey:view].quiet)
+                view.postsFrameChangedNotifications = YES;
+        // Let go of here, with the block.
+        (void)textAnchors.count;
+        (void)dragParts.count;
         [mark takeAway];
     };
     return (__bridge_retained void *)[block copy];

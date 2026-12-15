@@ -546,10 +546,7 @@ static void TSStrongObjectIvars(id object, Class cls, BOOL clear, NSMutableArray
 }
 
 // The variables of a document that it stops or closes when it goes away.
-static NSArray<NSString *> *TSDocumentStoppedVariables(void)
-{
-    return @[@"_tagTimer", @"_pdfRefreshTimer", @"_pdfKitWindow", @"_htmlWindow", @"_completionConnection"];
-}
+static const char *const TSDocumentStoppedVariables[] = {"_tagTimer", "_pdfRefreshTimer", "_pdfKitWindow", "_htmlWindow", "_completionConnection"};
 
 // What a document stops and closes when it goes away, by the name of its variable; with everything, also
 // all the objects that its variables hold strongly, which they let go of. Retained for TSDocumentLetGo:
@@ -557,10 +554,11 @@ static NSArray<NSString *> *TSDocumentStoppedVariables(void)
 static void *TSDocumentHandOver(TSDocument *document, BOOL everything)
 {
     NSMutableDictionary<NSString *, id> *objects = [[NSMutableDictionary alloc] init];
-    for (NSString *name in TSDocumentStoppedVariables()) {
-        Ivar ivar = class_getInstanceVariable([TSDocument class], name.UTF8String);
+    for (size_t i = 0; i < sizeof(TSDocumentStoppedVariables) / sizeof(TSDocumentStoppedVariables[0]); i++) {
+        Ivar ivar = class_getInstanceVariable([TSDocument class], TSDocumentStoppedVariables[i]);
+        NSString *name = [[NSString alloc] initWithUTF8String:TSDocumentStoppedVariables[i]];
         id value = ivar != NULL ? object_getIvar(document, ivar) : nil;
-        if (value != nil)
+        if (value != nil && name != nil)
             objects[name] = value;
     }
     if (everything) {
