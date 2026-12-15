@@ -2315,9 +2315,11 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 
 // The stored value with the later recognized items of an identifier of the user's in Placed (not shown: the first in
 // the order of the places is) made buttons of their own: one the same as any earlier one of that identifier goes, so
-// that no place is taken by a button not shown (audit 2-2, 3-2: A, B, B is A, B); one with something else in it gets
-// new identifiers, so that it is shown and deleting one never takes another along. Nil when nothing changes.
-- (NSDictionary *_Nullable)valueSplittingRepeatedPlaced:(NSDictionary *)current
+// that no place is taken by a button not shown (audit 2-2, 3-2: A, B, B is A, B); with `split`, one with something
+// else in it gets new identifiers, so that it is shown and deleting one never takes another along. Migration makes the
+// repeats one before the former custom buttons are compared with Placed by their identifiers and values and put in the
+// places freed, and gives new identifiers only after that (audit 4-1). Nil when nothing changes.
+- (NSDictionary *_Nullable)valueSplittingRepeatedPlaced:(NSDictionary *)current split:(BOOL)split
 {
 	if (!TSContainerIsSound(current, TSPlacedKey))
 		return nil;
@@ -2338,13 +2340,16 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 		BOOL same = NO;
 		for (id one in items)
 			same = same || TSLaTeXPanelPropertyListsEqual(one, item);
-		if (same)
+		if (same) {
 			[placed removeObjectForKey:key];
-		else {
+			changed = YES;
+		} else {
 			[items addObject:item];
-			placed[key] = TSItemWithNewIdentifiers(item);
+			if (split) {
+				placed[key] = TSItemWithNewIdentifiers(item);
+				changed = YES;
+			}
 		}
-		changed = YES;
 	}
 	return changed ? [self value:current settingPlaced:placed] : nil;
 }
@@ -2387,10 +2392,13 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 	// a container of buttons that is not a dictionary goes (audit 1-6).
 	[self writeWithOrigin:TSLaTeXPanelChangeOriginMigration exhausted:NULL make:^NSDictionary *(NSDictionary *current) {
 		held = NO;
-		// The repeats are made one first, so that the places they free take the former custom buttons (audit 3-2).
+		// The same items are made one first, in Placed and against the former Custom by their identifiers and values, so
+		// that the places they free take the former custom buttons; then the repeats with something else in them get
+		// identifiers of their own (audit 3-2, 4-1).
 		NSDictionary *repaired = [self valueRepairingContainers:current] ?: current;
-		NSDictionary *split = [self valueSplittingRepeatedPlaced:repaired] ?: repaired;
-		NSDictionary *next = [self valueTakingFormerCustomList:split] ?: split;
+		NSDictionary *merged = [self valueSplittingRepeatedPlaced:repaired split:NO] ?: repaired;
+		NSDictionary *taken = [self valueTakingFormerCustomList:merged] ?: merged;
+		NSDictionary *next = [self valueSplittingRepeatedPlaced:taken split:YES] ?: taken;
 		if ([next isEqual:current])
 			return nil;
 		if (![keptValue isEqual:current]) {
@@ -2478,7 +2486,7 @@ NSAlert *TSLaTeXPanelHeldMigrationAlert(NSURL *backupFolder)
 	NSAlert *alert = [[NSAlert alloc] init];
 	alert.alertStyle = NSAlertStyleWarning;
 	alert.messageText = NSLocalizedString(@"The LaTeX Panel’s buttons could not be carried over.", @"alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first");
-	alert.informativeText = [NSString stringWithFormat:NSLocalizedString(@"Your settings are left as they are. Fix the problem with “%@”, then start TeXShop again to try again.", @"alert at launch when the LaTeX Panel's buttons could not be taken in: %@ is the folder of the backups"),
+	alert.informativeText = [NSString stringWithFormat:NSLocalizedString(@"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again.", @"alert at launch when the LaTeX Panel's buttons could not be taken in: %@ is the folder of the backups"),
 							 [backupFolder.path stringByAbbreviatingWithTildeInPath]];
 	[alert addButtonWithTitle:NSLocalizedString(@"OK", @"OK")];
 	return alert;

@@ -759,4 +759,4 @@
 
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "Butoanele panoului LaTeX nu au putut fi preluate.";
-"Your settings are left as they are. Fix the problem with “%@”, then start TeXShop again to try again." = "Configurările dvs. au rămas neschimbate. Remediați problema cu „%@”, apoi porniți din nou TeXShop pentru a încerca din nou.";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "Configurările panoului LaTeX nu au putut fi salvate ca rezervă în „%@”. Configurările dvs. nu au fost modificate. Verificați dacă puteți scrie în acest dosar, apoi redeschideți TeXShop.";

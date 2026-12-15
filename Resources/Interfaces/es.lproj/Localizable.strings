@@ -759,4 +759,4 @@
 
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "No se han podido traspasar los botones del panel LaTeX.";
-"Your settings are left as they are. Fix the problem with “%@”, then start TeXShop again to try again." = "Sus ajustes se mantienen como estaban. Corrija el problema con «%@» y vuelva a abrir TeXShop para intentarlo de nuevo.";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "No se ha podido guardar una copia de seguridad de los ajustes del panel LaTeX en «%@». Sus ajustes no se han modificado. Compruebe que puede escribir en esa carpeta y vuelva a abrir TeXShop.";

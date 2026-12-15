@@ -779,4 +779,4 @@
 
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "LaTeXパネルのボタンを引き継げませんでした。";
-"Your settings are left as they are. Fix the problem with “%@”, then start TeXShop again to try again." = "設定はそのまま残してあります。“%@”の問題を取り除いてから TeXShop を起動し直すと、もう一度試します。";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "LaTeXパネルの設定を「%@」にバックアップできませんでした。設定はそのままです。このフォルダに書き込めることを確かめてから、TeXShop を開き直してください。";

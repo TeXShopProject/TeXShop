@@ -759,4 +759,4 @@
 
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "De knoppen van het LaTeX-venster konden niet worden overgenomen.";
-"Your settings are left as they are. Fix the problem with “%@”, then start TeXShop again to try again." = "Je instellingen blijven zoals ze zijn. Los het probleem met ‘%@’ op en start TeXShop opnieuw om het nog eens te proberen.";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "De instellingen van het LaTeX-venster konden niet als reservekopie worden bewaard in ‘%@’. Je instellingen zijn niet gewijzigd. Controleer of je naar die map kunt schrijven en open TeXShop daarna opnieuw.";

@@ -2239,6 +2239,17 @@ static void CheckRepeatsBeforeFormerCustom(void)
 	Check(now.count == 2 && [now[@"Customized.18"] isEqual:one] && [second.displayedShape.command isEqual:@"\\B"] && !TSLaTeXPanelIdentifiersMatch(second.identifier, c)
 		  && now[@"Customized.20"] == nil && Backups(home).count == 1,
 		  [NSString stringWithFormat:@"repeats: A, B, B is A, B (%@)", now]);
+	// A and B in Placed, the same B in the former Custom: compared by identifier and value before B gets an identifier of
+	// its own, it is A, B, and the place after them stays empty (audit 4-1).
+	defaults = [TSMemoryDefaults new];
+	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Placed": @{@"Customized.18": one, @"Customized.19": two}, @"Custom": @[two]});
+	store = MakeStore(defaults, &home);
+	[store migrateIfNeeded];
+	now = defaults.values[TSLaTeXPanelButtonsKey][@"Placed"];
+	Check(now.count == 2 && [now[@"Customized.18"] isEqual:one] && [[store placedButtonOfTag:19 inGroup:@"Customized"].displayedShape.command isEqual:@"\\B"]
+		  && !TSLaTeXPanelIdentifiersMatch([store placedButtonOfTag:19 inGroup:@"Customized"].identifier, c) && now[@"Customized.20"] == nil
+		  && defaults.values[TSLaTeXPanelButtonsKey][@"Custom"] == nil && Backups(home).count == 1,
+		  [NSString stringWithFormat:@"repeats across Placed and the former Custom: A, B and B is A, B, 20 empty (%@)", now]);
 	// The same in the former Custom.
 	defaults = [TSMemoryDefaults new];
 	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Custom": @[one, two, two], @"Placed": @{}});
@@ -2255,10 +2266,10 @@ static void CheckHeldMigrationAlert(void)
 	NSURL *folder = [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/TeXShop/Backups"] isDirectory:YES];
 	NSAlert *alert = TSLaTeXPanelHeldMigrationAlert(folder);
 	Check([alert.messageText isEqual:@"The LaTeX Panel’s buttons could not be carried over."]
-		  && [alert.informativeText containsString:@"“~/Library/TeXShop/Backups”"] && [alert.informativeText containsString:@"left as they are"]
-		  && [alert.informativeText containsString:@"start TeXShop again"] && alert.buttons.count == 1 && alert.alertStyle == NSAlertStyleWarning
+		  && [alert.informativeText containsString:@"could not save a backup of the LaTeX Panel’s settings in “~/Library/TeXShop/Backups”"]
+		  && [alert.informativeText containsString:@"have not been changed"] && [alert.informativeText containsString:@"write to that folder, then open TeXShop again"] && alert.buttons.count == 1 && alert.alertStyle == NSAlertStyleWarning
 		  && !alert.window.visible,
-		  [NSString stringWithFormat:@"held: the alert says the settings are kept, where the backups are, and that starting again tries again (%@ / %@)", alert.messageText, alert.informativeText]);
+		  [NSString stringWithFormat:@"held: the alert says what failed and where, that the settings are kept, and what to check before opening TeXShop again (%@ / %@)", alert.messageText, alert.informativeText]);
 }
 
 // Audit 2-3: when the stored value cannot be kept in the backups, nothing is changed and no record is written, so that

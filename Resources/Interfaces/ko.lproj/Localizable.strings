@@ -759,4 +759,4 @@
 
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "LaTeX 패널의 버튼을 가져오지 못했습니다.";
-"Your settings are left as they are. Fix the problem with “%@”, then start TeXShop again to try again." = "설정은 그대로 남아 있습니다. ‘%@’의 문제를 해결한 다음 TeXShop을 다시 시작하면 다시 시도합니다.";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "LaTeX 패널 설정을 ‘%@’에 백업하지 못했습니다. 설정은 변경되지 않았습니다. 그 폴더에 쓸 수 있는지 확인한 다음 TeXShop을 다시 여십시오.";
