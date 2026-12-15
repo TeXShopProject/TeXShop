@@ -111,6 +111,12 @@ tiLabelMacros				= "매크로";
 tiPaletteLabelMacros		= "매크로";
 tiToolTipMacros				= "매크로 삽입";
 
+tiLabelLaTeXPanel			= "LaTeX 패널";
+tiPaletteLabelLaTeXPanel	= "LaTeX 패널";
+
+tiLabelMatrixPanel			= "행렬 패널";
+tiPaletteLabelMatrixPanel	= "행렬 패널";
+
 tiLabelMacrosEE				= "매크로";
 tiPaletteLabelMacrosEE		= "매크로";
 tiToolTipMacrosEE           = "매크로 삽입";

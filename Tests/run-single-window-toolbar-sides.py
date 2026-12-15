@@ -34,7 +34,7 @@ MUTATIONS = {
     'closing-still-customizing': ('! [TSFullSplitWindowsClosing() containsObject: [document fullSplitWindow]] && ', ''),
     'one-closing-window': ('                [TSFullSplitWindowsClosing() addObject: window];\n', '                [TSFullSplitWindowsClosing() removeAllObjects]; [TSFullSplitWindowsClosing() addObject: window];\n'),
     'sheet-ignored': ('                    [(TSDocument *)delegate keepSidesInFullSplitToolbar];\n', ''),
-    'theme-not-source': ('skShowFullPathID, TSWindowThemeToolbarID, nil];', 'skShowFullPathID, nil];'),
+    'theme-not-source': ('skShowFullPathID, TSWindowThemeToolbarID, kLaTeXPanelTID', 'skShowFullPathID, kLaTeXPanelTID'),
     'other-divider': ('splitView: sides dividerIndex: 0]', 'splitView: [[NSSplitView alloc] init] dividerIndex: 0]'),
 }
 parser = argparse.ArgumentParser(description=__doc__)

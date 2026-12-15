@@ -96,6 +96,10 @@ static NSString*	kSplitID			= @"Split";
 // end forsplit
 // added by mitsu --(H) Macro menu; macroButton
 static NSString*	kMacrosTID			= @"Macros";
+// Show or hide the LaTeX Panel and the Matrix Panel. The source window and the single window both offer
+// them; no default set has them.
+static NSString*	kLaTeXPanelTID		= @"LaTeXPanel";
+static NSString*	kMatrixPanelTID		= @"MatrixPanel";
 // end addition
 
 
@@ -340,7 +344,7 @@ static BOOL TSFullSplitToolbarFollowsSides(void)
 static NSSet<NSString *> *TSFullSplitSourceItems(void)
 {
     return [NSSet setWithObjects: skTypesetTID, skProgramTID, skMacrosTID, skTagsTID, skLabelsTID,
-            skTemplatesID, skSharingTID, kSplitID, skAutoCompleteID, skShowFullPathID, TSWindowThemeToolbarID, nil];
+            skTemplatesID, skSharingTID, kSplitID, skAutoCompleteID, skShowFullPathID, TSWindowThemeToolbarID, kLaTeXPanelTID, kMatrixPanelTID, nil];
 }
 
 // Where the item that follows the divider goes: after the last item of the source and the spaces
@@ -1560,6 +1564,24 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 		return toolbarItem;
 	}
 	
+	// The panels' own commands, sent along the responder chain to the application's delegate.
+	if ([itemIdent isEqual: kLaTeXPanelTID]) {
+		toolbarItem = [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"square.grid.3x3"
+			accessibility: @"LaTeX Panel" imageName: NSImageNameIconViewTemplate newImageName: NSImageNameIconViewTemplate
+			target: nil action: @selector(toggleLatexPanel:)];
+		// The tool tip is the name, the same as in the Window menu.
+		[toolbarItem setToolTip: [toolbarItem label]];
+		return toolbarItem;
+	}
+	if ([itemIdent isEqual: kMatrixPanelTID]) {
+		toolbarItem = [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"rectangle.split.3x3"
+			accessibility: @"Matrix Panel" imageName: NSImageNameColumnViewTemplate newImageName: NSImageNameColumnViewTemplate
+			target: nil action: @selector(toggleMatrixPanel:)];
+		// The tool tip is the name, the same as in the Window menu.
+		[toolbarItem setToolTip: [toolbarItem label]];
+		return toolbarItem;
+	}
+
 	// added by mitsu --(H) Macro menu; macroButton
 	if ([itemIdent isEqual: kMacrosTID]) {
 		toolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:macroButton];
@@ -2479,6 +2501,8 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 					kSplitID,
 					TSWindowThemeToolbarID,
 					kMacrosTID,
+					kLaTeXPanelTID,
+					kMatrixPanelTID,
 					NSToolbarPrintItemIdentifier,
 					NSToolbarCustomizeToolbarItemIdentifier,
 					NSToolbarFlexibleSpaceItemIdentifier,
@@ -2506,6 +2530,8 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 					kSplitID,
 					TSWindowThemeToolbarID,
 					kMacrosTID,
+					kLaTeXPanelTID,
+					kMatrixPanelTID,
 					NSToolbarPrintItemIdentifier,
 					NSToolbarCustomizeToolbarItemIdentifier,
 					NSToolbarFlexibleSpaceItemIdentifier,
@@ -2611,6 +2637,8 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
  					skTypesetTID,
 					skProgramTID,
                     skMacrosTID,
+                    kLaTeXPanelTID,
+                    kMatrixPanelTID,
 					skTagsTID,
                     skLabelsTID, //NDS Added
 					skTemplatesID,
@@ -2649,6 +2677,8 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
  					skTypesetTID,
 					skProgramTID,
                     skMacrosTID,
+                    kLaTeXPanelTID,
+                    kMatrixPanelTID,
 					skTagsTID,
                     skLabelsTID, //NDS Added
 					skTemplatesID,

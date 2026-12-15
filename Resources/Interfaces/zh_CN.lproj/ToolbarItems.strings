@@ -11,6 +11,8 @@
     tiLabelMacros = "\U5b8f";
     tiLabelMacrosEE = "\U5b8f";
     tiLabelMacrosKIT = "\U5b8f";
+    tiLabelLaTeXPanel = "LaTeX面板";
+    tiLabelMatrixPanel = "矩阵面板";
     tiLabelMagnification = "放大率";
     tiLabelMagnificationKIT = "放大率";
     tiLabelMakeIndex = "MakeIndex";
@@ -51,6 +53,8 @@
     tiPaletteLabelMacros = "\U5b8f";
     tiPaletteLabelMacrosEE = "\U5b8f";
     tiPaletteLabelMacrosKIT = "\U5b8f";
+    tiPaletteLabelLaTeXPanel = "LaTeX面板";
+    tiPaletteLabelMatrixPanel = "矩阵面板";
     tiPaletteLabelMagnification = "放大率";
     tiPaletteLabelMagnificationKIT = "放大率";
     tiPaletteLabelMakeIndex = "MakeIndex";
