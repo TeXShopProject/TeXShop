@@ -3,10 +3,6 @@
 /* title for the tags menu */
 "Tags" = "Tags";
 "Typeset" = "Zet";
-"Save" = "Bewaar";
-"Print..." = "Druk af...";
-"Print Source..." = "Druk broncode af...";
-"Set Project Root..." = "Stel hoofdbestand in...";
 "LaTeX Panel..." = "LaTeX-venster...";
 "Edit LaTeX Panel Buttons…" = "Knoppen van het LaTeX-venster bewerken…";
 "Close LaTeX Panel" = "Sluit LaTeX-venster";
@@ -15,9 +11,6 @@
 "Open for Preview..." = "Open voor voorvertoning...";
 "Open for Editing..." = "Open voor bewerking...";
 "File" = "Archief";
-"Goto Error" = "Ga naar fout";
-"RotateClockwise" = "Roteer met klok mee";
-"RotateCounterclockwise" = "Roteer tegen klok in";
 "Comment" = "Maak commentaar";
 "Uncomment" = "Hef commentaar op";
 "Indent" = "Verhoog inspringniveau";
@@ -28,29 +21,22 @@
 "Add macros from file..." = "Voeg macro’s toe uit bestand...";
 "Save selection to file..." = "Sla selectie op als bestand...";
 "Edit" = "Wijzig";
-"Warning" = "Waarschuwing";
 "Don't Save" = "Bewaar niet";
 "Cancel" = "Annuleer";
-"Do you want to save macros?" = "Wilt u de macro’s bewaren?";
-"Save Spot" = "Bewaarpunt";
 "Template" = "Sjabloon";
 "AutoComplete" = "Toetsbindingen";
 "Page Number" = "Paginanummer";
-"Page Number Panel" = "Paginanummervenster";
-"Magnification Panel" = "Vergrotingsvenster";
 "Omit Shell Escape" = "Zonder shell-escape";
 "Warning: Using Shell Escape" = "Waarschuwing: shell-escape wordt gebruikt";
 "Preview" = "Voorvertoning";
 "Display Format" = "Weergavetype";// mitsu 1.29b
 "Magnification" = "Vergroting";// mitsu 1.29b
 "Copy Format" = "Formaat kopiëren";// mitsu 1.29b
-"ToolbarItems" = "Knoppenbalkonderdelen";
 "Autocompletion" = "Invoer via toetsbinding";
 "Completion" = "Aanvulling";
 "Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@" = "Pad: %@\nBestandsgrootte: %d bytes\nAanmaakdatum: %@\nWijzigingsdatum: %@";
 "Info: %@" = "Info: %@";
 "%@\n\nCharacters: %d" = "%@\n\nTekens: %d";
-"The file encoding changed; characters can be lost if the wrong encoding is used." = "De bestandscodering is gewijzigd; als de verkeerde codering wordt gebruikt, kunnen tekens verloren gaan.";
 "Currently open files retain their old encoding." = "Geopende bestanden behouden hun oude codering.";
 "Drag && Drop" = "Slepen && neerzetten";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Installeer de nieuwste versie van TeX Live of MacTeX. Kies daarna bij Instellingen > Zetten een profiel bij ‘Engineprofiel’ en kies vervolgens ‘Paden detecteren’.";
@@ -63,10 +49,8 @@
 "%@ does not have the executable bit set." = "Bij %@ is de uitvoerbaarheidsbit niet ingesteld.";
 "This file was opened with IsoLatin9 encoding." = "Dit bestand is geopend met IsoLatin9-codering.";
 "Error" = "Fout";
-"This version of TeXShop requires Mac OS X 10.4 or higher. Use TeXShop 1.37 instead." = "Voor deze versie van TeXShop is Mac OS X 10.4 of hoger vereist. Gebruik in plaats daarvan TeXShop 1.37.";
 "Hard Wrap" = "Harde omloop";
 "Newline Removal" = "Regeleinden verwijderen";
-"Help" = "Help";
 "Sync" = "Synchroniseer";
 "Convert" = "Converteer";
 "The program " = "Het programma ";
@@ -91,9 +75,6 @@
 "deprecated" = "verouderd";
 "Unknown encoding; using UTF-8." = "Onbekende codering; UTF-8 wordt gebruikt.";
 "Source" = "Bron";
-"<<Close All - unlocalized>>" = "Sluit alles";
-"Close All" = "Sluit alles";
-"File Already Exists" = "Bestand bestaat al";
 "Labels" = "Labels";
 "New Tag" = "Nieuwe tag";
 "Split Window" = "Splits venster";
@@ -161,10 +142,6 @@
 "Continue Editing" = "Ga door met bewerken";
 "Restore This Field" = "Herstel dit veld";
 "The theme could not be saved. Its last saved colors have been restored." = "Het thema kan niet worden bewaard. De laatst bewaarde kleuren zijn hersteld.";
-"Choose another theme name. Names beginning with a dot, path separators, control characters, and symbolic links are not allowed." = "Kies een andere themanaam. Namen die met een punt beginnen, padscheidingstekens, besturingstekens en symbolische koppelingen zijn niet toegestaan.";
-"The new theme could not be saved. The original theme is unchanged." = "Het nieuwe thema kan niet worden bewaard. Het oorspronkelijke thema is niet gewijzigd.";
-
-"Reopen Settings or select a readable theme before editing or duplicating it." = "Open Instellingen opnieuw of selecteer een leesbaar thema voordat u het wijzigt of dupliceert.";
 
 "Back" = "Terug";
 
@@ -210,23 +187,15 @@
 /* Number of key search results, announced by VoiceOver. */
 "Matches: %lu" = "Overeenkomsten: %lu";
 
-"The theme “%@” already exists. Replace it?" = "Het thema ‘%@’ bestaat al. Wilt u het vervangen?";
-
-"Replace" = "Vervang";
-
-"Appearance" = "Weergave";
 "Use LaTeX-aware spell checking (recommended)" = "LaTeX-bewuste spellingcontrole gebruiken (aanbevolen)";
 "Key Bindings" = "Toetsbindingen";
 "Edit Command Completion…" = "Commandoaanvulling bewerken…";
-"Command Completion" = "Commandoaanvulling";
 
 "Install TeX Live or MacTeX, then choose Detect Paths in Settings > Typesetting." = "Installeer TeX Live of MacTeX en kies daarna ‘Paden detecteren’ bij Instellingen > Zetten.";
 "Ghostscript was not found. Install Ghostscript, then choose Detect Paths in Settings > Typesetting." = "Ghostscript is niet gevonden. Installeer Ghostscript en kies daarna ‘Paden detecteren’ bij Instellingen > Zetten.";
 
 
 "This key is reserved for command completion." = "Deze toets is gereserveerd voor commandoaanvulling.";
-
-"Encoding" = "Codering";
 
 
 /* Page label in the corner of a link popup; %@ is the page label given in the PDF */

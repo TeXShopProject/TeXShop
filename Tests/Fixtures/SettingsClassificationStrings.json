@@ -15,22 +15,6 @@
     "Base"
   ],
   "strings": {
-    "Appearance": {
-      "default": "Appearance",
-      "overrides": {
-        "ja": "外観",
-        "de": "Erscheinungsbild",
-        "fr": "Apparence",
-        "es": "Aspecto",
-        "it": "Aspetto",
-        "nl": "Weergave",
-        "pt": "Aparência",
-        "pt-PT": "Apresentação",
-        "ro": "Aspect",
-        "ko": "모양",
-        "zh_CN": "外观"
-      }
-    },
     "Preview": {
       "default": "Preview",
       "overrides": {
@@ -143,22 +127,6 @@
         "zh_CN": "编辑命令补全文件…"
       }
     },
-    "Command Completion": {
-      "default": "Command Completion",
-      "overrides": {
-        "ja": "コマンド補完",
-        "de": "Befehlsvervollständigung",
-        "fr": "Complétion des commandes",
-        "es": "Autocompletado de comandos",
-        "it": "Completamento dei comandi",
-        "nl": "Commandoaanvulling",
-        "pt": "Conclusão de comandos",
-        "pt-PT": "Conclusão de comandos",
-        "ro": "Completarea comenzilor",
-        "ko": "명령어 완성",
-        "zh_CN": "命令补全"
-      }
-    },
     "Install TeX Live or MacTeX, then choose Detect Paths in Settings > Typesetting.": {
       "default": "Install TeX Live or MacTeX, then choose Detect Paths in Settings > Typesetting.",
       "overrides": {
@@ -189,22 +157,6 @@
         "ro": "Această tastă este rezervată completării comenzilor.",
         "ko": "명령어 완성을 위해 예약된 키입니다.",
         "zh_CN": "此按键已保留用于命令补全。"
-      }
-    },
-    "Encoding": {
-      "default": "Encoding",
-      "overrides": {
-        "ja": "文字コード",
-        "de": "Codierung",
-        "fr": "Encodage",
-        "es": "Codificación",
-        "it": "Codifica",
-        "nl": "Codering",
-        "pt": "Codificação",
-        "pt-PT": "Codificação",
-        "ro": "Codificare",
-        "ko": "문자 인코딩",
-        "zh_CN": "字符编码"
       }
     }
   },

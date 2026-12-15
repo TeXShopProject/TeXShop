@@ -3,10 +3,6 @@
 /* Tags menu */
 "Tags" = "Tags";
 "Typeset" = "Typeset";
-"Save" = "Save";
-"Print..." = "Print...";
-"Print Source..." = "Print Source...";
-"Set Project Root..." = "Set Project Root...";
 "LaTeX Panel..." = "LaTeX Panel...";
 "Edit LaTeX Panel Buttons…" = "Edit LaTeX Panel Buttons…";
 "Close LaTeX Panel" = "Close LaTeX Panel";
@@ -15,9 +11,6 @@
 "Open for Preview..." = "Open for Preview...";
 "Open for Editing..." = "Open for Editing...";
 "File" = "File";
-"Goto Error" = "Goto Error";
-"RotateClockwise" = "RotateClockwise";
-"RotateCounterclockwise" = "RotateCounterclockwise";
 "Comment" = "Comment";
 "Uncomment" = "Uncomment";
 "Indent" = "Indent";
@@ -28,29 +21,22 @@
 "Add macros from file..." = "Add macros from file...";
 "Save selection to file..." = "Save selection to file...";
 "Edit" = "Edit";
-"Warning" = "Warning";
 "Don't Save" = "Don't Save";
 "Cancel" = "Cancel";
-"Do you want to save macros?" = "Do you want to save macros?";
-"Save Spot" = "Save Spot";
 "Template" = "Template";
 "AutoComplete" = "Key Bindings"; //Should be translation of "Key Bindings", even in English (role: this is menu item when toolbar is Text Only)
 "Autocompletion" = "Bound Expression"; //Should be translation of "Bound Expression", even in English (role: when type Key Bound Character, this is Undo Text)
 "Page Number" = "Page Number"; 
-"Page Number Panel" = "Page Number Panel";
-"Magnification Panel" = "Magnification Panel";
 "Omit Shell Escape" = "Omit Shell Escape";
 "Warning: Using Shell Escape" = "Warning: Using Shell Escape";
 "Preview" = "Preview";
 "Display Format" = "Display Format";// mitsu 1.29b
 "Magnification" = "Magnification";// mitsu 1.29b
 "Copy Format" = "Copy Format";// mitsu 1.29b
-"ToolbarItems" = "ToolbarItems";
 "Completion" = "Completion";
 "Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@" = "Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@";
 "Info: %@" = "Info: %@";
 "%@\n\nCharacters: %d" = "%@\n\nCharacters: %d";
-"The file encoding changed; characters can be lost if the wrong encoding is used." = "The file encoding changed; characters can be lost if the wrong encoding is used.";
 "Currently open files retain their old encoding." = "Currently open files retain their old encoding.";
 "Drag && Drop" = "Drag && Drop";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths.";
@@ -63,10 +49,8 @@
 "%@ does not have the executable bit set." = "%@ does not have the executable bit set.";
 "This file was opened with IsoLatin9 encoding." = "This file was opened with IsoLatin9 encoding.";
 "Error" = "Error";
-"This version of TeXShop requires Mac OS X 10.4 or higher. Use TeXShop 1.37 instead." = "This version of TeXShop requires Mac OS X 10.4 or higher. Use TeXShop 1.37 instead.";
 "Hard Wrap" = "Hard Wrap";
 "Newline Removal" = "Newline Removal";
-"Help" = "Help";
 "Sync" = "Sync";
 "ShowFullPath" = "ShowFullPath";
 "Close Current Environment" = "Close Current Environment"; //Terada
@@ -94,9 +78,6 @@
 "deprecated" = "deprecated";
 "Unknown encoding; using UTF-8." = "Unknown encoding; using UTF-8.";
 "Source" = "Source";
-"<<Close All - unlocalized>>" = "Close All";
-"Close All" = "Close All";
-"File Already Exists" = "File Already Exists";
 "Labels" = "Labels";
 "New Tag" = "New Tag";
 "Split Window" = "Split Window";
@@ -145,10 +126,6 @@
 "Continue Editing" = "Continue Editing";
 "Restore This Field" = "Restore This Field";
 "The theme could not be saved. Its last saved colors have been restored." = "The theme could not be saved. Its last saved colors have been restored.";
-"Choose another theme name. Names beginning with a dot, path separators, control characters, and symbolic links are not allowed." = "Choose another theme name. Names beginning with a dot, path separators, control characters, and symbolic links are not allowed.";
-"The new theme could not be saved. The original theme is unchanged." = "The new theme could not be saved. The original theme is unchanged.";
-
-"Reopen Settings or select a readable theme before editing or duplicating it." = "Reopen Settings or select a readable theme before editing or duplicating it.";
 
 "Back" = "Back";
 
@@ -194,23 +171,15 @@
 /* Number of key search results, announced by VoiceOver. */
 "Matches: %lu" = "Matches: %lu";
 
-"The theme “%@” already exists. Replace it?" = "The theme “%@” already exists. Replace it?";
-
-"Replace" = "Replace";
-
-"Appearance" = "Appearance";
 "Use LaTeX-aware spell checking (recommended)" = "Use LaTeX-aware spell checking (recommended)";
 "Key Bindings" = "Key Bindings";
 "Edit Command Completion…" = "Edit Command Completion…";
-"Command Completion" = "Command Completion";
 
 "Install TeX Live or MacTeX, then choose Detect Paths in Settings > Typesetting." = "Install TeX Live or MacTeX, then choose Detect Paths in Settings > Typesetting.";
 "Ghostscript was not found. Install Ghostscript, then choose Detect Paths in Settings > Typesetting." = "Ghostscript was not found. Install Ghostscript, then choose Detect Paths in Settings > Typesetting.";
 
 
 "This key is reserved for command completion." = "This key is reserved for command completion.";
-
-"Encoding" = "Encoding";
 
 
 /* Page label in the corner of a link popup; %@ is the page label given in the PDF */

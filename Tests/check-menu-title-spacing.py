@@ -4,7 +4,6 @@
 Checked are the menus and menu items of the interface files in the product (nib
 wrappers, XIBs and the .strings files that translate the XIBs), their compiled nibs,
 and the translations of the titles that the code gives to the menu items it makes.
-The historical Preferences.nib is not in the product and is not checked.
 
 Pass a mutation name to check that the test notices a stray space it introduces.
 """
@@ -32,12 +31,8 @@ def strings(path):
 def menu_elements(tree):
     return [e for e in tree.iter() if e.tag in ('menu', 'menuItem') and e.get('title') is not None]
 
-# The historical Preferences.nib must stay out of the product for it to be skipped.
-project = (root / 'TeXShop.xcodeproj/project.pbxproj').read_text()
-assert 'Preferences.nib in Resources' not in project, 'Preferences.nib is in the product; check it too'
-
 # 1. Menus in the nib wrappers and the XIBs.
-wrappers = sorted(p.parent for p in interfaces.glob('*.lproj/*.nib/designable.nib') if p.parent.name != 'Preferences.nib')
+wrappers = sorted(p.parent for p in interfaces.glob('*.lproj/*.nib/designable.nib'))
 xibs = sorted(p for d in ('Resources', 'Sources') for p in (root / d).rglob('*.xib'))
 # Guard against a glob that finds nothing: the files the mutations edit must be among them,
 # rather than a count that goes stale when an interface file is removed.

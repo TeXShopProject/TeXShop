@@ -22,7 +22,7 @@
       <rect key="frame" x="10" y="33" width="652" height="623" />
       <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
       <subviews>
-        <box fixedFrame="YES" title="Default Script" translatesAutoresizingMaskIntoConstraints="NO" id="188" identifier="settings.188">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="188" identifier="settings.188">
           <rect key="frame" x="40" y="380" width="260" height="93" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="mpr-dj-yHz" identifier="settings.mpr-dj-yHz">
@@ -63,7 +63,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="After Typesetting" translatesAutoresizingMaskIntoConstraints="NO" id="675" identifier="settings.675">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="675" identifier="settings.675">
           <rect key="frame" x="335" y="519" width="225" height="92" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="Hkv-Rw-Dgs" identifier="settings.Hkv-Rw-Dgs">
@@ -104,7 +104,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Sync Method" translatesAutoresizingMaskIntoConstraints="NO" id="823" identifier="settings.823">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="823" identifier="settings.823">
           <rect key="frame" x="335" y="374" width="225" height="71" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="2rk-I1-3zq" identifier="settings.2rk-I1-3zq">
@@ -144,7 +144,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Default Command" translatesAutoresizingMaskIntoConstraints="NO" id="183" identifier="settings.183">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="183" identifier="settings.183">
           <rect key="frame" x="40" y="485" width="260" height="126" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="vSL-XM-z8W" identifier="settings.vSL-XM-z8W">
@@ -184,7 +184,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="If Sync Opens a New Window" translatesAutoresizingMaskIntoConstraints="NO" id="W5U-9S-4OG" identifier="settings.W5U-9S-4OG">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="W5U-9S-4OG" identifier="settings.W5U-9S-4OG">
           <rect key="frame" x="335" y="281" width="225" height="81" />
           <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
           <view key="contentView" id="0et-QV-IOa" identifier="settings.0et-QV-IOa">
@@ -194,7 +194,7 @@
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="odf-Ny-S9G" identifier="settings.odf-Ny-S9G">
                 <rect key="frame" x="17" y="42" width="200" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Open as Tab in Root Window" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="YQv-fE-Uzg">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="YQv-fE-Uzg">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -202,15 +202,6 @@
                   <action selector="syncTabButtonPressed:" target="-2" id="msG-kl-gCe" />
                 </connections>
               </button>
-              <textField focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="5Py-bW-sDC" identifier="settings.5Py-bW-sDC">
-                <rect key="frame" x="14" y="12" width="198" height="16" />
-                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <textFieldCell key="cell" lineBreakMode="clipping" title="(Should be OFF for most users.)" id="O6H-3y-7Ca">
-                  <font key="font" metaFont="system" />
-                  <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
             </subviews>
           </view>
           <font key="titleFont" metaFont="system" />

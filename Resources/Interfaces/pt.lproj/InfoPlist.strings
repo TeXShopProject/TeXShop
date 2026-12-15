@@ -12,7 +12,6 @@
   "LaTeX File" = "Arquivo LaTeX";
   "ConTeXt File" = "Arquivo ConTeXt";
   "HTML File" = "Arquivo HTML";
-  "TEXI File" = "Arquivo TEXI";
   "mp" = "mp";
   "sty" = "sty";
   "cls" = "cls";
@@ -57,7 +56,6 @@
   "skt" = "skt";
   "py" = "Arquivo Python";
   NSStringPboardType = "Documento de Texto";
-  "md" = "md";
   "Plain Text" = "Texto Simples";
   "Any File" = "Qualquer arquivo";
   

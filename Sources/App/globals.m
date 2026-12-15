@@ -334,7 +334,6 @@ NSArray             *g_taggedXMLSections;
 NSArray             *g_taggedXMLTagSections;
 bool                g_activeXMLTags[11];
 
-NSArray             *fileExtensions;
 NSArray             *commandsToSpellCheck; /*"Used by Syntax Coloring; their parameters should all be spell checked"*/
 NSArray             *userCommandsToSpellCheck;
 NSArray             *commandsNotToSpellCheck; 

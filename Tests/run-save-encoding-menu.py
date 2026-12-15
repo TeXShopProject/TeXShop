@@ -84,11 +84,9 @@ static FakeDefaults *gDefaults;
 @end
 @interface TSDocument : PanelFreeDocument {
     @public
-    NSPopUpButton *openSaveBox, *openSaveBoxHS, *saveFormatMenu;
-    NSView *openSaveView, *openSaveViewHS;
-    NSSavePanel *theSavePanel;
+    NSPopUpButton *openSaveBox;
+    NSView *openSaveView;
     NSStringEncoding _encoding, _tempencoding, _unreadableEncoding;
-    NSString *fileExtensions[1];
     NSTextStorage *_textStorage;
     NSInteger _ownTextFile;
 }

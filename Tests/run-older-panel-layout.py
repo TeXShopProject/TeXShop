@@ -134,7 +134,7 @@ def static_problems(base):
         if counts.get(rel, 0) < n:
             notes.append(f'NOTE {rel} no longer uses its listed old bezel style; the list can shrink')
     # TSDocument.nib (console, toolbar), the macro editor and the matrix and LaTeX
-    # panels are rebuilt by their own work; Preferences.nib is not built.
+    # panels are rebuilt by their own work.
     for xib in sorted((base / 'Resources/Interfaces').glob('*.lproj/*.xib')) + sorted((base / 'Resources/Interfaces').glob('*.lproj/MainMenu.nib/designable.nib')):
         for m in XIB_OLD_BEZELS.finditer(xib.read_text(encoding='utf-8', errors='replace')):
             problems.append(f'{xib.relative_to(base)} uses bezelStyle="{m.group(1)}"')

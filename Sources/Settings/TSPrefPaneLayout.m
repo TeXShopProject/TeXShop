@@ -69,108 +69,33 @@
 }
 @end
 
-typedef NS_ENUM(NSInteger, TSSettingsRowKind) {
-    TSSettingsRowControls, TSSettingsRowField, TSSettingsRowSection
-};
-@interface TSSettingsLayoutRow : NSObject
-@property (copy, readonly) NSArray<NSString *> *identifiers;
-@property (readonly) TSSettingsRowKind kind;
-@property (readonly) NSUInteger indentation;
-- (instancetype)initWithControls:(NSArray<NSString *> *)identifiers kind:(TSSettingsRowKind)kind indentation:(NSUInteger)indentation NS_DESIGNATED_INITIALIZER;
-- (instancetype)init NS_UNAVAILABLE;
-+ (instancetype)new NS_UNAVAILABLE;
-+ (instancetype)controls:(NSArray<NSString *> *)identifiers kind:(TSSettingsRowKind)kind indentation:(NSUInteger)indentation;
-@end
-@implementation TSSettingsLayoutRow
-+ (instancetype)controls:(NSArray<NSString *> *)identifiers kind:(TSSettingsRowKind)kind indentation:(NSUInteger)indentation
-{
-    return [[self alloc] initWithControls:identifiers kind:kind indentation:indentation];
-}
-- (instancetype)initWithControls:(NSArray<NSString *> *)identifiers kind:(TSSettingsRowKind)kind indentation:(NSUInteger)indentation
-{
-    self = [super init];
-    if (self == nil) return nil;
-    _identifiers = [identifiers copy]; _kind = kind; _indentation = indentation;
-    return self;
-}
-@end
-@interface TSSettingsLayoutGroup : NSObject
-@property (copy, readonly) NSArray<TSSettingsLayoutRow *> *rows;
-@property (copy, readonly) NSArray<NSArray<NSString *> *> *cells;
-- (instancetype)initWithRows:(NSArray<TSSettingsLayoutRow *> *)rows cells:(NSArray<NSArray<NSString *> *> *)cells NS_DESIGNATED_INITIALIZER;
-- (instancetype)init NS_UNAVAILABLE;
-+ (instancetype)new NS_UNAVAILABLE;
-+ (instancetype)rows:(NSArray<TSSettingsLayoutRow *> *)rows;
-+ (instancetype)grid:(NSArray<NSArray<NSString *> *> *)cells;
-@end
-@implementation TSSettingsLayoutGroup
-- (instancetype)initWithRows:(NSArray<TSSettingsLayoutRow *> *)rows cells:(NSArray<NSArray<NSString *> *> *)cells
-{
-    self = [super init];
-    if (self == nil) return nil;
-    _rows = [rows copy]; _cells = [cells copy]; return self;
-}
-+ (instancetype)rows:(NSArray<TSSettingsLayoutRow *> *)rows
-{
-    return [[self alloc] initWithRows:rows cells:@[]];
-}
-+ (instancetype)grid:(NSArray<NSArray<NSString *> *> *)cells
-{
-    return [[self alloc] initWithRows:@[] cells:cells];
-}
-@end
 // The original button/cell remains the persistence endpoint and retains its outlets.
 // Only its visible presentation changes; programmatic updates also reach the switch.
+// The title of the row comes from the catalog; the button's own title names the switch
+// for accessibility.
 @interface TSSettingsSwitchPresentation : NSView
 @property (strong) NSButton *source;
 @property (strong) NSSwitch *toggle;
-@property (strong) NSTextField *label;
 - (instancetype)initWithButton:(NSButton *)button;
-- (instancetype)initWithButton:(NSButton *)button labelled:(BOOL)labelled;
-@property BOOL labelled;
 @end
 @implementation TSSettingsSwitchPresentation
-- (instancetype)initWithButton:(NSButton *)button { return [self initWithButton:button labelled:YES]; }
-- (instancetype)initWithButton:(NSButton *)button labelled:(BOOL)labelled
+- (instancetype)initWithButton:(NSButton *)button
 {
     self = [super initWithFrame:NSZeroRect];
     if (self == nil) return nil;
-    _source = button; _labelled = labelled;
+    _source = button;
     self.translatesAutoresizingMaskIntoConstraints = NO;
     self.identifier = [@"presentation." stringByAppendingString:button.identifier ?: @""];
-    _label = [NSTextField wrappingLabelWithString:button.title];
-    _label.translatesAutoresizingMaskIntoConstraints = NO;
-    _label.font = [NSFont systemFontOfSize:NSFont.systemFontSize];
-    [_label setContentCompressionResistancePriority:249 forOrientation:NSLayoutConstraintOrientationHorizontal];
     _toggle = [NSSwitch new]; _toggle.controlSize = NSControlSizeSmall; _toggle.translatesAutoresizingMaskIntoConstraints = NO;
     _toggle.target = self; _toggle.action = @selector(changed:);
     _toggle.identifier = [@"toggle." stringByAppendingString:button.identifier ?: @""];
     button.hidden = YES; button.accessibilityElement = NO;
-    [self addSubview:button]; [self addSubview:_label]; [self addSubview:_toggle];
+    [self addSubview:button]; [self addSubview:_toggle];
     [self setContentHuggingPriority:249 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    if (labelled) {
-    [NSLayoutConstraint activateConstraints:@[
-        [_label.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
-        [_label.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-        [_label.topAnchor constraintGreaterThanOrEqualToAnchor:self.topAnchor constant:5],
-        [_label.bottomAnchor constraintLessThanOrEqualToAnchor:self.bottomAnchor constant:-5],
-        [_toggle.leadingAnchor constraintGreaterThanOrEqualToAnchor:_label.trailingAnchor constant:16],
-        [_toggle.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
-        [_toggle.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-        [self.heightAnchor constraintGreaterThanOrEqualToAnchor:_toggle.heightAnchor constant:4],
-        [button.leadingAnchor constraintEqualToAnchor:_label.leadingAnchor],
-        [button.trailingAnchor constraintEqualToAnchor:_label.trailingAnchor],
-        [button.topAnchor constraintEqualToAnchor:_label.topAnchor],
-        [button.bottomAnchor constraintEqualToAnchor:_label.bottomAnchor]]];
-    } else {
-        _label.hidden = YES;
-        [NSLayoutConstraint activateConstraints:@[[_toggle.leadingAnchor constraintEqualToAnchor:self.leadingAnchor], [_toggle.trailingAnchor constraintEqualToAnchor:self.trailingAnchor], [_toggle.topAnchor constraintEqualToAnchor:self.topAnchor], [_toggle.bottomAnchor constraintEqualToAnchor:self.bottomAnchor]]];
-        for (NSView *hidden in @[button,_label]) {
-            [hidden setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-            [hidden setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationVertical];
-            [NSLayoutConstraint activateConstraints:@[[hidden.leadingAnchor constraintEqualToAnchor:self.leadingAnchor], [hidden.widthAnchor constraintEqualToConstant:0], [hidden.topAnchor constraintEqualToAnchor:self.topAnchor], [hidden.heightAnchor constraintEqualToConstant:0]]];
-        }
-    }
+    [NSLayoutConstraint activateConstraints:@[[_toggle.leadingAnchor constraintEqualToAnchor:self.leadingAnchor], [_toggle.trailingAnchor constraintEqualToAnchor:self.trailingAnchor], [_toggle.topAnchor constraintEqualToAnchor:self.topAnchor], [_toggle.bottomAnchor constraintEqualToAnchor:self.bottomAnchor]]];
+    [button setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [button setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationVertical];
+    [NSLayoutConstraint activateConstraints:@[[button.leadingAnchor constraintEqualToAnchor:self.leadingAnchor], [button.widthAnchor constraintEqualToConstant:0], [button.topAnchor constraintEqualToAnchor:self.topAnchor], [button.heightAnchor constraintEqualToConstant:0]]];
     for (NSString *key in @[@"state", @"enabled", @"title"]) [button.cell addObserver:self forKeyPath:key options:0 context:NULL];
     [button addObserver:self forKeyPath:@"toolTip" options:0 context:NULL];
     [self synchronize];
@@ -178,8 +103,7 @@ typedef NS_ENUM(NSInteger, TSSettingsRowKind) {
 }
 - (NSSize)intrinsicContentSize
 {
-    NSSize label = self.label.intrinsicContentSize, toggle = self.toggle.intrinsicContentSize;
-    return self.labelled ? NSMakeSize(label.width + toggle.width + 16, MAX(label.height + 10, toggle.height + 4)) : toggle;
+    return self.toggle.intrinsicContentSize;
 }
 - (void)dealloc
 {
@@ -189,10 +113,8 @@ typedef NS_ENUM(NSInteger, TSSettingsRowKind) {
 - (void)synchronize
 {
     self.toggle.state = self.source.state; self.toggle.enabled = self.source.enabled;
-    self.label.stringValue = self.source.title;
-    self.label.textColor = self.source.enabled ? NSColor.labelColor : NSColor.disabledControlTextColor;
     self.toggle.accessibilityLabel = self.source.title;
-    self.toggle.toolTip = self.source.toolTip; self.label.toolTip = self.source.toolTip;
+    self.toggle.toolTip = self.source.toolTip;
     [self invalidateIntrinsicContentSize];
 }
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context { [self synchronize]; }
@@ -378,27 +300,7 @@ static NSColor *TSSettingsCardColor(void)
 
 @implementation TSSettingsGroupStyle
 + (CGFloat)cornerRadiusForMajorVersion:(NSInteger)version { return version >= 26 ? 12 : 10; }
-+ (void)applyToBox:(NSBox *)box
-{
-    box.titlePosition = NSNoTitle;
-    box.boxType = NSBoxCustom;
-    box.borderWidth = 0;
-    box.transparent = NO;
-    box.fillColor = TSSettingsCardColor();
-    box.cornerRadius = [self cornerRadiusForMajorVersion:NSProcessInfo.processInfo.operatingSystemVersion.majorVersion];
-    box.translatesAutoresizingMaskIntoConstraints = NO;
-}
 @end
-@implementation TSSettingsControlRow
-@synthesize controls = _controls, indentation = _indentation;
-- (instancetype)initWithControls:(NSArray<NSView *> *)controls indentation:(NSUInteger)indentation
-{
-    self = [super init];
-    if (self != nil) { _controls = [controls copy]; _indentation = indentation; }
-    return self;
-}
-@end
-// A long explanation uses the full row; short explanations share the title column.
 @interface TSSettingsCatalogRow : NSView
 @property (strong) NSTextField *rowName, *rowDetail;
 @property (strong) NSView *rowAccessory;
@@ -614,10 +516,9 @@ static NSColor *TSSettingsCardColor(void)
 @implementation TSPrefPaneLayout
 + (NSView *)stepperForIntegerField:(NSTextField *)field {return [[TSSettingsIntegerStepper alloc]initWithField:field];}
 + (NSView *)opacityForColorWell:(NSColorWell *)well {return [[TSSettingsOpacityPresentation alloc]initWithWell:well];}
-#include "TSSettingsPaneComposition.inc"
 + (NSView *)switchForButton:(NSButton *)button
 {
-    return [[TSSettingsSwitchPresentation alloc] initWithButton:button labelled:NO];
+    return [[TSSettingsSwitchPresentation alloc] initWithButton:button];
 }
 + (NSView *)choiceForControls:(NSArray<NSView *> *)controls
 {
@@ -751,41 +652,6 @@ static NSColor *TSSettingsCardColor(void)
     icon.identifier = @"settings.warning-symbol.multicolor"; icon.accessibilityElement = NO;
     return icon;
 }
-+ (void)prepareControl:(NSView *)view
-{
-    view.translatesAutoresizingMaskIntoConstraints = NO;
-    if ([view isKindOfClass:NSTextField.class] && ((NSTextField *)view).editable)
-        view.accessibilityIdentifier = @"settings.user-data";
-    if ([view isKindOfClass:NSTextField.class]) {
-        NSTextField *field = (NSTextField *)view;
-        if (!field.editable) {
-            field.cell.wraps = YES;
-            field.cell.scrollable = NO;
-            field.maximumNumberOfLines = 0;
-            [field setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-        } else {
-            [field.widthAnchor constraintGreaterThanOrEqualToConstant:100].active = YES;
-            [field setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-        }
-    } else if ([view isKindOfClass:NSMatrix.class]) {
-        NSMatrix *matrix = (NSMatrix *)view;
-        CGFloat height = matrix.numberOfRows * matrix.cellSize.height + MAX(0, matrix.numberOfRows - 1) * matrix.intercellSpacing.height;
-        [matrix.heightAnchor constraintEqualToConstant:height].active = YES;
-        matrix.autosizesCells = YES;
-        CGFloat width = MAX(0, matrix.numberOfColumns - 1) * matrix.intercellSpacing.width;
-        for (NSInteger column = 0; column < matrix.numberOfColumns; column++) {
-            CGFloat ideal = 0;
-            for (NSInteger row = 0; row < matrix.numberOfRows; row++) ideal = MAX(ideal, [matrix cellAtRow:row column:column].cellSize.width);
-            width += ceil(ideal);
-        }
-        [matrix.widthAnchor constraintGreaterThanOrEqualToConstant:width].active = YES;
-        NSLayoutConstraint *fittingWidth = [matrix.widthAnchor constraintEqualToConstant:width];
-        fittingWidth.priority = 249; fittingWidth.active = YES;
-    } else if ([view isKindOfClass:NSColorWell.class]) {
-        [view.widthAnchor constraintEqualToConstant:60].active = YES;
-        [view.heightAnchor constraintEqualToConstant:24].active = YES;
-    }
-}
 + (NSTextField *)heading:(NSString *)title identifier:(NSString *)identifier
 {
     NSTextField *heading = [NSTextField wrappingLabelWithString:title];
@@ -804,53 +670,6 @@ static NSColor *TSSettingsCardColor(void)
         [stack.topAnchor constraintEqualToAnchor:view.topAnchor],
         [stack.bottomAnchor constraintEqualToAnchor:view.bottomAnchor]]];
     for (NSView *row in rows) [row.widthAnchor constraintEqualToAnchor:stack.widthAnchor].active = YES;
-}
-+ (NSSet<NSString *> *)switchIdentifiers
-{
-    return [NSSet setWithArray:@[@"settings.1035", @"settings.1043", @"settings.272", @"settings.325", @"settings.3gb-2l-vK7", @"settings.437", @"settings.4J7-3F-0ja", @"settings.557", @"settings.5xa-en-KkV", @"settings.936", @"settings.937", @"settings.938", @"settings.939", @"settings.946", @"settings.947", @"settings.948", @"settings.949", @"settings.958", @"settings.959", @"settings.960", @"settings.961", @"settings.9oZ-Jg-MfD", @"settings.Ot0-Z2-OiZ", @"settings.RVR-YO-Xhy", @"settings.RtB-ZN-uCk", @"settings.Tu2-Zu-ut5", @"settings.UtV-tr-Xnu", @"settings.cell.3eF-XA-ahc", @"settings.cell.840", @"settings.cell.841", @"settings.cell.842", @"settings.cell.843", @"settings.cell.844", @"settings.cell.845", @"settings.cell.846", @"settings.cell.8Wq-gx-FqO", @"settings.cell.CPb-hk-Gqb", @"settings.cell.PhR-Vr-jce", @"settings.cell.XoX-gZ-pO3", @"settings.cell.cgA-o7-Bdw", @"settings.cell.f1k-jx-ley", @"settings.cell.teg-0p-Q8J", @"settings.jhC-up-cya", @"settings.odf-Ny-S9G", @"settings.preview-cover-button", @"settings.sPQ-5E-qId", @"settings.spX-dz-ROL"]];
-}
-+ (NSView *)viewForRow:(TSSettingsControlRow *)row
-{
-    for (NSView *child in row.controls) {
-        if ([child isKindOfClass:NSMatrix.class] && ((NSMatrix *)child).mode == NSRadioModeMatrix) child.translatesAutoresizingMaskIntoConstraints = NO;
-        else [self prepareControl:child];
-    }
-    NSMutableArray<NSView *> *presentations = [NSMutableArray array];
-    NSUInteger switchCount = 0;
-    for (NSView *control in row.controls) if ([[self switchIdentifiers] containsObject:control.identifier ?: @""]) switchCount++;
-    BOOL radioPair = row.controls.count >= 2 && [@[@"settings.G6V-Sw-jFT", @"settings.iRm-g2-CpD"] containsObject:row.controls[row.controls.count-2].identifier ?: @""];
-    for (NSView *control in row.controls) {
-        if (radioPair && [row.controls indexOfObjectIdenticalTo:control] >= row.controls.count-2) {
-            if (control == row.controls[row.controls.count-2]) [presentations addObject:[[TSSettingsRadioPresentation alloc] initWithButtons:(NSArray<NSButton *> *)[row.controls subarrayWithRange:NSMakeRange(row.controls.count-2,2)]]];
-            continue;
-        }
-        NSButton *button = [control isKindOfClass:NSButton.class] ? (NSButton *)control : nil;
-        if (switchCount == 1 && button != nil && ![button isKindOfClass:NSPopUpButton.class] && [[self switchIdentifiers] containsObject:button.identifier ?: @""]) {
-            [presentations addObject:[[TSSettingsSwitchPresentation alloc] initWithButton:button]];
-        } else if ([control isKindOfClass:NSMatrix.class] && ((NSMatrix *)control).mode == NSRadioModeMatrix) {
-            [presentations addObject:[[TSSettingsChoicePresentation alloc] initWithMatrix:(NSMatrix *)control]];
-        } else [presentations addObject:control];
-    }
-    // Keep labels at the leading edge and accessories at the trailing edge.
-    // Flexible text fields (paths and numbers) and switch rows already consume the width.
-    if (presentations.count > 1 && [presentations.firstObject isKindOfClass:NSTextField.class] && !((NSTextField *)presentations.firstObject).editable && ([presentations.lastObject isKindOfClass:NSPopUpButton.class] || [presentations.lastObject isKindOfClass:TSSettingsChoicePresentation.class] || [presentations.lastObject isKindOfClass:TSSettingsRadioPresentation.class])) {
-        NSView *space = [NSView new]; space.translatesAutoresizingMaskIntoConstraints = NO;
-        [space setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-        [presentations insertObject:space atIndex:1];
-    }
-    NSStackView *body = [self stackWithViews:presentations orientation:NSUserInterfaceLayoutOrientationHorizontal];
-    NSView *container = [NSView new]; container.translatesAutoresizingMaskIntoConstraints = NO;
-    [container addSubview:body];
-    [NSLayoutConstraint activateConstraints:@[
-        [body.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:12 + 24 * row.indentation],
-        [body.trailingAnchor constraintEqualToAnchor:container.trailingAnchor constant:-12],
-        [body.centerYAnchor constraintEqualToAnchor:container.centerYAnchor],
-        [container.heightAnchor constraintGreaterThanOrEqualToAnchor:body.heightAnchor constant:8],
-        [container.heightAnchor constraintGreaterThanOrEqualToConstant:38]]];
-    NSLayoutConstraint *fittingHeight = [container.heightAnchor constraintEqualToConstant:0];
-    fittingHeight.priority = 249; fittingHeight.active = YES;
-    container.identifier = [@"row." stringByAppendingString:row.controls.firstObject.identifier ?: @""];
-    return container;
 }
  + (NSView *)categoryHeaderWithTitle:(NSString *)title summary:(NSString *)summary symbol:(NSString *)symbol color:(NSColor *)color
 {
@@ -912,87 +731,5 @@ static NSColor *TSSettingsCardColor(void)
         [backdrop.trailingAnchor constraintEqualToAnchor:view.trailingAnchor],
         [backdrop.topAnchor constraintEqualToAnchor:hasHeading && stack.arrangedSubviews.count > 1 ? stack.arrangedSubviews[1].topAnchor : view.topAnchor],
         [backdrop.bottomAnchor constraintEqualToAnchor:view.bottomAnchor]]];
-}
-+ (void)arrangeView:(NSView *)view
-{
-    NSString *identifier = view.identifier;
-    TSSettingsLayoutGroup *model = identifier ? [self groups][identifier] : nil;
-    if (model == nil) [NSException raise:NSInternalInconsistencyException format:@"Missing settings composition for %@", identifier];
-    NSMutableDictionary<NSString *, NSView *> *controls = [NSMutableDictionary dictionary];
-    for (NSView *child in [view.subviews copy]) {
-        NSString *key = child.identifier;
-        if (key == nil || controls[key] != nil) [NSException raise:NSInternalInconsistencyException format:@"Duplicate or missing settings control identifier %@", key];
-        controls[key] = child;
-    }
-    NSMutableSet<NSString *> *used = [NSMutableSet set];
-    NSView *(^take)(NSString *) = ^NSView *(NSString *key) {
-        NSView *control = controls[key];
-        if (control == nil || [used containsObject:key]) [NSException raise:NSInternalInconsistencyException format:@"Missing or repeated settings control %@", key];
-        [used addObject:key]; [control removeFromSuperview]; return control;
-    };
-    NSMutableArray<NSView *> *rows = [NSMutableArray array];
-    if (model.cells.count) {
-        NSMutableArray<NSArray<NSView *> *> *cells = [NSMutableArray array];
-        for (NSArray<NSString *> *row in model.cells) {
-            NSMutableArray<NSView *> *items = [NSMutableArray array];
-            for (NSString *key in row) {
-                if (!key.length) { [items addObject:NSGridCell.emptyContentView]; continue; }
-                NSView *child = take(key); [self prepareControl:child];
-                if ([child isKindOfClass:NSTextField.class]) {
-                    [child.widthAnchor constraintEqualToConstant:120].active = YES;
-                    ((NSTextField *)child).preferredMaxLayoutWidth = 120;
-                }
-                [items addObject:child];
-            }
-            [cells addObject:items];
-        }
-        NSGridView *grid = [NSGridView gridViewWithViews:cells];
-        grid.translatesAutoresizingMaskIntoConstraints = NO;
-        grid.columnSpacing = 8; grid.rowSpacing = 8;
-        grid.xPlacement = NSGridCellPlacementLeading; grid.yPlacement = NSGridCellPlacementCenter;
-        for (NSInteger index = 0; index < grid.numberOfColumns; index++) [grid columnAtIndex:index].width = 120;
-        [rows addObject:grid];
-    }
-    for (TSSettingsLayoutRow *row in model.rows) {
-        NSMutableArray<NSView *> *items = [NSMutableArray array];
-        for (NSString *key in row.identifiers) [items addObject:take(key)];
-        NSView *first = items.firstObject;
-        if (row.kind == TSSettingsRowSection) {
-            if ([first isKindOfClass:NSBox.class]) {
-                NSBox *box = (NSBox *)first;
-                NSView *content = box.contentView;
-                if (content == nil) [NSException raise:NSInternalInconsistencyException format:@"Missing settings group content %@", row.identifiers.firstObject];
-                [self arrangeView:content]; [TSSettingsGroupStyle applyToBox:box];
-                box.contentViewMargins = NSZeroSize;
-                box.accessibilityLabel = box.title;
-                [NSLayoutConstraint activateConstraints:@[
-                    [content.leadingAnchor constraintEqualToAnchor:box.leadingAnchor],
-                    [content.trailingAnchor constraintEqualToAnchor:box.trailingAnchor],
-                    [content.topAnchor constraintEqualToAnchor:box.topAnchor],
-                    [content.bottomAnchor constraintEqualToAnchor:box.bottomAnchor]]];
-                NSStackView *body = (NSStackView *)content.subviews.firstObject;
-                if (box.title.length) {
-                    NSTextField *heading = [self heading:box.title identifier:[@"heading." stringByAppendingString:box.identifier ?: @""]];
-                    [body insertArrangedSubview:heading atIndex:0];
-                    [heading.widthAnchor constraintEqualToAnchor:body.widthAnchor].active = YES;
-                }
-                [rows addObject:box];
-            } else if ([first isKindOfClass:NSTabView.class]) {
-                for (NSTabViewItem *item in ((NSTabView *)first).tabViewItems) {
-                    NSView *content = item.view;
-                    if (content == nil) continue;
-                    [content removeFromSuperview]; [self arrangeView:content];
-                    if (item.label.length) [rows addObject:[self heading:item.label identifier:[@"heading." stringByAppendingString:content.identifier ?: @""]]];
-                    [rows addObject:content];
-                }
-            } else [NSException raise:NSInternalInconsistencyException format:@"Invalid settings section %@", first];
-            continue;
-        }
-        NSView *container = [self viewForRow:[[TSSettingsControlRow alloc] initWithControls:items indentation:row.indentation]];
-        if (row.kind == TSSettingsRowField) [first.widthAnchor constraintEqualToConstant:170].active = YES;
-        [rows addObject:container];
-    }
-    if (used.count != controls.count) [NSException raise:NSInternalInconsistencyException format:@"Unplaced settings controls in %@", identifier];
-    [self attachRows:rows toView:view];
 }
 @end
