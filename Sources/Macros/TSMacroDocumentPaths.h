@@ -4,9 +4,9 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // The document an AppleScript macro works on (#FILEPATH#, #PDFPATH#, #DOCUMENTNAME# and the other paths): that of
-// the main window, a source window, the single window or a Preview window. While a window without a document is main,
-// as the Macro Editor is when Run Script runs a macro, the document of the frontmost window that has one: the one
-// that was main just before. Nil when no window has a document.
+// the main window when it is a source window, the single window or a Preview window. While another window is main
+// (the Macro Editor when Run Script runs a macro there, a console), the document of the frontmost window of these
+// kinds: the one that was main just before. Nil when there is none.
 FOUNDATION_EXPORT NSDocument *_Nullable TSMacroDocumentForWindows(NSWindow *_Nullable mainWindow, NSArray<NSWindow *> *orderedWindows);
 
 // The macro with the paths and the name of the document put in place of #FILEPATH#, #PDFPATH#, #DVIPATH#, #PSPATH#,
