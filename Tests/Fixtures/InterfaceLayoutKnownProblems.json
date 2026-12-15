@@ -24,7 +24,7 @@
     "HEADER it.lproj/TSDocument.nib/* [view] column header \"Pagina\" needs 47.1, has 40.0",
     "HEADER pt-PT.lproj/TSDocument.nib/* [view] column header \"Página\" needs 47.1, has 40.0",
     "HEADER ro.lproj/TSDocument.nib/* [view] column header \"Pagină\" needs 47.1, has 40.0",
-    "TOUCH ja.lproj/TSDocument.nib/* [view] NSTextField \"エンコーディング：\" and NSPopUpButton \"-- DO NOT LOCALIZE THIS! --\" are 3.0 points apart (need 4)"
+    "TOUCH ja.lproj/TSDocument.nib/* [view] NSTextField \"エンコーディング：\" and NSPopUpButton \"\" are 3.0 points apart (need 4)"
    ]
   },
   {
