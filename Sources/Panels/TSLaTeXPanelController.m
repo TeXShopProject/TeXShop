@@ -216,8 +216,8 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 @end
 
 @interface TSLaTeXPanelController () <NSMenuDelegate>
-// The group of the button last pressed, which the settings open at.
-@property (copy) NSString *lastGroup;
+// The button last inserted from, by its ID: the gear opens the settings at the group it is shown in then (§3.2).
+@property (copy, nullable) NSString *lastButton;
 // The two groups of buttons: symbols above, environments below. Each shows the page chosen with the
 // segmented control above it.
 @property (strong) NSArray<NSTabView *> *buttonPages;
@@ -614,6 +614,10 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 			[cell setAccessibilityHelp:help];
 			[matrix setToolTip:help != nil ? [NSString stringWithFormat:@"%@\n%@", name, help] : name forCell:cell];
 			NSArray<TSLaTeXPanelShape *> *shapes = button.usableShapes;
+			// A cell as the nib has it is one of the panel's from the first time its button is shown (before
+			// arrangeControls), so that it offers its VoiceOver actions from the start.
+			if ([cell class] == [NSButtonCell class])
+				object_setClass(cell, [TSLaTeXPanelButtonCell class]);
 			if ([shapes count] >= 2)
 				object_setClass(cell, [TSLaTeXPanelVariantButtonCell class]);
 			else if ([cell class] == [TSLaTeXPanelVariantButtonCell class])
@@ -822,12 +826,13 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	return outcome.inserted;
 }
 
-// The command of a button inserted: once it was, its group is the one the gear opens the settings at (§3.2).
-- (BOOL)insert:(NSString *)command ofGroup:(NSString *)group
+// The command of a button inserted: once it was, and only then, the button is the one the gear opens the settings at
+// (§3.2). Edit This Button…, a menu closed without a choice and an insertion that failed leave it as it was.
+- (BOOL)insert:(NSString *)command ofButton:(NSString *)buttonIdentifier
 {
 	if (![self insert:command])
 		return NO;
-	self.lastGroup = group;
+	self.lastButton = buttonIdentifier;
 	return YES;
 }
 
@@ -862,7 +867,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 		NSBeep();
 		return NO;
 	}
-	if (![self insert:shape.command ofGroup:group])
+	if (![self insert:shape.command ofButton:buttonIdentifier])
 		return NO;
 	[store chooseShape:shapeIdentifier ofButton:buttonIdentifier];
 	return YES;
@@ -908,7 +913,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 				|| !TSLaTeXPanelIdentifiersMatch(now.displayedShape.identifier, displayedIdentifier))
 				return fail();
 			// The action tells whether it was inserted, not that it was asked for.
-			return [weakSelf insert:command ofGroup:group];
+			return [weakSelf insert:command ofButton:buttonIdentifier];
 		}]];
 	}
 	NSArray<TSLaTeXPanelShape *> *shapes = button.usableShapes;
@@ -928,7 +933,6 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 		TSLaTeXPanelButton *now = again();
 		if (now == nil || ![now isUsable])
 			return fail();
-		weakSelf.lastGroup = group;
 		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];
 	}]];
 	return actions;
@@ -1031,7 +1035,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 		NSBeep();
 		return;
 	}
-	[self insert:shape.command ofGroup:choice.group];
+	[self insert:shape.command ofButton:choice.button];
 }
 
 // Edit This Button, used: what is typed in the settings is saved, and the settings show the button by its ID only when
@@ -1047,14 +1051,23 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 		NSBeep();
 		return;
 	}
-	self.lastGroup = choice.group;
 	[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:choice.group button:choice.button] send];
 }
 
-// The gear: the settings at the group of the button last pressed, or of the page shown above.
+// The gear: the settings at the group of the button last inserted from, found again by its ID where it is shown now
+// (§2.3 principle A: a custom button among the first 30, or the page of its empty place); else at the group of the page
+// shown above. A button no longer found (deleted, its container broken, whatever the reason) is forgotten, as if none
+// had been pressed.
 - (void)openSettings:(id)sender
 {
-	NSString *group = self.lastGroup;
+	NSString *group = nil;
+	if (self.lastButton != nil) {
+		TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
+		[store takeInStoredValue];
+		group = [store buttonWithIdentifier:self.lastButton].group;
+		if (group == nil)
+			self.lastButton = nil;
+	}
 	if (group == nil) {
 		// The group of the page shown above, known by its tab (arrangePagesAsTheCatalog).
 		id page = [[self.buttonPages.firstObject selectedTabViewItem] identifier];
@@ -1160,7 +1173,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	}
 	TSLaTeXPanelShape *shape = button.displayedShape;
 	if ([shape isUsable])
-		[self insert:shape.command ofGroup:group];
+		[self insert:shape.command ofButton:identifier];
 }
 
 - (IBAction)putenvironments:(id)sender

@@ -2874,6 +2874,266 @@ static void CheckStageTwo(void)
 	[window close];
 }
 
+#pragma mark - Stage 3: the ways to the settings (§3.2, §3.3, §3.4)
+
+// The tag of a button TeXShop comes with in its group.
+static NSInteger TagOfButton(NSString *identifier, NSString *group)
+{
+	for (NSNumber *tag in [Catalog tagsOfGroup:group])
+		if ([[Catalog buttonIdentifierOfTag:tag.integerValue inGroup:group] isEqual:identifier])
+			return tag.integerValue;
+	return NSNotFound;
+}
+
+// The items of a matrix's right-click menu at a tag, as made just before it opens.
+static NSArray<NSMenuItem *> *RightClickItems(NSMatrix *matrix, NSInteger tag)
+{
+	ClickAt(matrix, tag, NO, NSEventTypeRightMouseDown);
+	[matrix.menu.delegate menuNeedsUpdate:matrix.menu];
+	CurrentFake = nil;
+	return matrix.menu.itemArray;
+}
+
+static NSMenuItem *_Nullable ItemWithAction(NSArray<NSMenuItem *> *items, NSString *action)
+{
+	for (NSMenuItem *item in items)
+		if (item.action == NSSelectorFromString(action))
+			return item;
+	return nil;
+}
+
+static void Use(TSLaTeXPanelController *panel, NSMenuItem *item)
+{
+	((void (*)(id, SEL, id))objc_msgSend)(panel, item.action, item);
+}
+
+static void Press(TSLaTeXPanelController *panel, NSMatrix *matrix, NSInteger tag)
+{
+	[matrix selectCellWithTag:tag];
+	((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@"pressButtonIn:"), matrix);
+}
+
+// The page of the upper row shown on the panel, chosen as its segmented control does.
+static BOOL ShowUpperPage(TSLaTeXPanelController *panel, NSString *group)
+{
+	NSSegmentedControl *chooser = [[panel valueForKey:@"pageChoosers"] firstObject];
+	NSTabView *pages = [[panel valueForKey:@"buttonPages"] firstObject];
+	for (NSInteger i = 0; i < chooser.segmentCount; i++) {
+		chooser.selectedSegment = i;
+		((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@"choosePage:"), chooser);
+		if ([pages.selectedTabViewItem.identifier isEqual:group])
+			return YES;
+	}
+	return NO;
+}
+
+// Requirements 3-1 to 3-3: the gear opens the group of the button last inserted from, found again by its ID where it
+// is shown then (§2.3 principle A), and only an insertion that succeeded changes it; a button no longer found is
+// forgotten, the page shown above taken instead. Insert “…” of a button with one usable shape tells what it is for.
+// The entries of the settings (the gear, Edit This Button…, the search, the API) find a button in an empty place, and
+// a custom button past the first 30 shows its group only; an entry clears the pane's search.
+static void CheckStageThree(NSString *nib)
+{
+	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	TSLaTeXPanelStore *store = TSLaTeXPanelStore.sharedStore;
+	[store takeInStoredValue];
+	SettingsStandIn *settings = (SettingsStandIn *)NSApp.delegate;
+	TSLaTeXPanelPaneController *pane = settings.pane;
+	settings.sheetOpen = NO;
+	Listener *listener = [Listener new];
+	listener.posted = [NSMutableArray array];
+	[NSNotificationCenter.defaultCenter addObserver:listener selector:@selector(got:) name:@"completionpanel" object:nil];
+	TSLaTeXPanelController *panel = [[TSLaTeXPanelController alloc] initWithWindow:nil];
+	NSArray *objects = nil;
+	if (![[[NSNib alloc] initWithNibData:[NSData dataWithContentsOfFile:nib] bundle:nil] instantiateWithOwner:panel topLevelObjects:&objects]) {
+		Check(NO, @"stage 3: the panel loads again");
+		return;
+	}
+	[panel windowDidLoad];
+	NSMatrix *(^matrixOf)(NSString *) = ^NSMatrix *(NSString *group) {
+		return ((NSMatrix *(*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@"matrixOfGroup:"), group);
+	};
+	NSMatrix *symbols = matrixOf(@"Symbols"), *functions = matrixOf(@"Functions"), *greek = matrixOf(@"Greek"), *environments = matrixOf(@"Environments");
+	NSButton *gear = [panel valueForKey:@"settingsButton"];
+	NSString *(^gearOpens)(void) = ^NSString *{
+		[gear performClick:nil];
+		return settings.asked.lastObject;
+	};
+	NSInteger symbol = TagOfButton(@"Symbols.10", @"Symbols"), function = TagOfButton(@"Functions.0", @"Functions");
+	NSInteger shaped = TagOfButton(@"Functions.32", @"Functions");
+	Check(symbol != NSNotFound && function != NSNotFound && shaped != NSNotFound && [store buttonWithIdentifier:@"Functions.32"].usableShapes.count >= 2,
+		  @"stage 3: Symbols.10, Functions.0 and Functions.32 (with other shapes) are on the panel");
+	// Every button offers its VoiceOver actions as the panel is loaded, those of the cells the nib has as plain
+	// buttons too (Functions, Symbols), before anything changes the store.
+	NSMutableArray<NSString *> *silent = [NSMutableArray array];
+	for (NSString *group in Catalog.groups)
+		for (NSCell *cell in matrixOf(group).cells)
+			if ([store buttonOfTag:cell.tag inGroup:group] != nil && [store buttonOfTag:cell.tag inGroup:group].isUsable && cell.accessibilityCustomActions.count < 2)
+				[silent addObject:[NSString stringWithFormat:@"%@.%ld", group, (long)cell.tag]];
+	Check(silent.count == 0, [NSString stringWithFormat:@"stage 3: every button has its VoiceOver actions once the panel is loaded (none: %@)", [silent componentsJoinedByString:@" "]]);
+	ShowUpperPage(panel, @"Math");
+
+	// Nothing inserted yet: the page shown above.
+	Check([gearOpens() isEqual:@"Math|"] && [pane.group isEqual:@"Math"], @"stage 3-1: nothing inserted yet, the gear opens the page shown above");
+
+	// A symbol inserted, then Edit This Button… of a function: the gear still opens Symbols.
+	Press(panel, symbols, symbol);
+	NSMenuItem *edit = ItemWithAction(RightClickItems(functions, function), @"editFromMenu:");
+	Use(panel, edit);
+	Check(edit != nil && [settings.asked.lastObject isEqual:@"Functions|Functions.0"] && [pane.buttonIdentifier isEqual:@"Functions.0"],
+		  [NSString stringWithFormat:@"stage 3-3: Edit This Button… of a function shows it in the settings (%@)", settings.asked.lastObject]);
+	Check([gearOpens() isEqual:@"Symbols|"] && [pane.group isEqual:@"Symbols"],
+		  [NSString stringWithFormat:@"stage 3-1: Edit This Button… leaves the gear at the button inserted from (%@)", settings.asked.lastObject]);
+	// The same with VoiceOver's Edit This Button….
+	NSAccessibilityCustomAction *voiceOverEdit = [functions cellWithTag:function].accessibilityCustomActions.lastObject;
+	BOOL voiceOverEdited = voiceOverEdit != nil && voiceOverEdit.handler();
+	NSString *voiceOverGear = gearOpens();
+	Check([voiceOverEdit.name hasPrefix:@"Edit This Button"] && voiceOverEdited && [voiceOverGear isEqual:@"Symbols|"],
+		  [NSString stringWithFormat:@"stage 3-1: VoiceOver's Edit This Button… leaves the gear at the button inserted from (%@, %d, %@)", voiceOverEdit.name, voiceOverEdited, voiceOverGear]);
+	// A sheet open on the settings: the request fails and moves nothing; the sheet closed, the gear opens Symbols.
+	[pane showGroup:@"Greek" button:@"Greek.0"];
+	settings.sheetOpen = YES;
+	Use(panel, ItemWithAction(RightClickItems(functions, function), @"editFromMenu:"));
+	BOOL gearDuringSheet = [gearOpens() isEqual:@"Symbols|"] && [pane.buttonIdentifier isEqual:@"Greek.0"];
+	settings.sheetOpen = NO;
+	Check(gearDuringSheet && [pane.buttonIdentifier isEqual:@"Greek.0"] && [gearOpens() isEqual:@"Symbols|"] && [pane.group isEqual:@"Symbols"],
+		  @"stage 3-1: while a sheet is open neither Edit This Button… nor the gear moves the settings; closed, the gear opens Symbols");
+
+	// The menu of a function's other shapes opened and closed with no choice: Symbols still.
+	PoppedMenus = 0;
+	ClickAt(functions, shaped, YES, NSEventTypeLeftMouseUp);
+	((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@"pressButtonIn:"), functions);
+	CurrentFake = nil;
+	NSMenu *shapes = LastPoppedMenu;
+	Check(PoppedMenus == 1 && [gearOpens() isEqual:@"Symbols|"], @"stage 3-1: the chevron's menu closed with no choice leaves the gear at Symbols");
+	// A function's press that fails (no source to insert in): Symbols still.
+	[NSNotificationCenter.defaultCenter removeObserver:listener];
+	Press(panel, functions, function);
+	Check([gearOpens() isEqual:@"Symbols|"], @"stage 3-1: a press with no source to insert in leaves the gear at Symbols");
+	// A shape of the chevron's menu that fails, then one that is inserted: Functions.
+	NSMenuItem *other = nil;
+	for (NSMenuItem *item in shapes.itemArray)
+		if (item.state != NSControlStateValueOn)
+			other = item;
+	Use(panel, other);
+	Check(other != nil && [gearOpens() isEqual:@"Symbols|"], @"stage 3-1: a shape of the chevron's menu with no source to insert in leaves the gear at Symbols");
+	[NSNotificationCenter.defaultCenter addObserver:listener selector:@selector(got:) name:@"completionpanel" object:nil];
+	[listener.posted removeAllObjects];
+	Use(panel, other);
+	Check(listener.posted.count == 1 && [gearOpens() isEqual:@"Functions|"] && [pane.group isEqual:@"Functions"],
+		  @"stage 3-1: a shape of the chevron's menu inserted: the gear opens Functions");
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+
+	// The gear's group with no button: the button last chosen in it; an entry clears the pane's search.
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane showGroup:@"Math" button:@"Math.0"];
+	[pane setSearchText:@"varnothing"];
+	Press(panel, symbols, symbol);
+	Check([gearOpens() isEqual:@"Symbols|"] && [pane.buttonIdentifier isEqual:@"Symbols.52"] && pane.searchField.stringValue.length == 0 && pane.resultTable.enclosingScrollView.hidden,
+		  [NSString stringWithFormat:@"stage 3-3: the gear clears the search and chooses the button last chosen in its group (%@)", pane.buttonIdentifier]);
+
+	// A button of the user's in Greek.30 (§3.2): pressed, the gear opens Greek; Edit This Button… and the API find it.
+	NSString *p = @"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B6C", *pShape = @"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B6D";
+	NSDictionary *placedP = @{@"ID": p, @"Title": @"P", @"Shapes": @[Shape(pShape, @"\\P ")]};
+	Check([[Catalog emptyTagsOfGroup:@"Greek"] containsIndex:30], @"stage 3: Greek.30 is an empty place");
+	[defaults setObject:@{@"Version": @1, @"Placed": @{@"Greek.30": placedP}} forKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	[listener.posted removeAllObjects];
+	Press(panel, greek, 30);
+	Check([listener.posted isEqual:@[@"\\P "]] && [gearOpens() isEqual:@"Greek|"] && [pane.group isEqual:@"Greek"],
+		  [NSString stringWithFormat:@"stage 3-1: P of Greek.30 inserted: the gear opens Greek (%@)", settings.asked.lastObject]);
+	Use(panel, ItemWithAction(RightClickItems(greek, 30), @"editFromMenu:"));
+	Check([settings.asked.lastObject isEqual:[@"Greek|" stringByAppendingString:p]] && [pane.group isEqual:@"Greek"] && [pane.buttonIdentifier isEqual:p],
+		  @"stage 3-3: Edit This Button… of P chooses it on the page of its empty place");
+	[pane showGroup:@"Math" button:@"Math.0"];
+	Check([pane showGroup:nil button:p] && [pane.group isEqual:@"Greek"] && [pane.buttonIdentifier isEqual:p],
+		  @"stage 3-3: the API, given P alone, chooses it on the page of its empty place");
+	// P deleted in the pane, Symbols shown above: the gear opens Symbols, twice, and forgets P (P brought back by
+	// Undo is not taken again).
+	[pane showGroup:@"Greek" button:p];
+	[pane removeButton:nil];
+	ShowUpperPage(panel, @"Symbols");
+	BOOL first = [gearOpens() isEqual:@"Symbols|"], second = [gearOpens() isEqual:@"Symbols|"];
+	[pane undo:nil];
+	BOOL back = [store buttonWithIdentifier:p] != nil;
+	ShowUpperPage(panel, @"Math");
+	Check([store buttonWithIdentifier:p] != nil && first && second && back && [gearOpens() isEqual:@"Math|"],
+		  [NSString stringWithFormat:@"stage 3-1: P deleted: the gear opens the page shown above, twice, and P brought back is forgotten (%@)", settings.asked.lastObject]);
+
+	// P as the 31st custom button and in Greek.30: shown in Greek.30, the gear opens Greek; once a custom button
+	// before it is deleted, P is the 30th custom button, and the gear, the API and Edit This Button… go to Custom.
+	NSMutableArray *custom = [NSMutableArray array];
+	for (NSInteger i = 0; i < 30; i++)
+		[custom addObject:@{@"ID": [NSString stringWithFormat:@"u:00000000-0000-0000-0000-%012ld", (long)i + 1],
+							@"Shapes": @[Shape([NSString stringWithFormat:@"u:00000000-0000-0000-0001-%012ld", (long)i + 1], [NSString stringWithFormat:@"\\c%ld ", (long)i])]}];
+	[custom addObject:placedP];
+	[defaults setObject:@{@"Version": @1, @"Custom": custom, @"Placed": @{@"Greek.30": placedP}} forKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	[listener.posted removeAllObjects];
+	Press(panel, greek, 30);
+	Check([listener.posted isEqual:@[@"\\P "]] && [gearOpens() isEqual:@"Greek|"],
+		  @"stage 3-1: P, 31st custom button and in Greek.30, is pressed there and the gear opens Greek");
+	Check([pane showGroup:nil button:p] && [pane.group isEqual:@"Greek"], @"stage 3-3: the API finds P in Greek.30 while it is the 31st custom button");
+	[pane showGroup:@"Customized" button:@"u:00000000-0000-0000-0000-000000000001"];
+	[pane removeButton:nil];
+	Check([store buttonsOfGroup:@"Customized"].count == 30 && [[store buttonWithIdentifier:p].group isEqual:@"Customized"]
+		  && [gearOpens() isEqual:@"Customized|"] && [pane.group isEqual:@"Customized"],
+		  [NSString stringWithFormat:@"stage 3-1: a custom button before P deleted, P is the 30th: the gear opens Custom (%@)", settings.asked.lastObject]);
+	[pane showGroup:@"Math" button:@"Math.0"];
+	Check([pane showGroup:@"Greek" button:p] && [pane.group isEqual:@"Customized"] && [pane.buttonIdentifier isEqual:p],
+		  @"stage 3-3: the API, asked for P in Greek, chooses it where it is shown now, in Custom");
+
+	// The search of the whole settings: Customized.0 31st shows Custom only; the first deleted, it is chosen.
+	[custom removeAllObjects];
+	for (NSInteger i = 0; i < 30; i++)
+		[custom addObject:@{@"ID": [NSString stringWithFormat:@"u:00000000-0000-0000-0000-%012ld", (long)i + 1],
+							@"Shapes": @[Shape([NSString stringWithFormat:@"u:00000000-0000-0000-0001-%012ld", (long)i + 1], [NSString stringWithFormat:@"\\c%ld ", (long)i])]}];
+	[custom addObject:@{@"ID": @"Customized.0"}];
+	[defaults setObject:@{@"Version": @1, @"Custom": custom} forKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	[pane showGroup:@"Math" button:@"Math.0"];
+	BOOL groupOnly = ![pane showSearchTarget:@"latexpanel.button.Customized.0"] && [pane.group isEqual:@"Customized"] && pane.buttonIdentifier == nil;
+	[pane showGroup:@"Customized" button:@"u:00000000-0000-0000-0000-000000000001"];
+	[pane removeButton:nil];
+	[pane showGroup:@"Math" button:@"Math.0"];
+	Check(groupOnly && [pane showSearchTarget:@"latexpanel.button.Customized.0"] && [pane.group isEqual:@"Customized"] && [pane.buttonIdentifier isEqual:@"Customized.0"],
+		  @"stage 3-3: Customized.0, found by the settings search as the 31st, shows Custom only; once it is the 30th, it is chosen");
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+
+	// 3-2: a button whose other shapes became drafts has one usable shape: no list of shapes, and Insert tells what
+	// its shape is for (Environments.13, pmatrix kept).
+	TSLaTeXPanelButton *matrixButton = [store buttonWithIdentifier:@"Environments.13"];
+	TSLaTeXPanelShape *pmatrix = [matrixButton shapeWithIdentifier:@"Environments.13/pmatrix"];
+	[store modifyButton:@"Environments.13" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
+		for (TSLaTeXPanelShape *shape in b.shapes)
+			if (![shape.identifier isEqual:@"Environments.13/pmatrix"])
+				b = [b buttonWithCommand:@"" ofShape:shape.identifier];
+		return b;
+	}];
+	NSString *usage = [Catalog usageOfShape:pmatrix language:Catalog.currentLanguage];
+	NSArray<NSMenuItem *> *items = RightClickItems(environments, TagOfButton(@"Environments.13", @"Environments"));
+	NSMenuItem *insert = ItemWithAction(items, @"insertFromMenu:");
+	Check(matrixButton.shapes.count == 4 && [store buttonWithIdentifier:@"Environments.13"].usableShapes.count == 1 && usage.length
+		  && ItemWithAction(items, @"chooseShapeFromMenu:") == nil && [insert.subtitle isEqual:usage],
+		  [NSString stringWithFormat:@"stage 3-2: pmatrix the one usable shape left: no shapes in the menu, what it is for under Insert (%@)", insert.subtitle]);
+	// Four usable shapes: each tells what it is for, Insert does not.
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	items = RightClickItems(environments, TagOfButton(@"Environments.13", @"Environments"));
+	NSUInteger listed = 0;
+	for (NSMenuItem *item in items)
+		if (item.action == NSSelectorFromString(@"chooseShapeFromMenu:") && item.subtitle.length)
+			listed++;
+	Check(listed == 4 && ItemWithAction(items, @"insertFromMenu:").subtitle == nil,
+		  @"stage 3-2: with four usable shapes, each tells what it is for and Insert tells nothing");
+
+	[NSNotificationCenter.defaultCenter removeObserver:listener];
+	[NSNotificationCenter.defaultCenter removeObserver:panel];
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
 	TSInstallAppKitIsolation();
 	[NSApplication sharedApplication];
@@ -2885,6 +3145,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 	CheckStageTwo();
 	CheckPanel(@(argv[1]));
 	CheckInsertionOutcome(@(argv[1]));
+	CheckStageThree(@(argv[1]));
 	if (failures) {
 		printf("FAIL: %d of %d checks\n", failures, failures + passes);
 		return 1;

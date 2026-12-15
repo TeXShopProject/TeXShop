@@ -6,7 +6,9 @@ the read-only state, Export and Import, the search, 30 custom buttons at most, t
 saving what is typed before a button inserts, Edit This Button… (failing while a sheet is open) and the gear. Stage 2:
 the rows of groups in 12 languages against the layout file (LATEX_PANEL_LAYOUT), the dot and the triangle, the empty
 places (add, move, delete, Undo, Placed), the tokens, Insert, the search of Placed and Aliases, what a shape is for,
-and the actions of VoiceOver.
+and the actions of VoiceOver. Stage 3: the gear's button
+(written only once inserted, found again by its ID, forgotten when gone), what Insert of one usable shape is for,
+and the entries of the settings with buttons in empty places and past the 30 custom buttons.
 
   --mutations   also check that the checks find deliberate faults"""
 from pathlib import Path
@@ -64,17 +66,17 @@ MUTATIONS = {
                                                        '	NSArray<TSLaTeXPanelButton *> *first = [store buttonsOfGroup:group];\n	if ([first count] && TSLaTeXPanelIdentifiersMatch(first[0].identifier, buttonIdentifier))\n		return first[0];\n	// A button'),
     'a menu item saves nothing typed when used': (panel_source, '	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];\n	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:self];\n	[store takeInStoredValue];\n	for (TSLaTeXPanelButton *now',
                                                   '	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];\n	if (![group isEqual:@"Symbols"]) [[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:self];\n	[store takeInStoredValue];\n	for (TSLaTeXPanelButton *now'),
-    'Insert of the menu inserts what it showed': (panel_source, '	[self insert:shape.command ofGroup:choice.group];\n}\n\n// Edit This Button, used',
-                                                  '	[self insert:[item.title substringWithRange:NSMakeRange(8, [item.title length] - 9)] ofGroup:choice.group];\n}\n\n// Edit This Button, used'),
+    'Insert of the menu inserts what it showed': (panel_source, '	[self insert:shape.command ofButton:choice.button];\n}\n\n// Edit This Button, used',
+                                                  '	[self insert:[item.title substringWithRange:NSMakeRange(8, [item.title length] - 9)] ofButton:choice.button];\n}\n\n// Edit This Button, used'),
     'a shape of the menu is chosen without saving what is typed': (panel_source, '	if ([self buttonAgain:choice.button inGroup:choice.group] == nil) {\n		NSBeep();\n		return;\n	}\n	[self chooseShape:',
                                                                    '	[self chooseShape:'),
-    'Edit This Button… of the menu is not found again': (panel_source, '	TSLaTeXPanelButton *now = [self buttonAgain:choice.button inGroup:choice.group];\n	if (now == nil || ![now isUsable]) {\n		NSBeep();\n		return;\n	}\n	self.lastGroup = choice.group;\n	[[[TSLaTeXPanelSettingsRequest',
-                                                         '	self.lastGroup = choice.group;\n	[[[TSLaTeXPanelSettingsRequest'),
-    'Edit This Button… of the menu shows a button left with drafts only': (panel_source, '	if (now == nil || ![now isUsable]) {\n		NSBeep();\n		return;\n	}\n	self.lastGroup = choice.group;\n	[[[TSLaTeXPanelSettingsRequest',
-                                                                           '	if (now == nil) {\n		NSBeep();\n		return;\n	}\n	self.lastGroup = choice.group;\n	[[[TSLaTeXPanelSettingsRequest'),
+    'Edit This Button… of the menu is not found again': (panel_source, '	TSLaTeXPanelButton *now = [self buttonAgain:choice.button inGroup:choice.group];\n	if (now == nil || ![now isUsable]) {\n		NSBeep();\n		return;\n	}\n	[[[TSLaTeXPanelSettingsRequest',
+                                                         '	[[[TSLaTeXPanelSettingsRequest'),
+    'Edit This Button… of the menu shows a button left with drafts only': (panel_source, '	if (now == nil || ![now isUsable]) {\n		NSBeep();\n		return;\n	}\n	[[[TSLaTeXPanelSettingsRequest',
+                                                                           '	if (now == nil) {\n		NSBeep();\n		return;\n	}\n	[[[TSLaTeXPanelSettingsRequest'),
     'a button with drafts only has VoiceOver actions': (panel_source, '	if (![button isUsable])\n		return @[];\n', ''),
-    'Edit This Button… of VoiceOver shows a button left with drafts only': (panel_source, '		if (now == nil || ![now isUsable])\n			return fail();\n		weakSelf.lastGroup = group;\n		return [[[TSLaTeXPanelSettingsRequest',
-                                                                            '		if (now == nil)\n			return fail();\n		weakSelf.lastGroup = group;\n		return [[[TSLaTeXPanelSettingsRequest'),
+    'Edit This Button… of VoiceOver shows a button left with drafts only': (panel_source, '		if (now == nil || ![now isUsable])\n			return fail();\n		return [[[TSLaTeXPanelSettingsRequest',
+                                                                            '		if (now == nil)\n			return fail();\n		return [[[TSLaTeXPanelSettingsRequest'),
     'a mark alone names a shape by nothing': (button_source, '	return TSLaTeXPanelTextTitle(command) ?: TSLaTeXPanelBlankTitle();', '	return TSLaTeXPanelPlainCommand(command);'),
     'a shape is named by its whole command': (button_source, '	return TSLaTeXPanelTextTitle(command) ?: TSLaTeXPanelBlankTitle();',
                                               '	NSString *plain = TSLaTeXPanelPlainCommand(command);\n	return [[plain stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] length] ? plain : (TSLaTeXPanelTextTitle(command) ?: TSLaTeXPanelBlankTitle());'),
@@ -104,11 +106,11 @@ MUTATIONS = {
                                                              '			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSLaTeXPanelShapeName(shape.command) action:'),
     # What is inserted and kept (§3.2).
     'the panel takes every insertion as done': (panel_source, '	return outcome.inserted;\n', '	return YES;\n'),
-    'a shape is kept before it is inserted': (panel_source, '	if (![self insert:shape.command ofGroup:group])\n		return NO;\n	[store chooseShape:shapeIdentifier ofButton:buttonIdentifier];\n	return YES;',
-                                              '	[store chooseShape:shapeIdentifier ofButton:buttonIdentifier];\n	return [self insert:shape.command ofGroup:group];'),
-    'the gear takes the group of a button not inserted': (panel_source, '	if (![self insert:command])\n		return NO;\n	self.lastGroup = group;\n	return YES;',
-                                                          '	self.lastGroup = group;\n	return [self insert:command];'),
-    'VoiceOver\'s Insert tells it was asked, not done': (panel_source, '			return [weakSelf insert:command ofGroup:group];\n		}]];', '			[weakSelf insert:command ofGroup:group];\n			return YES;\n		}]];'),
+    'a shape is kept before it is inserted': (panel_source, '	if (![self insert:shape.command ofButton:buttonIdentifier])\n		return NO;\n	[store chooseShape:shapeIdentifier ofButton:buttonIdentifier];\n	return YES;',
+                                              '	[store chooseShape:shapeIdentifier ofButton:buttonIdentifier];\n	return [self insert:shape.command ofButton:buttonIdentifier];'),
+    'the gear takes the group of a button not inserted': (panel_source, '	if (![self insert:command])\n		return NO;\n	self.lastButton = buttonIdentifier;\n	return YES;',
+                                                          '	self.lastButton = buttonIdentifier;\n	return [self insert:command];'),
+    'VoiceOver\'s Insert tells it was asked, not done': (panel_source, '			return [weakSelf insert:command ofButton:buttonIdentifier];\n		}]];', '			[weakSelf insert:command ofButton:buttonIdentifier];\n			return YES;\n		}]];'),
     # The name and what it is for (§3.4).
     'what a button is for left out of VoiceOver and the tooltip': (panel_source, '	if ([usage length])\n		[lines addObject:usage];\n', ''),
     'the tooltip without the name': (panel_source, '[matrix setToolTip:help != nil ? [NSString stringWithFormat:@"%@\\n%@", name, help] : name forCell:cell];', '[matrix setToolTip:help ?: name forCell:cell];'),
@@ -189,6 +191,23 @@ MUTATIONS = {
     'a shape row does not show what it is for': (pane_source, '	cell.usage.hidden = usage == nil;', '	cell.usage.hidden = YES;'),
     'a radio button does not tell what its shape is for': (pane_source, '	cell.radio.accessibilityHelp = usage;\n', ''),
     'a row with what it is for is not taller': (pane_source, '[self.store.catalog usageOfShape:shape language:[self language]] != nil ? 48 : tableView.rowHeight;', '[self.store.catalog usageOfShape:shape language:[self language]] != nil ? tableView.rowHeight : tableView.rowHeight;'),
+    # Stage 3 (requirements 3-1 to 3-3): the gear's button, Insert of one usable shape, the entries of the settings.
+    'stage 3: Edit This Button… of the menu moves the gear': (panel_source, '		return;\n	}\n	[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:choice.group button:choice.button] send];',
+        '		return;\n	}\n	self.lastButton = choice.button;\n	[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:choice.group button:choice.button] send];'),
+    'stage 3: Edit This Button… of VoiceOver moves the gear': (panel_source, '			return fail();\n		return [[[TSLaTeXPanelSettingsRequest',
+        '			return fail();\n		weakSelf.lastButton = buttonIdentifier;\n		return [[[TSLaTeXPanelSettingsRequest'),
+    'stage 3: the gear keeps a button it no longer finds': (panel_source, '		if (group == nil)\n			self.lastButton = nil;\n', ''),
+    'stage 3: the gear goes by the group TeXShop gives the button': (panel_source, '		group = [store buttonWithIdentifier:self.lastButton].group;',
+        '		group = [store.catalog groupOfButton:self.lastButton];'),
+    'stage 3: the gear keeps the group the button was pressed in': (panel_source, ['		group = [store buttonWithIdentifier:self.lastButton].group;', '	self.lastButton = buttonIdentifier;\n	return YES;'],
+        ['		group = self.lastButton;', '	self.lastButton = [[TSLaTeXPanelStore sharedStore] buttonWithIdentifier:buttonIdentifier].group;\n	return YES;']),
+    'stage 3: the gear opens the first page of the upper row': (panel_source, '		id page = [[self.buttonPages.firstObject selectedTabViewItem] identifier];',
+        '		id page = [[self.buttonPages.firstObject tabViewItemAtIndex:0] identifier];'),
+    'stage 3: Insert of one usable shape tells nothing': (panel_source, '		if ([button.usableShapes count] < 2)\n			[insert setSubtitle:', '		if ([button.shapes count] < 2)\n			[insert setSubtitle:'),
+    'stage 3: an entry goes to the group asked for, not where the button is shown': (pane_source, '		if (button != nil && [self shownButton:identifier inGroup:button.group] != nil) {\n			[self setGroup:button.group buttonIdentifier:button.identifier];',
+        '		if (button != nil && [self shownButton:identifier inGroup:group ?: button.group] != nil) {\n			[self setGroup:group ?: button.group buttonIdentifier:button.identifier];'),
+    'stage 3: a cell of the nib has no VoiceOver actions until the store changes': (panel_source, '			if ([cell class] == [NSButtonCell class])\n				object_setClass(cell, [TSLaTeXPanelButtonCell class]);\n			if ([shapes count] >= 2)', '			if ([shapes count] >= 2)'),
+    'stage 3: an entry leaves the search of the pane shown': (pane_source, '	if ([self.searchField.stringValue length])\n		[self setSearchText:@""];\n	NSArray<NSString *> *groups', '	NSArray<NSString *> *groups'),
 }
 
 
@@ -230,6 +249,12 @@ assert 'TSAddPlaceholderInsertItems(insert.menu, self, @selector(insertSymbol:))
 assert 'TSAddPlaceholderInsertItems(insert.menu, self, @selector(insertMark:));' in source_file(root, 'TSLaTeXPanelPaneController.m').read_text(encoding='utf-8'), 'Insert of the pane is made apart'
 assert 'latexPanelPane.symbolListProvider=^NSView *{return [weakBindings makeSymbolListView];};' in classification_text, 'the help button of the pane does not show the list of marks'
 assert 'NSLocalizedString(@"How to Use Marks…", @"Edit › Mark") target:[TSMarkMenu sharedInstance] action:@selector(showMarkHelp:)' in bindings_text, 'the list of marks has no How to Use Marks…'
+# The entry of the settings (§3.3): Settings brought forward, and while a sheet is open nothing chosen (NO), as the
+# stand-in of the checks does; else the category, then the pane's group and button (TSPreferences.m).
+preferences_text = source_file(root, 'TSPreferences.m').read_text(encoding='utf-8')
+assert ('    [self showPreferences:self];\n    if (self.settingsController == nil || _prefsWindow.attachedSheet != nil) return NO;\n'
+        '    if (![self.settingsController selectCategoryIdentifier:TSSettingsCategoryLaTeXPanel]) return NO;\n'
+        '    return [self.latexPanelPane showGroup:group button:button];') in preferences_text, 'the entry of the settings is not as the checks take it'
 result = run()
 print(result.stdout, end=''); print(result.stderr, end='', file=sys.stderr)
 assert result.returncode == 0, 'the checks of Settings › LaTeX Panel failed'
