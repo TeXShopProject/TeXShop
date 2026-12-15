@@ -72,7 +72,11 @@ FOUNDATION_EXPORT NSArray<NSString *> *TSLaTeXPanelDistinctNames(NSArray<NSStrin
 @interface TSLaTeXPanelButton : NSObject <NSCopying>
 
 - (instancetype)initWithIdentifier:(NSString *)identifier group:(NSString *)group explicitTitle:(nullable NSString *)explicitTitle
-							shapes:(NSArray<TSLaTeXPanelShape *> *)shapes chosenShapeIdentifier:(nullable NSString *)chosenShapeIdentifier NS_DESIGNATED_INITIALIZER;
+							shapes:(NSArray<TSLaTeXPanelShape *> *)shapes chosenShapeIdentifier:(nullable NSString *)chosenShapeIdentifier
+			defaultShapeIdentifier:(nullable NSString *)defaultShapeIdentifier NS_DESIGNATED_INITIALIZER;
+/// A button with no default shape: one of the user's.
+- (instancetype)initWithIdentifier:(NSString *)identifier group:(NSString *)group explicitTitle:(nullable NSString *)explicitTitle
+							shapes:(NSArray<TSLaTeXPanelShape *> *)shapes chosenShapeIdentifier:(nullable NSString *)chosenShapeIdentifier;
 - (instancetype)init NS_UNAVAILABLE;
 
 @property (readonly, copy) NSString *identifier;
@@ -80,16 +84,23 @@ FOUNDATION_EXPORT NSArray<NSString *> *TSLaTeXPanelDistinctNames(NSArray<NSStrin
 /// The title the user gave a custom button; nil when it shows the name of what it inserts.
 @property (readonly, copy, nullable) NSString *explicitTitle;
 @property (readonly, copy) NSArray<TSLaTeXPanelShape *> *shapes;
-/// The shape chosen to be shown, as kept (Chosen); nil when none is kept, and the first usable shape is shown.
+/// The shape chosen to be shown, as kept (Chosen); nil when none is kept, and the implicit shape is shown.
 @property (readonly, copy, nullable) NSString *chosenShapeIdentifier;
+/// The shape the catalog gives the button to insert when none is chosen (Default): only a button TeXShop comes with may
+/// have one, and it is never kept in the stored value. It names a shape, wherever it is in the order.
+@property (readonly, copy, nullable) NSString *defaultShapeIdentifier;
+/// The shape of defaultShapeIdentifier among the shapes, usable or not; nil when there is none.
+@property (readonly, nullable) TSLaTeXPanelShape *defaultShape;
 
 @property (readonly, copy) NSArray<TSLaTeXPanelShape *> *usableShapes;
 /// The name of a usable shape of the button as menus and VoiceOver say it: TSLaTeXPanelShapeName, told apart from the
 /// names of the other usable shapes by TSLaTeXPanelDistinctNames with their places among them.
 - (NSString *)spokenNameOfShape:(TSLaTeXPanelShape *)shape;
-/// The shape the button shows and inserts: the one chosen, or when it is not usable the first usable one.
+/// The shape the button shows and inserts: the one chosen, or when it is not usable the implicit shape.
 @property (readonly, nullable) TSLaTeXPanelShape *displayedShape;
-/// The shape chosen when none is kept: the first usable shape in the present order.
+/// The shape chosen when none is kept, and in place of a chosen one that cannot be used: the default shape while it is
+/// usable, else the first usable shape in the present order. Everything that decides the shape a button shows without
+/// a usable choice (the panel, the settings, the store, migration, duplicating) goes by this one rule.
 @property (readonly, nullable) TSLaTeXPanelShape *implicitShape;
 /// The shape kept as chosen, if it is there.
 @property (readonly, nullable) TSLaTeXPanelShape *chosenShape;
@@ -107,7 +118,9 @@ FOUNDATION_EXPORT NSArray<NSString *> *TSLaTeXPanelDistinctNames(NSArray<NSStrin
 - (TSLaTeXPanelButton *)buttonWithCommand:(NSString *)command ofShape:(NSString *)shapeIdentifier;
 /// A custom button of the user's with what this one shows: a new identifier, and each shape under a new identifier
 /// with its command written out, the ones TeXShop came with too. A shape kept as chosen is chosen in the copy under
-/// its new identifier; with none kept, none is kept in the copy. A button with no shape gives the copy one empty shape.
+/// its new identifier; with none kept, none is kept in the copy. The copy has no default shape: when it would then show
+/// another shape than the one this button shows (its default shape at work), the copy of that one is chosen in it. A
+/// button with no shape gives the copy one empty shape.
 - (TSLaTeXPanelButton *)duplicateButton;
 
 @end

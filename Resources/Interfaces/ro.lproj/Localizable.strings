@@ -718,6 +718,8 @@
 "Delete this LaTeX Panel button?" = "Ștergeți acest buton al panoului LaTeX?";
 "Delete Shape" = "Ștergeți forma";
 "Draft" = "Ciornă";
+"Default" = "Implicită";
+"%@, default" = "%@, implicită";
 "Edit This Button…" = "Editați acest buton…";
 "Export…" = "Exportați…";
 "Import…" = "Importați…";

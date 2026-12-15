@@ -3,6 +3,9 @@
 // says of them (titles, descriptions, marks, NeedsSelection, aliases), the former versions' keys, the titles of the
 // buttons and the names and descriptions of their shapes, by the examples of the specification.
 // Usage: LaTeXPanelCatalogChecks <DefaultButtons.plist>
+//        LaTeXPanelCatalogChecks <a catalog with Default> --defaults: the default shapes as the catalog reads them (§2.2):
+//        each button's Default, implicit shape and first shape as JSON, a button of drafts only titled by its default
+//        shape, and a catalog whose Default is not one of the button's own usable shapes not read.
 #import <Cocoa/Cocoa.h>
 #import "TSLaTeXPanelCatalog.h"
 
@@ -281,11 +284,66 @@ static void CheckTitleRules(void)
 	Check(marked == [Expected[@"MarkedShapes"] unsignedIntegerValue], [NSString stringWithFormat:@"marks: %@ shapes have marks, not %lu", Expected[@"MarkedShapes"], (unsigned long)marked]);
 }
 
+// The default shapes of a catalog made with Default: printed by button for run-latexpanel-catalog.py to compare with
+// the layout file, and checked here as far as the catalog alone tells.
+static int CheckDefaults(NSString *path)
+{
+	NSDictionary *plist = [NSDictionary dictionaryWithContentsOfFile:path];
+	Catalog = plist != nil ? [[TSLaTeXPanelCatalog alloc] initWithPropertyList:plist] : nil;
+	if (Catalog == nil) {
+		fprintf(stderr, "FAIL: the catalog with Default cannot be read\n");
+		return 1;
+	}
+	NSMutableDictionary *read = [NSMutableDictionary dictionary];
+	for (NSString *group in Catalog.groups)
+		for (TSLaTeXPanelButton *button in [Catalog defaultButtonsOfGroup:group]) {
+			read[button.identifier] = @{@"Default": button.defaultShapeIdentifier ?: [NSNull null], @"Implicit": button.implicitShape.identifier ?: [NSNull null],
+										@"Displayed": button.displayedShape.identifier ?: [NSNull null], @"First": button.shapes.firstObject.identifier ?: [NSNull null]};
+			if (button.defaultShapeIdentifier == nil || [button isCustom])
+				continue;
+			// Drafts only: the title of the default shape as it came, where the button shows it now.
+			NSMutableArray<TSLaTeXPanelShape *> *drafts = [NSMutableArray array];
+			for (TSLaTeXPanelShape *shape in button.shapes)
+				[drafts addObject:[shape shapeWithCommand:@""]];
+			TSLaTeXPanelFace *now = [Catalog faceOfButton:button language:@"ja"];
+			TSLaTeXPanelFace *draft = [Catalog faceOfButton:[button buttonWithShapes:drafts] language:@"ja"];
+			Check(!draft.enabled && [draft.title isEqual:now.title] && (draft.pictureName == now.pictureName || [draft.pictureName isEqual:now.pictureName]),
+				  [NSString stringWithFormat:@"Default: %@ of drafts only is titled by its default shape (%@ %@, not %@ %@)", button.identifier,
+				   now.title, now.pictureName, draft.title, draft.pictureName]);
+		}
+	// A Default that is not one of the button's own shapes that insert something: the catalog is not read.
+	NSString *(^firstButton)(NSDictionary *) = ^NSString *(NSDictionary *list) { return list[@"Groups"][0][@"Buttons"][0][@"ID"]; };
+	for (NSString *wrong in @[@"elsewhere", @"empty", @"unknown", @"number"]) {
+		NSMutableDictionary *changed = [NSPropertyListSerialization propertyListWithData:[NSPropertyListSerialization dataWithPropertyList:plist
+			format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL] options:NSPropertyListMutableContainersAndLeaves format:NULL error:NULL];
+		NSMutableDictionary *button = changed[@"Groups"][0][@"Buttons"][0];
+		if ([wrong isEqual:@"elsewhere"])
+			button[@"Default"] = changed[@"Groups"][0][@"Buttons"][1][@"Shapes"][0][@"ID"];
+		else if ([wrong isEqual:@"empty"]) {
+			button[@"Default"] = button[@"Shapes"][0][@"ID"];
+			button[@"Shapes"][0][@"Command"] = @"";
+		} else if ([wrong isEqual:@"unknown"])
+			button[@"Default"] = [firstButton(changed) stringByAppendingString:@"/none"];
+		else
+			button[@"Default"] = @1;
+		Check([[TSLaTeXPanelCatalog alloc] initWithPropertyList:changed] == nil, [NSString stringWithFormat:@"Default: a catalog whose Default is %@ is not read", wrong]);
+	}
+	NSData *json = [NSJSONSerialization dataWithJSONObject:read options:NSJSONWritingSortedKeys error:NULL];
+	fwrite(json.bytes, 1, json.length, stdout);
+	if (failures) {
+		fprintf(stderr, "%d of %d checks failed\n", failures, failures + passes);
+		return 1;
+	}
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	@autoreleasepool {
 		if (argc < 2)
 			return 2;
+		if (argc >= 3 && strcmp(argv[2], "--defaults") == 0)
+			return CheckDefaults(@(argv[1]));
 		NSData *expected = [@(getenv("TS_LATEXPANEL_EXPECTED") ?: "") dataUsingEncoding:NSUTF8StringEncoding];
 		NSDictionary *read = [expected length] ? [NSJSONSerialization JSONObjectWithData:expected options:0 error:NULL] : nil;
 		if (![read isKindOfClass:[NSDictionary class]]) {

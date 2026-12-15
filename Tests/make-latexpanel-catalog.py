@@ -5,8 +5,10 @@ them, from the layout file (the JSON of the ideal layout the catalog is made fro
 - the groups in the order of the panel's pages, the row of the panel each is in (Upper, Lower), the columns and rows
   of each page, its empty places (the tags without a button TeXShop comes with; none on the custom page, whose places
   are its list);
-- each button: its identifier (group.tag), its tag, its Mode; each of its shapes: its identifier (button/name), its
-  command, its picture (the Stem of its Image; none for a shape of Kind none, the shape it shares for Kind shared),
+- each button: its identifier (group.tag), its tag, its Mode, its Default (the shape it inserts when none is chosen,
+  when the layout file gives one: one of its own shapes, with a command, or the catalog is not made); its shapes in
+  the order of Shapes (MeaningOrder, when the layout file has it, only checks that order: another order stops it);
+  each of its shapes: its identifier (button/name), its command, its picture (the Stem of its Image; none for a shape of Kind none, the shape it shares for Kind shared),
   TitleBase, Titles (12 languages), Usage, NeedsSelection, Aliases and Legacy (the button of the former catalog with
   the same command);
 - ModeUsage, MarkUsage, and LegacyShapes (the shapes the numbers of LaTeXPanelShapes meant, by former key: the new
@@ -50,6 +52,8 @@ PAGE_TITLES = {
 }
 # The page whose cell size a page the compiled panels do not have yet takes.
 CELL_SIZE_OF = {'ArrowsLogic': 'Math', 'Customized': 'Functions'}
+# The pages the compiled panels have.
+KNOWN_PAGES = ('Math', 'Greek', 'Symbols', 'International', 'Functions', 'Environments', 'Typeface', 'Customized')
 
 
 def arguments(argv):
@@ -76,6 +80,70 @@ def nib_facts():
         env = dict(os.environ, TMPDIR=tmp + '/')
         out = subprocess.run([str(binary), *entries], check=True, capture_output=True, env=env).stdout
     return json.loads(out)
+
+
+class LayoutError(Exception):
+    """A layout file the catalog is not made from: what is wrong with it."""
+
+
+def default_of(button):
+    """The Default of a button of the layout file, None for none. It must name one of the button's own shapes, whose
+    command is not empty; MeaningOrder, when there is one, must be the order of Shapes (the order of the chevron is that
+    of Shapes, and the layout file gives Shapes in the order of meaning)."""
+    order = [s['ID'] for s in button['Shapes']]
+    if 'MeaningOrder' in button and button['MeaningOrder'] != order:
+        raise LayoutError('%s: MeaningOrder %s is not the order of Shapes %s' % (button['ID'], button['MeaningOrder'], order))
+    if 'Default' not in button:
+        return None
+    default = button['Default']
+    own = {s['ID']: s for s in button['Shapes']}
+    if not isinstance(default, str) or default not in own:
+        raise LayoutError('%s: Default %r is not one of its own shapes' % (button['ID'], default))
+    if not own[default]['Command']:
+        raise LayoutError('%s: Default %s inserts nothing' % (button['ID'], default))
+    return default
+
+
+def buttons_of(group):
+    """The buttons of a group of the layout file; an empty place may be written as null among them (the in-house
+    layout file)."""
+    return [b for b in group['Buttons'] if b is not None]
+
+
+def unreadable(layout, languages):
+    """What in a layout file this generator cannot make a catalog of, one line for each kind of difference, with a few
+    places as examples: none for the international layout file. The in-house layout file (TetsuTeXShop's) is given
+    here as the international one is, and what it has differently is told rather than made into a catalog."""
+    problems = {}
+
+    def problem(kind, where):
+        problems.setdefault(kind, []).append(where)
+
+    known = set(languages)
+    for group in layout['Groups']:
+        name = group['Name']
+        if name not in PAGE_TITLES and name not in CELL_SIZE_OF and name not in KNOWN_PAGES:
+            problem('a page neither the compiled panels nor PAGE_TITLES and CELL_SIZE_OF have', name)
+        for button in buttons_of(group):
+            for shape in button['Shapes']:
+                image = shape.get('Image', {})
+                kind = image.get('Kind')
+                if kind not in ('existing', 'redraw', 'new', 'shared', 'none'):
+                    problem('an Image of a Kind the generator does not know', '%s (%s)' % (shape['ID'], kind))
+                elif kind != 'none' and not image.get('Stem'):
+                    problem('an Image without a Stem', shape['ID'])
+                if kind is not None and (kind != 'none') != (name in SYMBOL_PAGES):
+                    problem('a picture on a page of titles, or none on a page of pictures (SYMBOL_PAGES)', shape['ID'])
+                if 'Titles' in shape and set(shape['Titles']) != known:
+                    problem('Titles not in the %d languages of the compiled panels' % len(known), shape['ID'])
+                if not isinstance(shape.get('Usage', {}), dict):
+                    problem('a Usage that is not a dictionary of languages', shape['ID'])
+            if name == 'Customized' and not any(s.get('Legacy', {}).get('ID') == button['ID'] for s in button['Shapes']):
+                problem('a custom button without the shape of its former entry (Legacy)', button['ID'])
+    if 'LegacyShapes' not in layout:
+        problem('no LegacyShapes (the shapes the numbers of LaTeXPanelShapes meant)', '(top level)')
+    return ['%s: %s%s' % (kind, ', '.join(where[:5]), ' and %d more' % (len(where) - 5) if len(where) > 5 else '')
+            for kind, where in problems.items()]
 
 
 def shape_entry(group, shape):
@@ -105,6 +173,9 @@ def make(layout):
     bundled = plistlib.loads(BUNDLED.read_bytes())
     facts = nib_facts()
     languages = sorted(facts)
+    problems = unreadable(layout, languages)
+    if problems:
+        raise LayoutError('it is not of the form of the international layout file:\n  ' + '\n  '.join(problems))
     names = [g['Name'] for g in layout['Groups']]
     assert FIRST_LOWER in names and names[-1] == 'Customized', names
     lower = names[names.index(FIRST_LOWER):]
@@ -114,7 +185,7 @@ def make(layout):
         name, columns, rows = group['Name'], group['Columns'], group['Rows']
         places = columns * rows
         buttons, tags = [], set()
-        for button in group['Buttons']:
+        for button in buttons_of(group):
             tag = button['Tag']
             assert button['ID'] == '%s.%d' % (name, tag) and 0 <= tag < places and tag not in tags, button['ID']
             tags.add(tag)
@@ -124,6 +195,9 @@ def make(layout):
                 assert s['ID'].startswith(button['ID'] + '/') and s['ID'] not in shape_ids, s['ID']
                 shape_ids[s['ID']] = button['ID']
             entry = {'ID': button['ID'], 'Tag': tag, 'Mode': button['Mode'], 'Shapes': shapes}
+            default = default_of(button)
+            if default is not None:
+                entry['Default'] = default
             buttons.append(entry)
             button_ids[button['ID']] = entry
         entry = {'Name': name, 'Tier': 'Lower' if name in lower else 'Upper', 'Columns': columns, 'Rows': rows,
@@ -201,7 +275,11 @@ if __name__ == '__main__':
     if not path.exists():
         print('FAIL: no layout file at %s: pass --layout or set LATEX_PANEL_LAYOUT' % path, file=sys.stderr)
         sys.exit(2)
-    data = serialize(make(json.loads(path.read_text(encoding='utf-8'))))
+    try:
+        data = serialize(make(json.loads(path.read_text(encoding='utf-8'))))
+    except LayoutError as error:
+        print('FAIL: the catalog is not made from %s: %s' % (path.name, error), file=sys.stderr)
+        sys.exit(2)
     if '--check' in sys.argv:
         if CATALOG.read_bytes() != data:
             print('FAIL: Resources/LaTeXPanel/DefaultButtons.plist is not what make-latexpanel-catalog.py makes', file=sys.stderr)

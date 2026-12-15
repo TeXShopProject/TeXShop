@@ -284,6 +284,13 @@ static BOOL TSElementsComeFirst(NSArray *list, NSArray<NSString *> *items, NSArr
 	return YES;
 }
 
+// The shape a button TeXShop comes with shows when its stored entry leaves it none (§2.3): its default shape as it
+// came, else the first shape it came with; nil for a button of the user's. The rule of §2.2 is then applied to it.
+static TSLaTeXPanelShape *_Nullable TSRescueShapeOf(TSLaTeXPanelButton *_Nullable original)
+{
+	return original.defaultShape ?: [original.shapes firstObject];
+}
+
 #pragma mark - Checking a value (import and export)
 
 @interface TSLaTeXPanelChecker : NSObject
@@ -318,7 +325,8 @@ static BOOL TSElementsComeFirst(NSArray *list, NSArray<NSString *> *items, NSArr
 }
 
 // The shapes the button shows (normalized), as the store shows them: those it lists that are not removed, those it
-// came with that are neither listed nor removed, and with none of these, the first one it came with.
+// came with that are neither listed nor removed, and with none of these, the one shown in their place
+// (TSRescueShapeOf).
 - (NSSet<NSString *> *)shownShapesOf:(NSDictionary *)button identifier:(NSString *)identifier
 {
 	NSMutableSet<NSString *> *shapes = [NSMutableSet set];
@@ -331,11 +339,11 @@ static BOOL TSElementsComeFirst(NSArray *list, NSArray<NSString *> *items, NSArr
 			continue;
 		[shapes addObject:TSLaTeXPanelNormalizedIdentifier(shape)];
 	}
-	NSArray<TSLaTeXPanelShape *> *own = [self.catalog defaultButtonWithIdentifier:identifier].shapes;
-	for (TSLaTeXPanelShape *shape in own)
+	TSLaTeXPanelButton *original = [self.catalog defaultButtonWithIdentifier:identifier];
+	for (TSLaTeXPanelShape *shape in original.shapes)
 		if (![removed containsObject:shape.identifier])
 			[shapes addObject:TSLaTeXPanelNormalizedIdentifier(shape.identifier)];
-	TSLaTeXPanelShape *first = [own firstObject];
+	TSLaTeXPanelShape *first = TSRescueShapeOf(original);
 	if ([shapes count] == 0 && first != nil)
 		[shapes addObject:TSLaTeXPanelNormalizedIdentifier(first.identifier)];
 	return shapes;
@@ -796,7 +804,8 @@ static BOOL TSSharedStoreSet;
 // first element of an identifier is the one used, and the later ones are not shown. A command that is not text is not
 // used: the shape inserts what it came with, or is a draft for a shape of the user's. The shapes TeXShop comes with
 // that the entry neither lists nor removed follow: a shape added in a later version reaches buttons the user changed.
-// `rescued`: no shape was left, and the first one TeXShop comes with is shown in their place. The entry is not changed.
+// `rescued`: no shape was left, and the default shape TeXShop comes with (else its first) is shown in their place
+// (TSRescueShapeOf). The entry is not changed.
 - (NSArray<TSLaTeXPanelShape *> *)shapesOfEntry:(NSDictionary *_Nullable)entry original:(TSLaTeXPanelButton *_Nullable)original
 										places:(NSDictionary<NSString *, NSNumber *> *_Nullable *_Nullable)places rescued:(BOOL *_Nullable)rescued
 {
@@ -833,7 +842,7 @@ static BOOL TSSharedStoreSet;
 	for (TSLaTeXPanelShape *own in original.shapes)
 		if (![seen containsObject:own.identifier] && ![removed containsObject:own.identifier])
 			[shapes addObject:own];
-	TSLaTeXPanelShape *first = [original.shapes firstObject];
+	TSLaTeXPanelShape *first = TSRescueShapeOf(original);
 	BOOL none = [shapes count] == 0 && first != nil;
 	if (none)
 		[shapes addObject:first];
@@ -855,7 +864,9 @@ static BOOL TSSharedStoreSet;
 	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]);
 	// A custom button, and a button of the user's in an empty place (original nil), may have a name.
 	NSString *title = original == nil || [group isEqualToString:TSLaTeXPanelGroupCustomized] ? TSAs(entry[TSTitleKey], [NSString class]) : nil;
-	return [[TSLaTeXPanelButton alloc] initWithIdentifier:identifier group:group explicitTitle:title shapes:shapes chosenShapeIdentifier:chosen];
+	// The default shape is the catalog's, never read from the entry (a Default there is a key this version does not know).
+	return [[TSLaTeXPanelButton alloc] initWithIdentifier:identifier group:group explicitTitle:title shapes:shapes chosenShapeIdentifier:chosen
+								   defaultShapeIdentifier:original.defaultShapeIdentifier];
 }
 
 // The elements of the stored list of custom buttons (the twelve TeXShop comes with when there is no list), and
@@ -1614,7 +1625,7 @@ static BOOL TSSharedStoreSet;
 	// Read only, or the buttons of its group stored in a container that is not of its kind: inserted, not kept.
 	if (![self canChangeButton:buttonIdentifier])
 		return TSLaTeXPanelChoiceNotSaved;
-	// The shape kept, or when none is kept the first usable one: choosing it again writes nothing.
+	// The shape kept, or when none is kept the implicit one (§2.2): choosing it again writes nothing.
 	NSString *kept = button.chosenShapeIdentifier ?: button.implicitShape.identifier;
 	if (TSLaTeXPanelIdentifiersMatch(kept, shape.identifier))
 		return TSLaTeXPanelChoiceUnchanged;
@@ -2333,14 +2344,25 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 
 // A button TeXShop comes with, with what an entry of completion.plist had: the command of the shape the former
 // versions numbered 0 (by the catalog's fixed table, wherever that shape is now), or, when this version no longer
-// has that shape, a shape of the user's with it before the others.
+// has that shape, a shape of the user's with it before the others. A command that is not empty is shown right after
+// migration: when the button would show another shape (§2.2: its default shape, or a first shape that is another one),
+// the shape that took it in is kept as chosen (§4.4). An empty command keeps nothing as chosen.
 - (TSLaTeXPanelButton *)button:(TSLaTeXPanelButton *)original withFormerCommand:(NSString *)command
 {
 	NSString *former = [self.catalog legacyShapeOfButton:original.identifier number:0];
-	if (former != nil && [original shapeWithIdentifier:former] != nil)
-		return [original buttonWithCommand:command ofShape:former];
-	TSLaTeXPanelShape *shape = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:command defaultCommand:nil pictureName:nil];
-	return [original buttonWithShapes:[@[shape] arrayByAddingObjectsFromArray:original.shapes]];
+	TSLaTeXPanelButton *button = nil;
+	NSString *taker = nil;
+	if (former != nil && [original shapeWithIdentifier:former] != nil) {
+		button = [original buttonWithCommand:command ofShape:former];
+		taker = former;
+	} else {
+		TSLaTeXPanelShape *shape = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:command defaultCommand:nil pictureName:nil];
+		button = [original buttonWithShapes:[@[shape] arrayByAddingObjectsFromArray:original.shapes]];
+		taker = shape.identifier;
+	}
+	if ([command length] && !TSLaTeXPanelIdentifiersMatch(button.displayedShape.identifier, taker))
+		button = [button buttonWithChosenShapeIdentifier:taker];
+	return button;
 }
 
 // What completion.plist changes: only the custom buttons are taken, when they differ from what TeXShop came with; the
@@ -2393,8 +2415,8 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 // The shapes the former versions kept as chosen (LaTeXPanelShapes: key, number), as Chosen of their buttons, by the
 // catalog's fixed table of what each number meant. Only the values kept count: a key that is not there (never chosen,
 // or the first shape chosen again, which the former versions kept the same way) keeps nothing, and the button starts
-// from this version's first shape. A number, 0 too, whose shape this version has is kept as chosen when the present
-// order would show another one first; anything else (out of range, not a whole number, an unknown key, a number whose
+// from this version's implicit shape. A number, 0 too, whose shape this version has is kept as chosen when the button
+// would show another one without it (the implicit shape, §2.2); anything else (out of range, not a whole number, an unknown key, a number whose
 // shape moved to a button of one shape, a shape no longer here) keeps nothing for that key.
 - (void)takeLegacyChoicesInto:(NSMutableDictionary *)buttons
 {

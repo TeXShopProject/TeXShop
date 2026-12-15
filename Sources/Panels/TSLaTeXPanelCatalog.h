@@ -48,7 +48,8 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
 - (nullable NSString *)legacyKeyOfGroup:(NSString *)group;
 
 /// The buttons of a group as TeXShop comes with them, in the order of their tags; for the custom buttons, the twelve
-/// TeXShop comes with.
+/// TeXShop comes with. Each has the default shape the catalog gives it (Default), if any: a catalog whose Default is not
+/// one of the button's own shapes that inserts something is not read.
 - (NSArray<TSLaTeXPanelButton *> *)defaultButtonsOfGroup:(NSString *)group;
 - (nullable TSLaTeXPanelButton *)defaultButtonWithIdentifier:(NSString *)identifier;
 /// The group of a button TeXShop comes with.

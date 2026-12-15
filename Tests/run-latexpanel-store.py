@@ -7,7 +7,7 @@ read-only state, changes made elsewhere, and taking completion.plist and LaTeXPa
 make-latexpanel-catalog.py makes is checked by run-latexpanel-catalog.py.
 
   --mutations   also check that the checks find deliberate faults
-  --only=A,B     with --mutations, only those whose names contain A or B"""
+  --only=A,B     with --mutations, only those whose names contain A or B (of the store, and of TSLaTeXPanelButton.m)"""
 from pathlib import Path
 import os, subprocess, sys, tempfile
 from source_tree import include_args, source_file
@@ -86,18 +86,41 @@ MUTATIONS = {
     'marks: the ID of a custom element is a change': ('		if (![key isEqual:TSChosenKey] && !(custom && [key isEqual:TSIDKey]))', '		if (![key isEqual:TSChosenKey])'),
     'marks: an empty entry can be reset': ('	return [self isButtonContentChanged:identifier] || [self isButtonChoiceChanged:identifier];', '	return [self storedItemOfDefaultButton:identifier] != nil;'),
     'keys inside a shape are not counted': ('					add([NSString stringWithFormat:@"%@.%@", at, key], element[key]);', '					(void)at;'),
+    'Default: the shape rescued is the first': ('	TSLaTeXPanelShape *first = TSRescueShapeOf(original);\n	BOOL none', '	TSLaTeXPanelShape *first = [original.shapes firstObject];\n	BOOL none'),
+    'Default: read from the stored entry': ('chosenShapeIdentifier:chosen\n								   defaultShapeIdentifier:original.defaultShapeIdentifier];',
+                                            'chosenShapeIdentifier:chosen\n								   defaultShapeIdentifier:TSAs(entry[@"Default"], [NSString class]) ?: original.defaultShapeIdentifier];'),
+    'Default: kept by its place': ('chosenShapeIdentifier:chosen\n								   defaultShapeIdentifier:original.defaultShapeIdentifier];',
+                                   'chosenShapeIdentifier:chosen\n								   defaultShapeIdentifier:(original.defaultShape != nil && [shapes count] > [original.shapes indexOfObject:original.defaultShape] ? shapes[[original.shapes indexOfObject:original.defaultShape]].identifier : nil)];'),
+    'migration: a former command not shown by Chosen': ('	if ([command length] && !TSLaTeXPanelIdentifiersMatch(button.displayedShape.identifier, taker))', '	if (NO)'),
+    'migration: Chosen for an empty former command': ('	if ([command length] && !TSLaTeXPanelIdentifiersMatch(button.displayedShape.identifier, taker))', '	if (!TSLaTeXPanelIdentifiersMatch(button.displayedShape.identifier, taker))'),
+    'migration: Chosen whenever the command goes in': ('	if ([command length] && !TSLaTeXPanelIdentifiersMatch(button.displayedShape.identifier, taker))', '	if ([command length])'),
+}
+button_source = source_file(root, 'TSLaTeXPanelButton.m')
+# Mutations of the buttons (TSLaTeXPanelButton.m), checked by the same checks.
+BUTTON_MUTATIONS = {
+    'Default: ignored by the implicit shape': ('	TSLaTeXPanelShape *preferred = [self defaultShape];\n	if ([preferred isUsable])', '	TSLaTeXPanelShape *preferred = [self defaultShape];\n	if (NO && [preferred isUsable])'),
+    'Default: a draft taken': ('	TSLaTeXPanelShape *preferred = [self defaultShape];\n	if ([preferred isUsable])', '	TSLaTeXPanelShape *preferred = [self defaultShape];\n	if (preferred != nil)'),
+    'Default: not carried by a change': ('												   shapes:shapes chosenShapeIdentifier:self.chosenShapeIdentifier defaultShapeIdentifier:self.defaultShapeIdentifier];',
+                                         '												   shapes:shapes chosenShapeIdentifier:self.chosenShapeIdentifier defaultShapeIdentifier:nil];'),
+    'duplicate: the copy shows its first shape': ('	if (index != NSNotFound && index < [shapes count] && !TSLaTeXPanelIdentifiersMatch', '	if (NO && index != NSNotFound && index < [shapes count] && !TSLaTeXPanelIdentifiersMatch'),
+    'duplicate: a Chosen of a draft taken again': ('	if (index != NSNotFound && index < [shapes count] && !TSLaTeXPanelIdentifiersMatch(duplicate.displayedShape.identifier, shapes[index].identifier))',
+                                                    '	if (index != NSNotFound && index < [shapes count])'),
 }
 
 
-def run(store_text):
+def run(store_text, button_text=None):
     with tempfile.TemporaryDirectory(prefix='texshop-latexpanel-store-') as tmp:
         tmp = Path(tmp)
         source = tmp / 'TSLaTeXPanelStore.m'
         source.write_text(store_text, encoding='utf-8')
+        button = button_source
+        if button_text is not None:
+            button = tmp / 'TSLaTeXPanelButton.m'
+            button.write_text(button_text, encoding='utf-8')
         binary = tmp / 'LaTeXPanelStoreChecks'
         subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wno-unused-function', '-framework', 'Cocoa', '-I', str(root / 'Tests'), *include_args(root),
                         str(root / 'Tests/LaTeXPanelStoreChecks.m'), str(source), str(source_file(root, 'TSLaTeXPanelCatalog.m')),
-                        str(source_file(root, 'TSLaTeXPanelButton.m')), str(source_file(root, 'TSLibraryRepair.m')), '-o', str(binary)], check=True)
+                        str(button), str(source_file(root, 'TSLibraryRepair.m')), '-o', str(binary)], check=True)
         home = tmp / 'home'; home.mkdir()
         private = tmp / 'tmp'; private.mkdir()
         env = dict(os.environ, CFFIXED_USER_HOME=str(home), HOME=str(home), TMPDIR=str(private) + '/')
@@ -117,5 +140,13 @@ if '--mutations' in sys.argv:
             continue
         assert original.count(before) == 1, name
         r = run(original.replace(before, after))
+        assert r.returncode != 0, 'mutation went unnoticed: ' + name
+        print('DETECTED %s: %s' % (name, ([l for l in r.stderr.splitlines() if 'FAIL' in l] or ['failed'])[0]))
+    button_original = button_source.read_text(encoding='utf-8')
+    for name, (before, after) in BUTTON_MUTATIONS.items():
+        if only and not any(o in name for o in only):
+            continue
+        assert button_original.count(before) == 1, name
+        r = run(original, button_original.replace(before, after))
         assert r.returncode != 0, 'mutation went unnoticed: ' + name
         print('DETECTED %s: %s' % (name, ([l for l in r.stderr.splitlines() if 'FAIL' in l] or ['failed'])[0]))

@@ -270,6 +270,9 @@ static NSString *_Nullable TSFieldValue(TSLaTeXPanelButton *_Nullable button, TS
 @property (strong) NSTextField *label;
 /// What the shape is for, below the command (§3.4); hidden when there is nothing to tell.
 @property (strong) NSTextField *usage;
+/// "Default" at the end of the row of the button's default shape (§3.1), apart from the radio button; hidden in the
+/// other rows.
+@property (strong) NSTextField *defaultMark;
 @end
 
 @implementation TSLaTeXPanelShapeRow
@@ -2110,10 +2113,43 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	[self reloadResults];
 }
 
-// Every button whose title, what one of its shapes inserts, what any shape it came with inserts (a shape removed
-// too), or a command of the same meaning one of those shapes is found by (Aliases, found here only), has the text: the
-// buttons of the pages, those of the user's in their empty places (with the group of their page), and the custom
-// buttons shown.
+// What the search of the pane looks at in a button (§3.1): its title and the name the user gave it; for each usable
+// shape, the title the button shows with it (the short title) and its name in the language of the pane (the detailed
+// title: of a shape TeXShop comes with as it came, the catalog's, else from its present command), and the short title
+// of a shape as it came that shows a picture; what each shape inserts, what any shape it came with inserts (a shape
+// removed too), and the commands of the same meaning those are found by (Aliases, found here only).
+- (NSArray<NSString *> *)searchTextsOf:(TSLaTeXPanelButton *)button
+{
+	TSLaTeXPanelCatalog *catalog = self.store.catalog;
+	NSString *language = [self language];
+	NSMutableArray<NSString *> *texts = [NSMutableArray arrayWithObject:[self titleOf:button]];
+	if (button.explicitTitle != nil)
+		[texts addObject:button.explicitTitle];
+	for (TSLaTeXPanelShape *shape in button.shapes) {
+		[texts addObject:shape.command];
+		if ([shape isUsable]) {
+			NSString *shortTitle = [catalog faceOfButton:[[button buttonWithExplicitTitle:nil] buttonWithChosenShapeIdentifier:shape.identifier] language:language].title;
+			if ([shortTitle length])
+				[texts addObject:shortTitle];
+			[texts addObject:[catalog nameOfShape:shape language:language]];
+		}
+		// A shape as it came keeps its short title also where its button shows its picture.
+		NSString *defaultCommand = shape.defaultCommand;
+		NSString *titleBase = defaultCommand != nil && [shape.command isEqualToString:defaultCommand] ? [catalog titleBaseOfShapeIdentifier:shape.identifier] : nil;
+		if ([titleBase length])
+			[texts addObject:titleBase];
+	}
+	for (TSLaTeXPanelShape *shape in [catalog defaultButtonWithIdentifier:button.identifier].shapes) {
+		NSString *defaultCommand = shape.defaultCommand;
+		if (defaultCommand != nil)
+			[texts addObject:defaultCommand];
+		[texts addObjectsFromArray:[catalog aliasesOfShapeIdentifier:shape.identifier] ?: @[]];
+	}
+	return texts;
+}
+
+// Every button with the text in what the search looks at (searchTextsOf:): the buttons of the pages, those of the
+// user's in their empty places (with the group of their page), and the custom buttons shown.
 - (void)reloadResults
 {
 	NSString *query = [self.searchField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -2121,15 +2157,7 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	if ([query length] && self.store != nil)
 		for (NSString *group in self.store.catalog.groups)
 			for (TSLaTeXPanelButton *button in [self shownButtonsOfGroup:group]) {
-				NSMutableArray<NSString *> *texts = [NSMutableArray arrayWithObject:[self titleOf:button]];
-				for (TSLaTeXPanelShape *shape in button.shapes)
-					[texts addObject:shape.command];
-				for (TSLaTeXPanelShape *shape in [self.store.catalog defaultButtonWithIdentifier:button.identifier].shapes) {
-					NSString *defaultCommand = shape.defaultCommand;
-					if (defaultCommand != nil)
-						[texts addObject:defaultCommand];
-					[texts addObjectsFromArray:[self.store.catalog aliasesOfShapeIdentifier:shape.identifier] ?: @[]];
-				}
+				NSArray<NSString *> *texts = [self searchTextsOf:button];
 				for (NSString *text in texts)
 					if ([text rangeOfString:query options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch | NSWidthInsensitiveSearch].location != NSNotFound) {
 						// The row shows the picture of the button or else its title, and its command apart.
@@ -2227,8 +2255,12 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	// Named as the panel's menus name the shape: a command of marks only by its marks, a blank one by the word for
 	// blank, and a name two shapes share with the place of the shape.
 	TSLaTeXPanelCatalog *catalog = self.store.catalog;
-	cell.radio.accessibilityLabel = [shape isUsable] ? [catalog nameOfShape:shape inButton:button language:[self language]]
+	NSString *name = [shape isUsable] ? [catalog nameOfShape:shape inButton:button language:[self language]]
 		: NSLocalizedString(@"Draft", @"Settings › LaTeX Panel: a shape that inserts nothing, as VoiceOver reads it");
+	// The default shape of the button (the catalog's Default) is marked in its row wherever the row is, whatever is
+	// chosen, edited or a draft, and VoiceOver reads it with the name.
+	BOOL isDefault = button.defaultShapeIdentifier != nil && TSLaTeXPanelIdentifiersMatch(shape.identifier, button.defaultShapeIdentifier);
+	cell.radio.accessibilityLabel = isDefault ? [NSString stringWithFormat:NSLocalizedString(@"%@, default", @"Settings › LaTeX Panel: a shape that is the default shape of its button, as VoiceOver reads it"), name] : name;
 	// What the shape is for (§3.4): below the command, in the tooltip after the name, and VoiceOver's help.
 	NSString *usage = [shape isUsable] ? [catalog usageOfShape:shape language:[self language]] : nil;
 	cell.radio.accessibilityHelp = usage;
@@ -2241,7 +2273,7 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	// With no picture the place of the picture takes no width and is not there for VoiceOver; a usable shape shows its
 	// name there instead (the name of the shape, §3.4), as its radio button and the panel's menus name it.
 	cell.picture.hidden = cell.picture.image == nil;
-	NSString *title = cell.picture.hidden && [shape isUsable] ? cell.radio.accessibilityLabel : @"";
+	NSString *title = cell.picture.hidden && [shape isUsable] ? name : @"";
 	cell.title = [NSTextField labelWithString:title];
 	cell.title.translatesAutoresizingMaskIntoConstraints = NO;
 	cell.title.hidden = [title length] == 0;
@@ -2263,7 +2295,16 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	cell.usage.lineBreakMode = NSLineBreakByTruncatingTail;
 	cell.usage.hidden = usage == nil;
 	[cell.usage setContentCompressionResistancePriority:249 forOrientation:NSLayoutConstraintOrientationHorizontal];
-	for (NSView *view in @[cell.radio, cell.picture, cell.title, cell.label])
+	cell.defaultMark = [NSTextField labelWithString:isDefault ? NSLocalizedString(@"Default", @"Settings › LaTeX Panel: marks the shape a button inserts when none is chosen, in the list of its shapes") : @""];
+	cell.defaultMark.translatesAutoresizingMaskIntoConstraints = NO;
+	cell.defaultMark.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
+	cell.defaultMark.textColor = [NSColor secondaryLabelColor];
+	cell.defaultMark.hidden = !isDefault;
+	// Read in the name of the radio button already.
+	cell.defaultMark.accessibilityElement = NO;
+	[cell.defaultMark setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
+	[cell.defaultMark setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
+	for (NSView *view in @[cell.radio, cell.picture, cell.title, cell.label, cell.defaultMark])
 		[cell addSubview:view];
 	if (usage != nil)
 		[cell addSubview:cell.usage];
@@ -2278,7 +2319,9 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 		[cell.title.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
 		[cell.title.widthAnchor constraintLessThanOrEqualToConstant:cell.title.hidden ? 0 : 160],
 		[cell.label.leadingAnchor constraintEqualToAnchor:cell.title.trailingAnchor constant:6],
-		[cell.label.trailingAnchor constraintLessThanOrEqualToAnchor:cell.trailingAnchor constant:-6]]];
+		[cell.defaultMark.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor constant:-6],
+		[cell.defaultMark.centerYAnchor constraintEqualToAnchor:cell.label.centerYAnchor],
+		[cell.label.trailingAnchor constraintLessThanOrEqualToAnchor:(isDefault ? cell.defaultMark.leadingAnchor : cell.trailingAnchor) constant:-6]]];
 	if (usage != nil)
 		// The command, and what the shape is for below it.
 		[NSLayoutConstraint activateConstraints:@[

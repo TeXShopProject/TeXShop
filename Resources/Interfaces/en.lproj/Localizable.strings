@@ -714,6 +714,8 @@
 "Delete this LaTeX Panel button?" = "Delete this LaTeX Panel button?";
 "Delete Shape" = "Delete Shape";
 "Draft" = "Draft";
+"Default" = "Default";
+"%@, default" = "%@, default";
 "Edit This Button…" = "Edit This Button…";
 "Export…" = "Export…";
 "Import…" = "Import…";

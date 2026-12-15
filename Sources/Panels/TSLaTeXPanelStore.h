@@ -267,7 +267,7 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 - (nullable TSLaTeXPanelStoreWrite *)duplicateCustomButton:(NSString *)identifier
 												   copy:(TSLaTeXPanelButton *_Nullable *_Nullable)copy;
 /// Removes a shape from a button, the button's last shape never. When the shape was the one kept as chosen, the
-/// same write forgets the choice: the first usable shape in the present order is shown.
+/// same write forgets the choice: the implicit shape (TSLaTeXPanelButton implicitShape) is shown.
 - (nullable TSLaTeXPanelStoreWrite *)removeShape:(NSString *)shapeIdentifier ofButton:(NSString *)buttonIdentifier;
 /// Writes the custom buttons shown (at most 30): added, removed and moved ones. The buttons not shown stay where
 /// they are in the stored list.

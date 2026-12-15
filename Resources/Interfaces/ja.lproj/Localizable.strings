@@ -738,6 +738,8 @@
 "Delete this LaTeX Panel button?" = "LaTeXパネルのこのボタンを削除しますか？";
 "Delete Shape" = "字形を削除";
 "Draft" = "下書き";
+"Default" = "デフォルト";
+"%@, default" = "%@、デフォルト";
 "Edit This Button…" = "このボタンを編集…";
 "Export…" = "書き出す…";
 "Import…" = "読み込む…";

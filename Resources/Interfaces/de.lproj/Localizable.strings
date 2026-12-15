@@ -718,6 +718,8 @@
 "Delete this LaTeX Panel button?" = "Diese Taste der LaTeX-Palette löschen?";
 "Delete Shape" = "Form löschen";
 "Draft" = "Entwurf";
+"Default" = "Standard";
+"%@, default" = "%@, Standard";
 "Edit This Button…" = "Diese Taste bearbeiten …";
 "Export…" = "Exportieren …";
 "Import…" = "Importieren …";

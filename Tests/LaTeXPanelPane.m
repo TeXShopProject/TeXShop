@@ -3134,6 +3134,115 @@ static void CheckStageThree(NSString *nib)
 	[NSNotificationCenter.defaultCenter removeObserver:panel];
 }
 
+#pragma mark - The default shapes (Default, §2.2, §3.1)
+
+// The catalog of the source tree with Default on Symbols.52 (varnothing, the second shape), and for the pictured
+// emptyset a short title its command does not have and names apart from it.
+static TSLaTeXPanelCatalog *CatalogWithDefault(void)
+{
+	NSMutableDictionary *plist = [NSPropertyListSerialization propertyListWithData:[NSData dataWithContentsOfFile:@(getenv("TS_LATEXPANEL_CATALOG"))]
+		options:NSPropertyListMutableContainersAndLeaves format:NULL error:NULL];
+	for (NSMutableDictionary *group in plist[@"Groups"])
+		for (NSMutableDictionary *button in group[@"Buttons"])
+			if ([button[@"ID"] isEqual:@"Symbols.52"]) {
+				button[@"Default"] = @"Symbols.52/varnothing";
+				button[@"Shapes"][0][@"TitleBase"] = @"Nullmenge";
+				button[@"Shapes"][0][@"Titles"] = [@{@"Base": @"Empty Set", @"ja": @"空集合"} mutableCopy];
+			}
+	return [[TSLaTeXPanelCatalog alloc] initWithPropertyList:plist];
+}
+
+static void CheckDefaultShapes(void)
+{
+	TSLaTeXPanelCatalog *catalog = CatalogWithDefault();
+	TSMemoryDefaults *defaults = [TSMemoryDefaults new];
+	NSString *folder = [Work stringByAppendingPathComponent:[NSString stringWithFormat:@"%lu", (unsigned long)++StoreNumber]];
+	[NSFileManager.defaultManager createDirectoryAtPath:[folder stringByAppendingPathComponent:@"Library"] withIntermediateDirectories:YES attributes:nil error:NULL];
+	TSLaTeXPanelStore *store = [[TSLaTeXPanelStore alloc] initWithDefaults:defaults catalog:catalog libraryFolder:[NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"Library"]]
+															 backupFolder:[NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"Backups"]]];
+	NSWindow *window = nil;
+	TSLaTeXPanelPaneController *pane = MakePane(store, defaults, &window);
+	pane.language = @"en";
+	id<NSTableViewDelegate> rows = (id<NSTableViewDelegate>)pane;
+	NSTableCellView *(^row)(NSString *) = ^NSTableCellView *(NSString *shape) {
+		NSArray<TSLaTeXPanelShape *> *shapes = [store buttonWithIdentifier:@"Symbols.52"].shapes;
+		for (NSUInteger i = 0; i < shapes.count; i++)
+			if ([shapes[i].identifier isEqual:shape])
+				return (NSTableCellView *)[rows tableView:pane.shapeTable viewForTableColumn:pane.shapeTable.tableColumns.firstObject row:(NSInteger)i];
+		return nil;
+	};
+	NSString *(^marked)(void) = ^NSString *(void) {
+		NSMutableArray *found = [NSMutableArray array];
+		for (TSLaTeXPanelShape *shape in [store buttonWithIdentifier:@"Symbols.52"].shapes) {
+			NSTextField *mark = [row(shape.identifier) valueForKey:@"defaultMark"];
+			if (mark != nil && !mark.hidden && [mark.stringValue isEqual:NSLocalizedString(@"Default", @"")])
+				[found addObject:[shape.identifier substringFromIndex:11]];
+		}
+		return [found componentsJoinedByString:@","];
+	};
+	NSString *(^label)(NSString *) = ^NSString *(NSString *shape) { return ((NSButton *)[row(shape) valueForKey:@"radio"]).accessibilityLabel ?: @""; };
+	NSString *defaultLabel = [NSString stringWithFormat:NSLocalizedString(@"%@, default", @""), [catalog nameOfShape:[[store buttonWithIdentifier:@"Symbols.52"] shapeWithIdentifier:@"Symbols.52/varnothing"]
+		inButton:[store buttonWithIdentifier:@"Symbols.52"] language:@"en"]];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	NSButton *shown = [row(@"Symbols.52/varnothing") valueForKey:@"radio"];
+	Check([marked() isEqual:@"varnothing"] && shown.state == NSControlStateValueOn && [label(@"Symbols.52/varnothing") isEqual:defaultLabel]
+		  && ![label(@"Symbols.52/emptyset") containsString:@"default"] && ![[row(@"Symbols.52/varnothing") valueForKey:@"defaultMark"] isAccessibilityElement],
+		  [NSString stringWithFormat:@"Default: the row of varnothing is marked, shown, and VoiceOver reads it so (%@ | %@)", marked(), label(@"Symbols.52/varnothing")]);
+	// The mark stays with the shape whatever is chosen or where it goes; a draft keeps it.
+	[pane chooseShape:@"Symbols.52/emptyset"];
+	Check([marked() isEqual:@"varnothing"] && ((NSButton *)[row(@"Symbols.52/emptyset") valueForKey:@"radio"]).state == NSControlStateValueOn,
+		  [NSString stringWithFormat:@"Default: emptyset chosen, the mark stays on varnothing (%@)", marked()]);
+	[pane undo:nil];
+	[pane moveShapeAtIndex:1 toIndex:0];
+	Check([[store buttonWithIdentifier:@"Symbols.52"].shapes.firstObject.identifier isEqual:@"Symbols.52/varnothing"] && [marked() isEqual:@"varnothing"],
+		  [NSString stringWithFormat:@"Default: moved first, the mark goes with it (%@)", marked()]);
+	[pane undo:nil];
+	[store modifyButton:@"Symbols.52" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) { return [b buttonWithCommand:@"" ofShape:@"Symbols.52/varnothing"]; }];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	Check([marked() isEqual:@"varnothing"] && [[store buttonWithIdentifier:@"Symbols.52"].displayedShape.identifier isEqual:@"Symbols.52/emptyset"],
+		  [NSString stringWithFormat:@"Default: varnothing a draft: emptyset shown, the mark kept (%@)", marked()]);
+	[pane resetButton:nil];
+	// Deleted: no mark; Undo: back.
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane selectShape:@"Symbols.52/varnothing"];
+	[pane removeShape:nil];
+	Check([marked() isEqual:@""] && [store buttonWithIdentifier:@"Symbols.52"].shapes.count == 1, [NSString stringWithFormat:@"Default: varnothing deleted, no mark (%@)", marked()]);
+	[pane undo:nil];
+	Check([marked() isEqual:@"varnothing"], [NSString stringWithFormat:@"Default: Undo, the mark again (%@)", marked()]);
+	// A button without Default has no mark.
+	[pane showGroup:@"Symbols" button:@"Symbols.12"];
+	BOOL none = YES;
+	for (NSInteger i = 0; i < pane.shapeTable.numberOfRows; i++)
+		none = none && ((NSTextField *)[(NSTableCellView *)[rows tableView:pane.shapeTable viewForTableColumn:pane.shapeTable.tableColumns.firstObject row:i] valueForKey:@"defaultMark"]).hidden;
+	Check(none, @"Default: a button without it has no mark");
+
+	// The search (§3.1): the short titles and the names of the shapes in the language shown.
+	NSArray<NSString *> *(^found)(NSString *) = ^NSArray<NSString *> *(NSString *text) {
+		[pane setSearchText:text];
+		NSMutableArray *buttons = [NSMutableArray array];
+		for (NSDictionary *result in [pane valueForKey:@"results"])
+			[buttons addObject:result[@"Button"]];
+		[pane setSearchText:@""];
+		return buttons;
+	};
+	pane.language = @"ja";
+	Check([found(@"スモールキャピタル") containsObject:@"Typeface.3"] && ![found(@"Small Caps") containsObject:@"Typeface.3"],
+		  @"search: in Japanese スモールキャピタル finds \\textsc, Small Caps does not");
+	Check([found(@"begin…end") containsObject:@"Environments.25"], @"search: the short title begin…end finds its button");
+	Check([found(@"Nullmenge") containsObject:@"Symbols.52"] && [found(@"空集合") containsObject:@"Symbols.52"] && ![found(@"Empty Set") containsObject:@"Symbols.52"],
+		  @"search: a pictured shape is found by its short title and by its name in Japanese, not by its English name");
+	pane.language = @"en";
+	Check([found(@"Small Caps") containsObject:@"Typeface.3"] && ![found(@"スモールキャピタル") containsObject:@"Typeface.3"], @"search: in English Small Caps finds \\textsc");
+	[store modifyButton:@"Typeface.3" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) { return [b buttonWithCommand:@"\\textsl{#SEL##INS#}" ofShape:@"Typeface.3/textsc"]; }];
+	Check(![found(@"Small Caps") containsObject:@"Typeface.3"] && [found(@"\\textsl") containsObject:@"Typeface.3"],
+		  [NSString stringWithFormat:@"search: \\textsc edited to \\textsl: not found by Small Caps, found by \\textsl (%@)", found(@"Small Caps")]);
+	pane.language = @"ja";
+	Check(![found(@"スモールキャピタル") containsObject:@"Typeface.3"], @"search: \\textsc edited to \\textsl: not found by スモールキャピタル");
+	[store modifyButton:@"Symbols.52" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) { return [b buttonWithCommand:@"\\O " ofShape:@"Symbols.52/emptyset"]; }];
+	Check(![found(@"Nullmenge") containsObject:@"Symbols.52"] && [found(@"\\O") containsObject:@"Symbols.52"], @"search: a pictured shape edited is not found by its short title as it came");
+	(void)window;
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
 	TSInstallAppKitIsolation();
 	[NSApplication sharedApplication];
@@ -3146,6 +3255,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 	CheckPanel(@(argv[1]));
 	CheckInsertionOutcome(@(argv[1]));
 	CheckStageThree(@(argv[1]));
+	CheckDefaultShapes();
 	if (failures) {
 		printf("FAIL: %d of %d checks\n", failures, failures + passes);
 		return 1;

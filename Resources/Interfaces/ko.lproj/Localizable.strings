@@ -718,6 +718,8 @@
 "Delete this LaTeX Panel button?" = "LaTeX 패널의 이 버튼을 삭제하겠습니까?";
 "Delete Shape" = "글자 모양 삭제";
 "Draft" = "초안";
+"Default" = "기본";
+"%@, default" = "%@, 기본";
 "Edit This Button…" = "이 버튼 편집…";
 "Export…" = "내보내기…";
 "Import…" = "가져오기…";

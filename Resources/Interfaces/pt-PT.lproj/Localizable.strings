@@ -718,6 +718,8 @@
 "Delete this LaTeX Panel button?" = "Eliminar este botão do Painel LaTeX?";
 "Delete Shape" = "Eliminar forma";
 "Draft" = "Rascunho";
+"Default" = "Predefinida";
+"%@, default" = "%@, predefinida";
 "Edit This Button…" = "Editar este botão…";
 "Export…" = "Exportar…";
 "Import…" = "Importar…";

@@ -718,6 +718,8 @@
 "Delete this LaTeX Panel button?" = "Deze knop van het LaTeX-venster verwijderen?";
 "Delete Shape" = "Vorm verwijderen";
 "Draft" = "Concept";
+"Default" = "Standaard";
+"%@, default" = "%@, standaard";
 "Edit This Button…" = "Deze knop wijzigen…";
 "Export…" = "Exporteer…";
 "Import…" = "Importeer…";

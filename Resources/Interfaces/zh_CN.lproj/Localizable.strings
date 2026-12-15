@@ -715,6 +715,8 @@
 "Delete this LaTeX Panel button?" = "要删除LaTeX面板的此按钮吗？";
 "Delete Shape" = "删除字形";
 "Draft" = "草稿";
+"Default" = "默认";
+"%@, default" = "%@，默认";
 "Edit This Button…" = "编辑此按钮…";
 "Export…" = "导出…";
 "Import…" = "导入…";

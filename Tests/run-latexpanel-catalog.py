@@ -9,11 +9,18 @@ number and places in the shapes of a button; the numbers each version of the lay
 The layout file is the one --layout names, else LATEX_PANEL_LAYOUT, else the one in the TeXShop-audit folder next to the
 repository (make-latexpanel-catalog.py).
 
+The default shapes (Default, §2.2 of the specification) are checked with layout files made from that one and with the
+layout file whose buttons all have one (--default-layout, else DEFAULT_LAYOUT_NAME beside the layout file), made into
+catalogs in a temporary folder only (the catalog of the source tree stays as it is): Default copied only where the
+layout file has it, the generator stopping at a Default that is not one of the button's own shapes with a command and
+at a MeaningOrder that is not the order of Shapes, the first shape of Typeface.20 Huge and its implicit one small, and
+TSLaTeXPanelCatalog reading each Default (LaTeXPanelCatalogChecks.m --defaults).
+
   --mutations   also check that the checks find deliberate faults in make-latexpanel-catalog.py, TSLaTeXPanelCatalog.m
                 and TSLaTeXPanelButton.m
   --only=A,B    with --mutations, only those whose names contain A or B"""
 from pathlib import Path
-import importlib.util, json, os, plistlib, re, subprocess, sys, tempfile
+import argparse, copy, functools, importlib.util, json, os, plistlib, re, subprocess, sys, tempfile
 from source_tree import include_args, source_file
 
 root = Path(__file__).resolve().parents[1]
@@ -25,6 +32,12 @@ layout_file, _ = make_catalog.arguments(sys.argv[1:])
 if not layout_file.exists():
     sys.exit('FAIL: no layout file at %s: pass --layout or set LATEX_PANEL_LAYOUT' % layout_file)
 layout = json.loads(layout_file.read_text(encoding='utf-8'))
+# The compiled panels are read once for every catalog made here.
+make_catalog.nib_facts = functools.lru_cache(maxsize=None)(make_catalog.nib_facts)
+DEFAULT_LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第21版.json'
+_parser = argparse.ArgumentParser(add_help=False)
+_parser.add_argument('--default-layout', default=str(layout_file.parent / DEFAULT_LAYOUT_NAME))
+default_layout_file = Path(_parser.parse_known_args(sys.argv[1:])[0].default_layout)
 
 # What each version of the layout file has, stated here once (the checks below and LaTeXPanelCatalogChecks.m compare the
 # catalog with it). A new version of the layout file is taken in by adding its row: the version is the file's Version.
@@ -120,6 +133,7 @@ def check_plist(catalog):
                     check(s.get(key) == theirs.get(key), '%s: %s' % (s['ID'], key))
                 check(bool(s.get('NeedsSelection')) == bool(theirs.get('NeedsSelection')), '%s: NeedsSelection' % s['ID'])
                 check(s.get('Legacy') == theirs.get('Legacy'), '%s: Legacy' % s['ID'])
+            check(b.get('Default') == button.get('Default'), '%s: Default' % button['ID'])
     check(buttons == EXPECT['Buttons'] and shapes == EXPECT['Shapes'], 'catalog: %d buttons and %d shapes, not %d and %d' % (EXPECT['Buttons'], EXPECT['Shapes'], buttons, shapes))
     check(catalog.get('ModeUsage') == layout['ModeUsage'] and catalog.get('MarkUsage') == layout['MarkUsage'], 'catalog: ModeUsage and MarkUsage')
     needing = [s['ID'] for g in groups for b in g['Buttons'] for s in b['Shapes'] if s.get('NeedsSelection')]
@@ -176,6 +190,109 @@ def run_objc(catalog_path, catalog_source=None, button_source=None):
         return subprocess.run([str(binary), str(catalog_path)], capture_output=True, text=True, timeout=120, env=env)
 
 
+def defaults_read(catalog, catalog_source=None, button_source=None):
+    """The default shapes of a catalog (a property list) as TSLaTeXPanelCatalog reads them, by button; and the failures
+    of LaTeXPanelCatalogChecks.m --defaults."""
+    with tempfile.TemporaryDirectory(prefix='texshop-latexpanel-defaults-') as tmp:
+        path = Path(tmp) / 'DefaultButtons.plist'
+        path.write_bytes(make_catalog.serialize(catalog))
+        sources = []
+        for name, text in (('TSLaTeXPanelCatalog.m', catalog_source), ('TSLaTeXPanelButton.m', button_source)):
+            if text is None:
+                sources.append(str(source_file(root, name)))
+            else:
+                (Path(tmp) / name).write_text(text, encoding='utf-8')
+                sources.append(str(Path(tmp) / name))
+        binary = Path(tmp) / 'LaTeXPanelCatalogChecks'
+        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-framework', 'Cocoa', *include_args(root),
+                        str(root / 'Tests/LaTeXPanelCatalogChecks.m'), *sources, '-o', str(binary)], check=True)
+        home = Path(tmp) / 'home'; home.mkdir()
+        private = Path(tmp) / 'tmp'; private.mkdir()
+        env = dict(os.environ, CFFIXED_USER_HOME=str(home), HOME=str(home), TMPDIR=str(private) + '/')
+        r = subprocess.run([str(binary), str(path), '--defaults'], capture_output=True, text=True, timeout=120, env=env)
+        failures = [l for l in r.stderr.splitlines() if l.startswith('FAIL')]
+        try:
+            read = json.loads(r.stdout)
+        except ValueError:
+            read = {}
+            failures.append('FAIL: Default: the catalog read gives no default shapes (%d)' % r.returncode)
+        return read, failures
+
+
+def check_defaults(generator=make_catalog, catalog_source=None, button_source=None):
+    """The default shapes (§2.2, §4.1, §6): what the generator writes and where it stops, and what the catalog reads.
+    A list of failures."""
+    failures = []
+
+    def check(ok, what):
+        if not ok:
+            failures.append('Default: ' + what)
+
+    def button_of(probe, identifier):
+        return next(b for g in probe['Groups'] for b in g['Buttons'] if b and b['ID'] == identifier)
+
+    def stops(probe):
+        try:
+            generator.make(probe)
+        except generator.LayoutError:
+            return True
+        except Exception as error:  # Stopped, but not as a layout file the catalog is not made from.
+            return 'stopped otherwise: %r' % error
+        return False
+
+    # Copied only where the layout file gives it, wherever the shape is in the order.
+    probe = copy.deepcopy(layout)
+    given = {'Symbols.52': 'Symbols.52/varnothing', 'Typeface.2': 'Typeface.2/textsl', 'Customized.0': 'Customized.0/section'}
+    for identifier, shape in given.items():
+        button_of(probe, identifier)['Default'] = shape
+    made = generator.make(probe)
+    written = {b['ID']: b['Default'] for g in made['Groups'] for b in g['Buttons'] if 'Default' in b}
+    check(written == given, 'only the buttons the layout file gives it to have it, as given: %s' % written)
+    read, objc = defaults_read(made, catalog_source, button_source)
+    failures += objc
+    check(all(read.get(b, {}).get('Default') == s and read.get(b, {}).get('Implicit') == s for b, s in given.items())
+          and read.get('Symbols.52', {}).get('First') == 'Symbols.52/emptyset' and read.get('Typeface.2', {}).get('First') == 'Typeface.2/textit',
+          'the catalog reads Default and shows it, the order kept: %s' % {b: read.get(b) for b in given})
+    check(all(v['Default'] is None and v['Implicit'] == v['First'] for b, v in read.items() if b not in given),
+          'a button without Default shows its first shape')
+    # Where the generator stops: a Default of another button, of no shape, of a shape that inserts nothing, not text;
+    # a MeaningOrder that is not the order of Shapes. The same order is no stop.
+    wrong = {
+        'a shape of another button': lambda p: button_of(p, 'Symbols.52').__setitem__('Default', button_of(p, 'Symbols.51')['Shapes'][0]['ID']),
+        'a shape that is not there': lambda p: button_of(p, 'Symbols.52').__setitem__('Default', 'Symbols.52/nothing'),
+        'a shape that inserts nothing': lambda p: (button_of(p, 'Symbols.52').__setitem__('Default', 'Symbols.52/varnothing'),
+                                                   button_of(p, 'Symbols.52')['Shapes'][1].__setitem__('Command', '')),
+        'not text': lambda p: button_of(p, 'Symbols.52').__setitem__('Default', 1),
+        'MeaningOrder in another order': lambda p: button_of(p, 'Symbols.52').__setitem__('MeaningOrder', ['Symbols.52/varnothing', 'Symbols.52/emptyset']),
+    }
+    for name, change in wrong.items():
+        probe = copy.deepcopy(layout)
+        change(probe)
+        stopped = stops(probe)
+        check(stopped is True, 'the generator stops at %s (%s)' % (name, stopped))
+    probe = copy.deepcopy(layout)
+    button_of(probe, 'Symbols.52')['MeaningOrder'] = ['Symbols.52/emptyset', 'Symbols.52/varnothing']
+    check(stops(probe) is False, 'a MeaningOrder in the order of Shapes is no stop')
+    # The layout file whose buttons all have Default: each copied, read, and shown; Typeface.20 in the order of meaning,
+    # Huge first in the chevron and small inserted (the two told apart).
+    if not default_layout_file.exists():
+        failures.append('Default: no layout file with Default at %s: pass --default-layout' % default_layout_file)
+        return failures
+    full = json.loads(default_layout_file.read_text(encoding='utf-8'))
+    made = generator.make(full)
+    theirs = {b['ID']: b['Default'] for g in full['Groups'] for b in g['Buttons'] if b and 'Default' in b}
+    written = {b['ID']: b.get('Default') for g in made['Groups'] for b in g['Buttons']}
+    check(written == theirs, '%s: every Default copied (%d of %d)' % (full['Version'], sum(written[b] == s for b, s in theirs.items() if b in written), len(theirs)))
+    read, objc = defaults_read(made, catalog_source, button_source)
+    failures += objc
+    check(len(read) == len(theirs) and all(read.get(b, {}).get('Default') == s and read.get(b, {}).get('Displayed') == s for b, s in theirs.items()),
+          '%s: each button reads its Default and shows it' % full['Version'])
+    typeface = read.get('Typeface.20', {})
+    check(typeface.get('First') == 'Typeface.20/Huge' and typeface.get('Displayed') == 'Typeface.20/small',
+          '%s: Typeface.20 has Huge first and shows small (%s)' % (full['Version'], typeface))
+    return failures
+
+
 def checks_of(catalog_path, catalog_source=None, button_source=None):
     """The failures of every check of a catalog, with the sources given."""
     failures = check_plist(plistlib.loads(Path(catalog_path).read_bytes()))
@@ -191,7 +308,13 @@ GENERATOR_MUTATIONS = {
     'a page of the lower row above': ("'Tier': 'Lower' if name in lower else 'Upper'", "'Tier': 'Lower' if name in lower[1:] else 'Upper'"),
     'a moved shape written for a former number': ("                moved = value['Moved']\n", "                moved = value['Moved']\n                values[number] = moved['NewShape']\n"),
     'a shared picture named by its own shape': ("        entry['Picture'] = image['Stem']\n", "        entry['Picture'] = image['Stem'] if kind != 'shared' else shape['ID'].split('/')[1]\n"),
+    'Default: not written': ("                entry['Default'] = default\n", "                pass\n"),
+    'Default: a shape of another button taken': ("    if not isinstance(default, str) or default not in own:", "    if not isinstance(default, str):"),
+    'Default: a shape that inserts nothing taken': ("    if not own[default]['Command']:\n        raise", "    if False:\n        raise"),
+    'Default: MeaningOrder not checked': ("    if 'MeaningOrder' in button and button['MeaningOrder'] != order:", "    if False:"),
 }
+# The generator mutations of Default, checked by what Default needs (check_defaults); the others by the catalog made.
+DEFAULT_GENERATOR_MUTATIONS = {name for name in GENERATOR_MUTATIONS if name.startswith('Default:')}
 CATALOG_MUTATIONS = {
     'the description of the marks first': ('	NSMutableArray<NSString *> *parts = [NSMutableArray array];\n	NSString *mode',
                                            '	NSMutableArray<NSString *> *parts = [NSMutableArray array];\n	if ([shape.command containsString:@"\\u2022"]) [parts addObject:[self markUsageInLanguage:language]];\n	NSString *mode'),
@@ -202,11 +325,18 @@ CATALOG_MUTATIONS = {
                                                  '	return defaultCommand != nil && self.shapeEntries[shape.identifier] != nil;'),
     'the descriptions of a mode for every mode': ('	NSString *modeUsage = mode != nil ? [self usageOfMode:mode language:language] : nil;',
                                                   '	NSString *modeUsage = mode != nil ? [self usageOfMode:@"md" language:language] : nil;'),
+    'Default: not read': ('shapes:shapeModels chosenShapeIdentifier:nil defaultShapeIdentifier:defaultShape];', 'shapes:shapeModels chosenShapeIdentifier:nil defaultShapeIdentifier:nil];'),
+    'Default: a shape of another button read': ('					own = own || ([shape.identifier isEqualToString:defaultShape ?: @""] && [shape isUsable]);',
+                                                '					own = own || defaultShape != nil;'),
+    'Default: a button of drafts only titled by its first shape': ('		TSLaTeXPanelShape *first = original.defaultShape ?: [original.shapes firstObject];',
+                                                                    '		TSLaTeXPanelShape *first = [original.shapes firstObject];'),
 }
 BUTTON_MUTATIONS = {
     'the note of a mark left in the title': ('#(?:SEL|INS|PASTE)#|\\\\x{2022}\\\\x{2039}[^\\\\x{203A}]*\\\\x{203A}|\\\\x{2022}', '#(?:SEL|INS|PASTE)#|\\\\x{2022}'),
     'the name taken with its marks': ('	NSString *text = [TSLaTeXPanelCommandWithoutMarks(command) stringByTrimmingCharactersInSet:',
                                       '	NSString *text = [command stringByTrimmingCharactersInSet:'),
+    'Default: the implicit shape is the first usable one': ('	TSLaTeXPanelShape *preferred = [self defaultShape];\n	if ([preferred isUsable])',
+                                                             '	TSLaTeXPanelShape *preferred = [self defaultShape];\n	if (NO && [preferred isUsable])'),
 }
 
 
@@ -223,6 +353,12 @@ if __name__ == '__main__':
     print('PASS: the catalog has what the layout file (%s) has: 9 groups in 2 rows, %d buttons, %d shapes, the empty places, '
           'NeedsSelection, %d former keys, and %d marks in %d shapes after the first #INS#, none in the argument of #SEL#'
           % (layout['Version'], EXPECT['Buttons'], EXPECT['Shapes'], EXPECT['LegacyKeys'], EXPECT['Marks'], EXPECT['MarkedShapes']))
+    failures = check_defaults()
+    for failure in failures:
+        print(failure if failure.startswith('FAIL') else 'FAIL: ' + failure, file=sys.stderr)
+    assert not failures, 'the checks of Default failed'
+    print('PASS: Default copied only where the layout file gives it, the generator stopping at 5 wrong layout files, '
+          'and every Default of %s read and shown by the catalog, Typeface.20 with Huge first and small shown' % default_layout_file.name)
     if '--mutations' in sys.argv:
         only = [o for a in sys.argv if a.startswith('--only=') for o in a[len('--only='):].split(',')]
         wanted = lambda name: not only or any(o in name for o in only)
@@ -235,9 +371,19 @@ if __name__ == '__main__':
             with tempfile.TemporaryDirectory(prefix='texshop-latexpanel-catalog-mutant-') as tmp:
                 mutant = Path(tmp) / 'make-latexpanel-catalog.py'
                 mutant.write_text(source.replace(before, after).replace("root = Path(__file__).resolve().parents[1]", "root = Path(%r)" % str(root)), encoding='utf-8')
-                output = Path(tmp) / 'DefaultButtons.plist'
-                r = subprocess.run([sys.executable, str(mutant), '--layout', str(layout_file), '--output', str(output)], capture_output=True, text=True)
-                found = ['FAIL: the mutated generator stops: ' + (r.stderr.strip().splitlines() or ['?'])[-1]] if r.returncode != 0 else checks_of(output)[0]
+                if name in DEFAULT_GENERATOR_MUTATIONS:
+                    mutant_spec = importlib.util.spec_from_file_location('mutant_generator', mutant)
+                    module = importlib.util.module_from_spec(mutant_spec)
+                    mutant_spec.loader.exec_module(module)
+                    module.nib_facts = make_catalog.nib_facts
+                    try:
+                        found = check_defaults(module)
+                    except Exception as error:
+                        found = ['the mutated generator stops: %r' % error]
+                else:
+                    output = Path(tmp) / 'DefaultButtons.plist'
+                    r = subprocess.run([sys.executable, str(mutant), '--layout', str(layout_file), '--output', str(output)], capture_output=True, text=True)
+                    found = ['FAIL: the mutated generator stops: ' + (r.stderr.strip().splitlines() or ['?'])[-1]] if r.returncode != 0 else checks_of(output)[0]
             assert found, 'mutation went unnoticed: ' + name
             detected += 1
             print('DETECTED %s: %s' % (name, found[0]))
@@ -248,8 +394,11 @@ if __name__ == '__main__':
                     continue
                 assert original.count(before) == 1, name
                 text = original.replace(before, after)
-                found = checks_of(catalog_path, catalog_source=text if kind.startswith('TSLaTeXPanelCatalog') else None,
-                                  button_source=text if kind.startswith('TSLaTeXPanelButton') else None)[0]
+                sources_given = dict(catalog_source=text if kind.startswith('TSLaTeXPanelCatalog') else None,
+                                     button_source=text if kind.startswith('TSLaTeXPanelButton') else None)
+                found = checks_of(catalog_path, **sources_given)[0]
+                if name.startswith('Default:'):
+                    found = found + check_defaults(**sources_given)
                 assert found, 'mutation went unnoticed: ' + name
                 detected += 1
                 print('DETECTED %s: %s' % (name, found[0]))

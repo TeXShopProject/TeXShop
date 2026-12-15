@@ -134,8 +134,18 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 				shapeEntries[shapeIdentifier] = shape;
 				byShape[shapeIdentifier] = identifier;
 			}
+			// The default shape, when the button has one, is one of its own shapes that inserts something.
+			id defaultValue = button[@"Default"];
+			NSString *defaultShape = TSValueOfClass(defaultValue, [NSString class]);
+			if (defaultValue != nil) {
+				BOOL own = NO;
+				for (TSLaTeXPanelShape *shape in shapeModels)
+					own = own || ([shape.identifier isEqualToString:defaultShape ?: @""] && [shape isUsable]);
+				if (!own)
+					return nil;
+			}
 			TSLaTeXPanelButton *model = [[TSLaTeXPanelButton alloc] initWithIdentifier:identifier group:name explicitTitle:nil
-																				shapes:shapeModels chosenShapeIdentifier:nil];
+																				shapes:shapeModels chosenShapeIdentifier:nil defaultShapeIdentifier:defaultShape];
 			[models addObject:model];
 			byIdentifier[identifier] = model;
 			byTag[[NSString stringWithFormat:@"%@/%@", name, tag]] = identifier;
@@ -463,11 +473,11 @@ static NSString *TSEmptyTitle(void)
 	TSLaTeXPanelShape *shape = button.displayedShape;
 	NSString *name = button.explicitTitle;
 	if (shape == nil) {
-		// Only drafts: the button cannot be pressed, and has its name, the present title of the first shape it came
-		// with, or a word for empty.
+		// Only drafts: the button cannot be pressed, and has its name, the present title of its default shape as it
+		// came (else of the first shape it came with), or a word for empty.
 		if ([name length])
 			return [[TSLaTeXPanelFace alloc] initWithTitle:name pictureName:nil accessibilityLabel:name enabled:NO];
-		TSLaTeXPanelShape *first = [original.shapes firstObject];
+		TSLaTeXPanelShape *first = original.defaultShape ?: [original.shapes firstObject];
 		TSLaTeXPanelFace *face = first != nil ? [self presentFaceOfShape:first group:button.group language:language enabled:NO] : nil;
 		if (face != nil)
 			return face;
