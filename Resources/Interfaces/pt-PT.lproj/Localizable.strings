@@ -334,6 +334,8 @@
 "Mark with Note" = "Marca com nota";
 "note" = "nota";
 "Insert" = "Inserir";
+/* Macro editor › the title of the text Test inserts a macro into */
+"Test Document" = "Documento de teste";
 "Add" = "Adicionar";
 "Delete" = "Apagar";
 "Symbols" = "Símbolos";

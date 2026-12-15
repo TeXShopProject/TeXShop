@@ -331,6 +331,8 @@
 "Mark with Note" = "带注释的标记";
 "note" = "注释";
 "Insert" = "插入";
+/* Macro editor › the title of the text Test inserts a macro into */
+"Test Document" = "测试文稿";
 "Add" = "添加";
 "Delete" = "删除";
 "Symbols" = "符号";

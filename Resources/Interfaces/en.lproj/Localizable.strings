@@ -330,6 +330,8 @@
 "Mark with Note" = "Mark with Note";
 "note" = "note";
 "Insert" = "Insert";
+/* Macro editor › the title of the text Test inserts a macro into */
+"Test Document" = "Test Document";
 "Add" = "Add";
 "Delete" = "Delete";
 "Symbols" = "Symbols";

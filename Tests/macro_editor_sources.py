@@ -25,7 +25,12 @@ def write_sources(root, directory, inc_name):
     return [str(directory / 'MacroKeyFunctions.m'), str(directory / 'ShortcutProduction.m'), *companion_sources(root),
             *(str(source_file(root, name)) for name in ('TSDialogButtonLayout.m', 'TSOlderPanelLayout.m', 'TSMarkMenu.m', 'TSHelpAnchor.m', 'TSListBottomBar.m',
                                                         'TSMacroTreeNode.m', 'TSPlaceholderToken.m',
-                                                        'TSMacroContentKind.m', *PLACEHOLDER_RULES))]
+                                                        'TSMacroContentKind.m', *PLACEHOLDER_RULES, *TEST_DOCUMENT))]
+
+
+# The test document below the contents (TSTestDocumentView) and what it is colored and filled with.
+TEST_DOCUMENT = ('TSTestDocumentView.m', 'TSAdvancedFindFieldStyle.m', 'TSSyntaxHighlighter.m', 'TSSyntaxColorScheme.m',
+                 'NSMutableString-Extras.m', 'NSText-Extras.m', 'TSColorSupport.m', 'TSLibraryRepair.m', 'TSThemeFileStore.m', 'globals.m')
 
 
 # The rules of what a macro replaces (Insert and the help list the placeholders of each kind of macro).

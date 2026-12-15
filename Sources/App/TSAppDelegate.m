@@ -74,6 +74,7 @@
 #import "TSAdvancedFindMenu.h"
 #import "TSSourceStatusBar.h"
 #import "TSAdvancedFindFieldStyle.h"
+#import "TSTestDocumentView.h"
 #import "TSSourceScannerOptions.h"
 #import "TSPreferenceEffects.h"
 #import "TSLibraryVersion.h"
@@ -138,10 +139,26 @@ static TSAdvancedFindFieldStyle *TSSourceSampleStyleForTheme(NSDictionary<NSStri
                                              selectionColor:style.selectionColor];
 }
 
+// The test document of the macro editor (TSTestDocumentView) is a source window of the light or the dark theme with
+// the settings of the moment: its font and colors, and the scanner options of a new source (TSSourceScannerOptions).
+static TSAdvancedFindFieldStyle *TSTestDocumentStyleForTheme(NSDictionary<NSString *, id> *theme, BOOL dark)
+{
+    TSAdvancedFindFieldStyle *style = TSAdvancedFindFieldStyleForTheme(theme, dark);
+    BOOL texAwareSpelling = [SUD boolForKey:TSTeXAwareSpellCheckingKey] && g_texChar == '\\';
+    TSMutableSyntaxTeXOptions *options = TSSourceScannerOptions(style.scheme, [SUD boolForKey:expl3SyntaxColoringKey], [SUD boolForKey:IndexColorStartKey],
+                                                                NO, texAwareSpelling);
+    return [[TSAdvancedFindFieldStyle alloc] initWithScheme:style.scheme texOptions:options font:style.font textColor:style.textColor
+                                            backgroundColor:style.backgroundColor insertionPointColor:style.insertionPointColor
+                                             selectionColor:style.selectionColor];
+}
+
 static void TSInstallAdvancedFindFieldStyle(void)
 {
     TSAdvancedFindFieldStyle.provider = ^TSAdvancedFindFieldStyle *(BOOL dark) {
         return TSAdvancedFindFieldStyleForTheme(dark ? darkColors : liteColors, dark);
+    };
+    TSTestDocumentView.styleProvider = ^TSAdvancedFindFieldStyle *(BOOL dark) {
+        return TSTestDocumentStyleForTheme(dark ? darkColors : liteColors, dark);
     };
     // Settings shows the sample of any theme of the list as a source (TSSettingsThemePreview).
     TSAdvancedFindFieldStyle.themeProvider = ^TSAdvancedFindFieldStyle *(NSDictionary<NSString *, id> *theme, BOOL dark) {

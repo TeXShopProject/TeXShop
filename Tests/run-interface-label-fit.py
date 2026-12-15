@@ -104,7 +104,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-label-fit-') as tmp:
     binary = tmp / 'InterfaceLabelFit'
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-Wno-incomplete-implementation', '-framework', 'Carbon', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'AVKit', '-framework', 'WebKit',
                     DEFINE, '-I', str(tmp), '-I', str(root / 'Tests'), *include_args(root),
-                    str(root / 'Tests/InterfaceLabelFit.m'), *macro_sources, *panel_controller_sources(root),
+                    str(root / 'Tests/InterfaceLabelFit.m'),
+                    # Each unit once: the macro editor's test document and the panels both need globals.m and the theme files.
+                    *dict.fromkeys(str(Path(x).resolve()) for x in [*macro_sources, *panel_controller_sources(root)]),
                     '-o', str(binary)], check=True)
     extra = (['--images', str(Path(args.images).resolve())] + (['--focus-rings'] if args.focus_rings else [])) if args.images else []
     if args.images:

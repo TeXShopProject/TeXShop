@@ -128,6 +128,10 @@ with tempfile.TemporaryDirectory(prefix='texshop-macro-layout-') as td:
             'closing keeps recording': ('    [self stopKeyMonitor];\n    [self endShortcutRecording];\n', '    [self stopKeyMonitor];\n'),
             # The focus ring and the triangle below the contents.
             'the focused list has a focus ring around the sidebar': ('    rows.focusRingType = NSFocusRingTypeNone;\n', ''),
+            # The test document between Insert and Test, under the message while one shows.
+            'the test document stays under Insert while a message shows': ('    [self placeRemoveMenuShortcutButton:[self removableMenuShortcutForStatus:message] != nil];\n    [self layoutTestDocument];\n', '    [self placeRemoveMenuShortcutButton:[self removableMenuShortcutForStatus:message] != nil];\n'),
+            'the contents keep the test document\'s height': ('        frame.origin.y += taken; frame.size.height -= taken;\n', '        frame.size.height -= 0;\n'),
+            'the test document has no title': ('    box.titlePosition = NSAtTop;\n', '    box.titlePosition = NSNoTitle;\n'),
             'the message\'s triangle is a plain symbol': ('    NSImageView *mark = [TSPrefPaneLayout warningSymbolForFont:status.font ?: [NSFont systemFontOfSize:NSFont.smallSystemFontSize]];', '    NSImageView *mark = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"exclamationmark.triangle.fill" accessibilityDescription:nil]];'),
         }
         # Mutations of the sidebar shared with the Multiple Replace window.

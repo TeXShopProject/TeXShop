@@ -704,6 +704,18 @@ static void CheckContents(TSMacroEditor *owner, NSWindow *window) {
         REQUIRE(!NSIntersectsRect(NSInsetRect(v.frame,.5,.5),scroll.frame));
     }
 }
+// The test document, in its titled box, between Test and the row of Insert, as wide as the fields; while a message
+// shows, under it (the messages are checked with it).
+static void CheckTestDocument(TSMacroEditor *owner) {
+    NSBox *box=owner.testDocumentBox; NSView *main=owner.editorView; NSButton *test=[owner valueForKey:@"testButton"];
+    REQUIRE(box && box.superview==main && !box.hidden && box.titlePosition==NSAtTop && owner.testDocument.superview==box && [box.title isEqual:NSLocalizedString(@"Test Document",@"")]);
+    REQUIRE(owner.testDocument.textView.accessibilityLabel.length>0 && [owner.testDocument.textView.string isEqual:TSTestDocumentView.sampleText]);
+    CGFloat insertBottom=MIN(NSMinY(owner.insertPlaceholderButton.frame),NSMinY(owner.placeholdersButton.frame));
+    if(fabs(NSMaxY(box.frame)-(insertBottom-TSMacroTestDocumentGap))>=.5 || fabs(NSMinY(box.frame)-(NSMaxY(test.frame)+TSMacroTestDocumentGap))>=.5) fprintf(stderr,"TEST DOCUMENT %s, Insert bottom %.1f, Test %s\n",NSStringFromRect(box.frame).UTF8String,insertBottom,NSStringFromRect(test.frame).UTF8String);
+    REQUIRE(owner.shortcutStatusMark.hidden && fabs(NSMaxY(box.frame)-(insertBottom-TSMacroTestDocumentGap))<.5 && fabs(NSMinY(box.frame)-(NSMaxY(test.frame)+TSMacroTestDocumentGap))<.5);
+    REQUIRE(NSHeight(box.frame)>=TSMacroTestDocumentHeight-2*TSMacroTestDocumentGap+NSHeight(owner.shortcutStatus.frame));
+    REQUIRE(fabs(NSMinX(box.frame)-TSDialogMargin)<.5 && fabs(NSMaxX(box.frame)-(NSWidth(main.bounds)-TSDialogMargin))<.5);
+}
 // What Insert offers and does, and what the help button lists: the placeholders of a TeX macro
 // and those of an AppleScript macro, each kind enabled for its own macros only.
 static void CheckPlaceholderControls(TSMacroEditor *owner) {
@@ -1254,11 +1266,13 @@ int main(int argc,char **argv) { @autoreleasepool {
     NSOutlineView *rows=[owner valueForKey:@"outlineView"];
     CGFloat heightBefore=NSHeight(window.frame), minimumHeightBefore=window.minSize.height, contentsBefore=NSHeight([contentsOf(owner) enclosingScrollView].frame);
     [owner installSidebar];
-    // The window keeps its top edge and height; it is at least as wide as both parts need. Its smallest height
-    // is lower by what the contents gained (the name field and the labels): the contents keep their smallest height.
-    CGFloat gained=NSHeight([contentsOf(owner) enclosingScrollView].frame)-contentsBefore;
-    if(fabs(window.minSize.height-(minimumHeightBefore-gained))>=.5) fprintf(stderr,"MINIMUM HEIGHT %.1f, before %.1f, the contents gained %.1f\n",window.minSize.height,minimumHeightBefore,gained);
-    REQUIRE(fabs(NSMaxY(window.frame)-originalTop)<.1 && NSHeight(window.frame)==heightBefore && gained>0 && fabs(window.minSize.height-(minimumHeightBefore-gained))<.5);
+    // The window keeps its top edge, and its height unless it is lower than its new smallest height; it is at least as
+    // wide as both parts need. Its smallest height is lower by what the contents gained (the name field and the
+    // labels) and higher by what they gave the test document: the contents keep their smallest height.
+    CGFloat grown=NSHeight(window.frame)-heightBefore;
+    CGFloat gained=NSHeight([contentsOf(owner) enclosingScrollView].frame)-contentsBefore+TSMacroTestDocumentHeight-grown;
+    if(fabs(window.minSize.height-(minimumHeightBefore-gained+TSMacroTestDocumentHeight))>=.5) fprintf(stderr,"MINIMUM HEIGHT %.1f, before %.1f, the contents gained %.1f\n",window.minSize.height,minimumHeightBefore,gained);
+    REQUIRE(fabs(NSMaxY(window.frame)-originalTop)<.1 && NSHeight(window.frame)==MAX(heightBefore,window.minSize.height) && gained>0 && fabs(window.minSize.height-(minimumHeightBefore-gained+TSMacroTestDocumentHeight))<.5);
     NSSplitViewController *split=SplitOf(window);
     REQUIRE(fabs(window.minSize.width-(160+split.splitView.dividerThickness+split.splitViewItems[1].minimumThickness))<.5 && NSWidth(window.frame)>=window.minSize.width);
     REQUIRE(fabs(NSWidth(owner.sidebar.frame)-240)<.5 || NSWidth(window.frame)<240+split.splitView.dividerThickness+split.splitViewItems[1].minimumThickness+.5);
@@ -1292,6 +1306,7 @@ int main(int argc,char **argv) { @autoreleasepool {
         if(needed>label.bounds.size.height) fprintf(stderr,"MESSAGE %.0f > %.0f at width %.0f: %s\n",needed,label.bounds.size.height,label.bounds.size.width,text.UTF8String);
         REQUIRE(needed<=label.bounds.size.height);
         REQUIRE(!owner.shortcutStatusMark.hidden && NSContainsRect(host.bounds,owner.shortcutStatusMark.frame));
+        REQUIRE(NSHeight(owner.testDocumentBox.frame)>=TSMacroTestDocumentHeight-2*TSMacroTestDocumentGap);
         for (NSView *v in host.subviews) if(v!=label && v!=owner.shortcutStatusMark && !v.hidden) { if([v isKindOfClass:NSScrollView.class]) REQUIRE(NSContainsRect(host.bounds,v.frame)); if(NSIntersectsRect(label.frame,v.frame)) fprintf(stderr,"OVERLAP %s %s label %s\n",NSStringFromClass(v.class).UTF8String,NSStringFromRect(v.frame).UTF8String,NSStringFromRect(label.frame).UTF8String); REQUIRE(!NSIntersectsRect(label.frame,v.frame)); }
         NSBitmapImageRep *rep=[window.contentView bitmapImageRepForCachingDisplayInRect:[window.contentView bounds]];[window.contentView cacheDisplayInRect:[window.contentView bounds] toBitmapImageRep:rep];
         REQUIRE(rep.pixelsWide>400 && rep.pixelsHigh>300 && !window.visible);
@@ -1299,10 +1314,12 @@ int main(int argc,char **argv) { @autoreleasepool {
     }
     [owner showShortcutStatus:nil]; host.appearance=nil;
     [window setFrame:frame display:NO]; [window.contentView layoutSubtreeIfNeeded];
+    CheckTestDocument(owner);
     CheckRemoveMenuShortcut(owner);
     { NSRect again=window.frame; [owner installShortcutStatus]; REQUIRE(NSEqualRects(again,window.frame)); }
     smallest=window.frame; smallest.size.height=window.minSize.height; [window setFrame:smallest display:NO];
     CheckEditor(owner,window);
+    CheckTestDocument(owner);
     { NSRect narrow=window.frame; narrow.size.width=window.minSize.width; [window setFrame:narrow display:NO]; CheckEditor(owner,window);
       // At the narrowest, the sidebar at its narrowest and the rest as narrow as it can be.
       REQUIRE(fabs(NSWidth(owner.sidebar.frame)-160)<.5 && fabs(NSWidth(host.frame)-split.splitViewItems[1].minimumThickness)<.5); }

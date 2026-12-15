@@ -334,6 +334,8 @@
 "Mark with Note" = "Markeerpunt met notitie";
 "note" = "notitie";
 "Insert" = "Voeg in";
+/* Macro editor › the title of the text Test inserts a macro into */
+"Test Document" = "Testdocument";
 "Add" = "Voeg toe";
 "Delete" = "Verwijder";
 "Symbols" = "Symbolen";

@@ -29,6 +29,7 @@
 @class TSSyntaxHighlighter;
 @class TSListBottomBar;
 @class TSShortcutRecordingCell;
+#import "TSTestDocumentView.h"
 
 // The line of a separator in the list of macros, `width` points long.
 NSImage *TSMacroSeparatorImage(CGFloat width);
@@ -96,6 +97,9 @@ NSImage *TSMacroSeparatorImage(CGFloat width);
 @property (retain) NSPopUpButton *insertPlaceholderButton;
 @property (retain) NSButton *placeholdersButton;
 @property (retain) NSPopover *placeholdersPopover;
+// Between the row of Insert and Test: the test document Test inserts a text macro into, in a box with its title.
+@property (retain) TSTestDocumentView *testDocument;
+@property (retain) NSBox *testDocumentBox;
 // The shortcut of the selected macro, as the macros store it (for example @"M+ShiftKey"); it is
 // recorded in the list, and the nib's key field and Shift, Option and Control boxes stay hidden.
 @property (copy) NSString *pendingShortcutKey;
@@ -137,6 +141,8 @@ NSImage *TSMacroSeparatorImage(CGFloat width);
 - (IBAction)showPlaceholders:(id)sender;
 - (void)insertPlaceholder:(NSMenuItem *)sender;
 - (void)layoutDialogButtons;
+- (void)installTestDocument;
+- (void)layoutTestDocument;
 - (void)syncListControls;
 - (NSString *)shortcutConflictForNode:(TSMacroTreeNode *)node;
 - (void)refreshShortcutConflicts;

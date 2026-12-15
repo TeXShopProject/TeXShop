@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		2319C1143559AA364726B686 /* TSMacroContentTokens.m in Sources */ = {isa = PBXBuildFile; fileRef = A416D39112908450597128E6 /* TSMacroContentTokens.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		C69C962943C84891A9D4A517 /* TSPlaceholderToken.m in Sources */ = {isa = PBXBuildFile; fileRef = E517448419B1AE5EE15D8A27 /* TSPlaceholderToken.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		1DF7A2512BF13424ECD62E52 /* TSTestDocumentView.m in Sources */ = {isa = PBXBuildFile; fileRef = AAF63ABA74C1744F01C9FC43 /* TSTestDocumentView.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		8C4C480943627392332351CF /* TSListBottomBar.m in Sources */ = {isa = PBXBuildFile; fileRef = 186AA1C2E05E995AA9E7AE85 /* TSListBottomBar.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		FA4642139FF362346A674FF5 /* TSAdvancedFindController+MultipleReplace.m in Sources */ = {isa = PBXBuildFile; fileRef = 7EA30567B06FD1BA89176E55 /* TSAdvancedFindController+MultipleReplace.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
 		FD453ED734C26F5EAAF40FE3 /* TSMultipleReplaceLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = A97846D41CA596CF8F893971 /* TSMultipleReplaceLibrary.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
@@ -462,6 +463,8 @@
 		A416D39112908450597128E6 /* TSMacroContentTokens.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSMacroContentTokens.m; sourceTree = "<group>"; };
 		5FF4987736A8FFE348FDE345 /* TSPlaceholderToken.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSPlaceholderToken.h; sourceTree = "<group>"; };
 		E517448419B1AE5EE15D8A27 /* TSPlaceholderToken.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSPlaceholderToken.m; sourceTree = "<group>"; };
+		F98C72D7DDC64FE74352B497 /* TSTestDocumentView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSTestDocumentView.h; sourceTree = "<group>"; };
+		AAF63ABA74C1744F01C9FC43 /* TSTestDocumentView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSTestDocumentView.m; sourceTree = "<group>"; };
 		4FECA7E6A4562DD30C5D2E0D /* TSListBottomBar.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSListBottomBar.h; sourceTree = "<group>"; };
 		186AA1C2E05E995AA9E7AE85 /* TSListBottomBar.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSListBottomBar.m; sourceTree = "<group>"; };
 		5F2E5F32D20D36A3DDA91CC3 /* TSAdvancedFindController+MultipleReplace.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "TSAdvancedFindController+MultipleReplace.h"; sourceTree = "<group>"; };
@@ -1458,6 +1461,8 @@
 				068A0284B4D8986B4C59306F /* TSMarkMenu.m */,
 				5FF4987736A8FFE348FDE345 /* TSPlaceholderToken.h */,
 				E517448419B1AE5EE15D8A27 /* TSPlaceholderToken.m */,
+				F98C72D7DDC64FE74352B497 /* TSTestDocumentView.h */,
+				AAF63ABA74C1744F01C9FC43 /* TSTestDocumentView.m */,
 				F510E36D03916F340100009E /* TSTextView.h */,
 				F510E36E03916F340100009E /* TSTextView.m */,
 			);
@@ -2494,6 +2499,7 @@
 				407881880519249A006979EA /* TSToolbarController.m in Sources */,
 				BFF34630FF2F234805A3056C /* TSMarkMenu.m in Sources */,
 				C69C962943C84891A9D4A517 /* TSPlaceholderToken.m in Sources */,
+				1DF7A2512BF13424ECD62E52 /* TSTestDocumentView.m in Sources */,
 				407881890519249A006979EA /* TSTextView.m in Sources */,
 				4078818A0519249A006979EA /* TSEncodingSupport.m in Sources */,
 				40356AD11F8D157F0093399B /* synctex_parser_old.c in Sources */,
