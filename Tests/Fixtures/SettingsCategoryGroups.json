@@ -70,6 +70,9 @@
       "group.labelcompletion",
       "group.shortcuts"
     ],
+    "latexpanel": [
+      "group.latexpanel"
+    ],
     "updates": [
       "group.updates.1",
       "group.updates.0",
@@ -147,6 +150,7 @@
       "ラベルと引用キーの補完",
       "メニューのショートカット"
     ],
+    "latexpanel": [],
     "updates": [
       "アップデートの対象",
       "自動確認"

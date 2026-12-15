@@ -22,7 +22,10 @@ typedef NS_ENUM(NSInteger, TSSettingsSearchBonus) {
 @property (copy, readonly) NSString *normalizedText;
 @property (readonly) TSSettingsSearchWeight weight;
 @property (readonly) BOOL command;
-- (instancetype)initWithCategory:(TSSettingsCategoryID)category target:(NSString *)target text:(NSString *)text weight:(TSSettingsSearchWeight)weight command:(BOOL)command NS_DESIGNATED_INITIALIZER;
+/// Where in its category the setting is, shown with the category's name in a result (a group of LaTeX Panel's buttons).
+@property (copy, readonly, nullable) NSString *context;
+- (instancetype)initWithCategory:(TSSettingsCategoryID)category target:(NSString *)target text:(NSString *)text weight:(TSSettingsSearchWeight)weight command:(BOOL)command;
+- (instancetype)initWithCategory:(TSSettingsCategoryID)category target:(NSString *)target text:(NSString *)text weight:(TSSettingsSearchWeight)weight command:(BOOL)command context:(nullable NSString *)context NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 @end
@@ -32,6 +35,8 @@ typedef NS_ENUM(NSInteger, TSSettingsSearchBonus) {
 @property (copy, readonly) NSString *title;
 @property (copy, readonly) NSString *targetIdentifier;
 @property (readonly) NSInteger score;
+/// The context of its entries (the first that has one), if any.
+@property (copy, readonly, nullable) NSString *context;
 - (instancetype)initWithCategory:(TSSettingsCategoryID)category entries:(NSArray<TSSettingsSearchEntry *> *)entries score:(NSInteger)score NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
@@ -39,7 +44,9 @@ typedef NS_ENUM(NSInteger, TSSettingsSearchBonus) {
 @interface TSSettingsSearch : NSObject
 @property (copy, readonly) NSArray<TSSettingsSearchEntry *> *entries;
 @property (copy, readonly) NSArray<TSSettingsCategoryID> *categoryOrder;
-- (instancetype)initWithBundle:(NSBundle *)bundle categoryOrder:(NSArray<TSSettingsCategoryID> *)order commandNames:(NSArray<NSString *> *)names NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithBundle:(NSBundle *)bundle categoryOrder:(NSArray<TSSettingsCategoryID> *)order commandNames:(NSArray<NSString *> *)names;
+/// `entries`: more to find, made by a pane from what it shows (as the buttons of LaTeX Panel).
+- (instancetype)initWithBundle:(NSBundle *)bundle categoryOrder:(NSArray<TSSettingsCategoryID> *)order commandNames:(NSArray<NSString *> *)names entries:(NSArray<TSSettingsSearchEntry *> *)more NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 - (NSArray<TSSettingsSearchResult *> *)resultsForQuery:(NSString *)query;

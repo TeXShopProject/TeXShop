@@ -2,13 +2,17 @@
 #import "TSSettingsSearch.h"
 #import "TSDockIcon.h"
 @implementation TSSettingsSearchEntry
-@synthesize category = _category, targetIdentifier = _targetIdentifier, text = _text, normalizedText = _normalizedText, weight = _weight, command = _command;
+@synthesize category = _category, targetIdentifier = _targetIdentifier, text = _text, normalizedText = _normalizedText, weight = _weight, command = _command, context = _context;
 - (instancetype)initWithCategory:(TSSettingsCategoryID)category target:(NSString *)target text:(NSString *)text weight:(TSSettingsSearchWeight)weight command:(BOOL)command
+{
+    return [self initWithCategory:category target:target text:text weight:weight command:command context:nil];
+}
+- (instancetype)initWithCategory:(TSSettingsCategoryID)category target:(NSString *)target text:(NSString *)text weight:(TSSettingsSearchWeight)weight command:(BOOL)command context:(NSString *)context
 {
     self = [super init];
     if (self == nil) return nil;
     _category = [category copy]; _targetIdentifier = [target copy]; _text = [text copy];
-    _normalizedText = TSSettingsNormalizedText(text); _weight = weight; _command = command;
+    _normalizedText = TSSettingsNormalizedText(text); _weight = weight; _command = command; _context = [context copy];
     return self;
 }
 @end
@@ -29,10 +33,20 @@
     return @"";
 }
 - (NSString *)targetIdentifier { return self.entries.firstObject.targetIdentifier ?: @""; }
+- (NSString *)context
+{
+    for (TSSettingsSearchEntry *entry in self.entries)
+        if (entry.context.length) return entry.context;
+    return nil;
+}
 @end
 @implementation TSSettingsSearch
 @synthesize entries = _entries, categoryOrder = _categoryOrder;
 - (instancetype)initWithBundle:(NSBundle *)bundle categoryOrder:(NSArray<TSSettingsCategoryID> *)order commandNames:(NSArray<NSString *> *)names
+{
+    return [self initWithBundle:bundle categoryOrder:order commandNames:names entries:@[]];
+}
+- (instancetype)initWithBundle:(NSBundle *)bundle categoryOrder:(NSArray<TSSettingsCategoryID> *)order commandNames:(NSArray<NSString *> *)names entries:(NSArray<TSSettingsSearchEntry *> *)more
 {
     self = [super init];
     if (self == nil) return nil;
@@ -89,6 +103,7 @@
     for (NSString *name in names) if (name.length) {
         [entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryKeyboard target:@"shortcut.commands" text:name weight:TSSettingsSearchWeightCommand command:YES]];
     }
+    for (TSSettingsSearchEntry *entry in more) if ([order containsObject:entry.category]) [entries addObject:entry];
     _entries = [entries copy];
     return self;
 }

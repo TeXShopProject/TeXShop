@@ -461,13 +461,20 @@ static void TSCollectSearchTargets(NSView *view, NSSet<NSString *> *targets, NSM
     if (self.searchQuery.length) self.selectedSearchResult = self.searchResults[(NSUInteger)row];
     if (![self selectCategoryIdentifier:[self visibleIdentifiers][(NSUInteger)row]]) { self.selectedSearchResult = previous; [self synchronizeSidebarSelection]; }
 }
+// The line under a result's title: its category, and where in it the setting is when the result says (the group of a
+// LaTeX Panel button). The row and its height use the same.
+- (NSString *)searchLabelOfResult:(TSSettingsSearchResult *)result categoryTitle:(NSString *)category
+{
+    NSString *context = result.context;
+    return context.length ? [NSString stringWithFormat:@"%@ › %@", category, context] : category;
+}
 - (CGFloat)tableView:(NSTableView *)tableView heightOfRow:(NSInteger)row
 {
     if (self.searchQuery.length && row>=0 && row<(NSInteger)self.searchResults.count) {
         TSSettingsSearchResult *result=self.searchResults[(NSUInteger)row];
         NSString *category=[result.category isEqual:TSSettingsCategoryKeyboard] ? NSLocalizedString(@"Keyboard", @"") : self.panes[result.category].title ?: @"";
         if (!result.targetIdentifier.length) return [TSSettingsSidebarRow heightForTitle:result.title cellWidth:tableView.tableColumns.firstObject.width];
-        return [TSSettingsSidebarRow heightForSearchTitle:result.title categoryTitle:category cellWidth:tableView.tableColumns.firstObject.width];
+        return [TSSettingsSidebarRow heightForSearchTitle:result.title categoryTitle:[self searchLabelOfResult:result categoryTitle:category] cellWidth:tableView.tableColumns.firstObject.width];
     }
     if (row < 0 || row >= (NSInteger)[self visibleIdentifiers].count) { return 30; }
     TSSettingsCategoryID identifier = [self visibleIdentifiers][(NSUInteger)row];
@@ -485,7 +492,7 @@ static void TSCollectSearchTargets(NSView *view, NSSet<NSString *> *targets, NSM
     if (self.searchQuery.length) category = [[TSSettingsCategory alloc] initWithIdentifier:category.identifier symbolName:category.symbolName color:category.color startsGroup:NO];
     NSViewController *pane = self.panes[category.identifier];
     NSString *title = [category.identifier isEqualToString:TSSettingsCategoryKeyboard] ? NSLocalizedString(@"Keyboard", @"") : (pane.title ?: @"");
-    if (self.searchQuery.length && self.searchResults[(NSUInteger)row].targetIdentifier.length) return [TSSettingsSidebarRow cellForSearchTitle:self.searchResults[(NSUInteger)row].title categoryTitle:title];
+    if (self.searchQuery.length && self.searchResults[(NSUInteger)row].targetIdentifier.length) return [TSSettingsSidebarRow cellForSearchTitle:self.searchResults[(NSUInteger)row].title categoryTitle:[self searchLabelOfResult:self.searchResults[(NSUInteger)row] categoryTitle:title]];
     NSTableCellView *cell = [TSSettingsSidebarRow cellForCategory:category title:title];
     if (self.categoryTextIndex == nil) self.categoryTextIndex = [[TSSettingsSearch alloc] initWithBundle:self.searchBundle categoryOrder:self.categoryIdentifiers commandNames:@[]];
     cell.toolTip = [self.categoryTextIndex categoryDescription:category.identifier];
@@ -555,7 +562,8 @@ static void TSCollectSearchTargets(NSView *view, NSSet<NSString *> *targets, NSM
     // Preserve raw input (including whitespace) independently from effective tokens.
     if (![self.settingsSearchField.stringValue isEqualToString:query]) self.settingsSearchField.stringValue = query;
     NSArray<NSString *> *commands = self.commandNamesProvider != nil ? self.commandNamesProvider() : @[];
-    TSSettingsSearch *index = [[TSSettingsSearch alloc] initWithBundle:self.searchBundle categoryOrder:self.categoryIdentifiers commandNames:commands];
+    NSArray<TSSettingsSearchEntry *> *paneEntries = self.paneEntriesProvider != nil ? self.paneEntriesProvider() : @[];
+    TSSettingsSearch *index = [[TSSettingsSearch alloc] initWithBundle:self.searchBundle categoryOrder:self.categoryIdentifiers commandNames:commands entries:paneEntries];
     self.searchResults = [index resultsForQuery:effective];
     [self clearSearchHighlights];
     self.emptySearchStatusHeight.active = !effective.length; self.searchStatus.hidden = !effective.length;
@@ -601,6 +609,8 @@ static void TSCollectSearchTargets(NSView *view, NSSet<NSString *> *targets, NSM
         for (TSSettingsSearchEntry *entry in hit.entries) if (entry.command) { functionQuery = entry.text; break; }
         [self.keyboardPane applySettingsQuery:functionQuery targets:targets filterCommands:commands];
     }
+    // A button or group of LaTeX Panel is shown, and the button chosen, before it is found.
+    if ([hit.targetIdentifier hasPrefix:@"latexpanel."] && self.paneTargetHandler != nil) self.paneTargetHandler(category, hit.targetIdentifier);
     NSView *root = keyboard ? self.keyboardPane.view : self.panes[category].view;
     if (root == nil) return;
     [root layoutSubtreeIfNeeded];
@@ -638,7 +648,7 @@ static void TSCollectSearchTargets(NSView *view, NSSet<NSString *> *targets, NSM
             continue;
         }
         NSView *row = match;
-        while (row.superview != nil && row.superview != root && ![row.identifier hasPrefix:@"row."] && ![row.identifier hasPrefix:@"heading."] && ![row.identifier hasPrefix:@"shortcut."] && ![row isKindOfClass:NSBox.class]) row = row.superview;
+        while (row.superview != nil && row.superview != root && ![row.identifier hasPrefix:@"row."] && ![row.identifier hasPrefix:@"heading."] && ![row.identifier hasPrefix:@"shortcut."] && ![row.identifier hasPrefix:@"latexpanel.button."] && ![row isKindOfClass:NSBox.class]) row = row.superview;
         TSSettingsSearchHighlight *overlay = [[TSSettingsSearchHighlight alloc] initWithFrame:row.bounds];
         overlay.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         [row addSubview:overlay]; [self.searchHighlights addObject:overlay];

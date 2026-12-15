@@ -41,6 +41,7 @@
 #import "TSEncodingSupport.h"
 #import "MyPDFView.h"
 #import "TSLaTeXPanelController.h"
+#import "TSLaTeXPanelStore.h"
 #import "TSMacroMenuController.h"
 #import "TSPreferenceProfile.h"
 #import "TSMatrixPanelController.h"
@@ -73,6 +74,7 @@
 #import "TSAdvancedFindMenu.h"
 #import "TSSourceStatusBar.h"
 #import "TSAdvancedFindFieldStyle.h"
+#import "TSLaTeXPanelPaneController.h"
 #import "TSTestDocumentView.h"
 #import "TSSourceScannerOptions.h"
 #import "TSPreferenceEffects.h"
@@ -599,11 +601,6 @@ static void TSInstallTestDocumentStyle(void)
 			  toPath:[AutoCompletionPath stringByStandardizingPath]];
 		}
 		
-	if (! [fileManager fileExistsAtPath: [LatexPanelPath stringByStandardizingPath]] ) {
-		[self mirrorPath:[[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:@"TeXShop/LatexPanel"]
-			  toPath:[LatexPanelPath stringByStandardizingPath]];
-		}
-		
 	if (! [fileManager fileExistsAtPath: [MacrosPath stringByStandardizingPath]] ) {
 		[self mirrorPath:[[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:@"TeXShop/Macros"]
 			  toPath:[MacrosPath stringByStandardizingPath]];
@@ -668,6 +665,16 @@ static void TSInstallTestDocumentStyle(void)
 	TSDeliverBundledThemesAtLaunch();
 	// Each settings file TeXShop needs, restored from its own copy when it is missing or damaged.
 	TSLibraryRepairAll();
+	// completion.plist of the former versions and the shapes they kept as chosen, taken into the LaTeX Panel's buttons
+	// once, before the panel or the settings can change them.
+	// When the settings could not be kept in Backups first, nothing is changed, and TeXShop says so once, after it has
+	// started (audit 3-3).
+	if ([[TSLaTeXPanelStore sharedStore] migrateIfNeeded] == TSLaTeXPanelMigrationResultHeld) {
+		NSURL *backups = [TSLaTeXPanelStore sharedStore].backupFolder;
+		dispatch_async(dispatch_get_main_queue(), ^{
+			[TSLaTeXPanelHeldMigrationAlert(backups) runModal];
+		});
+	}
 
 	
 // Finish configuration of various pieces
@@ -1250,6 +1257,38 @@ static void TSSendWindowMenuItem(SEL action)
 	}
 }
 
+// Show LaTeX Panel in Settings › LaTeX Panel: the panel shown, as with Window › LaTeX Panel…, and the Window menu
+// saying so.
+- (void)showLaTeXPanelFromSettings:(id)sender
+{
+	[[TSLaTeXPanelController sharedInstance] showFromSettings];
+	for (NSMenuItem *item in [[NSApp windowsMenu] itemArray])
+		if ([item action] == @selector(displayLatexPanel:)) {
+			[item setTitle:NSLocalizedString(@"Close LaTeX Panel", @"Close LaTeX Panel")];
+			[item setTag:1];
+		}
+}
+
+// Hide LaTeX Panel in Settings › LaTeX Panel: the panel closed, as with Window › Close LaTeX Panel.
+- (void)hideLaTeXPanelFromSettings:(id)sender
+{
+	[[TSLaTeXPanelController sharedInstance] hideWindow:self];
+	for (NSMenuItem *item in [[NSApp windowsMenu] itemArray])
+		if ([item action] == @selector(displayLatexPanel:)) {
+			[item setTitle:NSLocalizedString(@"LaTeX Panel...", @"LaTeX Panel...")];
+			[item setTag:0];
+		}
+}
+
+// The panel's Edit Button…, Add Button… and its gear: Settings › LaTeX Panel at a group and button, or an empty place.
+- (void)showLaTeXPanelSettings:(TSLaTeXPanelSettingsRequest *)request
+{
+	if (request.emptyTag != NSNotFound && request.group != nil)
+		request.chosen = [[TSPreferences sharedInstance] showLaTeXPanelSettingsWithGroup:request.group emptyTag:request.emptyTag];
+	else
+		request.chosen = [[TSPreferences sharedInstance] showLaTeXPanelSettingsWithGroup:request.group button:request.button];
+}
+
 - (IBAction)displayMatrixPanel:(id)sender
 {
 	if ([sender tag] == 0) {
@@ -1303,8 +1342,9 @@ static void TSSendWindowMenuItem(SEL action)
     }
     value1 = [[NSApp mainWindow] isKindOfClass:[TSTextEditorWindow class]];
     value2 = [[NSApp mainWindow] isKindOfClass:[TSFullSplitWindow class]];
+	// The LaTeX Panel can be shown with no source window (what it inserts goes to the source window last in front).
 	if ([anItem action] == @selector(displayLatexPanel:)) {
-		return (value1 || value2);
+		return YES;
 	} else if ([anItem action] == @selector(displayMatrixPanel:)) {
 		return (value1 || value2);
 	} else

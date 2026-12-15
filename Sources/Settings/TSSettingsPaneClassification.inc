@@ -179,6 +179,12 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
         [NSLayoutConstraint activateConstraints:@[[frame.leadingAnchor constraintEqualToAnchor:list.leadingAnchor],[frame.trailingAnchor constraintEqualToAnchor:list.trailingAnchor],[frame.topAnchor constraintEqualToAnchor:list.topAnchor],[frame.bottomAnchor constraintEqualToAnchor:list.bottomAnchor]]];
         row=[TSPrefPaneLayout catalogContent:list trailing:NO indent:indent];
         [list.trailingAnchor constraintEqualToAnchor:row.trailingAnchor constant:-12].active=YES;
+    }else if([kind isEqual:@"latexpanel"]){
+        // The whole pane of LaTeX Panel, fitted again to its outer view (take: removed its constraints).
+        NSView *outer=controls.firstObject,*pane=TSCatalogRequired(outer.subviews.firstObject);
+        [NSLayoutConstraint activateConstraints:@[[pane.leadingAnchor constraintEqualToAnchor:outer.leadingAnchor],[pane.trailingAnchor constraintEqualToAnchor:outer.trailingAnchor],[pane.topAnchor constraintEqualToAnchor:outer.topAnchor],[pane.bottomAnchor constraintEqualToAnchor:outer.bottomAnchor]]];
+        row=[TSPrefPaneLayout catalogContent:outer trailing:NO indent:indent];
+        [outer.trailingAnchor constraintEqualToAnchor:row.trailingAnchor constant:-12].active=YES;
     }else if([kind isEqual:@"description"]){row=[TSPrefPaneLayout catalogContent:[self label:title small:YES] trailing:NO indent:indent];
     }else if([kind isEqual:@"buttons"] || [kind isEqual:@"checks"] || [kind isEqual:@"checkgrid"]){
         for(NSUInteger i=0;i<controls.count;i++)((NSButton *)controls[i]).title=text(model[@"choices"][i]);
@@ -319,6 +325,10 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
     NSURL *bundledThemes=[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"TeXShop/Themes" isDirectory:YES];
     preferences.themeList=[[TSSettingsThemeList alloc]initWithStore:[preferences themeStore] bundledDirectory:bundledThemes owner:preferences text:text];
     views[@"settings.theme-list"]=preferences.themeList.view;
+    // LaTeX Panel: the buttons of the panel.
+    if(preferences.latexPanelPane==nil)
+        preferences.latexPanelPane=[[TSLaTeXPanelPaneController alloc]initWithStore:TSLaTeXPanelStore.sharedStore defaults:NSUserDefaults.standardUserDefaults];
+    NSView *latexPanel=[NSView new];latexPanel.identifier=@"settings.latexpanel";[latexPanel addSubview:preferences.latexPanelPane.view];views[@"settings.latexpanel"]=latexPanel;
     NSMutableDictionary *result=[NSMutableDictionary dictionary];
     for(NSDictionary *category in TSSettingsCatalogLayout()){
         NSString *cid=category[@"id"];NSMutableArray *groups=[NSMutableArray array];

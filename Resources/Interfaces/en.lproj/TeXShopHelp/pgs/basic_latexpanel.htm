@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LaTeX Panel</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX Panel; symbols; Greek letters; environments; typeface; amssymb; completion.plist; Custom buttons">
+<meta name="description" content="LaTeX Panel; symbols; Greek letters; Arrows &amp; Logic; functions; environments; typeface; amssymb; Document; buttons of your own; shapes; default shape; marks; settings">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -40,25 +40,33 @@
 </nav>
 <main id="content">
 <h1>LaTeX Panel</h1>
-<p>Window › LaTeX Panel… opens a panel of LaTeX code: mathematical symbols, Greek letters, functions, accented and international characters, environments and typeface commands. Click in the source where the code should go, then click a button in the panel. Its code is inserted at the insertion point. The panel stays in front of the source windows while you work. You can also add a LaTeX Panel button to the toolbar of the source window, or of the window that shows the source and the Preview; it opens and closes the panel.</p>
-<p>The buttons are arranged on pages. Choose a page with the buttons at the top of each part of the panel: Math, Greek, Symbols, Functions and International, and Environments, Typeface and Custom.</p>
-<p>Each environment button shows the name of the environment it begins, such as <code>figure</code> or <code>pmatrix</code>. The typeface buttons show the command they insert, such as <code>\textbf</code>, and so do the custom buttons whose names you have not changed. If you change the code a button inserts, its name changes with it. The button marked <code>\begin{…}</code> takes the name of the environment from the selected text.</p>
+<p>Window › LaTeX Panel… opens a panel of LaTeX code: mathematical symbols, Greek letters, symbols, arrows and logic, accented and international characters, functions, environments and typeface commands. Click in the source where the code should go, then click a button in the panel. Its code is inserted at the insertion point. The panel stays in front of the source windows while you work. You can also add a LaTeX Panel button to the toolbar of the source window, or of the window that shows the source and the Preview; it opens and closes the panel.</p>
+<p>The panel can be opened even when no document is open. A button inserts its code in the source window that was in front last; when no source window is open, it inserts nothing.</p>
+<p>The buttons are arranged on pages. Choose a page with the buttons at the top of each part of the panel: Math, Greek, Symbols, Arrows &amp; Logic and International in the upper part, and Functions, Environments, Typeface and Document in the lower part. The lower part opens at Functions.</p>
+<p>The Environments page also has labels, references and spaces of a given length, and the Typeface page the sizes of type. Each environment button shows the name of the environment it begins, such as <code>figure</code> or <code>pmatrix</code>. The typeface buttons and the buttons of the Document page show the command they insert, such as <code>\textbf</code> or <code>\section</code>, and so do buttons of your own whose title is left empty. Changing the code a button inserts keeps its title and icon; only a shape whose title is empty shows what it inserts. The button marked <code>begin…end</code> takes the name of the environment from the selected text.</p>
 <p>If text is selected when you click a typeface or environment button, the selected text goes inside the inserted code, as in <code>\textbf{selected text}</code>.</p>
-<p>A button with a small chevron in its lower right corner offers other shapes of its symbol: ≤ and ≦ besides ⩽, <code>\varnothing</code> besides <code>\emptyset</code>, and the slanted Greek capitals besides the upright ones, among others. Click the chevron and choose a shape in the menu. The shape is inserted, and the button shows and inserts it until you choose another. The slanted capitals need the amsmath package.</p>
+
+<h2>Shapes</h2>
+<p>A button with a small chevron in its lower right corner offers other shapes: other forms of its symbol and the other commands of its family. The ≤ button offers ≦ and ⩽, among others, the <code>\emptyset</code> button <code>\varnothing</code>, the Greek capitals their slanted forms, and the <code>\paragraph</code> button <code>\subparagraph</code>. Click the chevron and choose a shape in the menu. The menu lists the shapes in order of meaning, not by how often they are used: headings from higher to lower, sizes of type from larger to smaller, brackets from smaller to larger, a symbol before its negation. The slanted capitals need the amsmath package.</p>
+<p>Until you choose another shape, clicking the button inserts its default shape, the one used most. When you choose a shape with the chevron and it is inserted into the document, the button remembers it: it shows and inserts that shape from then on. A shape that could not be inserted, for example because the document cannot be changed, is not remembered.</p>
+<p>The first row of the Symbols page has a key for each kind of bracket: parentheses, braces, square brackets, angle brackets, <code>|</code>, <code>\|</code>, floor and ceiling. A key inserts the pair with the insertion point between them, or around the selected text. Choose the size with the chevron: as they are, <code>\big</code>, <code>\Big</code>, <code>\bigg</code>, <code>\Bigg</code>, or <code>\left</code> and <code>\right</code>, which grow with what they enclose.</p>
 <p>Some symbols need the amssymb package. Add this line to the preamble of a document that uses them:</p>
 <pre>\usepackage{amssymb}</pre>
 
+<h2>Marks</h2>
+<p>A default shape with more than one place to fill in puts the insertion point, or the selected text, at the first place and a mark (•) at each of the others. For example, the fraction button inserts <code>\frac{}{•}</code> with the insertion point in the numerator. Type the numerator, then choose Edit › Marks › Next Mark (<kbd>⌃⌘F</kbd>) to select the mark of the denominator and type over it. See <a href="basic_commandcompletion.htm#marks">Marks</a>.</p>
+<p>A mark left in the source is typeset too. In text it appears as • with every engine. In mathematics, pdfLaTeX shows nothing there and gives the warning <code>Command \textbullet invalid in math mode</code>, LuaLaTeX shows nothing and gives a warning, and upLaTeX shows a Japanese •.</p>
+
 <h2>Customizing the panel</h2>
-<p>The code each button inserts is kept in <code>~/Library/TeXShop/LatexPanel/completion.plist</code>. Open this file in TeXShop to change it; the comments at its start explain how it is organized. The names of the standard buttons cannot be changed, but the code they insert can. In this code:</p>
+<p>The code each button inserts, its shapes and buttons of your own in the empty places of the pages are changed in Settings › LaTeX Panel; see <a href="configure_panel.htm">Modifying the LaTeX Panel</a>. The gear button at the right end of the lower tabs of the panel opens it, at the page of the button whose code was inserted last. A small triangle in the upper left corner marks a button of your own.</p>
+<p>Control-click a button for a menu that inserts its code, offers its other shapes, and has Edit Button…, which opens Settings › LaTeX Panel with the button selected. VoiceOver offers the same commands as actions of the button. Control-click an empty place for Add Button…, which opens Settings › LaTeX Panel with that place selected.</p>
+<p>In the code of a button:</p>
 <ul>
 <li><code>#SEL#</code> stands for the selected text;</li>
 <li><code>#INS#</code> marks where the insertion point goes after the code is inserted;</li>
-<li><code>#PASTE#</code> stands for the text on the clipboard.</li>
+<li><code>#PASTE#</code> stands for the text on the clipboard;</li>
+<li>a mark (<code>•</code>) or a mark with a note (<code>•‹note›</code>) is inserted as it is, for Next Mark to select.</li>
 </ul>
-<p>The Custom page has room for up to sixteen buttons of your own. Each is defined in the <code>Customized</code> list of the file by two strings, the name of the button and the code it inserts:</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>The pencil button at the right end of the lower tabs of the panel opens the file in TeXShop. Save it in UTF-8, and the panel shows the changes. If the saved file cannot be used, the buttons and the file stay as they are, so you can correct the file. If the file is missing or damaged when TeXShop starts, TeXShop replaces it with its own copy. See <a href="configure_panel.htm">Modifying the LaTeX Panel</a> and <a href="advanced_plist.htm">Files in ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

@@ -21,6 +21,7 @@
  */
 
 #import "TSTextView.h"
+#import "TSSpecialInsertion.h"
 #import "TSCompletionKeys.h"
 #import "TSTeXRootDocumentApplier.h"
 #import "TSLaTeXPanelController.h"
@@ -625,12 +626,9 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 			// NSString *filePath = [ar objectAtIndex:i];
 			NSString *tempPath = [ar objectAtIndex:0];
 			NSString *filePath = [self resolveAlias:tempPath];
-			NSString *fileName = [filePath lastPathComponent];
-			NSString *baseName = [fileName stringByDeletingPathExtension];
-			NSString *fileExt  = [[fileName pathExtension] lowercaseString];
+			NSString *fileExt  = [[[filePath lastPathComponent] pathExtension] lowercaseString];
 			NSString *relPath  = [[TSPreferences sharedInstance] relativePath: filePath fromFile: thisFile ];
 			NSString *insertString;
-			NSMutableString *tmpString;
 
 			// zenitani 1.33(2) begin
 			// If the dropped file is a PDF, pass it on to readSourceFromEquationEditorPDF.
@@ -639,8 +637,9 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 				((sourceDragMask & NSDragOperationLink) || (sourceDragMask & NSDragOperationGeneric)) ){
 				insertString = [self readSourceFromEquationEditorPDF: filePath];
 				if (insertString != nil) {
-					[self.document insertSpecial: insertString
-														undoKey: NSLocalizedString(@"Drag && Drop", @"Drag && Drop")];
+					// The source in the PDF is data: put in as it is, the insertion point after it.
+					[self.document insertSpecialTemplate:[TSSpecialInsertionTemplate templateWithData:insertString]
+												 undoKey: NSLocalizedString(@"Drag && Drop", @"Drag && Drop")];
 					return;
 				}
 			}
@@ -655,34 +654,8 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 									return;
 			}
 
-			insertString = [self getDragnDropMacroString: fileExt];
-
-			// Koch fix for missing methods
-			if ( insertString == nil ) {
-				if ( [fileExt  isEqualToString: @"cls"] ) insertString = @"\\documentclass{%n}\n";
-				else if ( [fileExt  isEqualToString: @"sty"] ) insertString = @"\\usepackage{%n}\n";
-				else if ( [fileExt  isEqualToString: @"bib"] ) insertString = @"\\bibliography{%n}\n";
-				else if ( [fileExt  isEqualToString: @"bst"] ) insertString = @"\\bibliographystyle{%n}\n";
-				else if (( [fileExt  isEqualToString: @"pdf"] ) ||
-						( [fileExt isEqualToString: @"png"] ) ||
-						( [fileExt isEqualToString: @"jpeg"] ) || ( [fileExt isEqualToString: @"jpg"] ) ||
-						( [fileExt isEqualToString: @"tiff"] ) || ( [fileExt isEqualToString: @"tif"] ) ||
-						( [fileExt isEqualToString: @"eps"] ) || ( [fileExt isEqualToString: @"ps"] ))
-							insertString = @"\\includegraphics[]{%r}\n";
-				}
-			// end of Koch fix
-
-			if( insertString == nil )    insertString = [self getDragnDropMacroString: @"*"];
-			if( insertString == nil )    insertString = @"\\input{%r}\n";
-
-			tmpString = [NSMutableString stringWithString: insertString];
-			[tmpString replaceOccurrencesOfString: @"%F" withString: filePath options: 0 range: NSMakeRange(0, [tmpString length])];
-			[tmpString replaceOccurrencesOfString: @"%f" withString: fileName options: 0 range: NSMakeRange(0, [tmpString length])];
-			[tmpString replaceOccurrencesOfString: @"%n" withString: baseName options: 0 range: NSMakeRange(0, [tmpString length])];
-			[tmpString replaceOccurrencesOfString: @"%e" withString: fileExt options: 0 range: NSMakeRange(0, [tmpString length])];
-			[tmpString replaceOccurrencesOfString: @"%r" withString: relPath options: 0 range: NSMakeRange(0, [tmpString length])];
-			[self.document insertSpecial: tmpString
-						undoKey: NSLocalizedString(@"Drag && Drop", @"Drag && Drop")];
+			[self.document insertSpecialTemplate:[self insertionOfDroppedFile:filePath relativePath:relPath]
+										 undoKey: NSLocalizedString(@"Drag && Drop", @"Drag && Drop")];
 //            [[TSMacroMenuController sharedInstance] doMacro: tmpString];
 //            [self insertText:tmpString];
 			return;
@@ -719,6 +692,40 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 	if(resolvedPath==nil)
 		resolvedPath = [[NSString alloc] initWithString:path];
 	return resolvedPath;
+}
+
+// What a file dropped inserts: the Drag & Drop macro for its extension, else TeXShop's own for it, else the macro for
+// any file, else \input. The template is read for the marks and the slots %F (the path), %f (the name), %n (the name
+// without its extension), %e (the extension) and %r (the path relative to the source); what goes in the slots is
+// data, never read for marks (TSSpecialInsertion.h).
+- (TSSpecialInsertionTemplate *)insertionOfDroppedFile:(NSString *)filePath relativePath:(NSString *)relPath
+{
+	NSString *fileName = [filePath lastPathComponent];
+	NSString *baseName = [fileName stringByDeletingPathExtension];
+	NSString *fileExt  = [[fileName pathExtension] lowercaseString];
+	NSString *insertString = [self getDragnDropMacroString: fileExt];
+
+	// Koch fix for missing methods
+	if ( insertString == nil ) {
+		if ( [fileExt  isEqualToString: @"cls"] ) insertString = @"\\documentclass{%n}\n";
+		else if ( [fileExt  isEqualToString: @"sty"] ) insertString = @"\\usepackage{%n}\n";
+		else if ( [fileExt  isEqualToString: @"bib"] ) insertString = @"\\bibliography{%n}\n";
+		else if ( [fileExt  isEqualToString: @"bst"] ) insertString = @"\\bibliographystyle{%n}\n";
+		else if (( [fileExt  isEqualToString: @"pdf"] ) ||
+				( [fileExt isEqualToString: @"png"] ) ||
+				( [fileExt isEqualToString: @"jpeg"] ) || ( [fileExt isEqualToString: @"jpg"] ) ||
+				( [fileExt isEqualToString: @"tiff"] ) || ( [fileExt isEqualToString: @"tif"] ) ||
+				( [fileExt isEqualToString: @"eps"] ) || ( [fileExt isEqualToString: @"ps"] ))
+					insertString = @"\\includegraphics[]{%r}\n";
+		}
+	// end of Koch fix
+
+	if( insertString == nil )    insertString = [self getDragnDropMacroString: @"*"];
+	if( insertString == nil )    insertString = @"\\input{%r}\n";
+
+	return [[TSSpecialInsertionTemplate alloc] initWithPieces:@[[TSSpecialInsertionPiece templatePiece:insertString]]
+														slots:@{@"%F": filePath ?: @"", @"%f": fileName ?: @"", @"%n": baseName ?: @"",
+																@"%e": fileExt ?: @"", @"%r": relPath ?: @""}];
 }
 
 - (NSString *)getDragnDropMacroString: (NSString *)fileNameExtension

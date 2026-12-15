@@ -102,7 +102,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSFileManager *fm = NSFileManager.defaultManager;
     // The files are written just before they are checked; the wait for a file being saved is tried on its own below.
     TSLibraryQuietSeconds = 0;
-    Files = @[@"Macros/Macros_Latex.plist", @"LatexPanel/completion.plist", @"MatrixPanel/matrixpanel_1.plist", @"Keyboard/autocompletion.plist",
+    Files = @[@"Macros/Macros_Latex.plist", @"MatrixPanel/matrixpanel_1.plist", @"Keyboard/autocompletion.plist",
               @"Menus/KeyEquivalents.plist", @"CommandCompletion/CommandCompletion.txt", @"CommandCompletion/CommandCompletionXML.txt",
               @"Themes/LiteTheme.plist", @"Themes/DarkTheme.plist", @"SpellCheck/SpellingExclusions.txt", @"HTML/Help.html"];
     for (NSString *f in Files) check(Bundled(f).length > 0, [@"the copy inside TeXShop exists: " stringByAppendingString:f]);
@@ -111,18 +111,17 @@ int main(int argc, char **argv) { @autoreleasepool {
     TSLibraryRepairAll();
     for (NSString *f in Files) check([[NSData dataWithContentsOfFile:Library(f)] isEqual:Bundled(f)], [@"missing file restored: " stringByAppendingString:f]);
     check(![fm fileExistsAtPath:TSLibraryBackupFolder()], @"restoring missing files makes no backups");
+    check(![fm fileExistsAtPath:Library(@"LatexPanel")], @"the LaTeX Panel's completion.plist is no longer put in the Library");
 
     // 2. Edited but sound: kept as they are.
     NSMutableDictionary *macros = [[NSPropertyListSerialization propertyListWithData:Bundled(@"Macros/Macros_Latex.plist") options:NSPropertyListMutableContainers format:NULL error:NULL] mutableCopy];
     [macros[@"submenu"] removeLastObject];
-    NSMutableDictionary *completion = [[NSPropertyListSerialization propertyListWithData:Bundled(@"LatexPanel/completion.plist") options:NSPropertyListMutableContainers format:NULL error:NULL] mutableCopy];
-    for (NSString *key in completion) if ([completion[key] isKindOfClass:NSArray.class]) [completion[key] addObject:@"\\mine"];
+    NSMutableDictionary *matrix = [[NSPropertyListSerialization propertyListWithData:Bundled(@"MatrixPanel/matrixpanel_1.plist") options:NSPropertyListMutableContainers format:NULL error:NULL] mutableCopy];
+    for (NSString *key in matrix) if ([matrix[key] isKindOfClass:NSArray.class]) [matrix[key] addObject:@"\\mine"];
     NSMutableDictionary *theme = [[NSPropertyListSerialization propertyListWithData:Bundled(@"Themes/LiteTheme.plist") options:NSPropertyListMutableContainers format:NULL error:NULL] mutableCopy];
     for (NSString *key in theme.allKeys) if ([theme[key] isKindOfClass:NSArray.class]) { theme[key] = @[@0.1, @0.2, @0.3, @1]; break; }
-    NSMutableDictionary *shortCustomized = [completion mutableCopy];
-    shortCustomized[@"Customized"] = @[@"Mine", @"\\mine"];
     NSDictionary *nested = @{@"submenu": @[@{@"name": @"Group", @"submenu": @[@{@"name": @"Inner", @"content": @"x", @"key": @"F1"}]}, @{@"name": @"Plain"}]};
-    NSDictionary *edited = @{@"Macros/Macros_Latex.plist": Plist(macros), @"LatexPanel/completion.plist": Plist(shortCustomized),
+    NSDictionary *edited = @{@"Macros/Macros_Latex.plist": Plist(macros), @"MatrixPanel/matrixpanel_1.plist": Plist(matrix),
                              @"Macros/Macros_Tex.plist": Plist(nested),
                              @"Keyboard/autocompletion.plist": Plist(@{@"a": @"b"}), @"Menus/KeyEquivalents.plist": Plist(@{}),
                              @"CommandCompletion/CommandCompletion.txt": [@"\\mine\n" dataUsingEncoding:NSShiftJISStringEncoding],
@@ -134,8 +133,9 @@ int main(int argc, char **argv) { @autoreleasepool {
 
     // 3. Damaged: replaced by the copy inside TeXShop, the damaged one kept in the backups.
     NSData *garbage = [@"<plist><dict><key>broken" dataUsingEncoding:NSUTF8StringEncoding];
-    NSMutableDictionary *shortPanel = [completion mutableCopy];
+    NSMutableDictionary *shortPanel = [matrix mutableCopy];
     for (NSString *key in shortPanel.allKeys) if ([shortPanel[key] isKindOfClass:NSArray.class]) { shortPanel[key] = @[@"x"]; break; }
+    check(!TSLibraryShapeOfBundledCheck()(Plist(shortPanel), Bundled(@"MatrixPanel/matrixpanel_1.plist")), @"a Matrix panel file with an array shorter than TeXShop's is damaged");
     NSMutableDictionary *badTheme = [theme mutableCopy];
     // One color too short; the components of the colors are checked by the other theme, which is not a property list.
     // A color with three components: the colors are read with their alpha.
@@ -146,7 +146,6 @@ int main(int argc, char **argv) { @autoreleasepool {
     for (NSString *key in badMatrix.allKeys) if ([badMatrix[key] isKindOfClass:NSArray.class]) { NSMutableArray *a = [badMatrix[key] mutableCopy]; a[0] = @7; badMatrix[key] = a; }
     unsigned char latin1[] = {0x25, 0x20, 0xE9, 0x0A};
     NSDictionary *damaged = @{@"Macros/Macros_Latex.plist": Plist(@{@"submenu": @[@42]}),
-                              @"LatexPanel/completion.plist": Plist(shortPanel),
                               @"MatrixPanel/matrixpanel_1.plist": Plist(badMatrix),
                               @"HTML/Help.html": [NSData data],
                               @"Keyboard/autocompletion.plist": Plist(@{@"a": @[@"b"]}),
@@ -337,12 +336,17 @@ int main(int argc, char **argv) { @autoreleasepool {
           @"the next launch puts damaged macros of an engine in the backups");
 
     // 10. While TeXShop runs, a missing file is restored and nothing else is changed.
+    Put(garbage, @"MatrixPanel/matrixpanel_1.plist");
+    check(!TSLibraryRestoreMissingFile(Library(@"MatrixPanel/matrixpanel_1.plist"), TSLibraryBundledPath(@"MatrixPanel/matrixpanel_1.plist"), TSLibraryShapeOfBundledCheck()) &&
+          [[NSData dataWithContentsOfFile:Library(@"MatrixPanel/matrixpanel_1.plist")] isEqual:garbage], @"while running, a damaged file is left as it is");
+    [fm removeItemAtPath:Library(@"MatrixPanel/matrixpanel_1.plist") error:NULL];
+    check(TSLibraryRestoreMissingFile(Library(@"MatrixPanel/matrixpanel_1.plist"), TSLibraryBundledPath(@"MatrixPanel/matrixpanel_1.plist"), TSLibraryShapeOfBundledCheck()) &&
+          [[NSData dataWithContentsOfFile:Library(@"MatrixPanel/matrixpanel_1.plist")] isEqual:Bundled(@"MatrixPanel/matrixpanel_1.plist")], @"while running, a missing file is restored");
+    // completion.plist of a former version is the user's: left as it is, damaged or not, and not put back.
     Put(garbage, @"LatexPanel/completion.plist");
-    check(!TSLibraryRestoreMissingFile(Library(@"LatexPanel/completion.plist"), TSLibraryBundledPath(@"LatexPanel/completion.plist"), TSLibraryShapeOfBundledCheck(TSLibraryLaTeXPanelAnyLength())) &&
-          [[NSData dataWithContentsOfFile:Library(@"LatexPanel/completion.plist")] isEqual:garbage], @"while running, a damaged file is left as it is");
-    [fm removeItemAtPath:Library(@"LatexPanel/completion.plist") error:NULL];
-    check(TSLibraryRestoreMissingFile(Library(@"LatexPanel/completion.plist"), TSLibraryBundledPath(@"LatexPanel/completion.plist"), TSLibraryShapeOfBundledCheck(TSLibraryLaTeXPanelAnyLength())) &&
-          [[NSData dataWithContentsOfFile:Library(@"LatexPanel/completion.plist")] isEqual:Bundled(@"LatexPanel/completion.plist")], @"while running, a missing file is restored");
+    TSLibraryRepairAll();
+    check([[NSData dataWithContentsOfFile:Library(@"LatexPanel/completion.plist")] isEqual:garbage] && [BackupsOf(@"completion.plist") count] == 0,
+          @"a former completion.plist is left as it is");
 
     // 11. A theme of the user's own is checked against TeXShop's Lite theme, with or without a reference.
     NSMutableDictionary *mine = [theme mutableCopy];
@@ -369,8 +373,7 @@ MUTATIONS = {
     'open files ignored': ('        if (OpenElsewhere(file)) return NO;\n', ''),
     'own themes unchecked': ('        if (![reference isKindOfClass:NSDictionary.class]) {\n            NSString *lite', '        if (NO) {\n            NSString *lite'),
     'link replaced': ('    NSString *file = Destination(path);\n    if (!file) return NO;\n    NSData *reference', '    NSString *file = path;\n    NSData *reference'),
-    'short panels pass': ('if (![anyLength containsObject:key] && [value count] < [expected count]) return NO;', ''),
-    'every array any length': ('if (![anyLength containsObject:key] && ', 'if (NO && '),
+    'short panels pass': ('|| [value count] < [expected count]) return NO;', ') return NO;'),
     'three components': ('[value count] < 4', '[value count] < 3'),
     'colors not required': ('if (![value isKindOfClass:NSArray.class] || [value count] < 4 || !AllOfClass(value, NSNumber.class)) return NO;', 'if ([value isKindOfClass:NSArray.class] && ([value count] < 4 || !AllOfClass(value, NSNumber.class))) return NO;'),
     'macro items unchecked': ('        return macros[@"submenu"] == nil || MacroItems(macros[@"submenu"], 0);', '        return YES;'),

@@ -19,6 +19,17 @@
 #import "TSPrefPaneLayout.h"
 #import "TSPreferenceKey.h"
 #import "TSSpellingLanguage.h"
+#import "TSLaTeXPanelPaneController.h"
+#import "PanelEnvironment.h"
+#import "TSLaTeXPanelButtonGrid.h"
+#import "TSLaTeXPanelIconPicker.h"
+#import "TSTestDocumentView.h"
+#import "TSLaTeXPanelStore.h"
+#import "TSSettingsSidebarRow.h"
+#import "TSSettingsSearch.h"
+#import "TSLaTeXPanelButtonGrid.h"
+#import "TSLaTeXPanelCatalog.h"
+#import "TSLaTeXPanelStore.h"
 @interface TSPreferences (Probe)
 - (BOOL)prepareSettingsWindow;
 - (void)FillInColorWells;
@@ -40,6 +51,14 @@ static NSUInteger spellRefreshes;
 @implementation TSSpellSupport
 + (void)preferencesDidChange { spellRefreshes++; }
 @end
+// The text fields in a view and the views inside it.
+static NSArray<NSTextField *> *TSTextFieldsIn(NSView *view)
+{
+ NSMutableArray<NSTextField *> *fields=[NSMutableArray array];
+ if([view isKindOfClass:NSTextField.class])[fields addObject:(NSTextField *)view];
+ for(NSView *subview in view.subviews)[fields addObjectsFromArray:TSTextFieldsIn(subview)];
+ return fields;
+}
 @interface TSSettingsWindowController (Probe)
 - (CGFloat)tableView:(NSTableView *)table heightOfRow:(NSInteger)row;
 - (NSView *)tableView:(NSTableView *)table viewForTableColumn:(NSTableColumn *)column row:(NSInteger)row;
@@ -149,6 +168,7 @@ static void SaveNote(TSSettingsWindowController *shell,NSView *row,NSString *dir
 #include "SettingsVisibleText.inc"
 int main(int argc,char **argv){@autoreleasepool{
  TSInstallAppKitIsolation();[NSApplication sharedApplication];[NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+ TSInstallImageAssets();
  testDockTile=[ProductDockTile new];testDockTile.size=NSMakeSize(128,128);testDockTile.badgeLabel=@"7";
  TSReplaceTestMethod(class_getInstanceMethod(NSApplication.class,@selector(dockTile)),(IMP)IsolatedProductDock);
  fixture=[NSBundle bundleWithPath:@(argv[1])];
@@ -260,7 +280,7 @@ int main(int argc,char **argv){@autoreleasepool{
   printf("PASS: %lu wells of %lu themes without one to three paired colors, in both appearances, show the colors drawn\n",(unsigned long)compared,(unsigned long)named.count);
  }
  Check([factory[AutoSaveEnabledKey] isEqual:@"YES"] && ![[owner valueForKey:@"keepBackupButton"]isEnabled],@"Factory string YES disables backup at first opening");
- TSSettingsWindowController *shell=owner.settingsController;Check(shell.categoryIdentifiers.count==10,@"Ten approved categories");
+ TSSettingsWindowController *shell=owner.settingsController;Check(shell.categoryIdentifiers.count==11,@"Eleven approved categories");
  // Each category refresh is independent; repeated refresh cannot persist values.
  NSArray<NSArray<NSString *> *> *refreshCases=@[
   @[@"general",@"UseExternalEditor",@"externalEditorButton"],
@@ -402,7 +422,13 @@ int main(int argc,char **argv){@autoreleasepool{
    if([fixture.bundlePath.lastPathComponent isEqual:@"ja.bundle"]){
     NSDictionary *heights=[NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfURL:[fixture URLForResource:@"SettingsHeightReference" withExtension:@"json"]] options:0 error:NULL];
     double reference=[heights[@"categories"][category][@"height"]doubleValue];
-    Check(reference>0 && NSHeight(pane.frame)<=reference*[heights[@"maximum_ratio"]doubleValue],@"Content height is within 1.15 of the independent approved mockup");
+    // A pane with a mockup of its own size (LaTeX Panel): the pane itself against the mockup, and the frame of the
+    // category around it against the frame given apart from it (first audit 13).
+    double frame=[heights[@"categories"][category][@"frame"]doubleValue];
+    NSView *own=[category isEqual:TSSettingsCategoryLaTeXPanel] ? owner.latexPanelPane.view : nil;
+    CGFloat measured=own!=nil ? NSHeight(own.frame) : NSHeight(pane.frame);
+    Check(reference>0 && measured<=reference*[heights[@"maximum_ratio"]doubleValue],[NSString stringWithFormat:@"Content height is within 1.15 of the independent approved mockup (%@ %.1f of %.1f)",category,measured,reference]);
+    if(own!=nil)Check(frame>0 && NSHeight(pane.frame)-measured<=frame+0.5,[NSString stringWithFormat:@"The frame of %@ is the one given (%.1f of %.1f)",category,NSHeight(pane.frame)-measured,frame]);
    }
 
    [NSLayoutConstraint deactivateConstraints:geometry];[pane removeFromSuperview];[originalParent addSubview:pane];[NSLayoutConstraint activateConstraints:originalConstraints];[shell.window.contentView layoutSubtreeIfNeeded];
@@ -437,6 +463,101 @@ int main(int argc,char **argv){@autoreleasepool{
    }
   }
   [shell setSettingsSearchQuery:@""];
+ }
+ // Settings › LaTeX Panel over the catalog where TeXShop has it (Contents/Resources/LaTeXPanel): Symbols.52 chosen with its
+ // two shapes, and the settings search finding it by a command it came with.
+ {
+  // What the pane remembers of its choice is put back after, as it was.
+  NSDictionary *remembered=[TSIsolatedAppKitDefaults.values copy];
+  TSLaTeXPanelPaneController *latex=owner.latexPanelPane;
+  Check(TSLaTeXPanelCatalog.sharedCatalog!=nil && latex.store.catalog!=nil,@"LaTeX Panel has the catalog of the application");
+  Check([latex showGroup:@"Symbols" button:@"Symbols.52"] && [latex.grid cellOfButton:@"Symbols.52"]!=nil && latex.grid.cells.count==55 && latex.shapeTable.numberOfRows==2,@"LaTeX Panel chooses Symbols.52 of its 55 places and shows its two shapes");
+  // The picture of a shape TeXShop comes with is drawn, not its command: Symbols.52 as the asset catalog has \\emptyset.
+  {
+   TSLaTeXPanelGridCell *cell=[latex.grid cellOfButton:@"Symbols.52"];
+   TSLaTeXPanelGridItem *item=cell.item;
+   NSImage *picture=item.pictureName.length?[NSImage imageNamed:item.pictureName]:nil;
+   NSData *(^draw)(void)=^NSData *{NSBitmapImageRep *rep=[cell bitmapImageRepForCachingDisplayInRect:cell.bounds];[cell cacheDisplayInRect:cell.bounds toBitmapImageRep:rep];return rep.TIFFRepresentation;};
+   NSData *drawn=draw();
+   [cell setValue:[[TSLaTeXPanelGridItem alloc] initWithIdentifier:item.identifier title:item.title pictureName:nil accessibilityLabel:item.accessibilityLabel changed:item.changed shapeCount:item.shapeCount listedShapeCount:item.listedShapeCount enabled:item.enabled] forKey:@"item"];
+   NSData *asText=draw();
+   [cell setValue:item forKey:@"item"];
+   Check(picture!=nil && drawn.length && ![drawn isEqual:asText],[NSString stringWithFormat:@"LaTeX Panel draws the picture %@ of Symbols.52, not its command %@",item.pictureName,item.title]);
+  }
+  Check([shell setSettingsSearchQuery:@"varnothing"],@"A search for a command of LaTeX Panel is accepted");
+  BOOL found=NO;for(TSSettingsSearchResult *result in shell.searchResults)found|=[result.category isEqual:TSSettingsCategoryLaTeXPanel] && [result.targetIdentifier isEqual:@"latexpanel.button.Symbols.52"];
+  Check(found,@"The settings search finds Symbols.52 of LaTeX Panel by \\varnothing");
+  // A command two buttons have: two results, each with the name of its group under its title, in the row and in its
+  // height alike.
+  Check([shell setSettingsSearchQuery:@"circ"],@"A search for \\circ is accepted");
+  NSString *latexTitle=[(NSDictionary<NSString *,NSViewController *> *)[shell valueForKey:@"panes"] objectForKey:TSSettingsCategoryLaTeXPanel].title?:@"";
+  Check(latexTitle.length>0,@"LaTeX Panel has a name in the sidebar");
+  NSDictionary<NSString *,NSString *> *groupsOfButtons=@{@"latexpanel.button.Math.29":@"Math",@"latexpanel.button.Symbols.38":@"Symbols"};
+  NSMutableSet<NSString *> *labelled=[NSMutableSet set];
+  for(NSUInteger row=0;row<shell.searchResults.count;row++){
+   TSSettingsSearchResult *result=shell.searchResults[row];
+   NSString *group=groupsOfButtons[result.targetIdentifier];
+   if(group==nil)continue;
+   NSString *label=[NSString stringWithFormat:@"%@ › %@",latexTitle,[latex.store.catalog titleOfGroup:group language:latex.store.catalog.currentLanguage]];
+   NSView *cell=[shell tableView:shell.categoryTable viewForTableColumn:shell.categoryTable.tableColumns.firstObject row:(NSInteger)row];
+   BOOL shown=NO;for(NSTextField *field in TSTextFieldsIn(cell))shown|=[field.stringValue isEqual:label];
+   CGFloat height=[shell tableView:shell.categoryTable heightOfRow:(NSInteger)row];
+   CGFloat expected=[TSSettingsSidebarRow heightForSearchTitle:result.title categoryTitle:label cellWidth:shell.categoryTable.tableColumns.firstObject.width];
+   Check(shown && height==expected && [result.context isEqual:[latex.store.catalog titleOfGroup:group language:latex.store.catalog.currentLanguage]],[NSString stringWithFormat:@"The result %@ shows %@ (row %d, height %.1f of %.1f)",result.targetIdentifier,label,shown,height,expected]);
+   [labelled addObject:result.targetIdentifier];
+  }
+  Check(labelled.count==2,[NSString stringWithFormat:@"\\circ finds Math.29 and Symbols.38 as two results %@",labelled]);
+  [shell setSettingsSearchQuery:@""];
+  // Pictures of the pane as it is used (with an output folder only): a button TeXShop comes with, a custom button with
+  // its tokens, the search, the sheet of icons (both kinds) and the test document after Test, in both appearances.
+  if(argc>2){
+   NSString *directory=@(argv[2]);
+   latex.alertPresenter=^(NSAlert *alert,void (^completion)(NSModalResponse)){completion(NSAlertSecondButtonReturn);};
+   latex.iconSheetPresenter=^(TSLaTeXPanelIconPicker *picker){[picker cancel:nil];};
+   // In the window of Settings, as it is shown: the category chosen and laid out first, so the pictures are drawn by
+   // the window they are in (first audit: taken out of a window, they came out upside down).
+   Check([shell selectCategoryIdentifier:TSSettingsCategoryLaTeXPanel],@"Settings › LaTeX Panel chosen before its pictures");
+   [shell.window.contentView layoutSubtreeIfNeeded];
+   NSView *view=latex.view;
+   Check(view.window==shell.window,@"the pane is in the window of Settings when its pictures are taken");
+   void (^save)(NSView *,NSString *)=^(NSView *what,NSString *name){
+    for(NSString *appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
+     shell.window.appearance=[NSAppearance appearanceNamed:appearance];what.appearance=[NSAppearance appearanceNamed:appearance];
+     [shell.window.contentView layoutSubtreeIfNeeded];[what.window.contentView layoutSubtreeIfNeeded];
+     Save(what,[directory stringByAppendingPathComponent:[NSString stringWithFormat:@"latexpanel-%@-%@.png",name,[appearance isEqual:NSAppearanceNameAqua]?@"light":@"dark"]]);
+    }
+    what.appearance=nil;
+   };
+   [latex showGroup:@"Symbols" button:@"Symbols.52"];
+   save(view,@"1-builtin");
+   [latex showGroup:@"Customized" button:nil];
+   [latex addButtonAtTag:20];
+   [latex typeCommand:@"\\frac{#SEL#}{#INS#}•"];
+   [latex addButtonAtTag:21];
+   [latex typeCommand:@"\\mathbb{#SEL#}"];
+   [latex typeTitle:@"ℝ"];
+   [latex showGroup:@"Customized" button:[latex.store placedButtonOfTag:20 inGroup:@"Customized"].identifier];
+   save(view,@"2-custom");
+   [latex showGroup:@"Math" button:@"Math.0"];
+   [latex setSearchText:@"frac"];
+   save(view,@"3-search");
+   [latex setSearchText:@""];
+   [latex showGroup:@"Greek" button:nil];
+   [latex selectButton:[latex.store buttonOfTag:0 inGroup:@"Greek"].identifier];
+   TSLaTeXPanelIconPicker *picker=latex.iconPicker;
+   [picker prepareWithIcon:nil command:@"\\alpha "];
+   save(picker.panel.contentView,@"4-icons-latex");
+   [picker showKind:TSLaTeXPanelIconKindSymbols];
+   [picker setFilter:@"arrow"];
+   save(picker.panel.contentView,@"5-icons-symbols");
+   [picker setFilter:@""];
+   [latex showGroup:@"Customized" button:[latex.store placedButtonOfTag:20 inGroup:@"Customized"].identifier];
+   [latex testShape:nil];
+   save(view,@"6-test");
+   [latex.testDocument resetText];
+  }
+  TSIsolatedAppKitDefaults.values=[remembered mutableCopy];
+  [latex.store takeInStoredValue];
  }
  {
   // The paper of light pages has its own heading, in the Background column right above the
@@ -573,7 +694,9 @@ int main(int argc,char **argv){@autoreleasepool{
   }
   [shell.window setContentSize:original];[shell.window.contentView layoutSubtreeIfNeeded];
  }
- NSMutableDictionary *current=[[TSIsolatedAppKitDefaults dictionaryRepresentation]mutableCopy];[current removeObjectForKey:TSSettingsSelectedCategoryKey];NSMutableDictionary *before=[saved mutableCopy];[before removeObjectForKey:TSSettingsSelectedCategoryKey];Check([current isEqual:before],@"Opening and navigating changes only remembered category");
+ NSMutableDictionary *current=[[TSIsolatedAppKitDefaults dictionaryRepresentation]mutableCopy];[current removeObjectForKey:TSSettingsSelectedCategoryKey];NSMutableDictionary *before=[saved mutableCopy];[before removeObjectForKey:TSSettingsSelectedCategoryKey];
+ // AppKit records NSVisualBidiSelectionEnabled once text is set in a text view (the fields of LaTeX Panel); not a setting of TeXShop.
+ [current removeObjectForKey:@"NSVisualBidiSelectionEnabled"];[before removeObjectForKey:@"NSVisualBidiSelectionEnabled"];Check([current isEqual:before],@"Opening and navigating changes only remembered category");
  [shell selectCategoryIdentifier:TSSettingsCategoryDocuments];
  id windowManager=[NSClassFromString(@"TSWindowManager") performSelector:@selector(sharedInstance)];
  NSWindow *sourceWindow=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,200,200) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];

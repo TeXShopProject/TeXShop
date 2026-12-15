@@ -41,6 +41,10 @@
       "symbol": "keyboard",
       "color": "#5F5E5A"
     },
+    "latexpanel": {
+      "symbol": "square.grid.3x3.square",
+      "color": "#D85A30"
+    },
     "updates": {
       "symbol": "arrow.triangle.2.circlepath",
       "color": "#1D9E75"

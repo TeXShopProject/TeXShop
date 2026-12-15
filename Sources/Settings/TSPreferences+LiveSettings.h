@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSPreferences.h"
 #import "TSSettingsThemeList.h"
+@class TSLaTeXPanelPaneController;
 @class TSThemeFileStore;
 
 // Nullability applies only to the live-settings API, not the legacy nib outlets.
@@ -16,6 +17,8 @@ NS_ASSUME_NONNULL_BEGIN
 // The theme whose colors the wells show, chosen in the theme list.
 @property (copy, nullable) NSString *editingThemeTitle;
 @property (strong, nullable) TSSettingsThemeList *themeList;
+// Settings › LaTeX Panel.
+@property (strong, nullable) TSLaTeXPanelPaneController *latexPanelPane;
 @end
 NS_ASSUME_NONNULL_END
 

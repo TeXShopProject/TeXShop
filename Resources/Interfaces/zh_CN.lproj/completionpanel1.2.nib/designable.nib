@@ -5075,7 +5075,7 @@
 										</object>
 										<string key="NSFrame">{{10, 25}, {360, 141}}</string>
 									</object>
-									<string key="NSLabel">自定义</string>
+									<string key="NSLabel">文档</string>
 									<reference key="NSColor" ref="884269002"/>
 									<reference key="NSTabView" ref="430864340"/>
 								</object>

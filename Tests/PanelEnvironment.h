@@ -2,10 +2,14 @@
 // What the Matrix and LaTeX panels need from the application when a check loads them with their
 // controllers: the factory defaults (LPanelOutlines; TS_FACTORY_DEFAULTS), atLeastMojave as
 // TSAppDelegate sets it, and the pictures the panels name, which come from the application's asset catalog
-// and are read here from Resources/Images.xcassets (TS_IMAGE_ASSETS). panel_environment in panel_sources.py
-// sets both variables and an isolated home with ~/Library/TeXShop/LatexPanel and MatrixPanel.
+// and are read here from Resources/Images.xcassets (TS_IMAGE_ASSETS), and the store of the LaTeX Panel's buttons
+// over the catalog in the source tree (TS_LATEXPANEL_CATALOG; the generic icons beside it), the standard defaults and
+// the isolated home.
+// panel_environment in panel_sources.py sets the variables and an isolated home with ~/Library/TeXShop/MatrixPanel.
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
+#import "TSLaTeXPanelStore.h"
+#import "TSLaTeXPanelLayout.h"
 extern BOOL atLeastMojave;
 static IMP TSOriginalImageNamed;
 // An image set as the asset catalog gives it: a PDF keeps its size in points and its vectors, and an image
@@ -42,10 +46,24 @@ static NSImage *TSImageNamedFromAssets(id cls, SEL sel, NSString *name) {
     [result setName:name];
     return result;
 }
+// The pictures of the asset catalog where a check gives TS_IMAGE_ASSETS, as the application has them; also for checks
+// that record pictures of the settings (run-settings-product-shell.py, run-settings-sidebar.py).
+static void TSInstallImageAssets(void) {
+    if (!TSOriginalImageNamed)
+        TSOriginalImageNamed = method_setImplementation(class_getClassMethod(NSImage.class, @selector(imageNamed:)), (IMP)TSImageNamedFromAssets);
+}
 static void TSInstallPanelEnvironment(void) {
     atLeastMojave = YES;
     const char *factory = getenv("TS_FACTORY_DEFAULTS");
     if (factory) [NSUserDefaults.standardUserDefaults registerDefaults:[NSDictionary dictionaryWithContentsOfFile:@(factory)] ?: @{}];
-    if (!TSOriginalImageNamed)
-        TSOriginalImageNamed = method_setImplementation(class_getClassMethod(NSImage.class, @selector(imageNamed:)), (IMP)TSImageNamedFromAssets);
+    const char *catalog = getenv("TS_LATEXPANEL_CATALOG");
+    TSLaTeXPanelCatalog *buttons = catalog ? [[TSLaTeXPanelCatalog alloc] initWithContentsOfURL:[NSURL fileURLWithPath:@(catalog)]] : nil;
+    // The generic icons beside the catalog, as the application has them.
+    if (catalog)
+        TSLaTeXPanelPictures.genericIconsFolder = [[[NSURL fileURLWithPath:@(catalog)] URLByDeletingLastPathComponent] URLByAppendingPathComponent:@"GenericIcons" isDirectory:YES];
+    if (buttons)
+        [TSLaTeXPanelStore setSharedStore:[[TSLaTeXPanelStore alloc] initWithDefaults:NSUserDefaults.standardUserDefaults catalog:buttons
+            libraryFolder:[NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library"]]
+             backupFolder:[NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/TeXShop/Backups"]]]];
+    TSInstallImageAssets();
 }

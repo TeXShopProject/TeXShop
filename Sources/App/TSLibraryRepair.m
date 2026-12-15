@@ -26,7 +26,7 @@ static BOOL AllOfClass(NSArray *array, Class class)
     return YES;
 }
 
-TSLibraryFileCheck TSLibraryShapeOfBundledCheck(NSSet<NSString *> *anyLength)
+TSLibraryFileCheck TSLibraryShapeOfBundledCheck(void)
 {
     return ^BOOL(NSData *data, NSData *bundled) {
         NSDictionary *mine = PropertyList(data), *theirs = PropertyList(bundled);
@@ -35,9 +35,8 @@ TSLibraryFileCheck TSLibraryShapeOfBundledCheck(NSSet<NSString *> *anyLength)
         for (id key in theirs) {
             id expected = theirs[key], value = mine[key];
             if ([expected isKindOfClass:NSArray.class]) {
-                // The panels read most arrays at fixed positions; the ones in anyLength they read as far as they go.
-                if (![value isKindOfClass:NSArray.class]) return NO;
-                if (![anyLength containsObject:key] && [value count] < [expected count]) return NO;
+                // The panel reads the arrays at fixed positions.
+                if (![value isKindOfClass:NSArray.class] || [value count] < [expected count]) return NO;
                 Class element = [[expected firstObject] isKindOfClass:NSString.class] ? NSString.class : nil;
                 if (element && !AllOfClass(value, element)) return NO;
             }
@@ -122,12 +121,6 @@ TSLibraryFileCheck TSLibraryReadableCheck(void)
 TSLibraryFileCheck TSLibraryNonEmptyCheck(void)
 {
     return ^BOOL(NSData *data, NSData *bundled) { return data.length > 0; };
-}
-
-NSSet<NSString *> *TSLibraryLaTeXPanelAnyLength(void)
-{
-    // The Customized buttons are as many as the pairs in the list (TSLaTeXPanelController).
-    return [NSSet setWithObject:@"Customized"];
 }
 
 NSString *TSLibraryBackupFolder(void)
@@ -565,8 +558,7 @@ static void Repair(NSString *relative, TSLibraryFileCheck check)
 void TSLibraryRepairAll(void)
 {
     Repair(@"Macros/Macros_Latex.plist", TSLibraryMacrosCheck());
-    Repair(@"LatexPanel/completion.plist", TSLibraryShapeOfBundledCheck(TSLibraryLaTeXPanelAnyLength()));
-    Repair(@"MatrixPanel/matrixpanel_1.plist", TSLibraryShapeOfBundledCheck(nil));
+    Repair(@"MatrixPanel/matrixpanel_1.plist", TSLibraryShapeOfBundledCheck());
     Repair(@"Keyboard/autocompletion.plist", TSLibraryStringDictionaryCheck());
     Repair(@"Menus/KeyEquivalents.plist", TSLibraryDictionaryCheck());
     Repair(@"CommandCompletion/CommandCompletion.txt", TSLibraryReadableCheck());

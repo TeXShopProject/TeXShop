@@ -4,7 +4,6 @@
 "Tags" = "Tags";
 "Typeset" = "Typeset";
 "LaTeX Panel..." = "LaTeX Panel...";
-"Edit LaTeX Panel Buttons…" = "Edit LaTeX Panel Buttons…";
 "Close LaTeX Panel" = "Close LaTeX Panel";
 "Matrix Panel..." = "Matrix Panel...";
 "Close Matrix Panel" = "Close Matrix Panel";
@@ -675,3 +674,54 @@
 "A PNG file of the same name was already made in this conversion." = "A PNG file of the same name was already made in this conversion.";
 "%@, page %ld" = "%@, page %ld";
 "%@ could not be checked: %@" = "%@ could not be checked: %@";
+
+/* Settings › LaTeX Panel, and the LaTeX Panel */
+"%@, shape %lu" = "%@, shape %lu";
+"%lu shapes" = "%lu shapes";
+"1 shape" = "1 shape";
+"(Blank)" = "(Blank)";
+"(Empty)" = "(Empty)";
+"Add Button" = "Add Button";
+"Add Shape" = "Add Shape";
+"Changed" = "Changed";
+"Default" = "Default";
+"Edit Button…" = "Edit Button…";
+"Add Button…" = "Add Button…";
+"Export…" = "Export…";
+"Import…" = "Import…";
+"Insert “%@”" = "Insert “%@”";
+"LaTeX Panel Settings…" = "LaTeX Panel Settings…";
+"Move to Row %ld, Column %ld" = "Move to Row %ld, Column %ld";
+"Shapes" = "Shapes";
+"Show LaTeX Panel" = "Show LaTeX Panel";
+"%@ (%lu)" = "%@ (%lu)";
+"Choose" = "Choose";
+"Content" = "Content";
+"Content:" = "Content:";
+"Delete Button…" = "Delete Button…";
+"Delete the button “%@”?" = "Delete the button “%@”?";
+"Description:" = "Description:";
+"Display:" = "Display:";
+"Filter by Content or Title" = "Filter by Content or Title";
+"Filter by Content" = "Filter by Content";
+"Front" = "Front";
+"Hide LaTeX Panel" = "Hide LaTeX Panel";
+"Icon" = "Icon";
+"LaTeX Panel" = "LaTeX Panel";
+"LaTeX" = "LaTeX";
+"New Shape" = "New Shape";
+"No Button Selected" = "No Button Selected";
+"No Matching Icons" = "No Matching Icons";
+"No Removed Default Shapes" = "No Removed Default Shapes";
+"Remove Shape" = "Remove Shape";
+"Restore Default…" = "Restore Default…";
+"Restore Removed Default Shape" = "Restore Removed Default Shape";
+"Restore the button “%@” to its default?" = "Restore the button “%@” to its default?";
+"Test" = "Test";
+"Title" = "Title";
+"Title:" = "Title:";
+"You can’t undo this action." = "You can’t undo this action.";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "The LaTeX Panel’s buttons could not be carried over.";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again.";

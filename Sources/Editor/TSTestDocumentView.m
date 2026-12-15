@@ -1,38 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSTestDocumentView.h"
+#import "TSSpecialInsertion.h"
+#import "NSText-Extras.h"
 #import "TSAdvancedFindFieldStyle.h"
 #import "TSSyntaxHighlighter.h"
 #import "TSSyntaxTeXScanner.h"
 #import "TSThemeSystemColor.h"
-#import "NSMutableString-Extras.h"
-#import "NSText-Extras.h"
 
 BOOL TSInsertSpecialText(NSTextView *textView, NSString *string, NSString *_Nullable undoActionName,
                          NSString *_Nonnull (^_Nullable filter)(NSString *text))
 {
-    NSMutableString *buffer = [NSMutableString stringWithString:string];
-    NSRange oldRange = textView.selectedRange;
-    NSString *oldString = [textView.string substringWithRange:oldRange];
-    // Every #SEL# becomes the selected text, every #PASTE# the text on the clipboard.
-    [buffer replaceOccurrencesOfString:@"#SEL#" withString:oldString options:0 range:NSMakeRange(0, buffer.length)];
-    [buffer replacePasteMarkersWithClipboardText];
-    // The insertion point goes where the first #INS# was, which is removed; without one, after the text.
-    NSRange insertion = [buffer rangeOfString:@"#INS#" options:NSLiteralSearch];
-    if (insertion.location != NSNotFound)
-        [buffer replaceCharactersInRange:insertion withString:@""];
-    NSString *newString = filter ? filter(buffer) : buffer;
-    // Apple's "Subclassing NSTextView / Notifying About Changes to the Text": the change is bracketed by
-    // shouldChangeTextInRange:replacementString: and didChangeText, which also make it one change to undo.
-    if (![textView shouldChangeTextInRange:oldRange replacementString:newString])
-        return NO;
-    [textView replaceCharactersInRange:oldRange withString:newString];
-    [textView didChangeText];
-    NSString *name = undoActionName;
-    if (name != nil)
-        [textView.undoManager setActionName:name];
-    if (insertion.location != NSNotFound)
-        textView.selectedRange = NSMakeRange(oldRange.location + insertion.location, 0);
-    return YES;
+    // As a source window inserts it (-[TSDocument insertSpecial:undoKey:]).
+    return TSInsertSpecialIntoTextView(textView, [TSSpecialInsertionTemplate templateWithString:string], undoActionName, filter);
 }
 
 // An excerpt from the appendix of the TeXShop manual by Richard Koch, modernized.

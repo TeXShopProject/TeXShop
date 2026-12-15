@@ -4,7 +4,6 @@
 "Tags" = "Markierungen";
 "Typeset" = "Setzen";
 "LaTeX Panel..." = "LaTeX-Palette …";
-"Edit LaTeX Panel Buttons…" = "Tasten der LaTeX-Palette bearbeiten …";
 "Close LaTeX Panel" = "LaTeX-Palette schließen";
 "Matrix Panel..." = "Matrix-Palette …";
 "Close Matrix Panel" = "Matrix-Palette schließen";
@@ -679,3 +678,54 @@
 "A PNG file of the same name was already made in this conversion." = "Eine PNG-Datei gleichen Namens wurde bei dieser Konvertierung bereits erstellt.";
 "%@, page %ld" = "%@, Seite %ld";
 "%@ could not be checked: %@" = "%@ konnte nicht geprüft werden: %@";
+
+/* Settings › LaTeX Panel, and the LaTeX Panel */
+"%@, shape %lu" = "%@, Form %lu";
+"%lu shapes" = "%lu Formen";
+"1 shape" = "1 Form";
+"(Blank)" = "(Leerraum)";
+"(Empty)" = "(Leer)";
+"Add Button" = "Taste hinzufügen";
+"Add Shape" = "Form hinzufügen";
+"Changed" = "Geändert";
+"Default" = "Standard";
+"Edit Button…" = "Taste bearbeiten …";
+"Add Button…" = "Taste hinzufügen …";
+"Export…" = "Exportieren …";
+"Import…" = "Importieren …";
+"Insert “%@”" = "„%@“ einsetzen";
+"LaTeX Panel Settings…" = "Einstellungen der LaTeX-Palette …";
+"Move to Row %ld, Column %ld" = "In Zeile %ld, Spalte %ld bewegen";
+"Shapes" = "Formen";
+"Show LaTeX Panel" = "LaTeX-Palette anzeigen";
+"%@ (%lu)" = "%@ (%lu)";
+"Choose" = "Auswählen";
+"Content" = "Inhalt";
+"Content:" = "Inhalt:";
+"Delete Button…" = "Taste löschen …";
+"Delete the button “%@”?" = "Taste „%@“ löschen?";
+"Description:" = "Beschreibung:";
+"Display:" = "Anzeige:";
+"Filter by Content or Title" = "Nach Inhalt oder Titel filtern";
+"Filter by Content" = "Nach Inhalt filtern";
+"Front" = "Vorne";
+"Hide LaTeX Panel" = "LaTeX-Palette ausblenden";
+"Icon" = "Icon";
+"LaTeX Panel" = "LaTeX-Palette";
+"LaTeX" = "LaTeX";
+"New Shape" = "Neue Form";
+"No Button Selected" = "Keine Taste ausgewählt";
+"No Matching Icons" = "Keine passenden Icons";
+"No Removed Default Shapes" = "Keine entfernten Standardformen";
+"Remove Shape" = "Form entfernen";
+"Restore Default…" = "Standard wiederherstellen …";
+"Restore Removed Default Shape" = "Entfernte Standardform wiederherstellen";
+"Restore the button “%@” to its default?" = "Taste „%@“ auf Standard zurücksetzen?";
+"Test" = "Testen";
+"Title" = "Titel";
+"Title:" = "Titel:";
+"You can’t undo this action." = "Diese Aktion kann nicht widerrufen werden.";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "Die Tasten der LaTeX-Palette konnten nicht übernommen werden.";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "Die Einstellungen der LaTeX-Palette konnten nicht in „%@“ gesichert werden. Ihre Einstellungen wurden nicht geändert. Prüfen Sie, ob Sie in diesen Ordner schreiben können, und öffnen Sie TeXShop dann neu.";

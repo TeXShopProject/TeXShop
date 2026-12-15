@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Die LaTeX-Palette anpassen</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX-Palette; Seite Eigene; completion.plist; Ordner LatexPanel; Tasten">
+<meta name="description" content="LaTeX-Palette; Einstellungen; Tasten; Formen; vordere Form; Inhalt; Titel; Icon; Beschreibung; Marken; freie Plätze; eigene Tasten; Standard wiederherstellen; Testdokument; completion.plist">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -22,15 +22,30 @@
 </ul>
 </nav>
 <main id="content">
-<h1>Die LaTeX-Palette anpassen</h1>
+<h1><a name="latexpanel"></a>Die LaTeX-Palette anpassen</h1>
+<p>Die Tasten der LaTeX-Palette werden in Einstellungen › LaTeX-Palette geändert. Änderungen werden sofort gesichert und erscheinen gleich in der Palette. „Taste bearbeiten …“ im Menü einer Taste der Palette (bei gedrückter ctrl-Taste klicken) öffnet diese Kategorie mit dieser Taste ausgewählt, und „Taste hinzufügen …“ im Menü eines freien Platzes fügt dort eine eigene Taste hinzu. Die Zahnradtaste der Palette öffnet die Kategorie auf der Seite der Taste, deren Code zuletzt eingefügt wurde. „LaTeX-Palette anzeigen“ unten links zeigt die Palette an, „LaTeX-Palette ausblenden“ blendet sie aus.</p>
 
-<p>Die LaTeX-Palette (Fenster › LaTeX-Palette …) hat eine Seite „Eigene“ mit bis zu sechzehn eigenen Tasten. Die Namen der übrigen Tasten lassen sich nicht ändern, wohl aber der Text, den sie einfügen.</p>
-<p>Beides wird in der Datei ~/Library/TeXShop/LatexPanel/completion.plist festgelegt. Öffnen Sie sie mit der Stifttaste rechts neben den unteren Reitern der Palette in TeXShop und lesen Sie die Kommentare am Anfang, die den Aufbau der Datei erklären. Jede Seite hat eine Liste der Texte, die ihre Tasten einfügen, in der Reihenfolge der Tasten. In diesen Texten steht #SEL# für den ausgewählten Text und #INS# für die Stelle, an die die Einfügemarke kommt.</p>
-<p>Die Tasten der Seite „Eigene“ stehen in der Liste namens Customized. Jede Taste ist ein Paar von Zeichenketten: ihr Name, dann der Text, den sie einfügt. Zum Beispiel ergibt</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>eine Taste, die <code>\section{}</code> um den ausgewählten Text einfügt, mit der Einfügemarke in den Klammern. Die Taste zeigt <code>\section</code>, den Befehl, den sie einfügt: Die zwölf eigenen Tasten, mit denen die Datei kommt, zeigen ihre Befehle, solange sie ihre Namen an ihrer Stelle behalten. Eine Taste, die Sie hinzufügen oder umbenennen, zeigt den Namen, den Sie ihr geben.</p>
-<p>Sichern Sie die Datei in UTF-8. Die Palette zeigt Ihre Änderungen, sobald die Datei gesichert ist. Ist die gesicherte Datei nicht verwendbar, bleiben die Tasten und die Datei, wie sie sind, sodass Sie die Datei korrigieren können. Behalten Sie jeden Eintrag in den Listen der anderen Seiten bei: Ist die Datei nicht verwendbar, wenn die Palette zum ersten Mal erscheint, verwendet TeXShop seine eigene Kopie, ersetzt die Datei beim nächsten Start und bewahrt Ihre in ~/Library/TeXShop/Backups auf. Fehlt die Datei, wenn die Palette zum ersten Mal erscheint, legt TeXShop sofort seine eigene Kopie an ihre Stelle.</p>
+<h2>Eine Taste auswählen</h2>
+<p>Wählen Sie wie in der Palette eine Seite mit den zwei Reihen von Tabs und klicken Sie dann auf eine Taste; in kein Dokument wird etwas eingefügt. Geben Sie im Suchfeld über den Tasten Text ein, um Tasten nach Inhalt oder Titel zu finden: Die anderen Tasten werden abgeblendet, und jeder Tab zeigt, wie viele Tasten seiner Seite gefunden wurden. Ein Punkt kennzeichnet eine mitgelieferte Taste, deren Inhalt geändert wurde. Eigene Tasten sind hellblau, mit einem Dreieck in der oberen linken Ecke.</p>
+
+<h2>Formen</h2>
+<p>Die Liste zeigt die Formen der ausgewählten Taste. In der Spalte „Vorne“ wählen Sie die Form, die die Taste zeigt und einfügt; das zählt nicht als Änderung. „Anzeige“ zeigt das Icon oder den Titel jeder Form, „Inhalt“ den Text, den sie einfügt. Unter der Liste fügt + eine Form hinzu und − entfernt die ausgewählte. Bei einer mitgelieferten Taste bietet + „Neue Form“ und jede entfernte Standardform an, die an ihren Platz in der Liste zurückkehrt.</p>
+
+<h2>Inhalt, Anzeige und Beschreibung</h2>
+<p>„Inhalt“ ist der Text, den die ausgewählte Form einfügt. Der ausgewählte Text, die Einfügemarke nach dem Einfügen, der Text aus der Zwischenablage, Zeilenumbrüche, Tabulatoren und Marken werden als Tokens gezeigt; das Menü „Einfügen“ neben dem Feld fügt sie ein, ebenso „Marke mit Notiz“. Wahl-Return gibt einen Zeilenumbruch ein, Wahl-Tab einen Tabulator. Eine Marke (•) wird so eingefügt, wie sie ist, damit „Bearbeiten“ › „Marken“ › „Nächste Marke“ sie auswählt.</p>
+<p>Unter „Anzeige“ wählen Sie „Titel“ oder „Icon“. Mit „Titel“ zeigt die Taste den im Feld „Titel“ eingegebenen Titel; ist es leer, wird der Titel aus dem Inhalt gebildet. Mit „Icon“ zeigt die Taste ein Icon: Klicken Sie darauf, um in einem Sheet ein anderes zu wählen. Dort enthält „LaTeX“ die Bilder der Palette und Vorlagen für Formeln, „Symbole“ Symbole, und das Suchfeld filtert sie nach Name oder Inhalt. Wählen Sie „Icon“ für eine Form ohne Icon, öffnet sich das Sheet sofort. Eine Änderung des Inhalts ändert weder Titel noch Icon noch Beschreibung.</p>
+<p>„Beschreibung“ sagt, wofür die Form da ist; die Palette zeigt sie im Menü des Winkels und im Tooltip der Taste, außer wenn der Titel der Taste genau der Code ist, den sie einfügt.</p>
+
+<h2>Wiederherstellen und löschen</h2>
+<p>„Standard wiederherstellen …“ setzt eine mitgelieferte Taste auf ihren Standardinhalt und ihre Standardformen zurück, mit der Standardform vorne. „Taste löschen …“ löscht eine eigene Taste; eine Taste, in die nichts geschrieben ist, wird ohne Rückfrage gelöscht. Beides kann nicht widerrufen werden.</p>
+
+<h2>Eigene Tasten</h2>
+<p>Die freien Plätze der Seiten sind gepunktet umrandet und mit + versehen; die Seite „Dokument“ hat zwölf. Klicken Sie auf einen, um dort eine eigene Taste hinzuzufügen. Ziehen Sie eine eigene Taste auf einen freien Platz derselben Seite, um sie zu bewegen, oder auf eine andere eigene Taste, um beide zu tauschen. Mitgelieferte Tasten lassen sich nicht bewegen. In der Palette hat eine eigene Taste ein kleines Dreieck in der Ecke, und die freien Plätze zeigen nichts.</p>
+
+<h2>Testdokument</h2>
+<p>„Testen“ fügt die in der Liste ausgewählte Form wie ein Quelltextfenster in das Testdokument unten ein. „Bearbeiten“ › „Widerrufen“ (<kbd>⌘Z</kbd>) nimmt das zurück. In Ihre Dokumente wird nichts eingefügt.</p>
+<h2>Das frühere Verfahren: completion.plist</h2>
+<p>Frühere Versionen von TeXShop bewahrten den Code der Tasten in der Datei <code>~/Library/TeXShop/LatexPanel/completion.plist</code> auf, die von Hand bearbeitet wurde. Beim ersten Start dieser Version von TeXShop werden die eigenen Tasten aus dieser Datei und die in der Palette gewählten Formen einmal übernommen: Eine Taste dieser Datei, die gegenüber der von TeXShop mitgelieferten geändert wurde, wird zu einer eigenen Taste an einem freien Platz, zuerst auf der Seite „Dokument“. Die anderen Tasten beginnen so, wie diese Version sie hat; Änderungen an ihnen bleiben in der Datei und können in Einstellungen › LaTeX-Palette erneut vorgenommen werden. Spätere Änderungen an der Datei werden nicht verwendet; ändern Sie die Tasten in Einstellungen › LaTeX-Palette. Frühere Versionen von TeXShop verwenden die Datei weiterhin.</p>
 </main>
 </body>
 </html>

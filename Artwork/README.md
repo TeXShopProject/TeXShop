@@ -73,31 +73,32 @@ on `PATH`.
 
 # Pictures of the LaTeX Panel buttons
 
-`LaTeXPanel/latex-panel-images.tex` draws what the buttons of the Math, Symbols
-and Greek pages of the LaTeX Panel insert, as TeX sets it in Computer Modern and
-the AMS fonts. Each is a 30 × 37 pt PDF in `Resources/Images.xcassets`, with a
-second PDF for the dark appearance: `m1`–`m55` for Math, `s1`–`s55` for Symbols
-and `g1`–`g41` for Greek, numbered as the entries of their groups in
-`Resources/TeXShop/LatexPanel/completion.plist` from 1. A symbol is set at one
-size and made smaller only where it would not fit; the braces from `\{` to
-`\Bigg\{` and `\}` share a smaller size, so that the sizes of `\big` to `\Bigg`
-can be told apart. The brackets and bars after them (`[`, `]`, `|`, `\|`) are set at
-the size of the other symbols, taller than `\propto` as in a document; at the size
-of the braces they were hairlines hard to tell from each other.
-`Tests/run-latex-panel-delimiter-images.py` checks this.
+`LaTeXPanel/latex-panel-images.tex` draws what the buttons of the symbol pages of
+the LaTeX Panel insert, as TeX sets it in Computer Modern and the AMS fonts. Each
+is a 30 × 37 pt PDF in `Resources/Images.xcassets`, with a second PDF for the dark
+appearance. A symbol is set at one size and made smaller only where it would not
+fit.
 
-The other shapes that some buttons offer in the menu at their corner follow, named
-after the button's own image with `v` and the number of the shape (`m7v2` for
-`\varnothing`, `s45v2` and `s45v3` for `\leq` and `\leqq`), in the order of `VARIANTS`
-in `generate-latex-panel-images.py`; `TSLaTeXPanelVariantDefinitions` in
-`TSLaTeXPanelController.m` lists the same shapes with their commands.
+Which pictures there are comes from the layout of the panel, the JSON file that
+`Tests/make-latexpanel-catalog.py` also makes `Resources/LaTeXPanel/DefaultButtons.plist`
+from: each shape names its picture (`Image.Stem`) and says whether it is drawn
+anew, redrawn, kept as it is, shared with another shape or shown as text
+(`Image.Kind`). The TeX file has one `\img{stem}{…}` for each picture; a picture
+the layout names and the TeX file does not draw stops the run.
+
+The bracket keys of the Symbols page draw their pair as it is, then `\big`, `\Big`,
+`\bigg` and `\Bigg` at one scale and on one baseline, with zero to four short
+ticks in the lower left telling the size, and `\left` … `\right` in small
+typewriter type. `Tests/run-latex-panel-delimiter-images.py` checks them.
 
 Regenerate the image sets from the repository root:
 
 ```sh
-python3 Artwork/LaTeXPanel/generate-latex-panel-images.py
+python3 Artwork/LaTeXPanel/generate-latex-panel-images.py --layout <layout JSON>
 ```
 
-It needs `lualatex` from TeX Live and `gs` on `PATH`. Both scripts share
+Without `--layout` (or `LATEX_PANEL_LAYOUT`) the layout is looked for next to the
+repository. Only the pictures drawn anew or redrawn are written unless `--all` is
+given. It needs `lualatex` from TeX Live and `gs` on `PATH`. Both scripts share
 `vector_images.py`, which makes and checks every image in a temporary folder
 before any image set is changed.

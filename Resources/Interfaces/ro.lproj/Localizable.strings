@@ -4,7 +4,6 @@
 "Tags" = "Etichete";
 "Typeset" = "Compilare";
 "LaTeX Panel..." = "Panoul LaTeX...";
-"Edit LaTeX Panel Buttons…" = "Editați butoanele panoului LaTeX…";
 "Close LaTeX Panel" = "Închideți panoul LaTeX";
 "Matrix Panel..." = "Panoul de matrice...";
 "Close Matrix Panel" = "Închideți panoul de matrice";
@@ -679,3 +678,54 @@
 "A PNG file of the same name was already made in this conversion." = "Un fișier PNG cu același nume a fost deja creat în această conversie.";
 "%@, page %ld" = "%@, pagina %ld";
 "%@ could not be checked: %@" = "%@ nu a putut fi verificat: %@";
+
+/* Settings › LaTeX Panel, and the LaTeX Panel */
+"%@, shape %lu" = "%@, forma nr. %lu";
+"%lu shapes" = "%lu forme";
+"1 shape" = "1 formă";
+"(Blank)" = "(Spații)";
+"(Empty)" = "(Gol)";
+"Add Button" = "Adăugați un buton";
+"Add Shape" = "Adăugați o formă";
+"Changed" = "Modificat";
+"Default" = "Implicită";
+"Edit Button…" = "Editați butonul…";
+"Add Button…" = "Adăugați un buton…";
+"Export…" = "Exportați…";
+"Import…" = "Importați…";
+"Insert “%@”" = "Inserați „%@”";
+"LaTeX Panel Settings…" = "Configurările panoului LaTeX…";
+"Move to Row %ld, Column %ld" = "Mutați în rândul %ld, coloana %ld";
+"Shapes" = "Forme";
+"Show LaTeX Panel" = "Afișați panoul LaTeX";
+"%@ (%lu)" = "%@ (%lu)";
+"Choose" = "Alegeți";
+"Content" = "Conținut";
+"Content:" = "Conținut:";
+"Delete Button…" = "Ștergeți butonul…";
+"Delete the button “%@”?" = "Ștergeți butonul „%@”?";
+"Description:" = "Descriere:";
+"Display:" = "Afișare:";
+"Filter by Content or Title" = "Filtrați după conținut sau titlu";
+"Filter by Content" = "Filtrați după conținut";
+"Front" = "În față";
+"Hide LaTeX Panel" = "Ascundeți panoul LaTeX";
+"Icon" = "Pictogramă";
+"LaTeX Panel" = "Panoul LaTeX";
+"LaTeX" = "LaTeX";
+"New Shape" = "Formă nouă";
+"No Button Selected" = "Niciun buton selectat";
+"No Matching Icons" = "Nicio pictogramă corespunzătoare";
+"No Removed Default Shapes" = "Nicio formă implicită eliminată";
+"Remove Shape" = "Eliminați forma";
+"Restore Default…" = "Restaurați valoarea implicită…";
+"Restore Removed Default Shape" = "Restaurați o formă implicită eliminată";
+"Restore the button “%@” to its default?" = "Restaurați butonul „%@” la valoarea implicită?";
+"Test" = "Testați";
+"Title" = "Titlu";
+"Title:" = "Titlu:";
+"You can’t undo this action." = "Nu puteți anula această acțiune.";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "Butoanele panoului LaTeX nu au putut fi preluate.";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "Configurările panoului LaTeX nu au putut fi salvate ca rezervă în „%@”. Configurările dvs. nu au fost modificate. Verificați dacă puteți scrie în acest dosar, apoi redeschideți TeXShop.";

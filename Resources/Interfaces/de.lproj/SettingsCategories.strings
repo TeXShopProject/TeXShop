@@ -348,3 +348,5 @@
 "catalog.typesetting.9.0.note" = "Beim Sichern werden Zeichen außerhalb von JIS X 0208 durch \\UTF{XXXX} (Glyphenvarianten durch \\CID{Nummer}) ersetzt.";
 "catalog.typesetting.9.0.former" = "Unterstützung für das otf-Paket";
 "group.typesetting.9.former" = "pTeX-Unterstützung (für japanische Benutzer)";
+"latexpanel" = "LaTeX-Palette";
+"latexpanel.summary" = "Tasten der LaTeX-Palette und was sie einsetzen.";

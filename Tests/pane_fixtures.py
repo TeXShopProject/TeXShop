@@ -10,7 +10,14 @@ def sources(root, names=NAMES):
 
 # The key binding list that Settings › Keyboard embeds, and what it uses.
 def key_binding_sources(root):
-    return [root/'Sources/Settings/TSKeyBindingsController.m', root/'Sources/App/GlobalData.m', root/'Sources/Editor/TSMarkMenu.m', root/'Sources/Utilities/TSHelpAnchor.m', root/'Sources/Editor/TSPlaceholderToken.m']
+    return [root/'Sources/Settings/TSKeyBindingsController.m', root/'Sources/App/GlobalData.m', root/'Sources/Editor/TSMarkMenu.m', root/'Sources/Utilities/TSHelpAnchor.m', root/'Sources/Editor/TSPlaceholderToken.m', *latexpanel_sources(root)]
+
+# Settings › LaTeX Panel and the store, catalog and layout it shares with the panel; its sheet of icons, and its test
+# document with what it inserts by (the source's look comes with theme_preview_sources).
+def latexpanel_sources(root):
+    return [root/'Sources/Settings/TSLaTeXPanelPaneController.m', root/'Sources/Settings/TSLaTeXPanelButtonGrid.m', root/'Sources/Settings/TSLaTeXPanelIconPicker.m',
+            *(root/'Sources/Panels'/(n+'.m') for n in ['TSLaTeXPanelStore','TSLaTeXPanelCatalog','TSLaTeXPanelButton','TSLaTeXPanelLayout']),
+            root/'Sources/Editor/TSTestDocumentView.m', *(root/'Sources/Utilities'/n for n in ['TSSpecialInsertion.m','NSMutableString-Extras.m','NSText-Extras.m'])]
 
 def bundles(root, temp, names=NAMES, product=None, dock=False):
     compiled=temp/'compiled';compiled.mkdir()
@@ -36,6 +43,9 @@ def bundles(root, temp, names=NAMES, product=None, dock=False):
         localized = resources/localization; localized.mkdir(exist_ok=True)
         original = (product/'Contents/Resources'/localization if product else root/'Resources/Interfaces'/localization)/'Localizable.strings'
         if original.exists():shutil.copy2(original,localized/original.name)
+        # The catalog of the LaTeX Panel's buttons, where TeXShop has it (TSLaTeXPanelCatalog sharedCatalog).
+        catalog=(product/'Contents/Resources/LaTeXPanel' if product else root/'Resources/LaTeXPanel')/'DefaultButtons.plist'
+        (resources/'LaTeXPanel').mkdir(exist_ok=True);shutil.copy2(catalog,resources/'LaTeXPanel'/catalog.name)
         if dock:
             artwork=product/'Contents/Resources/DockIcons' if product else root/'Resources/DockIcons'
             (resources/'DockIcons').symlink_to(artwork,target_is_directory=True)

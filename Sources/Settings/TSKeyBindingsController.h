@@ -36,5 +36,18 @@ NS_ASSUME_NONNULL_BEGIN
 // Tokens for symbols, and the file text for tokens.
 + (NSAttributedString *)displayStringForOutput:(NSString *)output font:(NSFont *)font;
 + (NSString *)outputForDisplayString:(NSAttributedString *)text;
+// The font of an output string.
++ (NSFont *)outputFont;
+@end
+
+// Edits an output string, for the key bindings and for what a shape of the LaTeX Panel inserts (Settings › LaTeX
+// Panel): copying writes the file text (#SEL#, line breaks), pasting and dropping text show its symbols as tokens, and
+// Option-Return and Option-Tab insert a line break or a tab.
+@interface TSKeyBindingFieldEditor : NSTextView
+- (void)insertOutput:(NSString *)output;
+@end
+
+// The cell of a field of an output string: one line, edited by a TSKeyBindingFieldEditor.
+@interface TSKeyBindingOutputCell : NSTextFieldCell
 @end
 NS_ASSUME_NONNULL_END

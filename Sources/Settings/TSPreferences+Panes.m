@@ -12,6 +12,7 @@
 #import "TSKeyBindingsController.h"
 #import "TSPreferences+LiveSettings.h"
 #import "TSSettingsThemeList.h"
+#import "TSLaTeXPanelPaneController.h"
 #import "TSSettingsCategory.h"
 #import "TSPrefPaneLayout.h"
 #import "TSAppDelegate.h"

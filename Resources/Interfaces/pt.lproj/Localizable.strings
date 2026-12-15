@@ -4,7 +4,6 @@
 "Tags" = "Etiquetas";
 "Typeset" = "Compor";
 "LaTeX Panel..." = "Painel LaTeX...";
-"Edit LaTeX Panel Buttons…" = "Editar botões do painel LaTeX…";
 "Close LaTeX Panel" = "Fechar Painel LaTeX";
 "Matrix Panel..." = "Painel Matriz...";
 "Close Matrix Panel" = "Fechar Painel Matriz";
@@ -679,3 +678,54 @@
 "A PNG file of the same name was already made in this conversion." = "Um arquivo PNG com o mesmo nome já foi criado nesta conversão.";
 "%@, page %ld" = "%@, página %ld";
 "%@ could not be checked: %@" = "Não foi possível verificar %@: %@";
+
+/* Settings › LaTeX Panel, and the LaTeX Panel */
+"%@, shape %lu" = "%@, forma %lu";
+"%lu shapes" = "%lu formas";
+"1 shape" = "1 forma";
+"(Blank)" = "(Espaços)";
+"(Empty)" = "(Vazio)";
+"Add Button" = "Adicionar botão";
+"Add Shape" = "Adicionar forma";
+"Changed" = "Alterado";
+"Default" = "Padrão";
+"Edit Button…" = "Editar botão…";
+"Add Button…" = "Adicionar botão…";
+"Export…" = "Exportar…";
+"Import…" = "Importar…";
+"Insert “%@”" = "Inserir “%@”";
+"LaTeX Panel Settings…" = "Ajustes do Painel LaTeX…";
+"Move to Row %ld, Column %ld" = "Mover para a linha %ld, coluna %ld";
+"Shapes" = "Formas";
+"Show LaTeX Panel" = "Mostrar Painel LaTeX";
+"%@ (%lu)" = "%@ (%lu)";
+"Choose" = "Escolher";
+"Content" = "Conteúdo";
+"Content:" = "Conteúdo:";
+"Delete Button…" = "Apagar Botão…";
+"Delete the button “%@”?" = "Apagar o botão “%@”?";
+"Description:" = "Descrição:";
+"Display:" = "Exibir:";
+"Filter by Content or Title" = "Filtrar por conteúdo ou título";
+"Filter by Content" = "Filtrar por conteúdo";
+"Front" = "Frente";
+"Hide LaTeX Panel" = "Ocultar Painel LaTeX";
+"Icon" = "Ícone";
+"LaTeX Panel" = "Painel LaTeX";
+"LaTeX" = "LaTeX";
+"New Shape" = "Nova Forma";
+"No Button Selected" = "Nenhum Botão Selecionado";
+"No Matching Icons" = "Nenhum Ícone Correspondente";
+"No Removed Default Shapes" = "Nenhuma Forma Padrão Removida";
+"Remove Shape" = "Remover Forma";
+"Restore Default…" = "Restaurar Padrão…";
+"Restore Removed Default Shape" = "Restaurar Forma Padrão Removida";
+"Restore the button “%@” to its default?" = "Restaurar o botão “%@” para o padrão?";
+"Test" = "Testar";
+"Title" = "Título";
+"Title:" = "Título:";
+"You can’t undo this action." = "Não é possível desfazer esta ação.";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "Não foi possível transferir os botões do Painel LaTeX.";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "Não foi possível salvar um backup dos ajustes do Painel LaTeX em “%@”. Seus ajustes não foram alterados. Verifique se é possível gravar nessa pasta e abra o TeXShop novamente.";

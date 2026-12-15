@@ -348,3 +348,5 @@
 "catalog.typesetting.9.0.note" = "保存するときに、JIS X 0208にない文字を \\UTF{XXXX}（異体字などは \\CID{番号}）に置き換えます。";
 "catalog.typesetting.9.0.former" = "otfパッケージ対応";
 "group.typesetting.9.former" = "pTeXサポート（日本用）";
+"latexpanel" = "LaTeXパネル";
+"latexpanel.summary" = "LaTeXパネルのボタンと、押したときに入る文字列を設定します。";

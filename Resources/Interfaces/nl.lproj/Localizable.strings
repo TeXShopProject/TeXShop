@@ -4,7 +4,6 @@
 "Tags" = "Tags";
 "Typeset" = "Zet";
 "LaTeX Panel..." = "LaTeX-venster...";
-"Edit LaTeX Panel Buttons…" = "Knoppen van het LaTeX-venster bewerken…";
 "Close LaTeX Panel" = "Sluit LaTeX-venster";
 "Matrix Panel..." = "Matrix-venster...";
 "Close Matrix Panel" = "Sluit Matrix-venster";
@@ -679,3 +678,54 @@
 "A PNG file of the same name was already made in this conversion." = "Een PNG-bestand met dezelfde naam is bij deze conversie al aangemaakt.";
 "%@, page %ld" = "%@, blz. %ld";
 "%@ could not be checked: %@" = "%@ kan niet worden gecontroleerd: %@";
+
+/* Settings › LaTeX Panel, and the LaTeX Panel */
+"%@, shape %lu" = "%@, vorm %lu";
+"%lu shapes" = "%lu vormen";
+"1 shape" = "1 vorm";
+"(Blank)" = "(Witruimte)";
+"(Empty)" = "(Leeg)";
+"Add Button" = "Knop toevoegen";
+"Add Shape" = "Vorm toevoegen";
+"Changed" = "Gewijzigd";
+"Default" = "Standaard";
+"Edit Button…" = "Knop wijzigen…";
+"Add Button…" = "Knop toevoegen…";
+"Export…" = "Exporteer…";
+"Import…" = "Importeer…";
+"Insert “%@”" = "‘%@’ invoegen";
+"LaTeX Panel Settings…" = "Instellingen van LaTeX-venster…";
+"Move to Row %ld, Column %ld" = "Verplaats naar rij %ld, kolom %ld";
+"Shapes" = "Vormen";
+"Show LaTeX Panel" = "Toon LaTeX-venster";
+"%@ (%lu)" = "%@ (%lu)";
+"Choose" = "Kies";
+"Content" = "Inhoud";
+"Content:" = "Inhoud:";
+"Delete Button…" = "Verwijder knop…";
+"Delete the button “%@”?" = "Knop ‘%@’ verwijderen?";
+"Description:" = "Beschrijving:";
+"Display:" = "Toon:";
+"Filter by Content or Title" = "Filter op inhoud of titel";
+"Filter by Content" = "Filter op inhoud";
+"Front" = "Voorkant";
+"Hide LaTeX Panel" = "Verberg LaTeX-venster";
+"Icon" = "Symbool";
+"LaTeX Panel" = "LaTeX-venster";
+"LaTeX" = "LaTeX";
+"New Shape" = "Nieuwe vorm";
+"No Button Selected" = "Geen knop geselecteerd";
+"No Matching Icons" = "Geen overeenkomende symbolen";
+"No Removed Default Shapes" = "Geen verwijderde standaardvormen";
+"Remove Shape" = "Verwijder vorm";
+"Restore Default…" = "Herstel standaard…";
+"Restore Removed Default Shape" = "Herstel verwijderde standaardvorm";
+"Restore the button “%@” to its default?" = "Knop ‘%@’ herstellen naar standaard?";
+"Test" = "Test";
+"Title" = "Titel";
+"Title:" = "Titel:";
+"You can’t undo this action." = "Je kunt deze actie niet ongedaan maken.";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "De knoppen van het LaTeX-venster konden niet worden overgenomen.";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "De instellingen van het LaTeX-venster konden niet als reservekopie worden bewaard in ‘%@’. Je instellingen zijn niet gewijzigd. Controleer of je naar die map kunt schrijven en open TeXShop daarna opnieuw.";

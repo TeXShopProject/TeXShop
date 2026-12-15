@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LaTeX-venster</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX-venster; symbolen; Griekse letters; omgevingen; lettertype; amssymb; completion.plist; eigen knoppen">
+<meta name="description" content="LaTeX-venster; symbolen; Griekse letters; Pijlen en logica; functies; omgevingen; lettertype; amssymb; Document; eigen knoppen; vormen; standaardvorm; markeerpunten; instellingen">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -40,25 +40,33 @@
 </nav>
 <main id="content">
 <h1>LaTeX-venster</h1>
-<p>Venster › LaTeX-venster... opent een paneel met LaTeX-code: wiskundige symbolen, Griekse letters, functies, letters met accenten en internationale tekens, omgevingen en commando’s voor lettertypen. Klik in de bron op de plaats waar de code moet komen en klik dan op een knop in het paneel. De code ervan wordt bij het invoegpunt ingevoegd. Het paneel blijft vóór de bronvensters staan terwijl u werkt. U kunt ook een knop ‘LaTeX-venster’ aan de knoppenbalk van het bronvenster, of van het venster dat de bron en de voorvertoning toont, toevoegen; die opent en sluit het paneel.</p>
-<p>De knoppen zijn over pagina’s verdeeld. Kies een pagina met de knoppen bovenaan elk deel van het paneel: ‘Wiskunde’, ‘Grieks’, ‘Symbolen’, ‘Functies’ en ‘Internationaal’, en ‘Omgevingen’, ‘Lettertype’ en ‘Aangepast’.</p>
-<p>Elke omgevingsknop toont de naam van de omgeving die hij begint, zoals <code>figure</code> of <code>pmatrix</code>. De lettertypeknoppen tonen het commando dat ze invoegen, zoals <code>\textbf</code>, en zo ook de eigen knoppen waarvan u de naam niet hebt gewijzigd. Als u de code wijzigt die een knop invoegt, verandert zijn naam mee. De knop <code>\begin{…}</code> gebruikt de geselecteerde tekst als naam van de omgeving.</p>
+<p>Venster › LaTeX-venster... opent een paneel met LaTeX-code: wiskundige symbolen, Griekse letters, symbolen, pijlen en logica, letters met accenten en internationale tekens, functies, omgevingen en commando’s voor lettertypen. Klik in de bron op de plaats waar de code moet komen en klik dan op een knop in het paneel. De code ervan wordt bij het invoegpunt ingevoegd. Het paneel blijft vóór de bronvensters staan terwijl u werkt. U kunt ook een knop ‘LaTeX-venster’ aan de knoppenbalk van het bronvenster, of van het venster dat de bron en de voorvertoning toont, toevoegen; die opent en sluit het paneel.</p>
+<p>Het paneel kan ook worden geopend als er geen document open is. Een knop voegt zijn code in in het bronvenster dat het laatst vooraan stond; als er geen bronvenster open is, voegt hij niets in.</p>
+<p>De knoppen zijn over pagina’s verdeeld. Kies een pagina met de knoppen bovenaan elk deel van het paneel: ‘Wiskunde’, ‘Grieks’, ‘Symbolen’, ‘Pijlen en logica’ en ‘Internationaal’ in het bovenste deel, en ‘Functies’, ‘Omgevingen’, ‘Lettertype’ en ‘Document’ in het onderste deel. Het onderste deel opent bij ‘Functies’.</p>
+<p>De pagina ‘Omgevingen’ bevat ook labels, verwijzingen en witruimten van een gegeven lengte, en de pagina ‘Lettertype’ de lettergrootten. Elke omgevingsknop toont de naam van de omgeving die hij begint, zoals <code>figure</code> of <code>pmatrix</code>. De lettertypeknoppen en de knoppen van de pagina ‘Document’ tonen het commando dat ze invoegen, zoals <code>\textbf</code> of <code>\section</code>, en zo ook eigen knoppen met een lege titel. Als u de code wijzigt die een knop invoegt, blijven de titel en het symbool; alleen een vorm met een lege titel toont wat ze invoegt. De knop <code>begin…end</code> gebruikt de geselecteerde tekst als naam van de omgeving.</p>
 <p>Als er tekst is geselecteerd wanneer u op een knop voor een lettertype of omgeving klikt, komt de geselecteerde tekst in de ingevoegde code te staan, zoals in <code>\textbf{geselecteerde tekst}</code>.</p>
-<p>Een knop met een kleine punthaak in de rechteronderhoek biedt andere vormen van zijn symbool: ≤ en ≦ naast ⩽, <code>\varnothing</code> naast <code>\emptyset</code> en de schuine Griekse hoofdletters naast de rechte, onder andere. Klik op de punthaak en kies een vorm in het menu. De vorm wordt ingevoegd, en de knop toont en voegt die in tot u een andere kiest. De schuine hoofdletters hebben het pakket amsmath nodig.</p>
+
+<h2>Vormen</h2>
+<p>Een knop met een kleine punthaak in de rechteronderhoek biedt andere vormen: andere vormen van zijn symbool en de andere commando’s van zijn familie. De knop ≤ biedt onder andere ≦ en ⩽, de knop <code>\emptyset</code> biedt <code>\varnothing</code>, de Griekse hoofdletters bieden hun schuine vormen, en de knop <code>\paragraph</code> biedt <code>\subparagraph</code>. Klik op de punthaak en kies een vorm in het menu. Het menu toont de vormen in de volgorde van hun betekenis, niet naar hoe vaak ze worden gebruikt: koppen van hoger naar lager, lettergrootten van groter naar kleiner, haakjes van kleiner naar groter, een symbool vóór zijn ontkenning. De schuine hoofdletters hebben het pakket amsmath nodig.</p>
+<p>Tot u een andere vorm kiest, voegt een klik op de knop zijn standaardvorm in, de vorm die het meest wordt gebruikt. Als u met de punthaak een vorm kiest en die in het document wordt ingevoegd, onthoudt de knop die: vanaf dan toont en voegt hij die vorm in. Een vorm die niet kon worden ingevoegd, bijvoorbeeld omdat het document niet kan worden gewijzigd, wordt niet onthouden.</p>
+<p>De eerste rij van de pagina Symbolen heeft een toets voor elke soort haakje: ronde, accolades, rechte en punthaken, <code>|</code>, <code>\|</code>, entier naar beneden en naar boven. Een toets voegt het paar in met het invoegpunt ertussen, of rond de geselecteerde tekst. Kies de grootte met de punthaak: zoals ze zijn, <code>\big</code>, <code>\Big</code>, <code>\bigg</code>, <code>\Bigg</code>, of <code>\left</code> en <code>\right</code>, die meegroeien met wat ze omsluiten.</p>
 <p>Sommige symbolen hebben het pakket amssymb nodig. Voeg deze regel toe aan de preambule van een document dat ze gebruikt:</p>
 <pre>\usepackage{amssymb}</pre>
 
+<h2>Markeerpunten</h2>
+<p>Een standaardvorm met meer dan één plaats om in te vullen zet het invoegpunt, of de geselecteerde tekst, op de eerste plaats en een markeerpunt (•) op elk van de andere. Zo voegt de breukknop <code>\frac{}{•}</code> in met het invoegpunt in de teller. Typ de teller en kies dan Wijzig › Markeerpunten › Volgend markeerpunt (<kbd>⌃⌘F</kbd>) om het markeerpunt van de noemer te selecteren en eroverheen te typen. Zie <a href="basic_commandcompletion.htm#marks">Markeerpunten</a>.</p>
+<p>Een markeerpunt dat in de bron blijft staan, wordt ook gezet. In tekst verschijnt het bij elke engine als •. In wiskunde toont pdfLaTeX daar niets en geeft het de waarschuwing <code>Command \textbullet invalid in math mode</code>, toont LuaLaTeX niets en geeft het een waarschuwing, en toont upLaTeX een Japanse •.</p>
+
 <h2>Het paneel aanpassen</h2>
-<p>De code die elke knop invoegt, staat in <code>~/Library/TeXShop/LatexPanel/completion.plist</code>. Open dit bestand in TeXShop om het te wijzigen; het commentaar aan het begin legt uit hoe het is opgebouwd. De namen van de standaardknoppen kunnen niet worden gewijzigd, maar de code die ze invoegen wel. In deze code:</p>
+<p>De code die elke knop invoegt, de vormen ervan en eigen knoppen op de lege plaatsen van de pagina’s wijzigt u in Instellingen › LaTeX-venster; zie <a href="configure_panel.htm">Het LaTeX-venster aanpassen</a>. De tandwielknop rechts van de onderste tabbladen van het paneel opent die categorie, bij de pagina van de knop waarvan de code het laatst is ingevoegd. Een klein driehoekje in de linkerbovenhoek geeft een eigen knop aan.</p>
+<p>Klik met de Control-toets ingedrukt op een knop voor een menu dat de code ervan invoegt, de andere vormen ervan biedt en ‘Knop wijzigen…’ bevat, dat Instellingen › LaTeX-venster opent met de knop geselecteerd. VoiceOver biedt dezelfde opdrachten als acties van de knop. Klik met de Control-toets ingedrukt op een lege plaats voor ‘Knop toevoegen…’, dat Instellingen › LaTeX-venster opent met die plaats geselecteerd.</p>
+<p>In de code van een knop:</p>
 <ul>
 <li>staat <code>#SEL#</code> voor de geselecteerde tekst;</li>
 <li>geeft <code>#INS#</code> aan waar het invoegpunt komt nadat de code is ingevoegd;</li>
-<li>staat <code>#PASTE#</code> voor de tekst op het klembord.</li>
+<li>staat <code>#PASTE#</code> voor de tekst op het klembord;</li>
+<li>wordt een markeerpunt (<code>•</code>) of een markeerpunt met notitie (<code>•‹notitie›</code>) ingevoegd zoals het is, zodat ‘Volgend markeerpunt’ het kan selecteren.</li>
 </ul>
-<p>De pagina ‘Aangepast’ heeft ruimte voor maximaal zestien eigen knoppen. Elke knop wordt in de lijst <code>Customized</code> van het bestand gedefinieerd door twee strings, de naam van de knop en de code die hij invoegt:</p>
-<pre>&lt;string&gt;Section&lt;/string&gt;
-&lt;string&gt;\section{#SEL##INS#}&lt;/string&gt;</pre>
-<p>De potloodknop rechts van de onderste tabbladen van het venster opent het bestand in TeXShop. Bewaar het in UTF-8, en het venster toont de wijzigingen. Als het bewaarde bestand niet kan worden gebruikt, blijven de knoppen en het bestand zoals ze zijn, zodat u het bestand kunt verbeteren. Als het bestand bij het starten van TeXShop ontbreekt of beschadigd is, vervangt TeXShop het door zijn eigen exemplaar. Zie <a href="configure_panel.htm">Het LaTeX-venster aanpassen</a> en <a href="advanced_plist.htm">Bestanden in ~/Library/TeXShop</a>.</p>
 </main>
 </body>
 </html>

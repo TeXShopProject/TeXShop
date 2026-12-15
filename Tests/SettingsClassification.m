@@ -9,6 +9,7 @@
 #import "globals.h"
 #import "TSPreferenceEffects.h"
 #import "TSColorSupport.h"
+#import "TSLaTeXPanelPaneController.h"
 #import "TSKeyBindingsController.h"
 #import "TSPreferences+LiveSettings.h"
 #import "TSWindowManager.h"
@@ -73,7 +74,11 @@ static void Geometry(NSView *v) {
  Check(!v.window.visible,@"Window stays hidden");
  if(v.hidden) return;
  if(v.hasAmbiguousLayout){NSMutableArray *path=[NSMutableArray array];for(NSView *a=v;a;a=a.superview)[path addObject:[NSString stringWithFormat:@"%@:%@ %@",NSStringFromClass(a.class),a.identifier,NSStringFromRect(a.frame)]];Check(NO,[path componentsJoinedByString:@" <- "]);}
- for(NSView *c in v.subviews){
+ // The parts AppKit puts inside a search field (its search and cancel buttons) or a text view (its drawing
+ // surfaces) are not laid out by TeXShop; the document of a clip view (the text of the test document of LaTeX Panel)
+ // scrolls and may be taller than it.
+ for(NSView *c in [v isKindOfClass:NSSearchField.class]||[v isKindOfClass:NSTextView.class]?@[]:v.subviews){
+  if([v isKindOfClass:NSClipView.class] && c==((NSClipView *)v).documentView){if(!c.hidden)Geometry(c);continue;}
   if(c.hidden)continue;
   Check(NSContainsRect(NSInsetRect(v.bounds,-1,-1),[c alignmentRectForFrame:c.frame]),[NSString stringWithFormat:@"%@ inside %@: %@ in %@",c.identifier,v.identifier,NSStringFromRect([c alignmentRectForFrame:c.frame]),NSStringFromRect(v.bounds)]);Geometry(c);
  }
@@ -92,7 +97,9 @@ static void Geometry(NSView *v) {
   NSTextField *label=(id)v;NSTextFieldCell *cell=[label.cell copy];NSRect b=label.bounds;
   BOOL wraps=(cell.lineBreakMode==NSLineBreakByWordWrapping||cell.lineBreakMode==NSLineBreakByCharWrapping)&&!cell.usesSingleLineMode;
   CGFloat need=wraps?[cell cellSizeForBounds:NSMakeRect(0,0,NSWidth(b),CGFLOAT_MAX)].height:cell.cellSize.width,have=wraps?NSHeight(b):NSWidth(b);
-  Check(need<=have+1,[NSString stringWithFormat:@"Label shows its whole text %@ \"%@\": needs %.1f, has %.1f",label.identifier,label.stringValue,need,have]);
+  // A cell of a list of what the user wrote is shortened with an ellipsis and shown whole on hover.
+  BOOL shortened=cell.lineBreakMode==NSLineBreakByTruncatingTail && label.allowsExpansionToolTips && [label.enclosingScrollView.documentView isKindOfClass:NSTableView.class];
+  if(!shortened)Check(need<=have+1,[NSString stringWithFormat:@"Label shows its whole text %@ \"%@\": needs %.1f, has %.1f",label.identifier,label.stringValue,need,have]);
  }
  {NSMutableArray<NSView *> *shown=[NSMutableArray array];for(NSView *c in v.subviews)if(!c.hidden && [c isKindOfClass:NSControl.class])[shown addObject:c];
   for(NSUInteger a=0;a<shown.count;a++)for(NSUInteger b=a+1;b<shown.count;b++){NSRect x=NSIntersectionRect([shown[a] alignmentRectForFrame:shown[a].frame],[shown[b] alignmentRectForFrame:shown[b].frame]);
@@ -103,7 +110,7 @@ static void Geometry(NSView *v) {
    for(NSView *o in shown)if(o!=f){NSRect x=NSIntersectionRect(ring,[o alignmentRectForFrame:o.frame]);
     Check(NSWidth(x)<=0.5||NSHeight(x)<=0.5,[NSString stringWithFormat:@"Focus ring of %@ has room beside %@ (%@)",f.identifier,o.identifier,NSStringFromRect(x)]);}}}
  if([v.identifier hasPrefix:@"row."]) Check(NSHeight(v.frame)>=37.5,@"Minimum row height is 38");
- if([v isKindOfClass:NSStackView.class]) {NSStackView *stack=(id)v;NSView *ancestor=stack;while(ancestor && ![ancestor.identifier isEqual:@"DockIconChoices"] && ![ancestor.identifier isEqual:@"settings.theme-list"] && ![ancestor.identifier isEqual:@"keybindings.frame"])ancestor=ancestor.superview;Check(stack.spacing==0||stack.spacing==8||stack.spacing==18||stack.spacing==12||stack.spacing==14||stack.spacing==2||stack.spacing==6||([stack.identifier isEqual:@"settings.change-note"] && stack.spacing==4)||([stack.identifier hasPrefix:@"cell.settings."] && stack.spacing==4)||(ancestor && stack.spacing==4)||([NSStringFromClass(stack.class) isEqual:@"TSSettingsOpacityPresentation"] && stack.spacing==4),[NSString stringWithFormat:@"Compact row and section spacing: %@ %.1f",stack.identifier,stack.spacing]);}
+ if([v isKindOfClass:NSStackView.class]) {NSStackView *stack=(id)v;NSView *ancestor=stack;while(ancestor && ![ancestor.identifier isEqual:@"DockIconChoices"] && ![ancestor.identifier isEqual:@"settings.theme-list"] && ![ancestor.identifier isEqual:@"keybindings.frame"] && ![ancestor.identifier isEqual:@"latexpanel.pane"])ancestor=ancestor.superview;Check(stack.spacing==0||stack.spacing==8||stack.spacing==18||stack.spacing==12||stack.spacing==14||stack.spacing==2||stack.spacing==6||([stack.identifier isEqual:@"settings.change-note"] && stack.spacing==4)||([stack.identifier hasPrefix:@"cell.settings."] && stack.spacing==4)||(ancestor && stack.spacing==4)||([NSStringFromClass(stack.class) isEqual:@"TSSettingsOpacityPresentation"] && stack.spacing==4),[NSString stringWithFormat:@"Compact row and section spacing: %@ %.1f",stack.identifier,stack.spacing]);}
 }
 int main(int argc,char **argv){@autoreleasepool{
  TSInstallAppKitIsolation();[NSApplication sharedApplication];memory=TSIsolatedAppKitDefaults;
@@ -117,7 +124,7 @@ int main(int argc,char **argv){@autoreleasepool{
  NSMutableArray *originalCells=[NSMutableArray arrayWithArray:[(NSMatrix *)before[@"settings.621"] cells]];
  [originalCells addObjectsFromArray:[(NSMatrix *)before[@"settings.cp7-bc-avh"] cells]];
  [before removeObjectForKey:@"settings.621"];[before removeObjectForKey:@"settings.cp7-bc-avh"];
- NSDictionary *panes=[owner classifySettingsPanes:original];Check(panes.count==10,@"Ten final categories");
+ NSDictionary *panes=[owner classifySettingsPanes:original];Check(panes.count==11,@"Eleven final categories");
  owner.settingsChangeNotes=[[TSSettingsChangeNotes alloc]initWithDefaults:memory launchValues:@{@"AutoSaveEnabled":@NO,@"FindMethod":@1} bundle:bundle];
  [owner.settingsChangeNotes attachToPanes:panes];[owner.settingsChangeNotes beginSession];
  NSDictionary *contract=[NSJSONSerialization JSONObjectWithData:Required([NSData dataWithContentsOfFile:Argument(argv[2])]) options:0 error:NULL][@"groups"];
@@ -150,9 +157,28 @@ int main(int argc,char **argv){@autoreleasepool{
   for(NSString *identifier in [[categoryControls allKeys] sortedArrayUsingSelector:@selector(compare:)])printf("CONTROL %s %s\n",identifier.UTF8String,category.UTF8String);
   NSView *v=[panes[category] view];NSWindow *w=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,1200,900) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
   NSView *content=w.contentView;if(content==nil)abort();[content addSubview:v];NSLayoutConstraint *width=[v.widthAnchor constraintEqualToConstant:700];[NSLayoutConstraint activateConstraints:@[width,[v.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],[v.topAnchor constraintEqualToAnchor:content.topAnchor]]];
-  for(NSNumber *size in ([category isEqual:@"keyboard"] ? @[@570,@660,@700,@960] : @[@570,@700,@960]))for(NSAppearanceName appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
+  for(NSNumber *size in ([category isEqual:@"keyboard"] ? @[@570,@660,@700,@960] : [category isEqual:@"latexpanel"] ? @[@872,@960] : @[@570,@700,@960]))for(NSAppearanceName appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
    width.constant=size.doubleValue;w.appearance=[NSAppearance appearanceNamed:appearance];[w.contentView layoutSubtreeIfNeeded];Geometry(v);
-   if(argc>3 && (size.integerValue==570 || size.integerValue==700))SaveImage(v,[Argument(argv[3]) stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@-%@.png",category,appearance,size]]);
+   if(argc>3 && (size.integerValue==570 || size.integerValue==700 || (size.integerValue==872 && [category isEqual:@"latexpanel"])))SaveImage(v,[Argument(argv[3]) stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@-%@.png",category,appearance,size]]);
+   if([category isEqual:@"latexpanel"]){
+    // A button chosen whose shape shows its picture: the sample of the icon stays inside the fields' right edge, and the
+    // titles of the columns of shapes are whole (audit 1-9).
+    TSLaTeXPanelPaneController *latex=Required([owner valueForKey:@"latexPanelPane"]);Check([latex.view isDescendantOf:v],@"The pane of LaTeX Panel is the one measured");
+    [latex showGroup:@"Symbols" button:@"Symbols.52"];[latex selectShape:@"Symbols.52/emptyset"];[w.contentView layoutSubtreeIfNeeded];
+    NSRect icon=[latex.iconButton convertRect:latex.iconButton.bounds toView:v],field=[latex.usageField convertRect:latex.usageField.bounds toView:v];
+    Check(!latex.iconButton.hidden && NSMaxX(icon)<=NSMaxX(field)+0.5,[NSString stringWithFormat:@"The icon sample stays inside the fields at %@: %@ %@",size,NSStringFromRect(icon),NSStringFromRect(field)]);
+    for(NSTableColumn *column in latex.shapeTable.tableColumns)Check(column.width>=ceil(column.headerCell.cellSize.width)+4,[NSString stringWithFormat:@"The column title %@ is whole at %@ (%.0f < %.0f)",column.title,size,column.width,column.headerCell.cellSize.width]);
+    // The same shape chosen at a wider pane and kept while the pane is made narrower, then wider again (audit 2-4).
+    [latex showGroup:@"Symbols" button:nil];width.constant=1100;[w.contentView layoutSubtreeIfNeeded];
+    [latex showGroup:@"Symbols" button:@"Symbols.52"];[latex selectShape:@"Symbols.52/emptyset"];[w.contentView layoutSubtreeIfNeeded];
+    for(NSNumber *kept in @[size,@1100,size]){
+     width.constant=kept.doubleValue;[w.contentView layoutSubtreeIfNeeded];
+     NSRect keptIcon=[latex.iconButton convertRect:latex.iconButton.bounds toView:v],keptField=[latex.usageField convertRect:latex.usageField.bounds toView:v];
+     NSRect insert=[latex.insertButton.superview convertRect:[latex.insertButton alignmentRectForFrame:latex.insertButton.frame] toView:v];
+     Check(!latex.iconButton.hidden && NSMaxX(keptIcon)<=NSMaxX(keptField)+0.5 && NSMaxX(insert)<=NSMaxX(keptField)+0.5,[NSString stringWithFormat:@"The icon sample and the rows stay inside the fields while the shape stays chosen, at %@ from 1100: %@ %@ %@",kept,NSStringFromRect(keptIcon),NSStringFromRect(insert),NSStringFromRect(keptField)]);
+    }
+    width.constant=size.doubleValue;[latex showGroup:@"Symbols" button:nil];[w.contentView layoutSubtreeIfNeeded];
+   }
    if([category isEqual:@"editor"]){
     // A long font name, as a saved font may have, is shortened before the row's title or buttons give way.
     NSView *row=Find(v,@"row.catalog.editor.0.0");NSTextField *label=(NSTextField *)Find(row,@"label.catalog-row"),*name=(NSTextField *)Find(row,@"settings.18");
@@ -393,5 +419,5 @@ int main(int argc,char **argv){@autoreleasepool{
   for(NSString *key in @[@"settings.cell.cgA-o7-Bdw",@"settings.cell.f1k-jx-ley",@"settings.cell.845",@"settings.949"])Check([(NSControl *)after[key] isEnabled],@"Independent settings stay available");
   Check([saved isEqual:memory.values],@"Dependencies never rewrite saved values");
  }
- puts("PASS: ten categories, complete control migration, geometry and dependency state");
+ puts("PASS: eleven categories, complete control migration, geometry and dependency state");
 }return 0;}

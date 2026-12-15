@@ -4,7 +4,6 @@
 "Tags" = "태그";
 "Typeset" = "조판";
 "LaTeX Panel..." = "LaTeX 패널...";
-"Edit LaTeX Panel Buttons…" = "LaTeX 패널 버튼 편집…";
 "Close LaTeX Panel" = "LaTeX 패널 닫기";
 "Matrix Panel..." = "행렬 패널...";
 "Close Matrix Panel" = "행렬 패널 닫기";
@@ -679,3 +678,54 @@
 "A PNG file of the same name was already made in this conversion." = "같은 이름의 PNG 파일을 이번 변환에서 이미 만들었습니다.";
 "%@, page %ld" = "%@, %ld페이지";
 "%@ could not be checked: %@" = "%@을(를) 확인할 수 없습니다: %@";
+
+/* Settings › LaTeX Panel, and the LaTeX Panel */
+"%@, shape %lu" = "%@, %lu번째";
+"%lu shapes" = "글자 모양 %lu개";
+"1 shape" = "글자 모양 1개";
+"(Blank)" = "(공백)";
+"(Empty)" = "(비어 있음)";
+"Add Button" = "버튼 추가";
+"Add Shape" = "글자 모양 추가";
+"Changed" = "변경됨";
+"Default" = "기본";
+"Edit Button…" = "버튼 편집…";
+"Add Button…" = "버튼 추가…";
+"Export…" = "내보내기…";
+"Import…" = "가져오기…";
+"Insert “%@”" = "“%@” 입력";
+"LaTeX Panel Settings…" = "LaTeX 패널 설정…";
+"Move to Row %ld, Column %ld" = "%ld행 %ld열로 이동";
+"Shapes" = "글자 모양";
+"Show LaTeX Panel" = "LaTeX 패널 보기";
+"%@ (%lu)" = "%@(%lu)";
+"Choose" = "선택";
+"Content" = "내용";
+"Content:" = "내용:";
+"Delete Button…" = "버튼 삭제…";
+"Delete the button “%@”?" = "‘%@’ 버튼을 삭제하겠습니까?";
+"Description:" = "설명:";
+"Display:" = "표시:";
+"Filter by Content or Title" = "내용 또는 제목으로 필터링";
+"Filter by Content" = "내용으로 필터링";
+"Front" = "앞면";
+"Hide LaTeX Panel" = "LaTeX 패널 가리기";
+"Icon" = "아이콘";
+"LaTeX Panel" = "LaTeX 패널";
+"LaTeX" = "LaTeX";
+"New Shape" = "새로운 글자 모양";
+"No Button Selected" = "선택된 버튼 없음";
+"No Matching Icons" = "일치하는 아이콘 없음";
+"No Removed Default Shapes" = "제거한 기본 글자 모양 없음";
+"Remove Shape" = "글자 모양 제거";
+"Restore Default…" = "기본값 복원…";
+"Restore Removed Default Shape" = "제거한 기본 글자 모양 복원";
+"Restore the button “%@” to its default?" = "‘%@’ 버튼을 기본값으로 복원하겠습니까?";
+"Test" = "테스트";
+"Title" = "제목";
+"Title:" = "제목:";
+"You can’t undo this action." = "이 동작은 실행 취소할 수 없습니다.";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "LaTeX 패널의 버튼을 가져오지 못했습니다.";
+"TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "LaTeX 패널 설정을 ‘%@’에 백업하지 못했습니다. 설정은 변경되지 않았습니다. 그 폴더에 쓸 수 있는지 확인한 다음 TeXShop을 다시 여십시오.";
