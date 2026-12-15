@@ -753,3 +753,7 @@
 "Title" = "标题";
 "Title:" = "标题：";
 "You can’t undo this action." = "此操作无法撤销。";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "未能沿用LaTeX面板的按钮。";
+"Your settings are left as they are. Fix the problem with “%@”, then start TeXShop again to try again." = "设置保持原样。解决“%@”的问题后重新启动TeXShop，即可再试一次。";

@@ -756,3 +756,7 @@
 "Title" = "제목";
 "Title:" = "제목:";
 "You can’t undo this action." = "이 동작은 실행 취소할 수 없습니다.";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "LaTeX 패널의 버튼을 가져오지 못했습니다.";
+"Your settings are left as they are. Fix the problem with “%@”, then start TeXShop again to try again." = "설정은 그대로 남아 있습니다. ‘%@’의 문제를 해결한 다음 TeXShop을 다시 시작하면 다시 시도합니다.";

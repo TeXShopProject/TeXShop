@@ -72,14 +72,14 @@ MUTATIONS = {
     'former Custom: its own place not kept': ('		if ([self.places containsObject:own] && placed[own] == nil) {', '		if (NO) {'),
     'former Custom: only the Document page': ('	for (NSString *key in self.placeKeys)\n		if (![self.groupOfPlace[key] isEqualToString:TSLaTeXPanelGroupCustomized])\n			[order addObject:key];\n', ''),
     'former Custom: the unplaced dropped': ('		[kept addObject:items[i]];\n	}];', '	}];'),
-    'former Custom: the repeats as the first placed too': ('			if (item != nil && ![first[normalized] isEqual:element] && ![self value:current hasItem:item]) {', '			if (item != nil) {'),
+    'former Custom: the repeats as the first placed too': ('			if (item != nil && !same && ![self value:current hasItem:item]) {', '			if (item != nil) {'),
     'former Custom: a repeat with something else lost': ('				[items addObject:TSItemWithNewIdentifiers(item)];\n				[tags addObject:@(-1)];\n', ''),
     'former Custom: only renamed lost': ('	BOOL named = [title length] > 0 &&', '	BOOL named = NO &&'),
     'former Custom: renamed back to its name kept': ('![title isEqualToString:[self.catalog formerCustomTitleOfButton:identifier] ?: @""]', 'YES'),
     'migration: no backup before the former Custom is taken': ('			if ([self keepInBackups:current] == nil) {\n				held = YES;\n				return nil;\n			}\n', ''),
     'former names: the name of a button not shown': ('	if (original == nil)\n		shapes = TSShapesWithButtonName(shapes, TSAs(entry[TSTitleKey], [NSString class]));', ''),
-    'repeats in Placed left sharing an identifier': ('			placed[key] = TSItemWithNewIdentifiers(item);\n			changed = YES;', '			(void)placed;'),
-    'repeats in Placed split when the same': ('				[placed removeObjectForKey:key];\n			else', '				placed[key] = TSItemWithNewIdentifiers(item);\n			else'),
+    'repeats in Placed left sharing an identifier': ('			[items addObject:item];\n			placed[key] = TSItemWithNewIdentifiers(item);', '			[items addObject:item];'),
+    'repeats in Placed split when the same': ('		if (same)\n			[placed removeObjectForKey:key];', '		if (same)\n			placed[key] = TSItemWithNewIdentifiers(item);'),
     'empty to delete judged by the item shown': ('		if (!TSIsRecognizedPlaced(key, placed[key], self.places) || !TSLaTeXPanelIdentifiersMatch(TSElementIdentifier(placed[key]), identifier))\n			continue;\n		NSDictionary *entry',
         '		if (!TSIsRecognizedPlaced(key, placed[key], self.places) || ![key isEqual:self.overlay.placeKeys[TSLaTeXPanelNormalizedIdentifier(identifier)]])\n			continue;\n		NSDictionary *entry'),
     'former Custom: a button TeXShop came with placed as it is': ('	if (identifier != nil && TSLaTeXPanelIsUserIdentifier(identifier))\n		return element;', '	if (identifier != nil)\n		return element;'),
@@ -92,12 +92,18 @@ MUTATIONS = {
     'former Custom: read by the number in its identifier': ('	TSLaTeXPanelButton *former = identifier != nil ? [self.catalog formerCustomButtonWithIdentifier:identifier] : nil;',
                                                             '	TSLaTeXPanelButton *former = identifier != nil ? [self.catalog formerCustomButtonWithIdentifier:[NSString stringWithFormat:@"Customized.%ld", (long)MAX(0, [[identifier substringFromIndex:MIN([identifier length], (NSUInteger)11)] integerValue])]] : nil;'),
     'former Custom: an unknown identifier not kept': ('		if (unknown)\n			continue;\n		[taken addIndex:i];', '		[taken addIndex:i];'),
-    'former Custom: only the shapes changed taken': ('		if (shape == front)\n			chosen = own.identifier;\n		[shapes addObject:own];', '		if (shape == front)\n			chosen = own.identifier;\n		if (shape == front || !shape.isDefault || ![shape.command isEqual:shape.defaultCommand])\n			[shapes addObject:own];'),
-    'repeats: the same kept in a place not shown': ('			if (TSLaTeXPanelPropertyListsEqual(first[normalized], item))\n				[placed removeObjectForKey:key];', '			if (TSLaTeXPanelPropertyListsEqual(first[normalized], item))\n				continue;'),
+    'former Custom: only the shapes changed taken': ('		if (front != nil && shape == front)\n			chosen = own.identifier;\n		[shapes addObject:own];', '		if (front != nil && shape == front)\n			chosen = own.identifier;\n		if (shape == front || !shape.isDefault || ![shape.command isEqual:shape.defaultCommand])\n			[shapes addObject:own];'),
+    'repeats: the same kept in a place not shown': ('		if (same)\n			[placed removeObjectForKey:key];', '		if (same)\n			(void)0;'),
     'held: the record written without backups': ('		return TSLaTeXPanelMigrationResultHeld;\n', '		(void)0;\n'),
     'held: the change written without backups': ('			if ([self keepInBackups:current] == nil) {\n				held = YES;\n				return nil;\n			}', '			if ([self keepInBackups:current] == nil) {\n				held = YES;\n				return next;\n			}'),
+    'former Custom: an emptied button dropped': ('	if (asItCame)\n		return nil;', '	if (asItCame || front == nil)\n		return nil;'),
+    'repeats: compared with the first only': ('		for (id one in items)\n			same = same || TSLaTeXPanelPropertyListsEqual(one, item);', '		same = TSLaTeXPanelPropertyListsEqual(items.firstObject, item);'),
+    'former Custom: repeats compared with the first only': ('			BOOL same = [earlier[normalized] containsObject:element];', '			BOOL same = [earlier[normalized].firstObject isEqual:element];'),
+    'migration: the repeats made one after the former Custom placed': ('		NSDictionary *split = [self valueSplittingRepeatedPlaced:repaired] ?: repaired;\n		NSDictionary *next = [self valueTakingFormerCustomList:split] ?: split;',
+                                                                       '		NSDictionary *taken = [self valueTakingFormerCustomList:repaired] ?: repaired;\n		NSDictionary *next = [self valueSplittingRepeatedPlaced:taken] ?: taken;'),
+    'held: the alert without the folder': ('							 [backupFolder.path stringByAbbreviatingWithTildeInPath]];', '							 @""];'),
     'containers: a broken one kept at launch': ('		NSDictionary *repaired = [self valueRepairingContainers:current] ?: current;', '		NSDictionary *repaired = current;'),
-    'migration: the former Custom not taken first': ('		NSDictionary *taken = [self valueTakingFormerCustomList:repaired] ?: repaired;', '		NSDictionary *taken = repaired;'),
+    'migration: the former Custom not taken first': ('		NSDictionary *next = [self valueTakingFormerCustomList:split] ?: split;', '		NSDictionary *next = split;'),
     'keys inside a shape are not counted': ('					add([NSString stringWithFormat:@"%@.%@", at, key], element[key]);', '					(void)at;'),
     'Default: the shape rescued is the first': ('	TSLaTeXPanelShape *first = TSRescueShapeOf(original);\n	BOOL none', '	TSLaTeXPanelShape *first = [original.shapes firstObject];\n	BOOL none'),
     'Default: read from the stored entry': ('chosenShapeIdentifier:chosen\n								   defaultShapeIdentifier:original.defaultShapeIdentifier];',
@@ -143,6 +149,21 @@ original = store_source.read_text(encoding='utf-8')
 result = run(original)
 print(result.stdout, end=''); print(result.stderr, end='', file=sys.stderr)
 assert result.returncode == 0, 'the LaTeX Panel store checks failed'
+# The alert of a migration held (audit 3-3) in the 12 languages: both texts translated, the folder once in the second.
+import json as _json
+HELD = ('The LaTeX Panel\u2019s buttons could not be carried over.',
+        'Your settings are left as they are. Fix the problem with \u201c%@\u201d, then start TeXShop again to try again.')
+languages = sorted((root / 'Resources/Interfaces').glob('*.lproj/Localizable.strings'))
+assert len(languages) == 12, languages
+for strings in languages:
+    table = _json.loads(subprocess.run(['plutil', '-convert', 'json', '-o', '-', str(strings)], capture_output=True, check=True).stdout)
+    assert all(key in table for key in HELD), 'the alert of a migration held is not in %s' % strings.parent.name
+    assert table[HELD[1]].count('%@') == 1 and '%' not in table[HELD[0]], 'the alert of a migration held: %s' % strings.parent.name
+    assert strings.parent.name == 'en.lproj' or table[HELD[0]] != HELD[0], 'the alert of a migration held is not translated in %s' % strings.parent.name
+delegate = (root / 'Sources/App/TSAppDelegate.m').read_text(encoding='utf-8')
+assert delegate.count('migrateIfNeeded] == TSLaTeXPanelMigrationResultHeld') == 1 and delegate.count('TSLaTeXPanelHeldMigrationAlert(') == 1, \
+    'the app says once at launch that the migration is held'
+print('PASS: the alert of a migration held is in the 12 languages')
 if '--mutations' in sys.argv:
     only = [o for a in sys.argv if a.startswith('--only=') for o in a[len('--only='):].split(',')]
     for name, (before, after) in MUTATIONS.items():

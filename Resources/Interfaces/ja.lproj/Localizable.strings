@@ -776,3 +776,7 @@
 "Title" = "タイトル";
 "Title:" = "タイトル：";
 "You can’t undo this action." = "この操作は取り消せません。";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "LaTeXパネルのボタンを引き継げませんでした。";
+"Your settings are left as they are. Fix the problem with “%@”, then start TeXShop again to try again." = "設定はそのまま残してあります。“%@”の問題を取り除いてから TeXShop を起動し直すと、もう一度試します。";

@@ -668,7 +668,14 @@ static void TSInstallTestDocumentStyle(void)
 	TSLibraryRepairAll();
 	// completion.plist of the former versions and the shapes they kept as chosen, taken into the LaTeX Panel's buttons
 	// once, before the panel or the settings can change them.
-	[[TSLaTeXPanelStore sharedStore] migrateIfNeeded];
+	// When the settings could not be kept in Backups first, nothing is changed, and TeXShop says so once, after it has
+	// started (audit 3-3).
+	if ([[TSLaTeXPanelStore sharedStore] migrateIfNeeded] == TSLaTeXPanelMigrationResultHeld) {
+		NSURL *backups = [TSLaTeXPanelStore sharedStore].backupFolder;
+		dispatch_async(dispatch_get_main_queue(), ^{
+			[TSLaTeXPanelHeldMigrationAlert(backups) runModal];
+		});
+	}
 
 	
 // Finish configuration of various pieces

@@ -2192,6 +2192,75 @@ static void CheckFormerCustomByItsCatalog(void)
 			  @"former Custom by its catalog: no \\section made of an identifier not known");
 }
 
+// Audit 3-1: a button of the former Document page emptied, with a name or not, comes as a button of drafts, none of its
+// shapes chosen, which the settings can write in again.
+static void CheckFormerCustomEmptied(void)
+{
+	TSMemoryDefaults *defaults = [TSMemoryDefaults new];
+	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Custom": @[@{@"ID": @"Customized.6", @"Title": @"My draft", @"Shapes": @[@{@"ID": @"Customized.6/href", @"Command": @""}]},
+														@{@"ID": @"Customized.7", @"Shapes": @[@{@"ID": @"Customized.7/footnote", @"Command": @""}]}],
+												  @"Placed": @{}});
+	TSLaTeXPanelStore *store = MakeStore(defaults, NULL);
+	[store migrateIfNeeded];
+	TSLaTeXPanelButton *named = [store placedButtonOfTag:18 inGroup:@"Customized"], *bare = [store placedButtonOfTag:19 inGroup:@"Customized"];
+	Check(named != nil && named.usableShapes.count == 0 && named.chosenShapeIdentifier == nil && named.shapes.count == 1
+		  && [named.shapes.firstObject.title isEqual:@"My draft"] && [store canChangeButton:named.identifier]
+		  && bare != nil && bare.usableShapes.count == 0 && bare.chosenShapeIdentifier == nil && defaults.values[TSLaTeXPanelButtonsKey][@"Custom"] == nil,
+		  [NSString stringWithFormat:@"former Custom emptied: buttons of drafts, none chosen, the name kept, to be edited (%@)", defaults.values[TSLaTeXPanelButtonsKey]]);
+}
+
+// Audit 3-2: the repeats in Placed are made one before the former custom buttons are placed, so that a place they free
+// takes one at the same launch; A, B, B of one identifier is A, B (every pair compared), kept in the backups once.
+static void CheckRepeatsBeforeFormerCustom(void)
+{
+	NSString *b = @"u:00000000-0000-0000-0008-000000000001", *s = @"u:00000000-0000-0000-0008-000000000002";
+	NSMutableDictionary *placed = [NSMutableDictionary dictionary];
+	NSDictionary *same = UserButton(b, s, @"\\same");
+	placed[@"Customized.18"] = same;
+	placed[@"Customized.19"] = same;
+	for (int tag = 20; tag < 30; tag++)
+		placed[[NSString stringWithFormat:@"Customized.%d", tag]] = UserButton(User(700 + tag), User(800 + tag), @"\\x");
+	TSMemoryDefaults *defaults = [TSMemoryDefaults new];
+	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Placed": placed, @"Custom": @[UserButton(P, User(900), @"\\pending")]});
+	NSString *home = nil;
+	TSLaTeXPanelStore *store = MakeStore(defaults, &home);
+	[store migrateIfNeeded];
+	Check([[store placedButtonOfTag:19 inGroup:@"Customized"].identifier isEqual:P] && [[store placedButtonOfTag:18 inGroup:@"Customized"].identifier isEqual:b]
+		  && defaults.values[TSLaTeXPanelButtonsKey][@"Custom"] == nil && Backups(home).count == 1,
+		  [NSString stringWithFormat:@"repeats first: the place freed takes the former custom button at the same launch, one backup (%@)", defaults.values[TSLaTeXPanelButtonsKey][@"Placed"][@"Customized.19"]]);
+	NSString *c = @"u:00000000-0000-0000-0008-000000000003";
+	NSDictionary *one = UserButton(c, User(901), @"\\A"), *two = UserButton(c, User(902), @"\\B");
+	defaults = [TSMemoryDefaults new];
+	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Placed": @{@"Customized.18": one, @"Customized.19": two, @"Customized.20": two}, @"ImportedCompletion": @{@"Result": @"skipped"}});
+	store = MakeStore(defaults, &home);
+	[store migrateIfNeeded];
+	NSDictionary *now = defaults.values[TSLaTeXPanelButtonsKey][@"Placed"];
+	TSLaTeXPanelButton *second = [store placedButtonOfTag:19 inGroup:@"Customized"];
+	Check(now.count == 2 && [now[@"Customized.18"] isEqual:one] && [second.displayedShape.command isEqual:@"\\B"] && !TSLaTeXPanelIdentifiersMatch(second.identifier, c)
+		  && now[@"Customized.20"] == nil && Backups(home).count == 1,
+		  [NSString stringWithFormat:@"repeats: A, B, B is A, B (%@)", now]);
+	// The same in the former Custom.
+	defaults = [TSMemoryDefaults new];
+	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Custom": @[one, two, two], @"Placed": @{}});
+	store = MakeStore(defaults, NULL);
+	[store migrateIfNeeded];
+	now = defaults.values[TSLaTeXPanelButtonsKey][@"Placed"];
+	Check(now.count == 2 && [now[@"Customized.18"] isEqual:one] && [[store placedButtonOfTag:19 inGroup:@"Customized"].displayedShape.command isEqual:@"\\B"],
+		  [NSString stringWithFormat:@"former Custom: A, B, B is A, B (%@)", now]);
+}
+
+// Audit 3-3: the alert shown once at launch when the migration is held; made here, never shown.
+static void CheckHeldMigrationAlert(void)
+{
+	NSURL *folder = [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/TeXShop/Backups"] isDirectory:YES];
+	NSAlert *alert = TSLaTeXPanelHeldMigrationAlert(folder);
+	Check([alert.messageText isEqual:@"The LaTeX Panel’s buttons could not be carried over."]
+		  && [alert.informativeText containsString:@"“~/Library/TeXShop/Backups”"] && [alert.informativeText containsString:@"left as they are"]
+		  && [alert.informativeText containsString:@"start TeXShop again"] && alert.buttons.count == 1 && alert.alertStyle == NSAlertStyleWarning
+		  && !alert.window.visible,
+		  [NSString stringWithFormat:@"held: the alert says the settings are kept, where the backups are, and that starting again tries again (%@ / %@)", alert.messageText, alert.informativeText]);
+}
+
 // Audit 2-3: when the stored value cannot be kept in the backups, nothing is changed and no record is written, so that
 // all of it is done at the next launch; then it is kept once.
 static void CheckMigrationHeldWithoutBackups(void)
@@ -2263,6 +2332,9 @@ int main(int argc, char **argv)
 		CheckRepeatedPlacedItems();
 		CheckFormerCustomByItsCatalog();
 		CheckMigrationHeldWithoutBackups();
+		CheckFormerCustomEmptied();
+		CheckRepeatsBeforeFormerCustom();
+		CheckHeldMigrationAlert();
 		CheckBrokenContainers();
 		CheckDefaultShapes();
 		if (failures) {

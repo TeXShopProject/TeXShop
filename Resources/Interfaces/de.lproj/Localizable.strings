@@ -756,3 +756,7 @@
 "Title" = "Titel";
 "Title:" = "Titel:";
 "You can’t undo this action." = "Diese Aktion kann nicht widerrufen werden.";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "Die Tasten der LaTeX-Palette konnten nicht übernommen werden.";
+"Your settings are left as they are. Fix the problem with “%@”, then start TeXShop again to try again." = "Ihre Einstellungen bleiben, wie sie sind. Beheben Sie das Problem mit „%@“ und starten Sie TeXShop dann erneut, um es noch einmal zu versuchen.";

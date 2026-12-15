@@ -752,3 +752,7 @@
 "Title" = "Title";
 "Title:" = "Title:";
 "You can’t undo this action." = "You can’t undo this action.";
+
+/* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
+"The LaTeX Panel’s buttons could not be carried over." = "The LaTeX Panel’s buttons could not be carried over.";
+"Your settings are left as they are. Fix the problem with “%@”, then start TeXShop again to try again." = "Your settings are left as they are. Fix the problem with “%@”, then start TeXShop again to try again.";

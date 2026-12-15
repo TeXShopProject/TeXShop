@@ -10,6 +10,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@class NSAlert;
+
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelButtonsKey;               // LaTeXPanelButtons
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelLegacyShapesKey;          // LaTeXPanelShapes
 FOUNDATION_EXPORT const NSInteger TSLaTeXPanelButtonsVersion;           // 1
@@ -341,5 +343,10 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 @protocol TSLaTeXPanelSettingsOpening <NSObject>
 - (void)showLaTeXPanelSettings:(TSLaTeXPanelSettingsRequest *)request;
 @end
+
+/// The alert TeXShop shows once at launch when the LaTeX Panel's buttons could not be taken in because the stored value
+/// could not be kept in the backups (TSLaTeXPanelMigrationResultHeld): the settings are kept as they are, and starting
+/// TeXShop again once the folder of the backups is usable tries again.
+FOUNDATION_EXPORT NSAlert *TSLaTeXPanelHeldMigrationAlert(NSURL *backupFolder);
 
 NS_ASSUME_NONNULL_END
