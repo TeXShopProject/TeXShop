@@ -27,7 +27,7 @@
       <rect key="frame" x="10" y="33" width="652" height="623" />
       <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
       <subviews>
-        <box fixedFrame="YES" title="Image Copy Type" translatesAutoresizingMaskIntoConstraints="NO" id="386" identifier="settings.386">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="386" identifier="settings.386">
           <rect key="frame" x="137" y="553" width="363" height="58" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="g8D-eJ-1Uv" identifier="settings.g8D-eJ-1Uv">
@@ -61,22 +61,13 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Color Mapping" translatesAutoresizingMaskIntoConstraints="NO" id="447" identifier="settings.447">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="447" identifier="settings.447">
           <rect key="frame" x="137" y="452" width="363" height="89" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="N8d-Su-fXT" identifier="settings.N8d-Su-fXT">
             <rect key="frame" x="0.0" y="0.0" width="363" height="77" />
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
             <subviews>
-              <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="439" identifier="settings.439">
-                <rect key="frame" x="24" y="14" width="162" height="17" />
-                <autoresizingMask key="autoresizingMask" />
-                <textFieldCell key="cell" sendsActionOnEndEditing="YES" alignment="left" title="Foreground Prominence:" id="904">
-                  <font key="font" metaFont="system" />
-                  <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
               <popUpButton toolTip="Higher values emphasize text when copying raster images." verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="434" identifier="settings.434">
                 <rect key="frame" x="190" y="9" width="123" height="26" />
                 <autoresizingMask key="autoresizingMask" />
@@ -115,7 +106,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Saving Documents" translatesAutoresizingMaskIntoConstraints="NO" id="5ba-33-JZx" identifier="settings.5ba-33-JZx">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="5ba-33-JZx" identifier="settings.5ba-33-JZx">
           <rect key="frame" x="137" y="87" width="363" height="130" />
           <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
           <view key="contentView" id="C6J-2i-mg2" identifier="settings.C6J-2i-mg2">
@@ -133,15 +124,6 @@
                   </connections>
                 </buttonCell>
               </button>
-              <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="N8r-9Y-N2R" identifier="settings.N8r-9Y-N2R">
-                <rect key="frame" x="44" y="60" width="305" height="30" />
-                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <textFieldCell key="cell" lineBreakMode="wordWrapping" title="A macOS feature that overwrites the file automatically while you edit." id="sto-5E-9Q5">
-                  <font key="font" metaFont="smallSystem" />
-                  <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="jhC-up-cya" identifier="settings.jhC-up-cya">
                 <rect key="frame" x="46" y="34" width="309" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
@@ -168,22 +150,13 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Insertion Cursor" translatesAutoresizingMaskIntoConstraints="NO" id="cSu-im-H1E" identifier="settings.cSu-im-H1E">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="cSu-im-H1E" identifier="settings.cSu-im-H1E">
           <rect key="frame" x="137" y="229" width="363" height="211" />
           <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
           <view key="contentView" id="ohZ-7S-ijU" identifier="settings.ohZ-7S-ijU">
             <rect key="frame" x="0.0" y="0.0" width="363" height="199" />
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
             <subviews>
-              <textField focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="sHY-8y-Sax" identifier="settings.sHY-8y-Sax">
-                <rect key="frame" x="28" y="141" width="96" height="16" />
-                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <textFieldCell key="cell" lineBreakMode="clipping" title="Cursor Color:" id="XCi-5f-wnn">
-                  <font key="font" usesAppearanceFont="YES" />
-                  <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="RtB-ZN-uCk" identifier="settings.RtB-ZN-uCk">
                 <rect key="frame" x="28" y="172" width="144" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
@@ -229,15 +202,6 @@
                   <action selector="blockWidthPressed:" target="-2" id="Xqz-70-Lpv" />
                 </connections>
               </matrix>
-              <textField focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="SWN-Un-R10" identifier="settings.SWN-Un-R10">
-                <rect key="frame" x="28" y="23" width="146" height="16" />
-                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <textFieldCell key="cell" lineBreakMode="clipping" title="Width for Left or Right:" id="4k3-5Y-CEt">
-                  <font key="font" usesAppearanceFont="YES" />
-                  <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
               <matrix verticalHuggingPriority="750" fixedFrame="YES" allowsEmptySelection="NO" translatesAutoresizingMaskIntoConstraints="NO" id="l7y-UX-7WO" identifier="settings.l7y-UX-7WO">
                 <rect key="frame" x="175.5" y="63" width="67" height="58" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
@@ -268,15 +232,6 @@
                   <action selector="blockSidePressed:" target="-2" id="CsW-vR-Krr" />
                 </connections>
               </matrix>
-              <textField focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="QEw-MD-Er9" identifier="settings.QEw-MD-Er9">
-                <rect key="frame" x="28" y="85" width="136" height="16" />
-                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <textFieldCell key="cell" lineBreakMode="clipping" title="Side of Insertion Line:" id="xvd-dM-RGh">
-                  <font key="font" usesAppearanceFont="YES" />
-                  <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
             </subviews>
           </view>
           <font key="titleFont" metaFont="system" />

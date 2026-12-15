@@ -38,7 +38,7 @@
       <rect key="frame" x="10" y="33" width="652" height="623" />
       <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
       <subviews>
-        <box fixedFrame="YES" title="Preview Window Position" translatesAutoresizingMaskIntoConstraints="NO" id="47" identifier="settings.47">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="47" identifier="settings.47">
           <rect key="frame" x="48" y="509" width="253" height="102" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="f5T-2e-wFm" identifier="settings.f5T-2e-wFm">
@@ -86,7 +86,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Zoom for new PDFs" translatesAutoresizingMaskIntoConstraints="NO" id="111" identifier="settings.111">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="111" identifier="settings.111">
           <rect key="frame" x="322" y="348" width="253" height="61" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="HSm-QY-Bs6" identifier="settings.HSm-QY-Bs6">
@@ -106,7 +106,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Default Mouse Mode" translatesAutoresizingMaskIntoConstraints="NO" id="330" identifier="settings.330">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="330" identifier="settings.330">
           <rect key="frame" x="48" y="293" width="253" height="58" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="slE-Lh-2Zi" identifier="settings.slE-Lh-2Zi">
@@ -137,7 +137,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Magnification Method" translatesAutoresizingMaskIntoConstraints="NO" id="342" identifier="settings.342">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="342" identifier="settings.342">
           <rect key="frame" x="322" y="421" width="253" height="58" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="H13-e9-Oe5" identifier="settings.H13-e9-Oe5">
@@ -167,7 +167,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Default Page Style" translatesAutoresizingMaskIntoConstraints="NO" id="329" identifier="settings.329">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="329" identifier="settings.329">
           <rect key="frame" x="322" y="491" width="253" height="58" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="NAj-yD-p0X" identifier="settings.NAj-yD-p0X">
@@ -197,7 +197,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Two-Page Arrangement" translatesAutoresizingMaskIntoConstraints="NO" id="501" identifier="settings.501">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="501" identifier="settings.501">
           <rect key="frame" x="48" y="363" width="253" height="134" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="31B-Wt-psB" identifier="settings.31B-Wt-psB">
@@ -215,15 +215,6 @@
                   <action selector="displayAsBookChanged:" target="-2" id="preview-cover-action" />
                 </connections>
               </button>
-              <textField fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="preview-cover-note" identifier="settings.preview-cover-note">
-                <rect key="frame" x="14" y="8" width="225" height="28" />
-                <autoresizingMask key="autoresizingMask" />
-                <textFieldCell key="cell" title="Applies on opening. Magic comments and&#10;PDF reading direction take precedence." id="preview-cover-note-cell">
-                  <font key="font" metaFont="system" size="10" />
-                  <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
               <matrix verticalHuggingPriority="750" fixedFrame="YES" allowsEmptySelection="NO" autosizesCells="NO" translatesAutoresizingMaskIntoConstraints="NO" id="506" identifier="settings.506">
                 <rect key="frame" x="14" y="73" width="176" height="38" />
                 <autoresizingMask key="autoresizingMask" />
@@ -254,7 +245,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="External Editor" translatesAutoresizingMaskIntoConstraints="NO" id="555" identifier="settings.555">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="555" identifier="settings.555">
           <rect key="frame" x="48" y="231" width="253" height="50" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="WGe-hF-bop" identifier="settings.WGe-hF-bop">
@@ -276,7 +267,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Display" translatesAutoresizingMaskIntoConstraints="NO" id="5HT-3x-Zr6" identifier="settings.5HT-3x-Zr6">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="5HT-3x-Zr6" identifier="settings.5HT-3x-Zr6">
           <rect key="frame" x="48" y="169" width="253" height="94" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="024-V2-dVf" identifier="settings.024-V2-dVf">
@@ -342,7 +333,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Opening Source and Preview" translatesAutoresizingMaskIntoConstraints="NO" id="FSn-iA-3oc" identifier="settings.FSn-iA-3oc">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="FSn-iA-3oc" identifier="settings.FSn-iA-3oc">
           <rect key="frame" x="48" y="84" width="253" height="73" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="7Xo-ey-gfu" identifier="settings.7Xo-ey-gfu">
@@ -375,7 +366,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="One Window Mode" translatesAutoresizingMaskIntoConstraints="NO" id="MEp-AF-AgT" identifier="settings.MEp-AF-AgT">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="MEp-AF-AgT" identifier="settings.MEp-AF-AgT">
           <rect key="frame" x="322" y="263" width="253" height="73" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="9uo-ZA-WFK" identifier="settings.9uo-ZA-WFK">
@@ -408,7 +399,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="HTML Window Position" translatesAutoresizingMaskIntoConstraints="NO" id="YrC-m9-abH" identifier="settings.YrC-m9-abH">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="YrC-m9-abH" identifier="settings.YrC-m9-abH">
           <rect key="frame" x="322" y="149" width="253" height="102" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="wSg-RM-Nd0" identifier="settings.wSg-RM-Nd0">
@@ -456,7 +447,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Home URL" translatesAutoresizingMaskIntoConstraints="NO" id="p2D-Mi-Gyc" identifier="settings.p2D-Mi-Gyc">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="p2D-Mi-Gyc" identifier="settings.p2D-Mi-Gyc">
           <rect key="frame" x="322" y="80" width="253" height="57" />
           <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
           <view key="contentView" id="zbb-he-jOh" identifier="settings.zbb-he-jOh">

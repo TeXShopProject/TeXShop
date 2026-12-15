@@ -27,7 +27,7 @@
       <rect key="frame" x="10" y="33" width="652" height="623" />
       <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
       <subviews>
-        <box fixedFrame="YES" title="Path settings" translatesAutoresizingMaskIntoConstraints="NO" id="215" identifier="settings.215">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="215" identifier="settings.215">
           <rect key="frame" x="69" y="409.0" width="491" height="202.0" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="C6f-GQ-WQW" identifier="settings.C6f-GQ-WQW">
@@ -85,22 +85,13 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="pdfTeX" translatesAutoresizingMaskIntoConstraints="NO" id="54" identifier="settings.54">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="54" identifier="settings.54">
           <rect key="frame" x="69" y="229.5" width="224" height="167.5" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="gPH-WT-0Et" identifier="settings.gPH-WT-0Et">
             <rect key="frame" x="0.0" y="0.0" width="224" height="155.5" />
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
             <subviews>
-              <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="50" identifier="settings.50">
-                <rect key="frame" x="14" y="57.5" width="36" height="18" />
-                <autoresizingMask key="autoresizingMask" />
-                <textFieldCell key="cell" selectable="YES" sendsActionOnEndEditing="YES" alignment="left" title="LaTeX " id="878">
-                  <font key="font" metaFont="message" size="11" />
-                  <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
               <textField focusRingType="none" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="51" identifier="settings.51">
                 <rect key="frame" x="17" y="92" width="186" height="21" />
                 <autoresizingMask key="autoresizingMask" />
@@ -112,15 +103,6 @@
                 <connections>
                   <action selector="texProgramChanged:" target="-2" id="118" />
                 </connections>
-              </textField>
-              <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="52" identifier="settings.52">
-                <rect key="frame" x="14" y="116.5" width="30" height="18" />
-                <autoresizingMask key="autoresizingMask" />
-                <textFieldCell key="cell" selectable="YES" sendsActionOnEndEditing="YES" alignment="left" title="TeX" id="880">
-                  <font key="font" metaFont="message" size="11" />
-                  <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
               </textField>
               <textField focusRingType="none" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="53" identifier="settings.53">
                 <rect key="frame" x="17" y="33" width="186" height="21" />
@@ -149,7 +131,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="TeX + dvips + distiller" translatesAutoresizingMaskIntoConstraints="NO" id="200" identifier="settings.200">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="200" identifier="settings.200">
           <rect key="frame" x="313" y="229.5" width="247" height="167.5" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="Vh1-Vx-3JF" identifier="settings.Vh1-Vx-3JF">
@@ -180,29 +162,11 @@
                   <action selector="latexGSProgramChanged:" target="-2" id="204" />
                 </connections>
               </textField>
-              <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="1066" identifier="settings.1066">
-                <rect key="frame" x="21" y="116.5" width="30" height="18" />
-                <autoresizingMask key="autoresizingMask" />
-                <textFieldCell key="cell" selectable="YES" sendsActionOnEndEditing="YES" alignment="left" title="TeX" id="1069">
-                  <font key="font" metaFont="message" size="11" />
-                  <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
-              <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="1072" identifier="settings.1072">
-                <rect key="frame" x="21" y="57.5" width="36" height="18" />
-                <autoresizingMask key="autoresizingMask" />
-                <textFieldCell key="cell" selectable="YES" sendsActionOnEndEditing="YES" alignment="left" title="LaTeX " id="1075">
-                  <font key="font" metaFont="message" size="11" />
-                  <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog" />
-                  <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog" />
-                </textFieldCell>
-              </textField>
             </subviews>
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Search command" translatesAutoresizingMaskIntoConstraints="NO" id="1020" identifier="settings.1020">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="1020" identifier="settings.1020">
           <rect key="frame" x="69" y="145.5" width="491" height="72" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="DBm-wM-PDK" identifier="settings.DBm-wM-PDK">
@@ -225,7 +189,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="BibTeX Engine" translatesAutoresizingMaskIntoConstraints="NO" id="1027" identifier="settings.1027">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="1027" identifier="settings.1027">
           <rect key="frame" x="69" y="61.5" width="491" height="72" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="xP2-FB-CFh" identifier="settings.xP2-FB-CFh">

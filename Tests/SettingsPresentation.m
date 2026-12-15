@@ -45,7 +45,7 @@ int main(int argc, const char **argv) { @autoreleasepool {
     NSButton *original=[NSButton checkboxWithTitle:@"Original setting" target:target action:@selector(changed:)];
     original.identifier=@"settings.272"; original.tag=37;
     NSCell *cell=original.cell;
-    NSView *row=[TSPrefPaneLayout viewForRow:[[TSSettingsControlRow alloc] initWithControls:@[original] indentation:0]];
+    NSView *row=[TSPrefPaneLayout switchForButton:original];
     NSSwitch *toggle=(NSSwitch *)Find(row,@"toggle.settings.272");
     Check([toggle isKindOfClass:NSSwitch.class] && toggle.controlSize==NSControlSizeSmall,@"Boolean row uses a native small slide switch");
     Check(original.cell==cell && original.tag==37 && original.hidden && !original.isAccessibilityElement,@"Cell, tag and ownership survive presentation replacement without duplicate accessibility");
@@ -65,19 +65,14 @@ int main(int argc, const char **argv) { @autoreleasepool {
     Check(target.calls==previous && original.state==state && toggle.state==state,@"Disabled settings reject edits and retain their stored value");
     original.enabled=YES;
     NSWindow *window=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,700,60) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
-    NSView *host=window.contentView; [host addSubview:row];
-    [NSLayoutConstraint activateConstraints:@[[row.leadingAnchor constraintEqualToAnchor:host.leadingAnchor],[row.trailingAnchor constraintEqualToAnchor:host.trailingAnchor],[row.topAnchor constraintEqualToAnchor:host.topAnchor]]];
-    [host layoutSubtreeIfNeeded];
-    NSRect accessory=[toggle convertRect:toggle.bounds toView:row];
-    Check(NSHeight(row.frame)>=38 && NSHeight(row.frame)<=44,@"Simple rows retain the mockup's compact 38-point density");
-    Check(fabs(NSMaxX(accessory)-(NSWidth(row.bounds)-12))<2,@"Switch aligns with the trailing card inset");
+    NSView *host=window.contentView;
     Check(!window.visible,@"No window is shown");
     // A short title must not constrain a long note to a vertical sliver.
     NSPopUpButton *wideChoice=[[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     [wideChoice addItemWithTitle:@"別々のウインドウで開く"];
     NSView *noted=[TSPrefPaneLayout catalogRowWithTitle:@"行番号" note:@"新しい書類の初期値です。開いている書類では、メニューで切り替えます。" accessory:wideChoice expands:NO indent:0];
     [host addSubview:noted];
-    [NSLayoutConstraint activateConstraints:@[[noted.leadingAnchor constraintEqualToAnchor:host.leadingAnchor],[noted.widthAnchor constraintEqualToConstant:500],[noted.topAnchor constraintEqualToAnchor:row.bottomAnchor]]];
+    [NSLayoutConstraint activateConstraints:@[[noted.leadingAnchor constraintEqualToAnchor:host.leadingAnchor],[noted.widthAnchor constraintEqualToConstant:500],[noted.topAnchor constraintEqualToAnchor:host.topAnchor]]];
     [host layoutSubtreeIfNeeded];
     NSView *detail=Find(noted,@"note.catalog-row");NSRect detailRect=[detail.superview convertRect:[detail alignmentRectForFrame:detail.frame] toView:noted];
     NSRect choiceRect=[wideChoice convertRect:wideChoice.bounds toView:noted];
@@ -112,7 +107,7 @@ int main(int argc, const char **argv) { @autoreleasepool {
     matrix.identifier=@"settings.test-choice"; matrix.target=target; matrix.action=@selector(changed:);
     NSArray<NSCell *> *cells=matrix.cells;
     for(NSUInteger i=0;i<cells.count;i++) { cells[i].tag=40+i*7; cells[i].title=[NSString stringWithFormat:@"Option %lu",(unsigned long)i]; }
-    NSView *choiceRow=[TSPrefPaneLayout viewForRow:[[TSSettingsControlRow alloc] initWithControls:@[matrix] indentation:0]];
+    NSView *choiceRow=[TSPrefPaneLayout choiceForControls:@[matrix]];
     NSPopUpButton *popup=(NSPopUpButton *)Find(choiceRow,@"choice.settings.test-choice");
     Check([popup isKindOfClass:NSPopUpButton.class] && popup.numberOfItems==3,@"Exclusive choices use the compact popup");
     for(NSNumber *index in @[@2,@0,@1]) {
@@ -126,11 +121,6 @@ int main(int argc, const char **argv) { @autoreleasepool {
     Check([matrix.cells isEqual:cells],@"Choice presentation retains every original cell");
     NSView *header=[TSPrefPaneLayout categoryHeaderWithTitle:@"Title" summary:@"Category summary" symbol:@"gearshape" color:NSColor.systemGrayColor];
     Check([Find(header,@"category.title") isKindOfClass:NSTextField.class] && [Find(header,@"category.description") isKindOfClass:NSTextField.class],@"Overview contains a title and summary");
-    NSBox *box=[NSBox new];[TSSettingsGroupStyle applyToBox:box];
-    for(NSString *name in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]) [[NSAppearance appearanceNamed:name] performAsCurrentDrawingAppearance:^{
-        CGFloat alpha=[[box.fillColor colorUsingColorSpace:NSColorSpace.deviceRGBColorSpace] alphaComponent];
-        Check(alpha>=0.039 && alpha<=0.056 && !box.transparent,@"Light and dark cards use the reference translucent fill");
-    }];
     // Inspect pixels from the real layer-backed card, including its separator.
     PixelCanvas *canvas=[[PixelCanvas alloc]initWithFrame:NSMakeRect(0,0,400,180)];
     NSWindow *pixelWindow=[[NSWindow alloc]initWithContentRect:canvas.bounds styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];pixelWindow.contentView=canvas;

@@ -39,7 +39,7 @@
       <rect key="frame" x="10" y="33" width="652" height="623" />
       <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
       <subviews>
-        <box fixedFrame="YES" title="Command Completion Triggered By:" translatesAutoresizingMaskIntoConstraints="NO" id="925" identifier="settings.925">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="925" identifier="settings.925">
           <rect key="frame" x="58" y="269" width="256" height="70" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="Pu6-MU-aNn" identifier="settings.Pu6-MU-aNn">
@@ -80,7 +80,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Document Font" translatesAutoresizingMaskIntoConstraints="NO" id="14" identifier="settings.14">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="14" identifier="settings.14">
           <rect key="frame" x="58" y="553" width="256" height="58" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="pUE-4T-xRQ" identifier="settings.pUE-4T-xRQ">
@@ -122,7 +122,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Source Window Position" translatesAutoresizingMaskIntoConstraints="NO" id="19" identifier="settings.19">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="19" identifier="settings.19">
           <rect key="frame" x="58" y="438" width="256" height="103" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="3z0-MM-qNs" identifier="settings.3z0-MM-qNs">
@@ -170,7 +170,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="On Startup" translatesAutoresizingMaskIntoConstraints="NO" id="236" identifier="settings.236">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="236" identifier="settings.236">
           <rect key="frame" x="58" y="351" width="256" height="75" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="9of-71-LXe" identifier="settings.9of-71-LXe">
@@ -192,7 +192,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box autoresizesSubviews="NO" fixedFrame="YES" borderType="line" title="Parens Targets &amp; Highlight Color" translatesAutoresizingMaskIntoConstraints="NO" id="934" identifier="settings.934">
+        <box autoresizesSubviews="NO" fixedFrame="YES" borderType="line" title="" translatesAutoresizingMaskIntoConstraints="NO" id="934" identifier="settings.934">
           <rect key="frame" x="58" y="207" width="256" height="50" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="3LN-k2-0k6" identifier="settings.3LN-k2-0k6">
@@ -247,7 +247,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Encoding" translatesAutoresizingMaskIntoConstraints="NO" id="262" identifier="settings.262">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="262" identifier="settings.262">
           <rect key="frame" x="340" y="553" width="259" height="58" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="o5n-nj-mAS" identifier="settings.o5n-nj-mAS">
@@ -274,7 +274,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Dictionary" translatesAutoresizingMaskIntoConstraints="NO" id="ENd-QB-0Uf" identifier="settings.ENd-QB-0Uf">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="ENd-QB-0Uf" identifier="settings.ENd-QB-0Uf">
           <rect key="frame" x="330" y="381" width="257" height="58" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="ldk-MN-KjH" identifier="settings.ldk-MN-KjH">
@@ -297,7 +297,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Spell Checking" translatesAutoresizingMaskIntoConstraints="NO" id="kgx-Sa-LDF" identifier="settings.kgx-Sa-LDF">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="kgx-Sa-LDF" identifier="settings.kgx-Sa-LDF">
           <rect key="frame" x="330" y="219" width="257" height="150" />
           <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
           <view key="contentView" id="nKk-Hj-6Xi" identifier="settings.nKk-Hj-6Xi">
@@ -366,7 +366,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Find Panel" translatesAutoresizingMaskIntoConstraints="NO" id="585" identifier="settings.585">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="585" identifier="settings.585">
           <rect key="frame" x="340" y="451" width="259" height="110" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="M4W-gm-CJz" identifier="settings.M4W-gm-CJz">
@@ -443,7 +443,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Open New Windows as Tabs" translatesAutoresizingMaskIntoConstraints="NO" id="aig-4m-gAG" identifier="settings.aig-4m-gAG">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="aig-4m-gAG" identifier="settings.aig-4m-gAG">
           <rect key="frame" x="58" y="138" width="256" height="57" />
           <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
           <view key="contentView" id="Ri9-vJ-bJO" identifier="settings.Ri9-vJ-bJO">
@@ -472,7 +472,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Line Number Size" translatesAutoresizingMaskIntoConstraints="NO" id="eIA-mh-q2u" identifier="settings.eIA-mh-q2u">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="eIA-mh-q2u" identifier="settings.eIA-mh-q2u">
           <rect key="frame" x="330" y="137" width="257" height="70" />
           <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
           <view key="contentView" id="QiF-2c-EEp" identifier="settings.QiF-2c-EEp">

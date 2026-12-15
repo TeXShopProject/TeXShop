@@ -36,7 +36,7 @@
       <rect key="frame" x="10" y="33" width="652" height="623" />
       <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
       <subviews>
-        <box fixedFrame="YES" title="During File Save" translatesAutoresizingMaskIntoConstraints="NO" id="03p-fB-1K3" identifier="settings.03p-fB-1K3">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="03p-fB-1K3" identifier="settings.03p-fB-1K3">
           <rect key="frame" x="22" y="267.5" width="346" height="50" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="CTJ-d3-TKI" identifier="settings.CTJ-d3-TKI">
@@ -58,7 +58,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Project Root File" translatesAutoresizingMaskIntoConstraints="NO" id="Kin-Cw-xVc" identifier="settings.Kin-Cw-xVc">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="Kin-Cw-xVc" identifier="settings.Kin-Cw-xVc">
           <rect key="frame" x="22" y="180.5" width="346" height="75" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="Lly-xe-Cer" identifier="settings.Lly-xe-Cer">
@@ -91,7 +91,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Sparkle Updater" translatesAutoresizingMaskIntoConstraints="NO" id="e3h-Wk-X7D" identifier="settings.e3h-Wk-X7D">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="e3h-Wk-X7D" identifier="settings.e3h-Wk-X7D">
           <rect key="frame" x="372" y="153" width="243" height="119" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="87n-8B-bOH" identifier="settings.87n-8B-bOH">
@@ -143,7 +143,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Japanese pLaTeX" translatesAutoresizingMaskIntoConstraints="NO" id="SS5-tZ-cDa" identifier="settings.SS5-tZ-cDa">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="SS5-tZ-cDa" identifier="settings.SS5-tZ-cDa">
           <rect key="frame" x="187" y="349.5" width="181" height="50" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="7EH-Vl-zSo" identifier="settings.7EH-Vl-zSo">
@@ -165,7 +165,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Personal Script" translatesAutoresizingMaskIntoConstraints="NO" id="Eb6-59-PxD" identifier="settings.Eb6-59-PxD">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="Eb6-59-PxD" identifier="settings.Eb6-59-PxD">
           <rect key="frame" x="12" y="494.5" width="356" height="116.5" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="buj-8D-9FL" identifier="settings.buj-8D-9FL">
@@ -200,7 +200,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Alternate Engine" translatesAutoresizingMaskIntoConstraints="NO" id="vEF-zd-SJl" identifier="settings.vEF-zd-SJl">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="vEF-zd-SJl" identifier="settings.vEF-zd-SJl">
           <rect key="frame" x="12" y="411.5" width="356" height="71" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="Vy2-Hl-YOQ" identifier="settings.Vy2-Hl-YOQ">
@@ -209,7 +209,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="XML Tag Choices" translatesAutoresizingMaskIntoConstraints="NO" id="DU3-gi-QzY" identifier="settings.DU3-gi-QzY">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="DU3-gi-QzY" identifier="settings.DU3-gi-QzY">
           <rect key="frame" x="398" y="284" width="217" height="327" />
           <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
           <view key="contentView" id="x37-2g-Y5J" identifier="settings.x37-2g-Y5J">

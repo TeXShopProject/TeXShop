@@ -113,7 +113,6 @@ check(re.search(r'@"id": @"catalog\.editor\.3\.3", @"kind": @"switch", @"title":
       'the row is a switch with no note, made of settings.index-highlight-button')
 check('add(TSSettingsCategoryEditor, @"row.catalog.editor.3.3", @"SettingsCategories", @"catalog.editor.3.3.title", TSSettingsSearchWeightLabel);'
       in read(source_file(R, 'TSSettingsSearchCatalog.inc')), 'Search Settings finds the row')
-check('@"settings.index-highlight-button"] kind:TSSettingsRowControls' in read(source_file(R, 'TSSettingsPaneComposition.inc')), 'the pane lays the switch out')
 for lang in LANGS:
     table = strings(UI / f'{lang}.lproj/SettingsCategories.strings')
     check(table.get('catalog.editor.3.3.title') == SETTING[lang], f'{lang}: the row reads "{SETTING[lang]}"')
