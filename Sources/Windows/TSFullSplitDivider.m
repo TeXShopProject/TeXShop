@@ -362,10 +362,12 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
     [constraints addObjectsFromArray:_revealTabPlacement ?: @[]];
     id monitor = _pressMonitor;
     NSMutableArray<NSView *> *views = [NSMutableArray array];
-    if (_edgeHandle != nil)
-        [views addObject:_edgeHandle];
-    if (_revealTab != nil)
-        [views addObject:_revealTab];
+    TSFullSplitEdgeHandle *handle = _edgeHandle;
+    if (handle != nil)
+        [views addObject:handle];
+    TSFullSplitRevealTab *tab = _revealTab;
+    if (tab != nil)
+        [views addObject:tab];
     TSSplitDividerMark *mark = _mark;
     TSRunOnMainThread(^{
         [NSLayoutConstraint deactivateConstraints:constraints];
@@ -681,9 +683,10 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
     TSFullSplitFold fold = [self fold];
     NSView *folded = fold == TSFullSplitFoldSource ? [self sourceSide] : fold == TSFullSplitFoldPreview ? [self previewSide] : nil;
     NSView *shown = fold == TSFullSplitFoldSource ? [self previewSide] : [self sourceSide];
+    NSArray<NSLayoutConstraint *> *placement = self.revealTabPlacement;
     if (folded == nil || shown == nil || superview == nil || self.tornDown) {
-        if (self.revealTabPlacement != nil)
-            [NSLayoutConstraint deactivateConstraints:self.revealTabPlacement];
+        if (placement != nil)
+            [NSLayoutConstraint deactivateConstraints:placement];
         self.revealTabPlacement = nil;
         [self.revealTab removeFromSuperview];
         return;
@@ -698,7 +701,7 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
         tab.action = @selector(revealTabClicked:);
         self.revealTab = tab;
     }
-    BOOL moved = tab.superview != superview || tab.source != source || tab.leading != leading || self.revealTabPlacement == nil;
+    BOOL moved = tab.superview != superview || tab.source != source || tab.leading != leading || placement == nil;
     tab.source = source;
     tab.leading = leading;
     NSString *name = source ? NSLocalizedString(@"Show Source", @"Tab at the edge of the single window, over the source folded away")
@@ -707,13 +710,13 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
     tab.accessibilityLabel = name;
     if (!moved)
         return;
-    if (self.revealTabPlacement != nil)
-        [NSLayoutConstraint deactivateConstraints:self.revealTabPlacement];
+    if (placement != nil)
+        [NSLayoutConstraint deactivateConstraints:placement];
     if (tab.superview != superview)
         [superview addSubview:tab positioned:NSWindowAbove relativeTo:nil];
     NSLayoutConstraint *edge = leading ? [tab.leadingAnchor constraintEqualToAnchor:splitView.leadingAnchor]
                                        : [tab.trailingAnchor constraintEqualToAnchor:splitView.trailingAnchor];
-    self.revealTabPlacement = @[
+    placement = @[
         edge,
         [tab.widthAnchor constraintEqualToConstant:TSFullSplitTabWidth],
         [tab.heightAnchor constraintEqualToConstant:TSFullSplitTabHeight + 2 * TSFullSplitTabFlare],
@@ -723,7 +726,8 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
         [tab.topAnchor constraintGreaterThanOrEqualToAnchor:shown.safeAreaLayoutGuide.topAnchor],
         [tab.bottomAnchor constraintLessThanOrEqualToAnchor:shown.safeAreaLayoutGuide.bottomAnchor],
     ];
-    [NSLayoutConstraint activateConstraints:self.revealTabPlacement];
+    self.revealTabPlacement = placement;
+    [NSLayoutConstraint activateConstraints:placement];
 }
 
 - (void)revealTabClicked:(TSFullSplitRevealTab *)tab
