@@ -105,7 +105,7 @@ static void Saved(PDFDocument *d) { TSAnnotationNoteFullSave(d, TSAnnotationEdit
 @property (readonly) PDFDocument *annotationModel;
 @property BOOL textPending;
 @property NSInteger documentType;
-@property NSString *externalPDFLoadedSignature,*externalPDFPendingSignature,*externalPDFLoadedChangeTime,*shownPDFSignature,*shownPDFChangeTime;
+@property NSString *externalPDFLoadedSignature,*externalPDFPendingSignature,*externalPDFLoadedChangeTime,*shownPDFSignature,*shownPDFChangeTime,*loadedPDFPath;
 @property TSExternalPDFContent *externalPDFLoadedContent;
 @property NSTimer *pdfRefreshTimer;
 @property NSDate *pdfLastModDate;

@@ -172,6 +172,11 @@
                                     <action selector="revertDocumentToSaved:" target="-1" id="121"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Mostrar en el Finder" id="SiF-Fn-Itm" identifier="TSShortcut.showInFinder:.0">
+                                <connections>
+                                    <action selector="showInFinder:" target="-1" id="SiF-Fn-Act"/>
+                                </connections>
+                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="85">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>

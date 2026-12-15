@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AppleScript 宏</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="宏；AppleScript；--AppleScript；--AppleScript direct；ScriptRunner；View pdf with Preview">
+<meta name="description" content="宏；AppleScript；--AppleScript；--AppleScript direct；ScriptRunner；View PDF with Preview">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -30,14 +30,14 @@
 <pre>--AppleScript</pre>
 <p>或</p>
 <pre>--AppleScript direct</pre>
-<p>开头的宏，在被选取时会作为 AppleScript 运行；字母的大小写无关紧要。例如，在 PDF 排版完成后，“宏”>“Applescript”>“View pdf with Preview”会在“预览”App 中打开当前文稿的 PDF。它的内容是</p>
+<p>开头的宏，在被选取时会作为 AppleScript 运行；字母的大小写无关紧要。例如，在 PDF 排版完成后，“宏”>“Applescript”>“View PDF with Preview”会在“预览”App 中打开当前文稿的 PDF。它的内容是</p>
 <pre>--AppleScript direct
 
 tell application "Preview"
   activate
   open POSIX file #PDFPATH#
 end tell</pre>
-<p>在脚本运行之前，TeXShop 会把 #PDFPATH# 替换为 PDF 的路径；<a href="macros_defapplescript.htm">定义 AppleScript 宏</a>列出了所有这样的字符串。同一子菜单中的“View pdf with Adobe Acrobat Reader DC”则用 Adobe Acrobat 执行同样的操作。</p>
+<p>在脚本运行之前，TeXShop 会把 #PDFPATH# 替换为 PDF 的路径；<a href="macros_defapplescript.htm">定义 AppleScript 宏</a>列出了所有这样的字符串。同一子菜单中的“View PDF with Adobe Acrobat Reader DC”则用 Adobe Acrobat 执行同样的操作。</p>
 
 <h2 id="direct">--AppleScript direct 和 --AppleScript</h2>
 <p>以 <code>--AppleScript direct</code> 开头的脚本由 TeXShop 自己运行。在脚本运行期间，TeXShop 不响应其他任何操作，因此脚本不能要求 TeXShop 执行可能需要你输入的操作。例如，它不能要求 TeXShop 运行 LaTeX：如果文件中有错误，控制台会等待你的输入，而 TeXShop 无法接收这一输入。</p>

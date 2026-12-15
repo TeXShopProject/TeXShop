@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Macros AppleScript</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="macros; AppleScript; --AppleScript; --AppleScript direct; ScriptRunner; View pdf with Preview">
+<meta name="description" content="macros; AppleScript; --AppleScript; --AppleScript direct; ScriptRunner; View PDF with Preview">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -30,14 +30,14 @@
 <pre>--AppleScript</pre>
 <p>ou par</p>
 <pre>--AppleScript direct</pre>
-<p>s’exécute comme un AppleScript lorsqu’elle est choisie ; la casse des lettres n’a pas d’importance. Par exemple, Macros › Applescript › View pdf with Preview ouvre le PDF du document actif dans Aperçu, une fois le PDF composé. Son contenu est</p>
+<p>s’exécute comme un AppleScript lorsqu’elle est choisie ; la casse des lettres n’a pas d’importance. Par exemple, Macros › Applescript › View PDF with Preview ouvre le PDF du document actif dans Aperçu, une fois le PDF composé. Son contenu est</p>
 <pre>--AppleScript direct
 
 tell application "Preview"
   activate
   open POSIX file #PDFPATH#
 end tell</pre>
-<p>Avant l’exécution du script, TeXShop remplace #PDFPATH# par le chemin du PDF ; <a href="macros_defapplescript.htm">Définir des macros AppleScript</a> liste toutes les chaînes de ce type. « View pdf with Adobe Acrobat Reader DC », dans le même sous-menu, fait la même chose avec Adobe Acrobat.</p>
+<p>Avant l’exécution du script, TeXShop remplace #PDFPATH# par le chemin du PDF ; <a href="macros_defapplescript.htm">Définir des macros AppleScript</a> liste toutes les chaînes de ce type. « View PDF with Adobe Acrobat Reader DC », dans le même sous-menu, fait la même chose avec Adobe Acrobat.</p>
 
 <h2 id="direct">--AppleScript direct et --AppleScript</h2>
 <p>Un script qui commence par <code>--AppleScript direct</code> est exécuté par TeXShop lui-même. Pendant son exécution, TeXShop ne répond à rien d’autre ; le script ne peut donc pas demander à TeXShop une action qui pourrait nécessiter une intervention de votre part. Par exemple, il ne peut pas demander à TeXShop d’exécuter LaTeX : si le fichier contenait une erreur, la console attendrait votre réponse, que TeXShop ne pourrait pas recevoir.</p>

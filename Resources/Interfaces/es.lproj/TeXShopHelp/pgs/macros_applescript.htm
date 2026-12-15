@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Macros AppleScript</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch bajo licencia FDL de GNU">
-<meta name="description" content="macros; AppleScript; --AppleScript; --AppleScript direct; ScriptRunner; View pdf with Preview">
+<meta name="description" content="macros; AppleScript; --AppleScript; --AppleScript direct; ScriptRunner; View PDF with Preview">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -30,14 +30,14 @@
 <pre>--AppleScript</pre>
 <p>o con</p>
 <pre>--AppleScript direct</pre>
-<p>se ejecuta como AppleScript cuando se elige; da igual que las letras estén en mayúsculas o minúsculas. Por ejemplo, Macros › Applescript › View pdf with Preview abre en Vista Previa el PDF del documento activo, una vez compuesto el PDF. Su contenido es</p>
+<p>se ejecuta como AppleScript cuando se elige; da igual que las letras estén en mayúsculas o minúsculas. Por ejemplo, Macros › Applescript › View PDF with Preview abre en Vista Previa el PDF del documento activo, una vez compuesto el PDF. Su contenido es</p>
 <pre>--AppleScript direct
 
 tell application "Preview"
   activate
   open POSIX file #PDFPATH#
 end tell</pre>
-<p>Antes de ejecutar el script, TeXShop sustituye #PDFPATH# por la ruta del PDF; <a href="macros_defapplescript.htm">Definir macros AppleScript</a> muestra todas estas cadenas. «View pdf with Adobe Acrobat Reader DC», del mismo submenú, hace lo mismo con Adobe Acrobat.</p>
+<p>Antes de ejecutar el script, TeXShop sustituye #PDFPATH# por la ruta del PDF; <a href="macros_defapplescript.htm">Definir macros AppleScript</a> muestra todas estas cadenas. «View PDF with Adobe Acrobat Reader DC», del mismo submenú, hace lo mismo con Adobe Acrobat.</p>
 
 <h2 id="direct">--AppleScript direct y --AppleScript</h2>
 <p>Un script que empieza con <code>--AppleScript direct</code> lo ejecuta el propio TeXShop. Mientras se ejecuta, TeXShop no responde a nada más, así que el script no puede pedir a TeXShop que haga algo que pueda requerir su intervención. Por ejemplo, no puede pedir a TeXShop que ejecute LaTeX: si el archivo tuviera un error, la consola esperaría su respuesta, que TeXShop no podría recibir.</p>
