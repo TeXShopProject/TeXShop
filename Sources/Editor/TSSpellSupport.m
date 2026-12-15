@@ -28,6 +28,94 @@
 }
 @end
 
+// Ancient Greek. The system's Greek dictionary is for modern, monotonic Greek
+// and has no ancient words; no dictionary for Ancient Greek comes with the
+// system. Greek written with the marks of the polytonic system only, such as
+// breathings, the circumflex, the grave accent or the iota subscript (ἀσκόν, τὸν,
+// ἀρχῇ), is Ancient Greek, and a paragraph of Greek text that has a letter with
+// one of them is not checked.
+
+static BOOL IsGreekLanguage(NSString *_Nullable language)
+{
+    NSString *code = [language stringByReplacingOccurrencesOfString:@"-" withString:@"_"] ?: @"";
+    return [code caseInsensitiveCompare:@"el"] == NSOrderedSame || [code.lowercaseString hasPrefix:@"el_"];
+}
+
+// YES if `range` of `s` has a letter with a mark of polytonic Greek. The text is
+// looked at decomposed, so that a letter of the Greek Extended block that is the
+// same as a monotonic one (ί with oxia is ί with tonos) does not count.
+static BOOL RangeHasPolytonicGreek(NSString *s, NSRange range)
+{
+    NSString *decomposed = [[s substringWithRange:range] decomposedStringWithCanonicalMapping];
+    NSCharacterSet *letters = NSCharacterSet.letterCharacterSet;
+    unichar previous = 0;
+    for (NSUInteger i = 0; i < decomposed.length; i++) {
+        unichar c = [decomposed characterAtIndex:i];
+        switch (c) {
+            case 0x037A:                                // spacing ypogegrammeni
+            case 0x1FBD: case 0x1FBF: case 0x1FC0: case 0x1FFE:   // spacing koronis, psili, perispomeni, dasia
+                return YES;
+            case 0x0313: case 0x0314: case 0x0343:      // breathings, koronis,
+            case 0x0342: case 0x0345:                   // perispomeni, ypogegrammeni
+            case 0x0300:                                // and the grave accent, on a Greek letter
+                if (previous >= 0x0370 && previous <= 0x03FF && [letters characterIsMember:previous]) return YES;
+                break;
+        }
+        if (c < 0x0300 || c > 0x036F) previous = c;
+    }
+    return NO;
+}
+
+// YES if the line `line` of the masked text is blank in the original text, as
+// a line that ends a paragraph is: a line left blank only by what the rules
+// exclude, such as a comment, does not end one.
+static BOOL LineIsBlank(TSSpellMask *mask, NSRange line)
+{
+    NSCharacterSet *text = NSCharacterSet.whitespaceAndNewlineCharacterSet.invertedSet;
+    if ([mask.masked rangeOfCharacterFromSet:text options:NSLiteralSearch range:line].location != NSNotFound) return NO;
+    NSString *original = mask.original;
+    NSRange source = NSIntersectionRange([mask originalRangeForMaskedRange:line], NSMakeRange(0, original.length));
+    return [original rangeOfCharacterFromSet:text options:NSLiteralSearch range:source].location == NSNotFound;
+}
+
+// The paragraphs of the masked text, in order and covering all of it: each is
+// the lines between blank lines, or a run of blank lines. Found in one pass.
+static NSArray<NSValue *> *Paragraphs(TSSpellMask *mask)
+{
+    NSString *s = mask.masked;
+    NSMutableArray<NSValue *> *paragraphs = [NSMutableArray array];
+    NSUInteger start = 0, index = 0;
+    BOOL blank = NO;
+    while (index < s.length) {
+        NSUInteger lineEnd;
+        [s getLineStart:NULL end:&lineEnd contentsEnd:NULL forRange:NSMakeRange(index, 0)];
+        BOOL lineBlank = LineIsBlank(mask, NSMakeRange(index, lineEnd - index));
+        if (index > start && lineBlank != blank) {
+            [paragraphs addObject:[NSValue valueWithRange:NSMakeRange(start, index - start)]];
+            start = index;
+        }
+        blank = lineBlank;
+        index = lineEnd;
+    }
+    if (s.length > start) [paragraphs addObject:[NSValue valueWithRange:NSMakeRange(start, s.length - start)]];
+    return paragraphs;
+}
+
+// A piece of the masked text that has words and is checked in one language:
+// `language` is the checker's language, nil for the document's; `checked` is NO
+// for a piece that is not checked at all, `ancientGreek` YES for a paragraph of
+// Ancient Greek.
+@interface TSSpellPiece : NSObject
+@property (nonatomic) NSRange range;
+@property (nonatomic, copy, nullable) NSString *language;
+@property (nonatomic) BOOL checked;
+@property (nonatomic) BOOL ancientGreek;
+@end
+@implementation TSSpellPiece
+@end
+
+static char TSSpellPiecesKey;
+
 @implementation TSSpellSupport
 
 #pragma mark - Find Next
@@ -110,43 +198,110 @@
     return known.count > 1 ? known[1] : nil;
 }
 
+// The pieces of the masked text: the language segments (or the whole text),
+// those checked in Greek cut into paragraphs, so that a paragraph of Ancient
+// Greek is left out on its own. Pieces without a letter or digit (blanks, and
+// the braces left between language commands) have no words to check and are
+// left out. Kept with the mask, for each language the document is checked in.
++ (NSArray<TSSpellPiece *> *)piecesForMask:(TSSpellMask *)mask
+{
+    NSSpellChecker *checker = [NSSpellChecker sharedSpellChecker];
+    NSString *document = checker.language ?: @"";
+    NSMutableDictionary<NSString *, NSArray<TSSpellPiece *> *> *cache = objc_getAssociatedObject(mask, &TSSpellPiecesKey);
+    if (!cache) {
+        cache = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(mask, &TSSpellPiecesKey, cache, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSArray<TSSpellPiece *> *known = cache[document];
+    if (known) return known;
+
+    NSString *masked = mask.masked;
+    BOOL greekDocument = IsGreekLanguage(document);
+    NSCharacterSet *wordCharacters = [NSCharacterSet alphanumericCharacterSet];
+    NSMutableArray<TSSpellPiece *> *pieces = [NSMutableArray array];
+    __block NSArray<NSValue *> *paragraphs = nil;                 // found when first needed
+    void (^add)(NSRange, NSString *, BOOL, BOOL) = ^(NSRange range, NSString *language, BOOL checked, BOOL greek) {
+        if ([masked rangeOfCharacterFromSet:wordCharacters options:NSLiteralSearch range:range].location == NSNotFound) return;
+        if (!checked || !greek) {
+            TSSpellPiece *piece = [TSSpellPiece new];
+            piece.range = range; piece.language = language; piece.checked = checked;
+            [pieces addObject:piece];
+            return;
+        }
+        if (!paragraphs) paragraphs = Paragraphs(mask);
+        NSUInteger lo = 0, hi = paragraphs.count;        // the first paragraph that ends after the range starts
+        while (lo < hi) {
+            NSUInteger mid = lo + (hi - lo) / 2;
+            if (NSMaxRange(paragraphs[mid].rangeValue) <= range.location) lo = mid + 1; else hi = mid;
+        }
+        for (NSUInteger k = lo; k < paragraphs.count && paragraphs[k].rangeValue.location < NSMaxRange(range); k++) {
+            NSRange paragraph = NSIntersectionRange(paragraphs[k].rangeValue, range);
+            if ([masked rangeOfCharacterFromSet:wordCharacters options:NSLiteralSearch range:paragraph].location == NSNotFound) continue;
+            TSSpellPiece *piece = [TSSpellPiece new];
+            piece.range = paragraph; piece.language = language;
+            piece.ancientGreek = RangeHasPolytonicGreek(masked, paragraph);
+            piece.checked = !piece.ancientGreek;
+            [pieces addObject:piece];
+        }
+    };
+    NSArray<TSSpellLanguageSegment *> *segments = [mask languageSegments];
+    if (!segments) add(NSMakeRange(0, masked.length), nil, YES, greekDocument);
+    // Segments next to each other that are checked in the same language are one
+    // stretch, so that a paragraph of Ancient Greek is found across them (Greek
+    // in a Greek document marked as Greek). A segment without words (a blank or
+    // the braces between two language commands) joins the stretch before it, and
+    // the stretch after it when it is the first.
+    NSRange stretch = NSMakeRange(NSNotFound, 0);
+    NSString *stretchLanguage = nil;
+    BOOL stretchChecked = NO, stretchWordless = NO;
+    for (NSUInteger k = 0; k <= segments.count; k++) {
+        TSSpellLanguageSegment *segment = k < segments.count ? segments[k] : nil;
+        BOOL isDocument = YES;
+        NSString *language = segment.language ? [self checkerLanguageForCode:segment.language isDocumentLanguage:&isDocument] : nil;
+        if (isDocument) language = nil;
+        BOOL checked = isDocument || language != nil;       // nil: no checker for this language
+        BOOL wordless = segment && [masked rangeOfCharacterFromSet:wordCharacters options:NSLiteralSearch range:segment.range].location == NSNotFound;
+        if (segment && stretch.location != NSNotFound && (wordless || stretchWordless || (checked == stretchChecked
+            && (language == stretchLanguage || [language isEqualToString:stretchLanguage])))) {
+            stretch.length = NSMaxRange(segment.range) - stretch.location;
+            if (stretchWordless && !wordless) { stretchLanguage = language; stretchChecked = checked; stretchWordless = NO; }
+            continue;
+        }
+        if (stretch.location != NSNotFound)
+            add(stretch, stretchLanguage, stretchChecked, stretchLanguage ? IsGreekLanguage(stretchLanguage) : greekDocument);
+        if (!segment) break;
+        stretch = segment.range; stretchLanguage = language; stretchChecked = checked; stretchWordless = wordless;
+    }
+    cache[document] = pieces;
+    return pieces;
+}
+
 // The first misspelling at or after `from` in the masked text. Text marked as
 // being in another language is checked in that language (and not at all if the
 // system has no spell checker for it); the rest in the document's language.
+// Paragraphs of Ancient Greek are not checked.
 + (NSRange)misspellingInMask:(TSSpellMask *)mask from:(NSUInteger)from tag:(NSInteger)tag
 {
     NSSpellChecker *checker = [NSSpellChecker sharedSpellChecker];
     NSString *masked = mask.masked;
-    NSArray<TSSpellLanguageSegment *> *segments = [mask languageSegments];
-    if (!segments) {
-        if (from >= masked.length) return NSMakeRange(NSNotFound, 0);
+    if (from >= masked.length) return NSMakeRange(NSNotFound, 0);
+    if (![mask languageSegments] && !IsGreekLanguage(checker.language))
         return [checker checkSpellingOfString:masked startingAt:(NSInteger)from language:nil wrap:NO
                        inSpellDocumentWithTag:tag wordCount:NULL];
-    }
-    // The checker is called once for each run of segments that are checked in
-    // the same language. Segments without a letter or digit (blanks, and the
-    // braces left between language commands) have no words to check; they are
-    // left out, and the runs on either side of one can join.
-    NSCharacterSet *wordCharacters = [NSCharacterSet alphanumericCharacterSet];
+
+    // The checker is called once for each run of pieces that are checked in
+    // the same language; the runs on either side of a piece left out can join.
+    NSArray<TSSpellPiece *> *pieces = [self piecesForMask:mask];
     NSRange run = NSMakeRange(NSNotFound, 0);
     NSString *runLanguage = nil;
-    for (NSUInteger k = 0; k <= [segments count]; k++) {
-        TSSpellLanguageSegment *segment = (k < [segments count]) ? segments[k] : nil;
-        NSString *language = nil;
-        BOOL checked = YES;
-        if (segment) {
-            if (NSMaxRange(segment.range) <= from) continue;
-            if ([masked rangeOfCharacterFromSet:wordCharacters options:NSLiteralSearch range:segment.range].location == NSNotFound) continue;
-            if (segment.language) {
-                BOOL isDocument;
-                language = [self checkerLanguageForCode:segment.language isDocumentLanguage:&isDocument];
-                if (!isDocument && !language) checked = NO;     // no checker for this language
-                if (isDocument) language = nil;
-            }
-            if (checked && run.location != NSNotFound && (language == runLanguage || [language isEqualToString:runLanguage])) {
-                run.length = NSMaxRange(segment.range) - run.location;
-                continue;
-            }
+    for (NSUInteger k = 0; k <= pieces.count; k++) {
+        TSSpellPiece *piece = (k < pieces.count) ? pieces[k] : nil;
+        if (piece && NSMaxRange(piece.range) <= from) continue;
+        NSString *language = piece.language;
+        BOOL checked = piece ? piece.checked : YES;
+        if (piece && checked && run.location != NSNotFound && (language == runLanguage || [language isEqualToString:runLanguage])) {
+            run.length = NSMaxRange(piece.range) - run.location;
+            continue;
         }
         if (run.location != NSNotFound) {
             NSString *text = [masked substringWithRange:run];
@@ -156,7 +311,7 @@
             if (bad.location != NSNotFound && bad.length > 0)
                 return NSMakeRange(bad.location + run.location, bad.length);
         }
-        run = (segment && checked) ? segment.range : NSMakeRange(NSNotFound, 0);
+        run = (piece && checked) ? piece.range : NSMakeRange(NSNotFound, 0);
         runLanguage = language;
     }
     return NSMakeRange(NSNotFound, 0);
@@ -175,12 +330,28 @@
     return !isDocument;
 }
 
+// YES if the text at `range` in the original text is in a paragraph of Ancient
+// Greek that the document's language, Greek, would check.
++ (BOOL)rangeIsInAncientGreek:(NSRange)range mask:(TSSpellMask *)mask
+{
+    if (!IsGreekLanguage([NSSpellChecker sharedSpellChecker].language)) return NO;
+    NSUInteger index = [mask maskedIndexForOriginalIndex:range.location];
+    NSArray<TSSpellPiece *> *pieces = [self piecesForMask:mask];
+    NSUInteger lo = 0, hi = pieces.count;        // the first piece that ends after index
+    while (lo < hi) {
+        NSUInteger mid = lo + (hi - lo) / 2;
+        if (NSMaxRange(pieces[mid].range) <= index) lo = mid + 1; else hi = mid;
+    }
+    return lo < pieces.count && NSLocationInRange(index, pieces[lo].range) && pieces[lo].ancientGreek;
+}
+
 + (BOOL)mask:(TSSpellMask *)mask excludesSpellingInRange:(NSRange)range
 {
     if ([mask rangeTouchesExclusion:range] || [mask rangeIsNextToAccent:range]) return YES;
     // Text in another language than the document's (\foreignlanguage, ...) is
     // checked by the review, in its own language, but not marked while typing.
-    return [self rangeIsInOtherLanguage:range mask:mask];
+    if ([self rangeIsInOtherLanguage:range mask:mask]) return YES;
+    return [self rangeIsInAncientGreek:range mask:mask];
 }
 
 #pragma mark - Change All

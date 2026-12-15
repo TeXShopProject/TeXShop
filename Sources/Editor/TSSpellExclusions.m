@@ -14,6 +14,12 @@
 
 #import "TSSpellExclusions.h"
 #import "TSLibraryRepair.h"
+#import <CommonCrypto/CommonDigest.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #ifndef TSSPELL_STANDALONE_TEST
 #import "globals.h"
@@ -36,7 +42,8 @@
                        accents:(NSIndexSet *)accents
                       language:(uint8_t *)language    // takes ownership (malloc); nil if none
                  languageNames:(NSArray<NSString *> *)languageNames // index 1... into `language`
-                originalLength:(NSUInteger)originalLength;
+                originalLength:(NSUInteger)originalLength
+                      original:(NSString *)original;
 @end
 
 @implementation TSSpellMask {
@@ -56,8 +63,10 @@
                       language:(uint8_t *)language
                  languageNames:(NSArray<NSString *> *)languageNames
                 originalLength:(NSUInteger)originalLength
+                      original:(NSString *)original
 {
     if ((self = [super init])) {
+        _original = [original copy];
         _masked = [masked copy];
         _maskedLength = [masked length];
         _origin = origin;
@@ -1540,12 +1549,57 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
 
 #pragma mark - TSSpellExclusions
 
+#ifdef TSSPELL_STANDALONE_TEST
+// Test builds can save a file at the moments between the steps ("read", "moved aside", "rules read").
+static void (^TSRulesUpdateStep)(NSString *step);
+#define TS_RULES_UPDATE_STEP(name) do { if (TSRulesUpdateStep) TSRulesUpdateStep(name); } while (0)
+#else
+#define TS_RULES_UPDATE_STEP(name) do { } while (0)
+#endif
+
+// The modification date and size of the file at `path`, where its links point, with the file itself (its device
+// and inode), so that a link moved to another file of the same date and size counts as a change; nil when there is
+// no file.
+static NSDictionary *TSRulesFileStateOf(const struct stat *stat);
+static NSDictionary *TSRulesFileState(NSString *path)
+{
+    struct stat info;
+    if (stat(path.fileSystemRepresentation, &info) != 0) return nil;
+    return TSRulesFileStateOf(&info);
+}
+
+// The text of the file at `path` and its state, both from one open file, so that they belong together even when
+// the file is replaced while it is read. Nil when it cannot be read; the state is nil only when the file could not
+// be opened, so that it is tried again at the next look.
+static NSString *TSRulesFileText(NSString *path, NSDictionary *__autoreleasing *state)
+{
+    NSFileHandle *handle = [NSFileHandle fileHandleForReadingAtPath:path];
+    struct stat info;
+    *state = nil;
+    if (!handle || fstat(handle.fileDescriptor, &info) != 0) return nil;
+    NSData *data = [handle readDataToEndOfFileAndReturnError:NULL];
+    [handle closeFile];
+    TS_RULES_UPDATE_STEP(@"rules read");
+    // The state of the file read, even when its text is not UTF-8: a file put in its place later is then a change.
+    *state = TSRulesFileStateOf(&info);
+    return data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
+}
+
+static NSDictionary *TSRulesFileStateOf(const struct stat *stat)
+{
+    const struct stat info = *stat;
+    NSTimeInterval seconds = (NSTimeInterval)info.st_mtimespec.tv_sec + (NSTimeInterval)info.st_mtimespec.tv_nsec / 1e9;
+    return @{NSFileModificationDate: [NSDate dateWithTimeIntervalSince1970:seconds],
+             NSFileSize: @[@(info.st_size), @(info.st_dev), @(info.st_ino)]};
+}
+
 @implementation TSSpellExclusions {
     NSString *_path;
     TSSpellRules *_rules;
     NSDate *_loadedModificationDate;
     NSNumber *_loadedSize;
     NSTimeInterval _lastCheck;
+    NSTimeInterval _lastRestore;
     NSUInteger _generation;
     NSString *_loadProblems;
 }
@@ -1561,6 +1615,9 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
 
 + (NSString *)bundledRulesPath
 {
+#ifdef TSSPELL_STANDALONE_TEST
+    if (getenv("TSSPELL_BUNDLED_RULES")) return [NSString stringWithUTF8String:getenv("TSSPELL_BUNDLED_RULES")];
+#endif
     NSBundle *b = [NSBundle mainBundle];
     return [b pathForResource:@"SpellingExclusions" ofType:@"txt" inDirectory:@"TeXShop/SpellCheck"];
 }
@@ -1569,7 +1626,105 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
 {
     // Missing: restored from the copy inside TeXShop. Not readable as UTF-8: repaired at the next launch
     // (TSLibraryRepairAll), the damaged file kept in the backups.
+    // An unedited earlier file is updated first; the restore then puts back a file that the update left missing.
+    [self updateUnchangedRulesAtPath:[self userRulesPath] bundledPath:[self bundledRulesPath]];
     TSLibraryRestoreMissingFile([self userRulesPath], [self bundledRulesPath], TSLibraryUTF8TextCheck());
+}
+
+// The SHA-256 of the rules files that earlier versions of TeXShop put in place, in lowercase hexadecimal: every
+// version in the history of SpellingExclusions.txt. Add the digest of the current file when the file is changed
+// (run-spell-rules-update.py fails until it is there).
+static NSSet<NSString *> *TSEarlierBundledRules(void)
+{
+    return [NSSet setWithArray:@[
+        @"5297df6dd57cc4f82cf2275d14fc6ae2cbdab2c91adac5dda069fa8d06244ae1",
+        @"60ec2a4a635aac64c7938d8de21314f55414d15d75d61a5149878365c92ce711",
+        @"651238044dc5077b71be5ee3066c345c09c7a789943f3b1ebfd64906780c55dd",
+        @"68280c0fbfcbc5a3c4fa03fa0b1efe53806faa8e7fb04896b4614965dd067fcc",
+        @"861ecafd2a75d6deaf6478ac16adbf2e2f84964059fa49df440b4df3c8915892",
+        @"98817a772ef766e127bde057699feee6ba9e4926fc143786eaac708920d3e3ea",
+        @"c21d316ea520d07b1eca94224fa3e4432f07964ddaf880646a681827513d519b",
+        @"c6bf2321ac6a86e15f85b586135b2328cef5f7024398e553898a3c89ce1c8d5c",
+        @"c74e2748cfa17c778231382015a337e0b05a4ab56a656d420f04bc5d1c323bea",
+        @"d01c3d3ff14a7cf33e0bd6c6cffa7446ee0ec7b6c576e22381243af962067699",
+        @"d326e80d789fec0d03e5c1b57eccb1a71aea2a98eaddb9f1d10a1853ec02e604",
+        @"e45d3f050793110ba2ed0abaa0aff14f8c6a535fefa2499b431e4bedf3fb838e",
+        @"866fbe2599c1fd0e86d94cd36bbb746d719fb0ba00ddd3f04c66fe3c2d1ccc15",
+        @"213671da2f2c87529358a3552de0e4b0bdd5ea116211a760831b0c4cfd5c304a",
+        @"03084a6948843b2b89ee83ba2eee7b484507e5a88ffba214df0f64eb18ca19e3",
+        @"f713cc7b0594e5d0478e2be67a513125e49357a63a452bdc2c54ef9ea1f40e02",
+    ]];
+}
+
+static NSString *TSRulesDigest(NSData *data)
+{
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+    NSMutableString *key = [NSMutableString stringWithCapacity:2 * CC_SHA256_DIGEST_LENGTH];
+    for (NSUInteger i = 0; i < CC_SHA256_DIGEST_LENGTH; i++)
+        [key appendFormat:@"%02x", digest[i]];
+    return key;
+}
+
+// The rules file is replaced in steps that never lose an edit, even one saved
+// in the middle: the file at `path` is first moved to the backups, which takes
+// whatever was saved last, and stays there; only if what was moved is an
+// unedited earlier file is the current one put in its place, and only where no
+// file has been saved since. Otherwise the file moved goes back, unless a newer
+// file is in its place. A link, or anything but a plain file, is left alone.
+// Puts the file moved to the backups back at `path` where nothing is there; else it stays in the backups.
+static void TSRulesPutBack(NSString *aside, NSString *path)
+{
+    if (renamex_np(aside.fileSystemRepresentation, path.fileSystemRepresentation, RENAME_EXCL) != 0)
+        NSLog(@"TeXShop kept the earlier %@ in %@ (%s)", path.lastPathComponent, aside.stringByAbbreviatingWithTildeInPath, strerror(errno));
+}
+
+
+#ifdef TSSPELL_STANDALONE_TEST
++ (void)setRulesUpdateStepHandler:(void (^)(NSString *step))handler { TSRulesUpdateStep = [handler copy]; }
+#endif
+
++ (BOOL)updateUnchangedRulesAtPath:(NSString *)path bundledPath:(NSString *)bundledPath
+{
+    if (path.length == 0 || bundledPath.length == 0) return NO;
+    struct stat info;
+    if (lstat(path.fileSystemRepresentation, &info) != 0 || !S_ISREG(info.st_mode)) return NO;
+    NSData *bundled = [NSData dataWithContentsOfFile:bundledPath];
+    if (!bundled || [[NSString alloc] initWithData:bundled encoding:NSUTF8StringEncoding] == nil) return NO;
+    NSData *user = [NSData dataWithContentsOfFile:path];
+    if (!user || [user isEqualToData:bundled] || ![TSEarlierBundledRules() containsObject:TSRulesDigest(user)]) return NO;
+
+    TS_RULES_UPDATE_STEP(@"read");
+    NSString *aside = TSLibraryBackupTarget(path);
+    if (!aside || renamex_np(path.fileSystemRepresentation, aside.fileSystemRepresentation, RENAME_EXCL) != 0) {
+        // For example when the folder is on another volume than the backups: the file stays as it is.
+        NSLog(@"TeXShop did not update %@, which was not edited: it could not be moved to Backups (%s)",
+              path.stringByAbbreviatingWithTildeInPath, strerror(errno));
+        return NO;
+    }
+    NSData *moved = [NSData dataWithContentsOfFile:aside];
+    if (lstat(aside.fileSystemRepresentation, &info) != 0 || !S_ISREG(info.st_mode) || !moved ||
+        ![TSEarlierBundledRules() containsObject:TSRulesDigest(moved)]) {
+        // Edited in the meantime: it goes back where nothing newer is, else it stays in the backups.
+        TSRulesPutBack(aside, path);
+        return NO;
+    }
+    TS_RULES_UPDATE_STEP(@"moved aside");
+    // The current file is written whole beside it, then linked in place: the link is made only
+    // where no file is.
+    NSString *fresh = [NSString stringWithFormat:@"%@.%@.new", path, NSUUID.UUID.UUIDString];
+    BOOL placed = [bundled writeToFile:fresh options:0 error:NULL] &&
+                  link(fresh.fileSystemRepresentation, path.fileSystemRepresentation) == 0;
+    unlink(fresh.fileSystemRepresentation);
+    if (!placed) {
+        // A file was saved in the meantime, or the current one could not be written: the earlier file goes back
+        // where nothing is, else it stays in the backups. A missing file is then restored (installDefaultRulesIfNeeded).
+        TSRulesPutBack(aside, path);
+        return NO;
+    }
+    NSLog(@"TeXShop updated %@, which was not edited; the earlier file is in %@", path.stringByAbbreviatingWithTildeInPath,
+          aside.stringByAbbreviatingWithTildeInPath);
+    return YES;
 }
 
 + (TSSpellExclusions *)sharedExclusions
@@ -1607,15 +1762,17 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
 
 - (void)load
 {
-    NSError *error = nil;
-    NSString *text = [NSString stringWithContentsOfFile:_path encoding:NSUTF8StringEncoding error:&error];
-    NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:_path error:NULL];
+    NSDictionary *attrs = nil;
+    NSString *text = TSRulesFileText(_path, &attrs);
     TSSpellRules *rules;
     if (text) {
         rules = ParseRules(text);
     } else {
-        // No rules file: nothing is excluded (nothing is built in).
-        rules = [[TSSpellRules alloc] init];
+        // No rules file: the rules read before stay. With none read yet, TeXShop's copy is used until the file
+        // is back (reloadIfChanged restores it); without that either, nothing is excluded (nothing is built in).
+        NSString *bundledPath = _rules ? nil : [TSSpellExclusions bundledRulesPath];
+        NSString *bundled = bundledPath ? [NSString stringWithContentsOfFile:bundledPath encoding:NSUTF8StringEncoding error:NULL] : nil;
+        rules = bundled ? ParseRules(bundled) : [[TSSpellRules alloc] init];
         rules.problems = [NSString stringWithFormat:@"Could not read %@\n", _path];
     }
     @synchronized (self) {
@@ -1638,7 +1795,15 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
     if (now - _lastCheck < 1) return NO;
     _lastCheck = now;
     if (!_path) return NO;
-    NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:_path error:NULL];
+    // The file where its links point: a link whose file was deleted counts as missing.
+    NSDictionary *attrs = TSRulesFileState(_path);
+    if (!attrs && now - _lastRestore >= 10 && [_path isEqualToString:[TSSpellExclusions userRulesPath]]) {
+        // The file is missing, for example because it could not be put back when it was updated: TeXShop's copy
+        // is put in its place (where a link points), tried again 10 seconds after a failure.
+        TSLibraryRestoreMissingFile(_path, [TSSpellExclusions bundledRulesPath], TSLibraryUTF8TextCheck());
+        attrs = TSRulesFileState(_path);
+        if (!attrs) _lastRestore = now;
+    }
     NSDate *date = attrs[NSFileModificationDate];
     NSNumber *size = attrs[NSFileSize];
     BOOL same;
@@ -1724,7 +1889,7 @@ static void ScanDefinitions(TSSpellRules *rules, ScanIndex *x,
     free(maskedChars); free(src); free(out); free(deleted); free(excluded); free(accent);
     if ([languageNames count] == 0) { free(language); language = NULL; }
     return [[TSSpellMask alloc] initWithMasked:masked origin:origin excluded:excludedSet accents:accentSet
-                                      language:language languageNames:languageNames originalLength:n];
+                                      language:language languageNames:languageNames originalLength:n original:text];
 }
 
 @end
