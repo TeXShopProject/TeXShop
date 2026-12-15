@@ -1269,6 +1269,28 @@ static void TSInstallTestDocumentStyle(void)
     [[TSPreferences sharedInstance] showThemeSettings:sender];
 }
 
+// The LaTeX Panel and Matrix Panel items of the toolbar. They go through the items of the Window
+// menu, which keep their titles and tags in step with the panels.
+static void TSSendWindowMenuItem(SEL action)
+{
+	for (NSMenuItem *item in [[NSApp windowsMenu] itemArray]) {
+		if ([item action] == action) {
+			[NSApp sendAction:action to:[NSApp delegate] from:item];
+			return;
+		}
+	}
+}
+
+- (IBAction)toggleLatexPanel:(id)sender
+{
+	TSSendWindowMenuItem(@selector(displayLatexPanel:));
+}
+
+- (IBAction)toggleMatrixPanel:(id)sender
+{
+	TSSendWindowMenuItem(@selector(displayMatrixPanel:));
+}
+
 - (IBAction)displayLatexPanel:(id)sender
 {
 	if ([sender tag] == 0) {

@@ -658,6 +658,10 @@
 "Reinterpret: Discard Changes" = "No guardar cambios";
 "There is no file to read again." = "No hay ningún archivo que volver a leer.";
 "The file could not be read in “%@”." = "No se ha podido leer el archivo en «%@».";
+"Trash Aux Files could not finish." = "«Borrar archivos aux» no ha podido terminar.";
+"%@: could not look inside. %@" = "%@: no se ha podido examinar su contenido. %@";
+"And %ld more." = "Y %ld más.";
+"The reason is not known." = "Se desconoce el motivo.";
 "It may have been saved in another encoding, or it may not be a text file." = "Puede que se guardara en otra codificación o que no sea un archivo de texto.";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "La codificación indicada por «%@» en el archivo es distinta de la codificación seleccionada.";
 "Undo: Change Encoding" = "Nueva codificación";

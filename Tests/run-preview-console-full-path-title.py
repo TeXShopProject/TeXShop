@@ -156,6 +156,7 @@ STUB_DOCUMENT = r'''
 - (void) showPreviewTitleForPath: (NSString *)path;
 - (void) showImageTitleForPath: (NSString *)path;
 - (void) showConsoleTitleForPath: (NSString *)path;
+- (NSString *) shownPDFPath;
 - (void) refreshPreviewTitle;
 - (void) refreshConsoleTitle;
 - (void) refreshExperimentTitles;
@@ -338,7 +339,7 @@ int main(int argc, char **argv) {
 
 methods = ''.join(method(document, signature) for signature in (
     '- (BOOL) documentIsPDF', '- (void) changeShowFullPath: sender', '- (void) showPreviewTitleForPath:', '- (void) showImageTitleForPath:',
-    '- (void) refreshPreviewTitle', '- (void) showConsoleTitleForPath:', '- (void) refreshConsoleTitle'))
+    '- (NSString *) shownPDFPath', '- (void) refreshPreviewTitle', '- (void) showConsoleTitleForPath:', '- (void) refreshConsoleTitle'))
 methods += method(scrap, '- (void) refreshExperimentTitles')
 
 with tempfile.TemporaryDirectory() as work:

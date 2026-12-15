@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSMacroDocumentPaths.h"
 
-// The document of a source window, the single window or a Preview window, which answer -document with theirs; none
+// The document of a source window, the single window, a Preview window or an HTML preview window, which answer -document with theirs; none
 // for any other window, a console among them, though it answers -document with the document it typesets.
 static NSDocument *_Nullable TSMacroDocumentOfWindow(NSWindow *_Nullable window)
 {
     if (window == nil)
         return nil;
     BOOL documentWindow = NO;
-    for (NSString *name in @[@"TSTextEditorWindow", @"TSFullSplitWindow", @"TSPreviewWindow"]) {
+    for (NSString *name in @[@"TSTextEditorWindow", @"TSFullSplitWindow", @"TSPreviewWindow", @"TSHTMLWindow"]) {
         Class kind = NSClassFromString(name);
         if (kind != Nil && [window isKindOfClass:kind])
             documentWindow = YES;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AppleScriptマクロ</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="マクロ; AppleScript; --AppleScript; --AppleScript direct; ScriptRunner; View pdf with Preview">
+<meta name="description" content="マクロ; AppleScript; --AppleScript; --AppleScript direct; ScriptRunner; View PDF with Preview">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -30,14 +30,14 @@
 <pre>--AppleScript</pre>
 <p>または</p>
 <pre>--AppleScript direct</pre>
-<p>で始まるマクロは、選ぶとAppleScriptとして実行されます。大文字と小文字は区別しません。たとえば、「マクロ」→「Applescript」→「View pdf with Preview」は、作業中の書類のPDFを（タイプセット済みなら）プレビューで開きます。その内容は次のとおりです。</p>
+<p>で始まるマクロは、選ぶとAppleScriptとして実行されます。大文字と小文字は区別しません。たとえば、「マクロ」→「Applescript」→「View PDF with Preview」は、作業中の書類のPDFを（タイプセット済みなら）プレビューで開きます。その内容は次のとおりです。</p>
 <pre>--AppleScript direct
 
 tell application "Preview"
   activate
   open POSIX file #PDFPATH#
 end tell</pre>
-<p>スクリプトを実行する前に、TeXShopは#PDFPATH#をPDFのパスに置き換えます。このような文字列の一覧は、<a href="macros_defapplescript.htm">AppleScriptマクロを定義する</a>にあります。同じサブメニューの「View pdf with Adobe Acrobat Reader DC」は、同じことをAdobe Acrobatで行います。</p>
+<p>スクリプトを実行する前に、TeXShopは#PDFPATH#をPDFのパスに置き換えます。このような文字列の一覧は、<a href="macros_defapplescript.htm">AppleScriptマクロを定義する</a>にあります。同じサブメニューの「View PDF with Adobe Acrobat Reader DC」は、同じことをAdobe Acrobatで行います。</p>
 
 <h2 id="direct">--AppleScript directと--AppleScript</h2>
 <p><code>--AppleScript direct</code>で始まるスクリプトは、TeXShop自身が実行します。実行中のTeXShopはほかのことに応答しないので、このスクリプトからは、入力が必要になるかもしれない作業をTeXShopに頼めません。たとえば、LaTeXの実行は頼めません。ファイルにエラーがあるとコンソールが入力を待ちますが、TeXShopはその入力を受け取れないからです。</p>

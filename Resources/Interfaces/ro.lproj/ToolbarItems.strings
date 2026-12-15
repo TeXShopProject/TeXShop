@@ -111,6 +111,15 @@ tiLabelMacros				= "Macro";
 tiPaletteLabelMacros			= "Macro";
 tiToolTipMacros				= "Inserați macrocomenzi";
 
+tiLabelLaTeXPanel			= "Panoul LaTeX";
+tiPaletteLabelLaTeXPanel	= "Panoul LaTeX";
+
+tiLabelMatrixPanel			= "Panoul de matrice";
+tiPaletteLabelMatrixPanel	= "Panoul de matrice";
+
+tiLabelShowInFinder		= "Afișează în Finder";
+tiPaletteLabelShowInFinder	= "Afișează în Finder";
+
 tiLabelMacrosEE				= "Macro";
 tiPaletteLabelMacrosEE			= "Macro";
 tiToolTipMacrosEE                       = "Inserați macrocomenzi";

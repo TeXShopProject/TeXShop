@@ -111,6 +111,15 @@ tiLabelMacros				= "Macro’s";
 tiPaletteLabelMacros			= "Macro’s";
 tiToolTipMacros				= "Voer macro uit";
 
+tiLabelLaTeXPanel			= "LaTeX-venster";
+tiPaletteLabelLaTeXPanel	= "LaTeX-venster";
+
+tiLabelMatrixPanel			= "Matrix-venster";
+tiPaletteLabelMatrixPanel	= "Matrix-venster";
+
+tiLabelShowInFinder		= "Toon in Finder";
+tiPaletteLabelShowInFinder	= "Toon in Finder";
+
 tiLabelMacrosEE				= "Macro’s";
 tiPaletteLabelMacrosEE			= "Macro’s";
 tiToolTipMacrosEE                       = "Voer macro uit";

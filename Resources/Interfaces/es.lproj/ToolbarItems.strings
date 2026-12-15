@@ -111,6 +111,15 @@ tiLabelMacros				= "Macros";
 tiPaletteLabelMacros			= "Macros";
 tiToolTipMacros				= "Insertar macros";
 
+tiLabelLaTeXPanel			= "Panel LaTeX";
+tiPaletteLabelLaTeXPanel	= "Panel LaTeX";
+
+tiLabelMatrixPanel			= "Panel de matrices";
+tiPaletteLabelMatrixPanel	= "Panel de matrices";
+
+tiLabelShowInFinder		= "Mostrar en el Finder";
+tiPaletteLabelShowInFinder	= "Mostrar en el Finder";
+
 tiLabelMacrosEE				= "Macros";
 tiPaletteLabelMacrosEE			= "Macros";
 tiToolTipMacrosEE                       = "Insertar macros";

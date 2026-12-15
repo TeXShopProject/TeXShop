@@ -655,6 +655,10 @@
 "Reinterpret: Discard Changes" = "放弃更改";
 "There is no file to read again." = "没有可重新读取的文件。";
 "The file could not be read in “%@”." = "无法以“%@”读取文件。";
+"Trash Aux Files could not finish." = "“删除Aux文件”未能完成。";
+"%@: could not look inside. %@" = "%@：无法查看其中的内容。%@";
+"And %ld more." = "另有%ld个。";
+"The reason is not known." = "原因不明。";
 "It may have been saved in another encoding, or it may not be a text file." = "它可能是以其他编码存储的，也可能不是文本文件。";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "文件中“%@”指定的编码与所选编码不同。";
 "Undo: Change Encoding" = "更改编码";

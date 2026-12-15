@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AppleScript-Makros</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch und Martin Kerz unter der GNU FDL">
-<meta name="description" content="Makros; AppleScript; --AppleScript; --AppleScript direct; ScriptRunner; View pdf with Preview">
+<meta name="description" content="Makros; AppleScript; --AppleScript; --AppleScript direct; ScriptRunner; View PDF with Preview">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -30,14 +30,14 @@
 <pre>--AppleScript</pre>
 <p>oder</p>
 <pre>--AppleScript direct</pre>
-<p>beginnt, wird beim Wählen als AppleScript ausgeführt; Groß- und Kleinschreibung spielen keine Rolle. Zum Beispiel öffnet Makros › Applescript › View pdf with Preview das PDF des aktiven Dokuments in der App Vorschau, sobald das PDF gesetzt wurde. Sein Inhalt lautet</p>
+<p>beginnt, wird beim Wählen als AppleScript ausgeführt; Groß- und Kleinschreibung spielen keine Rolle. Zum Beispiel öffnet Makros › Applescript › View PDF with Preview das PDF des aktiven Dokuments in der App Vorschau, sobald das PDF gesetzt wurde. Sein Inhalt lautet</p>
 <pre>--AppleScript direct
 
 tell application "Preview"
   activate
   open POSIX file #PDFPATH#
 end tell</pre>
-<p>Bevor das Skript läuft, ersetzt TeXShop #PDFPATH# durch den Pfad des PDF; <a href="macros_defapplescript.htm">AppleScript-Makros definieren</a> listet alle solchen Zeichenfolgen auf. „View pdf with Adobe Acrobat Reader DC“ im selben Untermenü tut dasselbe mit Adobe Acrobat.</p>
+<p>Bevor das Skript läuft, ersetzt TeXShop #PDFPATH# durch den Pfad des PDF; <a href="macros_defapplescript.htm">AppleScript-Makros definieren</a> listet alle solchen Zeichenfolgen auf. „View PDF with Adobe Acrobat Reader DC“ im selben Untermenü tut dasselbe mit Adobe Acrobat.</p>
 
 <h2 id="direct">--AppleScript direct und --AppleScript</h2>
 <p>Ein Skript, das mit <code>--AppleScript direct</code> beginnt, führt TeXShop selbst aus. Während es läuft, reagiert TeXShop auf nichts anderes; das Skript kann TeXShop daher nicht um etwas bitten, das Ihre Eingabe brauchen könnte. Es kann TeXShop zum Beispiel nicht LaTeX ausführen lassen: Hätte die Datei einen Fehler, würde die Konsole auf Ihre Eingabe warten, die TeXShop nicht entgegennehmen könnte.</p>

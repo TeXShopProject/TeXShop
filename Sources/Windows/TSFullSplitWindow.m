@@ -152,8 +152,17 @@
     [self.myDocument hideAllPreviewBoxOutlines:sender];
 }
 
+// The source and the PDF the window shows; not for a panel in front of it.
+- (IBAction)showInFinder:(id)sender
+{
+    if (self.isKeyWindow)
+        [self.myDocument showFilesInFinder:TSFinderFilesBoth];
+}
+
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
+    if (item.action == @selector(showInFinder:))
+        return self.isKeyWindow && [self.myDocument canShowFilesInFinder:TSFinderFilesBoth];
     if ([self.myDocument isPreviewPageBoxAction:item.action])
         return [self.myDocument validatePreviewPageBoxItem:item];
     // Split Window splits the side with the keyboard and is checked as that side is split.

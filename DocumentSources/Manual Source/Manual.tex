@@ -2371,7 +2371,7 @@ or
 \begin{verbatim}
      --AppleScript direct
 \end{verbatim}
-runs as an AppleScript when it is chosen; the case of the letters does not matter, and a space may follow the two hyphens. For example, \mnu{Macros}\To\mnu{Applescript}\To\mnu{View pdf with Preview} opens the PDF of the active document in Preview, once the PDF has been typeset. Its contents are
+runs as an AppleScript when it is chosen; the case of the letters does not matter, and a space may follow the two hyphens. For example, \mnu{Macros}\To\mnu{Applescript}\To\mnu{View PDF with Preview} opens the PDF of the active document in Preview, once the PDF has been typeset. Its contents are
 \begin{verbatim}
      --AppleScript direct
 
@@ -2734,7 +2734,7 @@ These options work only while syntax highlighting is on, and \mnu{Check Document
 
 \section{The LaTeX Panel}\label{LaTeXPanelSection}
 
-\mnu{Window}\To\mnu{LaTeX Panel...} (\optkey-\cmdkey-hyphen) opens a panel of \LaTeX\ code: mathematical symbols, Greek letters, symbols, arrows and logic, accented and international characters, functions, environments and typeface commands (\cref{fig:latexpanel}). Click in the source where the code should go, then click a button in the panel; its code is inserted at the insertion point. The panel is shown while a source window is in front, and steps aside while a Preview window is in front. It can also be opened when no document is open; a button inserts its code in the source window that was in front last, and inserts nothing when no source window is open.
+\mnu{Window}\To\mnu{LaTeX Panel...} (\optkey-\cmdkey-hyphen) opens a panel of \LaTeX\ code: mathematical symbols, Greek letters, symbols, arrows and logic, accented and international characters, functions, environments and typeface commands (\cref{fig:latexpanel}). Click in the source where the code should go, then click a button in the panel; its code is inserted at the insertion point. The panel is shown while a source window is in front, and steps aside while a Preview window is in front. It can also be opened when no document is open; a button inserts its code in the source window that was in front last, and inserts nothing when no source window is open. With \mnu{Window}\To\mnu{Customize Toolbar...}, a \mnu{LaTeX Panel} button, which opens and closes the panel, can also be added to the toolbar of the source window, or of the window that shows the source and the Preview.
 
 \begin{figure}[htbp]
    \centering
@@ -2751,7 +2751,7 @@ A default shape with more than one place to fill in puts the insertion point, or
 
 \section{The Matrix Panel}\label{MatrixPanelSection}
 
-\mnu{Window}\To\mnu{Matrix Panel...} (\optkey-\cmdkey-=) opens a panel that writes matrices and tables (\cref{fig:matrixpanel}). Type the entries into its table as in a spreadsheet, choose how the result should look, and insert it into the source at the insertion point. Like the LaTeX Panel, it is shown while a source window is in front.
+\mnu{Window}\To\mnu{Matrix Panel...} (\optkey-\cmdkey-=) opens a panel that writes matrices and tables (\cref{fig:matrixpanel}). Type the entries into its table as in a spreadsheet, choose how the result should look, and insert it into the source at the insertion point. Like the LaTeX Panel, it is shown while a source window is in front. The toolbars of the source window and of the window that shows the source and the Preview can have a \mnu{Matrix Panel} button too.
 
 \begin{figure}[htbp]
    \centering
@@ -3076,6 +3076,11 @@ To see where a document is at a glance, add the \mnu{FullPath} item to the toolb
 path of the file, instead of its name, in the title of the source window, and also in the titles of its Preview window,
 its console and its Experiment panels (\cref{ExperimentsSection}). Click it again to show the name. Documents opened
 later start with the last choice.
+
+\mnu{File}\To\mnu{Show in Finder} selects the file of the window in front in the Finder: the source in a source
+window, the PDF in a Preview window, and both in the window that shows the source and the Preview. A \mnu{Show in
+Finder} button that does the same can be added to the toolbars of these windows with
+\mnu{Window}\To\mnu{Customize Toolbar...}.
 
 % ===== 20-preview.tex
 \chapter{The Preview Window}\label{PreviewChapter}

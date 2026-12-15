@@ -598,6 +598,18 @@ static BOOL TSPreviewWindowsTerminating = NO;
 	[self.myDocument trashAUXFiles: sender];
 }
 
+// The PDF the Preview shows; the window of a picture shows the document's own file.
+- (TSFinderFiles) finderFiles
+{
+	return (self == (id)[self.myDocument pdfKitWindow]) ? TSFinderFilesPreview : TSFinderFilesSource;
+}
+
+- (IBAction) showInFinder: (id)sender
+{
+	if ([self isKeyWindow])
+		[self.myDocument showFilesInFinder: [self finderFiles]];
+}
+
 - (void) toggleSyntaxColor: (id)sender
 {
     [self.myDocument toggleSyntaxColor: sender];
@@ -1090,6 +1102,9 @@ static BOOL TSPreviewWindowsTerminating = NO;
 	if ([anItem action] == @selector(doError:) ||
 		[anItem action] == @selector(printSource:))
 		return ((![self.myDocument externalEditor]) && ([self.myDocument documentType] == isTeX));
+
+	if ([anItem action] == @selector(showInFinder:))
+		return [self isKeyWindow] && [self.myDocument canShowFilesInFinder: [self finderFiles]];
 
 	if ([anItem action] == @selector(setProjectFile:))
 		return ([self.myDocument documentType] == isTeX);

@@ -21,7 +21,7 @@ tell application "Acrobat Reader 5.0"
 end tell
 </string>
 					<key>name</key>
-					<string>View pdf with Acrobat</string>
+					<string>View PDF with Acrobat</string>
 				</dict>
 				<dict>
 					<key>content</key>

@@ -4907,6 +4907,9 @@ if ( ! skipTextWindow) {
 	[[NSNotificationCenter defaultCenter] addObserver:[TSWindowManager sharedInstance] selector:@selector(documentWindowWillClose:) name:NSWindowWillCloseNotification object:textWindow];
     
     [[NSNotificationCenter defaultCenter] addObserver:[TSWindowManager sharedInstance] selector:@selector(textSplitWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:fullSplitWindow];
+	// The panels hidden for a separate Preview window come back with the single window as they do with the source window.
+	[[NSNotificationCenter defaultCenter] addObserver:[TSLaTeXPanelController sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:fullSplitWindow];
+	[[NSNotificationCenter defaultCenter] addObserver:[TSMatrixPanelController sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:fullSplitWindow];
 	[[NSNotificationCenter defaultCenter] addObserver:[TSWindowManager sharedInstance] selector:@selector(documentSplitWindowWillClose:) name:NSWindowWillCloseNotification object:fullSplitWindow];
     [[NSNotificationCenter defaultCenter] addObserver:[TSWindowManager sharedInstance] selector:@selector(documentSplitWindowDidResignKey:) name:NSWindowDidResignKeyNotification object:fullSplitWindow];
     
@@ -8050,6 +8053,8 @@ if (! useFullSplitWindow) {
         return NO;
     if (anItem.action == @selector(doSharePreview:))
         return [self canSharePreview];
+    if (anItem.action == @selector(showInFinder:))
+        return [self sourceWindowIsKey] && [self canShowFilesInFinder: TSFinderFilesSource];
     // Window › Use One Window, checked while the source and the Preview are in one window.
     if (anItem.action == @selector(doMove:)) {
         anItem.state = useFullSplitWindow ? NSControlStateValueOn : NSControlStateValueOff;
@@ -8887,6 +8892,8 @@ if (! useFullSplitWindow) {
 // The state is taken before loading, so a later overwrite is still noticed.
 - (void)notePDFLoadedAtPath:(NSString *)path signature:(NSString *)signature changeTime:(NSString *)changeTime
 {
+    // A PDF that could not be read leaves the Preview with no document.
+    self.loadedPDFPath = self.myPDFKitView.document != nil ? path : nil;
     BOOL unchanged = signature && [path isEqualToString:[self externalPDFPath]] &&
         [signature isEqualToString:TSExternalPDFSignature(path)];
     self.shownPDFSignature = unchanged ? signature : nil;
@@ -9065,6 +9072,7 @@ if (! useFullSplitWindow) {
     if (split)
         [self.myPDFKitView2 prepareSecond];
     [self.myPDFKitView reShowWithDocument:replacement];
+    self.loadedPDFPath = self.myPDFKitView.document != nil ? path : nil;
     if (split) {
         [self.myPDFKitView2 setDocument:self.myPDFKitView.document];
         [self.myPDFKitView2 reShowForSecond];
@@ -9890,14 +9898,20 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 	return YES;
 }
 
-// A PDF opened by itself is the document's own file, so its title is the document's file, also
-// after a move or a rename; a PDF typeset or converted from a source keeps the path it was read from.
-- (void) refreshPreviewTitle
+// The PDF the Preview shows. A PDF opened by itself is the document's own file, also after a move or
+// a rename; a PDF typeset or converted from a source keeps the path it was read from.
+- (NSString *) shownPDFPath
 {
 	NSURL *url = [self fileURL];
 	NSString *path = [self documentIsPDF] ? [url path] : self.previewTitlePath;
 	if (path == nil && url != nil)
 		path = [[[url path] stringByDeletingPathExtension] stringByAppendingPathExtension: @"pdf"];
+	return path;
+}
+
+- (void) refreshPreviewTitle
+{
+	NSString *path = [self shownPDFPath];
 	if (path != nil && self.pdfKitWindow != nil) {
 		// Keep the title and path menu on the same PDF after moves and updates in the combined window.
 		[self.pdfKitWindow setRepresentedURL:[NSURL fileURLWithPath:path]];
@@ -9905,6 +9919,57 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 	}
 	if (self.imageTitlePath != nil && pdfWindow != nil)
 		[pdfWindow setTitle: TSPreviewWindowTitle(self.imageTitlePath, showFullPath)];
+}
+
+// File › Show in Finder and its toolbar item select in the Finder the files a window shows: the
+// source window its source, the Preview its PDF, the single window both. Files not on disk, such as
+// a PDF not typeset yet, are left out.
+- (NSArray<NSURL *> *) finderURLsForFiles: (TSFinderFiles)files
+{
+	NSMutableArray<NSURL *> *urls = [NSMutableArray array];
+	NSMutableSet<NSString *> *paths = [NSMutableSet set];
+	NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+	NSString *sourcePath = [[self fileURL] path];
+	// The PDF the Preview has read, not the one its title names before or without reading it.
+	NSString *pdfPath = [self documentIsPDF] ? sourcePath : self.loadedPDFPath;
+	if (files != TSFinderFilesPreview && sourcePath != nil)
+		[candidates addObject: sourcePath];
+	if (files != TSFinderFilesSource && pdfPath != nil)
+		[candidates addObject: pdfPath];
+	for (NSString *path in candidates) {
+		NSString *standard = [path stringByStandardizingPath];
+		BOOL folder = NO;
+		if ([paths containsObject: standard] || ! [[NSFileManager defaultManager] fileExistsAtPath: standard isDirectory: &folder] || folder)
+			continue;
+		[paths addObject: standard];
+		[urls addObject: [NSURL fileURLWithPath: standard]];
+	}
+	return urls;
+}
+
+- (BOOL) canShowFilesInFinder: (TSFinderFiles)files
+{
+	return [self finderURLsForFiles: files].count > 0;
+}
+
+- (void) showFilesInFinder: (TSFinderFiles)files
+{
+	NSArray<NSURL *> *urls = [self finderURLsForFiles: files];
+	if (urls.count > 0)
+		[[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs: urls];
+}
+
+// The source window; the Preview and the single window have their own. Panels that reach the
+// document, such as the Experiment panel, show no file of it.
+- (BOOL) sourceWindowIsKey
+{
+	return textWindow != nil && [NSApp keyWindow] == textWindow;
+}
+
+- (IBAction) showInFinder: (id)sender
+{
+	if ([self sourceWindowIsKey])
+		[self showFilesInFinder: TSFinderFilesSource];
 }
 
 - (void) showConsoleTitleForPath: (NSString *)path
@@ -11271,16 +11336,121 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 }
 */
 
+// Whether the item the error was given for is not there, rather than unreadable.
+static BOOL TSTrashAuxItemIsGone(NSError *error)
+{
+    if ([error.domain isEqualToString: NSCocoaErrorDomain] && error.code == NSFileReadNoSuchFileError)
+        return YES;
+    NSError *underlying = error.userInfo[NSUnderlyingErrorKey];
+    for (NSError *e in @[error ?: [NSError new], underlying ?: [NSError new]])
+        if ([e.domain isEqualToString: NSPOSIXErrorDomain] && (e.code == ENOENT || e.code == ENOTDIR))
+            return YES;
+    return NO;
+}
+
+// The error of a failure that macOS gave no reason for.
+static NSError *TSTrashAuxUnknownError(void)
+{
+    return [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileWriteUnknownError userInfo: @{
+        NSLocalizedFailureReasonErrorKey: NSLocalizedString(@"The reason is not known.", @"in the alert of Trash Aux Files, after a file macOS gave no reason for")}];
+}
+
+// Moves each file to the Trash. A file in a folder without a Trash (some cloud folders) is removed
+// instead. A file that protects says must stay is left, and so is one that is gone already. The
+// files that are still there afterwards come back with the error that kept each one (Issue #105).
+static NSArray<NSDictionary *> *TSTrashAuxFiles(NSArray<NSString *> *paths, NSFileManager *manager, BOOL (^protects)(NSString *file))
+{
+    NSMutableArray<NSDictionary *> *failures = [NSMutableArray array];
+    for (NSString *file in paths) {
+        if (protects(file))
+            continue;
+        NSError *error = nil;
+        if ([manager trashItemAtURL: [NSURL fileURLWithPath: file] resultingItemURL: nil error: &error])
+            continue;
+        // Removed for good only if it has not become such an original meanwhile.
+        if (error.code == NSFeatureUnsupportedError && [error.domain isEqualToString: NSCocoaErrorDomain]) {
+            if (protects(file))
+                continue;
+            NSError *removeError = nil;
+            if ([manager removeItemAtPath: file error: &removeError])
+                continue;
+            error = removeError ?: error;
+        }
+        // Gone already, as far as the item itself is concerned: a link is looked at, not what it points to.
+        NSError *lookError = nil;
+        if ([manager attributesOfItemAtPath: file error: &lookError] == nil && TSTrashAuxItemIsGone(lookError))
+            continue;
+        [failures addObject: @{@"path": file, @"error": error ?: TSTrashAuxUnknownError()}];
+    }
+    return failures;
+}
+
+// The name of a file or folder in the alert: its path below the document's folder, compared with the
+// links of the folders resolved, since macOS may give either form; otherwise its whole path.
+static NSString *TSTrashAuxShownName(NSString *path, NSString *folder)
+{
+    NSString *(^below)(NSString *, NSString *) = ^NSString *(NSString *item, NSString *top) {
+        NSString *prefix = [top hasSuffix: @"/"] ? top : [top stringByAppendingString: @"/"];
+        return [item hasPrefix: prefix] && item.length > prefix.length ? [item substringFromIndex: prefix.length] : nil;
+    };
+    NSString *name = below(path, folder);
+    if (name)
+        return name;
+    // The item itself may be a link: only the folders above it are resolved.
+    NSString *resolved = [path.stringByDeletingLastPathComponent.stringByResolvingSymlinksInPath stringByAppendingPathComponent: path.lastPathComponent];
+    name = below(resolved, folder.stringByResolvingSymlinksInPath);
+    if (name)
+        return name;
+    // The document's own folder goes by its name.
+    if ([path.stringByStandardizingPath isEqualToString: folder.stringByStandardizingPath]
+        || [path.stringByResolvingSymlinksInPath isEqualToString: folder.stringByResolvingSymlinksInPath])
+        return folder.lastPathComponent;
+    return path.stringByAbbreviatingWithTildeInPath;
+}
+
+// The alert that names the files Trash Aux Files left, each with the reason macOS gave.
+static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSString *folder)
+{
+    const NSUInteger shown = 10;
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (NSDictionary *failure in failures) {
+        if (lines.count == shown)
+            break;
+        BOOL isFolder = [failure[@"folder"] boolValue];
+        NSString *name = TSTrashAuxShownName(failure[@"path"], folder);
+        // The description of macOS names the file again, so its reason is enough after the name.
+        NSError *error = failure[@"error"];
+        NSString *reason = error.localizedFailureReason ?: error.localizedDescription;
+        // A folder that could not be listed ends with a slash, as it is not a file, and says what failed.
+        NSString *line = isFolder
+            ? [NSString stringWithFormat: NSLocalizedString(@"%@: could not look inside. %@", @"in the alert of Trash Aux Files, a folder that could not be listed; the first %@ is the folder, the second the reason of macOS"),
+               [name stringByAppendingString: @"/"], reason]
+            : [NSString stringWithFormat: @"%@: %@", name, reason];
+        // A line break in a name would look like another entry.
+        line = [[line componentsSeparatedByCharactersInSet: NSCharacterSet.newlineCharacterSet] componentsJoinedByString: @" "];
+        [lines addObject: line];
+    }
+    if (failures.count > shown)
+        [lines addObject: [NSString stringWithFormat: NSLocalizedString(@"And %ld more.", @"after the list of files Trash Aux Files could not trash; %ld is how many more"),
+                           (long)(failures.count - shown)]];
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.alertStyle = NSAlertStyleWarning;
+    // Said of the whole command, since what was left may be files or folders that could not be looked into.
+    alert.messageText = NSLocalizedString(@"Trash Aux Files could not finish.", @"alert after Trash Aux Files when files could not be trashed or folders could not be looked into");
+    alert.informativeText = [lines componentsJoinedByString: @"\n"];
+    [alert addButtonWithTitle: NSLocalizedString(@"OK", @"OK")];
+    return alert;
+}
+
 - (BOOL)trashAUX
 {
 	NSString                *path;
 	NSString                *extension;
 	NSString                *fileName, *objectFileName, *objectName;
-	NSMutableArray          *pathsToBeMoved, *fileToBeMoved = 0;
+	NSMutableArray          *pathsToBeMoved;
 	id                      anObject, stringObject;
 	BOOL                    doMove, isOneOfOther, trashPDF;
     NSDirectoryEnumerator   *dirEnumerator;
-	NSEnumerator            *enumerator;
 	NSArray                 *otherExtensions;
 	NSEnumerator            *arrayEnumerator;
     NSURL                   *pathURL, *theURL;
@@ -11300,13 +11470,19 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
     fileName = [[[[[self fileURL] path] lastPathComponent] stringByDeletingPathExtension] normalizedStringWithModifiedNFC];
 	NSFileManager *myFileManager = [NSFileManager defaultManager];
 	
+	// Folders that cannot be listed are told with the files that could not be trashed; the others are still gone through.
+	NSMutableArray<NSDictionary *> *unlisted = [NSMutableArray array];
+	BOOL (^unreadable)(NSURL *, NSError *) = ^BOOL(NSURL *url, NSError *error) {
+		[unlisted addObject: @{@"path": url.path ?: url.absoluteString ?: @"", @"error": error ?: TSTrashAuxUnknownError(), @"folder": @YES}];
+		return YES;
+	};
 	if (aggressiveTrash) {
         dirEnumerator = [myFileManager enumeratorAtURL: pathURL includingPropertiesForKeys: [NSArray arrayWithObjects:NSURLNameKey, NSURLIsDirectoryKey,nil]
             options:NSDirectoryEnumerationSkipsHiddenFiles
-            errorHandler: nil];
+            errorHandler: unreadable];
 	} else
         dirEnumerator = [myFileManager enumeratorAtURL: pathURL includingPropertiesForKeys: [NSArray arrayWithObjects:NSURLNameKey, NSURLIsDirectoryKey,nil]
-                    options: NSDirectoryEnumerationSkipsSubdirectoryDescendants errorHandler: nil];
+                    options: NSDirectoryEnumerationSkipsSubdirectoryDescendants errorHandler: unreadable];
 	
 	pathsToBeMoved = [NSMutableArray arrayWithCapacity: 20];
 	
@@ -11427,38 +11603,19 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
         if (! [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: keptPath]])
             [pathsToBeMoved addObject: keptPath];
 
-    fileToBeMoved = [NSMutableArray arrayWithCapacity: 1];
-    [fileToBeMoved addObject:@""];
-
-    enumerator = [pathsToBeMoved objectEnumerator];
-    while (anObject = [enumerator nextObject]) {
-        [fileToBeMoved replaceObjectAtIndex:0 withObject: [anObject lastPathComponent]];
-   //     NSLog(path2);
-   //     NSLog([anObject lastPathComponent]);
-        
-  // August, 2021. A note from Erik A. Johnson reports that the following code fails on files in a Google Drive folder, because
-  // Google Drive does not support a trash folder. Moreover, the call itself is deprecated in Big Sur. See the Johnson email
-  // message in the source code Bugs folder.
-
-    /*
-        [[NSWorkspace sharedWorkspace]
-            performFileOperation:NSWorkspaceRecycleOperation source:path2 destination:nil files:fileToBeMoved tag:&myTag];
-    */
-        
- // Johnson provided the following fix. The fix tries to trash the file, but if there is an error, it completely removes the file.
-    
-         
+    NSArray<NSDictionary *> *failures = TSTrashAuxFiles(pathsToBeMoved, NSFileManager.defaultManager, ^BOOL(NSString *file) {
         // An original of an Illustrator file shown as a PDF, or a folder holding one, may be one now.
-        if ([TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: anObject]])
-            continue;
-        NSError *err;
-        [[NSFileManager defaultManager] trashItemAtURL: [NSURL fileURLWithPath:anObject] resultingItemURL: nil error:&err];
-        // Removed for good only if it has not become such an original meanwhile.
-        (err.code==NSFeatureUnsupportedError && ! [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: anObject]]
-            && [[NSFileManager defaultManager] removeItemAtPath:anObject error:nil]);
-        
-     
-     }
+        return [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: file]];
+    });
+    failures = [unlisted arrayByAddingObjectsFromArray: failures];
+    if (failures.count) {
+        NSAlert *alert = TSTrashAuxFailureAlert(failures, path);
+        NSWindow *window = [self windowForSheet];
+        if (window)
+            [alert beginSheetModalForWindow: window completionHandler: nil];
+        else
+            [alert runModal];
+    }
 	return YES;
 }
 
