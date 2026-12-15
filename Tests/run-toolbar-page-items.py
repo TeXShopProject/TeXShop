@@ -54,6 +54,8 @@ methods = '\n'.join(method(s) for s in signatures)
 # The items of the image window's toolbar (an image opened by itself).
 image_lists = span('static NSArray *TSImageToolbarAllowedItems(void)', '             NSToolbarFlexibleSpaceItemIdentifier, NSToolbarPrintItemIdentifier];\n}')
 methods = image_lists + '\n' + methods
+# The files the Show in Finder item selects, for validateToolbarItem: (run-show-in-finder.py tests them).
+methods = span('static TSFinderFiles TSFinderFilesForToolbar(NSString *toolbarID)', '\treturn TSFinderFilesSource;\n}') + '\n' + methods
 # The single window's toolbar follows the divider between the source and the Preview (#74).
 sides = span('static BOOL TSFullSplitToolbarFollowsSides(void)', '    return index;\n}')
 
@@ -163,13 +165,16 @@ SIDES
 - (void)previousPage:(id)sender { self.previous++; }
 - (void)nextPage:(id)sender { self.next++; }
 @end
+typedef NS_ENUM(NSInteger, TSFinderFiles) { TSFinderFilesSource, TSFinderFilesPreview, TSFinderFilesBoth };
 @interface TSDocument : NSObject <NSToolbarDelegate, NSToolbarItemValidation> { @public BOOL fileIsTex; }
+- (BOOL)canShowFilesInFinder:(TSFinderFiles)files;
 @property NSInteger documentType;
 @property id texRep;
 @property PageView *view;
 @end
 @implementation TSDocument
 - (BOOL)sharingExists { return sharing; }
+- (BOOL)canShowFilesInFinder:(TSFinderFiles)files { return YES; }
 - (PageView *)pdfKitView { return self.view; }
 // The commands of the image window's page buttons (the image view turns its pages).
 - (void)doPreviousPage:(id)sender { self.view.previous++; }
