@@ -3083,6 +3083,9 @@ static void CheckStageThree(NSString *nib)
 		  [NSString stringWithFormat:@"Add Button…: the settings show the empty place clicked, chosen (%@, %ld)", settings.asked.lastObject, (long)pane.emptyTag]);
 	[pane addButton:nil];
 	Check([store placedButtonOfTag:20 inGroup:@"Customized"] != nil, @"Add Button…: the pane then adds a button there");
+	BOOL shownEmpty = [pane showGroup:@"Customized" emptyTag:20];
+	Check(!shownEmpty && pane.emptyTag == NSNotFound && [pane.group isEqual:@"Customized"],
+		  [NSString stringWithFormat:@"an empty place with a button of the user's in it is not shown as empty (%ld)", (long)pane.emptyTag]);
 	[store modifyButton:[store placedButtonOfTag:20 inGroup:@"Customized"].identifier using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
 		return [b buttonWithCommand:@"\\added" ofShape:b.shapes.firstObject.identifier]; }];
 	NSArray<NSMenuItem *> *placedItems = RightClickItems(documentPage, 20);
