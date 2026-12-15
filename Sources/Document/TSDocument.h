@@ -824,6 +824,7 @@ enum RootCommand
 - (NSArray<NSURL *> *) finderURLsForFiles: (TSFinderFiles)files;
 - (BOOL) canShowFilesInFinder: (TSFinderFiles)files;
 - (void) showFilesInFinder: (TSFinderFiles)files;
+- (BOOL) sourceWindowIsKey;
 - (IBAction) showInFinder: (id)sender;
 - (void) refreshConsoleTitle;
 - (void) showImageTitleForPath: (NSString *)path;

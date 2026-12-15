@@ -8051,7 +8051,7 @@ if (! useFullSplitWindow) {
     if (anItem.action == @selector(doSharePreview:))
         return [self canSharePreview];
     if (anItem.action == @selector(showInFinder:))
-        return [self canShowFilesInFinder: TSFinderFilesSource];
+        return [self sourceWindowIsKey] && [self canShowFilesInFinder: TSFinderFilesSource];
     // Window › Use One Window, checked while the source and the Preview are in one window.
     if (anItem.action == @selector(doMove:)) {
         anItem.state = useFullSplitWindow ? NSControlStateValueOn : NSControlStateValueOff;
@@ -9908,14 +9908,16 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 	NSMutableSet<NSString *> *paths = [NSMutableSet set];
 	NSMutableArray<NSString *> *candidates = [NSMutableArray array];
 	NSString *sourcePath = [[self fileURL] path];
-	NSString *pdfPath = [self shownPDFPath];
+	// The PDF the Preview has read, not the one its title would name before it reads one.
+	NSString *pdfPath = [self documentIsPDF] ? sourcePath : self.previewTitlePath;
 	if (files != TSFinderFilesPreview && sourcePath != nil)
 		[candidates addObject: sourcePath];
 	if (files != TSFinderFilesSource && pdfPath != nil)
 		[candidates addObject: pdfPath];
 	for (NSString *path in candidates) {
 		NSString *standard = [path stringByStandardizingPath];
-		if ([paths containsObject: standard] || ! [[NSFileManager defaultManager] fileExistsAtPath: standard])
+		BOOL folder = NO;
+		if ([paths containsObject: standard] || ! [[NSFileManager defaultManager] fileExistsAtPath: standard isDirectory: &folder] || folder)
 			continue;
 		[paths addObject: standard];
 		[urls addObject: [NSURL fileURLWithPath: standard]];
@@ -9935,10 +9937,17 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 		[[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs: urls];
 }
 
-// The source window and the windows of other documents; the Preview and the single window have their own.
+// The source window; the Preview and the single window have their own. Panels that reach the
+// document, such as the Experiment panel, show no file of it.
+- (BOOL) sourceWindowIsKey
+{
+	return textWindow != nil && [NSApp keyWindow] == textWindow;
+}
+
 - (IBAction) showInFinder: (id)sender
 {
-	[self showFilesInFinder: TSFinderFilesSource];
+	if ([self sourceWindowIsKey])
+		[self showFilesInFinder: TSFinderFilesSource];
 }
 
 - (void) showConsoleTitleForPath: (NSString *)path

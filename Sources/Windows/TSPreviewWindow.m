@@ -606,7 +606,8 @@ static BOOL TSPreviewWindowsTerminating = NO;
 
 - (IBAction) showInFinder: (id)sender
 {
-	[self.myDocument showFilesInFinder: [self finderFiles]];
+	if ([self isKeyWindow])
+		[self.myDocument showFilesInFinder: [self finderFiles]];
 }
 
 - (void) toggleSyntaxColor: (id)sender
@@ -1103,7 +1104,7 @@ static BOOL TSPreviewWindowsTerminating = NO;
 		return ((![self.myDocument externalEditor]) && ([self.myDocument documentType] == isTeX));
 
 	if ([anItem action] == @selector(showInFinder:))
-		return [self.myDocument canShowFilesInFinder: [self finderFiles]];
+		return [self isKeyWindow] && [self.myDocument canShowFilesInFinder: [self finderFiles]];
 
 	if ([anItem action] == @selector(setProjectFile:))
 		return ([self.myDocument documentType] == isTeX);

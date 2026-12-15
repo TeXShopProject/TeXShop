@@ -11,10 +11,14 @@
 - The source window shows the source, the Preview window its PDF (a picture's window the picture),
   the single window both. The menu item and the toolbar item are enabled only when there is a file
   to select.
+- The menu item acts only for the window in front: a panel that reaches the document or a window
+  behind it (the Experiment panel, Multiple Replace) shows no file. Multiple Replace names its own
+  Show in Finder of the sets differently, so that File › Show in Finder never reaches it.
 - Old KeyEquivalents.plist positions do not count the new item.
-- The production methods finderURLsForFiles: and shownPDFPath run unchanged in an off-screen
-  harness on files in its own TMPDIR: a missing PDF or an unsaved document is left out, the same
-  file is selected once, and a PDF opened by itself is the document's own file. Nothing is shown;
+- The production method finderURLsForFiles: runs unchanged in an off-screen harness on files in
+  its own TMPDIR: a missing file, a folder of the same name, a PDF the Preview has not read, or an
+  unsaved document is left out, the same file is selected once, and a PDF opened by itself is the
+  document's own file. Nothing is shown;
   the harness does not call the Finder, and touches no defaults.
 
 --mutation NAME breaks a production line, and the checks must fail.
@@ -27,19 +31,29 @@ from source_tree import source_file
 
 MUTATIONS = {
     # A file that is not on disk is selected too.
-    'missing-file': ("if ([paths containsObject: standard] || ! [[NSFileManager defaultManager] fileExistsAtPath: standard])",
+    'missing-file': ("if ([paths containsObject: standard] || ! [[NSFileManager defaultManager] fileExistsAtPath: standard isDirectory: &folder] || folder)",
                      "if ([paths containsObject: standard])"),
+    # A folder of the PDF's name is selected.
+    'folder': ("isDirectory: &folder] || folder)", "isDirectory: &folder])"),
+    # The PDF beside the source is selected before the Preview has read it.
+    'unread-pdf': ("NSString *pdfPath = [self documentIsPDF] ? sourcePath : self.previewTitlePath;", "NSString *pdfPath = [self shownPDFPath];"),
+    # A panel that reaches the document selects its source.
+    'panel-source': ("return [self sourceWindowIsKey] && [self canShowFilesInFinder: TSFinderFilesSource];", "return [self canShowFilesInFinder: TSFinderFilesSource];"),
+    # A panel in front of the single window selects its files.
+    'panel-single': ("return self.isKeyWindow && [self.myDocument canShowFilesInFinder:TSFinderFilesBoth];", "return [self.myDocument canShowFilesInFinder:TSFinderFilesBoth];"),
     # The Preview window selects the source.
     'preview-source': ('return (self == (id)[self.myDocument pdfKitWindow]) ? TSFinderFilesPreview : TSFinderFilesSource;',
                        'return TSFinderFilesSource;'),
     # The single window selects only the source.
     'single-source': ('[self.myDocument showFilesInFinder:TSFinderFilesBoth];', '[self.myDocument showFilesInFinder:TSFinderFilesSource];'),
     # The menu item is always enabled.
-    'menu-always': ('    if (anItem.action == @selector(showInFinder:))\n        return [self canShowFilesInFinder: TSFinderFilesSource];\n', ''),
+    'menu-always': ('    if (anItem.action == @selector(showInFinder:))\n        return [self sourceWindowIsKey] && [self canShowFilesInFinder: TSFinderFilesSource];\n', ''),
     # The toolbar item of the Preview selects the source.
     'toolbar-preview': ('	if ([toolbarID isEqual: kPDFKitToolbarIdentifier])\n		return TSFinderFilesPreview;\n', ''),
     # The Preview window does not offer the item.
     'preview-missing': ('                    kToolsKKTID,\n                    kShowInFinderTID,\n', '                    kToolsKKTID,\n'),
+    # File › Show in Finder reaches Multiple Replace, which makes and selects the folder of its sets.
+    'replace-reached': ('- (void)showSetsInFinder:(id)sender', '- (void)showInFinder:(id)sender'),
     # Old positions count the new item.
     'legacy-position': ('               ![item.identifier isEqualToString:TSLegacyShowInFinderItem] &&\n', ''),
 }
@@ -47,7 +61,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-files = {name: source_file(root, name) for name in ('TSToolbarController.m', 'TSDocument.m', 'TSPreviewWindow.m', 'TSFullSplitWindow.m', 'TSLegacyMenuKeyEquivalents.inc')}
+files = {name: source_file(root, name) for name in ('TSToolbarController.m', 'TSDocument.m', 'TSPreviewWindow.m', 'TSFullSplitWindow.m', 'TSLegacyMenuKeyEquivalents.inc', 'TSMultipleReplaceWindowController.m')}
 texts = {name: path.read_text(encoding='latin1' if name == 'TSDocument.m' else 'utf-8') for name, path in files.items()}
 
 if args.mutation:
@@ -138,19 +152,25 @@ if 'showFilesInFinder: TSFinderFilesForToolbar([[sender toolbar] identifier])' n
 if 'return (self == (id)[self.myDocument pdfKitWindow]) ? TSFinderFilesPreview : TSFinderFilesSource;' not in preview \
         or preview.count('[self finderFiles]') != 2:
     fail('the Preview window selects its PDF, and a picture\'s window the picture, for the menu and its check')
-if '[self.myDocument showFilesInFinder:TSFinderFilesBoth];' not in single \
-        or 'if (item.action == @selector(showInFinder:))\n        return [self.myDocument canShowFilesInFinder:TSFinderFilesBoth];' not in single:
-    fail('the single window selects the source and the PDF, for the menu and its check')
-if '[self showFilesInFinder: TSFinderFilesSource];' not in production_method(document, '- (IBAction) showInFinder: (id)sender') \
-        or 'if (anItem.action == @selector(showInFinder:))\n        return [self canShowFilesInFinder: TSFinderFilesSource];' not in document:
-    fail('the source window selects its source, for the menu and its check')
+if 'if (self.isKeyWindow)\n        [self.myDocument showFilesInFinder:TSFinderFilesBoth];' not in single \
+        or 'if (item.action == @selector(showInFinder:))\n        return self.isKeyWindow && [self.myDocument canShowFilesInFinder:TSFinderFilesBoth];' not in single:
+    fail('the single window selects the source and the PDF, for the menu and its check, only while it is in front')
+if 'if ([self isKeyWindow])\n\t\t[self.myDocument showFilesInFinder: [self finderFiles]];' not in preview \
+        or 'return [self isKeyWindow] && [self.myDocument canShowFilesInFinder: [self finderFiles]];' not in preview:
+    fail('the Preview window selects its files only while it is in front')
+if 'if ([self sourceWindowIsKey])\n\t\t[self showFilesInFinder: TSFinderFilesSource];' not in production_method(document, '- (IBAction) showInFinder: (id)sender') \
+        or 'if (anItem.action == @selector(showInFinder:))\n        return [self sourceWindowIsKey] && [self canShowFilesInFinder: TSFinderFilesSource];' not in document \
+        or 'return textWindow != nil && [NSApp keyWindow] == textWindow;' not in production_method(document, '- (BOOL) sourceWindowIsKey'):
+    fail('the source window selects its source, for the menu and its check; panels that reach the document do not')
+replace = texts['TSMultipleReplaceWindowController.m']
+if 'showInFinder:' in replace or 'action:@selector(showSetsInFinder:)' not in replace:
+    fail('File › Show in Finder never reaches Multiple Replace, which shows its sets with an action of its own')
 if '![item.identifier isEqualToString:TSLegacyShowInFinderItem] &&' not in legacy or '@"TSShortcut.showInFinder:.0"' not in legacy:
     fail('old KeyEquivalents.plist positions skip Show in Finder')
 
 # 4. The files, run.
 urls = production_method(document, '- (NSArray<NSURL *> *) finderURLsForFiles: (TSFinderFiles)files')
-shown = production_method(document, '- (NSString *) shownPDFPath')
-fragments = [('complete method:finderURLsForFiles', document, urls), ('complete method:shownPDFPath', document, shown)] if not args.mutation else []
+fragments = [('complete method:finderURLsForFiles', document, urls)] if not args.mutation else []
 program = r'''
 #import <Cocoa/Cocoa.h>
 typedef NS_ENUM(NSInteger, TSFinderFiles) { TSFinderFilesSource, TSFinderFilesPreview, TSFinderFilesBoth };
@@ -161,7 +181,9 @@ typedef NS_ENUM(NSInteger, TSFinderFiles) { TSFinderFilesSource, TSFinderFilesPr
 @end
 @implementation Doc
 - (BOOL) documentIsPDF { return self.isPDF; }
-''' + shown + '\n' + urls + r'''
+// As TSDocument: the title names the PDF beside the source before the Preview reads one.
+- (NSString *) shownPDFPath { return self.previewTitlePath ?: [[self.fileURL.path stringByDeletingPathExtension] stringByAppendingPathExtension:@"pdf"]; }
+''' + urls + r'''
 @end
 static NSArray *P(NSArray<NSURL *> *urls) { return [urls valueForKey:@"path"]; }
 int main(int argc, char **argv) {
@@ -177,6 +199,9 @@ int main(int argc, char **argv) {
         CHECK([d finderURLsForFiles:TSFinderFilesPreview].count == 0, "no PDF yet: nothing for the Preview");
         CHECK([P([d finderURLsForFiles:TSFinderFilesBoth]) isEqual:@[tex]], "no PDF yet: the single window has the source");
         [@"x" writeToFile:pdf atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        CHECK([d finderURLsForFiles:TSFinderFilesPreview].count == 0, "a PDF the Preview has not read: nothing for the Preview");
+        CHECK([P([d finderURLsForFiles:TSFinderFilesBoth]) isEqual:@[tex]], "a PDF the Preview has not read: the single window has the source");
+        d.previewTitlePath = pdf;
         CHECK([P([d finderURLsForFiles:TSFinderFilesPreview]) isEqual:@[pdf]], "Preview window: the PDF beside the source");
         CHECK([P([d finderURLsForFiles:TSFinderFilesBoth]) isEqual:(@[tex, pdf])], "single window: both");
         [@"x" writeToFile:other atomically:YES encoding:NSUTF8StringEncoding error:NULL];
@@ -186,8 +211,11 @@ int main(int argc, char **argv) {
         CHECK([P([p finderURLsForFiles:TSFinderFilesBoth]) isEqual:@[pdf]], "a PDF opened by itself: its own file, once");
         Doc *n = [Doc new];
         CHECK([n finderURLsForFiles:TSFinderFilesBoth].count == 0, "an unsaved document: nothing");
+        [[NSFileManager defaultManager] removeItemAtPath:other error:NULL];
+        [[NSFileManager defaultManager] createDirectoryAtPath:other withIntermediateDirectories:NO attributes:nil error:NULL];
+        CHECK([d finderURLsForFiles:TSFinderFilesPreview].count == 0, "a folder of the PDF's name is left out");
         [[NSFileManager defaultManager] removeItemAtPath:tex error:NULL];
-        d.previewTitlePath = nil;
+        d.previewTitlePath = pdf;
         CHECK([P([d finderURLsForFiles:TSFinderFilesBoth]) isEqual:@[pdf]], "a source no longer on disk is left out");
         printf(bad ? "files wrong\n" : "files ok\n");
         return bad ? 1 : 0;

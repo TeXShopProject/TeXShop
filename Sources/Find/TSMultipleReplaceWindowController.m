@@ -193,7 +193,7 @@ static const CGFloat TSSidebarWidth = 240;
     [actions addItemWithTitle:TSLocalized(@"MultipleReplace.Import", @"Import…") action:@selector(importSet:) keyEquivalent:@""].target = self;
     [actions addItemWithTitle:TSLocalized(@"MultipleReplace.Export", @"Export…") action:@selector(exportSet:) keyEquivalent:@""].target = self;
     [actions addItem:NSMenuItem.separatorItem];
-    [actions addItemWithTitle:TSLocalized(@"MultipleReplace.ShowInFinder", @"Show in Finder") action:@selector(showInFinder:) keyEquivalent:@""].target = self;
+    [actions addItemWithTitle:TSLocalized(@"MultipleReplace.ShowInFinder", @"Show in Finder") action:@selector(showSetsInFinder:) keyEquivalent:@""].target = self;
     self.removeSetButton = bar.removeButton;
 
     // A sidebar flush with the window's edges, as CotEditor's (AppKit's own sidebar floats as glass in macOS 26).
@@ -521,7 +521,7 @@ static const CGFloat TSSidebarWidth = 240;
     }];
 }
 
-- (void)showInFinder:(id)sender
+- (void)showSetsInFinder:(id)sender
 {
     [NSFileManager.defaultManager createDirectoryAtURL:self.library.directory withIntermediateDirectories:YES attributes:nil error:NULL];
     [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[self.library.directory]];
