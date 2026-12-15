@@ -8,9 +8,11 @@ them, from the layout file (the JSON of the ideal layout the catalog is made fro
 - each button: its identifier (group.tag), its tag, its Mode, its Default (the shape it inserts when none is chosen,
   when the layout file gives one: one of its own shapes, with a command, or the catalog is not made); its shapes in
   the order of Shapes (MeaningOrder, when the layout file has it, only checks that order: another order stops it);
-  each of its shapes: its identifier (button/name), its command, its picture (the Stem of its Image; none for a shape of Kind none, the shape it shares for Kind shared),
-  TitleBase, Titles (12 languages), Usage, NeedsSelection, Aliases and Legacy (the button of the former catalog with
-  the same command);
+  each of its shapes: its identifier (button/name), its command, its picture (the Stem of its Image, whatever its Kind:
+  the picture of its own, the one it shares (shared) or the one of another shape it uses again (reuse); none for Kind
+  none and for a new picture not drawn yet, without a Stem, which shows its title instead), TitleBase, Titles (the
+  languages the layout file has; the others show Base), Usage, NeedsSelection, Aliases and Legacy (the button of the
+  former catalog with the same command; optional);
 - ModeUsage, MarkUsage, and LegacyShapes (the shapes the numbers of LaTeXPanelShapes meant, by former key: the new
   shape of each number; a number whose shape is null in the layout file is left out, as one out of range).
 
@@ -23,7 +25,18 @@ What else it reads:
   A page they do not have yet takes its title from PAGE_TITLES and the cell size of the page of symbols.
 
 The layout file is the one --layout names, else the one the environment variable LATEX_PANEL_LAYOUT names, else
-LAYOUT_NAME in the TeXShop-audit folder next to the repository (as Artwork/LaTeXPanel/generate-latex-panel-images.py).
+LAYOUT_NAME in the TeXShop-audit folder next to the repository (as Artwork/LaTeXPanel/generate-latex-panel-images.py):
+the layout file TeXShop ships, the latest whose audit has converged. The numbers the specification fixes are those of
+the catalog made from REFERENCE_LAYOUT_NAME (the layout file checked against, which does not move); the checks of the
+catalog shipped take what they expect from its own layout file.
+
+--edition international (the default) or inhouse names the kind of layout file, never guessed from what it has. The
+international one must have what migration needs: LegacyShapes, for each of the twelve custom buttons the shape of its
+former entry (Legacy), and the twelve titles and commands of the bundled completion.plist; it stops without them. The
+in-house one (TetsuTeXShop's) has none of them, and the catalog made from it has no former keys, titles or commands
+either; its empty places may be written as null among the buttons, and its pages the compiled panels have not
+(Chemistry, Numbering) take their titles from the Titles of their groups (Base for a language without) and the cells of
+Functions.
 
 With --check, the catalog is made in memory and compared with the one in the source tree; any difference fails
 (run-latexpanel-catalog.py). With --output PATH, it is written there instead of into the source tree."""
@@ -36,6 +49,15 @@ BUNDLED = root / 'Tests/Fixtures/LaTeXPanelBundledCompletion.plist'
 SURVEY = ['TeXShop 3.92', 'TeXShop 4.25', 'TeXShop 4.41.1 (in-house)', 'TeXShop 5.58', 'TeXShop 6.00']
 LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第22版.json'
 DEFAULT_LAYOUT = root.parent / 'TeXShop-audit' / LAYOUT_NAME
+# The layout file the fixed numbers of the specification are of (the catalog checked against): not the one shipped.
+REFERENCE_LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第21版.json'
+REFERENCE_LAYOUT = root.parent / 'TeXShop-audit' / REFERENCE_LAYOUT_NAME
+# The kinds of layout file (--edition).
+EDITIONS = ('international', 'inhouse')
+# The pictures TeXShop comes with, each in a light and a dark form.
+IMAGES = root / 'Resources/Images.xcassets'
+# The kinds of Image of a shape.
+IMAGE_KINDS = ('existing', 'redraw', 'new', 'shared', 'reuse', 'none')
 
 # The pages of the lower row of the panel begin with this group; those before it are in the upper row.
 FIRST_LOWER = 'Functions'
@@ -51,7 +73,7 @@ PAGE_TITLES = {
                     'pt-PT': 'Setas e lógica', 'ro': 'Săgeți și logică', 'ko': '화살표·논리', 'zh_CN': '箭头与逻辑'},
 }
 # The page whose cell size a page the compiled panels do not have yet takes.
-CELL_SIZE_OF = {'ArrowsLogic': 'Math', 'Customized': 'Functions'}
+CELL_SIZE_OF = {'ArrowsLogic': 'Math', 'Customized': 'Functions', 'Chemistry': 'Functions', 'Numbering': 'Functions'}
 # The pages the compiled panels have.
 KNOWN_PAGES = ('Math', 'Greek', 'Symbols', 'International', 'Functions', 'Environments', 'Typeface', 'Customized')
 
@@ -62,6 +84,29 @@ def arguments(argv):
     parser.add_argument('--output', default=str(CATALOG))
     known, _ = parser.parse_known_args(argv)
     return Path(known.layout), Path(known.output)
+
+
+def edition_of(argv):
+    """The kind of layout file --edition names: international unless it says inhouse."""
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('--edition', default='international', choices=EDITIONS)
+    return parser.parse_known_args(argv)[0].edition
+
+
+def picture_of(shape):
+    """The picture a shape of the layout file shows, by its Image: its Stem, whatever its Kind (its own picture, the one
+    it shares, the one of another shape it uses again); none for Kind none and for a new picture without a Stem."""
+    return shape.get('Image', {}).get('Stem') or None
+
+
+def has_picture(stem):
+    """Whether TeXShop comes with a picture, light and dark."""
+    contents = IMAGES / ('%s.imageset' % stem) / 'Contents.json'
+    if not contents.exists():
+        return False
+    images = json.loads(contents.read_text(encoding='utf-8')).get('images', [])
+    dark = lambda i: any(a.get('value') == 'dark' for a in i.get('appearances', []))
+    return any(i.get('filename') and not dark(i) for i in images) and any(i.get('filename') and dark(i) for i in images)
 
 
 def nib_facts():
@@ -110,72 +155,74 @@ def buttons_of(group):
     return [b for b in group['Buttons'] if b is not None]
 
 
-def unreadable(layout, languages):
+def unreadable(layout, languages, edition='international'):
     """What in a layout file this generator cannot make a catalog of, one line for each kind of difference, with a few
-    places as examples: none for the international layout file. The in-house layout file (TetsuTeXShop's) is given
-    here as the international one is, and what it has differently is told rather than made into a catalog."""
+    places as examples: none for a layout file of the edition given."""
     problems = {}
 
     def problem(kind, where):
         problems.setdefault(kind, []).append(where)
 
-    known = set(languages)
     for group in layout['Groups']:
         name = group['Name']
         if name not in PAGE_TITLES and name not in CELL_SIZE_OF and name not in KNOWN_PAGES:
             problem('a page neither the compiled panels nor PAGE_TITLES and CELL_SIZE_OF have', name)
+        elif name not in KNOWN_PAGES and name not in PAGE_TITLES and not (group.get('Titles') or {}).get('Base'):
+            problem('a page the compiled panels have not, without a Base title of its group', name)
         for button in buttons_of(group):
             for shape in button['Shapes']:
                 image = shape.get('Image', {})
                 kind = image.get('Kind')
-                if kind not in ('existing', 'redraw', 'new', 'shared', 'none'):
+                if kind not in IMAGE_KINDS:
                     problem('an Image of a Kind the generator does not know', '%s (%s)' % (shape['ID'], kind))
-                elif kind != 'none' and not image.get('Stem'):
+                elif kind == 'none' and image.get('Stem'):
+                    problem('an Image of Kind none with a Stem', shape['ID'])
+                elif kind in ('existing', 'redraw', 'shared') and not image.get('Stem'):
                     problem('an Image without a Stem', shape['ID'])
-                if kind is not None and (kind != 'none') != (name in SYMBOL_PAGES):
-                    problem('a picture on a page of titles, or none on a page of pictures (SYMBOL_PAGES)', shape['ID'])
-                if 'Titles' in shape and set(shape['Titles']) != known:
-                    problem('Titles not in the %d languages of the compiled panels' % len(known), shape['ID'])
+                elif kind == 'reuse' and not image.get('Stem'):
+                    problem('an Image of Kind reuse without the Stem of the picture it uses again', shape['ID'])
+                elif kind == 'reuse' and not has_picture(image['Stem']):
+                    problem('an Image of Kind reuse whose picture TeXShop does not come with, light and dark', '%s (%s)' % (shape['ID'], image['Stem']))
+                if kind is not None and kind != 'none' and picture_of(shape) and name not in SYMBOL_PAGES and edition == 'international':
+                    problem('a picture on a page of titles', shape['ID'])
+                if 'Titles' in shape and (not isinstance(shape['Titles'], dict) or not set(shape['Titles']) <= set(languages) | {'Base'}):
+                    problem('Titles in languages the compiled panels have not', shape['ID'])
                 if not isinstance(shape.get('Usage', {}), dict):
                     problem('a Usage that is not a dictionary of languages', shape['ID'])
-            if name == 'Customized' and not any(s.get('Legacy', {}).get('ID') == button['ID'] for s in button['Shapes']):
-                problem('a custom button without the shape of its former entry (Legacy)', button['ID'])
-    if 'LegacyShapes' not in layout:
+            if edition == 'international' and name == 'Customized' and sum(s.get('Legacy', {}).get('ID') == button['ID'] for s in button['Shapes']) != 1:
+                problem('a custom button without exactly one shape of its former entry (Legacy)', button['ID'])
+    if edition == 'international' and 'LegacyShapes' not in layout:
         problem('no LegacyShapes (the shapes the numbers of LaTeXPanelShapes meant)', '(top level)')
     return ['%s: %s%s' % (kind, ', '.join(where[:5]), ' and %d more' % (len(where) - 5) if len(where) > 5 else '')
             for kind, where in problems.items()]
 
 
-def shape_entry(group, shape):
+def shape_entry(group, shape, edition='international'):
     """A shape of the layout file as the catalog has it."""
     entry = {'ID': shape['ID'], 'Command': shape['Command']}
-    image = shape['Image']
-    kind = image['Kind']
-    assert kind in ('existing', 'redraw', 'new', 'shared', 'none'), (shape['ID'], kind)
-    if kind != 'none':
-        assert image.get('Stem'), shape['ID']
-        entry['Picture'] = image['Stem']
-    else:
-        assert 'Stem' not in image, shape['ID']
-    # The pages of symbols show pictures; the others their titles.
-    assert (kind != 'none') == (group in SYMBOL_PAGES), (shape['ID'], kind)
+    assert shape['Image']['Kind'] in IMAGE_KINDS, (shape['ID'], shape['Image'])
+    picture = picture_of(shape)
+    if picture is not None:
+        entry['Picture'] = picture
     for key in ('TitleBase', 'Titles', 'Usage', 'Aliases'):
         if key in shape:
             entry[key] = shape[key]
     if shape.get('NeedsSelection'):
         entry['NeedsSelection'] = True
-    if 'Legacy' in shape:
+    if edition == 'international' and 'Legacy' in shape:
         entry['Legacy'] = {'ID': shape['Legacy']['ID'], 'Tag': shape['Legacy']['Tag']}
     return entry
 
 
-def make(layout):
+def make(layout, edition='international'):
+    assert edition in EDITIONS, edition
+    international = edition == 'international'
     bundled = plistlib.loads(BUNDLED.read_bytes())
     facts = nib_facts()
     languages = sorted(facts)
-    problems = unreadable(layout, languages)
+    problems = unreadable(layout, languages, edition)
     if problems:
-        raise LayoutError('it is not of the form of the international layout file:\n  ' + '\n  '.join(problems))
+        raise LayoutError('it is not of the form of the %s layout file:\n  ' % edition + '\n  '.join(problems))
     names = [g['Name'] for g in layout['Groups']]
     assert FIRST_LOWER in names and names[-1] == 'Customized', names
     lower = names[names.index(FIRST_LOWER):]
@@ -189,7 +236,7 @@ def make(layout):
             tag = button['Tag']
             assert button['ID'] == '%s.%d' % (name, tag) and 0 <= tag < places and tag not in tags, button['ID']
             tags.add(tag)
-            shapes = [shape_entry(name, s) for s in button['Shapes']]
+            shapes = [shape_entry(name, s, edition) for s in button['Shapes']]
             assert shapes, button['ID']
             for s in shapes:
                 assert s['ID'].startswith(button['ID'] + '/') and s['ID'] not in shape_ids, s['ID']
@@ -208,12 +255,53 @@ def make(layout):
             entry['EmptyTags'] = sorted(set(range(places)) - tags)
         else:
             assert sorted(tags) == list(range(len(tags))), 'the custom buttons are not the first places of their page'
-            entry['LegacyKey'] = LEGACY_CUSTOM_KEY
+            if international:
+                entry['LegacyKey'] = LEGACY_CUSTOM_KEY
         groups.append(entry)
+    legacy, legacy_shapes = {}, {}
+    if international:
+        legacy, legacy_shapes = legacy_of(layout, groups, bundled, shape_ids)
+    # The titles of the pages, from the compiled panels; a page they have not, from PAGE_TITLES.
+    pages = {}
+    for language in languages:
+        pages[language] = {}
+        for name in names:
+            compiled = facts[language].get(name, {}).get('PageTitle')
+            if name in PAGE_TITLES:
+                assert compiled is None or compiled == PAGE_TITLES[name][language], (language, name, compiled)
+                compiled = PAGE_TITLES[name][language]
+            elif compiled is None and name not in KNOWN_PAGES:
+                # A page of the in-house layout file: the title of its group in the language, else Base.
+                titles = next(g for g in layout['Groups'] if g['Name'] == name).get('Titles') or {}
+                compiled = titles.get(language) or titles.get('Base')
+            assert compiled, (language, name)
+            pages[language][name] = compiled
+    # The least sizes of the cells in each language: those of the compiled panels.
+    sizes = {}
+    for language in languages:
+        sizes[language] = {}
+        for name in names:
+            matrix = facts[language].get(name) if name not in CELL_SIZE_OF else None
+            if matrix is None:
+                matrix = facts[language][CELL_SIZE_OF[name]]
+            sizes[language][name] = [matrix['CellWidth'], matrix['CellHeight']]
+    catalog = {'Version': 2, 'Survey': SURVEY, 'Source': {'Layout': layout['Version'], 'BaseCommit': layout['BaseCommit']},
+               'Groups': groups, 'GroupTitles': pages, 'CellSizes': sizes, 'ModeUsage': layout['ModeUsage'],
+               'MarkUsage': layout['MarkUsage']}
+    if international:
+        catalog['Legacy'], catalog['LegacyShapes'] = legacy, legacy_shapes
+    return catalog
+
+
+def legacy_of(layout, groups, bundled, shape_ids):
+    """What migration takes from the international layout file: for each of the twelve custom buttons its former title
+    and command (from the bundled completion.plist) and the shape of its former entry; the shapes the numbers of
+    LaTeXPanelShapes meant. Stops (LayoutError) where one of them is missing."""
     # The twelve custom buttons as the former versions came with them, at their places.
     custom = next(g for g in groups if g['Name'] == 'Customized')['Buttons']
-    pairs = bundled[LEGACY_CUSTOM_KEY]
-    assert len(pairs) == 2 * len(custom), 'the custom buttons are not the twelve TeXShop came with'
+    pairs = bundled.get(LEGACY_CUSTOM_KEY)
+    if not isinstance(pairs, list) or len(pairs) != 2 * len(custom) or not all(isinstance(p, str) for p in pairs):
+        raise LayoutError('the bundled completion.plist has not the titles and commands of the %d custom buttons' % len(custom))
     legacy = {}
     for i, button in enumerate(custom):
         button['LegacyTitle'], button['LegacyCommand'] = pairs[2 * i], pairs[2 * i + 1]
@@ -236,34 +324,7 @@ def make(layout):
             assert shape_ids.get(target) == value['NewButton'], (key, number, target)
             values[number] = target
         legacy_shapes[key] = {'Button': item['OldButton'], 'Shapes': values}
-    # The titles of the pages, from the compiled panels; a page they have not, from PAGE_TITLES.
-    pages = {}
-    for language in languages:
-        pages[language] = {}
-        for name in names:
-            compiled = facts[language].get(name, {}).get('PageTitle')
-            if name in PAGE_TITLES:
-                assert compiled is None or compiled == PAGE_TITLES[name][language], (language, name, compiled)
-                compiled = PAGE_TITLES[name][language]
-            assert compiled, (language, name)
-            pages[language][name] = compiled
-    # The least sizes of the cells in each language: those of the compiled panels.
-    sizes = {}
-    for language in languages:
-        sizes[language] = {}
-        for name in names:
-            matrix = facts[language].get(name) if name not in CELL_SIZE_OF else None
-            if matrix is None:
-                matrix = facts[language][CELL_SIZE_OF[name]]
-            sizes[language][name] = [matrix['CellWidth'], matrix['CellHeight']]
-    # Every shape with titles has them in every language.
-    for button in button_ids.values():
-        for s in button['Shapes']:
-            assert 'Titles' not in s or sorted(s['Titles']) == languages, s['ID']
-    catalog = {'Version': 2, 'Survey': SURVEY, 'Source': {'Layout': layout['Version'], 'BaseCommit': layout['BaseCommit']},
-               'Groups': groups, 'GroupTitles': pages, 'CellSizes': sizes, 'ModeUsage': layout['ModeUsage'],
-               'MarkUsage': layout['MarkUsage'], 'Legacy': legacy, 'LegacyShapes': legacy_shapes}
-    return catalog
+    return legacy, legacy_shapes
 
 
 def serialize(catalog):
@@ -272,11 +333,12 @@ def serialize(catalog):
 
 if __name__ == '__main__':
     path, output = arguments(sys.argv[1:])
+    edition = edition_of(sys.argv[1:])
     if not path.exists():
         print('FAIL: no layout file at %s: pass --layout or set LATEX_PANEL_LAYOUT' % path, file=sys.stderr)
         sys.exit(2)
     try:
-        data = serialize(make(json.loads(path.read_text(encoding='utf-8'))))
+        data = serialize(make(json.loads(path.read_text(encoding='utf-8')), edition))
     except LayoutError as error:
         print('FAIL: the catalog is not made from %s: %s' % (path.name, error), file=sys.stderr)
         sys.exit(2)

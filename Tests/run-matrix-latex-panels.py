@@ -8,7 +8,8 @@ The pages are checked as the catalog has them: the segments of the two rows, the
 places, the sizes of the cells and pages and the widths of the rows and of the panel (printed as WIDTHS lines).
 Their layout in every language is checked by run-interface-label-fit.py.
 
-  --mutations   also check that the checks find deliberate faults (in Base and ja, one process at a time)"""
+  --mutations   also check that the checks find deliberate faults (in Base and ja, one process at a time)
+  --only=A,B    with --mutations, only those whose names contain A or B"""
 from pathlib import Path
 import subprocess, sys, tempfile
 from source_tree import include_args, source_file
@@ -31,6 +32,22 @@ MUTATIONS = {
     'a button in an empty place widens its page': (panel_source, '			if (TSIsPlacedButton(cell))\n				continue;\n', ''),
     'the custom buttons are not as large as Functions': (panel_source, '	[custombuttonmatrix setCellSize:[functionsbuttonmatrix cellSize]];\n', ''),
     'the margins added twice': (layout_source, '	NSSize content = NSMakeSize(ceil(width + 2 * margin), ceil(height));', '	NSSize content = NSMakeSize(ceil(width + 4 * margin), ceil(height));'),
+    # The widths of the pages of words (§4.6): the floor of all the shapes' short titles, the chevron's corner by button.
+    'the floor left out': (layout_source, '	CGFloat width = MAX(leastWidth, floorWidth);', '	CGFloat width = leastWidth;'),
+    'the panel without the floor': (panel_source, '			floorWidth:[TSLaTeXPanelLayout floorWidthOfGroup:[self groupOfMatrix:matrix] catalog:catalog]', '			floorWidth:0'),
+    'the floor without the chevron\'s corner': (layout_source, '			width = MAX(width, [self candidateWidthOfTitle:title font:font hasVariant:variant]);',
+                                                '			width = MAX(width, [self candidateWidthOfTitle:title font:font hasVariant:NO]);'),
+    'the floor of the shapes shown only': (layout_source, '		for (TSLaTeXPanelShape *shape in button.shapes) {\n			NSString *title = [catalog titleBaseOfShapeIdentifier:',
+                                           '		for (TSLaTeXPanelShape *shape in @[button.displayedShape]) {\n			NSString *title = [catalog titleBaseOfShapeIdentifier:'),
+    'the chevron\'s corner on every title of a page': (panel_source, '				hasVariant:[cell isKindOfClass:[TSLaTeXPanelVariantButtonCell class]]])];', '				hasVariant:YES])];'),
+    # The frame of the window (§4.6, the table of rows A to D) and its place.
+    'the height not enough at its equality': (layout_source, 'content.height + frame.height <= visible.height', 'content.height + frame.height < visible.height'),
+    'K0h as K1h with the scrollers': (layout_source, '	NSSize document = NSMakeSize(ceil(naturalWidth + 2 * margin), ceil(naturalHeight));', '	NSSize document = NSMakeSize(ceil(naturalWidth + 2 * margin), ceil(height));'),
+    'the window put on a screen as large as its frame': (layout_source, '	return visible.width > frame.width && visible.height > frame.height;', '	return visible.width >= frame.width && visible.height >= frame.height;'),
+    # Every button (§6).
+    'a click inserts the first usable shape': (panel_source, '	TSLaTeXPanelShape *shape = button.displayedShape;\n	if ([shape isUsable])\n		[self insert:shape.command ofButton:identifier];',
+                                               '	TSLaTeXPanelShape *shape = button.usableShapes.firstObject;\n	if ([shape isUsable])\n		[self insert:shape.command ofButton:identifier];'),
+    'the chevron on every button': (panel_source, '			if ([shapes count] >= 2)\n				object_setClass(cell, [TSLaTeXPanelVariantButtonCell class]);', '			if ([shapes count] >= 1)\n				object_setClass(cell, [TSLaTeXPanelVariantButtonCell class]);'),
     # The marks of the buttons.
     'no triangle on the buttons of the user\'s': (panel_source, '	if (TSIsUserButton(self)) {', '	if (NO) {'),
     'the triangle on every button in use of the custom page and in empty places': (panel_source,
@@ -103,11 +120,14 @@ else:
     chosen = [e for e in entries if e.split('|')[0] in ('Base', 'ja')]
     failed, _ = run(chosen, quiet=True)
     assert not failed, failed
+    only = [o for a in sys.argv if a.startswith('--only=') for o in a[len('--only='):].split(',')]
     for name, (path, before, after) in MUTATIONS.items():
+        if only and not any(o in name for o in only):
+            continue
         original = path.read_text(encoding='utf-8')
         assert original.count(before) == 1, name
         failed, _ = run(chosen, (path, original.replace(before, after)), quiet=True)
         assert failed, 'mutation went unnoticed: ' + name
         first = next(iter(failed.items()))
         print('DETECTED %s: %s %s' % (name, first[0], first[1][0].strip()))
-    print(f'PASS: all {len(MUTATIONS)} mutations detected')
+    print('PASS: all %d mutations chosen detected' % sum(1 for n in MUTATIONS if not only or any(o in n for o in only)))

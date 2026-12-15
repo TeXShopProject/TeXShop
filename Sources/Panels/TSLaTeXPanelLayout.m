@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSLaTeXPanelLayout.h"
+#import "TSLaTeXPanelCatalog.h"
 
 const CGFloat TSLaTeXPanelVariantCorner = 11;
 const CGFloat TSLaTeXPanelCellSpacing = 4;
@@ -26,16 +27,39 @@ NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeNotification = @"TS
 
 @implementation TSLaTeXPanelLayout
 
-+ (CGFloat)cellWidthForTitles:(NSArray<NSString *> *)titles font:(NSFont *)font leastWidth:(CGFloat)leastWidth
-				   hasVariant:(BOOL)hasVariant columns:(NSInteger)columns maximumGroupWidth:(CGFloat)maximumGroupWidth
++ (CGFloat)candidateWidthOfTitle:(NSString *)title font:(NSFont *)font hasVariant:(BOOL)hasVariant
 {
-	CGFloat width = leastWidth;
-	for (NSString *title in titles)
-		width = MAX(width, ceil([title sizeWithAttributes:@{NSFontAttributeName: font}].width) + 16 + (hasVariant ? TSLaTeXPanelVariantCorner : 0));
+	return ceil([title sizeWithAttributes:@{NSFontAttributeName: font}].width) + 16 + (hasVariant ? TSLaTeXPanelVariantCorner : 0);
+}
+
++ (CGFloat)cellWidthForCandidates:(NSArray<NSNumber *> *)candidates floorWidth:(CGFloat)floorWidth leastWidth:(CGFloat)leastWidth
+						  columns:(NSInteger)columns maximumGroupWidth:(CGFloat)maximumGroupWidth
+{
+	CGFloat width = MAX(leastWidth, floorWidth);
+	for (NSNumber *candidate in candidates)
+		width = MAX(width, [candidate doubleValue]);
 	// A long title does not make the panel wider than a screen: its middle is left out.
 	width = MIN(width, MAX(leastWidth, TSLaTeXPanelLongestWord));
 	if (columns > 0 && [self groupWidthOfCellWidth:width columns:columns] > maximumGroupWidth)
 		width = MAX(leastWidth, floor((maximumGroupWidth - (columns - 1) * TSLaTeXPanelCellSpacing) / columns));
+	return width;
+}
+
++ (CGFloat)floorWidthOfGroup:(NSString *)group catalog:(TSLaTeXPanelCatalog *)catalog
+{
+	if ([group isEqualToString:TSLaTeXPanelGroupCustomized] || ![[self groupsOfWords] containsObject:group])
+		return 0;
+	NSFont *font = [NSFont systemFontOfSize:[NSFont systemFontSize]];
+	CGFloat width = 0;
+	for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group]) {
+		BOOL variant = [button.usableShapes count] >= 2;
+		for (TSLaTeXPanelShape *shape in button.shapes) {
+			NSString *title = [catalog titleBaseOfShapeIdentifier:shape.identifier];
+			if (![title length])
+				title = TSLaTeXPanelDerivedTitle(shape.command);
+			width = MAX(width, [self candidateWidthOfTitle:title font:font hasVariant:variant]);
+		}
+	}
 	return width;
 }
 
@@ -209,18 +233,23 @@ static NSValue *TSVisibleFrameForChecks;
 	return fit;
 }
 
-+ (NSSet<NSString *> *)groupsOfWords
++ (BOOL)placesWindowWithFrame:(NSSize)frame inVisible:(NSSize)visible
 {
-	return [NSSet setWithArray:@[@"Functions", @"Environments", @"Typeface"]];
+	return visible.width > frame.width && visible.height > frame.height;
 }
 
-+ (NSDictionary<NSString *, NSValue *> *)cellSizesForTitles:(NSDictionary<NSString *, NSArray<NSString *> *> *)titles
-												  variants:(NSSet<NSString *> *)groupsWithVariants
-												leastSizes:(NSDictionary<NSString *, NSValue *> *)leastSizes
-												   columns:(NSDictionary<NSString *, NSNumber *> *)columns
-										 maximumGroupWidth:(CGFloat)maximumGroupWidth
++ (NSSet<NSString *> *)groupsOfWords
 {
-	NSFont *font = [NSFont systemFontOfSize:[NSFont systemFontSize]];
+	return [NSSet setWithArray:@[TSLaTeXPanelGroupFunctions, TSLaTeXPanelGroupEnvironments, TSLaTeXPanelGroupTypeface,
+								 TSLaTeXPanelGroupCustomized, @"Chemistry", @"Numbering"]];
+}
+
++ (NSDictionary<NSString *, NSValue *> *)cellSizesForCandidates:(NSDictionary<NSString *, NSArray<NSNumber *> *> *)candidates
+														 floors:(NSDictionary<NSString *, NSNumber *> *)floors
+													 leastSizes:(NSDictionary<NSString *, NSValue *> *)leastSizes
+														columns:(NSDictionary<NSString *, NSNumber *> *)columns
+											  maximumGroupWidth:(CGFloat)maximumGroupWidth
+{
 	NSMutableDictionary<NSString *, NSValue *> *sizes = [NSMutableDictionary dictionary];
 	for (NSString *group in leastSizes) {
 		NSSize least = [leastSizes[group] sizeValue];
@@ -228,13 +257,12 @@ static NSValue *TSVisibleFrameForChecks;
 			sizes[group] = [NSValue valueWithSize:least];
 			continue;
 		}
-		CGFloat width = [self cellWidthForTitles:titles[group] ?: @[] font:font leastWidth:least.width
-									  hasVariant:[groupsWithVariants containsObject:group]
-										 columns:[columns[group] integerValue] maximumGroupWidth:maximumGroupWidth];
+		CGFloat width = [self cellWidthForCandidates:candidates[group] ?: @[] floorWidth:[floors[group] doubleValue] leastWidth:least.width
+											 columns:[columns[group] integerValue] maximumGroupWidth:maximumGroupWidth];
 		sizes[group] = [NSValue valueWithSize:NSMakeSize(width, least.height)];
 	}
-	if (sizes[@"Functions"] != nil)
-		sizes[@"Customized"] = sizes[@"Functions"];
+	if (sizes[TSLaTeXPanelGroupFunctions] != nil)
+		sizes[TSLaTeXPanelGroupCustomized] = sizes[TSLaTeXPanelGroupFunctions];
 	return sizes;
 }
 

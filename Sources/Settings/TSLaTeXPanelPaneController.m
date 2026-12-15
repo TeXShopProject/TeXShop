@@ -1035,24 +1035,27 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 - (NSSize)cellSizeOfGroup:(NSString *)group
 {
 	TSLaTeXPanelCatalog *catalog = self.store.catalog;
-	NSMutableDictionary *titles = [NSMutableDictionary dictionary], *least = [NSMutableDictionary dictionary], *columns = [NSMutableDictionary dictionary];
-	NSMutableSet *variants = [NSMutableSet set];
+	NSMutableDictionary<NSString *, NSArray<NSNumber *> *> *candidates = [NSMutableDictionary dictionary];
+	NSMutableDictionary<NSString *, NSNumber *> *floors = [NSMutableDictionary dictionary];
+	NSMutableDictionary<NSString *, NSValue *> *least = [NSMutableDictionary dictionary];
+	NSMutableDictionary<NSString *, NSNumber *> *columns = [NSMutableDictionary dictionary];
+	NSFont *font = [NSFont systemFontOfSize:[NSFont systemFontSize]];
 	for (NSString *one in catalog.groups) {
 		least[one] = [NSValue valueWithSize:[catalog cellSizeOfGroup:one language:[self language]]];
 		columns[one] = @([catalog columnsOfGroup:one]);
 		if ([one isEqualToString:TSLaTeXPanelGroupCustomized] || ![[TSLaTeXPanelLayout groupsOfWords] containsObject:one])
 			continue;
-		NSMutableArray *names = [NSMutableArray array];
-		for (TSLaTeXPanelButton *button in [self.store buttonsOfGroup:one]) {
-			[names addObject:[self titleOf:button]];
-			if ([button.usableShapes count] >= 2)
-				[variants addObject:one];
-		}
-		titles[one] = names;
+		// Each title shown, with the chevron's corner only when its own button has one; the buttons of the user's in
+		// empty places are not among them (buttonsOfGroup:).
+		NSMutableArray<NSNumber *> *widths = [NSMutableArray array];
+		for (TSLaTeXPanelButton *button in [self.store buttonsOfGroup:one])
+			[widths addObject:@([TSLaTeXPanelLayout candidateWidthOfTitle:[self titleOf:button] font:font hasVariant:[button.usableShapes count] >= 2])];
+		candidates[one] = widths;
+		floors[one] = @([TSLaTeXPanelLayout floorWidthOfGroup:one catalog:catalog]);
 	}
 	CGFloat widest = [TSLaTeXPanelLayout maximumGroupWidthOnScreen:[TSLaTeXPanelLayout referenceScreenWithKeptOrigin:
 		NSMakePoint([self.defaults floatForKey:TSPanelOriginXKey], [self.defaults floatForKey:TSPanelOriginYKey])]];
-	NSDictionary *sizes = [TSLaTeXPanelLayout cellSizesForTitles:titles variants:variants leastSizes:least columns:columns maximumGroupWidth:widest];
+	NSDictionary *sizes = [TSLaTeXPanelLayout cellSizesForCandidates:candidates floors:floors leastSizes:least columns:columns maximumGroupWidth:widest];
 	return [sizes[group] sizeValue];
 }
 

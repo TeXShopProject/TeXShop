@@ -1863,12 +1863,13 @@ static void CheckPanel(NSString *nib)
 
 		// Twentieth 01: shown at x = 1000 inside the right screen, hidden as a Preview becomes key; the right screen
 		// made narrower meanwhile, the panel no longer fits it. Shown again as a source becomes key, by the same screen
-		// at the same size and nothing more told: kept inside it then, x = 882. Moved partly off it while shown, hidden
-		// and shown again with nothing changed: left there.
+		// at the same size and nothing more told: kept inside it then, x = 948 (1920 less its width 972: the cells of
+		// Functions 152, \\mediumfunctionname and 16 points, no chevron on its button, §4.6). Moved partly off it while
+		// shown, hidden and shown again with nothing changed: left there.
 		right.standInFrame = NSMakeRect(640, 0, 1440, 900);
 		[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:nil];
 		[panelWindow setFrameOrigin:NSMakePoint(1000, 100)];
-		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && NSWidth(panelWindow.frame) == 1038 && kept() == 1000,
+		Check(TSLaTeXPanelLayout.panelShown && width() == byRight && NSWidth(panelWindow.frame) == 972 && kept() == 1000,
 			  [NSString stringWithFormat:@"twentieth 01: shown at x = 1000 inside the right screen (%@)", state()]);
 		told = 0;
 		PanelVisibleForCheck = NO;
@@ -1883,7 +1884,7 @@ static void CheckPanel(NSString *nib)
 		PanelVisibleForCheck = YES;
 		DeepestLayOut = 0;
 		[panel textWindowDidBecomeKey:nil];
-		Check(TSLaTeXPanelLayout.panelShown && told == toldNarrower && width() == byRight && same() && NSMinX(panelWindow.frame) == 882 && kept() == 882,
+		Check(TSLaTeXPanelLayout.panelShown && told == toldNarrower && width() == byRight && same() && NSMinX(panelWindow.frame) == 948 && kept() == 948,
 			  [NSString stringWithFormat:@"twentieth 01: shown again as a source becomes key, nothing more told: kept inside the right screen (%@)", state()]);
 		[panelWindow setFrameOrigin:NSMakePoint(1100, 100)];
 		PanelVisibleForCheck = NO;

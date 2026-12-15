@@ -659,6 +659,22 @@ static NSDictionary<NSString *, NSString *> *Outlets(void) {
 // catalog names its group in the language and opening that group's page), every cell and the button of its place, the
 // sizes of the cells and of the pages, and the widths of the rows, of what is above them and of the panel. The widths
 // are printed (WIDTHS) for the record.
+// The layout file the catalog the panel reads was made from (its Source), as the catalog's property list says.
+static NSString *SourceLayoutOfCatalog(void) {
+    NSDictionary *plist = [NSDictionary dictionaryWithContentsOfFile:@(getenv("TS_LATEXPANEL_CATALOG") ?: "")];
+    id source = [plist[@"Source"] isKindOfClass:NSDictionary.class] ? plist[@"Source"][@"Layout"] : nil;
+    return [source isKindOfClass:NSString.class] ? source : @"";
+}
+
+// The width of a title in the system font of the panel's words, measured with Core Text (not as the panel measures).
+static CGFloat CoreTextWidth(NSString *title) {
+    NSAttributedString *text = [[NSAttributedString alloc] initWithString:title attributes:@{(id)kCTFontAttributeName: [NSFont systemFontOfSize:NSFont.systemFontSize]}];
+    CTLineRef line = CTLineCreateWithAttributedString((CFAttributedStringRef)text);
+    CGFloat width = CTLineGetTypographicBounds(line, NULL, NULL, NULL);
+    CFRelease(line);
+    return width;
+}
+
 static void CheckPanelArrangement(NSString *language, TSLaTeXPanelController *panel, NSWindow *w, NSString *(^name)(NSString *)) {
     TSLaTeXPanelCatalog *catalog = TSLaTeXPanelStore.sharedStore.catalog;
     NSString *nibLanguage = [language isEqual:@"Base"] ? nil : language, *panelLanguage = catalog.currentLanguage;
@@ -709,22 +725,40 @@ static void CheckPanelArrangement(NSString *language, TSLaTeXPanelController *pa
             }
         Expect(same, name([NSString stringWithFormat:@"%@: %ldx%ld cells, each the button of its place or empty", group, (long)columns, (long)rows]));
     }
-    // The sizes (§4.6): cells and pages.
-    BOOL tallTypeface = [@[@"de", @"it", @"ja", @"ko"] containsObject:language];
-    NSDictionary<NSString *, NSValue *> *cells = @{@"Functions": [NSValue valueWithSize:NSMakeSize(71, 35)], @"Customized": [NSValue valueWithSize:NSMakeSize(71, 35)],
-        @"Environments": [NSValue valueWithSize:NSMakeSize(95, 31)], @"Typeface": [NSValue valueWithSize:NSMakeSize(96, tallTypeface ? 32 : 31)]};
-    NSDictionary<NSString *, NSValue *> *grids = @{@"Functions": [NSValue valueWithSize:NSMakeSize(446, 230)], @"Customized": [NSValue valueWithSize:NSMakeSize(446, 191)],
-        @"Environments": [NSValue valueWithSize:NSMakeSize(392, 241)], @"Typeface": [NSValue valueWithSize:NSMakeSize(396, tallTypeface ? 176 : 171)]};
-    CGFloat lowerHeight = 0;
-    for (NSString *group in catalog.groups) {
-        NSMatrix *matrix = [panel valueForKey:outlets[group]];
-        NSSize cell = cells[group] ? cells[group].sizeValue : NSMakeSize(32, 37), grid = grids[group] ? grids[group].sizeValue : NSMakeSize(392, 201);
-        Expect(NSEqualSizes(matrix.cellSize, cell) && NSEqualSizes(matrix.frame.size, grid),
-               name([NSString stringWithFormat:@"%@: cells %@ and the page %@ (%@, %@)", group, NSStringFromSize(cell), NSStringFromSize(grid),
-                     NSStringFromSize(matrix.cellSize), NSStringFromSize(matrix.frame.size)]));
-        if ([catalog tierOfGroup:group] == TSLaTeXPanelTierLower) lowerHeight = MAX(lowerHeight, NSHeight(matrix.frame));
+    // The sizes (§4.6): cells and pages. The numbers of the specification are of the catalog made from the layout file
+    // checked against (the 21st); the 22nd, shipped, differs from it only by two shapes of Customized.0, which takes the
+    // cells of Functions, and has the same sizes. Another catalog is checked by the rule alone (below).
+    NSString *source = SourceLayoutOfCatalog();
+    if ([@[@"第21版", @"第22版"] containsObject:source]) {
+        BOOL tallTypeface = [@[@"de", @"it", @"ja", @"ko"] containsObject:language];
+        NSDictionary<NSString *, NSValue *> *cells = @{@"Functions": [NSValue valueWithSize:NSMakeSize(71, 35)], @"Customized": [NSValue valueWithSize:NSMakeSize(71, 35)],
+            @"Environments": [NSValue valueWithSize:NSMakeSize(105, 31)], @"Typeface": [NSValue valueWithSize:NSMakeSize(107, tallTypeface ? 32 : 31)]};
+        NSDictionary<NSString *, NSValue *> *grids = @{@"Functions": [NSValue valueWithSize:NSMakeSize(446, 230)], @"Customized": [NSValue valueWithSize:NSMakeSize(446, 191)],
+            @"Environments": [NSValue valueWithSize:NSMakeSize(432, 241)], @"Typeface": [NSValue valueWithSize:NSMakeSize(440, tallTypeface ? 212 : 206)]};
+        CGFloat lowerHeight = 0;
+        for (NSString *group in catalog.groups) {
+            NSMatrix *matrix = [panel valueForKey:outlets[group]];
+            NSSize cell = cells[group] ? cells[group].sizeValue : NSMakeSize(32, 37), grid = grids[group] ? grids[group].sizeValue : NSMakeSize(392, 201);
+            Expect(NSEqualSizes(matrix.cellSize, cell) && NSEqualSizes(matrix.frame.size, grid),
+                   name([NSString stringWithFormat:@"%@: cells %@ and the page %@ (%@, %@)", group, NSStringFromSize(cell), NSStringFromSize(grid),
+                         NSStringFromSize(matrix.cellSize), NSStringFromSize(matrix.frame.size)]));
+            if ([catalog tierOfGroup:group] == TSLaTeXPanelTierLower) lowerHeight = MAX(lowerHeight, NSHeight(matrix.frame));
+        }
+        Expect(lowerHeight == 241, name([NSString stringWithFormat:@"the lower row is as high as the Environments page, 241 (%.0f)", lowerHeight]));
     }
-    Expect(lowerHeight == 241, name([NSString stringWithFormat:@"the lower row is as high as the Environments page, 241 (%.0f)", lowerHeight]));
+    // The rule (§4.6): a page of words is as wide as the larger of its compiled cells and its floor, the short titles
+    // of every shape it comes with measured here with Core Text (the chevron's 11 points for a button of two shapes or
+    // more), as no title shown asks more as the panel comes.
+    for (NSString *group in @[@"Functions", @"Environments", @"Typeface"]) {
+        NSMatrix *matrix = [panel valueForKey:outlets[group]];
+        CGFloat floorWidth = 0;
+        for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group])
+            for (TSLaTeXPanelShape *shape in button.shapes)
+                floorWidth = MAX(floorWidth, ceil(CoreTextWidth([catalog titleBaseOfShapeIdentifier:shape.identifier] ?: @"")) + 16 + (button.shapes.count >= 2 ? 11 : 0));
+        CGFloat least = [catalog cellSizeOfGroup:group language:[language isEqual:@"Base"] ? nil : language].width;
+        Expect(matrix.cellSize.width == MAX(least, floorWidth),
+               name([NSString stringWithFormat:@"%@: cells as wide as the short titles of all its shapes ask, %.0f (%.0f)", group, MAX(least, floorWidth), matrix.cellSize.width]));
+    }
     // The widths: each row is as wide as its widest page or what is above it (the lower segmented control with room for
     // the gear on both sides), and the panel as wide as the wider row and its margins once. The gear is beside the
     // lower segmented control, not over it; both are inside the panel, as is the upper one.
@@ -746,6 +780,182 @@ static void CheckPanelArrangement(NSString *language, TSLaTeXPanelController *pa
                  NSStringFromRect(gear.frame), NSStringFromRect(choosers[1].frame), NSStringFromRect(choosers[0].frame)]));
     printf("WIDTHS %s upper-segments %.1f lower-segments %.1f gear %.1f upper-row %.1f lower-row %.1f content %.1f window %.1f\n", language.UTF8String,
            upperControls, NSWidth(choosers[1].frame), NSWidth(gear.frame), upper, lower, content, NSWidth(w.frame));
+}
+
+static NSDictionary *Shape(NSString *identifier, NSString *command) { return @{@"ID": identifier, @"Command": command}; }
+
+// Every button of the layout file (§6): as the panel comes (nothing stored), its shapes in the order of the layout file
+// and its Default shown; the chevron only on a button of two shapes or more, whose shapes are offered in that order; and
+// a click on it inserts the command of its Default, the shape it was pressed by being that one. What is expected is read
+// from the layout file (LATEX_PANEL_LAYOUT), which must be the one the catalog was made from.
+static void CheckEveryButton(TSLaTeXPanelController *panel, Listener *listener, NSString *(^name)(NSString *)) {
+    NSData *data = [NSData dataWithContentsOfFile:@(getenv("LATEX_PANEL_LAYOUT") ?: "")];
+    NSDictionary *layout = data != nil ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
+    if (![layout isKindOfClass:NSDictionary.class] || ![layout[@"Version"] isEqual:SourceLayoutOfCatalog()]) {
+        Expect(NO, name([NSString stringWithFormat:@"every button: LATEX_PANEL_LAYOUT is the layout file the catalog was made from (%@, %@)", layout[@"Version"], SourceLayoutOfCatalog()]));
+        return;
+    }
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+    NSDictionary<NSString *, NSString *> *actions = @{@"Math": @"putmath:", @"Greek": @"putgreek:", @"Symbols": @"putsymbols:", @"ArrowsLogic": @"putarrows:",
+        @"International": @"putintl:", @"Functions": @"putfunctions1:", @"Environments": @"putenvironments:", @"Typeface": @"puttypeface:", @"Customized": @"putcustomized:"};
+    TSLaTeXPanelStore *store = TSLaTeXPanelStore.sharedStore;
+    NSUInteger buttons = 0, single = 0, wrong = 0;
+    for (NSDictionary *group in layout[@"Groups"]) {
+        NSString *groupName = group[@"Name"];
+        NSMatrix *matrix = [panel valueForKey:Outlets()[groupName]];
+        for (NSDictionary *button in group[@"Buttons"]) {
+            if (![button isKindOfClass:NSDictionary.class]) continue;
+            buttons++;
+            NSString *identifier = button[@"ID"];
+            NSMutableArray<NSString *> *order = [NSMutableArray array];
+            NSString *command = nil;
+            for (NSDictionary *shape in button[@"Shapes"]) {
+                [order addObject:shape[@"ID"]];
+                if ([shape[@"ID"] isEqual:button[@"Default"]]) command = shape[@"Command"];
+            }
+            if (order.count == 1) single++;
+            NSButtonCell *cell = [matrix cellWithTag:[button[@"Tag"] integerValue]];
+            TSLaTeXPanelButton *model = [store buttonWithIdentifier:identifier];
+            NSMutableArray<NSString *> *offered = [NSMutableArray array];
+            for (TSLaTeXPanelShape *shape in model.usableShapes) [offered addObject:shape.identifier];
+            BOOL chevron = [NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"];
+            [matrix selectCellWithTag:[button[@"Tag"] integerValue]];
+            [listener.posted removeAllObjects];
+            ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(actions[groupName]), matrix);
+            BOOL ok = cell != nil && [offered isEqual:order] && chevron == (order.count >= 2)
+                && [model.displayedShape.identifier isEqual:button[@"Default"]] && command != nil && [listener.posted.lastObject isEqual:command]
+                && [[panel valueForKey:@"lastButton"] isEqual:identifier];
+            if (!ok && wrong++ < 10)
+                Expect(NO, name([NSString stringWithFormat:@"every button: %@ offers %@ (%@), %@ the chevron, shows %@ and inserts %@ (%@ %@)", identifier,
+                                 order, offered, chevron ? @"with" : @"without", button[@"Default"], command, model.displayedShape.identifier, listener.posted.lastObject]));
+        }
+    }
+    BOOL counted = ![@[@"第21版", @"第22版"] containsObject:layout[@"Version"]] || (buttons == 358 && single == 225);
+    Expect(wrong == 0 && buttons > 0 && counted,
+           name([NSString stringWithFormat:@"every button of %@ (%lu, %lu of one shape) offers its shapes in order, has the chevron only with two or more and inserts its Default",
+                 layout[@"Version"], (unsigned long)buttons, (unsigned long)single]));
+}
+
+// The widths of the pages of words (§4.6): the floor stays when every chevron is gone; a title shown asks 11 points more
+// only on a button with the chevron.
+static void CheckWidthRules(TSLaTeXPanelController *panel, NSWindow *w, NSString *(^name)(NSString *)) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    TSLaTeXPanelCatalog *catalog = TSLaTeXPanelStore.sharedStore.catalog;
+    NSArray<NSString *> *words = @[@"Functions", @"Environments", @"Typeface"];
+    NSMutableDictionary<NSString *, NSNumber *> *before = [NSMutableDictionary dictionary];
+    for (NSString *group in words)
+        before[group] = @(((NSMatrix *)[panel valueForKey:Outlets()[group]]).cellSize.width);
+    // Every shape but the default one of every button of words removed: no chevron is left.
+    NSMutableDictionary *buttons = [NSMutableDictionary dictionary];
+    for (NSString *group in words)
+        for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group]) {
+            NSMutableArray *removed = [NSMutableArray array];
+            for (TSLaTeXPanelShape *shape in button.shapes)
+                if (![shape.identifier isEqual:button.defaultShapeIdentifier]) [removed addObject:shape.identifier];
+            if (removed.count) buttons[button.identifier] = @{@"Removed": removed};
+        }
+    [defaults setObject:@{@"Version": @1, @"Buttons": buttons} forKey:TSLaTeXPanelButtonsKey];
+    BOOL chevrons = NO;
+    for (NSString *group in words)
+        for (NSCell *cell in ((NSMatrix *)[panel valueForKey:Outlets()[group]]).cells)
+            chevrons = chevrons || [NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"];
+    for (NSString *group in words)
+        Expect(!chevrons && ((NSMatrix *)[panel valueForKey:Outlets()[group]]).cellSize.width == before[group].doubleValue,
+               name([NSString stringWithFormat:@"widths: with no chevron left, %@ keeps its floor %@ (%.0f)", group, before[group],
+                     ((NSMatrix *)[panel valueForKey:Outlets()[group]]).cellSize.width]));
+    // A long title on a button of one shape, then on one with the chevron: the command of the shape shown changed, its
+    // title the name of what it inserts.
+    NSString *command = @"\\alongercommandname", *title = @"\\alongercommandname";
+    CGFloat asked = ceil(CoreTextWidth(title)) + 16;
+    TSLaTeXPanelButton *one = nil, *more = nil;
+    for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:@"Environments"]) {
+        if (button.usableShapes.count == 1 && one == nil) one = button;
+        if (button.usableShapes.count >= 2 && more == nil) more = button;
+    }
+    NSMatrix *environments = [panel valueForKey:@"environbuttonmatrix"];
+    [defaults setObject:@{@"Version": @1, @"Buttons": @{one.identifier: @{@"Shapes": @[Shape(one.displayedShape.identifier, command)]}}} forKey:TSLaTeXPanelButtonsKey];
+    CGFloat plain = environments.cellSize.width;
+    BOOL shown = [[environments cellWithTag:[catalog tagOfButton:one.identifier]].title isEqual:title];
+    [defaults setObject:@{@"Version": @1, @"Buttons": @{more.identifier: @{@"Shapes": @[Shape(more.displayedShape.identifier, command)]}}} forKey:TSLaTeXPanelButtonsKey];
+    CGFloat chevron = environments.cellSize.width;
+    shown = shown && [[environments cellWithTag:[catalog tagOfButton:more.identifier]].title isEqual:title];
+    Expect(shown && asked + 11 <= 180 && plain == MAX(before[@"Environments"].doubleValue, asked) && chevron == MAX(before[@"Environments"].doubleValue, asked + 11),
+           name([NSString stringWithFormat:@"widths: a title of %.0f asks %.0f on %@ (one shape) and %.0f on %@ (the chevron): %.0f and %.0f",
+                 CoreTextWidth(title), asked, one.identifier, asked + 11, more.identifier, plain, chevron]));
+    [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+    // The rule alone (§6, the example of §4.6): a floor of 116 with a title of 100 without the chevron and one of 88
+    // with it: 116 and 115, the cell 116.
+    Expect([TSLaTeXPanelLayout cellWidthForCandidates:@[@(100 + 16), @(88 + 16 + 11)] floorWidth:116 leastWidth:57 columns:6 maximumGroupWidth:CGFLOAT_MAX] == 116
+           && [TSLaTeXPanelLayout cellWidthForCandidates:@[@(100 + 16), @(88 + 16 + 11)] floorWidth:0 leastWidth:57 columns:6 maximumGroupWidth:CGFLOAT_MAX] == 116
+           && [TSLaTeXPanelLayout cellWidthForCandidates:@[@300] floorWidth:116 leastWidth:57 columns:6 maximumGroupWidth:CGFLOAT_MAX] == 180
+           && [TSLaTeXPanelLayout cellWidthForCandidates:@[] floorWidth:116 leastWidth:57 columns:6 maximumGroupWidth:CGFLOAT_MAX] == 116,
+           name(@"widths: max(floor, candidates), at most 180"));
+    (void)w;
+}
+
+// The frame of the window by the table of §4.6 (rows A, B, C, D, their borders, fractions and equalities), for both
+// editions with their constants only (the lower row 241 high below 4 segments, or 503 below 6), and whether the window
+// is put on the screen (only on a screen larger than its frame alone).
+static void CheckFitTable(void) {
+    const CGFloat m = 20, s = 12, b = [TSLaTeXPanelLayout scrollerHeight];
+    const NSSize F = NSMakeSize(2, 28);
+    struct { const char *edition; CGFloat lowerHeight, lowerControls; } editions[] = {{"international", 241, 400}, {"in-house", 503, 470}};
+    for (size_t e = 0; e < 2; e++) {
+        CGFloat Gl = editions[e].lowerHeight;
+        NSArray *controls = @[[NSValue valueWithSize:NSMakeSize(480, 24)], [NSValue valueWithSize:NSMakeSize(editions[e].lowerControls, 24)]];
+        NSArray *groups = @[[NSValue valueWithSize:NSMakeSize(392, 201)], [NSValue valueWithSize:NSMakeSize(481.3, Gl)]];
+        // K1w = K0w = ceil(max(392, 481.3, 480) + 40) = 522; K1h = K0h = ceil(20 + 24 + 12 + 201 + 20 + 24 + 12 + Gl + 20).
+        CGFloat K1w = 522, K1h = ceil(m + (24 + s + 201 + m) + (24 + s + Gl + m)), H1 = K1h + F.height;
+        const char *edition = editions[e].edition;
+        NSString *(^say)(NSString *) = ^NSString *(NSString *what) { return [NSString stringWithFormat:@"fit table (%s): %@", edition, what]; };
+        TSLaTeXPanelFit *fit;
+        // A: both enough, at the equality of both.
+        fit = [TSLaTeXPanelLayout fitGroups:groups controls:controls spacing:s margin:m frame:F visible:NSMakeSize(K1w + F.width, H1)];
+        Expect(!fit.scrollsWhole && NSEqualSizes(fit.contentSize, NSMakeSize(K1w, K1h)) && [fit.groupScrolls isEqual:(@[@NO, @NO])], say(@"A at the equalities: rows apart, (K1w, K1h)"));
+        // No screen (a size of 0): as A, no row scrolls.
+        fit = [TSLaTeXPanelLayout fitGroups:groups controls:controls spacing:s margin:m frame:F visible:NSMakeSize(0, 300)];
+        Expect(!fit.scrollsWhole && NSEqualSizes(fit.contentSize, NSMakeSize(K1w, K1h)) && [fit.groupScrolls isEqual:(@[@NO, @NO])], say(@"no screen: as A, unlimited"));
+        // C: one point too narrow, height enough: all scrolls, the window as wide as the screen and as high as H0.
+        fit = [TSLaTeXPanelLayout fitGroups:groups controls:controls spacing:s margin:m frame:F visible:NSMakeSize(K1w + F.width - 1, H1)];
+        Expect(fit.scrollsWhole && NSEqualSizes(fit.contentSize, NSMakeSize(K1w - 1, K1h)) && NSEqualSizes(fit.documentSize, NSMakeSize(K1w, K1h)), say(@"C: width short by 1"));
+        // B: one point too low: all scrolls.
+        fit = [TSLaTeXPanelLayout fitGroups:groups controls:controls spacing:s margin:m frame:F visible:NSMakeSize(2000, H1 - 1)];
+        Expect(fit.scrollsWhole && NSEqualSizes(fit.contentSize, NSMakeSize(K1w, K1h - 1)), say(@"B: height short by 1"));
+        // D: both short.
+        fit = [TSLaTeXPanelLayout fitGroups:groups controls:controls spacing:s margin:m frame:F visible:NSMakeSize(K1w + F.width - 1, H1 - 1)];
+        Expect(fit.scrollsWhole && NSEqualSizes(fit.contentSize, NSMakeSize(K1w - 1, K1h - 1)), say(@"D: both short"));
+        // A row wider than the screen leaves: it scrolls alone (A with Su), or, one point lower, all scrolls (B1) with
+        // K0h found apart (not K1h less the scroller).
+        NSArray *wide = @[[NSValue valueWithSize:NSMakeSize(700, 201)], groups[1]];
+        CGFloat Vw = 700, inner = Vw - F.width - 2 * m, K1wWide = ceil(MAX(inner, 481.3) + 2 * m), K0wWide = ceil(700 + 2 * m);
+        fit = [TSLaTeXPanelLayout fitGroups:wide controls:controls spacing:s margin:m frame:F visible:NSMakeSize(Vw, H1 + b)];
+        Expect(!fit.scrollsWhole && [fit.groupScrolls isEqual:(@[@YES, @NO])] && NSEqualSizes(fit.contentSize, NSMakeSize(K1wWide, K1h + b)), say(@"A with a row scrolling alone"));
+        fit = [TSLaTeXPanelLayout fitGroups:wide controls:controls spacing:s margin:m frame:F visible:NSMakeSize(Vw, H1 + b - 1)];
+        Expect(fit.scrollsWhole && NSEqualSizes(fit.documentSize, NSMakeSize(K0wWide, K1h)) && NSEqualSizes(fit.contentSize, NSMakeSize(Vw - F.width, K1h)), say(@"B1: K0h apart"));
+        // B1: what has to move is told by the place shown less the scrollers, for each style of scroller.
+        for (NSNumber *style in @[@(NSScrollerStyleLegacy), @(NSScrollerStyleOverlay)]) {
+            NSScrollView *whole = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, fit.contentSize.width, fit.contentSize.height)];
+            whole.scrollerStyle = style.integerValue;
+            whole.hasHorizontalScroller = YES; whole.hasVerticalScroller = YES; whole.autohidesScrollers = YES;
+            whole.documentView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, fit.documentSize.width, fit.documentSize.height)];
+            [whole tile];
+            NSSize shown = whole.contentView.bounds.size;
+            BOOL sideways = shown.width < fit.documentSize.width, down = shown.height < fit.documentSize.height;
+            BOOL legacy = style.integerValue == NSScrollerStyleLegacy;
+            Expect(sideways && down == legacy, say([NSString stringWithFormat:@"B1 with %@ scrollers: sideways, %@ (%@ of %@)", legacy ? @"legacy" : @"overlay",
+                                                    legacy ? @"and down" : @"not down", NSStringFromSize(shown), NSStringFromSize(fit.documentSize)]));
+        }
+        // A screen no larger than the frame: the sizes alone, nothing below 0; the window put on it only when larger.
+        fit = [TSLaTeXPanelLayout fitGroups:groups controls:controls spacing:s margin:m frame:F visible:F];
+        Expect(fit.scrollsWhole && NSEqualSizes(fit.contentSize, NSZeroSize), say(@"a screen as large as the frame: no content"));
+        fit = [TSLaTeXPanelLayout fitGroups:groups controls:controls spacing:s margin:m frame:F visible:NSMakeSize(1, 10)];
+        Expect(fit.scrollsWhole && NSEqualSizes(fit.contentSize, NSZeroSize), say(@"a screen smaller than the frame: no content, not below 0"));
+    }
+    Expect(![TSLaTeXPanelLayout placesWindowWithFrame:NSMakeSize(2, 30) inVisible:NSMakeSize(800, 30)]
+           && [TSLaTeXPanelLayout placesWindowWithFrame:NSMakeSize(2, 30) inVisible:NSMakeSize(800, 31)]
+           && ![TSLaTeXPanelLayout placesWindowWithFrame:NSMakeSize(2, 30) inVisible:NSMakeSize(2, 600)]
+           && ![TSLaTeXPanelLayout placesWindowWithFrame:NSMakeSize(2, 30) inVisible:NSMakeSize(0, 0)],
+           @"fit table: the window is put on a screen only when it is larger than the frame (Vh 31 over Fh 30: yes; Vh = Fh: no)");
 }
 
 static NSArray<NSAccessibilityCustomAction *> *ShapeActions(NSCell *cell) {
@@ -784,6 +994,10 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         chooser.selectedSegment = 0; [chooser sendAction:chooser.action to:chooser.target];
     }
     CheckPanelArrangement(language, panel, w, name);
+    if ([language isEqual:@"Base"] && outlinesOnHover) {
+        CheckEveryButton(panel, listener, name);
+        CheckWidthRules(panel, w, name);
+    }
     // What the buttons insert as TeXShop comes with them: the completion.plist of the former versions.
     NSDictionary *completion = [NSDictionary dictionaryWithContentsOfFile:@(getenv("TS_BUNDLED_COMPLETION") ?: "")];
     Expect(completion != nil, name(@"the former completion.plist is given"));
@@ -1142,7 +1356,6 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
 }
 @end
 
-static NSDictionary *Shape(NSString *identifier, NSString *command) { return @{@"ID": identifier, @"Command": command}; }
 
 // A screen too narrow for a group: that group scrolls sideways, the window is inside the screen and its last
 // button can be scrolled to; too small even so (in width, or only in height): everything scrolls in one scroll
@@ -1520,6 +1733,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         if ([parts[0] isEqual:@"Base"]) CheckMatrixPieces(parts[0], parts[1], listener);
         for (NSNumber *hover in @[@YES, @NO]) CheckLaTeXPanel(parts[0], parts[2], listener, hover.boolValue);
         if ([parts[0] isEqual:@"Base"]) CheckStoredButtons(parts[2], listener);
+        if ([parts[0] isEqual:@"Base"]) CheckFitTable();
         else CheckLaTeXPanelFit(parts[0], parts[2]);
     }
     if (failures) { printf("FAIL: %d problems\n", failures); return 1; }

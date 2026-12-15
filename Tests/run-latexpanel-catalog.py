@@ -50,6 +50,15 @@ EXPECTED = {
                'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
                          'International': list(range(35, 44)), 'Functions': [34, 35], 'Environments': [26, 27],
                          'Typeface': [], 'Customized': []}},
+    # The layout file the specification's numbers are of (§0: the one checked against, fixed).
+    '第21版': {'Buttons': 358, 'Shapes': 711, 'LegacyKeys': 23, 'MarkedShapes': 23, 'Marks': 35, 'Aliased': 33,
+               'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
+               'Matrices': dict(MATRICES, Typeface=[4, 6]),
+               'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
+                         'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
+                         'Typeface': [21, 22, 23], 'Customized': []},
+               'Usage': 156, 'Titles': 96, 'WithoutLegacy': 401, 'OneShape': 225, 'OnPictures': 498, 'PicturelessOnPictures': 0,
+               'FirstIsNotDefault': ['Math.50', 'Math.52', 'Typeface.20', 'Customized.0', 'Customized.3']},
     '第22版': {'Buttons': 358, 'Shapes': 713, 'LegacyKeys': 23, 'MarkedShapes': 23, 'Marks': 35, 'Aliased': 33,
                'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
                'Matrices': dict(MATRICES, Typeface=[4, 6]),
@@ -139,7 +148,7 @@ def check_plist(catalog):
                 shapes += 1
                 image = theirs['Image']
                 check(s['Command'] == theirs['Command'], '%s: command' % s['ID'])
-                check(s.get('Picture') == (image.get('Stem') if image['Kind'] != 'none' else None), '%s: picture' % s['ID'])
+                check(s.get('Picture') == (image.get('Stem') or None), '%s: picture (its Stem, none without)' % s['ID'])
                 for key in ('TitleBase', 'Titles', 'Usage', 'Aliases'):
                     check(s.get(key) == theirs.get(key), '%s: %s' % (s['ID'], key))
                 check(bool(s.get('NeedsSelection')) == bool(theirs.get('NeedsSelection')), '%s: NeedsSelection' % s['ID'])
@@ -147,6 +156,17 @@ def check_plist(catalog):
             check(b.get('Default') == button.get('Default'), '%s: Default' % button['ID'])
     check(buttons == EXPECT['Buttons'] and shapes == EXPECT['Shapes'], 'catalog: %d buttons and %d shapes, not %d and %d' % (EXPECT['Buttons'], EXPECT['Shapes'], buttons, shapes))
     check(catalog.get('ModeUsage') == layout['ModeUsage'] and catalog.get('MarkUsage') == layout['MarkUsage'], 'catalog: ModeUsage and MarkUsage')
+    # The numbers the specification fixes for the layout file checked against (§0, §3.4, §3.6, §6).
+    every = [s for g in groups for b in g['Buttons'] for s in b['Shapes']]
+    on_pictures = [s for g in groups if g['Name'] in make_catalog.SYMBOL_PAGES for b in g['Buttons'] for s in b['Shapes']]
+    counted = {'Usage': sum('Usage' in s for s in every), 'Titles': sum('Titles' in s for s in every),
+               'WithoutLegacy': sum('Legacy' not in s for s in every),
+               'OneShape': sum(len(b['Shapes']) == 1 for g in groups for b in g['Buttons']),
+               'OnPictures': len(on_pictures), 'PicturelessOnPictures': sum('Picture' not in s for s in on_pictures),
+               'FirstIsNotDefault': [b['ID'] for g in groups for b in g['Buttons'] if b['Shapes'][0]['ID'] != b.get('Default')]}
+    for key, value in counted.items():
+        if key in EXPECT:
+            check(value == EXPECT[key], '%s: %s, not %s' % (key, EXPECT[key], value))
     needing = [s['ID'] for g in groups for b in g['Buttons'] for s in b['Shapes'] if s.get('NeedsSelection')]
     check(needing == EXPECT['NeedsSelection'], 'NeedsSelection: only %s, not %s' % (EXPECT['NeedsSelection'], needing))
     # The former keys of LaTeXPanelShapes: the new shape of each number the layout file writes, none for null.
@@ -321,11 +341,194 @@ def checks_of(catalog_path, catalog_source=None, button_source=None):
     return failures, result
 
 
+INHOUSE_LAYOUT_NAME = 'LaTeXパネル社内版配置-字形一覧-第24版.json'
+
+
+def inhouse_layout():
+    """The in-house layout file checked against (§0: the 24th, fixed): LATEX_PANEL_INHOUSE_LAYOUT, else the one beside
+    the international layout file; None when there is none."""
+    path = Path(os.environ.get('LATEX_PANEL_INHOUSE_LAYOUT', str(layout_file.parent / INHOUSE_LAYOUT_NAME)))
+    return json.loads(path.read_text(encoding='utf-8')) if path.exists() else None
+
+
+def rule_iii(command):
+    """The name of what a command inserts (title rule iii), else None: as TSLaTeXPanelInsertedName, made here apart."""
+    text = re.sub('#(?:SEL|INS|PASTE)#|\u2022\u2039[^\u203a]*\u203a|\u2022', '', command).strip()
+    found = re.match(r'\\begin\s*\{([^{}]*)\}', text)
+    if found:
+        return found.group(1) if found.group(1) and '#' not in found.group(1) else '\\begin{…}'
+    found = re.match(r'(\\[A-Za-z@]+\*?)(?![\w:@*])', text)
+    return found.group(1) if found else None
+
+
+def faces_expected(source, languages):
+    """For every shape without a picture on the pages of pictures of a layout file: its cell (TitleBase, else rule iii;
+    None for rule iv), its name in each language (Titles in it, else Base, else TitleBase, else rule iii; None for rule
+    iv) and whether its
+    button has the chevron (two shapes or more), from the layout file and §3.4 alone."""
+    expected = []
+    for group in source['Groups']:
+        if group['Name'] not in make_catalog.SYMBOL_PAGES:
+            continue
+        for button in (b for b in group['Buttons'] if b):
+            for shape in button['Shapes']:
+                if make_catalog.picture_of(shape):
+                    continue
+                titles = shape.get('Titles') or {}
+                cell = shape.get('TitleBase') or rule_iii(shape['Command'])
+                names = {language: titles.get(language) or titles.get('Base') or shape.get('TitleBase') or rule_iii(shape['Command'])
+                         for language in languages}
+                expected.append({'ID': shape['ID'], 'Cell': cell, 'Names': names, 'Chevron': len(button['Shapes']) >= 2})
+    return expected
+
+
+def run_faces(catalog, expected, catalog_source=None, button_source=None):
+    """LaTeXPanelCatalogChecks --faces on a catalog (a property list): its failures."""
+    with tempfile.TemporaryDirectory(prefix='texshop-latexpanel-faces-') as tmp:
+        tmp = Path(tmp)
+        path = tmp / 'DefaultButtons.plist'
+        path.write_bytes(make_catalog.serialize(catalog))
+        (tmp / 'expected.json').write_text(json.dumps(expected, ensure_ascii=False), encoding='utf-8')
+        sources = []
+        for name, text in (('TSLaTeXPanelCatalog.m', catalog_source), ('TSLaTeXPanelButton.m', button_source)):
+            if text is None:
+                sources.append(str(source_file(root, name)))
+            else:
+                (tmp / name).write_text(text, encoding='utf-8')
+                sources.append(str(tmp / name))
+        binary = tmp / 'LaTeXPanelCatalogChecks'
+        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-framework', 'Cocoa', *include_args(root),
+                        str(root / 'Tests/LaTeXPanelCatalogChecks.m'), *sources, '-o', str(binary)], check=True)
+        home = tmp / 'home'; home.mkdir()
+        private = tmp / 'tmp'; private.mkdir()
+        env = dict(os.environ, CFFIXED_USER_HOME=str(home), HOME=str(home), TMPDIR=str(private) + '/')
+        r = subprocess.run([str(binary), str(path), '--faces', str(tmp / 'expected.json')], capture_output=True, text=True, timeout=300, env=env)
+        failures = [l for l in r.stderr.splitlines() if l.startswith('FAIL')]
+        if r.returncode != 0 and not failures:
+            failures.append('FAIL: faces: LaTeXPanelCatalogChecks ended with %d' % r.returncode)
+        return failures
+
+
+def check_editions(generator=make_catalog, catalog_source=None, button_source=None):
+    """The two kinds of layout file (§0, §3.4, §4.1, §6): what the international one must have and the in-house one has
+    not, the Kinds of Image, Titles of some languages, and the faces and names of the shapes without a picture (the
+    in-house layout file checked against has 124 on the pages of pictures). A list of failures."""
+    failures = []
+
+    def check(ok, what):
+        if not ok:
+            failures.append('editions: ' + what)
+
+    def stops(probe, edition='international'):
+        try:
+            generator.make(probe, edition)
+        except generator.LayoutError:
+            return True
+        except Exception as error:
+            return 'stopped otherwise: %r' % error
+        return False
+
+    def shape_of(probe, identifier):
+        return next(s for g in probe['Groups'] for b in g['Buttons'] if b for s in b['Shapes'] if s['ID'] == identifier)
+
+    # The international layout file: stopped without LegacyShapes, without the shape of a custom button's former entry,
+    # without the twelve pairs of the bundled completion.plist; not without the Legacy of an ordinary shape.
+    probe = copy.deepcopy(layout); probe.pop('LegacyShapes')
+    check(stops(probe) is True, 'the international layout file without LegacyShapes stops the generator')
+    probe = copy.deepcopy(layout); shape_of(probe, 'Customized.0/section').pop('Legacy', None)
+    check(stops(probe) is True, 'a custom button without the shape of its former entry stops the generator')
+    probe = copy.deepcopy(layout); shape_of(probe, 'Math.2/prime').pop('Legacy', None)
+    check(stops(probe) is False, 'an ordinary shape without Legacy does not stop the generator')
+    bundled = generator.BUNDLED
+    with tempfile.TemporaryDirectory(prefix='texshop-latexpanel-bundled-') as tmp:
+        generator.BUNDLED = Path(tmp) / 'completion.plist'
+        generator.BUNDLED.write_bytes(plistlib.dumps({'Customized': ['Section', '\\section{}']}))
+        try:
+            check(stops(copy.deepcopy(layout)) is True, 'a bundled completion.plist without the twelve pairs stops the generator')
+        finally:
+            generator.BUNDLED = bundled
+    # The Kinds of Image on a page of pictures: none, and new without a Stem, have no picture; reuse takes its Stem, which
+    # TeXShop must come with, light and dark. Titles of a few languages are taken as they are.
+    probe = copy.deepcopy(layout)
+    shape_of(probe, 'Math.3/frac')['Image'] = {'Kind': 'none'}
+    shape_of(probe, 'Math.4/sqrt')['Image'] = {'Kind': 'new'}
+    shape_of(probe, 'Math.2/prime')['Image'] = {'Kind': 'reuse', 'Stem': 'mn3'}
+    shape_of(probe, 'Math.3/frac')['Titles'] = {'Base': 'Fraction', 'ja': '分数'}
+    try:
+        made = generator.make(probe)
+    except Exception as error:
+        made = None
+        check(False, 'a picture page with Kind none, new without a Stem and reuse, and Titles of two languages, made (%r)' % error)
+    if made is not None:
+        shapes = {s['ID']: s for g in made['Groups'] for b in g['Buttons'] for s in b['Shapes']}
+        check('Picture' not in shapes['Math.3/frac'] and 'Picture' not in shapes['Math.4/sqrt'] and shapes['Math.2/prime'].get('Picture') == 'mn3'
+              and shapes['Math.3/frac'].get('Titles') == {'Base': 'Fraction', 'ja': '分数'},
+              'none and new without a Stem have no picture, reuse its Stem, Titles as given')
+    for name, image in (('reuse without a Stem', {'Kind': 'reuse'}), ('reuse of a picture TeXShop has not', {'Kind': 'reuse', 'Stem': 'no-such-picture'}),
+                        ('none with a Stem', {'Kind': 'none', 'Stem': 'mn3'})):
+        probe = copy.deepcopy(layout)
+        shape_of(probe, 'Math.2/prime')['Image'] = image
+        check(stops(probe) is True, 'the generator stops at %s' % name)
+    # The in-house layout file checked against.
+    inhouse = inhouse_layout()
+    if inhouse is None:
+        check(False, 'no in-house layout file %s: set LATEX_PANEL_INHOUSE_LAYOUT' % INHOUSE_LAYOUT_NAME)
+        return failures
+    check(stops(copy.deepcopy(inhouse)) is True, 'the in-house layout file as the international one stops the generator')
+    try:
+        made = generator.make(copy.deepcopy(inhouse), 'inhouse')
+    except Exception as error:
+        check(False, 'the in-house layout file made (%r)' % error)
+        return failures
+    groups = {g['Name']: g for g in made['Groups']}
+    shapes = {s['ID']: s for g in made['Groups'] for b in g['Buttons'] for s in b['Shapes']}
+    buttons = {b['ID']: b for g in made['Groups'] for b in g['Buttons']}
+    check(not {'Legacy', 'LegacyShapes'} & set(made) and 'LegacyKey' not in groups['Customized']
+          and not any(k in b for b in buttons.values() for k in ('LegacyTitle', 'LegacyCommand'))
+          and not any('Legacy' in s for s in shapes.values()), 'the in-house catalog has nothing of the former versions')
+    for group in inhouse['Groups']:
+        tags = {b['Tag'] for b in group['Buttons'] if b}
+        expected = sorted(set(range(group['Columns'] * group['Rows'])) - tags) if group['Name'] != 'Customized' else None
+        check(groups[group['Name']].get('EmptyTags') == expected, '%s: the empty places from the tags of its buttons' % group['Name'])
+        for button in (b for b in group['Buttons'] if b):
+            mine = buttons.get(button['ID'], {})
+            check([s['ID'] for s in mine.get('Shapes', [])] == [s['ID'] for s in button['Shapes']] and mine.get('Default') == button.get('Default'),
+                  '%s: the shapes in order and Default' % button['ID'])
+    check(sum(len(b['Shapes']) == 1 for b in buttons.values()) == 362, 'the in-house catalog: 362 buttons of one shape')
+    for language, titles in made['GroupTitles'].items():
+        for name in ('Chemistry', 'Numbering'):
+            theirs = next(g for g in inhouse['Groups'] if g['Name'] == name)['Titles']
+            check(titles.get(name) == theirs.get(language, theirs['Base']), '%s: the title of %s in %s' % (name, name, language))
+            check(made['CellSizes'][language][name] == made['CellSizes'][language]['Functions'], '%s: the cells of %s are those of Functions' % (language, name))
+    pictureless = [s for g in made['Groups'] if g['Name'] in make_catalog.SYMBOL_PAGES for b in g['Buttons'] for s in b['Shapes'] if 'Picture' not in s]
+    check(len(pictureless) == 124, 'the in-house catalog: 124 shapes without a picture on the pages of pictures, not %d' % len(pictureless))
+    check(all(shapes[i].get('Picture') == p for i, p in (('Math.0/bun', 'mn3'), ('Math.10/Deg', 'mn29'), ('Math.23/bs', 'mn32'))),
+          'reuse: Math.0/bun, Math.10/Deg and Math.23/bs show mn3, mn29 and mn32')
+    languages = sorted(made['CellSizes'])
+    expected = faces_expected(inhouse, languages)
+    by_id = {e['ID']: e for e in expected}
+    check(len(expected) == 124 and sum(not e['Chevron'] for e in expected) == 18, 'the faces expected: 124 shapes, 18 on buttons of one shape (%d, %d)'
+          % (len(expected), sum(not e['Chevron'] for e in expected)))
+    check(by_id.get('Symbols.0/bigggl', {}).get('Cell') == '(5' and by_id['Symbols.0/bigggl']['Names']['ja'] == '5 · 20.5pt · \\bigggl( \\bigggr)'
+          and by_id.get('Math.0/slashbun', {}).get('Cell') == 'a/b' and by_id.get('Math.0/Bun', {}).get('Cell') == '\\Bun'
+          and by_id.get('Math.9/conj', {}).get('Chevron') is False, 'the examples of §3.4 among the faces expected')
+    failures += run_faces(made, expected, catalog_source, button_source)
+    return failures
+
+
 GENERATOR_MUTATIONS = {
     'empty places counted short': ("entry['EmptyTags'] = sorted(set(range(places)) - tags)", "entry['EmptyTags'] = sorted(set(range(places - columns)) - tags)"),
     'a page of the lower row above': ("'Tier': 'Lower' if name in lower else 'Upper'", "'Tier': 'Lower' if name in lower[1:] else 'Upper'"),
     'a moved shape written for a former number': ("                moved = value['Moved']\n", "                moved = value['Moved']\n                values[number] = moved['NewShape']\n"),
-    'a shared picture named by its own shape': ("        entry['Picture'] = image['Stem']\n", "        entry['Picture'] = image['Stem'] if kind != 'shared' else shape['ID'].split('/')[1]\n"),
+    'a shared picture named by its own shape': ("    return shape.get('Image', {}).get('Stem') or None",
+                                                "    return (shape['ID'].split('/')[1] if shape.get('Image', {}).get('Kind') == 'shared' else shape.get('Image', {}).get('Stem')) or None"),
+    'editions: a reuse of a picture TeXShop has not taken': ("                elif kind == 'reuse' and not has_picture(image['Stem']):", "                elif False:"),
+    'editions: a page of pictures takes no shape without a picture': ("                elif kind == 'none' and image.get('Stem'):", "                elif kind == 'none' and name in SYMBOL_PAGES:"),
+    'editions: the in-house layout file asked for LegacyShapes': ("    if edition == 'international' and 'LegacyShapes' not in layout:", "    if 'LegacyShapes' not in layout:"),
+    'editions: the bundled pairs not asked for': ("    if not isinstance(pairs, list) or len(pairs) != 2 * len(custom) or not all(isinstance(p, str) for p in pairs):", "    if not isinstance(pairs, list):"),
+    'editions: Titles in every language asked for': ("    for key in ('TitleBase', 'Titles', 'Usage', 'Aliases'):\n        if key in shape:",
+                                                     "    assert 'Titles' not in shape or len(shape['Titles']) == 12, shape['ID']\n    for key in ('TitleBase', 'Titles', 'Usage', 'Aliases'):\n        if key in shape:"),
+    "editions: a group's title in Base in every language": ("                compiled = titles.get(language) or titles.get('Base')", "                compiled = titles.get('Base')"),
     'Default: not written': ("                entry['Default'] = default\n", "                pass\n"),
     'Default: a shape of another button taken': ("    if not isinstance(default, str) or default not in own:", "    if not isinstance(default, str):"),
     'Default: a shape that inserts nothing taken': ("    if not own[default]['Command']:\n        raise", "    if False:\n        raise"),
@@ -333,6 +536,7 @@ GENERATOR_MUTATIONS = {
 }
 # The generator mutations of Default, checked by what Default needs (check_defaults); the others by the catalog made.
 DEFAULT_GENERATOR_MUTATIONS = {name for name in GENERATOR_MUTATIONS if name.startswith('Default:')}
+EDITION_GENERATOR_MUTATIONS = {name for name in GENERATOR_MUTATIONS if name.startswith('editions:')}
 CATALOG_MUTATIONS = {
     'the description of the marks first': ('	NSMutableArray<NSString *> *parts = [NSMutableArray array];\n	NSString *mode',
                                            '	NSMutableArray<NSString *> *parts = [NSMutableArray array];\n	if ([shape.command containsString:@"\\u2022"]) [parts addObject:[self markUsageInLanguage:language]];\n	NSString *mode'),
@@ -346,6 +550,8 @@ CATALOG_MUTATIONS = {
     'Default: not read': ('shapes:shapeModels chosenShapeIdentifier:nil defaultShapeIdentifier:defaultShape];', 'shapes:shapeModels chosenShapeIdentifier:nil defaultShapeIdentifier:nil];'),
     'Default: a shape of another button read': ('					own = own || ([shape.identifier isEqualToString:defaultShape ?: @""] && [shape isUsable]);',
                                                 '					own = own || defaultShape != nil;'),
+    'editions: a shape without a picture titled by what it inserts': ('	else if (![group isEqualToString:TSLaTeXPanelGroupCustomized])\n		title = [self titleBaseOfShapeIdentifier:shape.identifier];',
+        '	else if ([@[TSLaTeXPanelGroupFunctions, TSLaTeXPanelGroupEnvironments, TSLaTeXPanelGroupTypeface] containsObject:group])\n		title = [self titleBaseOfShapeIdentifier:shape.identifier];'),
     'Default: a button of drafts only titled by its first shape': ('		TSLaTeXPanelShape *first = original.defaultShape ?: [original.shapes firstObject];',
                                                                     '		TSLaTeXPanelShape *first = [original.shapes firstObject];'),
 }
@@ -359,10 +565,19 @@ BUTTON_MUTATIONS = {
 
 
 if __name__ == '__main__':
-    made = subprocess.run([sys.executable, str(generator), '--check', '--layout', str(layout_file)], capture_output=True, text=True)
+    catalog_path = root / 'Resources/LaTeXPanel/DefaultButtons.plist'
+    if plistlib.loads(catalog_path.read_bytes())['Source']['Layout'] == layout['Version']:
+        # The layout file shipped: the catalog of the source tree is what it makes.
+        made = subprocess.run([sys.executable, str(generator), '--check', '--layout', str(layout_file)], capture_output=True, text=True)
+    else:
+        # Another one (the layout file checked against, §0): its catalog made in a temporary folder and checked there.
+        import atexit, shutil
+        folder = tempfile.mkdtemp(prefix='texshop-latexpanel-reference-')
+        atexit.register(shutil.rmtree, folder, True)
+        catalog_path = Path(folder) / 'DefaultButtons.plist'
+        made = subprocess.run([sys.executable, str(generator), '--layout', str(layout_file), '--output', str(catalog_path)], capture_output=True, text=True)
     print(made.stdout, end=''); print(made.stderr, end='', file=sys.stderr)
     assert made.returncode == 0, 'the catalog is not what make-latexpanel-catalog.py makes'
-    catalog_path = root / 'Resources/LaTeXPanel/DefaultButtons.plist'
     failures, result = checks_of(catalog_path)
     print(result.stdout, end='')
     for failure in failures:
@@ -377,6 +592,14 @@ if __name__ == '__main__':
     assert not failures, 'the checks of Default failed'
     print('PASS: Default copied only where the layout file gives it, the generator stopping at 5 wrong layout files, '
           'and every Default of %s read and shown by the catalog, Typeface.20 with Huge first and small shown' % default_layout_file.name)
+    failures = check_editions()
+    for failure in failures:
+        print(failure if failure.startswith('FAIL') else 'FAIL: ' + failure, file=sys.stderr)
+    assert not failures, 'the checks of the two kinds of layout file failed'
+    print('PASS: the international layout file stops without what migration needs and not without the Legacy of an ordinary '
+          'shape; Kinds none, new without a Stem and reuse on the pages of pictures; the in-house layout file (%s) made '
+          'without the former versions, its empty places, its pages and their cells, and the cells, names and chevrons of '
+          'its 124 shapes without a picture in every language' % INHOUSE_LAYOUT_NAME)
     if '--mutations' in sys.argv:
         only = [o for a in sys.argv if a.startswith('--only=') for o in a[len('--only='):].split(',')]
         wanted = lambda name: not only or any(o in name for o in only)
@@ -389,13 +612,13 @@ if __name__ == '__main__':
             with tempfile.TemporaryDirectory(prefix='texshop-latexpanel-catalog-mutant-') as tmp:
                 mutant = Path(tmp) / 'make-latexpanel-catalog.py'
                 mutant.write_text(source.replace(before, after).replace("root = Path(__file__).resolve().parents[1]", "root = Path(%r)" % str(root)), encoding='utf-8')
-                if name in DEFAULT_GENERATOR_MUTATIONS:
+                if name in DEFAULT_GENERATOR_MUTATIONS or name in EDITION_GENERATOR_MUTATIONS:
                     mutant_spec = importlib.util.spec_from_file_location('mutant_generator', mutant)
                     module = importlib.util.module_from_spec(mutant_spec)
                     mutant_spec.loader.exec_module(module)
                     module.nib_facts = make_catalog.nib_facts
                     try:
-                        found = check_defaults(module)
+                        found = (check_defaults if name in DEFAULT_GENERATOR_MUTATIONS else check_editions)(module)
                     except Exception as error:
                         found = ['the mutated generator stops: %r' % error]
                 else:
@@ -417,6 +640,8 @@ if __name__ == '__main__':
                 found = checks_of(catalog_path, **sources_given)[0]
                 if name.startswith('Default:'):
                     found = found + check_defaults(**sources_given)
+                if name.startswith('editions:'):
+                    found = found + check_editions(**sources_given)
                 assert found, 'mutation went unnoticed: ' + name
                 detected += 1
                 print('DETECTED %s: %s' % (name, found[0]))

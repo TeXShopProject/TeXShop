@@ -1467,6 +1467,11 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	NSRect visible = [TSLaTeXPanelLayout visibleFrameOfScreen:screen], frame = [window frame];
 	if (window == nil || NSIsEmptyRect(visible))
 		return NO;
+	// Put inside the screen only when the screen is larger than the window's frame alone: on a smaller one only the
+	// size of the window follows the screen (§4.6).
+	NSRect probe = [window frameRectForContentRect:NSMakeRect(0, 0, 100, 100)];
+	if (![TSLaTeXPanelLayout placesWindowWithFrame:NSMakeSize(NSWidth(probe) - 100, NSHeight(probe) - 100) inVisible:visible.size])
+		return NO;
 	NSRect placed = frame;
 	if (NSMaxX(placed) > NSMaxX(visible))
 		placed.origin.x = NSMaxX(visible) - NSWidth(placed);
@@ -1666,28 +1671,36 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	[centered setAlignment:NSTextAlignmentCenter];
 	[centered setLineBreakMode:NSLineBreakByTruncatingMiddle];
 	// The words in the regular size of text, as in the segmented controls; each page of words as wide as its
-	// widest word needs, with room for the chevron when a button has other shapes, and no wider than the screen
-	// leaves. The custom buttons take the cells of the Functions buttons as they are: their own titles are shortened.
-	NSArray<NSMatrix *> *words = @[functionsbuttonmatrix, environbuttonmatrix, typefacebuttonmatrix];
+	// widest word needs, with room for the chevron of the buttons with other shapes, never narrower than the short
+	// titles of all the shapes it comes with need (its floor), and no wider than the screen leaves. The custom buttons
+	// take the cells of the Functions buttons as they are: their own titles are shortened.
+	TSLaTeXPanelCatalog *catalog = [TSLaTeXPanelStore sharedStore].catalog;
+	NSMutableArray<NSMatrix *> *words = [NSMutableArray array];
+	for (NSString *group in catalog.groups) {
+		NSMatrix *matrix = [self matrixOfGroup:group];
+		if (matrix != nil && matrix != custombuttonmatrix && [[TSLaTeXPanelLayout groupsOfWords] containsObject:group])
+			[words addObject:matrix];
+	}
 	NSFont *wordFont = [NSFont systemFontOfSize:[NSFont systemFontSize]];
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 	NSScreen *screen = [TSLaTeXPanelLayout referenceScreenWithKeptOrigin:NSMakePoint([defaults floatForKey:PanelOriginXKey], [defaults floatForKey:PanelOriginYKey])];
 	CGFloat chrome = NSWidth([window frame]) - NSWidth([content bounds]);
 	CGFloat widest = screen != nil ? [TSLaTeXPanelLayout maximumGroupWidthOnScreen:screen] - chrome : CGFLOAT_MAX;
 	for (NSMatrix *matrix in words) {
-		NSMutableArray<NSString *> *titles = [NSMutableArray array];
-		BOOL variant = NO;
+		NSMutableArray<NSNumber *> *candidates = [NSMutableArray array];
 		for (NSButtonCell *cell in [matrix cells]) {
 			[cell setFont:wordFont];
 			// A button of the user's in an empty place widens nothing, nor does its chevron (§4.6): its title loses its
 			// middle in the cell the others make.
 			if (TSIsPlacedButton(cell))
 				continue;
-			[titles addObject:[cell title]];
-			variant = variant || [cell isKindOfClass:[TSLaTeXPanelVariantButtonCell class]];
+			// Each title with the chevron's corner only when its own button has one.
+			[candidates addObject:@([TSLaTeXPanelLayout candidateWidthOfTitle:[cell title] font:wordFont
+				hasVariant:[cell isKindOfClass:[TSLaTeXPanelVariantButtonCell class]]])];
 		}
-		CGFloat width = [TSLaTeXPanelLayout cellWidthForTitles:titles font:wordFont
-			leastWidth:[objc_getAssociatedObject(matrix, TSLeastCellWidthKey) doubleValue] hasVariant:variant
+		CGFloat width = [TSLaTeXPanelLayout cellWidthForCandidates:candidates
+			floorWidth:[TSLaTeXPanelLayout floorWidthOfGroup:[self groupOfMatrix:matrix] catalog:catalog]
+			leastWidth:[objc_getAssociatedObject(matrix, TSLeastCellWidthKey) doubleValue]
 			   columns:[matrix numberOfColumns] maximumGroupWidth:widest];
 		[matrix setCellSize:NSMakeSize(width, [matrix cellSize].height)];
 	}

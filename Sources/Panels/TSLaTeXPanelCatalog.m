@@ -367,16 +367,17 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 }
 
 // The title rule ii gives a shape TeXShop comes with that inserts what it came with, by the group of its button: the
-// accents and letters of International their titles in the language; Functions, Environments and Typeface their short
-// titles (the same in every language); the custom buttons the name of what they insert. Nil when there is none.
+// accents and letters of International their titles in the language; the custom buttons the name of what they insert;
+// the others their short titles (the same in every language: Functions, Environments, Typeface, and a shape without a
+// picture on a page of pictures), else the name of what they insert. Nil when there is none.
 - (nullable NSString *)presentTitleOfShape:(TSLaTeXPanelShape *)shape group:(NSString *)group language:(nullable NSString *)language
 {
 	NSString *title = nil;
 	if ([group isEqualToString:TSLaTeXPanelGroupInternational])
 		title = [self titleOfShapeIdentifier:shape.identifier language:language];
-	else if ([@[TSLaTeXPanelGroupFunctions, TSLaTeXPanelGroupEnvironments, TSLaTeXPanelGroupTypeface] containsObject:group])
+	else if (![group isEqualToString:TSLaTeXPanelGroupCustomized])
 		title = [self titleBaseOfShapeIdentifier:shape.identifier];
-	else
+	if (![title length])
 		title = TSLaTeXPanelInsertedName(shape.defaultCommand ?: shape.command);
 	return [title length] ? title : nil;
 }
@@ -536,7 +537,8 @@ static NSString *TSEmptyTitle(void)
 
 - (BOOL)groupHasVariableWidth:(NSString *)group
 {
-	return [@[TSLaTeXPanelGroupFunctions, TSLaTeXPanelGroupEnvironments, TSLaTeXPanelGroupTypeface, TSLaTeXPanelGroupCustomized] containsObject:group];
+	return [@[TSLaTeXPanelGroupFunctions, TSLaTeXPanelGroupEnvironments, TSLaTeXPanelGroupTypeface, TSLaTeXPanelGroupCustomized,
+			  @"Chemistry", @"Numbering"] containsObject:group];
 }
 
 @end

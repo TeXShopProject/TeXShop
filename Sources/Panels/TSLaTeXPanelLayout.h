@@ -6,6 +6,8 @@
 // of the Functions buttons as they are.
 #import <Cocoa/Cocoa.h>
 
+@class TSLaTeXPanelCatalog;
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// The side of the corner of a button with other shapes, where its chevron is and a click opens their menu.
@@ -39,11 +41,19 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeN
 
 @interface TSLaTeXPanelLayout : NSObject
 
-/// The width of every cell of a group of words: the widest title in `font` and 16 points, 11 more when a button of
-/// the group has other shapes, at least `leastWidth` and at most the larger of it and 180 points; then no wider than
-/// lets `columns` cells and their spacing fit in `maximumGroupWidth`, but never below `leastWidth`.
-+ (CGFloat)cellWidthForTitles:(NSArray<NSString *> *)titles font:(NSFont *)font leastWidth:(CGFloat)leastWidth
-				   hasVariant:(BOOL)hasVariant columns:(NSInteger)columns maximumGroupWidth:(CGFloat)maximumGroupWidth;
+/// What a title asks of the width of a cell of a group of words: its width in `font` rounded up and 16 points, and 11
+/// more when its button has other shapes (the corner of the chevron).
++ (CGFloat)candidateWidthOfTitle:(NSString *)title font:(NSFont *)font hasVariant:(BOOL)hasVariant;
+/// The width of every cell of a group of words: the largest of `leastWidth`, `floorWidth` and the candidates (each
+/// what a title shown asks, candidateWidthOfTitle:font:hasVariant:), at most the larger of `leastWidth` and 180 points;
+/// then no wider than lets `columns` cells and their spacing fit in `maximumGroupWidth`, but never below `leastWidth`.
++ (CGFloat)cellWidthForCandidates:(NSArray<NSNumber *> *)candidates floorWidth:(CGFloat)floorWidth leastWidth:(CGFloat)leastWidth
+						  columns:(NSInteger)columns maximumGroupWidth:(CGFloat)maximumGroupWidth;
+/// The floor of the width of the cells of a group of words: what the short title (TitleBase) of every shape its buttons
+/// come with asks (candidateWidthOfTitle:font:hasVariant: in the system font, the chevron's 11 points for a button that
+/// comes with two shapes or more), chosen or not. Fixed by the catalog: the shapes chosen, removed or edited later do not
+/// lower it. 0 for a group that is not of words, and for the custom buttons (they take the cells of Functions).
++ (CGFloat)floorWidthOfGroup:(NSString *)group catalog:(TSLaTeXPanelCatalog *)catalog;
 /// The width a title has in a cell: all of it, less the corner of the chevron for a button with other shapes.
 + (CGFloat)titleWidthInCellWidth:(CGFloat)cellWidth hasVariant:(BOOL)hasVariant;
 /// The font of a title in a cell of fixed width: `font`, or smaller down to 9 points until the title fits.
@@ -72,14 +82,15 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeN
 + (BOOL)checkReferenceScreenWithKeptOrigin:(NSPoint)origin;
 /// The widest a group may be on a screen: its visible width less the panel's margins; unlimited without a screen.
 + (CGFloat)maximumGroupWidthOnScreen:(nullable NSScreen *)screen;
-/// The cells of each group as the panel and the settings make them, from the titles of the groups' buttons and
-/// whether a button of a group has other shapes: the size of a cell of each group by its name. The custom buttons
-/// take the cells of the Functions buttons. `leastSizes` are the compiled panel's cells.
-+ (NSDictionary<NSString *, NSValue *> *)cellSizesForTitles:(NSDictionary<NSString *, NSArray<NSString *> *> *)titles
-												  variants:(NSSet<NSString *> *)groupsWithVariants
-												leastSizes:(NSDictionary<NSString *, NSValue *> *)leastSizes
-												   columns:(NSDictionary<NSString *, NSNumber *> *)columns
-										 maximumGroupWidth:(CGFloat)maximumGroupWidth;
+/// The cells of each group as the panel and the settings make them, from what the titles shown on the groups' buttons
+/// ask (candidateWidthOfTitle:font:hasVariant:, by group) and the floors of the groups (floorWidthOfGroup:catalog:): the
+/// size of a cell of each group by its name. The custom buttons take the cells of the Functions buttons. `leastSizes`
+/// are the compiled panel's cells.
++ (NSDictionary<NSString *, NSValue *> *)cellSizesForCandidates:(NSDictionary<NSString *, NSArray<NSNumber *> *> *)candidates
+														 floors:(NSDictionary<NSString *, NSNumber *> *)floors
+													 leastSizes:(NSDictionary<NSString *, NSValue *> *)leastSizes
+														columns:(NSDictionary<NSString *, NSNumber *> *)columns
+											  maximumGroupWidth:(CGFloat)maximumGroupWidth;
 /// The visible part of a screen, as the panel and the settings measure by it; for checks, the one set below.
 + (NSRect)visibleFrameOfScreen:(nullable NSScreen *)screen;
 /// For checks: a visible frame used in place of any screen's (nil for the screens' own).
@@ -93,7 +104,12 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeN
 /// still is not inside `visible`, everything scrolls instead, in a window as large as `visible` holds.
 + (TSLaTeXPanelFit *)fitGroups:(NSArray<NSValue *> *)groups controls:(NSArray<NSValue *> *)controls spacing:(CGFloat)spacing
 						margin:(CGFloat)margin frame:(NSSize)frame visible:(NSSize)visible;
-/// The groups whose cells are as wide as their titles need.
+/// Whether the panel's window is put inside the visible part of a screen: only when the screen is larger than the
+/// window's frame alone in both directions (`frame`, what the frame adds to the content). Otherwise only its size follows
+/// the screen.
++ (BOOL)placesWindowWithFrame:(NSSize)frame inVisible:(NSSize)visible;
+/// The groups whose cells are as wide as their titles need (the custom buttons among them, which take those of
+/// Functions; Chemistry and Numbering of the in-house catalog too).
 + (NSSet<NSString *> *)groupsOfWords;
 
 @end

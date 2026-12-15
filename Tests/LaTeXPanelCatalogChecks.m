@@ -6,6 +6,10 @@
 //        LaTeXPanelCatalogChecks <a catalog with Default> --defaults: the default shapes as the catalog reads them (§2.2):
 //        each button's Default, implicit shape and first shape as JSON, a button of drafts only titled by its default
 //        shape, and a catalog whose Default is not one of the button's own usable shapes not read.
+//        LaTeXPanelCatalogChecks <a catalog> --faces <expected.json>: every shape of the JSON (those without a picture on
+//        the pages of pictures, by run-latexpanel-catalog.py from the layout file): the cell of its button showing it, its
+//        name in every language (the settings' list of shapes and VoiceOver), and the chevron only on a button of two
+//        usable shapes or more, whose menus name it by its name (§3.4, §6).
 #import <Cocoa/Cocoa.h>
 #import "TSLaTeXPanelCatalog.h"
 
@@ -343,6 +347,55 @@ static int CheckDefaults(NSString *path)
 	return 0;
 }
 
+// The faces and names of the shapes the JSON gives, each as {ID, Cell (nil: the name of what it inserts, rule iii or iv),
+// Names (by language, Base for the compiled panels' Base), Chevron}.
+static int CheckFaces(NSString *path, NSString *expectedPath)
+{
+	Catalog = [[TSLaTeXPanelCatalog alloc] initWithContentsOfURL:[NSURL fileURLWithPath:path]];
+	NSArray *expected = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:expectedPath] ?: [NSData data] options:0 error:NULL];
+	if (Catalog == nil || ![expected isKindOfClass:[NSArray class]] || [expected count] == 0) {
+		fprintf(stderr, "FAIL: faces: the catalog or the shapes expected cannot be read\n");
+		return 1;
+	}
+	NSUInteger shapes = 0;
+	for (NSDictionary *one in expected) {
+		NSString *identifier = one[@"ID"];
+		NSString *buttonIdentifier = [Catalog buttonOfDefaultShape:identifier];
+		TSLaTeXPanelButton *button = buttonIdentifier != nil ? [[Catalog defaultButtonWithIdentifier:buttonIdentifier] buttonWithChosenShapeIdentifier:identifier] : nil;
+		TSLaTeXPanelShape *shape = [button shapeWithIdentifier:identifier];
+		if (shape == nil) {
+			Check(NO, [NSString stringWithFormat:@"faces: %@ is in the catalog", identifier]);
+			continue;
+		}
+		shapes++;
+		NSString *cell = [one[@"Cell"] isKindOfClass:[NSString class]] ? one[@"Cell"] : TSLaTeXPanelDerivedTitle(shape.command);
+		BOOL chevron = [one[@"Chevron"] boolValue];
+		Check(shape.pictureName == nil && [button.displayedShape.identifier isEqual:identifier],
+			  [NSString stringWithFormat:@"faces: %@ has no picture and is shown when chosen", identifier]);
+		Check(([button.usableShapes count] >= 2) == chevron,
+			  [NSString stringWithFormat:@"faces: %@ %@ (%lu usable shapes)", buttonIdentifier, chevron ? @"has the chevron" : @"has no chevron", (unsigned long)[button.usableShapes count]]);
+		for (NSString *language in one[@"Names"]) {
+			NSString *lproj = [language isEqual:@"Base"] ? nil : language;
+			TSLaTeXPanelFace *face = [Catalog faceOfButton:button language:lproj];
+			NSString *name = [one[@"Names"][language] isKindOfClass:[NSString class]] ? one[@"Names"][language] : TSLaTeXPanelDerivedTitle(shape.command);
+			Check(face.pictureName == nil && [face.title isEqual:cell] && face.enabled,
+				  [NSString stringWithFormat:@"faces: %@ in %@ shows %@ in its cell (%@ %@)", identifier, language, cell, face.title, face.pictureName]);
+			Check([[Catalog nameOfShape:shape language:lproj] isEqual:name] && [face.accessibilityLabel isEqual:name] && [[Catalog nameOfButton:button language:lproj] isEqual:name],
+				  [NSString stringWithFormat:@"faces: %@ in %@ is named %@ in the list of shapes and by VoiceOver (%@, %@)", identifier, language, name,
+				   [Catalog nameOfShape:shape language:lproj], face.accessibilityLabel]);
+			if (chevron)
+				Check([[Catalog nameOfShape:shape inButton:button language:lproj] hasPrefix:name],
+					  [NSString stringWithFormat:@"faces: %@ in %@ is named %@ in the menus (%@)", identifier, language, name, [Catalog nameOfShape:shape inButton:button language:lproj]]);
+		}
+	}
+	if (failures) {
+		fprintf(stderr, "%d of %d checks failed\n", failures, failures + passes);
+		return 1;
+	}
+	printf("PASS: faces: %lu shapes without a picture, %d checks\n", (unsigned long)shapes, passes);
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	@autoreleasepool {
@@ -350,6 +403,8 @@ int main(int argc, char **argv)
 			return 2;
 		if (argc >= 3 && strcmp(argv[2], "--defaults") == 0)
 			return CheckDefaults(@(argv[1]));
+		if (argc >= 4 && strcmp(argv[2], "--faces") == 0)
+			return CheckFaces(@(argv[1]), @(argv[3]));
 		NSData *expected = [@(getenv("TS_LATEXPANEL_EXPECTED") ?: "") dataUsingEncoding:NSUTF8StringEncoding];
 		NSDictionary *read = [expected length] ? [NSJSONSerialization JSONObjectWithData:expected options:0 error:NULL] : nil;
 		if (![read isKindOfClass:[NSDictionary class]]) {

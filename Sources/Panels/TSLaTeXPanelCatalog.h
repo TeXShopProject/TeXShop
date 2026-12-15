@@ -133,7 +133,7 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
 /// The least size of a cell of a group in a language, as the compiled panel has it.
 - (NSSize)cellSizeOfGroup:(NSString *)group language:(nullable NSString *)language;
 /// Whether the cells of a group are as wide as their widest title needs (Functions, Environments, Typeface,
-/// Customized), or keep their width (the symbols and International).
+/// Customized; Chemistry and Numbering of the in-house catalog), or keep their width (the symbols and International).
 - (BOOL)groupHasVariableWidth:(NSString *)group;
 
 @end
