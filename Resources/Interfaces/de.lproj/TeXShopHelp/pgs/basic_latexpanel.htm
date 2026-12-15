@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LaTeX-Palette</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX-Palette; Symbole; griechische Buchstaben; Umgebungen; Schriftart; amssymb; eigene Tasten; Formen; Einstellungen">
+<meta name="description" content="LaTeX-Palette; Symbole; griechische Buchstaben; Pfeile &amp; Logik; Funktionen; Umgebungen; Schriftart; amssymb; eigene Tasten; Formen; Standardform; Marken; Einstellungen">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -41,23 +41,31 @@
 <main id="content">
 <h1>LaTeX-Palette</h1>
 
-<p>Fenster › LaTeX-Palette … öffnet eine Palette mit LaTeX-Code: mathematische Symbole, griechische Buchstaben, Funktionen, Buchstaben mit Akzent und internationale Zeichen, Umgebungen und Befehle für Schriftarten. Klicken Sie im Quelltext an die Stelle, an die der Code soll, und klicken Sie dann auf eine Taste der Palette. Ihr Code wird an der Einfügemarke eingefügt. Die Palette bleibt beim Arbeiten vor den Quelltextfenstern.</p>
-<p>Die Tasten sind auf Seiten angeordnet. Wählen Sie eine Seite mit den Tasten oben in jedem Teil der Palette: Mathematik, Griechisch, Symbole, Funktionen und International sowie Umgebungen, Typographie und Eigene.</p>
-<p>Jede Umgebungstaste zeigt den Namen der Umgebung, die sie beginnt, etwa <code>figure</code> oder <code>pmatrix</code>. Die Schriftstiltasten zeigen den Befehl, den sie einfügen, etwa <code>\textbf</code>; ebenso die eigenen Tasten, deren Namen Sie nicht geändert haben. Ändern Sie den Code, den eine Taste einfügt, ändert sich ihr Name mit. Die Taste <code>\begin{…}</code> nimmt den ausgewählten Text als Namen der Umgebung.</p>
+<p>Fenster › LaTeX-Palette … öffnet eine Palette mit LaTeX-Code: mathematische Symbole, griechische Buchstaben, Symbole, Pfeile und Logik, Buchstaben mit Akzent und internationale Zeichen, Funktionen, Umgebungen und Befehle für Schriftarten. Klicken Sie im Quelltext an die Stelle, an die der Code soll, und klicken Sie dann auf eine Taste der Palette. Ihr Code wird an der Einfügemarke eingefügt. Die Palette bleibt beim Arbeiten vor den Quelltextfenstern.</p>
+<p>Die Tasten sind auf Seiten angeordnet. Wählen Sie eine Seite mit den Tasten oben in jedem Teil der Palette: Mathematik, Griechisch, Symbole, Pfeile &amp; Logik und International im oberen Teil sowie Funktionen, Umgebungen, Typographie und Eigene im unteren Teil. Der untere Teil öffnet sich bei Funktionen.</p>
+<p>Die Seite Umgebungen enthält außerdem Labels, Verweise und Abstände einer bestimmten Länge, die Seite Typographie die Schriftgrößen. Jede Umgebungstaste zeigt den Namen der Umgebung, die sie beginnt, etwa <code>figure</code> oder <code>pmatrix</code>. Die Schriftstiltasten zeigen den Befehl, den sie einfügen, etwa <code>\textbf</code>; ebenso die eigenen Tasten, deren Namen Sie nicht geändert haben. Ändern Sie den Code, den eine Taste einfügt, ändert sich ihr Name mit. Die Taste <code>begin…end</code> nimmt den ausgewählten Text als Namen der Umgebung.</p>
 <p>Ist beim Klicken auf eine Schriftart- oder Umgebungstaste Text ausgewählt, kommt der ausgewählte Text in den eingefügten Code, wie in <code>\textbf{ausgewählter Text}</code>.</p>
-<p>Eine Taste mit einem kleinen Winkel unten rechts bietet weitere Formen ihres Symbols an, etwa ≤ und ≦ neben ⩽, <code>\varnothing</code> neben <code>\emptyset</code> und die kursiven griechischen Großbuchstaben neben den aufrechten. Klicken Sie auf den Winkel und wählen Sie im Menü eine Form. Sie wird eingefügt, und die Taste zeigt sie und fügt sie ein, bis Sie eine andere wählen. Die kursiven Großbuchstaben brauchen das Paket amsmath.</p>
+
+<h2>Formen</h2>
+<p>Eine Taste mit einem kleinen Winkel unten rechts bietet weitere Formen an: andere Gestalten ihres Symbols und die anderen Befehle ihrer Familie. Die Taste ≤ bietet unter anderem ≦ und ⩽ an, die Taste <code>\emptyset</code> <code>\varnothing</code>, die griechischen Großbuchstaben ihre kursiven Formen und die Taste <code>\section</code> <code>\part</code> und <code>\chapter</code>. Klicken Sie auf den Winkel und wählen Sie im Menü eine Form. Das Menü ordnet die Formen nach ihrer Bedeutung, nicht nach ihrer Häufigkeit: Überschriften von höher zu tiefer, Schriftgrößen von größer zu kleiner, Klammern von kleiner zu größer, ein Symbol vor seiner Verneinung. Die kursiven Großbuchstaben brauchen das Paket amsmath.</p>
+<p>Solange Sie keine andere Form wählen, fügt ein Klick auf die Taste ihre Standardform ein, die am häufigsten verwendete. Wählen Sie mit dem Winkel eine Form und wird sie in das Dokument eingefügt, merkt sich die Taste diese: Sie zeigt sie und fügt sie von da an ein. Eine Form, die sich nicht einfügen ließ, etwa weil das Dokument nicht geändert werden kann, wird nicht gemerkt.</p>
 <p>Die erste Zeile der Seite Symbole hat eine Taste für jede Art von Klammer: runde, geschweifte, eckige und spitze Klammern, <code>|</code>, <code>\|</code>, untere und obere Gaußklammern. Eine Taste fügt das Klammerpaar mit der Einfügemarke dazwischen ein, oder um den ausgewählten Text herum. Die Größe wählen Sie mit dem Winkel: wie sie sind, <code>\big</code>, <code>\Big</code>, <code>\bigg</code>, <code>\Bigg</code>, oder <code>\left</code> und <code>\right</code>, die mit dem Eingeschlossenen wachsen.</p>
 <p>Einige Symbole brauchen das Paket amssymb. Fügen Sie diese Zeile in die Präambel eines Dokuments ein, das sie verwendet:</p>
 <pre>\usepackage{amssymb}</pre>
 
+<h2>Marken</h2>
+<p>Eine Standardform mit mehr als einer auszufüllenden Stelle setzt die Einfügemarke oder den ausgewählten Text an die erste Stelle und eine Marke (•) an jede der anderen. Die Bruchtaste etwa fügt <code>\frac{}{•}</code> mit der Einfügemarke im Zähler ein. Tippen Sie den Zähler und wählen Sie dann Bearbeiten › Marken › Nächste Marke (<kbd>⌃⌘F</kbd>), um die Marke des Nenners auszuwählen und zu überschreiben. Siehe <a href="basic_commandcompletion.htm#marks">Marken</a>.</p>
+<p>Eine im Quelltext verbliebene Marke wird mitgesetzt. Im Text erscheint sie bei jedem Satzprogramm als •. In der Mathematik zeigt pdfLaTeX dort nichts und gibt die Warnung <code>Command \textbullet invalid in math mode</code> aus, LuaLaTeX zeigt nichts und gibt eine Warnung aus, und upLaTeX zeigt ein japanisches •.</p>
+
 <h2>Die Palette anpassen</h2>
-<p>Der Code, den jede Taste einfügt, ihre Formen und die Tasten der Seite „Eigene“ werden in Einstellungen › LaTeX-Palette geändert; siehe <a href="configure_panel.htm">Die LaTeX-Palette anpassen</a>. Die Zahnradtaste rechts neben den unteren Reitern der Palette öffnet diese Kategorie, bei der Seite der Taste, auf die Sie zuletzt geklickt haben.</p>
+<p>Der Code, den jede Taste einfügt, ihre Formen, die Tasten der Seite „Eigene“ und eigene Tasten an den freien Plätzen der anderen Seiten werden in Einstellungen › LaTeX-Palette geändert; siehe <a href="configure_panel.htm">Die LaTeX-Palette anpassen</a>. Die Zahnradtaste rechts neben den unteren Reitern der Palette öffnet diese Kategorie, bei der Seite der Taste, deren Code zuletzt eingefügt wurde. Ein kleines Dreieck in der oberen linken Ecke kennzeichnet eine eigene Taste.</p>
 <p>Ein Control-Klick auf eine Taste öffnet ein Menü, das ihren Code einfügt, ihre anderen Formen anbietet und „Diese Taste bearbeiten …“ enthält, das Einstellungen › LaTeX-Palette mit dieser Taste ausgewählt öffnet. VoiceOver bietet dieselben Befehle als Aktionen der Taste an.</p>
 <p>Im Code einer Taste gilt:</p>
 <ul>
 <li><code>#SEL#</code> steht für den ausgewählten Text;</li>
 <li><code>#INS#</code> gibt an, wo die Einfügemarke nach dem Einfügen des Codes steht;</li>
-<li><code>#PASTE#</code> steht für den Text in der Zwischenablage.</li>
+<li><code>#PASTE#</code> steht für den Text in der Zwischenablage;</li>
+<li>eine Marke (<code>•</code>) oder eine Marke mit Notiz (<code>•‹Notiz›</code>) wird so eingefügt, wie sie ist, sodass „Nächste Marke“ sie auswählen kann.</li>
 </ul>
 </main>
 </body>

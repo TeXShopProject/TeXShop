@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="Painel LaTeX; símbolos; letras gregas; ambientes; tipo de letra; amssymb; botões personalizados; formas; definições">
+<meta name="description" content="Painel LaTeX; símbolos; letras gregas; Setas e lógica; funções; ambientes; tipo de letra; amssymb; botões personalizados; formas; forma predefinida; marcas; definições">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -40,23 +40,31 @@
 </nav>
 <main id="content">
 <h1>Painel LaTeX</h1>
-<p>Janela › Painel LaTeX... abre um painel de código LaTeX: símbolos matemáticos, letras gregas, funções, caracteres acentuados e internacionais, ambientes e comandos de tipo de letra. Clique no código-fonte onde o código deve ficar e depois clique num botão do painel. O respetivo código é inserido no ponto de inserção. O painel fica à frente das janelas do código-fonte enquanto trabalha.</p>
-<p>Os botões estão organizados em páginas. Escolha uma página com os botões no topo de cada parte do painel: «Matemática», «Grego», «Símbolos», «Funções» e «Internacional», e «Ambientes», «Tipo» e «Personalizado».</p>
-<p>Cada botão de ambiente mostra o nome do ambiente que inicia, como <code>figure</code> ou <code>pmatrix</code>. Os botões de tipo de letra mostram o comando que inserem, como <code>\textbf</code>, tal como os botões personalizados cujo nome não alterou. Se alterar o código que um botão insere, o nome muda com ele. O botão <code>\begin{…}</code> usa o texto selecionado como nome do ambiente.</p>
+<p>Janela › Painel LaTeX... abre um painel de código LaTeX: símbolos matemáticos, letras gregas, símbolos, setas e lógica, caracteres acentuados e internacionais, funções, ambientes e comandos de tipo de letra. Clique no código-fonte onde o código deve ficar e depois clique num botão do painel. O respetivo código é inserido no ponto de inserção. O painel fica à frente das janelas do código-fonte enquanto trabalha.</p>
+<p>Os botões estão organizados em páginas. Escolha uma página com os botões no topo de cada parte do painel: «Matemática», «Grego», «Símbolos», «Setas e lógica» e «Internacional» na parte de cima, e «Funções», «Ambientes», «Tipo» e «Personalizado» na parte de baixo. A parte de baixo abre em «Funções».</p>
+<p>A página «Ambientes» tem também rótulos, referências e espaços de um dado comprimento, e a página «Tipo» os tamanhos de letra. Cada botão de ambiente mostra o nome do ambiente que inicia, como <code>figure</code> ou <code>pmatrix</code>. Os botões de tipo de letra mostram o comando que inserem, como <code>\textbf</code>, tal como os botões personalizados cujo nome não alterou. Se alterar o código que um botão insere, o nome muda com ele. O botão <code>begin…end</code> usa o texto selecionado como nome do ambiente.</p>
 <p>Se houver texto selecionado quando clica num botão de tipo de letra ou de ambiente, o texto selecionado fica dentro do código inserido, como em <code>\textbf{texto selecionado}</code>.</p>
-<p>Um botão com uma pequena seta no canto inferior direito oferece outras formas do seu símbolo: ≤ e ≦ além de ⩽, <code>\varnothing</code> além de <code>\emptyset</code> e as maiúsculas gregas inclinadas além das direitas, entre outras. Clique na seta e escolha uma forma no menu. A forma é inserida, e o botão mostra-a e insere-a até escolher outra. As maiúsculas inclinadas precisam do pacote amsmath.</p>
+
+<h2>Formas</h2>
+<p>Um botão com uma pequena seta no canto inferior direito oferece outras formas: outras formas do seu símbolo e os outros comandos da sua família. O botão ≤ oferece ≦ e ⩽, entre outras, o botão <code>\emptyset</code> oferece <code>\varnothing</code>, as maiúsculas gregas oferecem as suas formas inclinadas, e o botão <code>\section</code> oferece <code>\part</code> e <code>\chapter</code>. Clique na seta e escolha uma forma no menu. O menu lista as formas pela ordem do significado, e não pela frequência de utilização: títulos do nível mais alto para o mais baixo, tamanhos de letra do maior para o menor, delimitadores do menor para o maior, um símbolo antes da sua negação. As maiúsculas inclinadas precisam do pacote amsmath.</p>
+<p>Até escolher outra forma, clicar no botão insere a respetiva forma predefinida, a mais usada. Quando escolhe uma forma com a seta e esta é inserida no documento, o botão memoriza-a: a partir daí, mostra-a e insere-a. Uma forma que não pôde ser inserida, por exemplo porque o documento não pode ser alterado, não é memorizada.</p>
 <p>A primeira linha da página Símbolos tem uma tecla para cada tipo de delimitador: parênteses, chavetas, parênteses rectos, ângulos, <code>|</code>, <code>\|</code>, chão e tecto. Uma tecla insere o par com o ponto de inserção entre eles, ou à volta do texto seleccionado. Escolha o tamanho com a seta: como estão, <code>\big</code>, <code>\Big</code>, <code>\bigg</code>, <code>\Bigg</code>, ou <code>\left</code> e <code>\right</code>, que crescem com o que envolvem.</p>
 <p>Alguns símbolos precisam do pacote amssymb. Acrescente esta linha ao preâmbulo de um documento que os use:</p>
 <pre>\usepackage{amssymb}</pre>
 
+<h2>Marcas</h2>
+<p>Uma forma predefinida com mais de um lugar a preencher coloca o ponto de inserção, ou o texto selecionado, no primeiro lugar e uma marca (•) em cada um dos outros. Por exemplo, o botão de fração insere <code>\frac{}{•}</code> com o ponto de inserção no numerador. Escreva o numerador e depois escolha Edição › Marcas › «Marca seguinte» (<kbd>⌃⌘F</kbd>) para selecionar a marca do denominador e escrever por cima dela. Consulte <a href="basic_commandcompletion.htm#marks">Marcas</a>.</p>
+<p>Uma marca deixada no código-fonte também é composta. No texto, aparece como • com qualquer motor. Na matemática, o pdfLaTeX não mostra nada nesse lugar e dá o aviso <code>Command \textbullet invalid in math mode</code>, o LuaLaTeX não mostra nada e dá um aviso, e o upLaTeX mostra um • japonês.</p>
+
 <h2>Personalizar o painel</h2>
-<p>O código que cada botão insere, as respetivas formas e os botões da página «Personalizado» alteram-se em Definições › Painel LaTeX; consulte <a href="configure_panel.htm">Modificar o Painel LaTeX</a>. O botão da roda dentada à direita dos separadores de baixo do painel abre esta categoria, na página do último botão em que clicou.</p>
+<p>O código que cada botão insere, as respetivas formas, os botões da página «Personalizado» e os botões definidos por si nos lugares vazios das outras páginas alteram-se em Definições › Painel LaTeX; consulte <a href="configure_panel.htm">Modificar o Painel LaTeX</a>. O botão da roda dentada à direita dos separadores de baixo do painel abre esta categoria, na página do botão cujo código foi inserido por último. Um pequeno triângulo no canto superior esquerdo assinala um botão definido por si.</p>
 <p>Clique num botão com a tecla Controlo premida para abrir um menu que insere o respetivo código, oferece as outras formas e tem «Editar este botão…», que abre Definições › Painel LaTeX com o botão selecionado. O VoiceOver oferece os mesmos comandos como ações do botão.</p>
 <p>No código de um botão:</p>
 <ul>
 <li><code>#SEL#</code> representa o texto selecionado;</li>
 <li><code>#INS#</code> assinala onde fica o ponto de inserção depois de o código ser inserido;</li>
-<li><code>#PASTE#</code> representa o texto da área de transferência.</li>
+<li><code>#PASTE#</code> representa o texto da área de transferência;</li>
+<li>uma marca (<code>•</code>) ou uma marca com nota (<code>•‹nota›</code>) é inserida tal como está, para que «Marca seguinte» a selecione.</li>
 </ul>
 </main>
 </body>

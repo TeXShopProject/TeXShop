@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Panel LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch bajo licencia FDL de GNU">
-<meta name="description" content="panel LaTeX; símbolos; letras griegas; entornos; tipografía; amssymb; botones personalizados; formas; ajustes">
+<meta name="description" content="panel LaTeX; símbolos; letras griegas; Flechas y lógica; funciones; entornos; tipografía; amssymb; botones personalizados; formas; forma predeterminada; señales; ajustes">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -42,23 +42,31 @@
 <main id="content">
 <h1>Panel LaTeX</h1>
 
-<p>Ventana › Panel LaTeX... abre un panel de código LaTeX: símbolos matemáticos, letras griegas, funciones, caracteres acentuados e internacionales, entornos y comandos de tipografía. Haga clic en el lugar del código fuente donde debe ir el código y después haga clic en un botón del panel. Su código se inserta en el punto de inserción. El panel se queda delante de las ventanas de código mientras usted trabaja.</p>
-<p>Los botones están organizados en páginas. Elija una página con los botones de la parte superior de cada parte del panel: Matemáticas, Griego, Símbolos, Funciones e Internacional, y Entornos, Tipografía y Personalizado.</p>
-<p>Cada botón de entorno muestra el nombre del entorno que inicia, como <code>figure</code> o <code>pmatrix</code>. Los botones de tipo de letra muestran la orden que insertan, como <code>\textbf</code>, y también los botones personalizados cuyo nombre no haya cambiado. Si cambia el código que inserta un botón, su nombre cambia con él. El botón <code>\begin{…}</code> toma el texto seleccionado como nombre del entorno.</p>
+<p>Ventana › Panel LaTeX... abre un panel de código LaTeX: símbolos matemáticos, letras griegas, símbolos, flechas y lógica, caracteres acentuados e internacionales, funciones, entornos y comandos de tipografía. Haga clic en el lugar del código fuente donde debe ir el código y después haga clic en un botón del panel. Su código se inserta en el punto de inserción. El panel se queda delante de las ventanas de código mientras usted trabaja.</p>
+<p>Los botones están organizados en páginas. Elija una página con los botones de la parte superior de cada parte del panel: Matemáticas, Griego, Símbolos, Flechas y lógica e Internacional, en la parte de arriba, y Funciones, Entornos, Tipografía y Personalizado, en la parte de abajo. La parte de abajo se abre en Funciones.</p>
+<p>La página Entornos contiene además etiquetas, referencias y espacios de una longitud dada, y la página Tipografía, los tamaños de letra. Cada botón de entorno muestra el nombre del entorno que inicia, como <code>figure</code> o <code>pmatrix</code>. Los botones de tipo de letra muestran la orden que insertan, como <code>\textbf</code>, y también los botones personalizados cuyo nombre no haya cambiado. Si cambia el código que inserta un botón, su nombre cambia con él. El botón <code>begin…end</code> toma el texto seleccionado como nombre del entorno.</p>
 <p>Si hay texto seleccionado al hacer clic en un botón de tipografía o de entorno, el texto seleccionado queda dentro del código insertado, como en <code>\textbf{texto seleccionado}</code>.</p>
-<p>Un botón con una pequeña flecha en su esquina inferior derecha ofrece otras formas de su símbolo: ≤ y ≦ además de ⩽, <code>\varnothing</code> además de <code>\emptyset</code> y las mayúsculas griegas inclinadas además de las rectas, entre otras. Haga clic en la flecha y elija una forma en el menú. La forma se inserta, y el botón la muestra y la inserta hasta que elija otra. Las mayúsculas inclinadas necesitan el paquete amsmath.</p>
+
+<h2>Formas</h2>
+<p>Un botón con una pequeña flecha en su esquina inferior derecha ofrece otras formas: otras variantes de su símbolo y las demás órdenes de su familia. El botón ≤ ofrece ≦ y ⩽, entre otras; el botón <code>\emptyset</code>, <code>\varnothing</code>; las mayúsculas griegas, sus formas inclinadas, y el botón <code>\section</code>, <code>\part</code> y <code>\chapter</code>. Haga clic en la flecha y elija una forma en el menú. El menú enumera las formas por su significado, no por la frecuencia con que se usan: los títulos de mayor a menor nivel, los tamaños de letra de mayor a menor, los delimitadores de menor a mayor y cada símbolo antes de su negación. Las mayúsculas inclinadas necesitan el paquete amsmath.</p>
+<p>Mientras no elija otra forma, al hacer clic en el botón se inserta su forma predeterminada, la más usada. Cuando elige una forma con la flecha y se inserta en el documento, el botón la recuerda: desde entonces la muestra y la inserta. Una forma que no se ha podido insertar, por ejemplo porque el documento no se puede modificar, no se recuerda.</p>
 <p>La primera fila de la página Símbolos tiene una tecla para cada tipo de delimitador: paréntesis, llaves, corchetes, ángulos, <code>|</code>, <code>\|</code>, suelo y techo. Una tecla inserta el par con el punto de inserción entre ambos, o alrededor del texto seleccionado. Elija el tamaño con la flecha: tal cual, <code>\big</code>, <code>\Big</code>, <code>\bigg</code>, <code>\Bigg</code>, o <code>\left</code> y <code>\right</code>, que crecen con lo que encierran.</p>
 <p>Algunos símbolos necesitan el paquete amssymb. Añada esta línea al preámbulo de un documento que los use:</p>
 <pre>\usepackage{amssymb}</pre>
 
+<h2>Señales</h2>
+<p>Una forma predeterminada con más de un lugar que rellenar pone el punto de inserción, o el texto seleccionado, en el primer lugar y una señal (•) en cada uno de los demás. Por ejemplo, el botón de fracción inserta <code>\frac{}{•}</code> con el punto de inserción en el numerador. Escriba el numerador y después elija Edición › Señales › Señal siguiente (<kbd>⌃⌘F</kbd>) para seleccionar la señal del denominador y escribir encima. Consulte <a href="basic_commandcompletion.htm#marks">Señales</a>.</p>
+<p>Una señal que quede en el código fuente también se compone. En el texto aparece como • con todos los motores. En matemáticas, pdfLaTeX no muestra nada en ese lugar y da el aviso <code>Command \textbullet invalid in math mode</code>, LuaLaTeX no muestra nada y da un aviso, y upLaTeX muestra un • japonés.</p>
+
 <h2>Personalizar el panel</h2>
-<p>El código que inserta cada botón, sus formas y los botones de la página Personalizado se modifican en Ajustes › Panel LaTeX; consulte <a href="configure_panel.htm">Modificar el panel LaTeX</a>. El botón del engranaje que hay a la derecha de las pestañas inferiores del panel abre esta categoría, en la página del último botón en que haya hecho clic.</p>
+<p>El código que inserta cada botón, sus formas, los botones de la página Personalizado y los botones propios de los lugares vacíos de las demás páginas se modifican en Ajustes › Panel LaTeX; consulte <a href="configure_panel.htm">Modificar el panel LaTeX</a>. El botón del engranaje que hay a la derecha de las pestañas inferiores del panel abre esta categoría, en la página del último botón cuyo código se haya insertado. Un pequeño triángulo en la esquina superior izquierda señala un botón propio.</p>
 <p>Haga clic en un botón con la tecla Control para obtener un menú que inserta su código, ofrece sus otras formas y contiene «Editar este botón…», que abre Ajustes › Panel LaTeX con el botón seleccionado. VoiceOver ofrece las mismas órdenes como acciones del botón.</p>
 <p>En el código de un botón:</p>
 <ul>
 <li><code>#SEL#</code> representa el texto seleccionado;</li>
 <li><code>#INS#</code> marca dónde queda el punto de inserción después de insertar el código;</li>
-<li><code>#PASTE#</code> representa el texto del portapapeles.</li>
+<li><code>#PASTE#</code> representa el texto del portapapeles;</li>
+<li>una señal (<code>•</code>) o una señal con nota (<code>•‹nota›</code>) se inserta tal cual, para que Señal siguiente la seleccione.</li>
 </ul>
 </main>
 </body>

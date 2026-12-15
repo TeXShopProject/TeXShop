@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Palette LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="palette LaTeX; symboles; lettres grecques; environnements; typographie; amssymb; boutons personnalisés; formes; réglages">
+<meta name="description" content="palette LaTeX; symboles; lettres grecques; Flèches et logique; fonctions; environnements; typographie; amssymb; boutons personnalisés; formes; forme par défaut; repères; réglages">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -40,23 +40,31 @@
 </nav>
 <main id="content">
 <h1>Palette LaTeX</h1>
-<p>Fenêtre › Palette LaTeX... ouvre une palette de code LaTeX : symboles mathématiques, lettres grecques, fonctions, caractères accentués et internationaux, environnements et commandes de typographie. Cliquez dans la source là où le code doit aller, puis cliquez sur un bouton de la palette. Son code est inséré au point d’insertion. La palette reste devant les fenêtres source pendant que vous travaillez.</p>
-<p>Les boutons sont répartis sur des pages. Choisissez une page avec les boutons en haut de chaque partie de la palette : « Mathématiques », « Grec », « Symboles », « Fonctions » et « International », puis « Environnements », « Typographie » et « Personnalisé ».</p>
-<p>Chaque bouton d’environnement affiche le nom de l’environnement qu’il commence, comme <code>figure</code> ou <code>pmatrix</code>. Les boutons de style affichent la commande qu’ils insèrent, comme <code>\textbf</code>, de même que les boutons personnalisés dont vous n’avez pas changé le nom. Si vous changez le code qu’insère un bouton, son nom change avec lui. Le bouton <code>\begin{…}</code> prend le texte sélectionné comme nom de l’environnement.</p>
+<p>Fenêtre › Palette LaTeX... ouvre une palette de code LaTeX : symboles mathématiques, lettres grecques, symboles, flèches et logique, caractères accentués et internationaux, fonctions, environnements et commandes de typographie. Cliquez dans la source là où le code doit aller, puis cliquez sur un bouton de la palette. Son code est inséré au point d’insertion. La palette reste devant les fenêtres source pendant que vous travaillez.</p>
+<p>Les boutons sont répartis sur des pages. Choisissez une page avec les boutons en haut de chaque partie de la palette : « Mathématiques », « Grec », « Symboles », « Flèches et logique » et « International » dans la partie supérieure, puis « Fonctions », « Environnements », « Typographie » et « Personnalisé » dans la partie inférieure. La partie inférieure s’ouvre sur « Fonctions ».</p>
+<p>La page « Environnements » contient aussi des étiquettes, des références et des espaces d’une longueur donnée, et la page « Typographie » les tailles de caractères. Chaque bouton d’environnement affiche le nom de l’environnement qu’il commence, comme <code>figure</code> ou <code>pmatrix</code>. Les boutons de style affichent la commande qu’ils insèrent, comme <code>\textbf</code>, de même que les boutons personnalisés dont vous n’avez pas changé le nom. Si vous changez le code qu’insère un bouton, son nom change avec lui. Le bouton <code>begin…end</code> prend le texte sélectionné comme nom de l’environnement.</p>
 <p>Si du texte est sélectionné quand vous cliquez sur un bouton de typographie ou d’environnement, le texte sélectionné se place à l’intérieur du code inséré, comme dans <code>\textbf{texte sélectionné}</code>.</p>
-<p>Un bouton portant un petit chevron dans son coin inférieur droit propose d’autres formes de son symbole : ≤ et ≦ en plus de ⩽, <code>\varnothing</code> en plus de <code>\emptyset</code>, les majuscules grecques penchées en plus des droites, entre autres. Cliquez sur le chevron et choisissez une forme dans le menu. Elle est insérée, et le bouton l’affiche et l’insère jusqu’à ce que vous en choisissiez une autre. Les majuscules penchées nécessitent le paquet amsmath.</p>
+
+<h2>Formes</h2>
+<p>Un bouton portant un petit chevron dans son coin inférieur droit propose d’autres formes : d’autres variantes de son symbole et les autres commandes de sa famille. Le bouton ≤ propose notamment ≦ et ⩽, le bouton <code>\emptyset</code> <code>\varnothing</code>, les majuscules grecques leurs formes penchées, et le bouton <code>\section</code> <code>\part</code> et <code>\chapter</code>. Cliquez sur le chevron et choisissez une forme dans le menu. Le menu range les formes selon leur sens, et non selon leur fréquence d’emploi : les titres du plus haut au plus bas niveau, les tailles de caractères de la plus grande à la plus petite, les délimiteurs du plus petit au plus grand, un symbole avant sa négation. Les majuscules penchées nécessitent le paquet amsmath.</p>
+<p>Tant que vous ne choisissez pas une autre forme, un clic sur le bouton insère sa forme par défaut, la plus employée. Quand vous choisissez une forme avec le chevron et qu’elle est insérée dans le document, le bouton la retient : il l’affiche et l’insère dès lors. Une forme qui n’a pas pu être insérée, par exemple parce que le document ne peut pas être modifié, n’est pas retenue.</p>
 <p>La première rangée de la page Symboles a une touche pour chaque sorte de délimiteur : parenthèses, accolades, crochets, chevrons, <code>|</code>, <code>\|</code>, partie entière inférieure et supérieure. Une touche insère la paire avec le point d’insertion entre les deux, ou autour du texte sélectionné. Choisissez la taille avec le chevron : telle quelle, <code>\big</code>, <code>\Big</code>, <code>\bigg</code>, <code>\Bigg</code>, ou <code>\left</code> et <code>\right</code>, qui grandissent avec ce qu’ils entourent.</p>
-<p>Certains symboles nécessitent le paquet amssymb. Ajoutez cette ligne au préambule d’un document qui les utilise :</p>
+<p>Certains symboles nécessitent le paquet amssymb. Ajoutez cette ligne au préambule d’un document qui les utilise :</p>
 <pre>\usepackage{amssymb}</pre>
 
+<h2>Repères</h2>
+<p>Une forme par défaut comportant plus d’un endroit à remplir place le point d’insertion, ou le texte sélectionné, au premier endroit et un repère (•) à chacun des autres. Par exemple, le bouton de fraction insère <code>\frac{}{•}</code> avec le point d’insertion dans le numérateur. Tapez le numérateur, puis choisissez Édition › Repères › Repère suivant (<kbd>⌃⌘F</kbd>) pour sélectionner le repère du dénominateur et le remplacer par votre saisie. Voir <a href="basic_commandcompletion.htm#marks">Repères</a>.</p>
+<p>Un repère laissé dans la source est lui aussi composé. Dans le texte, il apparaît comme • avec tous les moteurs. En mode mathématique, pdfLaTeX n’affiche rien à cet endroit et donne l’avertissement <code>Command \textbullet invalid in math mode</code>, LuaLaTeX n’affiche rien et donne un avertissement, et upLaTeX affiche un • japonais.</p>
+
 <h2>Personnaliser la palette</h2>
-<p>Le code que chaque bouton insère, ses formes et les boutons de la page « Personnalisé » se modifient dans Réglages › Palette LaTeX ; voir <a href="configure_panel.htm">Modifier la palette LaTeX</a>. Le bouton en forme d’engrenage situé à droite des onglets du bas de la palette ouvre cette catégorie, à la page du dernier bouton sur lequel vous avez cliqué.</p>
-<p>Cliquez sur un bouton en maintenant la touche Contrôle pour obtenir un menu qui insère son code, propose ses autres formes et contient « Modifier ce bouton… », qui ouvre Réglages › Palette LaTeX avec ce bouton sélectionné. VoiceOver propose les mêmes commandes comme actions du bouton.</p>
-<p>Dans le code d’un bouton :</p>
+<p>Le code que chaque bouton insère, ses formes, les boutons de la page « Personnalisé » et vos propres boutons aux emplacements vides des autres pages se modifient dans Réglages › Palette LaTeX ; voir <a href="configure_panel.htm">Modifier la palette LaTeX</a>. Le bouton en forme d’engrenage situé à droite des onglets du bas de la palette ouvre cette catégorie, à la page du bouton dont le code a été inséré en dernier. Un petit triangle dans le coin supérieur gauche signale un bouton que vous avez ajouté.</p>
+<p>Cliquez sur un bouton en maintenant la touche Contrôle pour obtenir un menu qui insère son code, propose ses autres formes et contient « Modifier ce bouton… », qui ouvre Réglages › Palette LaTeX avec ce bouton sélectionné. VoiceOver propose les mêmes commandes comme actions du bouton.</p>
+<p>Dans le code d’un bouton :</p>
 <ul>
-<li><code>#SEL#</code> représente le texte sélectionné ;</li>
-<li><code>#INS#</code> marque l’endroit où va le point d’insertion après l’insertion du code ;</li>
-<li><code>#PASTE#</code> représente le texte du presse-papiers.</li>
+<li><code>#SEL#</code> représente le texte sélectionné ;</li>
+<li><code>#INS#</code> marque l’endroit où va le point d’insertion après l’insertion du code ;</li>
+<li><code>#PASTE#</code> représente le texte du presse-papiers ;</li>
+<li>un repère (<code>•</code>) ou un repère avec note (<code>•‹note›</code>) est inséré tel quel, pour que « Repère suivant » le sélectionne.</li>
 </ul>
 </main>
 </body>

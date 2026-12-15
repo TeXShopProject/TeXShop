@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pannello LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="Pannello LaTeX; simboli; lettere greche; ambienti; stile del carattere; amssymb; pulsanti personalizzati; forme; impostazioni">
+<meta name="description" content="Pannello LaTeX; simboli; lettere greche; Frecce e logica; funzioni; ambienti; stile del carattere; amssymb; pulsanti personalizzati; forme; forma predefinita; marcatori; impostazioni">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -40,23 +40,31 @@
 </nav>
 <main id="content">
 <h1>Pannello LaTeX</h1>
-<p>Finestra › Pannello LaTeX... apre un pannello di codice LaTeX: simboli matematici, lettere greche, funzioni, caratteri accentati e internazionali, ambienti e comandi per lo stile del carattere. Fai clic nel sorgente dove deve andare il codice, poi fai clic su un pulsante del pannello. Il suo codice viene inserito nel punto di inserimento. Il pannello resta davanti alle finestre sorgente mentre lavori.</p>
-<p>I pulsanti sono disposti in pagine. Scegli una pagina con i pulsanti in cima a ciascuna parte del pannello: «Matematici», «Greche», «Simboli», «Funzioni» e «Internazionale», e «Ambienti», «Aspetto» e «Personalizzato».</p>
-<p>Ogni pulsante di ambiente mostra il nome dell’ambiente che inizia, come <code>figure</code> o <code>pmatrix</code>. I pulsanti di stile mostrano il comando che inseriscono, come <code>\textbf</code>, e così i pulsanti personalizzati di cui non hai cambiato il nome. Se cambi il codice che un pulsante inserisce, il suo nome cambia di conseguenza. Il pulsante <code>\begin{…}</code> usa il testo selezionato come nome dell’ambiente.</p>
+<p>Finestra › Pannello LaTeX... apre un pannello di codice LaTeX: simboli matematici, lettere greche, simboli, frecce e logica, caratteri accentati e internazionali, funzioni, ambienti e comandi per lo stile del carattere. Fai clic nel sorgente dove deve andare il codice, poi fai clic su un pulsante del pannello. Il suo codice viene inserito nel punto di inserimento. Il pannello resta davanti alle finestre sorgente mentre lavori.</p>
+<p>I pulsanti sono disposti in pagine. Scegli una pagina con i pulsanti in cima a ciascuna parte del pannello: «Matematici», «Greche», «Simboli», «Frecce e logica» e «Internazionale» nella parte superiore, e «Funzioni», «Ambienti», «Aspetto» e «Personalizzato» nella parte inferiore. La parte inferiore si apre su «Funzioni».</p>
+<p>La pagina «Ambienti» contiene anche etichette, riferimenti e spazi di una lunghezza data, e la pagina «Aspetto» le dimensioni del carattere. Ogni pulsante di ambiente mostra il nome dell’ambiente che inizia, come <code>figure</code> o <code>pmatrix</code>. I pulsanti di stile mostrano il comando che inseriscono, come <code>\textbf</code>, e così i pulsanti personalizzati di cui non hai cambiato il nome. Se cambi il codice che un pulsante inserisce, il suo nome cambia di conseguenza. Il pulsante <code>begin…end</code> usa il testo selezionato come nome dell’ambiente.</p>
 <p>Se c’è del testo selezionato quando fai clic su un pulsante di stile del carattere o di ambiente, il testo selezionato finisce all’interno del codice inserito, come in <code>\textbf{testo selezionato}</code>.</p>
-<p>Un pulsante con una piccola freccia nell’angolo in basso a destra offre altre forme del suo simbolo: ≤ e ≦ oltre a ⩽, <code>\varnothing</code> oltre a <code>\emptyset</code> e le maiuscole greche inclinate oltre a quelle diritte, tra le altre. Fai clic sulla freccia e scegli una forma nel menu. La forma viene inserita, e il pulsante la mostra e la inserisce finché non ne scegli un’altra. Le maiuscole inclinate richiedono il pacchetto amsmath.</p>
+
+<h2>Forme</h2>
+<p>Un pulsante con una piccola freccia nell’angolo in basso a destra offre altre forme: altre varianti del suo simbolo e gli altri comandi della sua famiglia. Il pulsante ≤ offre ≦ e ⩽, tra le altre, il pulsante <code>\emptyset</code> offre <code>\varnothing</code>, le maiuscole greche le loro forme inclinate e il pulsante <code>\section</code> offre <code>\part</code> e <code>\chapter</code>. Fai clic sulla freccia e scegli una forma nel menu. Il menu elenca le forme in ordine di significato, non in base a quanto sono usate: i titoli dal livello più alto al più basso, le dimensioni del carattere dalla più grande alla più piccola, i delimitatori dal più piccolo al più grande, un simbolo prima della sua negazione. Le maiuscole inclinate richiedono il pacchetto amsmath.</p>
+<p>Finché non scegli un’altra forma, un clic sul pulsante inserisce la sua forma predefinita, quella più usata. Quando scegli una forma con la freccia e questa viene inserita nel documento, il pulsante la ricorda: da quel momento la mostra e la inserisce. Una forma che non è stato possibile inserire, per esempio perché il documento non si può modificare, non viene ricordata.</p>
 <p>La prima riga della pagina Simboli ha un tasto per ogni tipo di delimitatore: parentesi tonde, graffe, quadre, angolari, <code>|</code>, <code>\|</code>, parte intera inferiore e superiore. Un tasto inserisce la coppia con il punto di inserimento in mezzo, oppure attorno al testo selezionato. Scegli la dimensione con la freccia: così come sono, <code>\big</code>, <code>\Big</code>, <code>\bigg</code>, <code>\Bigg</code>, oppure <code>\left</code> e <code>\right</code>, che crescono con ciò che racchiudono.</p>
 <p>Alcuni simboli richiedono il pacchetto amssymb. Aggiungi questa riga al preambolo di un documento che li usa:</p>
 <pre>\usepackage{amssymb}</pre>
 
+<h2>Marcatori</h2>
+<p>Una forma predefinita con più di un posto da riempire mette il punto di inserimento, o il testo selezionato, nel primo posto e un marcatore (•) in ciascuno degli altri. Per esempio, il pulsante della frazione inserisce <code>\frac{}{•}</code> con il punto di inserimento nel numeratore. Digita il numeratore, poi scegli Modifica › Marcatori › Marcatore successivo (<kbd>⌃⌘F</kbd>) per selezionare il marcatore del denominatore e scriverci sopra. Consulta <a href="basic_commandcompletion.htm#marks">Marcatori</a>.</p>
+<p>Anche un marcatore rimasto nel sorgente viene composto. Nel testo appare come • con ogni motore. In matematica, pdfLaTeX non mostra nulla in quel punto e dà l’avviso <code>Command \textbullet invalid in math mode</code>, LuaLaTeX non mostra nulla e dà un avviso, e upLaTeX mostra un • giapponese.</p>
+
 <h2>Personalizzare il pannello</h2>
-<p>Il codice che inserisce ogni pulsante, le sue forme e i pulsanti della pagina «Personalizzato» si modificano in Impostazioni › Pannello LaTeX; consulta <a href="configure_panel.htm">Modificare il Pannello LaTeX</a>. Il pulsante a forma di ingranaggio a destra delle schede in basso del pannello apre questa categoria, alla pagina dell’ultimo pulsante su cui hai fatto clic.</p>
+<p>Il codice che inserisce ogni pulsante, le sue forme, i pulsanti della pagina «Personalizzato» e i pulsanti definiti da te nei posti vuoti delle altre pagine si modificano in Impostazioni › Pannello LaTeX; consulta <a href="configure_panel.htm">Modificare il Pannello LaTeX</a>. Il pulsante a forma di ingranaggio a destra delle schede in basso del pannello apre questa categoria, alla pagina del pulsante il cui codice è stato inserito per ultimo. Un piccolo triangolo nell’angolo in alto a sinistra indica un pulsante definito da te.</p>
 <p>Fai Controllo-clic su un pulsante per un menu che inserisce il suo codice, offre le sue altre forme e contiene «Modifica questo pulsante…», che apre Impostazioni › Pannello LaTeX con quel pulsante selezionato. VoiceOver offre gli stessi comandi come azioni del pulsante.</p>
 <p>Nel codice di un pulsante:</p>
 <ul>
 <li><code>#SEL#</code> rappresenta il testo selezionato;</li>
 <li><code>#INS#</code> indica dove va il punto di inserimento dopo l’inserimento del codice;</li>
-<li><code>#PASTE#</code> rappresenta il testo negli appunti.</li>
+<li><code>#PASTE#</code> rappresenta il testo negli appunti;</li>
+<li>un marcatore (<code>•</code>) o un marcatore con nota (<code>•‹nota›</code>) viene inserito così com’è, perché «Marcatore successivo» lo selezioni.</li>
 </ul>
 </main>
 </body>
