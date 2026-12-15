@@ -663,7 +663,7 @@
 "Reinterpret: Discard Changes" = "変更内容を破棄";
 "There is no file to read again." = "読み直すファイルがありません。";
 "The file could not be read in “%@”." = "ファイルを“%@”で読めませんでした。";
-"Not every auxiliary file could be moved to the Trash." = "すべての作業ファイルをゴミ箱に入れることはできませんでした。";
+"Trash Aux Files could not finish." = "「作業ファイルを削除」を完了できませんでした。";
 "%@: could not look inside. %@" = "%@: 中を調べられませんでした。%@";
 "And %ld more." = "ほか%ld件。";
 "The reason is not known." = "理由はわかりません。";

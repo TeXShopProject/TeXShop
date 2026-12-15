@@ -37,6 +37,8 @@ elif mutation == 'links-unresolved':
     functions = replace_counted(functions, '    name = below(resolved, folder.stringByResolvingSymlinksInPath);\n', '    name = nil;\n', mutation)
 elif mutation == 'own-folder-path':
     functions = replace_counted(functions, '        return folder.lastPathComponent;\n', '        return path.stringByAbbreviatingWithTildeInPath;\n', mutation)
+elif mutation == 'files-heading':
+    functions = replace_counted(functions, '@"Trash Aux Files could not finish."', '@"Not every auxiliary file could be moved to the Trash."', mutation)
 elif mutation == 'one-line-break':
     functions = replace_counted(functions, '        line = [[line componentsSeparatedByCharactersInSet: NSCharacterSet.newlineCharacterSet] componentsJoinedByString: @" "];\n', '', mutation)
 elif mutation == 'no-unknown-reason':
@@ -131,9 +133,11 @@ int main(void) { @autoreleasepool {
     Check(left.count == 5, @"the removed file is not reported");
     NSAlert *alert = TSTrashAuxFailureAlert(left, dir);
     Check([alert.informativeText isEqualToString:@"a.log: no permission\nsub/a.fls: a.fls could not be trashed\nbroken.aux: no permission\nodd name.aux: no permission\nquiet.aux: The reason is not known."], [NSString stringWithFormat:@"the alert names each file with its reason: %@", alert.informativeText]);
-    Check(alert.messageText.length > 0 && alert.buttons.count == 1, @"the alert has a message and one button");
+    // The heading speaks of the command, so that it holds for files left and for folders not looked into alike.
+    Check([alert.messageText isEqualToString:@"Trash Aux Files could not finish."] && alert.buttons.count == 1, [NSString stringWithFormat:@"the alert has the heading of the command and one button: %@", alert.messageText]);
     // A folder that could not be listed is marked as a folder.
     NSAlert *folders = TSTrashAuxFailureAlert(@[@{@"path": @"/tmp/doc/sub", @"error": [NSError errorWithDomain:NSCocoaErrorDomain code:257 userInfo:@{NSLocalizedFailureReasonErrorKey: @"no permission"}], @"folder": @YES}], dir);
+    Check([folders.messageText isEqualToString:alert.messageText], @"a folder alone gets the same heading");
     Check([folders.informativeText isEqualToString:@"sub/: could not look inside. no permission"], [NSString stringWithFormat:@"an unlisted folder ends with a slash and says it could not be looked into: %@", folders.informativeText]);
     // The document's folder reached through a link, and macOS giving the resolved path of a folder below it.
     NSString *top = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID UUID].UUIDString];

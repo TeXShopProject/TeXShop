@@ -11390,7 +11390,8 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
                            (long)(failures.count - shown)]];
     NSAlert *alert = [[NSAlert alloc] init];
     alert.alertStyle = NSAlertStyleWarning;
-    alert.messageText = NSLocalizedString(@"Not every auxiliary file could be moved to the Trash.", @"alert after Trash Aux Files when files could not be trashed or folders could not be looked into");
+    // Said of the whole command, since what was left may be files or folders that could not be looked into.
+    alert.messageText = NSLocalizedString(@"Trash Aux Files could not finish.", @"alert after Trash Aux Files when files could not be trashed or folders could not be looked into");
     alert.informativeText = [lines componentsJoinedByString: @"\n"];
     [alert addButtonWithTitle: NSLocalizedString(@"OK", @"OK")];
     return alert;

@@ -655,7 +655,7 @@
 "Reinterpret: Discard Changes" = "Descartar Alterações";
 "There is no file to read again." = "Não há arquivo para ler novamente.";
 "The file could not be read in “%@”." = "Não foi possível ler o arquivo em “%@”.";
-"Not every auxiliary file could be moved to the Trash." = "Nem todos os arquivos auxiliares puderam ser movidos para o Lixo.";
+"Trash Aux Files could not finish." = "Não foi possível concluir “Limpar arquivos auxiliares”.";
 "%@: could not look inside. %@" = "%@: não foi possível examinar o conteúdo. %@";
 "And %ld more." = "E mais %ld.";
 "The reason is not known." = "O motivo é desconhecido.";
