@@ -11330,7 +11330,9 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
             break;
         NSString *file = failure[@"path"];
         NSString *name = [file hasPrefix: prefix] ? [file substringFromIndex: prefix.length] : file.lastPathComponent;
-        [lines addObject: [NSString stringWithFormat: @"%@: %@", name, [failure[@"error"] localizedDescription]]];
+        // The description of macOS names the file again, so its reason is enough after the name.
+        NSError *error = failure[@"error"];
+        [lines addObject: [NSString stringWithFormat: @"%@: %@", name, error.localizedFailureReason ?: error.localizedDescription]];
     }
     if (failures.count > shown)
         [lines addObject: [NSString stringWithFormat: NSLocalizedString(@"And %ld more.", @"after the list of files Trash Aux Files could not trash; %ld is how many more"),

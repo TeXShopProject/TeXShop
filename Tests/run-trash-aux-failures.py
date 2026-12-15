@@ -27,7 +27,9 @@ elif mutation == 'no-remove':
 elif mutation == 'protect-once':
     functions = replace_counted(functions, '            if (protects(file))\n                continue;\n            NSError *removeError', '            NSError *removeError', mutation)
 elif mutation == 'no-reason':
-    functions = replace_counted(functions, '[NSString stringWithFormat: @"%@: %@", name, [failure[@"error"] localizedDescription]]', 'name', mutation)
+    functions = replace_counted(functions, '[NSString stringWithFormat: @"%@: %@", name, error.localizedFailureReason ?: error.localizedDescription]', 'name', mutation)
+elif mutation == 'name-twice':
+    functions = replace_counted(functions, 'error.localizedFailureReason ?: error.localizedDescription', 'error.localizedDescription', mutation)
 elif mutation:
     not_made(mutation, 'no such mutation')
 
@@ -50,7 +52,10 @@ program = r'''
     NSNumber *code = self.trashErrors[url.path.lastPathComponent];
     if (!code) { [self.present removeObject:url.path]; return YES; }
     if (code.integerValue == -1) { [self.present removeObject:url.path]; if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileNoSuchFileError userInfo:nil]; return NO; }
-    if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:code.integerValue userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"reason %ld", (long)code.integerValue]}];
+    NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObject:[NSString stringWithFormat:@"%@ could not be trashed", url.path.lastPathComponent] forKey:NSLocalizedDescriptionKey];
+    // A permission error carries a reason, as macOS gives one; the others only a description.
+    if (code.integerValue == NSFileWriteNoPermissionError) info[NSLocalizedFailureReasonErrorKey] = @"no permission";
+    if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:code.integerValue userInfo:info];
     return NO;
 }
 - (BOOL)removeItemAtPath:(NSString *)path error:(NSError **)error
@@ -93,7 +98,7 @@ int main(void) { @autoreleasepool {
     Check([m.removed isEqualToArray:@[@"a.synctex.gz"]], @"a file in a folder without a Trash is removed");
     Check(left.count == 2, @"the removed file is not reported");
     NSAlert *alert = TSTrashAuxFailureAlert(left, dir);
-    Check([alert.informativeText isEqualToString:@"a.log: reason 513\nsub/a.fls: reason 512"], [NSString stringWithFormat:@"the alert names each file with its reason: %@", alert.informativeText]);
+    Check([alert.informativeText isEqualToString:@"a.log: no permission\nsub/a.fls: a.fls could not be trashed"], [NSString stringWithFormat:@"the alert names each file with its reason: %@", alert.informativeText]);
     Check(alert.messageText.length > 0 && alert.buttons.count == 1, @"the alert has a message and one button");
     // A long list is cut after ten files.
     NSMutableArray *many = [NSMutableArray array];
