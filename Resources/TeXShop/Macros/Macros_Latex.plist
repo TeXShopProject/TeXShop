@@ -2435,7 +2435,7 @@ end tell
 					<key>key</key>
 					<string></string>
 					<key>name</key>
-					<string>View pdf with Acrobat</string>
+					<string>View PDF with Acrobat</string>
 				</dict>
 				<dict>
 					<key>content</key>
@@ -2449,7 +2449,7 @@ end tell
 					<key>key</key>
 					<string></string>
 					<key>name</key>
-					<string>View pdf with Adobe Acrobat Reader DC</string>
+					<string>View PDF with Adobe Acrobat Reader DC</string>
 				</dict>
 				<dict>
 					<key>content</key>
@@ -2463,7 +2463,7 @@ end tell
 					<key>key</key>
 					<string></string>
 					<key>name</key>
-					<string>View pdf with Preview</string>
+					<string>View PDF with Preview</string>
 				</dict>
 				<dict>
 					<key>content</key>

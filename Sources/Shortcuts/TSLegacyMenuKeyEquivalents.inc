@@ -40,6 +40,8 @@ static NSString *const TSLegacySwapItem = @"TSShortcut.exchangePaste:.0";
 // Preview › Rotate Page View Clockwise and Counterclockwise are new in 6.00 too, above the former rotation items (#81).
 static NSString *const TSLegacyRotatePageItem = @"TSShortcut.rotatePageClockwise:.0";
 static NSString *const TSLegacyRotatePageBackItem = @"TSShortcut.rotatePageCounterclockwise:.0";
+// File › Show in Finder is new after 6.00 (#106).
+static NSString *const TSLegacyShowInFinderItem = @"TSShortcut.showInFinder:.0";
 static BOOL TSLegacyIsAddedSubmenu(NSMenuItem *item)
 {
     for (NSMenuItem *child in item.submenu.itemArray)
@@ -151,6 +153,7 @@ static NSArray<NSMenuItem *> *TSLegacyItems(NSMenu *menu)
         return ![item.identifier isEqualToString:TSLegacyStatusBarItem] && ![item.identifier isEqualToString:TSLegacyIndexColorItem] &&
                ![item.identifier isEqualToString:TSLegacySwapItem] &&
                ![item.identifier isEqualToString:TSLegacyRotatePageItem] && ![item.identifier isEqualToString:TSLegacyRotatePageBackItem] &&
+               ![item.identifier isEqualToString:TSLegacyShowInFinderItem] &&
                !TSLegacyIsAddedSubmenu(item);
     }]];
     TSLegacyKeepRemovedFullscreen(items);

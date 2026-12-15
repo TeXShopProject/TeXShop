@@ -121,6 +121,9 @@ tiPaletteLabelLaTeXPanel	= "Palette LaTeX";
 tiLabelMatrixPanel			= "Palette Matrice";
 tiPaletteLabelMatrixPanel	= "Palette Matrice";
 
+tiLabelShowInFinder		= "Afficher dans le Finder";
+tiPaletteLabelShowInFinder	= "Afficher dans le Finder";
+
 tiLabelMacrosEE				= "Macros";
 tiPaletteLabelMacrosEE		= "Macros";
 tiToolTipMacrosEE           = "Insérer des macros";

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Macrocomenzi AppleScript</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="macrocomenzi; AppleScript; --AppleScript; --AppleScript direct; ScriptRunner; View pdf with Preview">
+<meta name="description" content="macrocomenzi; AppleScript; --AppleScript; --AppleScript direct; ScriptRunner; View PDF with Preview">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -30,14 +30,14 @@
 <pre>--AppleScript</pre>
 <p>sau</p>
 <pre>--AppleScript direct</pre>
-<p>rulează ca script AppleScript când este aleasă; nu contează dacă literele sunt mari sau mici. De exemplu, Macro › Applescript › View pdf with Preview deschide PDF-ul documentului activ în Previzualizare, după ce PDF-ul a fost compilat. Conținutul ei este</p>
+<p>rulează ca script AppleScript când este aleasă; nu contează dacă literele sunt mari sau mici. De exemplu, Macro › Applescript › View PDF with Preview deschide PDF-ul documentului activ în Previzualizare, după ce PDF-ul a fost compilat. Conținutul ei este</p>
 <pre>--AppleScript direct
 
 tell application "Preview"
   activate
   open POSIX file #PDFPATH#
 end tell</pre>
-<p>Înainte ca scriptul să ruleze, TeXShop înlocuiește #PDFPATH# cu calea PDF-ului; <a href="macros_defapplescript.htm">Definirea macrocomenzilor AppleScript</a> listează toate șirurile de acest fel. „View pdf with Adobe Acrobat Reader DC” din același submeniu face același lucru cu Adobe Acrobat.</p>
+<p>Înainte ca scriptul să ruleze, TeXShop înlocuiește #PDFPATH# cu calea PDF-ului; <a href="macros_defapplescript.htm">Definirea macrocomenzilor AppleScript</a> listează toate șirurile de acest fel. „View PDF with Adobe Acrobat Reader DC” din același submeniu face același lucru cu Adobe Acrobat.</p>
 
 <h2 id="direct">--AppleScript direct și --AppleScript</h2>
 <p>Un script care începe cu <code>--AppleScript direct</code> este rulat chiar de TeXShop. Cât timp rulează, TeXShop nu răspunde la nimic altceva, așa că scriptul nu îi poate cere lui TeXShop să facă ceva care ar putea necesita intervenția dvs. De exemplu, nu îi poate cere lui TeXShop să ruleze LaTeX: dacă fișierul ar avea o eroare, consola ar aștepta un răspuns de la dvs., pe care TeXShop nu l-ar putea primi.</p>

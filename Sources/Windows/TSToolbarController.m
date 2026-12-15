@@ -100,6 +100,9 @@ static NSString*	kMacrosTID			= @"Macros";
 // them; no default set has them.
 static NSString*	kLaTeXPanelTID		= @"LaTeXPanel";
 static NSString*	kMatrixPanelTID		= @"MatrixPanel";
+// File › Show in Finder: the source window, the Preview and the single window offer it; no default
+// set has it.
+static NSString*	kShowInFinderTID	= @"ShowInFinder";
 // end addition
 
 
@@ -344,7 +347,7 @@ static BOOL TSFullSplitToolbarFollowsSides(void)
 static NSSet<NSString *> *TSFullSplitSourceItems(void)
 {
     return [NSSet setWithObjects: skTypesetTID, skProgramTID, skMacrosTID, skTagsTID, skLabelsTID,
-            skTemplatesID, skSharingTID, kSplitID, skAutoCompleteID, skShowFullPathID, TSWindowThemeToolbarID, kLaTeXPanelTID, kMatrixPanelTID, nil];
+            skTemplatesID, skSharingTID, kSplitID, skAutoCompleteID, skShowFullPathID, TSWindowThemeToolbarID, kLaTeXPanelTID, kMatrixPanelTID, kShowInFinderTID, nil];
 }
 
 // Where the item that follows the divider goes: after the last item of the source and the spaces
@@ -400,6 +403,16 @@ static NSArray<NSString *> *TSFullSplitArrangedItems(NSArray<NSString *> *identi
     [arranged addObjectsFromArray: previewOnLeft ? sourceGroup : previewGroup];
     [arranged addObjectsFromArray: pending];
     return arranged;
+}
+
+// The files the Show in Finder item of a toolbar selects: those of its window.
+static TSFinderFiles TSFinderFilesForToolbar(NSString *toolbarID)
+{
+	if ([toolbarID isEqual: kFullWindowToolbarIdentifier])
+		return TSFinderFilesBoth;
+	if ([toolbarID isEqual: kPDFKitToolbarIdentifier])
+		return TSFinderFilesPreview;
+	return TSFinderFilesSource;
 }
 
 @implementation TSDocument (ToolbarSupport)
@@ -1582,6 +1595,18 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 		return toolbarItem;
 	}
 
+	// The Finder's own symbol from macOS 26, a folder before.
+	if ([itemIdent isEqual: kShowInFinderTID]) {
+		NSImage *image = [NSImage imageWithSystemSymbolName: @"finder" accessibilityDescription: nil];
+		if (image == nil)
+			image = [NSImage imageWithSystemSymbolName: @"folder" accessibilityDescription: nil];
+		toolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent image:image
+			target:self action:@selector(showInFinderFromToolbar:)];
+		// The tool tip is the name, the same as in the File menu.
+		[toolbarItem setToolTip: [toolbarItem label]];
+		return toolbarItem;
+	}
+
 	// added by mitsu --(H) Macro menu; macroButton
 	if ([itemIdent isEqual: kMacrosTID]) {
 		toolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:macroButton];
@@ -2503,6 +2528,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 					kMacrosTID,
 					kLaTeXPanelTID,
 					kMatrixPanelTID,
+					kShowInFinderTID,
 					NSToolbarPrintItemIdentifier,
 					NSToolbarCustomizeToolbarItemIdentifier,
 					NSToolbarFlexibleSpaceItemIdentifier,
@@ -2532,6 +2558,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 					kMacrosTID,
 					kLaTeXPanelTID,
 					kMatrixPanelTID,
+					kShowInFinderTID,
 					NSToolbarPrintItemIdentifier,
 					NSToolbarCustomizeToolbarItemIdentifier,
 					NSToolbarFlexibleSpaceItemIdentifier,
@@ -2578,6 +2605,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
                     kSharingKKTID,
 					kSplitKKTID,
                     kToolsKKTID,
+                    kShowInFinderTID,
 					NSToolbarPrintItemIdentifier,
 					NSToolbarCustomizeToolbarItemIdentifier,
 					NSToolbarFlexibleSpaceItemIdentifier,
@@ -2616,6 +2644,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 					kSyncMarksTID,
                     kSplitKKTID,
                     kToolsKKTID,
+                    kShowInFinderTID,
                     NSToolbarPrintItemIdentifier,
 					NSToolbarCustomizeToolbarItemIdentifier,
 					NSToolbarFlexibleSpaceItemIdentifier,
@@ -2639,6 +2668,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
                     skMacrosTID,
                     kLaTeXPanelTID,
                     kMatrixPanelTID,
+                    kShowInFinderTID,
 					skTagsTID,
                     skLabelsTID, //NDS Added
 					skTemplatesID,
@@ -2679,6 +2709,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
                     skMacrosTID,
                     kLaTeXPanelTID,
                     kMatrixPanelTID,
+                    kShowInFinderTID,
 					skTagsTID,
                     skLabelsTID, //NDS Added
 					skTemplatesID,
@@ -2815,6 +2846,11 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 // -----------------------------------------------------------------------------
 // this is based on validateMenuItem
 
+- (void) showInFinderFromToolbar: (NSToolbarItem *)sender
+{
+	[self showFilesInFinder: TSFinderFilesForToolbar([[sender toolbar] identifier])];
+}
+
 - (BOOL) validateToolbarItem: (NSToolbarItem *) toolbarItem {
     // Actionless NSMenuToolbarItems are updated explicitly on document, layout
     // and active-pane changes; NSToolbar does not validate them here.
@@ -2835,6 +2871,9 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 	//enable =  [super validateMenuItem: toolbarItem];
     
 	enable = YES;
+
+	if ([itemID isEqual: kShowInFinderTID])
+		return [self canShowFilesInFinder: TSFinderFilesForToolbar(toolbarID)];
 
 	if (fileIsTex) {
 
