@@ -2175,11 +2175,13 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 	*placedOut = [placed count] ? placed : nil;
 }
 
-// Whether Placed has an item equal to this one.
+// Whether Placed has an item equal to this one at a place this version shows (one kept unread elsewhere does not
+// stand for it).
 - (BOOL)value:(NSDictionary *)current hasItem:(NSDictionary *)item
 {
-	for (id entry in [TSAs(current[TSPlacedKey], [NSDictionary class]) allValues])
-		if (TSLaTeXPanelPropertyListsEqual(entry, item))
+	NSDictionary *placed = TSAs(current[TSPlacedKey], [NSDictionary class]);
+	for (NSString *key in placed)
+		if (TSIsRecognizedPlaced(key, placed[key], self.places) && TSLaTeXPanelPropertyListsEqual(placed[key], item))
 			return YES;
 	return NO;
 }

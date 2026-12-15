@@ -2262,6 +2262,17 @@ static void CheckRepeatsBeforeFormerCustom(void)
 	now = defaults.values[TSLaTeXPanelButtonsKey][@"Placed"];
 	Check(now.count == 3 && defaults.values[TSLaTeXPanelButtonsKey][@"Custom"] == nil && Backups(home).count == 1,
 		  [NSString stringWithFormat:@"repeats across Placed and the former Custom: a Boolean and a number are not the same value, three buttons (%@)", now]);
+	// B kept unread at 12, a place of a button TeXShop comes with, does not stand for the B of the former Custom: that one
+	// is placed at 19 under identifiers of its own, and 12 is kept as it is (audit 6-1).
+	defaults = [TSMemoryDefaults new];
+	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Placed": @{@"Customized.18": one, @"Customized.12": two}, @"Custom": @[two]});
+	store = MakeStore(defaults, &home);
+	[store migrateIfNeeded];
+	now = defaults.values[TSLaTeXPanelButtonsKey][@"Placed"];
+	TSLaTeXPanelButton *moved = [store placedButtonOfTag:19 inGroup:@"Customized"];
+	Check(now.count == 3 && [now[@"Customized.12"] isEqual:two] && [now[@"Customized.18"] isEqual:one] && [moved.displayedShape.command isEqual:@"\\B"]
+		  && !TSLaTeXPanelIdentifiersMatch(moved.identifier, c) && defaults.values[TSLaTeXPanelButtonsKey][@"Custom"] == nil,
+		  [NSString stringWithFormat:@"an item kept unread at a place not shown does not stand for a former custom button (%@)", now]);
 	// Both in the former Custom: two buttons.
 	defaults = [TSMemoryDefaults new];
 	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Custom": @[boolB, numberB], @"Placed": @{}});

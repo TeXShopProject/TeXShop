@@ -14,7 +14,8 @@ from source_tree import include_args, source_file
 root = Path(__file__).resolve().parents[1]
 store_source = source_file(root, 'TSLaTeXPanelStore.m')
 MUTATIONS = {
-    'audit 5-1: Placed and the former Custom compared with isEqual:': ('		if (TSLaTeXPanelPropertyListsEqual(entry, item))', '		if ([entry isEqual:item])'),
+    'audit 6-1: an item kept unread stands for a former custom button': ('		if (TSIsRecognizedPlaced(key, placed[key], self.places) && TSLaTeXPanelPropertyListsEqual(placed[key], item))', '		if (TSLaTeXPanelPropertyListsEqual(placed[key], item))'),
+    'audit 5-1: Placed and the former Custom compared with isEqual:': ('&& TSLaTeXPanelPropertyListsEqual(placed[key], item))', '&& [placed[key] isEqual:item])'),
     'audit 5-1: the former Custom compared with containsObject:': ('				same = same || TSLaTeXPanelPropertyListsEqual(one, element);', '				same = same || [one isEqual:element];'),
     'chosen by place': ('	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]);\n', '	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]); if (chosen && [TSAs(entry[TSShapesKey], [NSArray class]) count]) chosen = [TSAs([entry[TSShapesKey] firstObject], [NSDictionary class])[TSIDKey] description];\n'),
     'unknown dropped': ('		if (![known containsObject:key])\n			entry[key] = old[key];\n', '		if (NO)\n			entry[key] = old[key];\n'),
