@@ -1404,17 +1404,6 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	return [name length] ? name : [self titleOf:button];
 }
 
-// Nothing written in any of its shapes.
-- (BOOL)isBlank:(TSLaTeXPanelButton *)button
-{
-	if ([button.explicitTitle length])
-		return NO;
-	for (TSLaTeXPanelShape *shape in button.shapes)
-		if (![shape isBlank])
-			return NO;
-	return YES;
-}
-
 - (IBAction)resetOrDeleteButton:(id)sender
 {
 	[self commitPendingEdit];
@@ -1425,8 +1414,8 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 		return;
 	}
 	BOOL custom = TSLaTeXPanelIsUserIdentifier(identifier);
-	// A custom button with nothing in it has nothing to lose.
-	if (custom && [self isBlank:button]) {
+	// A custom button with nothing written in it, its items not shown too, has nothing to lose.
+	if (custom && [self.store isBlankToDelete:identifier]) {
 		[self deleteButton:identifier];
 		return;
 	}

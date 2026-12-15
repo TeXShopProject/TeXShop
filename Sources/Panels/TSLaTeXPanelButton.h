@@ -96,18 +96,16 @@ FOUNDATION_EXPORT NSArray<NSString *> *TSLaTeXPanelDistinctNames(NSArray<NSStrin
 
 @interface TSLaTeXPanelButton : NSObject <NSCopying>
 
-- (instancetype)initWithIdentifier:(NSString *)identifier group:(NSString *)group explicitTitle:(nullable NSString *)explicitTitle
+- (instancetype)initWithIdentifier:(NSString *)identifier group:(NSString *)group
 							shapes:(NSArray<TSLaTeXPanelShape *> *)shapes chosenShapeIdentifier:(nullable NSString *)chosenShapeIdentifier
 			defaultShapeIdentifier:(nullable NSString *)defaultShapeIdentifier NS_DESIGNATED_INITIALIZER;
 /// A button with no default shape: one of the user's.
-- (instancetype)initWithIdentifier:(NSString *)identifier group:(NSString *)group explicitTitle:(nullable NSString *)explicitTitle
+- (instancetype)initWithIdentifier:(NSString *)identifier group:(NSString *)group
 							shapes:(NSArray<TSLaTeXPanelShape *> *)shapes chosenShapeIdentifier:(nullable NSString *)chosenShapeIdentifier;
 - (instancetype)init NS_UNAVAILABLE;
 
 @property (readonly, copy) NSString *identifier;
 @property (readonly, copy) NSString *group;
-/// The title the user gave a custom button; nil when it shows the name of what it inserts.
-@property (readonly, copy, nullable) NSString *explicitTitle;
 @property (readonly, copy) NSArray<TSLaTeXPanelShape *> *shapes;
 /// The shape chosen to be shown, as kept (Chosen); nil when none is kept, and the implicit shape is shown.
 @property (readonly, copy, nullable) NSString *chosenShapeIdentifier;
@@ -138,7 +136,6 @@ FOUNDATION_EXPORT NSArray<NSString *> *TSLaTeXPanelDistinctNames(NSArray<NSStrin
 
 - (TSLaTeXPanelButton *)buttonWithShapes:(NSArray<TSLaTeXPanelShape *> *)shapes;
 - (TSLaTeXPanelButton *)buttonWithChosenShapeIdentifier:(nullable NSString *)identifier;
-- (TSLaTeXPanelButton *)buttonWithExplicitTitle:(nullable NSString *)title;
 /// The same button with the command of one shape changed; the button itself when it has no such shape.
 - (TSLaTeXPanelButton *)buttonWithCommand:(NSString *)command ofShape:(NSString *)shapeIdentifier;
 /// A custom button of the user's with what this one shows: a new identifier, and each shape under a new identifier

@@ -234,6 +234,9 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 /// Whether a button can be deleted (§2.1 the range, §2.3 the conditions): a button of the user's (a UUID) shown, with
 /// Placed sound. The buttons TeXShop comes with are never deleted.
 - (BOOL)canDeleteButton:(NSString *)identifier;
+/// Whether deleting a button of the user's loses nothing written: nothing in any shape of every recognized item of its
+/// identifier in Placed, the ones not shown too.
+- (BOOL)isBlankToDelete:(NSString *)identifier;
 
 #pragma mark Changes
 

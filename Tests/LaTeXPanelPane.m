@@ -411,6 +411,21 @@ static double InkLuminance(NSImage *picture, NSAppearanceName name)
 // The checks of the pane itself: LaTeXPanelSettingsPane.inc.
 #include "LaTeXPanelSettingsPane.inc"
 
+// The button with a title given to each of its shapes (a button has no name of its own: its shapes have titles).
+static TSLaTeXPanelButton *Named(TSLaTeXPanelButton *button, NSString *title)
+{
+	NSMutableArray<TSLaTeXPanelShape *> *shapes = [NSMutableArray array];
+	for (TSLaTeXPanelShape *shape in button.shapes)
+		[shapes addObject:[shape shapeWithTitle:title]];
+	return [button buttonWithShapes:shapes];
+}
+
+// The title given to the shape a button shows (else to its first shape).
+static NSString *_Nullable NameOf(TSLaTeXPanelButton *_Nullable button)
+{
+	return (button.displayedShape ?: button.shapes.firstObject).title;
+}
+
 // The LaTeX Panel with the pane on the same store: every button saves what is typed first; Edit Button… and
 // the gear ask for Settings, and fail while a sheet is open.
 static void CheckPanel(NSString *nib)
@@ -1211,11 +1226,11 @@ static void CheckPanel(NSString *nib)
 		PanelVisibleForCheck = NO;
 		[panel pdfWindowDidBecomeKey:nil];
 		NSString *customOne = @"u:00000000-0000-0000-0000-000000000731";
-		[store placeButton:[[TSLaTeXPanelButton alloc] initWithIdentifier:customOne group:TSLaTeXPanelGroupCustomized explicitTitle:@"Mine"
-			shapes:@[[[TSLaTeXPanelShape alloc] initWithIdentifier:@"u:00000000-0000-0000-0001-000000000731" command:@"\\mine" defaultCommand:nil pictureName:nil]]
+		[store placeButton:[[TSLaTeXPanelButton alloc] initWithIdentifier:customOne group:TSLaTeXPanelGroupCustomized
+			shapes:@[[[[TSLaTeXPanelShape alloc] initWithIdentifier:@"u:00000000-0000-0000-0001-000000000731" command:@"\\mine" defaultCommand:nil pictureName:nil] shapeWithTitle:@"Mine"]]
 			chosenShapeIdentifier:nil] atTag:18 inGroup:TSLaTeXPanelGroupCustomized];
 		NSInteger laidOut = (NSInteger)LayOutCount;
-		[store modifyButton:customOne using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) { return [b buttonWithExplicitTitle:@"Audit"]; }];
+		[store modifyButton:customOne using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) { return Named(b, @"Audit"); }];
 		Check(!TSLaTeXPanelLayout.panelShown && (NSInteger)LayOutCount == laidOut + 1 && told == toldNarrower && NSMinX(panelWindow.frame) == 1100 && kept() == 1100,
 			  [NSString stringWithFormat:@"twenty-first 01: hidden partly off the screen, a custom title changed: laid out again, not moved (laid out %ld, %@)", (long)((NSInteger)LayOutCount - laidOut), state()]);
 		PanelVisibleForCheck = YES;
@@ -1400,7 +1415,7 @@ static void CheckPanel(NSString *nib)
 					case 15:
 						titleTurn++;
 						[store modifyButton:customId using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
-							return [b buttonWithExplicitTitle:titleTurn % 2 ? @"Audit" : @"Audit 2"]; }];
+							return Named(b, titleTurn % 2 ? @"Audit" : @"Audit 2"); }];
 						break;
 				}
 				BOOL shownAfter = mOpen && mActive && mSpace;

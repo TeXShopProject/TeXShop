@@ -203,6 +203,46 @@ static BOOL TSIsRecognizedPlaced(NSString *key, id _Nullable value, NSSet<NSStri
 	return [places containsObject:key] && identifier != nil && TSLaTeXPanelIsUserIdentifier(identifier);
 }
 
+// The shapes of a button of the user's with the name earlier versions gave the whole button (Title of its entry) as
+// the title of each shape that has no title of its own, so that the button shows and is found by what it showed (an
+// icon given to a shape still shows); the shapes as they are for no name or an empty one (which showed the name of
+// what the shape inserts).
+static NSArray<TSLaTeXPanelShape *> *TSShapesWithButtonName(NSArray<TSLaTeXPanelShape *> *shapes, NSString *_Nullable name)
+{
+	if (![name length])
+		return shapes;
+	NSMutableArray<TSLaTeXPanelShape *> *named = [NSMutableArray arrayWithCapacity:[shapes count]];
+	for (TSLaTeXPanelShape *shape in shapes)
+		[named addObject:shape.title == nil ? [shape shapeWithTitle:name] : shape];
+	return named;
+}
+
+// An item of a button of the user's under a new identifier, its shapes too (the one chosen with them).
+static NSDictionary *TSItemWithNewIdentifiers(NSDictionary *item)
+{
+	NSMutableDictionary *copy = [item mutableCopy];
+	copy[TSIDKey] = TSLaTeXPanelNewUserIdentifier();
+	NSMutableArray *shapes = [NSMutableArray array];
+	NSMutableDictionary<NSString *, NSString *> *renamed = [NSMutableDictionary dictionary];
+	for (id element in TSAs(item[TSShapesKey], [NSArray class])) {
+		NSDictionary *shape = TSAs(element, [NSDictionary class]);
+		NSString *identifier = TSAs(shape[TSIDKey], [NSString class]);
+		if (shape == nil || identifier == nil) {
+			[shapes addObject:element];
+			continue;
+		}
+		NSMutableDictionary *renamedShape = [shape mutableCopy];
+		renamedShape[TSIDKey] = renamed[identifier] ?: (renamed[identifier] = TSLaTeXPanelNewUserIdentifier());
+		[shapes addObject:renamedShape];
+	}
+	if (item[TSShapesKey] != nil)
+		copy[TSShapesKey] = shapes;
+	NSString *chosen = TSAs(item[TSChosenKey], [NSString class]);
+	if (chosen != nil && renamed[chosen] != nil)
+		copy[TSChosenKey] = renamed[chosen];
+	return copy;
+}
+
 // Whether the container of the stored value under the key (Buttons, Placed) is absent or a dictionary.
 static BOOL TSContainerIsSound(NSDictionary *_Nullable value, NSString *key)
 {
@@ -789,10 +829,12 @@ static BOOL TSSharedStoreSet;
 		return original;
 	NSArray<TSLaTeXPanelShape *> *shapes = [self shapesOfEntry:entry original:original places:NULL rescued:NULL];
 	NSString *chosen = TSAs(entry[TSChosenKey], [NSString class]);
-	// A button of the user's in an empty place (original nil) may have a name.
-	NSString *title = original == nil ? TSAs(entry[TSTitleKey], [NSString class]) : nil;
+	// A button of the user's in an empty place (original nil) may have the name earlier versions gave the whole button:
+	// it is the title of each of its shapes that has none of its own (TSShapesWithButtonName), and goes once it is written.
+	if (original == nil)
+		shapes = TSShapesWithButtonName(shapes, TSAs(entry[TSTitleKey], [NSString class]));
 	// The default shape is the catalog's, never read from the entry (a Default there is a key this version does not know).
-	return [[TSLaTeXPanelButton alloc] initWithIdentifier:identifier group:group explicitTitle:title shapes:shapes chosenShapeIdentifier:chosen
+	return [[TSLaTeXPanelButton alloc] initWithIdentifier:identifier group:group shapes:shapes chosenShapeIdentifier:chosen
 								   defaultShapeIdentifier:original.defaultShapeIdentifier];
 }
 
@@ -955,6 +997,34 @@ static BOOL TSSharedStoreSet;
 		return NO;
 	NSDictionary *current = self.state == TSLaTeXPanelStoredStateCurrent ? self.storedValue : @{};
 	return [self value:current deletingButton:identifier] != nil;
+}
+
+- (BOOL)isBlankToDelete:(NSString *)identifier
+{
+	[self takeInStoredValue];
+	if (self.state != TSLaTeXPanelStoredStateCurrent)
+		return NO;
+	NSDictionary *placed = TSAs(self.storedValue[TSPlacedKey], [NSDictionary class]);
+	for (NSString *key in placed) {
+		if (!TSIsRecognizedPlaced(key, placed[key], self.places) || !TSLaTeXPanelIdentifiersMatch(TSElementIdentifier(placed[key]), identifier))
+			continue;
+		NSDictionary *entry = placed[key];
+		// A name earlier versions gave the whole button is something written too.
+		if ([TSAs(entry[TSTitleKey], [NSString class]) length])
+			return NO;
+		TSLaTeXPanelButton *button = [self button:identifier group:self.groupOfPlace[key] original:nil entry:entry];
+		for (TSLaTeXPanelShape *shape in button.shapes)
+			if (![shape isBlank])
+				return NO;
+		// What this version does not read in the item (unknown keys, shapes left out) is not judged blank.
+		NSUInteger listed = [TSAs(entry[TSShapesKey], [NSArray class]) count];
+		if (listed != [button.shapes count] || entry[TSShapesKey] == nil)
+			return NO;
+		for (NSString *field in entry)
+			if (![@[TSIDKey, TSShapesKey, TSChosenKey, TSTitleKey] containsObject:field])
+				return NO;
+	}
+	return YES;
 }
 
 // How many recognized raw items have the identifier (§2.3 principle B): items of Placed whose keys are empty places,
@@ -1217,10 +1287,7 @@ static BOOL TSSharedStoreSet;
 	if (button.chosenShapeIdentifier != nil)
 		entry[TSChosenKey] = button.chosenShapeIdentifier;
 	if (custom) {
-		if (button.explicitTitle != nil)
-			entry[TSTitleKey] = button.explicitTitle;
-		else if ([TSAs(old[TSTitleKey], [NSString class]) isEqualToString:@""])
-			entry[TSTitleKey] = @"";
+		// The name of the whole button of earlier versions is in the titles of its shapes now (TSShapesWithButtonName).
 		NSString *oldIdentifier = TSAs(old[TSIDKey], [NSString class]);
 		entry[TSIDKey] = TSLaTeXPanelIdentifiersMatch(oldIdentifier, button.identifier) ? oldIdentifier : button.identifier;
 	}
@@ -1505,7 +1572,7 @@ static BOOL TSSharedStoreSet;
 		return nil;
 	NSMutableDictionary *placed = [TSAs(current[TSPlacedKey], [NSDictionary class]) mutableCopy] ?: [NSMutableDictionary dictionary];
 	TSLaTeXPanelButton *placedButton = [[TSLaTeXPanelButton alloc] initWithIdentifier:button.identifier group:self.groupOfPlace[key]
-		explicitTitle:button.explicitTitle shapes:button.shapes chosenShapeIdentifier:button.chosenShapeIdentifier];
+		shapes:button.shapes chosenShapeIdentifier:button.chosenShapeIdentifier];
 	placed[key] = [self entryOfButton:placedButton old:nil];
 	return [self value:current settingPlaced:placed];
 }
@@ -1522,7 +1589,7 @@ static BOOL TSSharedStoreSet;
 {
 	TSLaTeXPanelShape *shape = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:@"" defaultCommand:nil pictureName:nil];
 	TSLaTeXPanelButton *button = [[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:group
-																 explicitTitle:nil shapes:@[shape] chosenShapeIdentifier:nil];
+																 shapes:@[shape] chosenShapeIdentifier:nil];
 	TSLaTeXPanelStoreWrite *write = [self placeButton:button atTag:tag inGroup:group];
 	if (made)
 		*made = write != nil ? [self buttonWithIdentifier:button.identifier] : nil;
@@ -2094,10 +2161,12 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 		BOOL titleAsItCame = i < [titles count] && [title isEqualToString:titles[i]];
 		if (titleAsItCame && i < [commands count] && [command isEqualToString:commands[i]])
 			continue;
+		// The name the button had is the title of its shape, unless it is the name of what the shape inserts.
 		BOOL ownTitle = titleAsItCame && TSLaTeXPanelInsertedName(command) != nil;
 		TSLaTeXPanelShape *shape = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:command defaultCommand:nil pictureName:nil];
+		shape = TSShapesWithButtonName(@[shape], ownTitle ? nil : title).firstObject;
 		TSLaTeXPanelButton *button = [[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:TSLaTeXPanelGroupCustomized
-																	 explicitTitle:ownTitle ? nil : title shapes:@[shape] chosenShapeIdentifier:nil];
+																			shapes:@[shape] chosenShapeIdentifier:nil];
 		[items addObject:[self entryOfButton:button old:nil]];
 		[tags addObject:@(i)];
 	}
@@ -2110,6 +2179,15 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 // empty place: one of the user's as it is; one TeXShop came with only with what the user put in it (a shape of the
 // user's, a command changed, its name and the shape chosen among those), under a new identifier, and nothing when
 // there is none of that (the Document page has its buttons).
+// Whether Placed has an item equal to this one.
+- (BOOL)value:(NSDictionary *)current hasItem:(NSDictionary *)item
+{
+	for (id entry in [TSAs(current[TSPlacedKey], [NSDictionary class]) allValues])
+		if ([entry isEqual:item])
+			return YES;
+	return NO;
+}
+
 - (NSDictionary *_Nullable)itemOfFormerCustomElement:(NSDictionary *)element
 {
 	NSString *identifier = TSElementIdentifier(element);
@@ -2133,10 +2211,18 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 			[shapes addObject:@{TSIDKey: made, TSCommandKey: command}];
 		}
 	}
-	if ([shapes count] == 0)
-		return nil;
-	NSMutableDictionary *item = [@{TSIDKey: TSLaTeXPanelNewUserIdentifier(), TSShapesKey: shapes} mutableCopy];
 	NSString *title = TSAs(element[TSTitleKey], [NSString class]);
+	// Only renamed: the command the button had then, under the name the user gave it, as a button of the user's; nothing
+	// when the name is the one it came with, or the command it had is not known.
+	if ([shapes count] == 0) {
+		NSInteger number = [identifier hasPrefix:@"Customized."] ? [[identifier substringFromIndex:[@"Customized." length]] integerValue] : -1;
+		NSArray<NSString *> *titles = self.catalog.legacyCustomTitles, *commands = self.catalog.legacyCustomCommands;
+		if (![title length] || number < 0 || number >= (NSInteger)[commands count] || ![commands[(NSUInteger)number] length]
+			|| (number < (NSInteger)[titles count] && [title isEqualToString:titles[(NSUInteger)number]]))
+			return nil;
+		[shapes addObject:@{TSIDKey: TSLaTeXPanelNewUserIdentifier(), TSCommandKey: commands[(NSUInteger)number]}];
+	}
+	NSMutableDictionary *item = [@{TSIDKey: TSLaTeXPanelNewUserIdentifier(), TSShapesKey: shapes} mutableCopy];
 	if (title != nil)
 		item[TSTitleKey] = title;
 	NSString *chosen = TSAs(element[TSChosenKey], [NSString class]);
@@ -2160,6 +2246,7 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 	NSMutableArray *kept = [NSMutableArray array];
 	NSMutableIndexSet *taken = [NSMutableIndexSet indexSet];
 	NSMutableSet<NSString *> *seen = [NSMutableSet set];
+	NSMutableDictionary<NSString *, NSDictionary *> *first = [NSMutableDictionary dictionary];
 	NSUInteger place = 0;
 	for (NSUInteger i = 0; i < [list count]; i++) {
 		NSDictionary *element = TSAs(list[i], [NSDictionary class]);
@@ -2168,14 +2255,25 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 		if (identifier == nil || !(TSLaTeXPanelIsUserIdentifier(identifier) || [identifier hasPrefix:@"Customized."]))
 			continue;
 		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);
+		[taken addIndex:i];
+		NSDictionary *item = [self itemOfFormerCustomElement:element];
+		// A later element of an identifier was not shown: the same as the first goes; another one, and a button of the
+		// user's whose identifier is in use already, are kept under new identifiers (the original is in the backups).
+		// (They were not shown, and have no place of their own.)
 		if ([seen containsObject:normalized]) {
-			[taken addIndex:i];
+			if (item != nil && ![first[normalized] isEqual:element] && ![self value:current hasItem:item]) {
+				[items addObject:TSItemWithNewIdentifiers(item)];
+				[tags addObject:@(-1)];
+			}
 			continue;
 		}
 		[seen addObject:normalized];
-		NSDictionary *item = [self itemOfFormerCustomElement:element];
-		[taken addIndex:i];
-		if (item != nil && [self recognizedItemCountOf:TSElementIdentifier(item) in:current] == 0) {
+		first[normalized] = element;
+		if (item != nil && [self recognizedItemCountOf:TSElementIdentifier(item) in:current] > 0 && ![self value:current hasItem:item])
+			item = TSItemWithNewIdentifiers(item);
+		else if (item != nil && [self recognizedItemCountOf:TSElementIdentifier(item) in:current] > 0)
+			item = nil;
+		if (item != nil) {
 			[items addObject:item];
 			[tags addObject:@(place)];
 		}
@@ -2193,6 +2291,31 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 	next[TSPlacedKey] = [placed count] ? placed : nil;
 	next[TSCustomKey] = [kept count] ? kept : nil;
 	return next;
+}
+
+// The stored value with the later recognized items of an identifier of the user's in Placed (not shown: the first in
+// the order of the places is) under new identifiers of their own when they have something else in them, so that they
+// are shown and deleting one never takes another along; an item the same as the first stays. Nil when nothing changes.
+- (NSDictionary *_Nullable)valueSplittingRepeatedPlaced:(NSDictionary *)current
+{
+	if (!TSContainerIsSound(current, TSPlacedKey))
+		return nil;
+	NSMutableDictionary *placed = [TSAs(current[TSPlacedKey], [NSDictionary class]) mutableCopy];
+	NSMutableDictionary<NSString *, id> *first = [NSMutableDictionary dictionary];
+	BOOL changed = NO;
+	for (NSString *key in self.placeKeys) {
+		id item = placed[key];
+		if (item == nil || !TSIsRecognizedPlaced(key, item, self.places) || !TSLaTeXPanelIsUserIdentifier(TSElementIdentifier(item)))
+			continue;
+		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(TSElementIdentifier(item));
+		if (first[normalized] == nil)
+			first[normalized] = item;
+		else if (!TSLaTeXPanelPropertyListsEqual(first[normalized], item)) {
+			placed[key] = TSItemWithNewIdentifiers(item);
+			changed = YES;
+		}
+	}
+	return changed ? [self value:current settingPlaced:placed] : nil;
 }
 
 // The shapes the former versions kept as chosen (LaTeXPanelShapes: key, number), as Chosen of their buttons, by the
@@ -2225,9 +2348,21 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 
 - (TSLaTeXPanelMigrationResult)migrateIfNeeded
 {
-	// The custom buttons of the former layout of the Document page go to empty places first.
+	// The custom buttons of the former layout of the Document page go to empty places first, the stored value as it
+	// is kept in the backups before (nothing is written when it cannot be kept).
+	__block id keptValue = nil;
+	// Items of the user's repeated in Placed with something else in them get identifiers of their own the same way.
 	[self writeWithOrigin:TSLaTeXPanelChangeOriginMigration exhausted:NULL make:^NSDictionary *(NSDictionary *current) {
-		return [self valueTakingFormerCustomList:current];
+		NSDictionary *taken = [self valueTakingFormerCustomList:current] ?: current;
+		NSDictionary *next = [self valueSplittingRepeatedPlaced:taken] ?: taken;
+		if ([next isEqual:current])
+			return nil;
+		if (![keptValue isEqual:current]) {
+			if ([self keepInBackups:current] == nil)
+				return nil;
+			keptValue = current;
+		}
+		return next;
 	}];
 	__block TSLaTeXPanelMigrationResult result = TSLaTeXPanelMigrationResultNotNeeded;
 	BOOL exhausted = NO;

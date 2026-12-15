@@ -13,6 +13,21 @@
 #import <Cocoa/Cocoa.h>
 #import "TSLaTeXPanelCatalog.h"
 
+// The button with a title given to each of its shapes (a button has no name of its own: its shapes have titles).
+static TSLaTeXPanelButton *Named(TSLaTeXPanelButton *button, NSString *title)
+{
+	NSMutableArray<TSLaTeXPanelShape *> *shapes = [NSMutableArray array];
+	for (TSLaTeXPanelShape *shape in button.shapes)
+		[shapes addObject:[shape shapeWithTitle:title]];
+	return [button buttonWithShapes:shapes];
+}
+
+// The title given to the shape a button shows (else to its first shape).
+static NSString *_Nullable NameOf(TSLaTeXPanelButton *_Nullable button)
+{
+	return (button.displayedShape ?: button.shapes.firstObject).title;
+}
+
 static int failures, passes;
 static void Check(BOOL ok, NSString *what)
 {
@@ -44,7 +59,9 @@ static TSLaTeXPanelShape *Shape(NSString *identifier)
 static TSLaTeXPanelButton *UserButton(NSString *group, NSString *_Nullable title, NSString *command)
 {
 	TSLaTeXPanelShape *shape = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:command defaultCommand:nil pictureName:nil];
-	return [[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:group explicitTitle:title shapes:@[shape] chosenShapeIdentifier:nil];
+	if (title != nil)
+		shape = [shape shapeWithTitle:title];
+	return [[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:group shapes:@[shape] chosenShapeIdentifier:nil];
 }
 
 static NSString *Describe(id value)
@@ -239,15 +256,15 @@ static void CheckTitleRules(void)
 	// A name the user gave comes first; the names of the shapes are still those of their commands.
 	TSLaTeXPanelButton *lessons = UserButton(@"Greek", @"授業用", @"\\digamma"), *exercises = UserButton(@"Greek", @"演習用", @"\\digamma");
 	Check([[Catalog faceOfButton:lessons language:@"ja"].title isEqual:@"授業用"] && [[Catalog faceOfButton:exercises language:@"ja"].accessibilityLabel isEqual:@"演習用"]
-		  && [[Catalog nameOfButton:lessons language:@"ja"] isEqual:@"授業用"] && [[Catalog nameOfShape:lessons.shapes[0] language:@"ja"] isEqual:@"\\digamma"],
-		  @"names: buttons named 授業用 and 演習用 are told apart; their shapes are \\digamma");
+		  && [[Catalog nameOfButton:lessons language:@"ja"] isEqual:@"授業用"] && [[Catalog nameOfShape:lessons.shapes[0] language:@"ja"] isEqual:@"授業用"],
+		  @"names: buttons titled 授業用 and 演習用 are told apart; the title is their shapes'");
 	TSLaTeXPanelButton *emptyName = UserButton(TSLaTeXPanelGroupCustomized, @"", @"plain text");
 	Check([[Catalog faceOfButton:emptyName language:nil].title isEqual:@"plain text"] && [[Catalog nameOfButton:emptyName language:nil] isEqual:@"plain text"], @"names: an empty name is no name");
 	// Drafts only: every shape of the button emptied.
 	TSLaTeXPanelButton *draft = Button(@"Customized.5");
 	for (TSLaTeXPanelShape *shape in Button(@"Customized.5").shapes)
 		draft = [draft buttonWithCommand:@"" ofShape:shape.identifier];
-	draft = [draft buttonWithExplicitTitle:@"Section"];
+	draft = Named(draft, @"Section");
 	TSLaTeXPanelFace *face = [Catalog faceOfButton:draft language:nil];
 	Check([face.title isEqual:@"Section"] && [face.accessibilityLabel isEqual:@"Section"] && !face.enabled, @"titles: a button of drafts only keeps its name and cannot be pressed");
 	TSLaTeXPanelButton *bare = [Button(@"Customized.3") buttonWithCommand:@"" ofShape:@"Customized.3/subsection"];

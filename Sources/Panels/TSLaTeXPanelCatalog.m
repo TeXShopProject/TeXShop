@@ -140,7 +140,7 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 				if (!own)
 					return nil;
 			}
-			TSLaTeXPanelButton *model = [[TSLaTeXPanelButton alloc] initWithIdentifier:identifier group:name explicitTitle:nil
+			TSLaTeXPanelButton *model = [[TSLaTeXPanelButton alloc] initWithIdentifier:identifier group:name
 																				shapes:shapeModels chosenShapeIdentifier:nil defaultShapeIdentifier:defaultShape];
 			[models addObject:model];
 			byIdentifier[identifier] = model;
@@ -447,9 +447,6 @@ static NSString *TSEmptyTitle(void)
 
 - (NSString *)nameOfButton:(TSLaTeXPanelButton *)button language:(NSString *)language
 {
-	NSString *name = button.explicitTitle;
-	if ([name length])
-		return name;
 	TSLaTeXPanelShape *shape = button.displayedShape;
 	if (shape != nil)
 		return [self nameOfShape:shape language:language];
@@ -474,12 +471,9 @@ static NSString *TSEmptyTitle(void)
 {
 	TSLaTeXPanelButton *original = [self defaultButtonWithIdentifier:button.identifier];
 	TSLaTeXPanelShape *shape = button.displayedShape;
-	NSString *name = button.explicitTitle;
 	if (shape == nil) {
-		// Only drafts: the button cannot be pressed, and has its name, the present title of its default shape as it
-		// came (else of the first shape it came with), or a word for empty.
-		if ([name length])
-			return [[TSLaTeXPanelFace alloc] initWithTitle:name pictureName:nil accessibilityLabel:name enabled:NO];
+		// Only drafts: the button cannot be pressed, and has the title or icon of its draft, the present title of its
+		// default shape as it came (else of the first shape it came with), or a word for empty.
 		// A draft given a title or an icon shows it.
 		TSLaTeXPanelShape *draft = button.chosenShape ?: [button.shapes firstObject];
 		if ([draft.iconName length] || [draft.title length]) {
@@ -493,8 +487,6 @@ static NSString *TSEmptyTitle(void)
 			return face;
 		return [[TSLaTeXPanelFace alloc] initWithTitle:TSEmptyTitle() pictureName:nil accessibilityLabel:TSEmptyTitle() enabled:NO];
 	}
-	if ([name length])
-		return [[TSLaTeXPanelFace alloc] initWithTitle:name pictureName:nil accessibilityLabel:name enabled:YES];
 	NSString *spoken = [self nameOfShape:shape language:language];
 	// The icon of the shape (rule i), unless it shows its title; else its title (rule ii), else the name of what it
 	// inserts (rule iii), else a few of its characters (rule iv). The command changed changes neither the icon nor a

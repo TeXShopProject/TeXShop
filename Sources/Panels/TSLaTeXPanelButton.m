@@ -350,14 +350,13 @@ static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 
 @implementation TSLaTeXPanelButton
 
-- (instancetype)initWithIdentifier:(NSString *)identifier group:(NSString *)group explicitTitle:(NSString *)explicitTitle
+- (instancetype)initWithIdentifier:(NSString *)identifier group:(NSString *)group
 							shapes:(NSArray<TSLaTeXPanelShape *> *)shapes chosenShapeIdentifier:(NSString *)chosenShapeIdentifier
 			defaultShapeIdentifier:(NSString *)defaultShapeIdentifier
 {
 	if ((self = [super init])) {
 		_identifier = [identifier copy];
 		_group = [group copy];
-		_explicitTitle = [explicitTitle length] ? [explicitTitle copy] : nil;
 		_shapes = [shapes copy];
 		_chosenShapeIdentifier = [chosenShapeIdentifier copy];
 		_defaultShapeIdentifier = [defaultShapeIdentifier copy];
@@ -365,10 +364,10 @@ static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 	return self;
 }
 
-- (instancetype)initWithIdentifier:(NSString *)identifier group:(NSString *)group explicitTitle:(NSString *)explicitTitle
+- (instancetype)initWithIdentifier:(NSString *)identifier group:(NSString *)group
 							shapes:(NSArray<TSLaTeXPanelShape *> *)shapes chosenShapeIdentifier:(NSString *)chosenShapeIdentifier
 {
-	return [self initWithIdentifier:identifier group:group explicitTitle:explicitTitle shapes:shapes chosenShapeIdentifier:chosenShapeIdentifier
+	return [self initWithIdentifier:identifier group:group shapes:shapes chosenShapeIdentifier:chosenShapeIdentifier
 			 defaultShapeIdentifier:nil];
 }
 
@@ -449,20 +448,14 @@ static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 
 - (TSLaTeXPanelButton *)buttonWithShapes:(NSArray<TSLaTeXPanelShape *> *)shapes
 {
-	return [[TSLaTeXPanelButton alloc] initWithIdentifier:self.identifier group:self.group explicitTitle:self.explicitTitle
+	return [[TSLaTeXPanelButton alloc] initWithIdentifier:self.identifier group:self.group
 												   shapes:shapes chosenShapeIdentifier:self.chosenShapeIdentifier defaultShapeIdentifier:self.defaultShapeIdentifier];
 }
 
 - (TSLaTeXPanelButton *)buttonWithChosenShapeIdentifier:(NSString *)identifier
 {
-	return [[TSLaTeXPanelButton alloc] initWithIdentifier:self.identifier group:self.group explicitTitle:self.explicitTitle
+	return [[TSLaTeXPanelButton alloc] initWithIdentifier:self.identifier group:self.group
 												   shapes:self.shapes chosenShapeIdentifier:identifier defaultShapeIdentifier:self.defaultShapeIdentifier];
-}
-
-- (TSLaTeXPanelButton *)buttonWithExplicitTitle:(NSString *)title
-{
-	return [[TSLaTeXPanelButton alloc] initWithIdentifier:self.identifier group:self.group explicitTitle:title
-												   shapes:self.shapes chosenShapeIdentifier:self.chosenShapeIdentifier defaultShapeIdentifier:self.defaultShapeIdentifier];
 }
 
 - (TSLaTeXPanelButton *)buttonWithCommand:(NSString *)command ofShape:(NSString *)shapeIdentifier
@@ -493,7 +486,7 @@ static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 	if ([shapes count] == 0)
 		[shapes addObject:[[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:@"" defaultCommand:nil pictureName:nil]];
 	TSLaTeXPanelButton *duplicate = [[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:self.group
-																	 explicitTitle:self.explicitTitle shapes:shapes chosenShapeIdentifier:chosen];
+																	 shapes:shapes chosenShapeIdentifier:chosen];
 	// The copy has no default shape: when it would show another shape than this button shows (its default shape at
 	// work, for a choice kept or not), the copy of the shape shown is chosen. This button's own value is not changed.
 	TSLaTeXPanelShape *shown = [self displayedShape];
@@ -511,7 +504,7 @@ static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 		return NO;
 	TSLaTeXPanelButton *other = object; // Swift: object as? TSLaTeXPanelButton
 	return [self.identifier isEqualToString:other.identifier] && [self.group isEqualToString:other.group]
-		&& TSEqualOrBothNil(self.explicitTitle, other.explicitTitle) && [self.shapes isEqualToArray:other.shapes]
+		&& [self.shapes isEqualToArray:other.shapes]
 		&& TSEqualOrBothNil(self.chosenShapeIdentifier, other.chosenShapeIdentifier)
 		&& TSEqualOrBothNil(self.defaultShapeIdentifier, other.defaultShapeIdentifier);
 }

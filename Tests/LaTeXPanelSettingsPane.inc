@@ -323,6 +323,31 @@ static void CheckSettingsPaneKeeping(void)
 	[pane showGroup:@"Greek" button:user];
 	[pane resetOrDeleteButton:nil];
 	Check([values[TSLaTeXPanelButtonsKey][@"Placed"] count] == 0, [NSString stringWithFormat:@"a deleted custom button takes its repeat with it (%@)", values[TSLaTeXPanelButtonsKey][@"Placed"]]);
+	// Audit 1-3: the one shown has nothing in it, its repeat has: asked first, not deleted at once.
+	values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Placed": @{@"Greek.30": @{@"ID": user, @"Shapes": @[Shape(@"u:00000000-0000-0000-0001-0000000000aa", @"")]},
+		@"Greek.31": @{@"ID": user, @"Shapes": @[Shape(@"u:00000000-0000-0000-0001-0000000000ab", @"valuable")]}}};
+	[store takeInStoredValue];
+	TSLaTeXPanelPaneController *keeping = MakeCountingPane(store, defaults, NSAlertSecondButtonReturn, NULL);
+	[keeping showGroup:@"Greek" button:user];
+	AlertsShown = 0;
+	[keeping resetOrDeleteButton:nil];
+	Check(AlertsShown == 1 && [values[TSLaTeXPanelButtonsKey][@"Placed"] count] == 2,
+		  [NSString stringWithFormat:@"an empty custom button with something in its repeat is asked about first (%lu alerts)", (unsigned long)AlertsShown]);
+	// Audit 1-1: a button kept with the name earlier versions gave it is found by that name; its title given later shows
+	// and is found instead.
+	values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Placed": @{@"Greek.30": @{@"ID": user, @"Title": @"OLDNAME", @"Shapes": @[Shape(@"u:00000000-0000-0000-0001-0000000000aa", @"\\x")]}}};
+	[store takeInStoredValue];
+	[pane showGroup:@"Greek" button:user];
+	[pane setSearchText:@"OLDNAME"];
+	BOOL foundOld = [pane.grid.matchingIdentifiers containsObject:user];
+	[pane setSearchText:@""];
+	[pane typeTitle:@"NEWNAME"];
+	[pane setSearchText:@"NEWNAME"];
+	BOOL foundNew = [pane.grid.matchingIdentifiers containsObject:user];
+	[pane setSearchText:@""];
+	TSLaTeXPanelGridCell *named = [pane.grid cellOfButton:user];
+	Check(foundOld && foundNew && [named.item.title isEqual:@"NEWNAME"] && values[TSLaTeXPanelButtonsKey][@"Placed"][@"Greek.30"][@"Title"] == nil,
+		  [NSString stringWithFormat:@"a former name is found, and the title given later shows instead (%d %d %@)", foundOld, foundNew, named.item.title]);
 	// A shape removed takes its repeats the panel does not show with it.
 	values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": @"Symbols.52/emptyset"}, @{@"ID": @"Symbols.52/emptyset", @"Command": @42}, Shape(@"Symbols.52/varnothing", @"\\vn")]}}};
 	[store takeInStoredValue];
