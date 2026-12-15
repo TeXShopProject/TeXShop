@@ -18,7 +18,7 @@ static const NSInteger TSKeyBindingMinimumRows = 6;
 // are written to the file as themselves.
 static NSArray<NSString *> *TSKeyBindingSymbols(void)
 {
-    return @[@"#SEL#", @"#INS#", @"#PASTE#", @"\n", @"\t", TSKeyBindingMark];
+    return TSPlaceholderInsertSymbols();
 }
 
 static NSString *TSKeyBindingSymbolTitle(NSString *symbol)
@@ -282,15 +282,8 @@ static NSString *TSKeyBindingInputCharacter(NSString *text)
     insert.bordered = NO;
     insert.identifier = @"keybindings.insert";
     [insert addItemWithTitle:NSLocalizedString(@"Insert", @"Key binding Insert menu")];
-    for (NSString *symbol in TSKeyBindingSymbols()) {
-        if ([symbol isEqualToString:@"\n"] || [symbol isEqualToString:TSKeyBindingMark]) [insert.menu addItem:[NSMenuItem separatorItem]];
-        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSKeyBindingSymbolTitle(symbol) action:@selector(insertSymbol:) keyEquivalent:@""];
-        item.target = self; item.representedObject = symbol;
-        [insert.menu addItem:item];
-    }
-    NSMenuItem *note = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Mark with Note", @"Key binding Insert menu") action:@selector(insertSymbol:) keyEquivalent:@""];
-    note.target = self; note.representedObject = [NSString stringWithFormat:@"%@‹›", TSKeyBindingMark];
-    [insert.menu addItem:note];
+    // The same items in the same order as Insert of Settings › LaTeX Panel.
+    TSAddPlaceholderInsertItems(insert.menu, self, @selector(insertSymbol:));
     insert.menu.delegate = self;
     self.insertButton = insert;
 

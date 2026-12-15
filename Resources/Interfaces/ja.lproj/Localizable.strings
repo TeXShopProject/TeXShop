@@ -732,9 +732,10 @@
 "Add Shape" = "字形を追加";
 "Always Show Button Outlines" = "ボタンの枠を常に表示";
 "Button Name" = "ボタンの名前";
-"Buttons that change: %lu. Buttons whose changes are lost: %lu." = "変わるボタン：%lu個。変更が失われるボタン：%lu個。";
-"Changed" = "変更あり";
+"Buttons that change: %lu. Buttons that go: %lu." = "変わるボタン：%lu個。なくなるボタン：%lu個。";
+"Changed" = "変更済み";
 "Delete Button" = "ボタンを削除";
+"Delete this LaTeX Panel button?" = "LaTeXパネルのこのボタンを削除しますか？";
 "Delete Shape" = "字形を削除";
 "Draft" = "下書き";
 "Edit This Button…" = "このボタンを編集…";
@@ -753,6 +754,7 @@
 "Reset All to Defaults…" = "すべてデフォルトに戻す…";
 "Reset Button to Default" = "このボタンをデフォルトに戻す";
 "Reset all LaTeX Panel buttons to their defaults?" = "LaTeXパネルのボタンをすべてデフォルトに戻しますか？";
+"Move to Row %ld, Column %ld" = "%ld行%ld列に移動";
 "Reset this LaTeX Panel button to its default?" = "LaTeXパネルのこのボタンをデフォルトに戻しますか？";
 "Choose Reset Button to Default for: %@" = "「このボタンをデフォルトに戻す」を使ってください：%@";
 "Delete the shape: %@" = "その字形を削除してください：%@";

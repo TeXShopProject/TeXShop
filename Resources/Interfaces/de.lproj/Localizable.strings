@@ -712,9 +712,10 @@
 "Add Shape" = "Form hinzufügen";
 "Always Show Button Outlines" = "Tastenrahmen immer anzeigen";
 "Button Name" = "Name der Taste";
-"Buttons that change: %lu. Buttons whose changes are lost: %lu." = "Geänderte Tasten: %lu. Tasten, deren Änderungen verloren gehen: %lu.";
+"Buttons that change: %lu. Buttons that go: %lu." = "Geänderte Tasten: %lu. Entfernte Tasten: %lu.";
 "Changed" = "Geändert";
 "Delete Button" = "Taste löschen";
+"Delete this LaTeX Panel button?" = "Diese Taste der LaTeX-Palette löschen?";
 "Delete Shape" = "Form löschen";
 "Draft" = "Entwurf";
 "Edit This Button…" = "Diese Taste bearbeiten …";
@@ -733,6 +734,7 @@
 "Reset All to Defaults…" = "Alle auf Standard zurücksetzen …";
 "Reset Button to Default" = "Taste auf Standard zurücksetzen";
 "Reset all LaTeX Panel buttons to their defaults?" = "Alle Tasten der LaTeX-Palette auf Standard zurücksetzen?";
+"Move to Row %ld, Column %ld" = "In Zeile %ld, Spalte %ld bewegen";
 "Reset this LaTeX Panel button to its default?" = "Diese Taste der LaTeX-Palette auf Standard zurücksetzen?";
 "Choose Reset Button to Default for: %@" = "Wählen Sie „Taste auf Standard zurücksetzen“ für: %@";
 "Delete the shape: %@" = "Löschen Sie die Form: %@";

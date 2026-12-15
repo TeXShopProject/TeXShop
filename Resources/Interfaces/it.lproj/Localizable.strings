@@ -712,9 +712,10 @@
 "Add Shape" = "Aggiungi forma";
 "Always Show Button Outlines" = "Mostra sempre il bordo dei pulsanti";
 "Button Name" = "Nome del pulsante";
-"Buttons that change: %lu. Buttons whose changes are lost: %lu." = "Pulsanti che cambiano: %lu. Pulsanti di cui si perdono le modifiche: %lu.";
+"Buttons that change: %lu. Buttons that go: %lu." = "Pulsanti che cambiano: %lu. Pulsanti che vengono rimossi: %lu.";
 "Changed" = "Modificato";
 "Delete Button" = "Elimina pulsante";
+"Delete this LaTeX Panel button?" = "Eliminare questo pulsante del Pannello LaTeX?";
 "Delete Shape" = "Elimina forma";
 "Draft" = "Bozza";
 "Edit This Button…" = "Modifica questo pulsante…";
@@ -733,6 +734,7 @@
 "Reset All to Defaults…" = "Ripristina tutto ai valori predefiniti…";
 "Reset Button to Default" = "Ripristina il pulsante";
 "Reset all LaTeX Panel buttons to their defaults?" = "Ripristinare tutti i pulsanti del Pannello LaTeX ai valori predefiniti?";
+"Move to Row %ld, Column %ld" = "Sposta alla riga %ld, colonna %ld";
 "Reset this LaTeX Panel button to its default?" = "Ripristinare questo pulsante del Pannello LaTeX al valore predefinito?";
 "Choose Reset Button to Default for: %@" = "Scegli «Ripristina il pulsante» per: %@";
 "Delete the shape: %@" = "Elimina la forma: %@";

@@ -25,6 +25,9 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelPaneField) {
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 
 @property (readonly, nullable) TSLaTeXPanelStore *store;
+/// The language of the names of the groups and buttons (an .lproj name; nil for Base): the panel's, unless set (for
+/// checks) before the view is loaded.
+@property (copy, nullable) NSString *language;
 @property (readonly, copy) NSString *group;
 @property (readonly, copy, nullable) NSString *buttonIdentifier;
 @property (readonly, copy, nullable) NSString *shapeIdentifier;
@@ -56,7 +59,14 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelPaneField) {
 - (IBAction)moveShapeUp:(nullable id)sender;
 - (IBAction)moveShapeDown:(nullable id)sender;
 - (IBAction)addButton:(nullable id)sender;
+/// Deletes the button chosen: a custom button, or a button of the user's in an empty place (Delete Button, where Reset
+/// Button to Default is for the buttons TeXShop comes with). What the button does not show and goes with it is asked
+/// for first and kept in the backups.
 - (IBAction)removeButton:(nullable id)sender;
+/// Puts a new button of the user's, of one empty shape, in an empty place of the page shown, and chooses it.
+- (void)addButtonAtTag:(NSInteger)tag;
+/// Moves a button of the user's to another empty place of its page.
+- (void)moveButton:(NSString *)identifier toTag:(NSInteger)tag;
 - (IBAction)duplicateButton:(nullable id)sender;
 - (IBAction)resetButton:(nullable id)sender;
 - (IBAction)resetAllButtons:(nullable id)sender;
@@ -100,6 +110,14 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelPaneField) {
 	*addShapeButton, *removeShapeButton, *addButtonButton, *removeButtonButton;
 @property (readonly) NSPopUpButton *insertButton;
 @property (readonly) NSArray<NSSegmentedControl *> *groupChoosers;
+/// The groups each segmented control chooses, in the order of its segments.
+@property (readonly) NSArray<NSArray<NSString *> *> *groupsOfChoosers;
+/// Whether the search field is beside the lower row of groups, or on a row of its own below it (§4.5).
+@property (readonly) BOOL searchBesideGroups;
+/// What the help button beside Insert shows.
+- (nullable NSView *)symbolList;
+/// The VoiceOver actions of a button of the grid, as its cell gives them.
+- (NSArray<NSAccessibilityCustomAction *> *)accessibilityActionsOfButton:(NSString *)identifier;
 /// The text of a field as it is saved (the marks of its tokens written out).
 - (NSString *)textOfField:(TSLaTeXPanelPaneField)field;
 @property (readonly) BOOL canUndo, canRedo;

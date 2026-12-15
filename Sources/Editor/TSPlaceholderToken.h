@@ -22,4 +22,14 @@ void TSDrawPlaceholderTokenWithLabelColor(NSString *title, NSFont *font, NSRect 
 /// The token of `title` as an image, for an attachment or a label.
 NSImage *TSPlaceholderTokenImage(NSString *title, NSFont *font);
 
+/// What Insert adds, in the order of its menu, for the key bindings and the LaTeX Panel's settings alike: #SEL#,
+/// #INS#, #PASTE#, a line break, a tab and the mark •.
+NSArray<NSString *> *TSPlaceholderInsertSymbols(void);
+/// A mark with a note, as Insert adds it: •‹›.
+NSString *TSPlaceholderMarkWithNote(void);
+/// Adds the items of Insert to `menu`: the symbols of TSPlaceholderInsertSymbols by their token titles, a separator
+/// before the line break and another before the mark, then Mark with Note. Each item has what it adds as its
+/// represented object. Nothing without a menu.
+void TSAddPlaceholderInsertItems(NSMenu *_Nullable menu, id _Nullable target, SEL _Nullable action);
+
 NS_ASSUME_NONNULL_END

@@ -708,9 +708,10 @@
 "Add Shape" = "Add Shape";
 "Always Show Button Outlines" = "Always Show Button Outlines";
 "Button Name" = "Button Name";
-"Buttons that change: %lu. Buttons whose changes are lost: %lu." = "Buttons that change: %lu. Buttons whose changes are lost: %lu.";
+"Buttons that change: %lu. Buttons that go: %lu." = "Buttons that change: %lu. Buttons that go: %lu.";
 "Changed" = "Changed";
 "Delete Button" = "Delete Button";
+"Delete this LaTeX Panel button?" = "Delete this LaTeX Panel button?";
 "Delete Shape" = "Delete Shape";
 "Draft" = "Draft";
 "Edit This Button…" = "Edit This Button…";
@@ -729,6 +730,7 @@
 "Reset All to Defaults…" = "Reset All to Defaults…";
 "Reset Button to Default" = "Reset Button to Default";
 "Reset all LaTeX Panel buttons to their defaults?" = "Reset all LaTeX Panel buttons to their defaults?";
+"Move to Row %ld, Column %ld" = "Move to Row %ld, Column %ld";
 "Reset this LaTeX Panel button to its default?" = "Reset this LaTeX Panel button to its default?";
 "Choose Reset Button to Default for: %@" = "Choose Reset Button to Default for: %@";
 "Delete the shape: %@" = "Delete the shape: %@";

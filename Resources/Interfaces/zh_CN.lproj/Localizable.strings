@@ -709,9 +709,10 @@
 "Add Shape" = "添加字形";
 "Always Show Button Outlines" = "始终显示按钮边框";
 "Button Name" = "按钮名称";
-"Buttons that change: %lu. Buttons whose changes are lost: %lu." = "将改变的按钮：%lu个。修改将丢失的按钮：%lu个。";
+"Buttons that change: %lu. Buttons that go: %lu." = "将改变的按钮：%lu个。将删除的按钮：%lu个。";
 "Changed" = "已修改";
 "Delete Button" = "删除按钮";
+"Delete this LaTeX Panel button?" = "要删除LaTeX面板的此按钮吗？";
 "Delete Shape" = "删除字形";
 "Draft" = "草稿";
 "Edit This Button…" = "编辑此按钮…";
@@ -730,6 +731,7 @@
 "Reset All to Defaults…" = "全部复位为默认值…";
 "Reset Button to Default" = "将按钮复位为默认值";
 "Reset all LaTeX Panel buttons to their defaults?" = "要将LaTeX面板的所有按钮复位为默认值吗？";
+"Move to Row %ld, Column %ld" = "移到第%ld行第%ld列";
 "Reset this LaTeX Panel button to its default?" = "要将LaTeX面板的此按钮复位为默认值吗？";
 "Choose Reset Button to Default for: %@" = "请使用“将按钮复位为默认值”：%@";
 "Delete the shape: %@" = "请删除该字形：%@";

@@ -67,3 +67,31 @@ NSImage *TSPlaceholderTokenImage(NSString *title, NSFont *font)
     image.accessibilityDescription = title;
     return image;
 }
+
+NSArray<NSString *> *TSPlaceholderInsertSymbols(void)
+{
+    return @[@"#SEL#", @"#INS#", @"#PASTE#", @"\n", @"\t", @"\u2022"];
+}
+
+NSString *TSPlaceholderMarkWithNote(void)
+{
+    return @"\u2022\u2039\u203A";
+}
+
+void TSAddPlaceholderInsertItems(NSMenu *menu, id target, SEL action)
+{
+    if (menu == nil)
+        return;
+    for (NSString *symbol in TSPlaceholderInsertSymbols()) {
+        if ([symbol isEqualToString:@"\n"] || [symbol isEqualToString:@"\u2022"])
+            [menu addItem:[NSMenuItem separatorItem]];
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSPlaceholderTokenTitle(symbol) action:action keyEquivalent:@""];
+        item.target = target;
+        item.representedObject = symbol;
+        [menu addItem:item];
+    }
+    NSMenuItem *note = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Mark with Note", @"Key binding Insert menu") action:action keyEquivalent:@""];
+    note.target = target;
+    note.representedObject = TSPlaceholderMarkWithNote();
+    [menu addItem:note];
+}

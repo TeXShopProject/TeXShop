@@ -3,20 +3,34 @@
 memory and the folders of a temporary home: the groups and buttons, the choice kept, the shapes, saving what is typed
 (after a pause, before every change, once, and not when it is as saved), Undo and Redo of the pane and of its fields,
 the read-only state, Export and Import, the search, 30 custom buttons at most, the marks as tokens; and from the panel,
-saving what is typed before a button inserts, Edit This Button… (failing while a sheet is open) and the gear.
+saving what is typed before a button inserts, Edit This Button… (failing while a sheet is open) and the gear. Stage 2:
+the rows of groups in 12 languages against the layout file (LATEX_PANEL_LAYOUT), the dot and the triangle, the empty
+places (add, move, delete, Undo, Placed), the tokens, Insert, the search of Placed and Aliases, what a shape is for,
+and the actions of VoiceOver.
 
   --mutations   also check that the checks find deliberate faults"""
 from pathlib import Path
-import os, subprocess, sys, tempfile
+import importlib.util, json, os, subprocess, sys, tempfile
 from source_tree import include_args, source_file
 from panel_sources import DEFINE, panel_controller_sources, panel_environment
 root = Path(__file__).resolve().parents[1]
+# The layout file (--layout, else LATEX_PANEL_LAYOUT, else the one next to the repository): the order of the groups and
+# their Japanese names, which the rows of the pane are checked against.
+spec = importlib.util.spec_from_file_location('make_latexpanel_catalog', root / 'Tests/make-latexpanel-catalog.py')
+make_catalog = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(make_catalog)
+layout_file, _ = make_catalog.arguments(sys.argv[1:])
+if not layout_file.exists():
+    sys.exit('FAIL: no layout file at %s: pass --layout or set LATEX_PANEL_LAYOUT' % layout_file)
+layout_groups = json.loads(layout_file.read_text(encoding='utf-8'))['Groups']
+GROUPS = json.dumps({'Order': [g['Name'] for g in layout_groups], 'NameJa': {g['Name']: g['NameJa'] for g in layout_groups}}, ensure_ascii=False)
 pane_source = source_file(root, 'TSLaTeXPanelPaneController.m')
 panel_source = source_file(root, 'TSLaTeXPanelController.m')
 store_source = source_file(root, 'TSLaTeXPanelStore.m')
 grid_source = source_file(root, 'TSLaTeXPanelButtonGrid.m')
 button_source = source_file(root, 'TSLaTeXPanelButton.m')
 layout_source = source_file(root, 'TSLaTeXPanelLayout.m')
+catalog_source = source_file(root, 'TSLaTeXPanelCatalog.m')
 MUTATIONS = {
     'a save of what is saved clears the field': (pane_source, '		// As saved already: nothing is written, and the field keeps its own Undo and Redo.\n		self.committing = NO;\n',
                                                  '		self.committing = NO;\n		[[view undoManager] removeAllActions];\n'),
@@ -66,18 +80,18 @@ MUTATIONS = {
                                               '	NSString *plain = TSLaTeXPanelPlainCommand(command);\n	return [[plain stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] length] ? plain : (TSLaTeXPanelTextTitle(command) ?: TSLaTeXPanelBlankTitle());'),
     'the pane search takes the commands of the shapes shown only': (pane_source, '				for (TSLaTeXPanelShape *shape in [self.store.catalog defaultButtonWithIdentifier:button.identifier].shapes) {',
                                                                   '				for (TSLaTeXPanelShape *shape in button.shapes) {'),
-    'a shape row with no picture shows no title': (pane_source, '	NSString *title = cell.picture.hidden && [shape isUsable] ? TSLaTeXPanelShapeName(shape.command) : @"";',
+    'a shape row with no picture shows no title': (pane_source, '	NSString *title = cell.picture.hidden && [shape isUsable] ? cell.radio.accessibilityLabel : @"";',
                                                    '	NSString *title = @"";'),
-    'a shape row shows the title of the button, not of rule iv': (pane_source, '	NSString *title = cell.picture.hidden && [shape isUsable] ? TSLaTeXPanelShapeName(shape.command) : @"";',
-                                                                 '	NSString *title = cell.picture.hidden && [shape isUsable] ? (TSLaTeXPanelInsertedName(shape.command) ?: TSLaTeXPanelShapeName(shape.command)) : @"";'),
+    'a shape row shows what it inserts and not the name of its shape': (pane_source, '	NSString *title = cell.picture.hidden && [shape isUsable] ? cell.radio.accessibilityLabel : @"";',
+                                                                 '	NSString *title = cell.picture.hidden && [shape isUsable] ? (TSLaTeXPanelInsertedName(shape.command) ?: cell.radio.accessibilityLabel) : @"";'),
     'a result of the search shows no picture': (pane_source, '							result[@"Picture"] = picture;', '							(void)picture;'),
     'a result of the search drops the marks of its command': (pane_source, '							@"Command": command != nil ? TSFirstLineOfCommand(command) : @""}',
                                                              '							@"Command": command != nil ? TSLaTeXPanelPlainCommand(TSFirstLineOfCommand(command)) : @""}'),
     'a result of the search shows no title': (pane_source, '		cell.title = [NSTextField labelWithString:cell.picture.hidden ? text(@"Title") : @""];',
                                               '		cell.title = [NSTextField labelWithString:@""];'),
-    'a radio button of a mark alone is named by nothing': (pane_source, '	cell.radio.accessibilityLabel = [shape isUsable] ? [button spokenNameOfShape:shape]',
+    'a radio button of a mark alone is named by nothing': (pane_source, '	cell.radio.accessibilityLabel = [shape isUsable] ? [catalog nameOfShape:shape inButton:button language:[self language]]',
                                                           '	cell.radio.accessibilityLabel = [shape isUsable] ? TSLaTeXPanelPlainCommand(shape.command)'),
-    'a radio button is named without its place': (pane_source, '	cell.radio.accessibilityLabel = [shape isUsable] ? [button spokenNameOfShape:shape]',
+    'a radio button is named without its place': (pane_source, '	cell.radio.accessibilityLabel = [shape isUsable] ? [catalog nameOfShape:shape inButton:button language:[self language]]',
                                                   '	cell.radio.accessibilityLabel = [shape isUsable] ? TSLaTeXPanelShapeName(shape.command)'),
     'the marks are found again after one is taken out': (button_source, '	[plain appendString:[command substringFromIndex:from]];\n	return [plain copy];',
                                                          '	[plain appendString:[command substringFromIndex:from]];\n	NSString *again = [plain copy];\n	for (NSString *mark in @[@"#SEL#", @"#INS#", @"#PASTE#"])\n		again = [again stringByReplacingOccurrencesOfString:mark withString:@""];\n	return again;'),
@@ -100,7 +114,8 @@ MUTATIONS = {
     'the tooltip without the name': (panel_source, '[matrix setToolTip:help != nil ? [NSString stringWithFormat:@"%@\\n%@", name, help] : name forCell:cell];', '[matrix setToolTip:help ?: name forCell:cell];'),
     'the right-click menu without what each shape is for': (panel_source, '			[item setSubtitle:[catalog usageOfShape:shape language:language]];\n			[item setTarget:self];', '			[item setTarget:self];'),
     'Insert of a button of one shape without what it is for': (panel_source, '		if ([button.usableShapes count] < 2)\n			[insert setSubtitle:', '		if (NO)\n			[insert setSubtitle:'),
-    'shapes of the same name are not told apart': (button_source, '	if (index == NSNotFound)\n		return TSLaTeXPanelShapeName(shape.command);', '	if (YES)\n		return TSLaTeXPanelShapeName(shape.command);'),
+    # The pane and the panel name a shape by the catalog (§3.4).
+    'shapes of the same name are not told apart': (catalog_source, '	if (index == NSNotFound)\n		return [self nameOfShape:shape language:language];', '	if (YES)\n		return [self nameOfShape:shape language:language];'),
     'names with places are not told apart again': (button_source, '	for (NSUInteger round = 0; round <= 2 * [names count]; round++) {', '	for (NSUInteger round = 0; round < 1; round++) {'),
     'numbered names are numbered again first': (button_source, '		NSIndexSet *toNumber = [fresh count] ? fresh : shared;', '		NSIndexSet *toNumber = shared;'),
     'the pane does not follow the screen': (pane_source, '		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)\n													 name:NSApplicationDidChangeScreenParametersNotification object:nil];\n', ''),
@@ -143,6 +158,37 @@ MUTATIONS = {
     'the pane follows the screen by building everything again': (pane_source, '	NSPoint place = clip.bounds.origin;\n	[self reloadGrid];', '	NSPoint place = clip.bounds.origin;\n	[self commitPendingEdit];\n	[self reloadAll];'),
     'Edit This Button… always succeeds': (panel_source, '		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];',
                                           '		[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];\n		return YES;'),
+    # Stage 2 (§3.1, §3.6, §4.7).
+    'the rows are made in the language of the app': (pane_source, '			[labels addObject:[catalog titleOfGroup:group language:[self language]]];', '			[labels addObject:[catalog titleOfGroup:group language:nil]];'),
+    'a row wider than the pane keeps the regular size': (pane_source, '	if (widest > TSNarrowestPaneWidth)\n', '	if (NO)\n'),
+    'the search field stays beside the lower row': (pane_source, '	self.searchBesideGroups = choosers[1].fittingSize.width + TSSearchGap + TSSearchWidth <= TSNarrowestPaneWidth;', '	self.searchBesideGroups = YES;'),
+    'the dot goes by the choice of shape too': (pane_source, 'changed:!user && [self.store isButtonContentChanged:button.identifier]', 'changed:!user && [self.store hasStoredEntryForButton:button.identifier]'),
+    'a button of the user\'s has no triangle': (pane_source, 'userButton:user\n', 'userButton:NO\n'),
+    'Changed is not told': (pane_source, '	else if ([self.store isButtonContentChanged:button.identifier])\n		[lines addObject:', '	else if (NO)\n		[lines addObject:'),
+    'the help of a cell is not told': (grid_source, '	return self.item.help;', '	return nil;'),
+    'no empty place can take a button': (pane_source, '			else if (place >= 0 && [store canAddButtonAtTag:place inGroup:group])', '			else if (NO)'),
+    'an empty place has no tag': (grid_source, '		cell.emptyTag = emptyTag != nil ? [emptyTag integerValue] : NSNotFound;', '		cell.emptyTag = NSNotFound;'),
+    'adding a button is not recorded for Undo': (pane_source, '[self recording:^TSLaTeXPanelStoreWrite *{ return [self.store addButtonAtTag:tag inGroup:group button:&made]; }] == nil', '[self.store addButtonAtTag:tag inGroup:group button:&made] == nil'),
+    'a placed button has no name field': (pane_source, '	BOOL named = custom || (button != nil && [store isPlacedButton:button.identifier group:NULL tag:NULL]);', '	BOOL named = custom;'),
+    'a button of the user\'s keeps Reset Button to Default': (pane_source, '	self.resetButtonButton.action = user ? @selector(removeButton:) : @selector(resetButton:);', '	self.resetButtonButton.action = @selector(resetButton:);'),
+    'the drag does not move to an empty place': (grid_source, '		if (target.item == nil && target.emptyTag != NSNotFound && [delegate', '		if (NO && target.item == nil && target.emptyTag != NSNotFound && [delegate'),
+    'deleting what is not known asks nothing': (pane_source, '	if (replacement.needsBackup) {\n		__weak TSLaTeXPanelStore *weakStore = store;', '	if (NO) {\n		__weak TSLaTeXPanelStore *weakStore = store;'),
+    'the confirmation tells the changes lost': (pane_source, 'NSLocalizedString(@"Buttons that change: %lu. Buttons that go: %lu."', 'NSLocalizedString(@"Buttons that change: %lu. Buttons whose changes are lost: %lu."'),
+    'VoiceOver offers no move': (pane_source, '			if (to < 0 || ![store canMoveButton:identifier toTag:to])', '			if (YES)'),
+    'VoiceOver offers no Delete Button': (pane_source, '	if ([store canDeleteButton:identifier])\n		[actions addObject:', '	if (NO)\n		[actions addObject:'),
+    'every #INS# is a token': (pane_source, '			if (insertionFound) {', '			if (NO) {'),
+    'a later #INS# is passed over in part': (pane_source, '				// A later #INS#: text, passed over whole.\n				index += [found length];', '				// A later #INS#: text, passed over whole.\n				index += 1;'),
+    'the mark is not a token': (pane_source, '	return @[@"#SEL#", @"#INS#", @"#PASTE#", TSPaneMark];', '	return @[@"#SEL#", @"#INS#", @"#PASTE#"];'),
+    'Insert is made apart from the key bindings': (pane_source, '	TSAddPlaceholderInsertItems(insert.menu, self, @selector(insertMark:));',
+        '	for (NSString *mark in @[@"#SEL#", @"#INS#", @"#PASTE#"]) {\n		NSMenuItem *item = [insert.menu addItemWithTitle:mark action:@selector(insertMark:) keyEquivalent:@""];\n		item.target = self;\n		item.representedObject = mark;\n	}'),
+    'Mark with Note leaves the insertion point after the note': (pane_source, '	if ([mark hasSuffix:@"\\u203A"] && self.commandView.selectedRange.location > 0)', '	if (NO)'),
+    'the help button shows nothing': (pane_source, '	return self.symbolListProvider != nil ? self.symbolListProvider() : nil;', '	return nil;'),
+    'the search leaves out the buttons in empty places': (pane_source, '			for (TSLaTeXPanelButton *button in [self shownButtonsOfGroup:group]) {\n				NSMutableArray<NSString *> *texts',
+        '			for (TSLaTeXPanelButton *button in [self.store buttonsOfGroup:group]) {\n				NSMutableArray<NSString *> *texts'),
+    'the search leaves out Aliases': (pane_source, '					[texts addObjectsFromArray:[self.store.catalog aliasesOfShapeIdentifier:shape.identifier] ?: @[]];\n', ''),
+    'a shape row does not show what it is for': (pane_source, '	cell.usage.hidden = usage == nil;', '	cell.usage.hidden = YES;'),
+    'a radio button does not tell what its shape is for': (pane_source, '	cell.radio.accessibilityHelp = usage;\n', ''),
+    'a row with what it is for is not taller': (pane_source, '[self.store.catalog usageOfShape:shape language:[self language]] != nil ? 48 : tableView.rowHeight;', '[self.store.catalog usageOfShape:shape language:[self language]] != nil ? tableView.rowHeight : tableView.rowHeight;'),
 }
 
 
@@ -164,7 +210,7 @@ def run(replaced=None):
                         '-I', str(root / 'Tests'), *include_args(root), str(root / 'Tests/LaTeXPanelPane.m'), *sources, '-o', str(binary)], check=True)
         private = tmp / 'tmp'; private.mkdir()
         work = tmp / 'work'; work.mkdir()
-        env = dict(panel_environment(root, tmp / 'home'), HOME=str(tmp / 'home'), TMPDIR=str(private) + '/')
+        env = dict(panel_environment(root, tmp / 'home'), HOME=str(tmp / 'home'), TMPDIR=str(private) + '/', LATEX_PANEL_GROUPS=GROUPS)
         nib = root / 'Resources/Interfaces/Base.lproj/completionpanel1.2.nib'
         nib = nib / 'keyedobjects-101300.nib' if (nib / 'keyedobjects-101300.nib').exists() else nib / 'keyedobjects.nib'
         return subprocess.run([str(binary), str(nib), str(work)], capture_output=True, text=True, timeout=300, env=env)
@@ -176,6 +222,14 @@ document_text = source_file(root, 'TSDocument.m').read_text(encoding='utf-8')
 delegate_text = source_file(root, 'TSAppDelegate.m').read_text(encoding='utf-8')
 assert 'observeSourceWindow:textWindow]' in document_text and 'observeSourceWindow:fullSplitWindow]' in document_text, 'a source window not told to the panel'
 assert '[[TSLaTeXPanelController sharedInstance] showFromSettings];' in delegate_text, 'Show LaTeX Panel from the settings does not ask the panel'
+# Insert of the pane and of the key bindings are made by one function (§3.6), and the help button of the pane shows the
+# list of marks of Keyboard, which has How to Use Marks… (TSSettingsPaneClassification.inc, TSKeyBindingsController.m).
+bindings_text = source_file(root, 'TSKeyBindingsController.m').read_text(encoding='utf-8')
+classification_text = source_file(root, 'TSSettingsPaneClassification.inc').read_text(encoding='utf-8')
+assert 'TSAddPlaceholderInsertItems(insert.menu, self, @selector(insertSymbol:));' in bindings_text, 'Insert of the key bindings is made apart'
+assert 'TSAddPlaceholderInsertItems(insert.menu, self, @selector(insertMark:));' in source_file(root, 'TSLaTeXPanelPaneController.m').read_text(encoding='utf-8'), 'Insert of the pane is made apart'
+assert 'latexPanelPane.symbolListProvider=^NSView *{return [weakBindings makeSymbolListView];};' in classification_text, 'the help button of the pane does not show the list of marks'
+assert 'NSLocalizedString(@"How to Use Marks…", @"Edit › Mark") target:[TSMarkMenu sharedInstance] action:@selector(showMarkHelp:)' in bindings_text, 'the list of marks has no How to Use Marks…'
 result = run()
 print(result.stdout, end=''); print(result.stderr, end='', file=sys.stderr)
 assert result.returncode == 0, 'the checks of Settings › LaTeX Panel failed'

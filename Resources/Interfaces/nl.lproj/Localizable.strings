@@ -712,9 +712,10 @@
 "Add Shape" = "Vorm toevoegen";
 "Always Show Button Outlines" = "Knopranden altijd tonen";
 "Button Name" = "Naam van knop";
-"Buttons that change: %lu. Buttons whose changes are lost: %lu." = "Knoppen die veranderen: %lu. Knoppen waarvan de wijzigingen verloren gaan: %lu.";
+"Buttons that change: %lu. Buttons that go: %lu." = "Knoppen die veranderen: %lu. Knoppen die verdwijnen: %lu.";
 "Changed" = "Gewijzigd";
 "Delete Button" = "Knop verwijderen";
+"Delete this LaTeX Panel button?" = "Deze knop van het LaTeX-venster verwijderen?";
 "Delete Shape" = "Vorm verwijderen";
 "Draft" = "Concept";
 "Edit This Button…" = "Deze knop wijzigen…";
@@ -733,6 +734,7 @@
 "Reset All to Defaults…" = "Alles herstellen naar standaard…";
 "Reset Button to Default" = "Knop herstellen naar standaard";
 "Reset all LaTeX Panel buttons to their defaults?" = "Alle knoppen van het LaTeX-venster herstellen naar standaard?";
+"Move to Row %ld, Column %ld" = "Verplaats naar rij %ld, kolom %ld";
 "Reset this LaTeX Panel button to its default?" = "Deze knop van het LaTeX-venster herstellen naar standaard?";
 "Choose Reset Button to Default for: %@" = "Kies ‘Knop herstellen naar standaard’ voor: %@";
 "Delete the shape: %@" = "Verwijder de vorm: %@";
