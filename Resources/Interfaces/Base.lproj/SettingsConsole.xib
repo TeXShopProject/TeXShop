@@ -53,7 +53,7 @@
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Ot0-Z2-OiZ" identifier="settings.Ot0-Z2-OiZ">
                 <rect key="frame" x="19" y="11" width="181" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Use Also for Macro Editor" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="Zuj-f0-WHa">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="Zuj-f0-WHa">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                   <connections>
@@ -75,7 +75,7 @@
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="ySw-P2-zn6" identifier="settings.ySw-P2-zn6">
                 <rect key="frame" x="39" y="6" width="195" height="32" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="push" title="Set with current position" bezelStyle="rounded" alignment="center" borderStyle="border" inset="2" id="mNl-sx-FY0">
+                <buttonCell key="cell" type="push" title="" bezelStyle="rounded" alignment="center" borderStyle="border" inset="2" id="mNl-sx-FY0">
                   <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>

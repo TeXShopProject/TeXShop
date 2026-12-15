@@ -94,7 +94,7 @@
               <button toolTip="Map black and white to different colors." fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="437" identifier="settings.437">
                 <rect key="frame" x="17" y="50" width="142" height="18" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="check" title="Use Color Mapping" bezelStyle="regularSquare" imagePosition="left" alignment="left" controlSize="small" inset="2" id="903">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" controlSize="small" inset="2" id="903">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -116,7 +116,7 @@
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="RVR-YO-Xhy" identifier="settings.RVR-YO-Xhy">
                 <rect key="frame" x="28" y="92" width="327" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Enable Autosave and Versions" bezelStyle="regularSquare" imagePosition="left" inset="2" id="PVm-Il-A7W">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" inset="2" id="PVm-Il-A7W">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                   <connections>
@@ -127,7 +127,7 @@
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="jhC-up-cya" identifier="settings.jhC-up-cya">
                 <rect key="frame" x="46" y="34" width="309" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Keep the previous file as “name~” when saving" bezelStyle="regularSquare" imagePosition="left" inset="2" id="hmg-EV-KUC">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" inset="2" id="hmg-EV-KUC">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                   <connections>
@@ -138,7 +138,7 @@
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="5xa-en-KkV" identifier="settings.5xa-en-KkV">
                 <rect key="frame" x="28" y="10" width="327" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Show Encoding in Save Dialog" bezelStyle="regularSquare" imagePosition="left" inset="2" id="jjy-QZ-C0q">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" inset="2" id="jjy-QZ-C0q">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                   <connections>
@@ -160,7 +160,7 @@
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="RtB-ZN-uCk" identifier="settings.RtB-ZN-uCk">
                 <rect key="frame" x="28" y="172" width="144" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Use Block Cursor" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="Nie-mP-dxR">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="Nie-mP-dxR">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                   <connections>

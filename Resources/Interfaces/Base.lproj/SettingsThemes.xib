@@ -255,7 +255,7 @@
                         <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="cK4-Ip-S8y" identifier="settings.cK4-Ip-S8y">
                           <rect key="frame" x="113" y="289" width="160" height="16" />
                           <autoresizingMask key="autoresizingMask" />
-                          <buttonCell key="cell" type="check" title="Use system color" bezelStyle="regularSquare" imagePosition="left" alignment="left" controlSize="small" inset="2" id="cK5-Ic-S9y">
+                          <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" controlSize="small" inset="2" id="cK5-Ic-S9y">
                             <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                             <font key="font" metaFont="smallSystem" />
                           </buttonCell>
@@ -274,7 +274,7 @@
                         <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="sK6-Sl-T1y" identifier="settings.sK6-Sl-T1y">
                           <rect key="frame" x="290" y="289" width="160" height="16" />
                           <autoresizingMask key="autoresizingMask" />
-                          <buttonCell key="cell" type="check" title="Use system color" bezelStyle="regularSquare" imagePosition="left" alignment="left" controlSize="small" state="on" inset="2" id="sK7-Sc-T2y">
+                          <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" controlSize="small" state="on" inset="2" id="sK7-Sc-T2y">
                             <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                             <font key="font" metaFont="smallSystem" />
                           </buttonCell>

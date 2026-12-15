@@ -74,7 +74,7 @@
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="46" identifier="settings.46">
                 <rect key="frame" x="39" y="6" width="195" height="32" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="push" title="Set with current position" bezelStyle="rounded" alignment="center" borderStyle="border" inset="2" id="864">
+                <buttonCell key="cell" type="push" title="" bezelStyle="rounded" alignment="center" borderStyle="border" inset="2" id="864">
                   <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -207,7 +207,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="preview-cover-button" identifier="settings.preview-cover-button">
                 <rect key="frame" x="14" y="42" width="227" height="22" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="check" title="Show first page alone as cover" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="preview-cover-cell">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="preview-cover-cell">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" size="11" />
                 </buttonCell>
@@ -255,7 +255,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="557" identifier="settings.557">
                 <rect key="frame" x="19" y="9" width="187" height="18" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="check" title="Always Watch for PDF Changes by Other Apps" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="871">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="871">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -277,7 +277,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="preview-link-popups-button" identifier="settings.preview-link-popups-button">
                 <rect key="frame" x="19" y="31" width="215" height="18" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="check" title="Link Popups" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="preview-link-popups-cell">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="preview-link-popups-cell">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -288,7 +288,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="preview-link-popup-page-label-button" identifier="settings.preview-link-popup-page-label-button">
                 <rect key="frame" x="19" y="9" width="215" height="18" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="check" title="Show page number in link popups" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="preview-link-popup-page-label-cell">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="preview-link-popup-page-label-cell">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -299,7 +299,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="preview-scroll-page-turn-button" identifier="settings.preview-scroll-page-turn-button">
                 <rect key="frame" x="19" y="9" width="215" height="18" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="check" title="Do not turn pages by scrolling" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="preview-scroll-page-turn-cell">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="preview-scroll-page-turn-cell">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -310,7 +310,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="preview-arrow-keys-page-button" identifier="settings.preview-arrow-keys-page-button">
                 <rect key="frame" x="19" y="9" width="215" height="18" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="check" title="Always turn pages with the left and right arrow keys" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="preview-arrow-keys-page-cell">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="preview-arrow-keys-page-cell">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -321,7 +321,7 @@
               <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="preview-full-screen-keeps-display-button" identifier="settings.preview-full-screen-keeps-display-button">
                 <rect key="frame" x="19" y="9" width="215" height="18" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="check" title="Keep magnification, display format and split when entering full screen" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="preview-full-screen-keeps-display-cell">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="preview-full-screen-keeps-display-cell">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -435,7 +435,7 @@
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="EPC-FR-GKh" identifier="settings.EPC-FR-GKh">
                 <rect key="frame" x="39" y="6" width="195" height="32" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="push" title="Set with current position" bezelStyle="rounded" alignment="center" borderStyle="border" inset="2" id="Zdh-Ch-Ndh">
+                <buttonCell key="cell" type="push" title="" bezelStyle="rounded" alignment="center" borderStyle="border" inset="2" id="Zdh-Ch-Ndh">
                   <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES" />
                   <font key="font" metaFont="system" />
                   <connections>
