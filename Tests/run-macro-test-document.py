@@ -93,12 +93,10 @@ if '--mutations' in sys.argv:
         '#INS# ignored': ('component', '        textView.selectedRange = NSMakeRange(oldRange.location + insertion.location, 0);\n', ''),
         # The application's appearance changing does not restyle the view.
         'the appearance is not followed': ('component', '    if (context == TSTestDocumentAppearanceContext)\n        [self updateStyle];', '    if (context == TSTestDocumentAppearanceContext)\n        ;'),
-        # Another encoding: the text keeps its old character for commands, uncolored.
-        'the text keeps the old character of commands': ('component', '        [self convertTeXCharacterInRange:NSMakeRange(0, text.string.length)];\n', ''),
-        # Undo puts back the old character.
-        'undo puts back the old character': ('component', '    if (!self.convertedTeXCharacter || ', '    if (YES || '),
-        # A yen typed with a backslash encoding is converted on undo.
-        'undo converts a typed yen': ('component', '    if (!self.convertedTeXCharacter || ', '    if ('),
+        # Another encoding: the text keeps the sample of the old character for commands, uncolored.
+        'the text does not start again in another encoding': ('component', '    if (self.shownTeXCharacter != self.texCharacter)\n        [self resetText];\n', ''),
+        # The test document starts again whenever the encoding is set, losing what was typed.
+        'the text starts again for the same character': ('component', '    if (self.shownTeXCharacter != self.texCharacter)\n        [self resetText];\n', '    [self resetText];\n'),
         # The test document does not hear of another encoding.
         'the encoding is not followed': ('delegate', '    [NSNotificationCenter.defaultCenter addObserverForName:TSPreferenceEncodingChangedNotification', '    if (0) [NSNotificationCenter.defaultCenter addObserverForName:TSPreferenceEncodingChangedNotification'),
         # The spelling exclusions do not color the text again.
