@@ -12,7 +12,7 @@
 @implementation TestDocument
 - (NSString *)displayName { return self.fileURL.lastPathComponent ?: @"Untitled"; }
 @end
-// The source window, the single window and the Preview window answer -document with their TSDocument; so does a
+// The source window, the single window, the Preview window and the HTML preview window answer -document with their TSDocument; so does a
 // console, with the document it typesets, but it is not a window of the document.
 @interface TestDocumentWindow : NSWindow
 @property (weak) NSDocument *document;
@@ -30,6 +30,10 @@
 @interface TSPreviewWindow : TestDocumentWindow
 @end
 @implementation TSPreviewWindow
+@end
+@interface TSHTMLWindow : TestDocumentWindow
+@end
+@implementation TSHTMLWindow
 @end
 @interface TSConsoleWindow : TestDocumentWindow
 @end
@@ -60,10 +64,11 @@ int main(void) { @autoreleasepool {
     TestDocumentWindow *source = [[TSTextEditorWindow alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
     TestDocumentWindow *single = [[TSFullSplitWindow alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
     TestDocumentWindow *preview = [[TSPreviewWindow alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    TestDocumentWindow *html = [[TSHTMLWindow alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
     NSWindow *editor = [[NSWindow alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
     NSPanel *panel = [[NSPanel alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
     TestDocumentWindow *console = [[TSConsoleWindow alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
-    source.document = work; single.document = other; preview.document = work; console.document = other;
+    source.document = work; single.document = other; preview.document = work; console.document = other; html.document = work;
     NSString *forWork = ForWork(@"/isolated", @"work"), *forOther = ForWork(@"/isolated/b", @"other");
     // The Macros menu: the document of the main window, whatever is in front of it.
     REQUIRE([Expanded(source, @[panel, single, source]) isEqual:forWork]);
@@ -79,6 +84,12 @@ int main(void) { @autoreleasepool {
     REQUIRE([Expanded(editor, @[editor, console, source, single]) isEqual:forWork]);
     REQUIRE([Expanded(console, @[console, single, source]) isEqual:forOther]);
     REQUIRE([Expanded(editor, @[editor, single, console, source]) isEqual:forOther]);
+    // The HTML preview of work.tex in front of the single window of other.tex, main or behind the editor: work.tex;
+    // alone, work.tex too; a console of other.tex in front of it changes nothing.
+    REQUIRE([Expanded(html, @[html, single]) isEqual:forWork]);
+    REQUIRE([Expanded(editor, @[editor, html, single]) isEqual:forWork]);
+    REQUIRE([Expanded(editor, @[editor, html]) isEqual:forWork]);
+    REQUIRE([Expanded(editor, @[editor, console, html, single]) isEqual:forWork]);
     // Only a console: no document, as with no window.
     REQUIRE([Expanded(console, @[console, editor]) isEqual:Expanded(nil, @[])]);
     // A window whose document has been closed counts as none.

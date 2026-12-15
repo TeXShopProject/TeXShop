@@ -14,7 +14,7 @@ assert 'TSMacroDocumentForWindows([NSApp mainWindow], [NSApp orderedWindows])' i
 assert 'TSMacroExpandDocumentPlaceholders(macroString, document.fileURL.path, document.displayName)' in menu, 'the Macros menu expands the paths'
 assert '#FILEPATH#' not in menu, 'the placeholders are expanded in one place'
 # The kinds of window named in TSMacroDocumentPaths.m are the application's, which answer -document.
-for kind in ('TSTextEditorWindow', 'TSFullSplitWindow', 'TSPreviewWindow'):
+for kind in ('TSTextEditorWindow', 'TSFullSplitWindow', 'TSPreviewWindow', 'TSHTMLWindow'):
     header = (root / 'Sources/Windows' / (kind + '.h')).read_text()
     assert re.search(rf'@interface {kind}\s*:\s*NSWindow\b', header) and '- (TSDocument *)document;' in header, kind
 
@@ -42,8 +42,9 @@ if '--mutations' in sys.argv:
         'the PDF path keeps the extension': ('    NSString *base = path.stringByDeletingPathExtension;', '    NSString *base = path;'),
         'the name unquoted': ('    replace(@"#DOCUMENTNAME#", displayName ?: @"(null)");', '    [string replaceOccurrencesOfString:@"#DOCUMENTNAME#" withString:displayName ?: @"(null)" options:0 range:NSMakeRange(0, string.length)];'),
         'any window with a document': ('    if (!documentWindow || ![window respondsToSelector:@selector(document)])', '    if (![window respondsToSelector:@selector(document)])'),
-        'no Preview window': ('@"TSTextEditorWindow", @"TSFullSplitWindow", @"TSPreviewWindow"', '@"TSTextEditorWindow", @"TSFullSplitWindow"'),
-        'no single window': ('@"TSTextEditorWindow", @"TSFullSplitWindow", @"TSPreviewWindow"', '@"TSTextEditorWindow", @"TSPreviewWindow"'),
+        'no Preview window': ('@"TSPreviewWindow", @"TSHTMLWindow"', '@"TSHTMLWindow"'),
+        'no single window': ('@"TSFullSplitWindow", @"TSPreviewWindow"', '@"TSPreviewWindow"'),
+        'no HTML preview window': (', @"TSHTMLWindow"]', ']'),
         'no folder': ('    replace(@"#FOLDERPATH#", folder);', ''),
     }
     for name, (before, after) in cases.items():
