@@ -1565,14 +1565,22 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 	}
 	
 	// The panels' own commands, sent along the responder chain to the application's delegate.
-	if ([itemIdent isEqual: kLaTeXPanelTID])
-		return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"square.grid.3x3"
+	if ([itemIdent isEqual: kLaTeXPanelTID]) {
+		toolbarItem = [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"square.grid.3x3"
 			accessibility: @"LaTeX Panel" imageName: NSImageNameIconViewTemplate newImageName: NSImageNameIconViewTemplate
 			target: nil action: @selector(toggleLatexPanel:)];
-	if ([itemIdent isEqual: kMatrixPanelTID])
-		return [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"rectangle.split.3x3"
+		// The tool tip is the name, the same as in the Window menu.
+		[toolbarItem setToolTip: [toolbarItem label]];
+		return toolbarItem;
+	}
+	if ([itemIdent isEqual: kMatrixPanelTID]) {
+		toolbarItem = [self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"rectangle.split.3x3"
 			accessibility: @"Matrix Panel" imageName: NSImageNameColumnViewTemplate newImageName: NSImageNameColumnViewTemplate
 			target: nil action: @selector(toggleMatrixPanel:)];
+		// The tool tip is the name, the same as in the Window menu.
+		[toolbarItem setToolTip: [toolbarItem label]];
+		return toolbarItem;
+	}
 
 	// added by mitsu --(H) Macro menu; macroButton
 	if ([itemIdent isEqual: kMacrosTID]) {

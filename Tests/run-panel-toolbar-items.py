@@ -5,6 +5,9 @@
   Sharing item), the single window keeps them on the source's side, and no default set has them.
 - The items send toggleLatexPanel: / toggleMatrixPanel: along the responder chain (no target),
   with the symbols square.grid.3x3 / rectangle.split.3x3.
+- The tool tip of each item is its name, not a key of the strings table.
+- Like the source window, the single window shows the panels again when it becomes key, so a panel
+  hidden for a separate Preview window comes back there too.
 - Every translation names them like the Window menu does ("LaTeX Panel..." without the dots).
 - The production toggle methods of TSAppDelegate.m run unchanged in an off-screen harness: they
   send the Window menu's own item to displayLatexPanel: / displayMatrixPanel:, so the menu item's
@@ -26,6 +29,10 @@ MUTATIONS = {
     # The single window loses the item.
     'single-window-missing': ('                    kLaTeXPanelTID,\n                    kMatrixPanelTID,\n', ''),
     # The item is in the default set of the source window.
+    # The tool tip is the missing key tiToolTipLaTeXPanel.
+    'tooltip-key': ('		[toolbarItem setToolTip: [toolbarItem label]];\n', ''),
+    # The single window does not bring back a panel hidden for a separate Preview window.
+    'single-window-no-reshow': ('	[[NSNotificationCenter defaultCenter] addObserver:[TSLaTeXPanelController sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:fullSplitWindow];\n', ''),
     'in-default-set': ('					kMacrosTID,\n					kLaTeXPanelTID,', '					kMacrosTID,'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -34,6 +41,7 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 toolbar = source_file(root, 'TSToolbarController.m').read_text()
 delegate = source_file(root, 'TSAppDelegate.m').read_text()
+document = source_file(root, 'TSDocument.m').read_text(encoding='latin1')
 
 if args.mutation:
     old, new = MUTATIONS[args.mutation]
@@ -42,6 +50,12 @@ if args.mutation:
         start = toolbar.index('- (NSArray *) toolbarDefaultItemIdentifiers:')
         i = toolbar.index('kMacrosTID,', start)
         toolbar = toolbar[:i] + 'kMacrosTID, kLaTeXPanelTID,' + toolbar[i + len('kMacrosTID,'):]
+    elif args.mutation == 'tooltip-key':
+        if toolbar.count(old) != 2:
+            sys.exit('mutation does not apply: ' + args.mutation)
+        toolbar = toolbar.replace(old, new, 1)
+    elif old in document:
+        document = document.replace(old, new, 1)
     elif old in toolbar:
         toolbar = toolbar.replace(old, new, 1)
     elif old in delegate:
@@ -76,9 +90,18 @@ for signature in ('- (NSArray *) toolbarDefaultItemIdentifiers: (NSToolbar *) to
 
 # 2. The items.
 for ident, symbol, action in [('kLaTeXPanelTID', 'square.grid.3x3', 'toggleLatexPanel:'), ('kMatrixPanelTID', 'rectangle.split.3x3', 'toggleMatrixPanel:')]:
-    m = re.search(r'if \(\[itemIdent isEqual: ' + ident + r'\]\)\s*return \[self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"([^"]+)".*?target: (\w+) action: @selector\(([^)]+)\)\];', toolbar, re.S)
+    m = re.search(r'if \(\[itemIdent isEqual: ' + ident + r'\]\) \{\s*toolbarItem = \[self makeToolbarSymbolsItemWithItemIdentifier:itemIdent key:itemIdent symbolName: @"([^"]+)".*?target: (\w+) action: @selector\(([^)]+)\)\];(.*?)return toolbarItem;', toolbar, re.S)
+    if not m or '[toolbarItem setToolTip: [toolbarItem label]];' not in m.group(4):
+        fail(f'the tool tip of {ident} is its name')
     if not m or m.group(1) != symbol or m.group(2) != 'nil' or m.group(3) != action:
         fail(f'{ident} is a {symbol} button that sends {action} along the responder chain')
+
+# 2b. Both panels come back with the single window as with the source window.
+for panel in ('TSLaTeXPanelController', 'TSMatrixPanelController'):
+    for window in ('textWindow', 'fullSplitWindow'):
+        line = f'addObserver:[{panel} sharedInstance] selector:@selector(textWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:{window}];'
+        if document.count(line) != 1:
+            fail(f'{panel} shows its panel again when the {window} becomes key')
 
 # 3. The names.
 interfaces = root / 'Resources' / 'Interfaces'
