@@ -106,6 +106,7 @@
 #import "TSWindowTheme.h"
 #import "TSRootFileResolver.h"
 #import "TSImagePages.h"
+#import "TSTestDocumentView.h"
 
 
 #define COLORTIME  0.02
@@ -10496,56 +10497,13 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 }
 
 // to be used in LaTeX Panel/Macro/...
+// The macro editor's test document inserts the same way (TSInsertSpecialText).
 - (void)insertSpecial:(NSString *)theString undoKey:(NSString *)key
 {
-	NSRange		oldRange, searchRange;
-	NSMutableString	*stringBuf;
-	NSString *oldString, *newString;
-
 	autoCompleting = YES; // added by Terada
-	
-	// mutably copy the replacement text
-	stringBuf = [NSMutableString stringWithString: theString];
-	
-	// Determine the curent selection range and text
-	oldRange = [textView selectedRange];
-	oldString = [[textView string] substringWithRange: oldRange];
-	
-	// Substitute all occurances of #SEL# with the original text
-	[stringBuf replaceOccurrencesOfString: @"#SEL#" withString: oldString
-								  options: 0 range: NSMakeRange(0, [stringBuf length])];
-
-	// Substitute all occurances of #PASTE# with the text on the clipboard
-	[stringBuf replacePasteMarkersWithClipboardText];
-	
-	// Now search for #INS#, remember its position, and remove it. We will
-	// Later position the insertion mark there. Defaults to end of string.
-	searchRange = [stringBuf rangeOfString:@"#INS#" options:NSLiteralSearch];
-	if (searchRange.location != NSNotFound)
-		[stringBuf replaceCharactersInRange:searchRange withString:@""];
-	
-	// Filtering for Japanese
-	newString = [self filterBackslashes:stringBuf];
-	
-	// Replace the text--
-	// Follow Apple's guideline "Subclassing NSTextView/Notifying About Changes to the Text"
-	// in "Text System User Interface Layer".
-	// This means bracketing each batch of potential changes with
-	// "shouldChangeTextInRange:replacementString:" and "didChangeText" messages
-	if ([textView shouldChangeTextInRange:oldRange replacementString:newString]) {
-		[textView replaceCharactersInRange:oldRange withString:newString];
-		[textView didChangeText];
-		
-		if (key)
-			[[textView undoManager] setActionName: key];
-		
-		// Place insertion mark
-		if (searchRange.location != NSNotFound) {
-			searchRange.location += oldRange.location;
-			searchRange.length = 0;
-			[textView setSelectedRange:searchRange];
-		}
-	}
+	TSInsertSpecialText(textView, theString, key, ^NSString *(NSString *text) {
+		return [self filterBackslashes:text];
+	});
 	autoCompleting = NO; // added by Terada
 	contentHighlighting = NO; // added by Terada
 	braceHighlighting = NO; // added by Terada

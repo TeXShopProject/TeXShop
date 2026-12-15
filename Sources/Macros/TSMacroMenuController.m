@@ -26,6 +26,7 @@
 #import "TSMacroEditor.h"
 #import "TSLibraryRepair.h"
 #import "TSMacroContentKind.h"
+#import "TSMacroDocumentPaths.h"
 #import "TSKeyboardShortcuts.h"
 
 #import "TSTextEditorWindow.h"
@@ -348,8 +349,6 @@ static id sharedMacroMenuController = nil;
 {
 	NSMutableArray  *args;
 	NSString        *macroString;
-    NSString        *filePath, *folderPath, *displayName;
-    TSFullSplitWindow *mySplitWindow;
 	
 	if ([sender isKindOfClass: [NSMenuItem class]])
 		macroString = [(NSMenuItem *)sender representedObject];
@@ -390,64 +389,10 @@ static id sharedMacroMenuController = nil;
 	} else {
 		
 		// do AppleScript
-		NSMutableString *newString = [NSMutableString stringWithString: macroString];
-        if ([[NSApp mainWindow] isKindOfClass: [TSTextEditorWindow class]]) {
-            filePath = [[[(TSTextEditorWindow *)[NSApp mainWindow] document] fileURL] path];
-            displayName = [[(TSTextEditorWindow *)[NSApp mainWindow] document] displayName];
-        }
-        else if ([[NSApp mainWindow] isKindOfClass: [TSFullSplitWindow class]]) {
-            mySplitWindow = (TSFullSplitWindow *)[NSApp mainWindow];
-            filePath = [[mySplitWindow.myDocument fileURL] path];
-            displayName = [mySplitWindow.myDocument displayName];
-            }
-        else {
-            filePath = [[[(TSTextEditorWindow *)[NSApp mainWindow] document] fileURL] path];
-           displayName = [[(TSTextEditorWindow *)[NSApp mainWindow] document] displayName];
-        }
-		if (!filePath)
-			filePath = @"";
-		[newString replaceOccurrencesOfString: @"#FILEPATH#" withString:
-			[NSString stringWithFormat: @"\"%@\"", filePath]
-									  options: 0 range: NSMakeRange(0, [newString length])];
-		filePath = [filePath stringByDeletingPathExtension];
-        folderPath = [[filePath stringByDeletingLastPathComponent] stringByAppendingString:@"/"];
-		[newString replaceOccurrencesOfString: @"#PDFPATH#" withString:
-			[NSString stringWithFormat: @"\"%@.pdf\"", filePath]
-									  options: 0 range: NSMakeRange(0, [newString length])];
-		[newString replaceOccurrencesOfString: @"#DVIPATH#" withString:
-			[NSString stringWithFormat: @"\"%@.dvi\"", filePath]
-									  options: 0 range: NSMakeRange(0, [newString length])];
-		[newString replaceOccurrencesOfString: @"#PSPATH#" withString:
-			[NSString stringWithFormat: @"\"%@.ps\"", filePath]
-									  options: 0 range: NSMakeRange(0, [newString length])];
-		[newString replaceOccurrencesOfString: @"#LOGPATH#" withString:
-			[NSString stringWithFormat: @"\"%@.log\"", filePath]
-									  options: 0 range: NSMakeRange(0, [newString length])];
-		[newString replaceOccurrencesOfString: @"#AUXPATH#" withString:
-			[NSString stringWithFormat: @"\"%@.aux\"", filePath]
-									  options: 0 range: NSMakeRange(0, [newString length])];
-		[newString replaceOccurrencesOfString: @"#INDPATH#" withString:
-			[NSString stringWithFormat: @"\"%@.ind\"", filePath]
-									  options: 0 range: NSMakeRange(0, [newString length])];
-		[newString replaceOccurrencesOfString: @"#BBLPATH#" withString:
-			[NSString stringWithFormat: @"\"%@.bbl\"", filePath]
-									  options: 0 range: NSMakeRange(0, [newString length])];
-		[newString replaceOccurrencesOfString: @"#HTMLPATH#" withString:
-			[NSString stringWithFormat: @"\"%@.html\"", filePath]
-									  options: 0 range: NSMakeRange(0, [newString length])];
-		[newString replaceOccurrencesOfString: @"#NAMEPATH#" withString:
-			[NSString stringWithFormat: @"\"%@\"", filePath]
-									  options: 0 range: NSMakeRange(0, [newString length])];
-		[newString replaceOccurrencesOfString: @"#TEXPATH#" withString:
-			[NSString stringWithFormat: @"\"%@.tex\"", filePath]
-									  options: 0 range: NSMakeRange(0, [newString length])];
-		[newString replaceOccurrencesOfString: @"#DOCUMENTNAME#" withString:
-			[NSString stringWithFormat: @"\"%@\"", displayName]
-									  options: 0 range: NSMakeRange(0, [newString length])];
-        
-        [newString replaceOccurrencesOfString: @"#FOLDERPATH#" withString:
-            [NSString stringWithFormat: @"\"%@\"", folderPath] options: 0 range: NSMakeRange(0, [newString length])];
-		
+		// The document of the main window, or of the window in front of the others when the main window has none,
+		// as the Macro Editor has when Run Script runs the macro there.
+		NSDocument *document = TSMacroDocumentForWindows([NSApp mainWindow], [NSApp orderedWindows]);
+		NSString *newString = TSMacroExpandDocumentPlaceholders(macroString, document.fileURL.path, document.displayName);
 		
 		if (contentKind == TSMacroContentKindAppleScriptDirect)
 		{
