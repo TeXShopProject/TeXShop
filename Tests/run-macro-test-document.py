@@ -94,9 +94,11 @@ if '--mutations' in sys.argv:
         # The application's appearance changing does not restyle the view.
         'the appearance is not followed': ('component', '    if (context == TSTestDocumentAppearanceContext)\n        [self updateStyle];', '    if (context == TSTestDocumentAppearanceContext)\n        ;'),
         # Another encoding: the text keeps the sample of the old character for commands, uncolored.
-        'the text does not start again in another encoding': ('component', '    if (self.shownTeXCharacter != self.texCharacter)\n        [self resetText];\n', ''),
+        'the text does not start again in another encoding': ('component', '    if (reset)\n        [self resetText];\n', ''),
         # The test document starts again whenever the encoding is set, losing what was typed.
-        'the text starts again for the same character': ('component', '    if (self.shownTeXCharacter != self.texCharacter)\n        [self resetText];\n', '    [self resetText];\n'),
+        'the text starts again for the same character': ('component', '    BOOL reset = self.shownTeXCharacter != self.texCharacter;\n', '    BOOL reset = YES;\n'),
+        # Started again, the selection is left out of sight where the text was scrolled to.
+        'the selection out of sight after starting again': ('component', '    if (reset)\n        [self scrollSelectionToVisible];\n', ''),
         # The test document does not hear of another encoding.
         'the encoding is not followed': ('delegate', '    [NSNotificationCenter.defaultCenter addObserverForName:TSPreferenceEncodingChangedNotification', '    if (0) [NSNotificationCenter.defaultCenter addObserverForName:TSPreferenceEncodingChangedNotification'),
         # The spelling exclusions do not color the text again.

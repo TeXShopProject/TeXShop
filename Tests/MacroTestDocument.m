@@ -57,6 +57,15 @@ static NSColor *Colored(NSTextView *view, NSUInteger index) {
 // Syntax coloring follows an edit once the text storage has processed it, in the next turn of the run loop.
 static void Spin(void) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]]; }
 
+// Whether the whole of range is in the visible part of the text view.
+static BOOL SelectionVisible(NSTextView *text, NSRange range) {
+    NSLayoutManager *layout = text.layoutManager;
+    [layout ensureLayoutForTextContainer:text.textContainer];
+    NSRange glyphs = [layout glyphRangeForCharacterRange:range actualCharacterRange:NULL];
+    NSRect rect = NSOffsetRect([layout boundingRectForGlyphRange:glyphs inTextContainer:text.textContainer], text.textContainerOrigin.x, text.textContainerOrigin.y);
+    return NSHeight(text.visibleRect) > 0 && NSContainsRect(text.visibleRect, rect);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
@@ -191,6 +200,13 @@ int main(int argc, char **argv) { @autoreleasepool {
         [editor doMacroTest:nil];
         Spin();
         REQUIRE(undo.canUndo && [text.string hasSuffix:@"Price: ¥100"]);
+        // Low, scrolled to the end, far from the selection the sample starts with.
+        NSRect frame = document.frame;
+        [document setFrameSize:NSMakeSize(400, 64)];
+        [document layoutSubtreeIfNeeded];
+        [text.layoutManager ensureLayoutForTextContainer:text.textContainer];
+        [text scrollRangeToVisible:NSMakeRange(text.string.length, 0)];
+        REQUIRE(!SelectionVisible(text, TSTestDocumentView.sampleSelectedRange));
         g_texChar = to;
         // As Settings has it: the encoding's notification (TSAppDelegate's test document style) restyles the view.
         [NSNotificationCenter.defaultCenter postNotificationName:TSPreferenceEncodingChangedNotification object:nil];
@@ -198,6 +214,9 @@ int main(int argc, char **argv) { @autoreleasepool {
         REQUIRE(document.style.texOptions.texCharacter == to);
         REQUIRE([text.string isEqual:expected] && ![text.string containsString:fromString]);
         REQUIRE(NSEqualRanges(text.selectedRange, TSTestDocumentView.sampleSelectedRange) && !undo.canUndo && !undo.canRedo);
+        // In sight again, as when the editor opens.
+        REQUIRE(SelectionVisible(text, text.selectedRange));
+        [document setFrameSize:frame.size];
         REQUIRE(Same(Colored(text, 0), commandColor) && Same(Colored(text, [text.string rangeOfString:[toString stringByAppendingString:@"left"]].location), commandColor));
         // The same character again does not start it again: what is typed stays, with its undo.
         [text setSelectedRange:NSMakeRange(text.string.length, 0)];

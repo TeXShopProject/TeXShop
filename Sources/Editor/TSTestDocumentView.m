@@ -248,7 +248,8 @@ static void *TSTestDocumentAppearanceContext = &TSTestDocumentAppearanceContext;
     self.style = style;
     // Another character for commands (a Japanese encoding chosen, or another one): the text starts again in it, as
     // when the editor opens. What was typed is left as it was typed until then, a yen as a yen.
-    if (self.shownTeXCharacter != self.texCharacter)
+    BOOL reset = self.shownTeXCharacter != self.texCharacter;
+    if (reset)
         [self resetText];
     // The source's font and the theme's text, background, insertion point and selection colors.
     NSFont *font = style.font ?: [NSFont userFixedPitchFontOfSize:0] ?: [NSFont systemFontOfSize:0];
@@ -272,16 +273,19 @@ static void *TSTestDocumentAppearanceContext = &TSTestDocumentAppearanceContext;
     if (scheme == nil) {
         [self.highlighter invalidate];
         self.highlighter = nil;
-        return;
-    }
-    TSSyntaxTeXScanner *scanner = [[TSSyntaxTeXScanner alloc] initWithOptions:style.texOptions];
-    if (self.highlighter == nil) {
-        self.highlighter = [[TSSyntaxHighlighter alloc] initWithTextView:text scanner:scanner scheme:scheme];
-        [self.highlighter followEdits];
     } else {
-        self.highlighter.scheme = scheme;
-        self.highlighter.scanner = scanner;
+        TSSyntaxTeXScanner *scanner = [[TSSyntaxTeXScanner alloc] initWithOptions:style.texOptions];
+        if (self.highlighter == nil) {
+            self.highlighter = [[TSSyntaxHighlighter alloc] initWithTextView:text scanner:scanner scheme:scheme];
+            [self.highlighter followEdits];
+        } else {
+            self.highlighter.scheme = scheme;
+            self.highlighter.scanner = scanner;
+        }
     }
+    // Started again: the selection in sight, as when the editor opens, wherever the text was scrolled to.
+    if (reset)
+        [self scrollSelectionToVisible];
 }
 
 #pragma mark NSTextViewDelegate
