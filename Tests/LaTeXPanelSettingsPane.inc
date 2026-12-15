@@ -309,7 +309,26 @@ static void CheckSettingsPaneShapes(void)
 	[pane selectShape:@"Symbols.52/varnothing"];
 	[pane.testDocument resetText];
 	[pane testShape:nil];
-	Check([pane.testDocument.textView.string containsString:@"\\varnothing"], @"Test inserts the shape chosen in the list");
+	Check([pane.testDocument.textView.string containsString:@"\\varnothing"] && pane.testButton.enabled, @"Test inserts the shape chosen in the list");
+	// Audit 1-5: an empty shape chosen: Test cannot be pressed, and inserts nothing, not the shape shown on the panel.
+	[pane showGroup:@"Customized" button:custom];
+	[pane addShape:nil];
+	[pane.testDocument resetText];
+	text = [pane.testDocument.textView.string copy];
+	[pane testShape:nil];
+	Check(!pane.testButton.enabled && [pane.testDocument.textView.string isEqual:text],
+		  [NSString stringWithFormat:@"an empty shape chosen: Test off, nothing inserted (%d)", pane.testButton.enabled]);
+	[pane typeCommand:@"\\beta "];
+	Check(pane.testButton.enabled, @"something typed in it: Test on");
+	// Audit 1-7: the numbers the search finds follow what is typed.
+	[pane setSearchText:@"qqqxyz"];
+	[pane typeTitle:@"qqqxyz"];
+	BOOL counted = NO;
+	for (NSSegmentedControl *chooser in pane.groupChoosers)
+		for (NSInteger i = 0; i < chooser.segmentCount; i++)
+			counted = counted || [[chooser labelForSegment:i] hasSuffix:@"(1)"];
+	Check(counted && [pane.grid.matchingIdentifiers containsObject:custom], @"a title typed that the search has: its page counts it at once");
+	[pane setSearchText:@""];
 	[window close];
 }
 
@@ -332,6 +351,20 @@ static void CheckSettingsPaneIconPicker(void)
 	for (NSString *name in picker.grid.shownNames)
 		allStars = allStars && [[[picker filterTextsOfName:name] componentsJoinedByString:@" "] localizedCaseInsensitiveContainsString:@"star"];
 	Check(allStars && picker.grid.shownNames.count < picker.symbolNames.count, @"the filter keeps the icons whose names match");
+	// Audit 1-8: the star chosen, LaTeX shown: Choose cannot be pressed and takes nothing; back in Symbols it can.
+	Check(picker.chooseButton.enabled, @"the icon chosen shown: Choose on");
+	[picker showKind:TSLaTeXPanelIconKindLaTeX];
+	__block NSString *taken = @"unset";
+	picker.completion = ^(NSString *icon) { taken = icon; };
+	[picker choose:nil];
+	Check(!picker.chooseButton.enabled && [taken isEqual:@"unset"] && [picker.grid.selectedName isEqual:@"sf:star"],
+		  [NSString stringWithFormat:@"the icon chosen not shown: Choose off, nothing taken (%@)", taken]);
+	[picker showKind:TSLaTeXPanelIconKindSymbols];
+	[picker setFilter:@"zzzznothing"];
+	Check(!picker.chooseButton.enabled, @"the icon chosen filtered out: Choose off");
+	[picker setFilter:@"star"];
+	Check(picker.chooseButton.enabled, @"shown again: Choose on");
+	picker.completion = nil;
 	[picker showKind:TSLaTeXPanelIconKindLaTeX];
 	[picker setFilter:@"\\sqrt"];
 	Check(picker.grid.shownNames.count > 0 && picker.grid.shownNames.count < picker.latexNames.count, @"the filter finds LaTeX pictures by content");

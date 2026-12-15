@@ -542,24 +542,26 @@ static void CheckPanel(NSString *nib)
 	NSArray<NSAccessibilityCustomAction *> *leftActions = [math cellWithTag:52].accessibilityCustomActions;
 	Check([editLeft.title hasPrefix:@"Edit Button"] && leftActions.count == 2 && [leftActions.lastObject.name hasPrefix:@"Edit Button"],
 		  [NSString stringWithFormat:@"a button with one shape left: its menu and its actions end with Edit Button… (%lu actions)", (unsigned long)leftActions.count]);
-	// That shape emptied too: the action taken before, the button left with drafts only and so not pressable, fails
-	// and asks the settings for nothing.
+	// That shape emptied too: the button is left with drafts only and so not pressable, and can still be edited (audit
+	// 1-6): the action taken before asks the settings for it.
 	[pane selectShape:@"Symbols.52/varnothing"];
 	[pane typeCommand:@""];
 	asked = settings.asked.count;
 	BOOL editDone = leftActions.lastObject.handler();
-	Check(!editDone && settings.asked.count == asked && [CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@""] && listener.posted.count == 1,
-		  [NSString stringWithFormat:@"Edit Button… of VoiceOver on a button left with drafts only fails and asks nothing (%d, %lu asked)",
+	Check(editDone && settings.asked.count == asked + 1 && [CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@""] && listener.posted.count == 1,
+		  [NSString stringWithFormat:@"Edit Button… of VoiceOver on a button left with drafts only asks the settings for it (%d, %lu asked)",
 		   editDone, (unsigned long)(settings.asked.count - asked)]);
-	// The button with drafts only: disabled and read by its title as before, with no menu and no VoiceOver action;
-	// the item of the menu taken before asks nothing either.
+	asked = settings.asked.count;
+	// The button with drafts only: disabled and read by its title as before, with Edit Button… its only VoiceOver
+	// action; the item of the menu taken before asks the settings for it too.
 	NSButtonCell *drafts = [math cellWithTag:52];
 	BOOL listed = NO;
 	for (id child in math.accessibilityChildren)
 		listed = listed || [[child accessibilityAttributeValue:NSAccessibilityDescriptionAttribute] isEqual:drafts.accessibilityLabel]
 			|| [[child accessibilityLabel] isEqual:drafts.accessibilityLabel];
-	Check(!drafts.isEnabled && drafts.isAccessibilityElement && drafts.accessibilityLabel.length > 0 && listed && drafts.accessibilityCustomActions.count == 0,
-		  [NSString stringWithFormat:@"a button with drafts only is disabled, read by its title (%@, listed %d) and has no VoiceOver action (%lu)",
+	Check(!drafts.isEnabled && drafts.isAccessibilityElement && drafts.accessibilityLabel.length > 0 && listed && drafts.accessibilityCustomActions.count == 1
+		  && [drafts.accessibilityCustomActions.firstObject.name hasPrefix:@"Edit Button"],
+		  [NSString stringWithFormat:@"a button with drafts only is disabled, read by its title (%@, listed %d) and has Edit Button… alone (%lu)",
 		   drafts.accessibilityLabel, listed, (unsigned long)drafts.accessibilityCustomActions.count]);
 	// The item of the menu taken before: the shape typed back and emptied again, each saved as it is typed; choosing
 	// the item then, with drafts only left, asks the settings for nothing.
@@ -569,16 +571,18 @@ static void CheckPanel(NSString *nib)
 		  [NSString stringWithFormat:@"typed back, \\varnothing is stored again at once (%@)", CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing")]);
 	[pane typeCommand:@""];
 	[NSApp sendAction:editLeft.action to:editLeft.target from:editLeft];
-	Check(settings.asked.count == asked && [CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@""],
-		  @"Edit Button… of the menu taken before, with drafts only left, asks nothing");
-	// A new right-click on a button left with no shape: no menu.
+	Check(settings.asked.count == asked + 1 && [CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@""],
+		  @"Edit Button… of the menu taken before, with drafts only left, asks the settings for it");
+	asked = settings.asked.count;
+	// A new right-click on a button left with no shape: Edit Button… alone.
 	[pane selectShape:@"Symbols.52/varnothing"];
 	[pane typeCommand:@""];
 	ClickAt(math, 52, NO, NSEventTypeRightMouseDown);
 	[math.menu.delegate menuNeedsUpdate:math.menu];
 	CurrentFake = nil;
-	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@""] && math.menu.numberOfItems == 0 && settings.asked.count == asked,
-		  @"a right-click on a button that saving what is typed leaves with no shape saves it and makes no menu");
+	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@""] && math.menu.numberOfItems == 1
+		  && [math.menu.itemArray.firstObject.title hasPrefix:@"Edit Button"] && settings.asked.count == asked,
+		  @"a right-click on a button that saving what is typed leaves with no shape saves it and has Edit Button… alone");
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
 	ClickAt(math, 52, NO, NSEventTypeRightMouseDown);
@@ -905,6 +909,15 @@ static void CheckPanel(NSString *nib)
 	Check(panel.toBeShown && BroughtForward == 1 && [pane.panelButton.title isEqual:@"Hide LaTeX Panel"], @"Show LaTeX Panel with no document: brought forward, and the button then hides it");
 	[pane togglePanel:nil];
 	Check(!panel.toBeShown && [pane.panelButton.title isEqual:@"Show LaTeX Panel"], @"Hide LaTeX Panel hides the panel");
+	// Audit 1-11: put away by a Preview coming to the front, the panel is not open: the button shows it, and does.
+	[pane togglePanel:nil];
+	[panel pdfWindowDidBecomeKey:nil];
+	NSString *awayTitle = [pane.panelButton.title copy];
+	BroughtForward = 0;
+	[pane togglePanel:nil];
+	Check(panel.toBeShown && [awayTitle isEqual:@"Show LaTeX Panel"] && BroughtForward == 1 && [pane.panelButton.title isEqual:@"Hide LaTeX Panel"],
+		  [NSString stringWithFormat:@"the panel put away by a Preview: the button shows it again (%@, %lu)", awayTitle, (unsigned long)BroughtForward]);
+	[pane togglePanel:nil];
 	// Set to be shown (its key in a Preview); then the one window with the source becomes key.
 	[panel hideWindow:nil];
 	BroughtForward = 0;
@@ -2079,6 +2092,11 @@ static void CheckStageThree(NSString *nib)
 		  @"a button of the user's in the place: Edit Button…, no Add Button…");
 	Check(ItemWithAction(RightClickItems(greek, 31), @"addFromMenu:") != nil && ItemWithAction(RightClickItems(documentPage, 2), @"addFromMenu:") == nil,
 		  @"Add Button… on the empty places of every page, never on a button TeXShop comes with");
+	// Audit 1-6: a place the settings cannot add a button at (its item not a button) has no Add Button… either.
+	[defaults setObject:@{@"Version": @1, @"Placed": @{@"Customized.18": @42}} forKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	Check(![store canAddButtonAtTag:18 inGroup:@"Customized"] && ItemWithAction(RightClickItems(documentPage, 18), @"addFromMenu:") == nil,
+		  @"Add Button… only where the settings can add a button");
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
 

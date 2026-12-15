@@ -88,6 +88,7 @@ MUTATIONS = {
     'migration: a pair judged by another place': ('		BOOL titleAsItCame = i < [titles count] && [title isEqualToString:titles[i]];', '		BOOL titleAsItCame = [titles containsObject:title];'),
     'migration: the title kept over a command with a name': ('		BOOL ownTitle = titleAsItCame && TSLaTeXPanelInsertedName(command) != nil;', '		BOOL ownTitle = NO;'),
     'migration: the buttons of the user not placed': ('	*placedOut = [placed count] ? placed : nil;\n}', '	*placedOut = nil;\n}'),
+    'containers: a broken one kept at launch': ('		NSDictionary *repaired = [self valueRepairingContainers:current] ?: current;', '		NSDictionary *repaired = current;'),
     'migration: the former Custom not taken first': ('		NSDictionary *taken = [self valueTakingFormerCustomList:current] ?: current;', '		NSDictionary *taken = current;'),
     'keys inside a shape are not counted': ('					add([NSString stringWithFormat:@"%@.%@", at, key], element[key]);', '					(void)at;'),
     'Default: the shape rescued is the first': ('	TSLaTeXPanelShape *first = TSRescueShapeOf(original);\n	BOOL none', '	TSLaTeXPanelShape *first = [original.shapes firstObject];\n	BOOL none'),

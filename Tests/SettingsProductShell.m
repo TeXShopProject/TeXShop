@@ -422,7 +422,13 @@ int main(int argc,char **argv){@autoreleasepool{
    if([fixture.bundlePath.lastPathComponent isEqual:@"ja.bundle"]){
     NSDictionary *heights=[NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfURL:[fixture URLForResource:@"SettingsHeightReference" withExtension:@"json"]] options:0 error:NULL];
     double reference=[heights[@"categories"][category][@"height"]doubleValue];
-    Check(reference>0 && NSHeight(pane.frame)<=reference*[heights[@"maximum_ratio"]doubleValue],@"Content height is within 1.15 of the independent approved mockup");
+    // A pane with a mockup of its own size (LaTeX Panel): the pane itself against the mockup, and the frame of the
+    // category around it against the frame given apart from it (first audit 13).
+    double frame=[heights[@"categories"][category][@"frame"]doubleValue];
+    NSView *own=[category isEqual:TSSettingsCategoryLaTeXPanel] ? owner.latexPanelPane.view : nil;
+    CGFloat measured=own!=nil ? NSHeight(own.frame) : NSHeight(pane.frame);
+    Check(reference>0 && measured<=reference*[heights[@"maximum_ratio"]doubleValue],[NSString stringWithFormat:@"Content height is within 1.15 of the independent approved mockup (%@ %.1f of %.1f)",category,measured,reference]);
+    if(own!=nil)Check(frame>0 && NSHeight(pane.frame)-measured<=frame+0.5,[NSString stringWithFormat:@"The frame of %@ is the one given (%.1f of %.1f)",category,NSHeight(pane.frame)-measured,frame]);
    }
 
    [NSLayoutConstraint deactivateConstraints:geometry];[pane removeFromSuperview];[originalParent addSubview:pane];[NSLayoutConstraint activateConstraints:originalConstraints];[shell.window.contentView layoutSubtreeIfNeeded];
@@ -508,7 +514,12 @@ int main(int argc,char **argv){@autoreleasepool{
    NSString *directory=@(argv[2]);
    latex.alertPresenter=^(NSAlert *alert,void (^completion)(NSModalResponse)){completion(NSAlertSecondButtonReturn);};
    latex.iconSheetPresenter=^(TSLaTeXPanelIconPicker *picker){[picker cancel:nil];};
+   // In the window of Settings, as it is shown: the category chosen and laid out first, so the pictures are drawn by
+   // the window they are in (first audit: taken out of a window, they came out upside down).
+   Check([shell selectCategoryIdentifier:TSSettingsCategoryLaTeXPanel],@"Settings › LaTeX Panel chosen before its pictures");
+   [shell.window.contentView layoutSubtreeIfNeeded];
    NSView *view=latex.view;
+   Check(view.window==shell.window,@"the pane is in the window of Settings when its pictures are taken");
    void (^save)(NSView *,NSString *)=^(NSView *what,NSString *name){
     for(NSString *appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
      shell.window.appearance=[NSAppearance appearanceNamed:appearance];what.appearance=[NSAppearance appearanceNamed:appearance];

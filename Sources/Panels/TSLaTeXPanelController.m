@@ -896,8 +896,8 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 }
 
 // The VoiceOver actions of a button, made from the store as saved: Insert, one for each usable shape when it has two
-// or more, and Edit Button (the only one of a button with no usable shape, which cannot be pressed), as its right-click
-// menu. Used, an action has what is typed in the settings saved first; it is done only when the button, found again by
+// or more, and Edit Button (the only one of a button with no usable shape, which cannot be pressed but can be edited),
+// as its right-click menu. Used, an action has what is typed in the settings saved first; it is done only when the button, found again by
 // its ID among those of its group wherever it moved, would have it again (Insert of the same shape inserting the same,
 // the shape among its usable shapes inserting the same, Edit Button of a button still shown); else it inserts nothing,
 // keeps nothing, asks the settings for nothing, fails and tells VoiceOver to ask for the actions again.
@@ -909,8 +909,6 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	TSLaTeXPanelButton *button = [self buttonOfTag:tag inGroup:group];
 	if (button == nil)
 		return nil;
-	if (![button isUsable])
-		return @[];
 	NSMutableArray<NSAccessibilityCustomAction *> *actions = [NSMutableArray array];
 	__weak TSLaTeXPanelController *weakSelf = self;
 	__weak NSMatrix *weakMatrix = matrix;
@@ -951,8 +949,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 			}]];
 		}
 	[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:NSLocalizedString(@"Edit Button…", @"LaTeX Panel: opens the button in Settings") handler:^BOOL{
-		TSLaTeXPanelButton *now = again();
-		if (now == nil || ![now isUsable])
+		if (again() == nil)
 			return fail();
 		return [[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group button:buttonIdentifier] send];
 	}]];
@@ -979,8 +976,8 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 }
 
 // Insert “…”, the shapes of a button with other shapes, and Edit Button…, made from the store as saved after what is
-// typed in the settings is saved (nothing for a button that cannot be pressed); Add Button… for an empty
-// place of the page with no button; nothing for a place of the compiled panel the page does not use.
+// typed in the settings is saved (Edit Button… alone for a button that cannot be pressed); Add Button… for an empty
+// place of the page where the settings can add one; nothing for a place of the compiled panel the page does not use.
 - (void)menuNeedsUpdate:(NSMenu *)menu
 {
 	[menu removeAllItems];
@@ -999,7 +996,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	[store takeInStoredValue];
 	NSString *identifier = [self buttonOfTag:tag inGroup:group].identifier;
 	if (identifier == nil) {
-		if (![store isEmptyPlace:tag inGroup:group])
+		if (![store canAddButtonAtTag:tag inGroup:group])
 			return;
 		NSMenuItem *add = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Add Button…", @"LaTeX Panel: opens an empty place in Settings")
 													 action:@selector(addFromMenu:) keyEquivalent:@""];
@@ -1011,7 +1008,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:self];
 	[store takeInStoredValue];
 	TSLaTeXPanelButton *button = [store buttonWithIdentifier:identifier];
-	if (![button isUsable])
+	if (button == nil)
 		return;
 	TSLaTeXPanelShapeChoice *(^choice)(TSLaTeXPanelShape *_Nullable) = ^TSLaTeXPanelShapeChoice *(TSLaTeXPanelShape *shape) {
 		TSLaTeXPanelShapeChoice *one = [[TSLaTeXPanelShapeChoice alloc] init];
@@ -1068,14 +1065,13 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 }
 
 // Edit Button, used: what is typed in the settings is saved, and the settings show the button by its ID only when its
-// group still shows it (as VoiceOver's action); else nothing is looked for (a beep).
+// group still shows it, pressable or not (as VoiceOver's action); else nothing is looked for (a beep).
 - (void)editFromMenu:(NSMenuItem *)item
 {
 	TSLaTeXPanelShapeChoice *choice = [item representedObject];
 	if (![choice isKindOfClass:[TSLaTeXPanelShapeChoice class]])
 		return;
-	TSLaTeXPanelButton *now = [self buttonAgain:choice.button inGroup:choice.group];
-	if (now == nil || ![now isUsable]) {
+	if ([self buttonAgain:choice.button inGroup:choice.group] == nil) {
 		NSBeep();
 		return;
 	}
@@ -1286,7 +1282,6 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 - (IBAction)showWindow:(id)sender
 {
 	shown = YES;
-	TSLaTeXPanelLayout.panelToBeShown = YES;
 	// Laid out first by the screen it now goes by, then kept on that screen at the size it has then.
 	[self followScreenAfter:^{
 		self.panelOpen = YES;
@@ -1297,7 +1292,6 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 - (void)showWithSourceInFront:(BOOL)sourceInFront
 {
 	shown = YES;
-	TSLaTeXPanelLayout.panelToBeShown = YES;
 	if (sourceInFront)
 		[self showWindow:self];
 }
@@ -1355,6 +1349,8 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 - (void)setPanelOpen:(BOOL)panelOpen
 {
 	_panelOpen = panelOpen;
+	// What Settings › LaTeX Panel names its button by: the panel open now.
+	TSLaTeXPanelLayout.panelOpen = panelOpen;
 	[self publishReferenceShown];
 }
 
@@ -1529,7 +1525,6 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 - (void)hideWindow:(id)sender
 {
 	shown = NO;
-	TSLaTeXPanelLayout.panelToBeShown = NO;
 	self.panelOpen = NO;
 	[[self window] close];
 }
@@ -1537,7 +1532,6 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 - (void)panelWillClose:(NSNotification *)notification
 {
         shown = NO;
-	TSLaTeXPanelLayout.panelToBeShown = NO;
         NSMenuItem *myItem = [[NSApp windowsMenu] itemWithTitle:NSLocalizedString(@"Close LaTeX Panel", @"Close LaTeX Panel")];
         [myItem  setTitle:NSLocalizedString(@"LaTeX Panel...", @"LaTeX Panel...")];
         [myItem setTag:0];

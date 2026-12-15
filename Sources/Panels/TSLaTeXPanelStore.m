@@ -2293,6 +2293,20 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 	return next;
 }
 
+// The stored value without a container of buttons (Buttons, Placed) that is not a dictionary, which nothing can be
+// written into, nor read from: those buttons start again as they came. Nil when both are sound. (A value of a newer
+// version is never written.)
+- (NSDictionary *_Nullable)valueRepairingContainers:(NSDictionary *)current
+{
+	if (TSContainerIsSound(current, TSButtonsKey) && TSContainerIsSound(current, TSPlacedKey))
+		return nil;
+	NSMutableDictionary *next = [current mutableCopy];
+	for (NSString *key in @[TSButtonsKey, TSPlacedKey])
+		if (!TSContainerIsSound(current, key))
+			[next removeObjectForKey:key];
+	return next;
+}
+
 // The stored value with the later recognized items of an identifier of the user's in Placed (not shown: the first in
 // the order of the places is) under new identifiers of their own when they have something else in them, so that they
 // are shown and deleting one never takes another along; an item the same as the first stays. Nil when nothing changes.
@@ -2351,9 +2365,11 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 	// The custom buttons of the former layout of the Document page go to empty places first, the stored value as it
 	// is kept in the backups before (nothing is written when it cannot be kept).
 	__block id keptValue = nil;
-	// Items of the user's repeated in Placed with something else in them get identifiers of their own the same way.
+	// Items of the user's repeated in Placed with something else in them get identifiers of their own the same way, and a
+	// container of buttons that is not a dictionary goes (audit 1-6).
 	[self writeWithOrigin:TSLaTeXPanelChangeOriginMigration exhausted:NULL make:^NSDictionary *(NSDictionary *current) {
-		NSDictionary *taken = [self valueTakingFormerCustomList:current] ?: current;
+		NSDictionary *repaired = [self valueRepairingContainers:current] ?: current;
+		NSDictionary *taken = [self valueTakingFormerCustomList:repaired] ?: repaired;
 		NSDictionary *next = [self valueSplittingRepeatedPlaced:taken] ?: taken;
 		if ([next isEqual:current])
 			return nil;

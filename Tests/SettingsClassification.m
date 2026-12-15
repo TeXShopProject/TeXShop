@@ -9,6 +9,7 @@
 #import "globals.h"
 #import "TSPreferenceEffects.h"
 #import "TSColorSupport.h"
+#import "TSLaTeXPanelPaneController.h"
 #import "TSKeyBindingsController.h"
 #import "TSPreferences+LiveSettings.h"
 #import "TSWindowManager.h"
@@ -94,7 +95,9 @@ static void Geometry(NSView *v) {
   NSTextField *label=(id)v;NSTextFieldCell *cell=[label.cell copy];NSRect b=label.bounds;
   BOOL wraps=(cell.lineBreakMode==NSLineBreakByWordWrapping||cell.lineBreakMode==NSLineBreakByCharWrapping)&&!cell.usesSingleLineMode;
   CGFloat need=wraps?[cell cellSizeForBounds:NSMakeRect(0,0,NSWidth(b),CGFLOAT_MAX)].height:cell.cellSize.width,have=wraps?NSHeight(b):NSWidth(b);
-  Check(need<=have+1,[NSString stringWithFormat:@"Label shows its whole text %@ \"%@\": needs %.1f, has %.1f",label.identifier,label.stringValue,need,have]);
+  // A cell of a list of what the user wrote is shortened with an ellipsis and shown whole on hover.
+  BOOL shortened=cell.lineBreakMode==NSLineBreakByTruncatingTail && label.allowsExpansionToolTips && [label.enclosingScrollView.documentView isKindOfClass:NSTableView.class];
+  if(!shortened)Check(need<=have+1,[NSString stringWithFormat:@"Label shows its whole text %@ \"%@\": needs %.1f, has %.1f",label.identifier,label.stringValue,need,have]);
  }
  {NSMutableArray<NSView *> *shown=[NSMutableArray array];for(NSView *c in v.subviews)if(!c.hidden && [c isKindOfClass:NSControl.class])[shown addObject:c];
   for(NSUInteger a=0;a<shown.count;a++)for(NSUInteger b=a+1;b<shown.count;b++){NSRect x=NSIntersectionRect([shown[a] alignmentRectForFrame:shown[a].frame],[shown[b] alignmentRectForFrame:shown[b].frame]);
@@ -155,6 +158,16 @@ int main(int argc,char **argv){@autoreleasepool{
   for(NSNumber *size in ([category isEqual:@"keyboard"] ? @[@570,@660,@700,@960] : [category isEqual:@"latexpanel"] ? @[@872,@960] : @[@570,@700,@960]))for(NSAppearanceName appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
    width.constant=size.doubleValue;w.appearance=[NSAppearance appearanceNamed:appearance];[w.contentView layoutSubtreeIfNeeded];Geometry(v);
    if(argc>3 && (size.integerValue==570 || size.integerValue==700 || (size.integerValue==872 && [category isEqual:@"latexpanel"])))SaveImage(v,[Argument(argv[3]) stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@-%@.png",category,appearance,size]]);
+   if([category isEqual:@"latexpanel"]){
+    // A button chosen whose shape shows its picture: the sample of the icon stays inside the fields' right edge, and the
+    // titles of the columns of shapes are whole (audit 1-9).
+    TSLaTeXPanelPaneController *latex=Required([owner valueForKey:@"latexPanelPane"]);Check([latex.view isDescendantOf:v],@"The pane of LaTeX Panel is the one measured");
+    [latex showGroup:@"Symbols" button:@"Symbols.52"];[latex selectShape:@"Symbols.52/emptyset"];[w.contentView layoutSubtreeIfNeeded];
+    NSRect icon=[latex.iconButton convertRect:latex.iconButton.bounds toView:v],field=[latex.usageField convertRect:latex.usageField.bounds toView:v];
+    Check(!latex.iconButton.hidden && NSMaxX(icon)<=NSMaxX(field)+0.5,[NSString stringWithFormat:@"The icon sample stays inside the fields at %@: %@ %@",size,NSStringFromRect(icon),NSStringFromRect(field)]);
+    for(NSTableColumn *column in latex.shapeTable.tableColumns)Check(column.width>=ceil(column.headerCell.cellSize.width)+4,[NSString stringWithFormat:@"The column title %@ is whole at %@ (%.0f < %.0f)",column.title,size,column.width,column.headerCell.cellSize.width]);
+    [latex showGroup:@"Symbols" button:nil];[w.contentView layoutSubtreeIfNeeded];
+   }
    if([category isEqual:@"editor"]){
     // A long font name, as a saved font may have, is shortened before the row's title or buttons give way.
     NSView *row=Find(v,@"row.catalog.editor.0.0");NSTextField *label=(NSTextField *)Find(row,@"label.catalog-row"),*name=(NSTextField *)Find(row,@"settings.18");

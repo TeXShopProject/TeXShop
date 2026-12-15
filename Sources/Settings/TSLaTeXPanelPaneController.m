@@ -111,7 +111,7 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 														 name:TSLaTeXPanelWillMakeMenuNotification object:nil];
 		}
 		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(panelVisibilityDidChange:)
-													 name:TSLaTeXPanelToBeShownDidChangeNotification object:nil];
+													 name:TSLaTeXPanelOpenDidChangeNotification object:nil];
 		// The cells take their sizes from the screen the panel goes by (TSLaTeXPanelLayout), as the panel does.
 		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)
 													 name:TSLaTeXPanelReferenceScreenDidChangeNotification object:nil];
@@ -279,10 +279,11 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	table.pane = self;
 	for (NSArray *column in @[@[TSFrontColumn, NSLocalizedString(@"Front", @"Settings › LaTeX Panel: the column of the shape a button shows"), @36],
 							  @[TSDisplayColumn, NSLocalizedString(@"Display", @"Settings › LaTeX Panel: the column of the title or icon of a shape"), @84],
-							  @[TSContentColumn, NSLocalizedString(@"Content", @"Settings › LaTeX Panel: the column of what a shape inserts"), @180]]) {
+							  @[TSContentColumn, NSLocalizedString(@"Content", @"Settings › LaTeX Panel: the column of what a shape inserts"), @60]]) {
 		NSTableColumn *one = [[NSTableColumn alloc] initWithIdentifier:column[0]];
 		one.title = column[1];
-		one.width = [column[2] doubleValue];
+		// As wide as its title in the language too.
+		one.width = MAX([column[2] doubleValue], ceil(one.headerCell.cellSize.width) + 12);
 		one.resizingMask = [column[0] isEqualToString:TSContentColumn] ? NSTableColumnAutoresizingMask : NSTableColumnNoResizing;
 		[table addTableColumn:one];
 	}
@@ -300,6 +301,8 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	tableScroll.borderType = NSBezelBorder;
 	tableScroll.documentView = table;
 	tableScroll.autoresizingMask = NSViewWidthSizable;
+	// Content takes what the other columns leave.
+	[table sizeLastColumnToFit];
 	[editor addSubview:tableScroll];
 	self.shapeTable = table;
 
@@ -419,18 +422,30 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	CGFloat commandTop = row(@"command", 22);
 	CGFloat insertWidth = MAX(80, ceil(self.insertButton.fittingSize.width));
 	self.commandField.frame = NSMakeRect(fx, commandTop, fw - insertWidth - 4, 22);
-	self.insertButton.frame = NSMakeRect(fx + fw - insertWidth + 2, commandTop - 2, insertWidth, 26);
+	// Its edge, not its frame, at the right edge of the fields.
+	self.insertButton.frame = [self.insertButton frameForAlignmentRect:NSMakeRect(fx + fw - insertWidth, commandTop - 2, insertWidth, 26)];
 	CGFloat faceTop = row(@"face", 30);
 	self.titleRadio.frame = NSMakeRect(fx, faceTop + 2, NSWidth(self.titleRadio.frame), 20);
 	self.iconRadio.frame = NSMakeRect(NSMaxX(self.titleRadio.frame) + 12, faceTop + 2, NSWidth(self.iconRadio.frame), 20);
-	self.iconButton.frame = NSMakeRect(NSMaxX(self.iconRadio.frame) + 12, faceTop - 6, 56, 38);
+	// The sample of the icon beside the radio buttons, as narrow as 40 points to stay inside the fields' right edge;
+	// on a line of its own below them where even that does not fit.
+	CGFloat iconX = NSMaxX(self.iconRadio.frame) + 12, iconWidth = MIN(56, fx + fw - iconX);
+	if (iconWidth >= 40)
+		self.iconButton.frame = NSMakeRect(iconX, faceTop - 6, iconWidth, 38);
+	else {
+		self.iconButton.frame = NSMakeRect(fx, faceTop + 26, 56, 38);
+		if (!self.iconButton.hidden)
+			y += 40;
+	}
 	self.fieldLabels[@"title"].hidden = !showTitle;
 	self.titleField.hidden = !showTitle;
 	if (showTitle)
 		self.titleField.frame = NSMakeRect(fx, row(@"title", 22), fw, 22);
 	self.usageField.frame = NSMakeRect(fx, row(@"usage", 40), fw, 40);
 	[self.bottomButton sizeToFit];
-	self.bottomButton.frame = NSMakeRect(fx - 6, y + 2, MAX(NSWidth(self.bottomButton.frame) + 16, 140), 28);
+	// Under the fields, moved left as far as the editor's edge where its title is long.
+	CGFloat bottomWidth = MIN(MAX(NSWidth(self.bottomButton.frame) + 16, 140), NSWidth(editor.bounds));
+	self.bottomButton.frame = NSMakeRect(MAX(0, MIN(fx - 6, NSWidth(editor.bounds) - bottomWidth)), y + 2, bottomWidth, 28);
 }
 
 - (void)makeTestDocumentIn:(NSView *)view
@@ -818,7 +833,6 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	[self reloadShapeTable];
 	[self reloadShapeFields];
 	[self updateBottomButton];
-	self.testButton.enabled = chosen;
 }
 
 - (void)reloadShapeTable
@@ -852,6 +866,8 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	if (self.usageField.currentEditor == nil)
 		self.usageField.stringValue = shape != nil ? [self.store.catalog usageOfShape:shape language:[self language]] ?: @"" : @"";
 	[self reloadFaceControls];
+	// Test inserts the shape chosen: none without something to insert.
+	self.testButton.enabled = [shape isUsable];
 	[self.addRemoveControl setEnabled:[self canChange] && button != nil forSegment:0];
 	[self.addRemoveControl setEnabled:[self canChange] && [button.shapes count] > 1 && shape != nil forSegment:1];
 }
@@ -891,9 +907,10 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	[self layoutShapeFields];
 }
 
-// After a change made here: all but the field being edited.
+// After a change made here: all but the field being edited, the numbers the search finds too.
 - (void)refreshAfterEdit
 {
+	[self updateGroupLabels];
 	[self reloadGrid];
 	[self reloadShapeTable];
 	[self reloadShapeFields];
@@ -1491,13 +1508,13 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 - (IBAction)testShape:(id)sender
 {
 	[self commitPendingEdit];
-	TSLaTeXPanelShape *shape = [self currentShape];
-	[self insertShape:[shape isUsable] ? shape : [self currentButton].displayedShape];
+	[self insertShape:[self currentShape]];
 }
 
+// Open now: hidden by a Preview in front, the panel is shown again by the button.
 - (BOOL)panelShown
 {
-	return TSLaTeXPanelLayout.panelToBeShown;
+	return TSLaTeXPanelLayout.panelOpen;
 }
 
 - (void)updatePanelButton
@@ -1579,6 +1596,7 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 		}
 		NSTextField *title = [NSTextField labelWithString:[self titleOfShape:shape]];
 		title.lineBreakMode = NSLineBreakByTruncatingTail;
+		title.allowsExpansionToolTips = YES;
 		if (![self hasOwnTitle:shape])
 			title.textColor = [NSColor secondaryLabelColor];
 		[title setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
@@ -1589,6 +1607,8 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	content.maximumNumberOfLines = 1;
 	content.usesSingleLineMode = YES;
 	content.cell.wraps = NO;
+	// Shortened in a narrow column, shown whole on hover.
+	content.allowsExpansionToolTips = YES;
 	[content setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
 	return [self centered:content height:0 inset:2];
 }

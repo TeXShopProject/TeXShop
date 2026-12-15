@@ -1973,6 +1973,27 @@ static void CheckPlacedMigration(void)
 		  [NSString stringWithFormat:@"migration: the twelve as they came: nothing placed; cdots = 0 keeps nothing, emptyset = 1 varnothing %@", value]);
 }
 
+// Audit 1-6: a container of buttons that is not a dictionary goes at launch, the stored value kept in the backups, so
+// the buttons can be changed again; a value of a newer version stays as it is.
+static void CheckBrokenContainers(void)
+{
+	TSMemoryDefaults *defaults = [TSMemoryDefaults new];
+	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Buttons": @42, @"Placed": @"x", @"ImportedCompletion": @{@"Result": @"skipped"}});
+	NSString *home = nil;
+	TSLaTeXPanelStore *store = MakeStore(defaults, &home);
+	Check(![store canChangeButton:@"Symbols.52"] && ![store canAddButtonAtTag:18 inGroup:@"Customized"], @"containers: broken, nothing can be changed");
+	[store migrateIfNeeded];
+	NSDictionary *value = defaults.values[TSLaTeXPanelButtonsKey];
+	Check(value[@"Buttons"] == nil && value[@"Placed"] == nil && Backups(home).count == 1 && [store canChangeButton:@"Symbols.52"] && [store canAddButtonAtTag:18 inGroup:@"Customized"],
+		  [NSString stringWithFormat:@"containers: at launch the broken ones go, the value in the backups, the buttons can be changed (%@)", value]);
+	defaults = [TSMemoryDefaults new];
+	NSDictionary *newer = @{@"Version": @2, @"Buttons": @42};
+	defaults.values[TSLaTeXPanelButtonsKey] = newer;
+	store = MakeStore(defaults, &home);
+	[store migrateIfNeeded];
+	Check([defaults.values[TSLaTeXPanelButtonsKey] isEqual:newer] && Backups(home).count == 0, @"containers: a value of a newer version stays");
+}
+
 // Audit 1-3: an identifier of the user's in two places of Placed, the shown one empty and the other with something in
 // it: deleting is not taken for losing nothing; at launch the other gets identifiers of its own (the original in the
 // backups), and deleting the empty one leaves it.
@@ -2104,13 +2125,14 @@ static void CheckFormerCustomList(void)
 	[store migrateIfNeeded];
 	Check([defaults.values[TSLaTeXPanelButtonsKey][@"Custom"] isEqual:@[UserButton(P, s1, @"\\p")]] && [defaults.values[TSLaTeXPanelButtonsKey][@"Placed"] isEqual:full],
 		  @"former Custom: with no empty place left, it stays in Custom");
-	// Placed not a dictionary: Custom stays as it is.
+	// Placed not a dictionary: it goes first (kept in the backups), and Custom goes to the empty places (audit 1-6).
 	defaults = [TSMemoryDefaults new];
 	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Custom": @[UserButton(P, s1, @"\\p")], @"Placed": @42});
-	store = MakeStore(defaults, NULL);
+	NSString *brokenHome = nil;
+	store = MakeStore(defaults, &brokenHome);
 	[store migrateIfNeeded];
-	Check([defaults.values[TSLaTeXPanelButtonsKey][@"Custom"] isEqual:@[UserButton(P, s1, @"\\p")]] && [defaults.values[TSLaTeXPanelButtonsKey][@"Placed"] isEqual:@42],
-		  @"former Custom: Placed = 42: Custom stays");
+	Check(defaults.values[TSLaTeXPanelButtonsKey][@"Custom"] == nil && [[store placedButtonOfTag:18 inGroup:@"Customized"].identifier isEqual:P] && Backups(brokenHome).count == 1,
+		  [NSString stringWithFormat:@"former Custom: Placed = 42 goes, Custom placed (%@)", defaults.values[TSLaTeXPanelButtonsKey]]);
 }
 
 int main(int argc, char **argv)
@@ -2154,6 +2176,7 @@ int main(int argc, char **argv)
 		CheckFormerCustomList();
 		CheckFormerButtonNames();
 		CheckRepeatedPlacedItems();
+		CheckBrokenContainers();
 		CheckDefaultShapes();
 		if (failures) {
 			fprintf(stderr, "%d of %d checks failed\n", failures, failures + passes);

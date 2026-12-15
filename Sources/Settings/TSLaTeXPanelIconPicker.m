@@ -312,7 +312,7 @@ static const NSSize TSIconCellSize = {63, 44};
 	__weak TSLaTeXPanelIconPicker *weakSelf = self;
 	grid.filterTexts = ^NSArray<NSString *> *(NSString *name) { return [weakSelf filterTextsOfName:name]; };
 	grid.toolTipOfName = ^NSString *(NSString *name) { return weakSelf.toolTips[name] ?: @""; };
-	grid.onChange = ^{ weakSelf.chooseButton.enabled = weakSelf.grid.selectedName != nil; };
+	grid.onChange = ^{ [weakSelf updateChooseButton]; };
 	grid.onDoubleClick = ^{ [weakSelf choose:nil]; };
 	grid.identifier = @"latexpanel.icons.grid";
 	scroll.documentView = grid;
@@ -343,6 +343,19 @@ static const NSSize TSIconCellSize = {63, 44};
 	self.grid.names = self.kind == TSLaTeXPanelIconKindSymbols ? self.symbolNames : self.latexNames;
 	[self.grid relayout];
 	[self.grid scrollToSelection];
+	[self updateChooseButton];
+}
+
+// The icon chosen is shown: one the kind or the filter leaves out is not what Choose takes.
+- (nullable NSString *)shownSelection
+{
+	NSString *name = self.grid.selectedName;
+	return name != nil && [self.grid.shownNames containsObject:name] ? name : nil;
+}
+
+- (void)updateChooseButton
+{
+	self.chooseButton.enabled = [self shownSelection] != nil;
 }
 
 - (void)prepareWithIcon:(NSString *)current command:(NSString *)command
@@ -353,7 +366,6 @@ static const NSSize TSIconCellSize = {63, 44};
 	self.kindControl.selectedSegment = [chosen hasPrefix:@"sf:"] ? 1 : 0;
 	self.grid.selectedName = chosen;
 	[self showNamesOfKind];
-	self.chooseButton.enabled = chosen != nil;
 }
 
 - (void)kindChanged:(id)sender
@@ -373,6 +385,7 @@ static const NSSize TSIconCellSize = {63, 44};
 	self.grid.filter = text;
 	[self.grid relayout];
 	[self.grid scrollToSelection];
+	[self updateChooseButton];
 }
 
 - (void)controlTextDidChange:(NSNotification *)notification
@@ -380,6 +393,7 @@ static const NSSize TSIconCellSize = {63, 44};
 	if (notification.object == self.searchField) {
 		self.grid.filter = self.searchField.stringValue;
 		[self.grid relayout];
+		[self updateChooseButton];
 	}
 }
 
@@ -396,7 +410,7 @@ static const NSSize TSIconCellSize = {63, 44};
 
 - (IBAction)choose:(id)sender
 {
-	NSString *icon = self.grid.selectedName;
+	NSString *icon = [self shownSelection];
 	if (icon == nil)
 		return;
 	[self finish:icon];

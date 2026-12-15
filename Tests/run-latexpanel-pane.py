@@ -32,14 +32,22 @@ grid_source = source_file(root, 'TSLaTeXPanelButtonGrid.m')
 button_source = source_file(root, 'TSLaTeXPanelButton.m')
 layout_source = source_file(root, 'TSLaTeXPanelLayout.m')
 catalog_source = source_file(root, 'TSLaTeXPanelCatalog.m')
+picker_source = source_file(root, 'TSLaTeXPanelIconPicker.m')
 MUTATIONS = {
+    'the settings name their panel button by the panel to be shown': (panel_source, '	TSLaTeXPanelLayout.panelOpen = panelOpen;', '	TSLaTeXPanelLayout.panelOpen = panelOpen || shown;'),
+    'a button with no usable shape has no Edit Button…': (panel_source, '	if (button == nil)\n		return;\n	TSLaTeXPanelShapeChoice', '	if (![button isUsable])\n		return;\n	TSLaTeXPanelShapeChoice'),
+    'Edit Button… of VoiceOver needs a usable button': (panel_source, '		if (again() == nil)\n			return fail();', '		if (again() == nil || ![again() isUsable])\n			return fail();'),
+    'Add Button… on a place the settings cannot add at': (panel_source, '		if (![store canAddButtonAtTag:tag inGroup:group])', '		if (![store isEmptyPlace:tag inGroup:group])'),
+    'an icon not shown can be chosen': (picker_source, '	return name != nil && [self.grid.shownNames containsObject:name] ? name : nil;', '	return name;'),
+    'Test inserts the shape shown for an empty one': (pane_source, '	[self insertShape:[self currentShape]];', '	[self insertShape:[[self currentShape] isUsable] ? [self currentShape] : [self currentButton].displayedShape];'),
+    'Test on for an empty shape': (pane_source, '	self.testButton.enabled = [shape isUsable];', '	self.testButton.enabled = shape != nil;'),
+    'the numbers the search finds not kept up after an edit': (pane_source, '- (void)refreshAfterEdit\n{\n	[self updateGroupLabels];\n', '- (void)refreshAfterEdit\n{\n'),
     'the cell of a button not taken again after choosing it': (grid_source, '	cell = [self cellOfButton:item.identifier];\n	if (cell == nil)\n		return;\n	item = cell.item;\n', ''),
     'deleting a custom button keeps its duplicates': (store_source, '		return identifier == nil || ![gone containsObject:TSLaTeXPanelNormalizedIdentifier(identifier)];', '		return YES;'),
     'a change is written into a Buttons that is not a dictionary': (store_source, '	if (!TSContainerIsSound(current, key))\n		return nil;\n', ''),
     'Reset Button keeps nothing in the backups': (store_source, '		return self.originalValue != nil && self.lostUnknownItemCount > 0;', '		return NO;'),
     'the corner is decided after saving': (panel_source, '	if (corner) {\n', '	if (corner && [button.usableShapes count] >= 2) {\n'),
     'an empty picture name is kept': (grid_source, '		_pictureName = [pictureName length] ? [pictureName copy] : nil;', '		_pictureName = [pictureName copy];'),
-    'a right-click on a button left with no shape still has a menu': (panel_source, '	if (![button isUsable])\n		return;\n	TSLaTeXPanelShapeChoice', '	if (button == nil)\n		return;\n	TSLaTeXPanelShapeChoice'),
     'the settings search takes the buttons as shown': (pane_source, '		for (TSLaTeXPanelButton *button in [catalog defaultButtonsOfGroup:group]) {\n			NSString *target', '		for (TSLaTeXPanelButton *button in [self.store buttonsOfGroup:group]) {\n			NSString *target'),
     'a group found is not shown': (pane_source, '		return [self showGroup:[target substringFromIndex:[groupPrefix length]] button:nil];', '		return NO;'),
     'Show LaTeX Panel shows the panel whatever is in front': (panel_source, '	if (sourceInFront)\n		[self showWindow:self];', '	[self showWindow:self];'),
@@ -170,14 +178,14 @@ MUTATIONS = {
     'part 2: a custom button dragged to an empty place does not move': (grid_source, '		[delegate grid:self moveButton:item.identifier toTag:target.emptyTag];', '		;'),
     'part 2: a custom button dragged onto another does not swap': (grid_source, '		[delegate grid:self swapButton:item.identifier withButton:target.item.identifier];', '		;'),
     'part 2: a click on an empty place adds nothing': (grid_source, '		[self.delegate grid:self addButtonAtTag:cell.emptyTag];', '		;'),
-    'part 2: a blank custom button is asked about': (pane_source, '	if (custom && [self isBlank:button]) {', '	if (NO && [self isBlank:button]) {'),
-    'part 2: a custom button with content is deleted unasked': (pane_source, '	if (custom && [self isBlank:button]) {', '	if (custom) {'),
+    'part 2: a blank custom button is asked about': (pane_source, '	if (custom && [self.store isBlankToDelete:identifier]) {', '	if (NO) {'),
+    'part 2: a custom button with content is deleted unasked': (pane_source, '	if (custom && [self.store isBlankToDelete:identifier]) {', '	if (custom) {'),
     'part 2: a removed default shape comes back last': (pane_source, '				at = [current.shapes indexOfObject:before] + 1;', '				at = [current.shapes count];'),
     'part 2: no removed default shape is offered': (pane_source, '		if ([button shapeWithIdentifier:shape.identifier] == nil)\n			[removed addObject:shape];', '		(void)shape;'),
     'part 2: Icon with no icon opens no sheet': (pane_source, '		[self reloadFaceControls];\n		[self chooseIcon:sender];\n		return;', '		[self reloadFaceControls];\n		return;'),
     'part 2: Title drops the icon': (pane_source, 'return [one shapeWithIconName:one.iconName prefersTitle:YES];', 'return [one shapeWithIconName:nil prefersTitle:YES];'),
     'part 2: the content field gives back what it shows': (pane_source, '	return [TSKeyBindingsController outputForDisplayString:text];', '	return text.string;'),
-    'part 2: Test inserts what the button shows': (pane_source, '	[self insertShape:[shape isUsable] ? shape : [self currentButton].displayedShape];', '	[self insertShape:[self currentButton].displayedShape];'),
+    'part 2: Test inserts what the button shows': (pane_source, '	[self insertShape:[self currentShape]];', '	[self insertShape:[self currentButton].displayedShape];'),
     'part 2: the search leaves out the content': (pane_source, '		if ([[shape.command lowercaseString] containsString:query]\n			|| ', '		if ('),
     'part 2: the panel button keeps its title': (pane_source, '	self.panelButton.title = [self panelShown] ? [self hidePanelTitle] : [self showPanelTitle];', '	self.panelButton.title = [self showPanelTitle];'),
     'part 2: the sheet does not open on the picture of the content': (source_file(root, 'TSLaTeXPanelIconPicker.m'), '	NSString *chosen = current ?: [self pictureMatchingCommand:command];', '	NSString *chosen = current;'),
@@ -230,6 +238,11 @@ preferences_text = source_file(root, 'TSPreferences.m').read_text(encoding='utf-
 assert ('    [self showPreferences:self];\n    if (self.settingsController == nil || _prefsWindow.attachedSheet != nil) return NO;\n'
         '    if (![self.settingsController selectCategoryIdentifier:TSSettingsCategoryLaTeXPanel]) return NO;\n'
         '    return [self.latexPanelPane showGroup:group button:button];') in preferences_text, 'the entry of the settings is not as the checks take it'
+# The source windows of a document are observed for the panel once each, by observeSourceWindow: (audit 1-14): a
+# source window coming back brings the panel forward once.
+document_text = source_file(root, 'TSDocument.m').read_text(encoding='utf-8')
+assert 'addObserver:[TSLaTeXPanelController sharedInstance] selector:@selector(textWindowDidBecomeKey:)' not in document_text, 'a source window observed twice for the panel'
+assert document_text.count('[[TSLaTeXPanelController sharedInstance] observeSourceWindow:') == 2, 'the source windows are not observed for the panel'
 result = run()
 print(result.stdout, end=''); print(result.stderr, end='', file=sys.stderr)
 assert result.returncode == 0, 'the checks of Settings › LaTeX Panel failed'
