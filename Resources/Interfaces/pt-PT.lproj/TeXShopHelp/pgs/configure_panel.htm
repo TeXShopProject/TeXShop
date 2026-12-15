@@ -34,7 +34,7 @@
 <h2>Conteúdo, apresentação e descrição</h2>
 <p>«Conteúdo» é o texto que a forma selecionada insere. O texto selecionado, o ponto de inserção depois de inserir, o texto da área de transferência, quebras de linha, tabulações e marcas são mostrados como fichas; o menu «Inserir» ao lado do campo adiciona-os, e também «Marca com nota». Opção + Return escreve uma quebra de linha e Opção + Tab uma tabulação. Uma marca (•) é inserida tal como está, para que Edição › Marcas › Marca seguinte a selecione.</p>
 <p>Em «Mostrar», escolha entre «Título» e «Ícone». Com «Título», o botão mostra o título escrito em «Título»; se estiver vazio, o título é feito a partir do conteúdo. Com «Ícone», o botão mostra um ícone: clique nele para escolher outro numa janela, onde «LaTeX» tem as imagens do painel e modelos de fórmulas e «Símbolos» tem símbolos, e o campo de pesquisa filtra-os por nome ou conteúdo. Escolher «Ícone» para uma forma que ainda não tem ícone abre logo a janela. Alterar o conteúdo não altera o título, o ícone nem a descrição.</p>
-<p>«Descrição» diz para que serve a forma; o painel mostra-a no menu da divisa e na descrição do botão.</p>
+<p>«Descrição» diz para que serve a forma; o painel mostra-a no menu da divisa e na descrição do botão, exceto quando o título do botão é o próprio código que insere.</p>
 
 <h2>Repor e apagar</h2>
 <p>«Repor predefinição…» devolve a um botão incluído no TeXShop o conteúdo e as formas predefinidos, com a forma predefinida à frente. «Apagar botão…» apaga um botão definido por si; um botão em que nada está escrito é apagado sem perguntar. Nenhuma das ações pode ser desfeita.</p>
@@ -45,7 +45,7 @@
 <h2>Documento de teste</h2>
 <p>«Testar» insere a forma selecionada na lista no documento de teste em baixo, tal como faz uma janela de código-fonte. Edição › Desfazer (<kbd>⌘Z</kbd>) anula-o. Nada é inserido nos seus documentos.</p>
 <h2>O método anterior: completion.plist</h2>
-<p>As versões anteriores do TeXShop guardavam o código dos botões no ficheiro <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, que era editado manualmente. Quando esta versão do TeXShop é aberta pela primeira vez, incorpora uma única vez os botões personalizados desse ficheiro e as formas escolhidas no painel: um botão personalizado alterado em relação ao que vinha com o TeXShop passa a ser um botão definido por si num lugar vazio da página «Documento». Os outros botões começam como esta versão os traz; as alterações feitas neles ficam no ficheiro e podem ser refeitas em Definições › Painel LaTeX. As alterações posteriores ao ficheiro não são usadas; altere os botões em Definições › Painel LaTeX. As versões anteriores do TeXShop continuam a usar o ficheiro.</p>
+<p>As versões anteriores do TeXShop guardavam o código dos botões no ficheiro <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, que era editado manualmente. Quando esta versão do TeXShop é aberta pela primeira vez, incorpora uma única vez os botões personalizados desse ficheiro e as formas escolhidas no painel: um botão personalizado alterado em relação ao que vinha com o TeXShop passa a ser um botão definido por si num lugar vazio, primeiro na página «Documento». Os outros botões começam como esta versão os traz; as alterações feitas neles ficam no ficheiro e podem ser refeitas em Definições › Painel LaTeX. As alterações posteriores ao ficheiro não são usadas; altere os botões em Definições › Painel LaTeX. As versões anteriores do TeXShop continuam a usar o ficheiro.</p>
 </main>
 </body>
 </html>

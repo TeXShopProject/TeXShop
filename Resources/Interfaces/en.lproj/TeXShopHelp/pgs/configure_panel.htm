@@ -34,7 +34,7 @@
 <h2>Content, display and description</h2>
 <p>Content is the text the selected shape inserts. The selected text, the insertion point after inserting, the text on the clipboard, line breaks, tabs and marks are shown as tokens; the Insert menu beside the field adds them, and Mark with Note too. Option-Return types a line break and Option-Tab a tab. A mark (•) is inserted as it is, for Edit › Marks › Next Mark to select.</p>
 <p>Display chooses between Title and Icon. With Title, the button shows the title typed in Title; when that is empty, the title is made from the content. With Icon, the button shows an icon: click it to choose another in a sheet, where LaTeX has the pictures of the panel and templates of formulas and Symbols has symbols, and the search field filters them by name or content. Choosing Icon for a shape with no icon yet opens the sheet at once. Changing the content does not change the title, icon or description.</p>
-<p>Description tells what the shape is for; the panel shows it in the menu of the chevron and in the tooltip of the button.</p>
+<p>Description tells what the shape is for; the panel shows it in the menu of the chevron and in the tooltip of the button, except when the title of the button is the very code it inserts.</p>
 
 <h2>Restoring and deleting</h2>
 <p>Restore Default… returns a button TeXShop comes with to its default content and shapes, with its default shape in front. Delete Button… deletes a button of your own; a button with nothing written in it is deleted without asking. Neither can be undone.</p>
@@ -45,7 +45,7 @@
 <h2>Test Document</h2>
 <p>Test inserts the shape selected in the list into the test document at the bottom, as a source window does. Edit › Undo (<kbd>⌘Z</kbd>) takes it back. Nothing is inserted into your documents.</p>
 <h2>The earlier method: completion.plist</h2>
-<p>Earlier versions of TeXShop kept the code of the buttons in the file <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, which was edited by hand. When this version of TeXShop starts for the first time, it takes in the custom buttons of that file, and the shapes chosen in the panel, once: a custom button changed from the one TeXShop came with becomes a button of your own in an empty place of the Document page. The other buttons start as this version has them; changes made to them in the file stay there, and can be made again in Settings › LaTeX Panel. Later changes to the file are not used; change the buttons in Settings › LaTeX Panel. Earlier versions of TeXShop still use the file.</p>
+<p>Earlier versions of TeXShop kept the code of the buttons in the file <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, which was edited by hand. When this version of TeXShop starts for the first time, it takes in the custom buttons of that file, and the shapes chosen in the panel, once: a custom button changed from the one TeXShop came with becomes a button of your own in an empty place, those of the Document page first. The other buttons start as this version has them; changes made to them in the file stay there, and can be made again in Settings › LaTeX Panel. Later changes to the file are not used; change the buttons in Settings › LaTeX Panel. Earlier versions of TeXShop still use the file.</p>
 </main>
 </body>
 </html>

@@ -34,7 +34,7 @@
 <h2>Conținut, afișare și descriere</h2>
 <p>„Conținut” este textul pe care îl inserează forma selectată. Textul selectat, punctul de inserare după inserare, textul din clipboard, întreruperile de rând, tab-urile și marcajele sunt afișate ca jetoane; meniul „Inserați” de lângă câmp le adaugă, inclusiv „Marcaj cu notă”. Opțiune-Retur introduce o întrerupere de rând, iar Opțiune-Tab un tab. Un marcaj (•) este inserat așa cum este, pentru ca Editare › Marcaje › Marcajul următor să îl selecteze.</p>
 <p>La „Afișare” alegeți între „Titlu” și „Pictogramă”. Cu „Titlu”, butonul afișează titlul scris în „Titlu”; dacă acesta este gol, titlul se face din conținut. Cu „Pictogramă”, butonul afișează o pictogramă: faceți clic pe ea pentru a alege alta într-o foaie, unde „LaTeX” conține imaginile panoului și șabloane de formule, iar „Simboluri” conține simboluri, și câmpul de căutare le filtrează după nume sau conținut. Alegerea „Pictogramă” pentru o formă care nu are încă pictogramă deschide imediat foaia. Modificarea conținutului nu schimbă titlul, pictograma sau descrierea.</p>
-<p>„Descriere” spune la ce folosește forma; panoul o afișează în meniul săgeții și în indicația butonului.</p>
+<p>„Descriere” spune la ce folosește forma; panoul o afișează în meniul săgeții și în indicația butonului, cu excepția cazului în care titlul butonului este chiar codul pe care îl inserează.</p>
 
 <h2>Restaurare și ștergere</h2>
 <p>„Restaurați valoarea implicită…” readuce un buton inclus în TeXShop la conținutul și formele implicite, cu forma implicită în față. „Ștergeți butonul…” șterge un buton propriu; un buton în care nu este scris nimic se șterge fără întrebare. Niciuna dintre acțiuni nu poate fi anulată.</p>
@@ -45,7 +45,7 @@
 <h2>Documentul de test</h2>
 <p>„Testați” inserează forma selectată în listă în documentul de test de jos, așa cum o face o fereastră sursă. Editare › Anulați (<kbd>⌘Z</kbd>) o retrage. În documentele dvs. nu se inserează nimic.</p>
 <h2>Metoda anterioară: completion.plist</h2>
-<p>Versiunile anterioare de TeXShop păstrau codul butoanelor în fișierul <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, care era editat manual. Când această versiune de TeXShop pornește prima dată, preia o singură dată butoanele personalizate din acel fișier și formele alese în panou: un buton personalizat schimbat față de cel cu care venea TeXShop devine un buton propriu într-un loc gol al paginii „Document”. Celelalte butoane pornesc așa cum le are această versiune; modificările făcute lor rămân în fișier și pot fi refăcute în Configurări › Panoul LaTeX. Modificările ulterioare ale fișierului nu sunt folosite; modificați butoanele în Configurări › Panoul LaTeX. Versiunile anterioare de TeXShop folosesc în continuare fișierul.</p>
+<p>Versiunile anterioare de TeXShop păstrau codul butoanelor în fișierul <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, care era editat manual. Când această versiune de TeXShop pornește prima dată, preia o singură dată butoanele personalizate din acel fișier și formele alese în panou: un buton personalizat schimbat față de cel cu care venea TeXShop devine un buton propriu într-un loc gol, întâi pe pagina „Document”. Celelalte butoane pornesc așa cum le are această versiune; modificările făcute lor rămân în fișier și pot fi refăcute în Configurări › Panoul LaTeX. Modificările ulterioare ale fișierului nu sunt folosite; modificați butoanele în Configurări › Panoul LaTeX. Versiunile anterioare de TeXShop folosesc în continuare fișierul.</p>
 </main>
 </body>
 </html>
