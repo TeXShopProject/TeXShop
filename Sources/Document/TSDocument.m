@@ -510,6 +510,37 @@ withDarkColors = NO;
 	return result;
 }
 
+// The objects that the instance variables of a class (not of its superclasses) hold strongly, for keeping
+// them past the end of an instance. Weak properties are left out: their variables are not read.
+static NSArray *TSStrongObjectIvars(id object, Class cls)
+{
+    NSMutableSet<NSString *> *weak = [NSMutableSet set];
+    unsigned int count = 0;
+    objc_property_t *properties = class_copyPropertyList(cls, &count);
+    for (unsigned int i = 0; i < count; i++) {
+        char *isWeak = property_copyAttributeValue(properties[i], "W");
+        char *name = property_copyAttributeValue(properties[i], "V");
+        if (isWeak != NULL && name != NULL)
+            [weak addObject:@(name)];
+        free(isWeak);
+        free(name);
+    }
+    free(properties);
+    NSMutableArray *held = [NSMutableArray array];
+    Ivar *ivars = class_copyIvarList(cls, &count);
+    for (unsigned int i = 0; i < count; i++) {
+        const char *type = ivar_getTypeEncoding(ivars[i]);
+        const char *name = ivar_getName(ivars[i]);
+        if (type == NULL || type[0] != '@' || name == NULL || [weak containsObject:@(name)])
+            continue;
+        id value = object_getIvar(object, ivars[i]);
+        if (value != nil)
+            [held addObject:value];
+    }
+    free(ivars);
+    return held;
+}
+
 - (void)dealloc
 {
     [sourceFileMonitor stop];
@@ -539,17 +570,9 @@ withDarkColors = NO;
 	
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
 	[[NSNotificationCenter defaultCenter] removeObserver:pdfView];// mitsu 1.29 (O) need to remove here, otherwise updateCurrentPage fails
-	if (self.tagTimer != nil) {
-		[self.tagTimer invalidate];
-//		[self.tagTimer release];
-	}
-
     if ((self.pdfActivity != nil) && ([[NSProcessInfo processInfo] respondsToSelector: @selector(endActivity:)]))
         [[NSProcessInfo processInfo] endActivity: self.pdfActivity];
     self.pdfActivity = nil;
-	[self.pdfRefreshTimer invalidate];
-//	[self.pdfRefreshTimer release];
-	self.pdfRefreshTimer = nil;
 
     /*
 	[self.regularColorAttribute release];
@@ -595,16 +618,25 @@ withDarkColors = NO;
 	if (self.logExtension != nil)
 		[self.logExtension release];
 */
-    [self.pdfKitWindow close];
-    self.pdfKitWindow = nil;
-    self.myPDFKitView = nil;
-    self.myPDFKitView2 = nil;
-    [self.htmlWindow close];
-    self.htmlWindow = nil;
-	
-	[self invalidateCompletionConnection];
-    
-//	[myPDFKitView2 release];
+    // The timers, the windows and the connection are stopped and closed on the main thread. The last
+    // reference to a closed document can go away on another thread, such as the queue of NSDocument's file
+    // presenting: the objects of AppKit that the document holds then go away on the main thread too (#107).
+    NSTimer *tagTimer = self.tagTimer, *pdfRefreshTimer = self.pdfRefreshTimer;
+    TSPreviewWindow *pdfKitWindow = self.pdfKitWindow;
+    TSHTMLWindow *htmlWindow = self.htmlWindow;
+    __typeof__(self.completionConnection) completionConnection = self.completionConnection;
+    NSArray *held = NSThread.isMainThread ? @[] : TSStrongObjectIvars(self, [TSDocument class]);
+    TSRunOnMainThread(^{
+        [tagTimer invalidate];
+        [pdfRefreshTimer invalidate];
+        [pdfKitWindow close];
+        [htmlWindow close];
+        [[completionConnection sendPort] invalidate];
+        [[completionConnection receivePort] invalidate];
+        [completionConnection invalidate];
+        // Released here, after the windows are closed.
+        (void)held.count;
+    });
 
 //	[super dealloc];
 }

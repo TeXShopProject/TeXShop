@@ -12,8 +12,13 @@ minimum widths, the tab of a side folded away and the marks over the dividers le
 at once. A divider that goes away on another thread without that leaves the window on the main
 thread afterwards, and raises nothing.
 
+The document itself, gone on another thread, hands the objects its instance variables hold
+strongly (its windows, their views, controllers and dividers) to the main thread, where its windows
+are closed and those objects go away; its weak properties are not read.
+
 The production TSFullSplitDivider.m and TSPreviewSplitDivider.m run unchanged on split views in
-a window that is never ordered on screen.
+a window that is never ordered on screen, and so does TSStrongObjectIvars of TSDocument.m on a
+class that holds views as TSDocument does.
 """
 import argparse, os, re, subprocess, sys, tempfile
 from mutation_outcome import broken, require_failed_check, replace_counted
@@ -36,6 +41,16 @@ MUTATIONS = {
     'close-keeps-full-split': ('TSDocument.m', '    [self.fullSplitDivider tearDown];\n', ''),
     'close-keeps-source-split': ('TSDocument.m', '    [self.sourceSplitDivider tearDown];\n', ''),
     'close-keeps-preview-split': ('TSDocument.m', '    [self.pdfKitWindow.previewSplitDivider tearDown];\n', ''),
+    # A document gone on another thread lets its windows and views go there too.
+    'document-releases-anywhere': ('TSDocument.m',
+        '    NSArray *held = NSThread.isMainThread ? @[] : TSStrongObjectIvars(self, [TSDocument class]);\n',
+        '    NSArray *held = @[];\n'),
+    'windows-closed-anywhere': ('TSDocument.m',
+        '        [pdfKitWindow close];\n        [htmlWindow close];\n', ''),
+    # The weak properties are read and held as well.
+    'weak-held': ('TSDocument.m',
+        "        if (type == NULL || type[0] != '@' || name == NULL || [weak containsObject:@(name)])\n",
+        "        if (type == NULL || type[0] != '@' || name == NULL)\n"),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -63,11 +78,25 @@ for call in ('[self.fullSplitDivider tearDown];', '[self.sourceSplitDivider tear
     at = close.find(call)
     check(0 <= at < super_close, f'closing a document calls {call}')
 
+# -[TSDocument dealloc] closes the windows and lets the objects it holds go on the main thread.
+start = document.index('\n- (void)dealloc\n') + 1
+dealloc = document[start:document.index('\n}\n', start) + 3]
+block = dealloc[dealloc.find('TSRunOnMainThread(^{'):]
+check('TSStrongObjectIvars(self, [TSDocument class])' in dealloc and 'held.count' in block,
+      'a document gone on another thread hands what it holds to the main thread')
+check('[pdfKitWindow close];' in block and '[htmlWindow close];' in block and '[self.pdfKitWindow close]' not in dealloc,
+      'a document closes its Preview and HTML windows on the main thread when it goes away')
+start = document.index('static NSArray *TSStrongObjectIvars(id object, Class cls)\n')
+strong_ivars = document[start:document.index('\n}\n', start) + 3]
+
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "TSFullSplitDivider.h"
 #import "TSPreviewSplitDivider.h"
+#import <objc/runtime.h>
+
+STRONG_IVARS
 
 static int failed;
 static void Check(BOOL ok, NSString *what) {
@@ -138,6 +167,30 @@ static NSString *ReleaseOffMain(id __strong *object, BOOL *gone) {
     return raised;
 }
 
+// A view that tells on which thread it went away.
+static BOOL watchedGone, watchedOnMain;
+@interface Watched : NSView
+@end
+@implementation Watched
+- (void)dealloc { watchedGone = YES; watchedOnMain = NSThread.isMainThread; }
+@end
+// Holds views as TSDocument does, in an instance variable and in a strong property, and an object in a
+// weak property; gone, it hands what it holds to the main thread as -[TSDocument dealloc] does.
+@interface Holder : NSObject {
+@public
+    NSView *_outlet;
+}
+@property (strong) NSView *strongView;
+@property (weak) NSObject *weakOne;
+@end
+@implementation Holder
+- (void)dealloc
+{
+    NSArray *held = NSThread.isMainThread ? @[] : TSStrongObjectIvars(self, [Holder class]);
+    TSRunOnMainThread(^{ (void)held.count; });
+}
+@end
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
@@ -194,13 +247,32 @@ int main(int argc, char **argv) { @autoreleasepool {
         RunMainQueue();
         Check(Over(split).count == 0, @"the mark of the parts leaves the window, on the main thread");
     }
+    // What a document holds goes away on the main thread.
+    NSObject *target = [NSObject new];
+    id holder = nil;
+    @autoreleasepool {
+        Holder *h = [Holder new];
+        h->_outlet = [[Watched alloc] initWithFrame:NSZeroRect];
+        h.strongView = [[NSView alloc] initWithFrame:NSZeroRect];
+        h.weakOne = target;
+        NSArray *strong = TSStrongObjectIvars(h, [Holder class]);
+        Check(strong.count == 2 && [strong containsObject:h->_outlet] && [strong containsObject:h.strongView],
+              @"the objects held strongly are found, in instance variables and strong properties");
+        Check(![strong containsObject:target], @"an object in a weak property is not held");
+        holder = h;
+    }
+    raised = ReleaseOffMain(&holder, &gone);
+    Check(gone && raised == nil, @"a holder goes away on another thread without raising");
+    Check(!watchedGone, @"its views do not go away on that thread");
+    RunMainQueue();
+    Check(watchedGone && watchedOnMain, @"its views go away afterwards, on the main thread");
     return failed;
 } }
 '''
 
 with tempfile.TemporaryDirectory(prefix='texshop-divider-teardown-') as tmp:
     tmp = Path(tmp)
-    (tmp / 'probe.m').write_text(program, encoding='utf-8')
+    (tmp / 'probe.m').write_text(program.replace('STRONG_IVARS', strong_ivars), encoding='utf-8')
     for name in ('TSFullSplitDivider.m', 'TSPreviewSplitDivider.m'):
         (tmp / name).write_text(text[name], encoding='utf-8')
     build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz',
