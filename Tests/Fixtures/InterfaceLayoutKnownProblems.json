@@ -57,18 +57,6 @@
    "intermittent": true
   },
   {
-   "reason": "Old Find panel (FindPanel.nib, which the application does not open): box titles close to their fields, scope choices close together. Found on 2026-11-15; not fixed yet.",
-   "problems": [
-    "TOUCH Base.lproj/FindPanel.nib/* [Find Panel] NSTextField \"Find Options\" and NSTextField \"\" are 3.0 points apart (need 4)",
-    "TOUCH Base.lproj/FindPanel.nib/* [Find Panel] NSTextField \"Replace All Scope\" and NSTextField \"\" are 3.0 points apart (need 4)",
-    "TOUCH de.lproj/FindPanel.nib/* [Suchen] NSMatrix \"In der gesamten Datei / Nur in der Auswahl / Radio / Radio\": cells \"In der gesamten Datei\" and \"Nur in der Auswahl\" side by side are 7.5 points apart (need 8)",
-    "TOUCH es.lproj/FindPanel.nib/* [Búsquedas] NSMatrix \"Archivo completo / Selección / Radio / Radio\": cells \"Archivo completo\" and \"Selección\" side by side are 5.5 points apart (need 8)",
-    "TOUCH fr.lproj/FindPanel.nib/* [Recherche] NSMatrix \"Fichier entier / Sélection / Radio / Radio\": cells \"Fichier entier\" and \"Sélection\" side by side are 5.0 points apart (need 8)",
-    "TOUCH zh_CN.lproj/FindPanel.nib/* [查找] NSTextField \"全部替换范围\" and NSTextField \"\" are 2.5 points apart (need 4)",
-    "TOUCH zh_CN.lproj/FindPanel.nib/* [查找] NSTextField \"查找选项\" and NSTextField \"\" are 2.5 points apart (need 4)"
-   ]
-  },
-  {
    "reason": "Console window (TSDocument.nib): the square bars of 5.59 overlap their neighbours by 1 point so that the borders are shared; by design since 2026-11-26.",
    "problems": [
     "TOUCH Base.lproj/TSDocument.nib/* [Console] (smallest size) NSButton \"Abort\" and NSButton \"Trash Aux Files\" are -1.0 points apart (need 4)",

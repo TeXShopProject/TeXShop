@@ -1673,7 +1673,6 @@
             </subviews>
         </customView>
         <customObject id="619" userLabel="OgreTextFinder" customClass="OgreTextFinder"/>
-        <customObject id="625" userLabel="TextFinder" customClass="TextFinder"/>
         <customObject id="692" userLabel="HelpDocuments" customClass="HelpDocuments">
             <connections>
                 <outlet property="openStyleFilePanel" destination="960" id="971"/>

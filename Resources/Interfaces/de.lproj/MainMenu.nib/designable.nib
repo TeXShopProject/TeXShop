@@ -1631,7 +1631,6 @@
             <point key="canvasLocation" x="148" y="-50"/>
         </menu>
         <customObject id="202" userLabel="Font Manager" customClass="NSFontManager"/>
-        <customObject id="373" userLabel="TextFinder" customClass="TextFinder"/>
         <customObject id="380" userLabel="TSPreferences" customClass="TSPreferences"/>
         <customObject id="382" userLabel="TSAppDelegate" customClass="TSAppDelegate">
             <connections>

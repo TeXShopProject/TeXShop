@@ -65,7 +65,6 @@
 #import "TSSettingsQuitWindows.h"
 #import "TSSettingsNothingOpen.h"
 #import "TSSystemShortcuts.h"
-#import "TextFinder.h"
 #import "TSApplication.h"
 #import "TSPreferenceLaunch.h"
 #import "TSMultipleReplaceMenu.h"
@@ -973,8 +972,6 @@ static void TSInstallAdvancedFindFieldStyle(void)
     TSSettingsRememberLaunchValue(FindMethodKey, @([SUD integerForKey:FindMethodKey]));
 	if ([SUD integerForKey:FindMethodKey] == 2) 
 		[OgreTextFinder sharedTextFinder];  //this line modifies menus and hooks up the OgreTextFinder
-	else 
-        [TextFinder sharedInstance];
     
     if ([SUD integerForKey:DefaultCommandKey] == 3)
     {

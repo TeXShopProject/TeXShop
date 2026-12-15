@@ -36,7 +36,7 @@ project = (root / 'TeXShop.xcodeproj/project.pbxproj').read_text(encoding='utf-8
 kinds = sorted(p.stem for p in (interfaces / 'Base.lproj').glob('*.nib'))
 for kind in kinds:
     assert '/* %s.nib in Resources */' % kind in project, kind + '.nib is copied into the app'
-assert len(kinds) == 6, kinds
+assert len(kinds) == 5, kinds
 
 
 def variants(nib):
