@@ -23,7 +23,7 @@
 </nav>
 <main id="content">
 <h1>Modificar o Painel LaTeX</h1>
-<p>Os botões do Painel LaTeX são alterados em Ajustes › Painel LaTeX. Qualquer botão pode inserir outro código e oferecer mais formas, botões seus podem ser colocados nos lugares vazios das páginas, e a página Personalizado comporta até 30 botões seus. O botão de engrenagem à direita das abas de baixo do painel abre essa categoria na página do botão cujo código foi inserido por último, e “Editar este botão…” no menu de um botão (clique nele com a tecla Control pressionada) a abre com esse botão selecionado. “Mostrar Painel LaTeX”, no topo da categoria, mostra o painel sempre que uma janela de código-fonte estiver na frente.</p>
+<p>Os botões do Painel LaTeX são alterados em Ajustes › Painel LaTeX. Qualquer botão pode inserir outro código e oferecer mais formas, e botões seus podem ser colocados nos lugares vazios das páginas. O botão de engrenagem à direita das abas de baixo do painel abre essa categoria na página do botão cujo código foi inserido por último, “Editar botão…” no menu de um botão (clique nele com a tecla Control pressionada) a abre com esse botão selecionado, e “Adicionar botão…” no menu de um lugar vazio a abre com esse lugar selecionado. “Mostrar Painel LaTeX”, no topo da categoria, mostra o painel.</p>
 
 <h2>Escolher um botão</h2>
 <p>Escolha uma página com as duas fileiras de abas, como no painel, e depois clique em um botão ou vá até ele com as teclas de seta; nada é inserido em um documento. Os botões estão organizados como no painel. Um ponto no canto superior esquerdo de um botão marca um botão alterado em relação ao padrão, e um triângulo ali, um botão seu; uma seta no canto inferior direito marca um botão com duas ou mais formas com texto. Escolher uma forma com a seta do painel não conta como alteração.</p>
@@ -36,13 +36,10 @@
 <p>As alterações são salvas à medida que você as faz e aparecem no painel imediatamente. Editar › Desfazer (<kbd>⌘Z</kbd>) as anula.</p>
 
 <h2>Botões seus nos lugares vazios</h2>
-<p>Nas páginas que não são Personalizado, os lugares vazios são desenhados com contorno pontilhado e +. Clique em um deles para adicionar ali um botão seu e depois dê a ele um nome em “Nome do botão” e o código em “Texto inserido”. Quando “Nome do botão” está vazio, o botão mostra o comando que insere. Arraste o botão para outro lugar vazio da mesma página para movê-lo, e clique em “Apagar botão”, que aparece no lugar de “Redefinir o botão para o padrão”, para apagá-lo. Os botões que vêm com o TeXShop não podem ser movidos. No painel, um botão seu mostra o nome dele, com um pequeno triângulo no canto, e os lugares vazios não mostram nada.</p>
-
-<h2>Botões personalizados</h2>
-<p>Na página Personalizado, + abaixo dos botões adiciona um botão, − apaga o selecionado e o menu … tem “Duplicar”. Um lugar vazio, desenhado com contorno pontilhado, adiciona um botão ali quando é clicado, e os botões podem ser arrastados para outro lugar. A página comporta até 30 botões. “Nome do botão” é o nome que o botão mostra; quando está vazio, o botão mostra o comando que insere. Os botões que vêm com o TeXShop nas outras páginas mostram os seus símbolos ou comandos, e os nomes deles não podem ser alterados.</p>
+<p>Os lugares vazios das páginas são desenhados com contorno pontilhado e +; a página Documento tem doze. Clique em um deles para adicionar ali um botão seu e depois dê a ele um nome em “Nome do botão” e o código em “Texto inserido”. Quando “Nome do botão” está vazio, o botão mostra o comando que insere. Arraste o botão para outro lugar vazio da mesma página para movê-lo, e clique em “Apagar botão”, que aparece no lugar de “Redefinir o botão para o padrão”, para apagá-lo. Os botões que vêm com o TeXShop não podem ser movidos. No painel, um botão seu mostra o nome dele, com um pequeno triângulo no canto, e os lugares vazios não mostram nada.</p>
 
 <h2>Voltar aos padrões</h2>
-<p>“Redefinir o botão para o padrão” devolve o botão selecionado ao código e às formas padrão, com a forma padrão escolhida; também pode ser clicado quando apenas outra forma foi escolhida. Na página Personalizado, vale para os doze botões que vêm com o TeXShop. “Redefinir tudo para os padrões…” redefine todos os botões; os atuais são guardados antes em <code>~/Library/TeXShop/Backups</code>.</p>
+<p>“Redefinir o botão para o padrão” devolve o botão selecionado ao código e às formas padrão, com a forma padrão escolhida; também pode ser clicado quando apenas outra forma foi escolhida. “Redefinir tudo para os padrões…” redefine todos os botões; os atuais são guardados antes em <code>~/Library/TeXShop/Backups</code>.</p>
 
 <h2>Exportar e importar</h2>
 <p>“Exportar…” salva os botões em um arquivo <code>.plist</code>. “Importar…” substitui os botões pelos de um arquivo desse tipo, por exemplo em outro Mac; os atuais são guardados antes em <code>~/Library/TeXShop/Backups</code>.</p>
@@ -52,7 +49,7 @@
 <p>Se uma versão mais nova do TeXShop alterou esses ajustes, ou se eles não puderem ser lidos, a categoria avisa acima dos botões, e eles não podem ser editados. “Importar…” ou “Redefinir tudo para os padrões…” os torna editáveis de novo; os ajustes atuais são movidos antes para <code>~/Library/TeXShop/Backups</code>.</p>
 
 <h2>O método anterior: completion.plist</h2>
-<p>As versões anteriores do TeXShop guardavam o código dos botões no arquivo <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, que era editado à mão. Quando esta versão do TeXShop é iniciada pela primeira vez, ela incorpora uma única vez os botões personalizados desse arquivo e as formas escolhidas no painel. Os outros botões começam como esta versão os traz; as alterações feitas neles ficam no arquivo e podem ser refeitas em Ajustes › Painel LaTeX. Alterações posteriores no arquivo não são usadas, e “Importar…” não o lê; altere os botões em Ajustes › Painel LaTeX. As versões anteriores do TeXShop continuam usando o arquivo.</p>
+<p>As versões anteriores do TeXShop guardavam o código dos botões no arquivo <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, que era editado à mão. Quando esta versão do TeXShop é iniciada pela primeira vez, ela incorpora uma única vez os botões personalizados desse arquivo e as formas escolhidas no painel: um botão personalizado alterado em relação ao que vinha com o TeXShop passa a ser um botão seu em um lugar vazio da página Documento. Os outros botões começam como esta versão os traz; as alterações feitas neles ficam no arquivo e podem ser refeitas em Ajustes › Painel LaTeX. Alterações posteriores no arquivo não são usadas, e “Importar…” não o lê; altere os botões em Ajustes › Painel LaTeX. As versões anteriores do TeXShop continuam usando o arquivo.</p>
 </main>
 </body>
 </html>
