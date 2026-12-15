@@ -168,8 +168,11 @@ static void settle(NSWindow *w) {
 @class MyPDFKitView;
 // Preview › Drawer is checked as in MyPDFKitView.h; run-drawer-menu-check.py tests it.
 static void TSCheckDrawerItem(NSMenuItem *item, id drawer) {}
+// File › Show in Finder is not part of this test (run-show-in-finder.py).
+typedef NS_ENUM(NSInteger, TSFinderFiles) { TSFinderFilesSource, TSFinderFilesPreview, TSFinderFilesBoth };
 @interface TestDocument : NSObject <NSToolbarDelegate>
 @property MyPDFKitView *pdfKitView, *myPDFKitView;
+- (BOOL)canShowFilesInFinder:(TSFinderFiles)files;
 - (NSPanel *)magnificationPanel;
 - (BOOL)validatePreviewLayoutItem:(NSMenuItem *)item;
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item;
@@ -222,6 +225,7 @@ VIEWMETHODS
 @implementation TestDocument
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item { return YES; }
 - (BOOL)isPreviewPageBoxAction:(SEL)action { return NO; }
+- (BOOL)canShowFilesInFinder:(TSFinderFiles)files { return YES; }
 - (BOOL)validatePreviewPageBoxItem:(NSMenuItem *)item { return YES; }
 - (BOOL)fullSplitFocusIsInPreview { return NO; }
 - (id)pdfKitWindow { return nil; }

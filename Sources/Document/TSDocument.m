@@ -8050,6 +8050,8 @@ if (! useFullSplitWindow) {
         return NO;
     if (anItem.action == @selector(doSharePreview:))
         return [self canSharePreview];
+    if (anItem.action == @selector(showInFinder:))
+        return [self canShowFilesInFinder: TSFinderFilesSource];
     // Window › Use One Window, checked while the source and the Preview are in one window.
     if (anItem.action == @selector(doMove:)) {
         anItem.state = useFullSplitWindow ? NSControlStateValueOn : NSControlStateValueOff;
@@ -9874,14 +9876,20 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 	return YES;
 }
 
-// A PDF opened by itself is the document's own file, so its title is the document's file, also
-// after a move or a rename; a PDF typeset or converted from a source keeps the path it was read from.
-- (void) refreshPreviewTitle
+// The PDF the Preview shows. A PDF opened by itself is the document's own file, also after a move or
+// a rename; a PDF typeset or converted from a source keeps the path it was read from.
+- (NSString *) shownPDFPath
 {
 	NSURL *url = [self fileURL];
 	NSString *path = [self documentIsPDF] ? [url path] : self.previewTitlePath;
 	if (path == nil && url != nil)
 		path = [[[url path] stringByDeletingPathExtension] stringByAppendingPathExtension: @"pdf"];
+	return path;
+}
+
+- (void) refreshPreviewTitle
+{
+	NSString *path = [self shownPDFPath];
 	if (path != nil && self.pdfKitWindow != nil) {
 		// Keep the title and path menu on the same PDF after moves and updates in the combined window.
 		[self.pdfKitWindow setRepresentedURL:[NSURL fileURLWithPath:path]];
@@ -9889,6 +9897,48 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 	}
 	if (self.imageTitlePath != nil && pdfWindow != nil)
 		[pdfWindow setTitle: TSPreviewWindowTitle(self.imageTitlePath, showFullPath)];
+}
+
+// File › Show in Finder and its toolbar item select in the Finder the files a window shows: the
+// source window its source, the Preview its PDF, the single window both. Files not on disk, such as
+// a PDF not typeset yet, are left out.
+- (NSArray<NSURL *> *) finderURLsForFiles: (TSFinderFiles)files
+{
+	NSMutableArray<NSURL *> *urls = [NSMutableArray array];
+	NSMutableSet<NSString *> *paths = [NSMutableSet set];
+	NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+	NSString *sourcePath = [[self fileURL] path];
+	NSString *pdfPath = [self shownPDFPath];
+	if (files != TSFinderFilesPreview && sourcePath != nil)
+		[candidates addObject: sourcePath];
+	if (files != TSFinderFilesSource && pdfPath != nil)
+		[candidates addObject: pdfPath];
+	for (NSString *path in candidates) {
+		NSString *standard = [path stringByStandardizingPath];
+		if ([paths containsObject: standard] || ! [[NSFileManager defaultManager] fileExistsAtPath: standard])
+			continue;
+		[paths addObject: standard];
+		[urls addObject: [NSURL fileURLWithPath: standard]];
+	}
+	return urls;
+}
+
+- (BOOL) canShowFilesInFinder: (TSFinderFiles)files
+{
+	return [self finderURLsForFiles: files].count > 0;
+}
+
+- (void) showFilesInFinder: (TSFinderFiles)files
+{
+	NSArray<NSURL *> *urls = [self finderURLsForFiles: files];
+	if (urls.count > 0)
+		[[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs: urls];
+}
+
+// The source window and the windows of other documents; the Preview and the single window have their own.
+- (IBAction) showInFinder: (id)sender
+{
+	[self showFilesInFinder: TSFinderFilesSource];
 }
 
 - (void) showConsoleTitleForPath: (NSString *)path

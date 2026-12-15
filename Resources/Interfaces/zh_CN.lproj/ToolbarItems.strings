@@ -55,6 +55,8 @@
     tiPaletteLabelMacrosKIT = "\U5b8f";
     tiPaletteLabelLaTeXPanel = "LaTeX面板";
     tiPaletteLabelMatrixPanel = "矩阵面板";
+    tiLabelShowInFinder = "在访达中显示";
+    tiPaletteLabelShowInFinder = "在访达中显示";
     tiPaletteLabelMagnification = "放大率";
     tiPaletteLabelMagnificationKIT = "放大率";
     tiPaletteLabelMakeIndex = "MakeIndex";

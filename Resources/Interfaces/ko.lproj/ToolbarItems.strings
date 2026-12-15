@@ -117,6 +117,9 @@ tiPaletteLabelLaTeXPanel	= "LaTeX 패널";
 tiLabelMatrixPanel			= "행렬 패널";
 tiPaletteLabelMatrixPanel	= "행렬 패널";
 
+tiLabelShowInFinder		= "Finder에서 보기";
+tiPaletteLabelShowInFinder	= "Finder에서 보기";
+
 tiLabelMacrosEE				= "매크로";
 tiPaletteLabelMacrosEE		= "매크로";
 tiToolTipMacrosEE           = "매크로 삽입";

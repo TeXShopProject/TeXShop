@@ -77,6 +77,14 @@ typedef enum {
 	isTIFF		= 5
 } TSDocumentType;
 
+// The files File › Show in Finder selects: those of the source window, the Preview, or the single
+// window, which shows both.
+typedef NS_ENUM(NSInteger, TSFinderFiles) {
+	TSFinderFilesSource,
+	TSFinderFilesPreview,
+	TSFinderFilesBoth
+};
+
 /*" Symbolic constants for Root File tests "*/
 enum RootCommand
 {
@@ -812,6 +820,11 @@ enum RootCommand
 - (void) showPreviewTitleForPath: (NSString *)path;
 - (void) showConsoleTitleForPath: (NSString *)path;
 - (void) refreshPreviewTitle;
+- (NSString *) shownPDFPath; // the PDF the Preview window shows; nil for a new document
+- (NSArray<NSURL *> *) finderURLsForFiles: (TSFinderFiles)files;
+- (BOOL) canShowFilesInFinder: (TSFinderFiles)files;
+- (void) showFilesInFinder: (TSFinderFiles)files;
+- (IBAction) showInFinder: (id)sender;
 - (void) refreshConsoleTitle;
 - (void) showImageTitleForPath: (NSString *)path;
 - (BOOL) documentIsPDF;
