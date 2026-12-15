@@ -347,6 +347,7 @@
 		E18300000000000000000000 = {isa = PBXBuildFile; fileRef = E18200000000000000000010; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		E18300000000000000000001 = {isa = PBXBuildFile; fileRef = E18200000000000000000110; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		4CE8428FFECA4009AB06BB66 /* TSLaTeXPanelButtonGrid.m in Sources */ = {isa = PBXBuildFile; fileRef = F2BD064C66DF412682535CA9 /* TSLaTeXPanelButtonGrid.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
+		4CBAD60B2B3B449BB12777E9 /* TSLaTeXPanelIconPicker.m in Sources */ = {isa = PBXBuildFile; fileRef = 9B92FA66742844E1848929AB /* TSLaTeXPanelIconPicker.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		FF8875FF377E4A04AD5C9052 /* TSLaTeXPanelPaneController.m in Sources */ = {isa = PBXBuildFile; fileRef = 7D3FB8B09CE54E898867B46E /* TSLaTeXPanelPaneController.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		E18300000000000000000002 = {isa = PBXBuildFile; fileRef = E18200000000000000000210; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		E18300000000000000000003 = {isa = PBXBuildFile; fileRef = E18200000000000000000310; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
@@ -1186,6 +1187,8 @@
 		E18200000000000000000200 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsStateStore.h; sourceTree = "<group>"; };
 		65138D52BDEF4B079E34C15B /* TSLaTeXPanelButtonGrid.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelButtonGrid.h; sourceTree = "<group>"; };
 		F2BD064C66DF412682535CA9 /* TSLaTeXPanelButtonGrid.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelButtonGrid.m; sourceTree = "<group>"; };
+		740D913ACF4D4F478C5CA86C /* TSLaTeXPanelIconPicker.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelIconPicker.h; sourceTree = "<group>"; };
+		9B92FA66742844E1848929AB /* TSLaTeXPanelIconPicker.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelIconPicker.m; sourceTree = "<group>"; };
 		A963ACBDB9B84A97BBD1F03E /* TSLaTeXPanelPaneController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelPaneController.h; sourceTree = "<group>"; };
 		7D3FB8B09CE54E898867B46E /* TSLaTeXPanelPaneController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelPaneController.m; sourceTree = "<group>"; };
 		E18200000000000000000210 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsStateStore.m; sourceTree = "<group>"; };
@@ -1690,6 +1693,8 @@
 				7D3FB8B09CE54E898867B46E /* TSLaTeXPanelPaneController.m */,
 				65138D52BDEF4B079E34C15B /* TSLaTeXPanelButtonGrid.h */,
 				F2BD064C66DF412682535CA9 /* TSLaTeXPanelButtonGrid.m */,
+				740D913ACF4D4F478C5CA86C /* TSLaTeXPanelIconPicker.h */,
+				9B92FA66742844E1848929AB /* TSLaTeXPanelIconPicker.m */,
 				E18000000000000000000004 /* TSSettingsWindowController.h */,
 				E18000000000000000000002 /* TSSettingsWindowController.m */,
 				E17200000000000000000003 /* TSThemeFileStore.h */,
@@ -2530,6 +2535,7 @@
 				E18300000000000000000002,
 				FF8875FF377E4A04AD5C9052 /* TSLaTeXPanelPaneController.m in Sources */,
 				4CE8428FFECA4009AB06BB66 /* TSLaTeXPanelButtonGrid.m in Sources */,
+				4CBAD60B2B3B449BB12777E9 /* TSLaTeXPanelIconPicker.m in Sources */,
 				E18300000000000000000003,
 				E18300000000000000000004,
 				E18300000000000000000005,

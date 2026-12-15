@@ -7,6 +7,7 @@ const CGFloat TSLaTeXPanelCellSpacing = 4;
 const CGFloat TSLaTeXPanelLongestWord = 180;
 const CGFloat TSLaTeXPanelSmallestTitleSize = 9;
 NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeNotification = @"TSLaTeXPanelReferenceScreenDidChangeNotification";
+NSNotificationName const TSLaTeXPanelToBeShownDidChangeNotification = @"TSLaTeXPanelToBeShownDidChangeNotification";
 
 @interface TSLaTeXPanelFit ()
 @property (readwrite) NSSize contentSize;
@@ -117,6 +118,21 @@ static BOOL TSPanelShown;
 + (void)setPanelShown:(BOOL)panelShown
 {
 	TSPanelShown = panelShown;
+}
+
+static BOOL TSPanelToBeShown;
+
++ (BOOL)panelToBeShown
+{
+	return TSPanelToBeShown;
+}
+
++ (void)setPanelToBeShown:(BOOL)panelToBeShown
+{
+	if (TSPanelToBeShown == panelToBeShown)
+		return;
+	TSPanelToBeShown = panelToBeShown;
+	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelToBeShownDidChangeNotification object:nil];
 }
 
 + (NSScreen *)referenceScreenWithKeptOrigin:(NSPoint)origin

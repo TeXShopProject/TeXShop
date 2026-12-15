@@ -27,6 +27,20 @@ static NSString *const TSChosenKey = @"Chosen";
 static NSString *const TSTitleKey = @"Title";
 static NSString *const TSIDKey = @"ID";
 static NSString *const TSCommandKey = @"Command";
+// What the user gives a shape besides its command (Settings › LaTeX Panel): its title, what it is for, its icon, and
+// Face Title for a shape that shows its title though it has an icon.
+static NSString *const TSShapeTitleKey = @"Title";
+static NSString *const TSShapeUsageKey = @"Usage";
+static NSString *const TSShapePictureKey = @"Picture";
+static NSString *const TSShapeFaceKey = @"Face";
+static NSString *const TSShapeFaceTitle = @"Title";
+
+// The keys of an element of Shapes this version reads and writes.
+static BOOL TSIsShapeKey(NSString *key)
+{
+	return [key isEqualToString:TSIDKey] || [key isEqualToString:TSCommandKey] || [key isEqualToString:TSShapeTitleKey]
+		|| [key isEqualToString:TSShapeUsageKey] || [key isEqualToString:TSShapePictureKey] || [key isEqualToString:TSShapeFaceKey];
+}
 
 static id _Nullable TSAs(id _Nullable value, Class class)
 {
@@ -737,11 +751,19 @@ static BOOL TSSharedStoreSet;
 			if ([removed containsObject:shapeIdentifier])
 				continue;
 			shown[normalized] = @(i);
-			[shapes addObject:command != nil ? [own shapeWithCommand:command] : own];
+			[shapes addObject:[[TSLaTeXPanelShape alloc] initWithIdentifier:own.identifier command:command ?: own.command defaultCommand:own.defaultCommand
+																 pictureName:own.pictureName title:TSAs(shape[TSShapeTitleKey], [NSString class])
+																	   usage:TSAs(shape[TSShapeUsageKey], [NSString class])
+																	iconName:TSAs(shape[TSShapePictureKey], [NSString class])
+																prefersTitle:[TSAs(shape[TSShapeFaceKey], [NSString class]) isEqualToString:TSShapeFaceTitle]]];
 		} else if (TSLaTeXPanelIsUserIdentifier(shapeIdentifier)) {
 			[seen addObject:normalized];
 			shown[normalized] = @(i);
-			[shapes addObject:[[TSLaTeXPanelShape alloc] initWithIdentifier:shapeIdentifier command:command ?: @"" defaultCommand:nil pictureName:nil]];
+			[shapes addObject:[[TSLaTeXPanelShape alloc] initWithIdentifier:shapeIdentifier command:command ?: @"" defaultCommand:nil pictureName:nil
+																	   title:TSAs(shape[TSShapeTitleKey], [NSString class])
+																	   usage:TSAs(shape[TSShapeUsageKey], [NSString class])
+																	iconName:TSAs(shape[TSShapePictureKey], [NSString class])
+																prefersTitle:[TSAs(shape[TSShapeFaceKey], [NSString class]) isEqualToString:TSShapeFaceTitle]]];
 		}
 	}
 	for (TSLaTeXPanelShape *own in original.shapes)
@@ -1161,13 +1183,21 @@ static BOOL TSSharedStoreSet;
 		BOOL rescuedElement = place != nil && [place isEqual:slot];
 		NSDictionary *oldShape = place != nil ? TSAs(oldList[[place unsignedIntegerValue]], [NSDictionary class]) : nil;
 		for (NSString *key in oldShape)
-			if (![key isEqualToString:TSIDKey] && ![key isEqualToString:TSCommandKey])
+			if (!TSIsShapeKey(key))
 				item[key] = oldShape[key];
 		item[TSIDKey] = shape.identifier;
 		BOOL own = [self isDefaultShape:shape.identifier ofButton:original];
 		NSString *defaultCommand = [original shapeWithIdentifier:shape.identifier].defaultCommand;
 		if (!own || defaultCommand == nil || ![shape.command isEqualToString:defaultCommand])
 			item[TSCommandKey] = shape.command;
+		if (shape.title != nil)
+			item[TSShapeTitleKey] = shape.title;
+		if (shape.usage != nil)
+			item[TSShapeUsageKey] = shape.usage;
+		if (shape.iconName != nil)
+			item[TSShapePictureKey] = shape.iconName;
+		if (shape.prefersTitle)
+			item[TSShapeFaceKey] = TSShapeFaceTitle;
 		// A shape not changed keeps its element as it is, whatever it holds (a command that is not text, say).
 		NSDictionary *element = item;
 		if (oldShape != nil && !rescuedElement && [shapesBefore[normalized] isEqual:shape] && !TSLaTeXPanelPropertyListsEqual(oldShape, item))
@@ -1252,7 +1282,7 @@ static BOOL TSSharedStoreSet;
 		NSMutableDictionary *element = [NSMutableDictionary dictionary];
 		NSDictionary *oldShape = place != nil ? list[[place unsignedIntegerValue]] : nil;
 		for (NSString *key in oldShape)
-			if (![key isEqualToString:TSIDKey] && ![key isEqualToString:TSCommandKey])
+			if (!TSIsShapeKey(key))
 				element[key] = oldShape[key];
 		element[TSIDKey] = shape.identifier;
 		[items addObject:normalized];
@@ -1518,6 +1548,37 @@ static BOOL TSSharedStoreSet;
 	return [self value:current settingPlaced:moved];
 }
 
+// The stored value with two buttons of the user's of the same page in each other's places: their items, as they are,
+// under each other's keys. Nil unless both can be moved.
+- (NSDictionary *_Nullable)value:(NSDictionary *)current swappingButton:(NSString *)identifier withButton:(NSString *)other
+{
+	NSString *one = self.overlay.placeKeys[TSLaTeXPanelNormalizedIdentifier(identifier)];
+	NSString *two = self.overlay.placeKeys[TSLaTeXPanelNormalizedIdentifier(other)];
+	NSDictionary *placed = TSAs(current[TSPlacedKey], [NSDictionary class]);
+	if (one == nil || two == nil || [one isEqualToString:two] || placed == nil || placed[one] == nil || placed[two] == nil
+		|| ![self.groupOfPlace[one] isEqualToString:self.groupOfPlace[two] ?: @""]
+		|| [self recognizedItemCountOf:identifier in:current] != 1 || [self recognizedItemCountOf:other in:current] != 1)
+		return nil;
+	NSMutableDictionary *swapped = [placed mutableCopy];
+	swapped[one] = placed[two];
+	swapped[two] = placed[one];
+	return [self value:current settingPlaced:swapped];
+}
+
+- (BOOL)canSwapButton:(NSString *)identifier withButton:(NSString *)other
+{
+	if (![self canMoveButton:identifier] || ![self canMoveButton:other])
+		return NO;
+	return [self value:self.storedValue swappingButton:identifier withButton:other] != nil;
+}
+
+- (TSLaTeXPanelStoreWrite *)swapButton:(NSString *)identifier withButton:(NSString *)other
+{
+	return [self writeWithOrigin:TSLaTeXPanelChangeOriginSettings exhausted:NULL make:^NSDictionary *(NSDictionary *current) {
+		return [self value:current swappingButton:identifier withButton:other];
+	}];
+}
+
 - (TSLaTeXPanelStoreWrite *)moveButton:(NSString *)identifier toTag:(NSInteger)tag
 {
 	return [self writeWithOrigin:TSLaTeXPanelChangeOriginSettings exhausted:NULL make:^NSDictionary *(NSDictionary *current) {
@@ -1686,10 +1747,8 @@ static BOOL TSSharedStoreSet;
 			}
 			NSString *at = [NSString stringWithFormat:@"%@.Shapes[%@]", place, TSLaTeXPanelNormalizedIdentifier(shape)];
 			for (NSString *key in element)
-				if (![key isEqualToString:TSIDKey] && ![key isEqualToString:TSCommandKey])
+				if (!TSIsShapeKey(key) || (![key isEqualToString:TSIDKey] && TSAs(element[key], [NSString class]) == nil))
 					add([NSString stringWithFormat:@"%@.%@", at, key], element[key]);
-			if (element[TSCommandKey] != nil && TSAs(element[TSCommandKey], [NSString class]) == nil)
-				add([at stringByAppendingString:@".Command"], element[TSCommandKey]);
 		}
 		if (entry[TSRemovedKey] != nil && TSAs(entry[TSRemovedKey], [NSArray class]) == nil)
 			add([place stringByAppendingString:@".Removed"], entry[TSRemovedKey]);

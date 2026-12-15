@@ -72,8 +72,10 @@ static void Geometry(NSView *v) {
  if(v.hidden) return;
  if(v.hasAmbiguousLayout){NSMutableArray *path=[NSMutableArray array];for(NSView *a=v;a;a=a.superview)[path addObject:[NSString stringWithFormat:@"%@:%@ %@",NSStringFromClass(a.class),a.identifier,NSStringFromRect(a.frame)]];Check(NO,[path componentsJoinedByString:@" <- "]);}
  // The parts AppKit puts inside a search field (its search and cancel buttons) or a text view (its drawing
- // surfaces) are not laid out by TeXShop.
+ // surfaces) are not laid out by TeXShop; the document of a clip view (the text of the test document of LaTeX Panel)
+ // scrolls and may be taller than it.
  for(NSView *c in [v isKindOfClass:NSSearchField.class]||[v isKindOfClass:NSTextView.class]?@[]:v.subviews){
+  if([v isKindOfClass:NSClipView.class] && c==((NSClipView *)v).documentView){if(!c.hidden)Geometry(c);continue;}
   if(c.hidden)continue;
   Check(NSContainsRect(NSInsetRect(v.bounds,-1,-1),[c alignmentRectForFrame:c.frame]),[NSString stringWithFormat:@"%@ inside %@: %@ in %@",c.identifier,v.identifier,NSStringFromRect([c alignmentRectForFrame:c.frame]),NSStringFromRect(v.bounds)]);Geometry(c);
  }
@@ -150,9 +152,9 @@ int main(int argc,char **argv){@autoreleasepool{
   for(NSString *identifier in [[categoryControls allKeys] sortedArrayUsingSelector:@selector(compare:)])printf("CONTROL %s %s\n",identifier.UTF8String,category.UTF8String);
   NSView *v=[panes[category] view];NSWindow *w=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,1200,900) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
   NSView *content=w.contentView;if(content==nil)abort();[content addSubview:v];NSLayoutConstraint *width=[v.widthAnchor constraintEqualToConstant:700];[NSLayoutConstraint activateConstraints:@[width,[v.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],[v.topAnchor constraintEqualToAnchor:content.topAnchor]]];
-  for(NSNumber *size in ([category isEqual:@"keyboard"] ? @[@570,@660,@700,@960] : @[@570,@700,@960]))for(NSAppearanceName appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
+  for(NSNumber *size in ([category isEqual:@"keyboard"] ? @[@570,@660,@700,@960] : [category isEqual:@"latexpanel"] ? @[@872,@960] : @[@570,@700,@960]))for(NSAppearanceName appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
    width.constant=size.doubleValue;w.appearance=[NSAppearance appearanceNamed:appearance];[w.contentView layoutSubtreeIfNeeded];Geometry(v);
-   if(argc>3 && (size.integerValue==570 || size.integerValue==700))SaveImage(v,[Argument(argv[3]) stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@-%@.png",category,appearance,size]]);
+   if(argc>3 && (size.integerValue==570 || size.integerValue==700 || (size.integerValue==872 && [category isEqual:@"latexpanel"])))SaveImage(v,[Argument(argv[3]) stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@-%@.png",category,appearance,size]]);
    if([category isEqual:@"editor"]){
     // A long font name, as a saved font may have, is shortened before the row's title or buttons give way.
     NSView *row=Find(v,@"row.catalog.editor.0.0");NSTextField *label=(NSTextField *)Find(row,@"label.catalog-row"),*name=(NSTextField *)Find(row,@"settings.18");

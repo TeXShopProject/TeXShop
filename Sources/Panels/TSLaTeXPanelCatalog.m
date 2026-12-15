@@ -341,33 +341,50 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 
 #pragma mark Titles
 
-// Whether a shape is one TeXShop comes with and inserts what it came with: only then has it the titles and the
-// descriptions of the catalog.
-- (BOOL)isUneditedDefaultShape:(TSLaTeXPanelShape *)shape
+// The title rule ii gives a shape TeXShop comes with, by the group of its button: the accents and letters of
+// International their titles in the language; the buttons of the Document page none (the name of what they insert);
+// the others their short titles (the same in every language: Functions, Environments, Typeface, and a shape without a
+// picture on a page of pictures). Nil when there is none: a shape of the user's, and one with no title in the catalog.
+// It does not change with the command.
+- (NSString *)defaultTitleOfShape:(TSLaTeXPanelShape *)shape group:(NSString *)group language:(NSString *)language
 {
-	NSString *defaultCommand = shape.defaultCommand;
-	return defaultCommand != nil && [shape.command isEqualToString:defaultCommand] && self.shapeEntries[shape.identifier] != nil;
-}
-
-// The title rule ii gives a shape TeXShop comes with that inserts what it came with, by the group of its button: the
-// accents and letters of International their titles in the language; the buttons of the Document page the name of what
-// they insert; the others their short titles (the same in every language: Functions, Environments, Typeface, and a shape without a
-// picture on a page of pictures), else the name of what they insert. Nil when there is none.
-- (nullable NSString *)presentTitleOfShape:(TSLaTeXPanelShape *)shape group:(NSString *)group language:(nullable NSString *)language
-{
+	if (shape.defaultCommand == nil || self.shapeEntries[shape.identifier] == nil)
+		return nil;
 	NSString *title = nil;
 	if ([group isEqualToString:TSLaTeXPanelGroupInternational])
 		title = [self titleOfShapeIdentifier:shape.identifier language:language];
 	else if (![group isEqualToString:TSLaTeXPanelGroupCustomized])
 		title = [self titleBaseOfShapeIdentifier:shape.identifier];
+	return [title length] ? title : nil;
+}
+
+- (NSString *)titleOfShape:(TSLaTeXPanelShape *)shape group:(NSString *)group language:(NSString *)language
+{
+	NSString *title = shape.title;
+	if ([title length])
+		return title;
+	if (title == nil) {
+		title = [self defaultTitleOfShape:shape group:group language:language];
+		if (title != nil)
+			return title;
+	}
+	return TSLaTeXPanelDerivedTitle(shape.command);
+}
+
+// The present title of rule ii, else the name of what the shape inserts; nil when there is neither.
+- (nullable NSString *)presentTitleOfShape:(TSLaTeXPanelShape *)shape group:(NSString *)group language:(nullable NSString *)language
+{
+	NSString *title = [shape.title length] ? shape.title : shape.title == nil ? [self defaultTitleOfShape:shape group:group language:language] : nil;
 	if (![title length])
-		title = TSLaTeXPanelInsertedName(shape.defaultCommand ?: shape.command);
+		title = TSLaTeXPanelInsertedName(shape.command);
 	return [title length] ? title : nil;
 }
 
 - (NSString *)nameOfShape:(TSLaTeXPanelShape *)shape language:(NSString *)language
 {
-	if ([self isUneditedDefaultShape:shape]) {
+	if ([shape.title length])
+		return shape.title;
+	if (shape.title == nil && shape.defaultCommand != nil && self.shapeEntries[shape.identifier] != nil) {
 		NSString *title = [self titleOfShapeIdentifier:shape.identifier language:language] ?: [self titleBaseOfShapeIdentifier:shape.identifier];
 		if ([title length])
 			return title;
@@ -394,7 +411,9 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 
 - (NSString *)usageOfShape:(TSLaTeXPanelShape *)shape language:(NSString *)language
 {
-	if (![self isUneditedDefaultShape:shape])
+	if (shape.usage != nil)
+		return [shape.usage length] ? shape.usage : nil;
+	if (shape.defaultCommand == nil || self.shapeEntries[shape.identifier] == nil)
 		return nil;
 	NSMutableArray<NSString *> *parts = [NSMutableArray array];
 	NSString *mode = [self modeOfButton:[self buttonOfDefaultShape:shape.identifier] ?: @""];
@@ -404,7 +423,7 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 	NSString *usage = [self usageOfShapeIdentifier:shape.identifier language:language];
 	if ([usage length])
 		[parts addObject:usage];
-	if ([shape.command containsString:@"•"]) {
+	if ([shape.defaultCommand containsString:@"•"]) {
 		NSString *marks = [self markUsageInLanguage:language];
 		if ([marks length])
 			[parts addObject:marks];
@@ -461,6 +480,13 @@ static NSString *TSEmptyTitle(void)
 		// came (else of the first shape it came with), or a word for empty.
 		if ([name length])
 			return [[TSLaTeXPanelFace alloc] initWithTitle:name pictureName:nil accessibilityLabel:name enabled:NO];
+		// A draft given a title or an icon shows it.
+		TSLaTeXPanelShape *draft = button.chosenShape ?: [button.shapes firstObject];
+		if ([draft.iconName length] || [draft.title length]) {
+			NSString *title = [self titleOfShape:draft group:button.group language:language];
+			return [[TSLaTeXPanelFace alloc] initWithTitle:draft.shownPictureName != nil ? @"" : title pictureName:draft.shownPictureName
+										accessibilityLabel:title enabled:NO];
+		}
 		TSLaTeXPanelShape *first = original.defaultShape ?: [original.shapes firstObject];
 		TSLaTeXPanelFace *face = first != nil ? [self presentFaceOfShape:first group:button.group language:language enabled:NO] : nil;
 		if (face != nil)
@@ -470,20 +496,13 @@ static NSString *TSEmptyTitle(void)
 	if ([name length])
 		return [[TSLaTeXPanelFace alloc] initWithTitle:name pictureName:nil accessibilityLabel:name enabled:YES];
 	NSString *spoken = [self nameOfShape:shape language:language];
-	if (![button isCustom]) {
-		// The picture of the shape (rule i), while it inserts exactly what it came with.
-		NSString *picture = shape.shownPictureName;
-		if (picture != nil)
-			return [[TSLaTeXPanelFace alloc] initWithTitle:@"" pictureName:picture accessibilityLabel:spoken enabled:YES];
-		// The present title (rule ii), while the shape is one the button came with and inserts what it came with.
-		if ([self isUneditedDefaultShape:shape]) {
-			NSString *title = [self presentTitleOfShape:shape group:button.group language:language];
-			if (title != nil)
-				return [[TSLaTeXPanelFace alloc] initWithTitle:title pictureName:nil accessibilityLabel:spoken enabled:YES];
-		}
-	}
-	// The name of what it inserts (rule iii), else a few of its characters (rule iv).
-	NSString *title = TSLaTeXPanelDerivedTitle(shape.command);
+	// The icon of the shape (rule i), unless it shows its title; else its title (rule ii), else the name of what it
+	// inserts (rule iii), else a few of its characters (rule iv). The command changed changes neither the icon nor a
+	// title given.
+	NSString *picture = shape.shownPictureName;
+	if (picture != nil)
+		return [[TSLaTeXPanelFace alloc] initWithTitle:@"" pictureName:picture accessibilityLabel:spoken enabled:YES];
+	NSString *title = [self titleOfShape:shape group:button.group language:language];
 	return [[TSLaTeXPanelFace alloc] initWithTitle:title pictureName:nil accessibilityLabel:spoken enabled:YES];
 }
 

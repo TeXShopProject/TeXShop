@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The buttons of one group of the LaTeX Panel in Settings › LaTeX Panel: in the places and sizes the panel gives them
+// The buttons of one page of the LaTeX Panel in Settings › LaTeX Panel: in the places and sizes the panel gives them
 // (TSLaTeXPanelLayout), with their pictures or titles, a dot in the top left corner of a button changed from the
-// default, a triangle there for a button of the user's, and the chevron of a button with other shapes. A click or the
-// arrow keys choose a button; nothing is inserted. The custom buttons can be dragged to another place, and their empty
-// places, drawn dashed, add a button; so do the empty places of the other pages that can take one, and a button of the
-// user's in one of them can be dragged to another.
+// default, the custom buttons light blue with a triangle there, and the chevron of a button with other shapes. A click
+// or the arrow keys choose a button; a click on an empty place, drawn dashed with a plus, adds a custom button there.
+// A custom button dragged to an empty place moves there, and onto another custom button changes places with it; the
+// buttons TeXShop comes with do not move.
 #import <Cocoa/Cocoa.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -33,7 +33,7 @@ FOUNDATION_EXPORT NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIde
 @property (readonly, copy) NSString *title;
 @property (readonly, copy, nullable) NSString *pictureName;
 @property (readonly, copy) NSString *accessibilityLabel;
-/// What the tooltip shows after the name, and VoiceOver tells as help: what the button is for, and its state.
+/// The tooltip of the button (the label when nil), which VoiceOver tells as help.
 @property (readonly, copy, nullable) NSString *help;
 /// Changed from the button TeXShop comes with: a dot.
 @property (readonly, getter=isChanged) BOOL changed;
@@ -53,15 +53,18 @@ FOUNDATION_EXPORT NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIde
 
 @protocol TSLaTeXPanelButtonGridDelegate <NSObject>
 - (void)grid:(TSLaTeXPanelButtonGrid *)grid didChooseButton:(NSString *)identifier;
-/// An empty place of the custom buttons was clicked.
-- (void)gridDidAskToAddButton:(TSLaTeXPanelButtonGrid *)grid;
-/// A custom button was dragged from one place to another (places in the list of the buttons shown).
-- (void)grid:(TSLaTeXPanelButtonGrid *)grid moveButtonAtIndex:(NSUInteger)from toIndex:(NSUInteger)to;
-@optional
-/// An empty place of a page that can take a button was clicked (its tag).
+/// An empty place of the page was clicked (its tag).
 - (void)grid:(TSLaTeXPanelButtonGrid *)grid addButtonAtTag:(NSInteger)tag;
-/// A button of the user's was dragged to an empty place of its page.
+/// A custom button was dragged to an empty place of its page.
 - (void)grid:(TSLaTeXPanelButtonGrid *)grid moveButton:(NSString *)identifier toTag:(NSInteger)tag;
+/// A custom button was dragged onto another custom button of its page: they change places.
+- (void)grid:(TSLaTeXPanelButtonGrid *)grid swapButton:(NSString *)identifier withButton:(NSString *)other;
+@optional
+/// A button was double-clicked.
+- (void)grid:(TSLaTeXPanelButtonGrid *)grid insertButton:(NSString *)identifier;
+/// The chevron of a button with other shapes was clicked: the menu of its shapes, below the cell (in the grid's
+/// coordinates).
+- (void)grid:(TSLaTeXPanelButtonGrid *)grid showShapesOfButton:(NSString *)identifier below:(NSRect)cellFrame;
 /// The VoiceOver actions of a button, asked for each time.
 - (NSArray<NSAccessibilityCustomAction *> *)grid:(TSLaTeXPanelButtonGrid *)grid accessibilityActionsOfButton:(NSString *)identifier;
 @end
@@ -69,10 +72,11 @@ FOUNDATION_EXPORT NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIde
 /// One place of the grid: a button, or an empty place that adds one.
 @interface TSLaTeXPanelGridCell : NSView
 @property (readonly, nullable) TSLaTeXPanelGridItem *item;
-/// The tag of an empty place of a page that adds a button there; NSNotFound for a button and for an empty place of
-/// the custom buttons.
+/// The tag of an empty place; NSNotFound for a button.
 @property (readonly) NSInteger emptyTag;
 @property (readonly, getter=isSelected) BOOL selected;
+/// Not found by the search of the pane: drawn faint.
+@property (readonly, getter=isDimmed) BOOL dimmed;
 @end
 
 @interface TSLaTeXPanelButtonGrid : NSView
@@ -80,13 +84,13 @@ FOUNDATION_EXPORT NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIde
 @property (weak, nullable) id<TSLaTeXPanelButtonGridDelegate> delegate;
 
 /// Shows the buttons of a group. `places` has, row by row from the top left, the item of each place, an NSNumber of
-/// its tag for an empty place that adds a button there, or NSNull for a place with nothing; with `emptyPlaces`, the
-/// places after the items (of the custom buttons) are empty places that add a button. Every cell is `cellSize`, 4
-/// points apart.
-- (void)showItems:(NSArray *)places rows:(NSInteger)rows columns:(NSInteger)columns cellSize:(NSSize)cellSize
-	  emptyPlaces:(BOOL)emptyPlaces reorderable:(BOOL)reorderable fixedWidth:(BOOL)fixedWidth;
+/// its tag for an empty place that adds a button there, or NSNull for a place with nothing. Every cell is `cellSize`,
+/// 4 points apart.
+- (void)showItems:(NSArray *)places rows:(NSInteger)rows columns:(NSInteger)columns cellSize:(NSSize)cellSize fixedWidth:(BOOL)fixedWidth;
 
 @property (nonatomic, copy, nullable) NSString *selectedIdentifier;
+/// The buttons the search of the pane finds; nil for all. The others are drawn faint.
+@property (nonatomic, copy, nullable) NSSet<NSString *> *matchingIdentifiers;
 @property (readonly, copy) NSArray<TSLaTeXPanelGridCell *> *cells;
 - (nullable TSLaTeXPanelGridCell *)cellOfButton:(NSString *)identifier;
 /// The empty places that add a button.
@@ -96,12 +100,14 @@ FOUNDATION_EXPORT NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIde
 - (void)moveSelectionByColumns:(NSInteger)dx rows:(NSInteger)dy;
 /// What a click on a cell does; for checks.
 - (void)clickCell:(TSLaTeXPanelGridCell *)cell;
-/// What dragging a button of the user's onto a cell does; for checks.
+/// What dragging a custom button onto a cell does; for checks.
 - (void)dragCell:(TSLaTeXPanelGridCell *)cell onto:(nullable TSLaTeXPanelGridCell *)target;
 /// The cell of an empty place of a page; for checks.
 - (nullable TSLaTeXPanelGridCell *)cellOfEmptyTag:(NSInteger)tag;
-/// The top left corner where a cell shows its dot or triangle, in the cell's flipped coordinates.
+/// The top left corner where a cell shows its dot, in the cell's flipped coordinates.
 @property (class, readonly) NSRect markRect;
+/// The color of the custom buttons: their fill, frame and triangle.
+@property (class, readonly) NSColor *customColor;
 
 @end
 

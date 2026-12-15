@@ -21,6 +21,8 @@ FOUNDATION_EXPORT const CGFloat TSLaTeXPanelSmallestTitleSize;
 /// Posted (object nil) when the screen the panel and the settings measure by is found to be another one, or the same
 /// screen with another size: after the panel is shown, hidden, closed or moved, or the screens change.
 FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeNotification;
+/// Posted (object nil) when panelToBeShown changes.
+FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelToBeShownDidChangeNotification;
 
 /// How the LaTeX Panel's window holds its two rows (a segmented control above a group of buttons) on a screen: each
 /// group whole, or scrolled sideways in a place as wide as the screen allows; and when even that window is larger than
@@ -72,6 +74,10 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeN
 /// while it closes; covered by other windows, it is still shown. While NO, the panel is neither kept on a screen nor is
 /// its place kept.
 @property (class) BOOL panelShown;
+/// Whether the panel is to be shown (Window › LaTeX Panel… and Show LaTeX Panel of the settings, until it is closed or
+/// hidden), as the panel sets it; TSLaTeXPanelToBeShownDidChangeNotification (object nil) is posted when it changes.
+/// Settings › LaTeX Panel names its button Show LaTeX Panel or Hide LaTeX Panel by it.
+@property (class) BOOL panelToBeShown;
 /// The screen the panel and the settings measure by: the one the panel overlaps most while it is shown (panelShown);
 /// else the one holding the place kept for it (`origin`, PanelOriginX and PanelOriginY); else the main screen.
 + (nullable NSScreen *)referenceScreenWithKeptOrigin:(NSPoint)origin;

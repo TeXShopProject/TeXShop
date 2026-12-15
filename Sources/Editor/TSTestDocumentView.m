@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSTestDocumentView.h"
 #import "TSSpecialInsertion.h"
+#import "NSText-Extras.h"
 #import "TSAdvancedFindFieldStyle.h"
 #import "TSSyntaxHighlighter.h"
 #import "TSSyntaxTeXScanner.h"

@@ -267,6 +267,11 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 /// Moves a button shown in an empty place to another of the same page: its item, as it is, under the key of the new
 /// place. Nothing is written unless canMoveButton:toTag: holds on the stored value read again just before.
 - (nullable TSLaTeXPanelStoreWrite *)moveButton:(NSString *)identifier toTag:(NSInteger)tag;
+/// Whether two buttons of the user's shown in empty places of the same page can change places (each canMoveButton:).
+- (BOOL)canSwapButton:(NSString *)identifier withButton:(NSString *)other;
+/// Puts two buttons of the user's of the same page in each other's places, in one write: their items, as they are,
+/// under each other's keys. Nothing is written unless canSwapButton:withButton: holds on the stored value read again.
+- (nullable TSLaTeXPanelStoreWrite *)swapButton:(NSString *)identifier withButton:(NSString *)other;
 /// Deletes a button of the user's (canDeleteButton:): every recognized item of its identifier in Placed, in one write;
 /// Placed left empty goes. What is not recognized stays (a key of Placed that is not an empty place with the same ID,
 /// say). Nothing is written when unknown items would be lost: replacementDeletingButton: asks first and keeps the value

@@ -323,12 +323,9 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
     NSURL *bundledThemes=[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"TeXShop/Themes" isDirectory:YES];
     preferences.themeList=[[TSSettingsThemeList alloc]initWithStore:[preferences themeStore] bundledDirectory:bundledThemes owner:preferences text:text];
     views[@"settings.theme-list"]=preferences.themeList.view;
-    // LaTeX Panel: the buttons of the panel, with the list of marks of Keyboard.
-    if(preferences.latexPanelPane==nil){
+    // LaTeX Panel: the buttons of the panel.
+    if(preferences.latexPanelPane==nil)
         preferences.latexPanelPane=[[TSLaTeXPanelPaneController alloc]initWithStore:TSLaTeXPanelStore.sharedStore defaults:NSUserDefaults.standardUserDefaults];
-        __weak TSKeyBindingsController *weakBindings=preferences.keyBindings;
-        preferences.latexPanelPane.symbolListProvider=^NSView *{return [weakBindings makeSymbolListView];};
-    }
     NSView *latexPanel=[NSView new];latexPanel.identifier=@"settings.latexpanel";[latexPanel addSubview:preferences.latexPanelPane.view];views[@"settings.latexpanel"]=latexPanel;
     NSMutableDictionary *result=[NSMutableDictionary dictionary];
     for(NSDictionary *category in TSSettingsCatalogLayout()){

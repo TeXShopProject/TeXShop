@@ -166,8 +166,7 @@ static void CheckTitles(void)
 	TSLaTeXPanelButton *empty = [Catalog defaultButtonWithIdentifier:@"Symbols.52"];
 	Check([[Catalog faceOfButton:empty language:nil].pictureName isEqual:@"m7"], @"faces: a symbol shows its picture");
 	TSLaTeXPanelButton *changed = [empty buttonWithCommand:@"\\varnothing{}" ofShape:@"Symbols.52/emptyset"];
-	Check([[Catalog faceOfButton:changed language:nil].title isEqual:@"\\varnothing"] && [Catalog faceOfButton:changed language:nil].pictureName == nil,
-		  @"faces: a symbol whose command changed shows the name of its command");
+	Check([[Catalog faceOfButton:changed language:nil].pictureName isEqual:@"m7"], @"faces: a symbol whose command changed keeps its picture");
 	Check([[Catalog faceOfButton:[empty buttonWithChosenShapeIdentifier:@"Symbols.52/varnothing"] language:nil].pictureName isEqual:@"m7v2"], @"faces: the picture of the shape chosen");
 	Check([[Catalog faceOfButton:[Catalog defaultButtonWithIdentifier:@"Functions.18"] language:@"Base"].title isEqual:@"lim inf"], @"faces: a function shows its short title");
 	Check([[Catalog faceOfButton:[Catalog defaultButtonWithIdentifier:@"Environments.0"] language:@"ja"].title isEqual:@"itemize"], @"faces: an environment shows its name");

@@ -572,8 +572,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 
 // The buttons as the store has them: what each shows (a picture, the catalog's title, the name of what it inserts or a
 // few of its characters), whether it can be pressed, the triangle of a button of the user's, its tooltip, and the
-// chevron and VoiceOver actions of a button with other shapes. A button of the user's in an empty place shows its
-// title, never a picture; an empty place with none stays empty.
+// chevron and VoiceOver actions of a button with other shapes. An empty place with no button stays empty.
 - (void)applyButtons
 {
 	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
@@ -604,7 +603,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 			objc_setAssociatedObject(cell, TSPlacedButtonKey, placed ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 			objc_setAssociatedObject(cell, TSUserButtonKey, TSLaTeXPanelIsUserIdentifier(button.identifier) ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 			TSLaTeXPanelFace *face = [catalog faceOfButton:button language:language];
-			NSString *pictureName = placed ? nil : face.pictureName;
+			NSString *pictureName = face.pictureName;
 			NSImage *picture = [TSLaTeXPanelPictures pictureNamed:pictureName];
 			if (picture != nil) {
 				[cell setTitle:@""];
@@ -1287,6 +1286,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 - (IBAction)showWindow:(id)sender
 {
 	shown = YES;
+	TSLaTeXPanelLayout.panelToBeShown = YES;
 	// Laid out first by the screen it now goes by, then kept on that screen at the size it has then.
 	[self followScreenAfter:^{
 		self.panelOpen = YES;
@@ -1297,6 +1297,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 - (void)showWithSourceInFront:(BOOL)sourceInFront
 {
 	shown = YES;
+	TSLaTeXPanelLayout.panelToBeShown = YES;
 	if (sourceInFront)
 		[self showWindow:self];
 }
@@ -1528,6 +1529,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 - (void)hideWindow:(id)sender
 {
 	shown = NO;
+	TSLaTeXPanelLayout.panelToBeShown = NO;
 	self.panelOpen = NO;
 	[[self window] close];
 }
@@ -1535,6 +1537,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 - (void)panelWillClose:(NSNotification *)notification
 {
         shown = NO;
+	TSLaTeXPanelLayout.panelToBeShown = NO;
         NSMenuItem *myItem = [[NSApp windowsMenu] itemWithTitle:NSLocalizedString(@"Close LaTeX Panel", @"Close LaTeX Panel")];
         [myItem  setTitle:NSLocalizedString(@"LaTeX Panel...", @"LaTeX Panel...")];
         [myItem setTag:0];

@@ -48,7 +48,7 @@ FOUNDATION_EXPORT NSArray<NSString *> *TSLaTeXPanelDistinctNames(NSArray<NSStrin
 @interface TSLaTeXPanelShape : NSObject <NSCopying>
 
 - (instancetype)initWithIdentifier:(NSString *)identifier command:(NSString *)command
-					defaultCommand:(nullable NSString *)defaultCommand pictureName:(nullable NSString *)pictureName NS_DESIGNATED_INITIALIZER;
+					defaultCommand:(nullable NSString *)defaultCommand pictureName:(nullable NSString *)pictureName;
 - (instancetype)init NS_UNAVAILABLE;
 
 @property (readonly, copy) NSString *identifier;
@@ -56,16 +56,41 @@ FOUNDATION_EXPORT NSArray<NSString *> *TSLaTeXPanelDistinctNames(NSArray<NSStrin
 @property (readonly, copy) NSString *command;
 /// For a shape TeXShop comes with: what it inserts and its picture, if any.
 @property (readonly, copy, nullable) NSString *defaultCommand;
+/// The picture a shape TeXShop comes with has in the catalog; nil for a shape of the user's.
 @property (readonly, copy, nullable) NSString *pictureName;
+
+/// What the user gave the shape in Settings › LaTeX Panel (§4 of the settings): its title, what it is for, its icon,
+/// and whether it shows its title though it has an icon. Nil for the title and what it is for: as the shape came (the
+/// catalog's for a shape TeXShop comes with, none for one of the user's); an empty title is the title made from what it
+/// inserts. Nil for the icon: the picture it came with (pictureName). None of them changes when the command does.
+@property (readonly, copy, nullable) NSString *title;
+@property (readonly, copy, nullable) NSString *usage;
+@property (readonly, copy, nullable) NSString *iconName;
+@property (readonly) BOOL prefersTitle;
+/// The icon of the shape: the one chosen, else the picture it came with; nil for none.
+@property (readonly, copy, nullable) NSString *effectivePictureName;
+/// Whether nothing is written in the shape: no command, title, description or icon.
+@property (readonly, getter=isBlank) BOOL blank;
 
 /// Whether the shape inserts anything: a shape with an empty command is a draft, and the panel does not use it.
 @property (readonly, getter=isUsable) BOOL usable;
 /// Whether the shape is one TeXShop comes with.
 @property (readonly, getter=isDefault) BOOL isDefault;
-/// The picture shown for the shape: only while it inserts exactly what it came with.
+/// The picture shown for the shape: its icon (effectivePictureName), unless it shows its title.
 @property (readonly, copy, nullable) NSString *shownPictureName;
 
+/// A shape with all it holds given (title, usage, icon: nil for as it came).
+- (instancetype)initWithIdentifier:(NSString *)identifier command:(NSString *)command defaultCommand:(nullable NSString *)defaultCommand
+					   pictureName:(nullable NSString *)pictureName title:(nullable NSString *)title usage:(nullable NSString *)usage
+						  iconName:(nullable NSString *)iconName prefersTitle:(BOOL)prefersTitle NS_DESIGNATED_INITIALIZER;
+
 - (TSLaTeXPanelShape *)shapeWithCommand:(NSString *)command;
+- (TSLaTeXPanelShape *)shapeWithTitle:(nullable NSString *)title;
+- (TSLaTeXPanelShape *)shapeWithUsage:(nullable NSString *)usage;
+/// The same shape with an icon (nil for the picture it came with) and whether it shows its title.
+- (TSLaTeXPanelShape *)shapeWithIconName:(nullable NSString *)iconName prefersTitle:(BOOL)prefersTitle;
+/// The same shape as TeXShop comes with it: its command, title, description and picture as they came.
+- (TSLaTeXPanelShape *)shapeAsItCame;
 
 @end
 

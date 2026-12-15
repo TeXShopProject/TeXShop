@@ -872,8 +872,8 @@ static void CheckWidthRules(TSLaTeXPanelController *panel, NSWindow *w, NSString
         Expect(!chevrons && ((NSMatrix *)[panel valueForKey:Outlets()[group]]).cellSize.width == before[group].doubleValue,
                name([NSString stringWithFormat:@"widths: with no chevron left, %@ keeps its floor %@ (%.0f)", group, before[group],
                      ((NSMatrix *)[panel valueForKey:Outlets()[group]]).cellSize.width]));
-    // A long title on a button of one shape, then on one with the chevron: the command of the shape shown changed, its
-    // title the name of what it inserts.
+    // A long title on a button of one shape, then on one with the chevron: the title of the shape shown changed (a
+    // command alone changed keeps the title the button came with).
     NSString *command = @"\\alongercommandname", *title = @"\\alongercommandname";
     CGFloat asked = ceil(CoreTextWidth(title)) + 16;
     TSLaTeXPanelButton *one = nil, *more = nil;
@@ -882,10 +882,10 @@ static void CheckWidthRules(TSLaTeXPanelController *panel, NSWindow *w, NSString
         if (button.usableShapes.count >= 2 && more == nil) more = button;
     }
     NSMatrix *environments = [panel valueForKey:@"environbuttonmatrix"];
-    [defaults setObject:@{@"Version": @1, @"Buttons": @{one.identifier: @{@"Shapes": @[Shape(one.displayedShape.identifier, command)]}}} forKey:TSLaTeXPanelButtonsKey];
+    [defaults setObject:@{@"Version": @1, @"Buttons": @{one.identifier: @{@"Shapes": @[@{@"ID": one.displayedShape.identifier, @"Command": command, @"Title": title}]}}} forKey:TSLaTeXPanelButtonsKey];
     CGFloat plain = environments.cellSize.width;
     BOOL shown = [[environments cellWithTag:[catalog tagOfButton:one.identifier]].title isEqual:title];
-    [defaults setObject:@{@"Version": @1, @"Buttons": @{more.identifier: @{@"Shapes": @[Shape(more.displayedShape.identifier, command)]}}} forKey:TSLaTeXPanelButtonsKey];
+    [defaults setObject:@{@"Version": @1, @"Buttons": @{more.identifier: @{@"Shapes": @[@{@"ID": more.displayedShape.identifier, @"Command": command, @"Title": title}]}}} forKey:TSLaTeXPanelButtonsKey];
     CGFloat chevron = environments.cellSize.width;
     shown = shown && [[environments cellWithTag:[catalog tagOfButton:more.identifier]].title isEqual:title];
     Expect(shown && asked + 11 <= 180 && plain == MAX(before[@"Environments"].doubleValue, asked) && chevron == MAX(before[@"Environments"].doubleValue, asked + 11),
@@ -1510,7 +1510,8 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         @"Typeface.11": @"\\my@macro*{x}"};
     for (NSString *identifier in changes) {
         TSLaTeXPanelButton *button = [TSLaTeXPanelStore.sharedStore buttonWithIdentifier:identifier];
-        buttons[identifier] = @{@"Shapes": @[Shape(button.shapes[0].identifier, changes[identifier])]};
+        // An empty title: the title made from the content (a command alone changed keeps the title it came with).
+        buttons[identifier] = @{@"Shapes": @[@{@"ID": button.shapes[0].identifier, @"Command": changes[identifier], @"Title": @""}]};
     }
     buttons[@"Customized.0"] = @{@"Shapes": @[Shape(@"Customized.0/part", @"\\chapter{#SEL##INS#}")]};
     NSDictionary *named = @{

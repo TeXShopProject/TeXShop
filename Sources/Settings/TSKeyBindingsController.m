@@ -54,13 +54,6 @@ static NSAttributedString *TSKeyBindingTokenString(NSString *symbol, NSFont *fon
 @property (weak) TSKeyBindingsController *bindings;
 @end
 
-// Edits an output string: copying writes the file text (#SEL#, line breaks),
-// pasting and dropping text show its symbols as tokens, and Option-Return and
-// Option-Tab insert a line break or a tab.
-@interface TSKeyBindingFieldEditor : NSTextView
-- (void)insertOutput:(NSString *)output;
-@end
-
 @implementation TSKeyBindingFieldEditor
 - (void)insertOutput:(NSString *)output
 {
@@ -90,9 +83,6 @@ static NSAttributedString *TSKeyBindingTokenString(NSString *symbol, NSFont *fon
     [self insertOutput:text];
     return YES;
 }
-@end
-
-@interface TSKeyBindingOutputCell : NSTextFieldCell
 @end
 
 @implementation TSKeyBindingOutputCell
@@ -170,6 +160,11 @@ static NSString *TSKeyBindingInputCharacter(NSString *text)
     paragraph.lineBreakMode = NSLineBreakByTruncatingTail;
     [result addAttribute:NSParagraphStyleAttributeName value:paragraph range:NSMakeRange(0, result.length)];
     return result;
+}
+
++ (NSFont *)outputFont
+{
+    return TSKeyBindingOutputFont();
 }
 
 + (NSString *)outputForDisplayString:(NSAttributedString *)text

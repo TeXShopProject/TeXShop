@@ -1,0 +1,392 @@
+// Settings › LaTeX Panel itself (TSLaTeXPanelPaneController), included by LaTeXPanelPane.m: the buttons moved and
+// swapped by dragging, a button added at an empty place, a blank custom button deleted with no question, the removed
+// default shapes put back where they were, Title and Icon, the content field's tokens, the sheet of icons and the test
+// document.
+
+static NSUInteger AlertsShown;
+static NSString *LastAlertText;
+
+static TSLaTeXPanelPaneController *MakeCountingPane(TSLaTeXPanelStore *store, NSUserDefaults *defaults, NSModalResponse answer, NSWindow **out)
+{
+	TSLaTeXPanelPaneController *pane = MakePane(store, defaults, out);
+	pane.language = @"en";
+	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) {
+		AlertsShown++;
+		LastAlertText = [NSString stringWithFormat:@"%@|%@|%@", alert.messageText, alert.informativeText, [alert.buttons valueForKey:@"title"]];
+		completion(answer);
+	};
+	return pane;
+}
+
+static void CheckSettingsPaneGrid(void)
+{
+	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	TSLaTeXPanelStore *store = MakeStore(defaults);
+	NSWindow *window = nil;
+	TSLaTeXPanelPaneController *pane = MakeCountingPane(store, defaults, NSAlertFirstButtonReturn, &window);
+	[pane showGroup:@"Customized" button:nil];
+
+	// An empty place clicked adds a custom button there, chosen, its content field ready.
+	TSLaTeXPanelGridCell *empty = [pane.grid cellOfEmptyTag:20];
+	NSUInteger emptyPlaces = pane.grid.emptyPlaceCount;
+	Check(empty != nil && emptyPlaces > 2, [NSString stringWithFormat:@"the page of custom buttons has empty places (%lu)", (unsigned long)emptyPlaces]);
+	[pane.grid clickCell:empty];
+	TSLaTeXPanelButton *first = [store placedButtonOfTag:20 inGroup:@"Customized"];
+	Check(first != nil && TSLaTeXPanelIsUserIdentifier(first.identifier) && [pane.buttonIdentifier isEqual:first.identifier]
+		  && [pane.grid.selectedIdentifier isEqual:first.identifier] && pane.grid.emptyPlaceCount == emptyPlaces - 1 && pane.commandField.enabled,
+		  [NSString stringWithFormat:@"a click on an empty place adds a custom button there and chooses it (%@)", pane.buttonIdentifier]);
+	TSLaTeXPanelGridCell *addedCell = [pane.grid cellOfButton:first.identifier];
+	Check(addedCell.item.userButton, @"the added button is drawn as a custom one");
+
+	// Blank: deleted with no question.
+	AlertsShown = 0;
+	[pane resetOrDeleteButton:nil];
+	Check(AlertsShown == 0 && [store placedButtonOfTag:20 inGroup:@"Customized"] == nil && pane.buttonIdentifier == nil,
+		  [NSString stringWithFormat:@"a blank custom button is deleted with no question (%lu alerts)", (unsigned long)AlertsShown]);
+
+	// Two buttons with content: one dragged to an empty place moves, onto the other swaps them.
+	Check([pane addButtonAtTag:20], @"a button added at place 20");
+	[pane typeCommand:@"\\first"];
+	NSString *a = pane.buttonIdentifier;
+	Check([pane addButtonAtTag:21], @"a button added at place 21");
+	[pane typeCommand:@"\\second"];
+	NSString *b = pane.buttonIdentifier;
+	Check([CommandOf(store, a, [store buttonWithIdentifier:a].shapes.firstObject.identifier) isEqual:@"\\first"]
+		  && [[store buttonWithIdentifier:b].displayedShape.command isEqual:@"\\second"], @"what is typed is saved at once");
+	[pane.grid dragCell:[pane.grid cellOfButton:a] onto:[pane.grid cellOfEmptyTag:25]];
+	Check([[store placedButtonOfTag:25 inGroup:@"Customized"].identifier isEqual:a] && [store placedButtonOfTag:20 inGroup:@"Customized"] == nil,
+		  @"a custom button dragged to an empty place moves there");
+	[pane.grid dragCell:[pane.grid cellOfButton:a] onto:[pane.grid cellOfButton:b]];
+	Check([[store placedButtonOfTag:21 inGroup:@"Customized"].identifier isEqual:a] && [[store placedButtonOfTag:25 inGroup:@"Customized"].identifier isEqual:b],
+		  @"a custom button dragged onto another swaps them");
+	// Built-in buttons stay where they are, dragged or dragged onto.
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	TSLaTeXPanelGridCell *builtIn = [pane.grid cellOfButton:@"Symbols.52"];
+	id before = store.storedValue;
+	[pane.grid dragCell:builtIn onto:[pane.grid cellOfButton:@"Symbols.12"]];
+	Check(builtIn != nil && !builtIn.item.userButton && (store.storedValue == before || [store.storedValue isEqual:before]),
+		  @"a built-in button does not move");
+
+	// VoiceOver: Delete Button… and a move to each empty place of a custom button's page; none for a built-in one as it came.
+	NSArray<NSString *> *actionNames = [[pane accessibilityActionsOfButton:a] valueForKey:@"name"];
+	NSUInteger moves = 0;
+	for (NSString *name in actionNames)
+		moves += [name hasPrefix:@"Move to Row "];
+	Check([actionNames.firstObject isEqual:@"Delete Button…"] && moves > 2 && [pane accessibilityActionsOfButton:@"Symbols.12"].count == 0,
+		  [NSString stringWithFormat:@"VoiceOver's actions of a custom button (%@)", actionNames]);
+	// The dot of a built-in button goes by its content, not by the shape it shows; the help of a cell is told.
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane chooseShape:@"Symbols.52/varnothing"];
+	BOOL chosenOnly = [pane.grid cellOfButton:@"Symbols.52"].item.changed;
+	[pane typeCommand:@"\\varnothing changed"];
+	BOOL contentChanged = [pane.grid cellOfButton:@"Symbols.52"].item.changed;
+	Check(!chosenOnly && contentChanged, [NSString stringWithFormat:@"the dot of a built-in button: a shape chosen %d, its content changed %d", chosenOnly, contentChanged]);
+	Check([pane.grid cellOfButton:@"Symbols.52"].accessibilityHelp.length > 0, @"a cell tells its help");
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	[store addButtonAtTag:25 inGroup:@"Customized" button:NULL];
+	a = [store placedButtonOfTag:25 inGroup:@"Customized"].identifier;
+	[store modifyButton:a using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *one) { return [one buttonWithCommand:@"\\first" ofShape:one.shapes.firstObject.identifier]; }];
+
+	// The pages named in the pane's language.
+	TSLaTeXPanelPaneController *japanese = [[TSLaTeXPanelPaneController alloc] initWithStore:store defaults:defaults];
+	japanese.language = @"ja";
+	(void)japanese.view;
+	NSString *firstGroup = japanese.groupsOfChoosers[0][0];
+	Check([[japanese.groupChoosers[0] labelForSegment:0] isEqual:[Catalog titleOfGroup:firstGroup language:@"ja"]]
+		  && ![[japanese.groupChoosers[0] labelForSegment:0] isEqual:[Catalog titleOfGroup:firstGroup language:@"en"]],
+		  [NSString stringWithFormat:@"the pages are named in the pane's language (%@)", [japanese.groupChoosers[0] labelForSegment:0]]);
+
+	// A custom button with content: asked first, as the mockup words it; Cancel keeps it, Delete deletes it.
+	[pane showGroup:@"Customized" button:a];
+	TSLaTeXPanelPaneController *cancelling = MakeCountingPane(store, defaults, NSAlertSecondButtonReturn, NULL);
+	[cancelling showGroup:@"Customized" button:a];
+	AlertsShown = 0;
+	[cancelling resetOrDeleteButton:nil];
+	Check(AlertsShown == 1 && [store buttonWithIdentifier:a] != nil && [LastAlertText hasPrefix:@"Delete the button “\\first”?|You can’t undo this action.|"]
+		  && [LastAlertText containsString:@"Delete"] && [LastAlertText containsString:@"Cancel"],
+		  [NSString stringWithFormat:@"a custom button with content: asked, and Cancel keeps it (%@)", LastAlertText]);
+	Check([pane.bottomButton.title isEqual:@"Delete Button…"], [NSString stringWithFormat:@"the bottom button of a custom button (%@)", pane.bottomButton.title]);
+	AlertsShown = 0;
+	[pane resetOrDeleteButton:nil];
+	Check(AlertsShown == 1 && [store buttonWithIdentifier:a] == nil, @"Delete deletes it");
+
+	// A built-in button: Restore Default…, asked.
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane selectShape:@"Symbols.52/emptyset"];
+	[pane typeCommand:@"\\changed"];
+	Check([pane.bottomButton.title isEqual:@"Restore Default…"] && [CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\changed"],
+		  [NSString stringWithFormat:@"the bottom button of a built-in button (%@)", pane.bottomButton.title]);
+	AlertsShown = 0;
+	[pane resetOrDeleteButton:nil];
+	Check(AlertsShown == 1 && [LastAlertText hasPrefix:@"Restore the button “"] && [LastAlertText containsString:@"Restore Default"]
+		  && ![store isButtonContentChanged:@"Symbols.52"],
+		  [NSString stringWithFormat:@"Restore Default… asks and puts the button back (%@)", LastAlertText]);
+
+	// The search dims what does not match, by content or by title, and counts per page.
+	[pane setSearchText:@"varnothing"];
+	Check([pane.grid.matchingIdentifiers containsObject:@"Symbols.52"] && ![pane.grid.matchingIdentifiers containsObject:@"Symbols.12"],
+		  [NSString stringWithFormat:@"the search keeps the buttons whose content matches (%@)", pane.grid.matchingIdentifiers]);
+	BOOL counted = NO;
+	for (NSSegmentedControl *chooser in pane.groupChoosers)
+		for (NSInteger i = 0; i < chooser.segmentCount; i++)
+			counted = counted || [[chooser labelForSegment:i] hasSuffix:@"(1)"];
+	Check(counted, @"a page with a match shows how many");
+	[pane setSearchText:@""];
+	Check(pane.grid.matchingIdentifiers == nil, @"no search: nothing dimmed");
+	// Found by a content its title does not show.
+	[pane showGroup:@"Customized" button:nil];
+	Check([pane addButtonAtTag:22], @"a button added at place 22");
+	[pane typeCommand:@"\\zzqcontent"];
+	[pane typeTitle:@"Shown"];
+	NSString *titled = pane.buttonIdentifier;
+	[pane setSearchText:@"zzqcontent"];
+	Check([pane.grid.matchingIdentifiers containsObject:titled], [NSString stringWithFormat:@"the search finds a button by a content its title does not show (%@)", pane.grid.matchingIdentifiers]);
+	[pane setSearchText:@""];
+
+	[window close];
+}
+
+static void CheckSettingsPaneShapes(void)
+{
+	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	TSLaTeXPanelStore *store = MakeStore(defaults);
+	NSWindow *window = nil;
+	TSLaTeXPanelPaneController *pane = MakeCountingPane(store, defaults, NSAlertFirstButtonReturn, &window);
+
+	// Removed default shapes: offered in the menu of +, one by one, and put back where they were.
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	NSArray<NSString *> *original = [[store buttonWithIdentifier:@"Symbols.52"].shapes valueForKey:@"identifier"];
+	Check(pane.removedDefaultShapes.count == 0 && [[pane addShapeMenu].itemArray.lastObject.title isEqual:@"No Removed Default Shapes"],
+		  @"nothing removed: the menu of + says so");
+	[pane selectShape:original.firstObject];
+	[pane removeShape:nil];
+	NSArray<NSString *> *removed = [pane.removedDefaultShapes valueForKey:@"identifier"];
+	NSMenu *menu = [pane addShapeMenu];
+	Check([removed isEqual:@[original.firstObject]] && [store buttonWithIdentifier:@"Symbols.52"].shapes.count == original.count - 1
+		  && [[menu itemAtIndex:0].title isEqual:@"New Shape"] && [[menu itemAtIndex:2].title isEqual:@"Restore Removed Default Shape"]
+		  && [[menu itemAtIndex:3].representedObject isEqual:original.firstObject],
+		  [NSString stringWithFormat:@"a removed shape is offered back in the menu of + (%@)", [menu.itemArray valueForKey:@"title"]]);
+	[pane restoreShape:original.firstObject];
+	Check([[[store buttonWithIdentifier:@"Symbols.52"].shapes valueForKey:@"identifier"] isEqual:original] && pane.removedDefaultShapes.count == 0,
+		  @"put back, the shape is where it was");
+	// A shape in the middle of three goes back to the middle, not last.
+	TSLaTeXPanelButton *three = nil;
+	for (NSString *group in Catalog.groups)
+		for (TSLaTeXPanelButton *button in [Catalog defaultButtonsOfGroup:group])
+			if (three == nil && button.shapes.count >= 3)
+				three = button;
+	NSArray<NSString *> *threeShapes = [three.shapes valueForKey:@"identifier"];
+	[pane showGroup:three.group button:three.identifier];
+	[pane selectShape:threeShapes[1]];
+	[pane removeShape:nil];
+	[pane restoreShape:threeShapes[1]];
+	Check(three != nil && [[[store buttonWithIdentifier:three.identifier].shapes valueForKey:@"identifier"] isEqual:threeShapes],
+		  [NSString stringWithFormat:@"the middle shape of %@ put back in the middle", three.identifier]);
+	// A custom button has no such menu items: no removed default shapes.
+	[pane showGroup:@"Customized" button:nil];
+	[pane addButtonAtTag:20];
+	Check(pane.removedDefaultShapes.count == 0, @"a custom button has no removed default shapes");
+	[pane addShape:nil];
+	Check([store buttonWithIdentifier:pane.buttonIdentifier].shapes.count == 2, @"+ adds a shape to a custom button");
+	[pane removeShape:nil];
+	Check([store buttonWithIdentifier:pane.buttonIdentifier].shapes.count == 1, @"− removes it");
+	[pane removeShape:nil];
+	Check([store buttonWithIdentifier:pane.buttonIdentifier].shapes.count == 1, @"the last shape stays");
+
+	// The content field: the marks as tokens, and back as the marks.
+	NSString *marked = @"\\frac{#SEL#}{#INS#}#PASTE#\n\t•";
+	[pane typeCommand:marked];
+	NSString *custom = pane.buttonIdentifier;
+	Check([pane.commandText isEqual:marked] && [[store buttonWithIdentifier:custom].displayedShape.command isEqual:marked],
+		  [NSString stringWithFormat:@"the content field gives back the marks it shows as tokens (%@)", pane.commandText]);
+	Check([pane.commandField.attributedStringValue containsAttachmentsInRange:NSMakeRange(0, pane.commandField.attributedStringValue.length)],
+		  @"the marks are shown as tokens");
+	Check(pane.insertButton.menu.numberOfItems >= 7, [NSString stringWithFormat:@"Insert has the marks (%ld)", (long)pane.insertButton.menu.numberOfItems]);
+
+	// Title and Icon.
+	[pane typeCommand:@"\\alpha "];
+	Check(pane.titleRadio.state == NSControlStateValueOn && !pane.titleField.hidden && pane.iconButton.hidden,
+		  @"a shape with no icon: Title, with the title field");
+	__block NSUInteger sheets = 0;
+	__block NSString *preselected = nil;
+	pane.iconSheetPresenter = ^(TSLaTeXPanelIconPicker *picker) {
+		sheets++;
+		preselected = picker.grid.selectedName;
+		[picker showKind:TSLaTeXPanelIconKindSymbols];
+		[picker.grid clickName:@"sf:star" count:1];
+		[picker choose:nil];
+	};
+	[pane showIcon:nil];
+	TSLaTeXPanelShape *shown = [store buttonWithIdentifier:custom].displayedShape;
+	Check(sheets == 1 && preselected != nil && [shown.iconName isEqual:@"sf:star"] && !shown.prefersTitle
+		  && pane.iconRadio.state == NSControlStateValueOn && pane.titleField.hidden && !pane.iconButton.hidden,
+		  [NSString stringWithFormat:@"Icon with no icon opens the sheet at once, on the picture of the same content (%@), and takes what is chosen (%@)", preselected, shown.iconName]);
+	[pane showTitle:nil];
+	shown = [store buttonWithIdentifier:custom].displayedShape;
+	Check(sheets == 1 && shown.prefersTitle && [shown.iconName isEqual:@"sf:star"] && !pane.titleField.hidden && pane.iconButton.hidden,
+		  @"Title keeps the icon and shows the title");
+	[pane showIcon:nil];
+	Check(sheets == 1 && ![store buttonWithIdentifier:custom].displayedShape.prefersTitle, @"Icon with an icon opens no sheet");
+	pane.iconSheetPresenter = ^(TSLaTeXPanelIconPicker *picker) { sheets++; [picker cancel:nil]; };
+	[pane chooseIcon:nil];
+	Check(sheets == 2 && [[store buttonWithIdentifier:custom].displayedShape.iconName isEqual:@"sf:star"], @"Cancel keeps the icon");
+	[pane typeTitle:@"Alpha"];
+	[pane typeUsage:@"Greek alpha"];
+	shown = [store buttonWithIdentifier:custom].displayedShape;
+	Check([shown.title isEqual:@"Alpha"] && [shown.usage isEqual:@"Greek alpha"], @"title and description saved as typed");
+
+	// The test document: Test inserts the shape chosen in the list, as a source window does.
+	[pane.testDocument resetText];
+	NSString *text = [pane.testDocument.textView.string copy];
+	[pane testShape:nil];
+	Check(![pane.testDocument.textView.string isEqual:text] && [pane.testDocument.textView.string containsString:@"\\alpha "],
+		  @"Test inserts into the test document, at its selection");
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane selectShape:@"Symbols.52/varnothing"];
+	[pane.testDocument resetText];
+	[pane testShape:nil];
+	Check([pane.testDocument.textView.string containsString:@"\\varnothing"], @"Test inserts the shape chosen in the list");
+	[window close];
+}
+
+static void CheckSettingsPaneIconPicker(void)
+{
+	TSLaTeXPanelIconPicker *picker = [[TSLaTeXPanelIconPicker alloc] initWithCatalog:Catalog language:@"en"];
+	NSUInteger templates = 0;
+	for (NSString *name in picker.latexNames)
+		templates += [name hasPrefix:@"tpl-"];
+	Check(templates == 49 && picker.symbolNames.count == 135 && picker.latexNames.count > 100,
+		  [NSString stringWithFormat:@"the sheet: panel pictures, 49 templates, 135 symbols (%lu, %lu, %lu)", (unsigned long)picker.latexNames.count, (unsigned long)templates, (unsigned long)picker.symbolNames.count]);
+	NSString *alpha = [picker pictureMatchingCommand:@"\\alpha"];
+	[picker prepareWithIcon:nil command:@" \\alpha "];
+	Check(alpha != nil && [picker.grid.selectedName isEqual:alpha] && picker.kind == TSLaTeXPanelIconKindLaTeX && picker.searchField.stringValue.length == 0,
+		  [NSString stringWithFormat:@"opened for \\alpha, the picture of \\alpha is chosen (%@)", picker.grid.selectedName]);
+	[picker prepareWithIcon:@"sf:star" command:@"\\alpha"];
+	Check([picker.grid.selectedName isEqual:@"sf:star"] && picker.kind == TSLaTeXPanelIconKindSymbols, @"opened with a symbol, Symbols shows it chosen");
+	[picker setFilter:@"star"];
+	BOOL allStars = picker.grid.shownNames.count > 0;
+	for (NSString *name in picker.grid.shownNames)
+		allStars = allStars && [[[picker filterTextsOfName:name] componentsJoinedByString:@" "] localizedCaseInsensitiveContainsString:@"star"];
+	Check(allStars && picker.grid.shownNames.count < picker.symbolNames.count, @"the filter keeps the icons whose names match");
+	[picker showKind:TSLaTeXPanelIconKindLaTeX];
+	[picker setFilter:@"\\sqrt"];
+	Check(picker.grid.shownNames.count > 0 && picker.grid.shownNames.count < picker.latexNames.count, @"the filter finds LaTeX pictures by content");
+	[picker setFilter:@"zzzznothing"];
+	Check(picker.grid.shownNames.count == 0, @"nothing matches: nothing shown");
+	__block NSString *result = @"unset";
+	picker.completion = ^(NSString *icon) { result = icon; };
+	[picker setFilter:@""];
+	[picker.grid clickName:picker.grid.shownNames.firstObject count:2];
+	Check([result isEqual:picker.latexNames.firstObject], [NSString stringWithFormat:@"a double click chooses (%@)", result]);
+	result = @"unset";
+	picker.completion = ^(NSString *icon) { result = icon; };
+	[picker cancel:nil];
+	Check(result == nil, @"Cancel gives nothing");
+	// Tooltips are asked of the grid itself.
+	NSRect frame = [picker.grid frameOfName:picker.grid.shownNames.firstObject];
+	NSString *tip = [picker.grid view:picker.grid stringForToolTip:0 point:NSMakePoint(NSMidX(frame), NSMidY(frame)) userData:NULL];
+	Check(tip.length > 0, [NSString stringWithFormat:@"an icon's tooltip (%@)", tip]);
+}
+
+// What the store keeps safe through the pane: the stored value of a button reset kept in the backups when the panel
+// does not show all of it, the repeats of a deleted custom button deleted with it, no write into a Buttons that is not
+// a dictionary, the settings search by the buttons as TeXShop comes with them, a page found shown, and the cells sized
+// again for another screen.
+static void CheckSettingsPaneKeeping(void)
+{
+	TSMemoryDefaults *defaults = [TSMemoryDefaults new];
+	TSLaTeXPanelStore *store = MakeStore(defaults);
+	NSWindow *window = nil;
+	TSLaTeXPanelPaneController *pane = MakeCountingPane(store, defaults, NSAlertFirstButtonReturn, &window);
+	NSMutableDictionary *values = defaults.values;
+
+	// Restore Default… of a button whose stored value has a repeat the panel does not show: kept in the backups.
+	NSString *mine = @"u:00000000-0000-0000-0002-0000000000b1";
+	values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": @"Symbols.52/emptyset"}, Shape(mine, @"\\u"),
+		@{@"ID": mine, @"Command": @"backup literal", @"FutureStyle": @"keep"}]}}};
+	[store takeInStoredValue];
+	NSString *backups = store.backupFolder.path;
+	NSUInteger backupsBefore = [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane resetOrDeleteButton:nil];
+	Check(![store hasStoredEntryForButton:@"Symbols.52"] && [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count] == backupsBefore + 1,
+		  @"Restore Default… of a button with a repeat not shown keeps the stored value in the backups");
+
+	// A custom button stored twice: deleted, both go.
+	NSString *user = @"u:00000000-0000-0000-0000-0000000000aa";
+	values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Placed": @{@"Greek.30": @{@"ID": user, @"Shapes": @[Shape(@"u:00000000-0000-0000-0001-0000000000aa", @"\\x")]},
+		@"Greek.31": @{@"ID": user, @"Shapes": @[Shape(@"u:00000000-0000-0000-0001-0000000000ab", @"\\y")]}}};
+	[store takeInStoredValue];
+	[pane showGroup:@"Greek" button:user];
+	[pane resetOrDeleteButton:nil];
+	Check([values[TSLaTeXPanelButtonsKey][@"Placed"] count] == 0, [NSString stringWithFormat:@"a deleted custom button takes its repeat with it (%@)", values[TSLaTeXPanelButtonsKey][@"Placed"]]);
+	// A shape removed takes its repeats the panel does not show with it.
+	values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": @"Symbols.52/emptyset"}, @{@"ID": @"Symbols.52/emptyset", @"Command": @42}, Shape(@"Symbols.52/varnothing", @"\\vn")]}}};
+	[store takeInStoredValue];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane selectShape:@"Symbols.52/emptyset"];
+	[pane removeShape:nil];
+	NSArray *left = [values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Symbols.52"][@"Shapes"] valueForKey:@"ID"];
+	Check(left.count > 0 && ![left containsObject:@"Symbols.52/emptyset"], [NSString stringWithFormat:@"a shape removed takes its repeat with it (%@)", left]);
+
+	// Buttons that is not a dictionary: nothing written into it.
+	values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @42};
+	[store takeInStoredValue];
+	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane typeCommand:@"\\notwritten"];
+	Check([values[TSLaTeXPanelButtonsKey][@"Buttons"] isEqual:@42], @"nothing is written into a Buttons that is not a dictionary");
+	Check(![store modifyButton:@"Symbols.52" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) { return [b buttonWithChosenShapeIdentifier:@"Symbols.52/varnothing"]; }]
+		  && [values[TSLaTeXPanelButtonsKey][@"Buttons"] isEqual:@42], @"the store writes nothing into a Buttons that is not a dictionary");
+
+	// The settings search: never what the user wrote; a page found is shown.
+	[values removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	[pane showGroup:@"Customized" button:nil];
+	[pane addButtonAtTag:20];
+	[pane typeCommand:@"\\zzzownbutton"];
+	[store modifyButton:@"Functions.0" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
+		return [b buttonWithShapes:@[[[b.shapes.firstObject shapeWithTitle:@"Zzzowntitle"] shapeWithIconName:nil prefersTitle:YES]]]; }];
+	BOOL own = NO;
+	for (TSSettingsSearchEntry *entry in [pane settingsSearchEntries])
+		own |= [[entry.text lowercaseString] containsString:@"zzzown"];
+	Check(!own, @"the search of the whole settings does not find what the user wrote");
+	Check([pane showSearchTarget:@"latexpanel.group.Greek"] && [pane.group isEqual:@"Greek"], @"a page found by the settings search is shown");
+
+	// Another screen: the cells sized again for the pane's window, not for another window.
+	[store modifyButton:@"Functions.0" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) {
+		return [[b buttonWithCommand:@"\\averyveryverylongoperatornameforthecheck" ofShape:@"Functions.0/sin"] buttonWithShapes:@[[b.shapes.firstObject shapeWithTitle:@"\\averyveryverylongoperatornameforthecheck"]]]; }];
+	TSLaTeXPanelLayout.visibleFrameForChecks = [NSValue valueWithRect:NSMakeRect(0, 0, 1440, 900)];
+	[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+	[pane showGroup:@"Customized" button:nil];
+	CGFloat wide = NSWidth(pane.grid.cells.firstObject.frame);
+	TSLaTeXPanelLayout.visibleFrameForChecks = [NSValue valueWithRect:NSMakeRect(0, 0, 640, 900)];
+	[NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+	CGFloat narrow = NSWidth(pane.grid.cells.firstObject.frame);
+	Check(wide > narrow, [NSString stringWithFormat:@"a narrower screen narrows the cells at once (%.0f to %.0f)", wide, narrow]);
+	TSLaTeXPanelLayout.visibleFrameForChecks = [NSValue valueWithRect:NSMakeRect(0, 0, 1440, 900)];
+	NSWindow *other = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 10, 10) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+	other.releasedWhenClosed = NO;
+	[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeScreenNotification object:other];
+	Check(NSWidth(pane.grid.cells.firstObject.frame) == narrow, @"another window changing its screen leaves the cells");
+	[NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeScreenNotification object:window];
+	Check(NSWidth(pane.grid.cells.firstObject.frame) == wide, @"the pane's window changing its screen sizes the cells again");
+	TSLaTeXPanelLayout.visibleFrameForChecks = nil;
+
+	// A picture named with nothing is no picture.
+	TSLaTeXPanelGridItem *item = [[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"x" title:@"x" pictureName:@"" accessibilityLabel:@"x" changed:NO shapeCount:1 enabled:YES];
+	Check(item.pictureName == nil, @"an empty picture name is no picture");
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	[window close];
+}
+
+static void CheckSettingsPane(void)
+{
+	CheckSettingsPaneGrid();
+	CheckSettingsPaneShapes();
+	CheckSettingsPaneIconPicker();
+	CheckSettingsPaneKeeping();
+}

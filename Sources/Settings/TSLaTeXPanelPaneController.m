@@ -1,307 +1,51 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSLaTeXPanelPaneController.h"
 #import "TSLaTeXPanelButtonGrid.h"
+#import "TSLaTeXPanelIconPicker.h"
 #import "TSLaTeXPanelLayout.h"
-#import "TSListBottomBar.h"
+#import "TSKeyBindingsController.h"
 #import "TSPlaceholderToken.h"
 #import "TSSettingsStateStore.h"
 #import "TSSettingsCategory.h"
-#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import "TSTestDocumentView.h"
+#import "TSHelpAnchor.h"
 
-// The defaults key of Always Show Button Outlines, stored the other way round (NO shows them).
-static NSString *const TSOutlinesKey = @"LPanelOutlines";
 static NSString *const TSPanelOriginXKey = @"PanelOriginX", *const TSPanelOriginYKey = @"PanelOriginY";
 static NSString *const TSStateGroupKey = @"Group", *const TSStateButtonsKey = @"Buttons";
-// The narrowest the settings make the pane (a page of Settings fits 570 points), which the rows of groups and the
-// search field fit in every language (§4.5); the width of the search field, and the room between them.
-static const CGFloat TSNarrowestPaneWidth = 498, TSSearchWidth = 200, TSSearchGap = 12;
 static NSPasteboardType const TSShapeRowType = @"org.texshop.latexpanel-shape-row";
-static const NSTimeInterval TSSaveDelay = 0.5;
+// The size the pane is laid out in: what Settings leaves beside the list of categories in its first size (1040×780).
+static const CGFloat TSPaneWidth = 840, TSPaneHeight = 730, TSLeastPaneWidth = 800, TSGridWidth = 460;
+static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"display", *const TSContentColumn = @"content";
 
-// What a confirmed replacement does, for the words of its confirmation.
-typedef NS_ENUM(NSInteger, TSReplacementKind) {
-	TSReplacementKindImport,
-	TSReplacementKindResetAll,
-	TSReplacementKindResetButton,
-	TSReplacementKindDeleteButton,
-};
-
-#pragma mark - Marks shown as tokens
-
-// What the field shows as tokens (§3.6): #SEL#, #INS#, #PASTE# and the mark •, found as the panel inserts them, in one
-// scan from the left.
-static NSString *const TSPaneMark = @"\u2022";
-static NSArray<NSString *> *TSPaneMarks(void)
-{
-	return @[@"#SEL#", @"#INS#", @"#PASTE#", TSPaneMark];
-}
-
-static NSFont *TSCommandFont(void)
-{
-	return [NSFont monospacedSystemFontOfSize:[NSFont systemFontSize] weight:NSFontWeightRegular];
-}
-
-// A mark (#SEL#, #INS#, #PASTE#, •) shown as a token; the text keeps the mark.
-@interface TSLaTeXPanelMarkToken : NSTextAttachment
-@property (copy) NSString *mark;
+/// The view of the pane and of its parts, laid out from the top left.
+@interface TSLaTeXPanelPaneView : NSView
 @end
 
-@implementation TSLaTeXPanelMarkToken
-@end
-
-// `color`: the field's own (the source's theme, when TeXShop colors the field), or the color of text. The text is
-// scanned once from the left, as the panel inserts it: at each place #SEL#, #PASTE# and #INS# are looked for together
-// and the one found is passed over whole; only the first #INS# is a token, later ones stay in the text as they stay in
-// the document (§3.6). A mark with a note shows its token, then ‹note› as text.
-static NSAttributedString *TSDisplayOfText(NSString *text, NSFont *font, NSColor *_Nullable color)
+@implementation TSLaTeXPanelPaneView
+- (BOOL)isFlipped
 {
-	NSMutableAttributedString *result = [[NSMutableAttributedString alloc] init];
-	NSDictionary *attributes = @{NSFontAttributeName: font, NSForegroundColorAttributeName: color ?: [NSColor textColor]};
-	NSUInteger index = 0, length = [text length], start = 0;
-	BOOL insertionFound = NO;
-	while (index < length) {
-		NSString *found = nil;
-		for (NSString *mark in TSPaneMarks())
-			if (length - index >= [mark length] && [text compare:mark options:NSLiteralSearch range:NSMakeRange(index, [mark length])] == NSOrderedSame) {
-				found = mark;
-				break;
-			}
-		if (found == nil) {
-			index = NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:index]);
-			continue;
-		}
-		if ([found isEqualToString:@"#INS#"]) {
-			if (insertionFound) {
-				// A later #INS#: text, passed over whole.
-				index += [found length];
-				continue;
-			}
-			insertionFound = YES;
-		}
-		if (index > start)
-			[result appendAttributedString:[[NSAttributedString alloc] initWithString:[text substringWithRange:NSMakeRange(start, index - start)] attributes:attributes]];
-		NSString *title = TSPlaceholderTokenTitle(found);
-		NSSize size = TSPlaceholderTokenSize(title, font);
-		TSLaTeXPanelMarkToken *token = [[TSLaTeXPanelMarkToken alloc] init];
-		token.mark = found;
-		token.image = TSPlaceholderTokenImage(title, font);
-		token.bounds = NSMakeRect(0, floor([font descender]) - 1, size.width, size.height);
-		NSMutableAttributedString *piece = [[NSAttributedString attributedStringWithAttachment:token] mutableCopy];
-		[piece addAttributes:attributes range:NSMakeRange(0, [piece length])];
-		[result appendAttributedString:piece];
-		index += [found length];
-		start = index;
-	}
-	if (length > start)
-		[result appendAttributedString:[[NSAttributedString alloc] initWithString:[text substringFromIndex:start] attributes:attributes]];
-	return result;
-}
-
-static NSString *TSTextOfDisplay(NSAttributedString *display)
-{
-	NSMutableString *text = [NSMutableString string];
-	NSString *string = [display string];
-	[display enumerateAttribute:NSAttachmentAttributeName inRange:NSMakeRange(0, [display length]) options:0
-					 usingBlock:^(id value, NSRange range, BOOL *stop) {
-		if ([value isKindOfClass:[TSLaTeXPanelMarkToken class]]) {
-			for (NSUInteger i = 0; i < range.length; i++)
-				[text appendString:((TSLaTeXPanelMarkToken *)value).mark];
-		} else if (value == nil)
-			[text appendString:[string substringWithRange:range]];
-		else
-			[text appendString:[[string substringWithRange:range] stringByReplacingOccurrencesOfString:@"￼" withString:@""]];
-	}];
-	return text;
-}
-
-#pragma mark - Small classes
-
-// One change made in the pane, to take back: the stored value to write, while the stored value is the one expected.
-@interface TSLaTeXPanelPaneRecord : NSObject
-@property (copy, nullable) id value;
-@property (copy, nullable) id expected;
-@end
-
-@implementation TSLaTeXPanelPaneRecord
-@end
-
-// What a field is being typed for: the button, the shape (of the command), and the stored value when typing began
-// or was last saved.
-@interface TSLaTeXPanelEditTarget : NSObject
-@property (copy) NSString *button;
-@property (copy, nullable) NSString *shape;
-@property TSLaTeXPanelPaneField field;
-@property (copy) NSString *original;
-@end
-
-@implementation TSLaTeXPanelEditTarget
-@end
-
-// The value of a field in a button: the command of a shape, or the name of a custom button (none is empty). Nil when
-// the shape is gone.
-static NSString *_Nullable TSFieldValue(TSLaTeXPanelButton *_Nullable button, TSLaTeXPanelPaneField field, NSString *_Nullable shape)
-{
-	if (button == nil)
-		return nil;
-	if (field == TSLaTeXPanelPaneFieldTitle)
-		return button.explicitTitle ?: @"";
-	NSString *identifier = shape;
-	return identifier != nil ? [button shapeWithIdentifier:identifier].command : nil;
-}
-
-#pragma mark - The fields
-
-@interface TSLaTeXPanelPaneController ()
-- (void)fieldView:(NSTextView *)view undo:(id)sender;
-- (void)fieldView:(NSTextView *)view redo:(id)sender;
-- (BOOL)fieldHasUnsavedInput:(NSTextView *)view;
-@end
-
-// The field of a command or a name: its own Undo while typing, the pane's Undo after it is saved; the marks as tokens,
-// copied and pasted as text.
-@interface TSLaTeXPanelFieldView : NSTextView
-@property (weak) TSLaTeXPanelPaneController *pane;
-@property TSLaTeXPanelPaneField field;
-@property (strong) NSUndoManager *fieldUndoManager;
-- (void)insertText:(NSString *)text asMarks:(BOOL)marks;
-@end
-
-@implementation TSLaTeXPanelFieldView
-
-- (NSUndoManager *)undoManager
-{
-	if (self.fieldUndoManager == nil)
-		self.fieldUndoManager = [[NSUndoManager alloc] init];
-	return self.fieldUndoManager;
-}
-
-- (void)undo:(id)sender
-{
-	[self.pane fieldView:self undo:sender];
-}
-
-- (void)redo:(id)sender
-{
-	[self.pane fieldView:self redo:sender];
-}
-
-- (BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item
-{
-	if ([item action] == @selector(undo:))
-		return [[self undoManager] canUndo] || (![self.pane fieldHasUnsavedInput:self] && self.pane.canUndo);
-	if ([item action] == @selector(redo:))
-		return [[self undoManager] canRedo] || (![self.pane fieldHasUnsavedInput:self] && self.pane.canRedo);
-	return [super validateUserInterfaceItem:item];
-}
-
-- (void)insertText:(NSString *)text asMarks:(BOOL)marks
-{
-	NSAttributedString *shown = marks ? TSDisplayOfText(text, [self font] ?: TSCommandFont(), [self textColor])
-		: [[NSAttributedString alloc] initWithString:text attributes:[self typingAttributes]];
-	NSRange range = [self selectedRange];
-	if (![self shouldChangeTextInRange:range replacementString:[shown string]])
-		return;
-	[[self textStorage] replaceCharactersInRange:range withAttributedString:shown];
-	[self didChangeText];
-	[self setSelectedRange:NSMakeRange(range.location + [shown length], 0)];
-}
-
-- (void)insertNewline:(id)sender
-{
-	if (self.field == TSLaTeXPanelPaneFieldTitle)
-		[[self window] selectNextKeyView:self];
-	else
-		[super insertNewline:sender];
-}
-
-- (void)insertTab:(id)sender
-{
-	if (self.field == TSLaTeXPanelPaneFieldTitle)
-		[[self window] selectNextKeyView:self];
-	else
-		[super insertTab:sender];
-}
-
-- (void)insertBacktab:(id)sender
-{
-	[[self window] selectPreviousKeyView:self];
-}
-
-- (NSArray<NSPasteboardType> *)writablePasteboardTypes
-{
-	return @[NSPasteboardTypeString];
-}
-
-- (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard type:(NSPasteboardType)type
-{
-	if (![type isEqualToString:NSPasteboardTypeString])
-		return NO;
-	NSMutableString *text = [NSMutableString string];
-	for (NSValue *range in [self selectedRanges])
-		[text appendString:TSTextOfDisplay([[self textStorage] attributedSubstringFromRange:[range rangeValue]])];
-	return [pasteboard setString:text forType:NSPasteboardTypeString];
-}
-
-- (NSArray<NSPasteboardType> *)readablePasteboardTypes
-{
-	return @[NSPasteboardTypeString];
-}
-
-- (BOOL)readSelectionFromPasteboard:(NSPasteboard *)pasteboard type:(NSPasteboardType)type
-{
-	NSString *text = [pasteboard stringForType:NSPasteboardTypeString];
-	if (text == nil)
-		return NO;
-	if (self.field == TSLaTeXPanelPaneFieldTitle)
-		text = [[text componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]] componentsJoinedByString:@" "];
-	[self insertText:text asMarks:self.field == TSLaTeXPanelPaneFieldCommand];
 	return YES;
 }
-
 @end
 
-// The radio button of a shape in the list.
-@interface TSLaTeXPanelShapeRow : NSTableCellView
-@property (strong) NSButton *radio;
-@property (strong) NSImageView *picture;
-/// The title of the shape when it has no picture (the title rules of a button showing it).
-@property (strong) NSTextField *title;
-/// The first line of the command, or the word for empty for a draft.
-@property (strong) NSTextField *label;
-/// What the shape is for, below the command (§3.4); hidden when there is nothing to tell.
-@property (strong) NSTextField *usage;
-/// "Default" at the end of the row of the button's default shape (§3.1), apart from the radio button; hidden in the
-/// other rows.
-@property (strong) NSTextField *defaultMark;
+/// The list of shapes: Delete removes the shape chosen.
+@interface TSLaTeXPanelShapeTable : NSTableView
+@property (weak) TSLaTeXPanelPaneController *pane;
 @end
 
-@implementation TSLaTeXPanelShapeRow
-@end
-
-// A row of the search: the group, the picture or the title of the button, and its command.
-@interface TSLaTeXPanelResultRow : NSTableCellView
-@property (strong) NSTextField *groupName;
-@property (strong) NSImageView *picture;
-/// The title of the button when it has no picture (§3.4).
-@property (strong) NSTextField *title;
-/// The first line of the command the button inserts, its marks as written.
-@property (strong) NSTextField *command;
-@end
-
-@implementation TSLaTeXPanelResultRow
-@end
-
-// The first line of a command as the lists show it: the marks stay as they are written.
-static NSString *TSFirstLineOfCommand(NSString *command)
+@implementation TSLaTeXPanelShapeTable
+- (void)keyDown:(NSEvent *)event
 {
-	return [[command componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]] firstObject] ?: @"";
+	NSString *key = [event charactersIgnoringModifiers];
+	if ([key length] == 1 && ([key characterAtIndex:0] == NSDeleteCharacter || [key characterAtIndex:0] == NSDeleteFunctionKey)) {
+		[self.pane removeShape:self];
+		return;
+	}
+	[super keyDown:event];
 }
+@end
 
-#pragma mark - The pane
-
-static void (^TSCommandTextDecorator)(NSTextView *);
-
-@interface TSLaTeXPanelPaneController () <NSTextViewDelegate, NSTableViewDataSource, NSTableViewDelegate,
+@interface TSLaTeXPanelPaneController () <NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate,
 	TSLaTeXPanelButtonGridDelegate, NSSearchFieldDelegate>
 @property (readwrite, nullable) TSLaTeXPanelStore *store;
 @property (strong) NSUserDefaults *defaults;
@@ -309,49 +53,33 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 @property (readwrite, copy, nonatomic) NSString *group;
 @property (readwrite, copy, nullable, nonatomic) NSString *buttonIdentifier;
 @property (readwrite, copy, nullable) NSString *shapeIdentifier;
-@property (readwrite) NSInteger emptyTag;
-@property (strong) NSMutableArray<TSLaTeXPanelPaneRecord *> *undoRecords, *redoRecords;
-@property (strong, nullable) TSLaTeXPanelEditTarget *editTarget;
-@property (strong, nullable) NSTimer *saveTimer;
-// The pane is writing (the store's notifications of it are not changes from outside), showing the store (the end of
-// editing it causes saves nothing), saving.
+// The pane is writing: the store's notices of it are not changes from elsewhere.
 @property NSInteger writing;
+// The list of shapes is being shown again: its selection changing is not a choice.
 @property NSInteger syncing;
-@property BOOL committing;
-// What each field shows: the button and shape, to know when its own Undo is about another one.
-@property (copy, nullable) NSString *commandBinding, *titleBinding;
-@property (copy) NSArray<NSDictionary *> *results;
 
 @property (readwrite) TSLaTeXPanelButtonGrid *grid;
-@property (readwrite) NSTableView *shapeTable, *resultTable;
-@property (readwrite) NSTextView *commandView, *titleView;
-@property (readwrite) NSSearchField *searchField;
-@property (readwrite) NSTextField *noteField;
-@property (readwrite) NSButton *outlinesButton, *resetButtonButton, *exportButton, *importButton, *resetAllButton,
-	*addShapeButton, *removeShapeButton, *addButtonButton, *removeButtonButton;
+@property (readwrite) NSTableView *shapeTable;
+@property (readwrite) NSTextField *commandField, *titleField, *usageField;
+@property (readwrite) NSButton *titleRadio, *iconRadio, *iconButton, *bottomButton, *testButton, *panelButton, *helpButton;
+@property (readwrite) NSSegmentedControl *addRemoveControl;
 @property (readwrite) NSPopUpButton *insertButton;
+@property (readwrite) NSSearchField *searchField;
+@property (readwrite) NSTextField *emptyLabel;
+@property (readwrite) NSView *editorView;
+@property (readwrite) TSTestDocumentView *testDocument;
+@property (readwrite, nonatomic) TSLaTeXPanelIconPicker *iconPicker;
 @property (readwrite) NSArray<NSSegmentedControl *> *groupChoosers;
 @property (readwrite) NSArray<NSArray<NSString *> *> *groupsOfChoosers;
-@property (readwrite) BOOL searchBesideGroups;
-@property (strong) NSScrollView *gridScroll, *resultScroll, *titleScroll, *commandScroll;
-@property (strong) NSLayoutConstraint *gridHeight;
-@property (strong) TSListBottomBar *buttonBar, *shapeBar;
-@property (strong) NSTextField *titleLabel;
-@property (strong) NSButton *helpButton, *showPanelButton;
-@property (strong, nullable) NSPopover *symbolsPopover;
+@property (strong) NSScrollView *gridScroll;
+@property (copy) NSDictionary<NSString *, NSTextField *> *fieldLabels;
+// The width of the labels of the fields, the longest in the language.
+@property CGFloat labelWidth;
+// The button whose menu of shapes is open.
+@property (copy, nullable) NSString *menuButton;
 @end
 
 @implementation TSLaTeXPanelPaneController
-
-+ (void (^)(NSTextView *))commandTextDecorator
-{
-	return TSCommandTextDecorator;
-}
-
-+ (void)setCommandTextDecorator:(void (^)(NSTextView *))decorator
-{
-	TSCommandTextDecorator = [decorator copy];
-}
 
 - (instancetype)initWithStore:(TSLaTeXPanelStore *)store defaults:(NSUserDefaults *)defaults
 {
@@ -360,11 +88,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 		_defaults = defaults;
 		_stateStore = [[TSSettingsStateStore alloc] initWithDefaults:defaults];
 		_group = store.catalog.groups.firstObject ?: @"Math";
-		_emptyTag = NSNotFound;
 		_language = [store.catalog.currentLanguage copy];
-		_undoRecords = [NSMutableArray array];
-		_redoRecords = [NSMutableArray array];
-		_results = @[];
 		__weak TSLaTeXPanelPaneController *weakSelf = self;
 		_alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) {
 			NSWindow *window = weakSelf.view.window;
@@ -373,33 +97,22 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 			else
 				completion([alert runModal]);
 		};
-		_savePanelPresenter = ^(NSSavePanel *panel, void (^completion)(NSURL *)) {
+		_iconSheetPresenter = ^(TSLaTeXPanelIconPicker *picker) {
 			NSWindow *window = weakSelf.view.window;
-			void (^done)(NSModalResponse) = ^(NSModalResponse response) { completion(response == NSModalResponseOK ? panel.URL : nil); };
 			if (window != nil)
-				[panel beginSheetModalForWindow:window completionHandler:done];
+				[window beginSheet:picker.panel completionHandler:nil];
 			else
-				done([panel runModal]);
-		};
-		_openPanelPresenter = ^(NSOpenPanel *panel, void (^completion)(NSURL *)) {
-			NSWindow *window = weakSelf.view.window;
-			void (^done)(NSModalResponse) = ^(NSModalResponse response) { completion(response == NSModalResponseOK ? panel.URL : nil); };
-			if (window != nil)
-				[panel beginSheetModalForWindow:window completionHandler:done];
-			else
-				done([panel runModal]);
+				[picker cancel:nil];
 		};
 		if (store != nil) {
 			[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(storeDidChange:)
 														 name:TSLaTeXPanelButtonsDidChangeNotification object:store];
-			// Everything the panel does saves what is typed here first.
 			[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(panelWillAct:)
 														 name:TSLaTeXPanelWillMakeMenuNotification object:nil];
 		}
-		[defaults addObserver:self forKeyPath:TSOutlinesKey options:0 context:NULL];
-		// The cells take their sizes from the screen the panel goes by (TSLaTeXPanelLayout), as the panel does: the
-		// panel tells when that screen changes as it is shown, hidden, closed or moved; the screens changing, and the
-		// pane's own window going to another screen, are followed here too.
+		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(panelVisibilityDidChange:)
+													 name:TSLaTeXPanelToBeShownDidChangeNotification object:nil];
+		// The cells take their sizes from the screen the panel goes by (TSLaTeXPanelLayout), as the panel does.
 		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)
 													 name:TSLaTeXPanelReferenceScreenDidChangeNotification object:nil];
 		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(screensDidChange:)
@@ -413,98 +126,37 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 - (void)dealloc
 {
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
-	[_defaults removeObserver:self forKeyPath:TSOutlinesKey];
-	[_saveTimer invalidate];
-}
-
-- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
-{
-	// The defaults may tell on another thread; the switch is set on the main thread.
-	__weak TSLaTeXPanelPaneController *weakSelf = self;
-	void (^update)(void) = ^{
-		TSLaTeXPanelPaneController *pane = weakSelf;
-		if (pane != nil && [pane isViewLoaded])
-			[pane.outlinesButton setState:[pane.defaults boolForKey:TSOutlinesKey] ? NSControlStateValueOff : NSControlStateValueOn];
-	};
-	if ([NSThread isMainThread])
-		update();
-	else
-		dispatch_async(dispatch_get_main_queue(), update);
 }
 
 #pragma mark View
 
-- (NSButton *)button:(NSString *)title action:(SEL)action identifier:(NSString *)identifier
+- (NSTextField *)label:(NSString *)text in:(NSView *)parent
+{
+	NSTextField *label = [NSTextField labelWithString:text];
+	label.alignment = NSTextAlignmentRight;
+	[parent addSubview:label];
+	return label;
+}
+
+- (NSButton *)pushButton:(NSString *)title action:(SEL)action identifier:(NSString *)identifier
 {
 	NSButton *button = [NSButton buttonWithTitle:title target:self action:action];
-	button.translatesAutoresizingMaskIntoConstraints = NO;
 	button.identifier = identifier;
 	return button;
 }
 
-- (NSTextField *)heading:(NSString *)title
-{
-	NSTextField *label = [NSTextField labelWithString:title];
-	label.font = [NSFont boldSystemFontOfSize:[NSFont systemFontSize]];
-	label.translatesAutoresizingMaskIntoConstraints = NO;
-	return label;
-}
-
-- (TSLaTeXPanelFieldView *)fieldView:(TSLaTeXPanelPaneField)field scroll:(NSScrollView *_Nonnull *_Nonnull)scroll
-{
-	NSScrollView *frame = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 300, 80)];
-	frame.translatesAutoresizingMaskIntoConstraints = NO;
-	frame.borderType = NSBezelBorder;
-	frame.hasVerticalScroller = field == TSLaTeXPanelPaneFieldCommand;
-	frame.autohidesScrollers = YES;
-	TSLaTeXPanelFieldView *view = [[TSLaTeXPanelFieldView alloc] initWithFrame:NSMakeRect(0, 0, 300, 80)];
-	view.pane = self;
-	view.field = field;
-	view.delegate = self;
-	view.richText = NO;
-	view.importsGraphics = NO;
-	view.allowsUndo = YES;
-	view.automaticQuoteSubstitutionEnabled = NO;
-	view.automaticDashSubstitutionEnabled = NO;
-	view.automaticTextReplacementEnabled = NO;
-	view.automaticSpellingCorrectionEnabled = NO;
-	view.continuousSpellCheckingEnabled = NO;
-	view.font = field == TSLaTeXPanelPaneFieldCommand ? TSCommandFont() : [NSFont systemFontOfSize:[NSFont systemFontSize]];
-	view.textContainerInset = NSMakeSize(2, 3);
-	view.verticallyResizable = YES;
-	view.horizontallyResizable = NO;
-	view.autoresizingMask = NSViewWidthSizable;
-	view.textContainer.widthTracksTextView = YES;
-	if (field == TSLaTeXPanelPaneFieldTitle) {
-		view.textContainer.maximumNumberOfLines = 1;
-		view.textContainer.lineBreakMode = NSLineBreakByTruncatingTail;
-	}
-	frame.documentView = view;
-	*scroll = frame;
-	if (field == TSLaTeXPanelPaneFieldCommand && TSCommandTextDecorator != nil)
-		TSCommandTextDecorator(view);
-	return view;
-}
-
 - (void)loadView
 {
-	NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 700, 620)];
+	const CGFloat W = TSPaneWidth;
+	TSLaTeXPanelPaneView *view = [[TSLaTeXPanelPaneView alloc] initWithFrame:NSMakeRect(0, 0, W, TSPaneHeight)];
 	view.translatesAutoresizingMaskIntoConstraints = NO;
 	view.identifier = @"latexpanel.pane";
+	[view.widthAnchor constraintGreaterThanOrEqualToConstant:TSLeastPaneWidth].active = YES;
+	[view.heightAnchor constraintEqualToConstant:TSPaneHeight].active = YES;
+	view.autoresizesSubviews = YES;
 	TSLaTeXPanelCatalog *catalog = self.store.catalog;
 
-	// The note of the read-only state, and Show LaTeX Panel.
-	NSTextField *note = [NSTextField wrappingLabelWithString:@""];
-	note.translatesAutoresizingMaskIntoConstraints = NO;
-	note.textColor = [NSColor secondaryLabelColor];
-	note.identifier = @"latexpanel.note";
-	[note setContentCompressionResistancePriority:249 forOrientation:NSLayoutConstraintOrientationHorizontal];
-	self.noteField = note;
-	NSButton *show = [self button:NSLocalizedString(@"Show LaTeX Panel", @"Settings › LaTeX Panel: shows the LaTeX Panel")
-						   action:@selector(showLaTeXPanel:) identifier:@"latexpanel.show-panel"];
-	self.showPanelButton = show;
-
-	// The groups, as the two rows of the panel, made from the catalog.
+	// The pages, in the two rows of the panel, each row as wide as the grid, its pages of equal widths.
 	NSMutableArray<NSSegmentedControl *> *choosers = [NSMutableArray array];
 	NSArray<NSArray<NSString *> *> *rows = catalog != nil ? @[[catalog groupsOfTier:TSLaTeXPanelTierUpper], [catalog groupsOfTier:TSLaTeXPanelTierLower]] : @[@[], @[]];
 	self.groupsOfChoosers = rows;
@@ -514,261 +166,297 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 			[labels addObject:[catalog titleOfGroup:group language:[self language]]];
 		NSSegmentedControl *chooser = [NSSegmentedControl segmentedControlWithLabels:labels trackingMode:NSSegmentSwitchTrackingSelectOne
 																			  target:self action:@selector(chooseGroup:)];
-		chooser.translatesAutoresizingMaskIntoConstraints = NO;
 		chooser.identifier = [choosers count] == 0 ? @"latexpanel.groups.upper" : @"latexpanel.groups.lower";
-		// Without the buttons (no catalog was read), no empty row shows.
 		chooser.hidden = [row count] == 0;
+		chooser.segmentDistribution = NSSegmentDistributionFillEqually;
+		chooser.frame = NSMakeRect(20, [choosers count] == 0 ? 16 : 46, TSGridWidth, 24);
+		[view addSubview:chooser];
 		[choosers addObject:chooser];
 	}
 	self.groupChoosers = choosers;
-	// Both rows fit the narrowest pane: in the small size when one is wider in the regular size. The search field goes
-	// beside the lower row when it fits there, else on a row of its own below it, never over a group.
-	CGFloat widest = MAX(choosers[0].fittingSize.width, choosers[1].fittingSize.width);
-	if (widest > TSNarrowestPaneWidth)
-		for (NSSegmentedControl *chooser in choosers) {
-			chooser.controlSize = NSControlSizeSmall;
-			chooser.font = [NSFont systemFontOfSize:[NSFont systemFontSizeForControlSize:NSControlSizeSmall]];
-		}
-	self.searchBesideGroups = choosers[1].fittingSize.width + TSSearchGap + TSSearchWidth <= TSNarrowestPaneWidth;
-	NSSearchField *search = [[NSSearchField alloc] init];
-	search.translatesAutoresizingMaskIntoConstraints = NO;
-	search.placeholderString = NSLocalizedString(@"Search Commands", @"Settings › LaTeX Panel: the search field of the buttons");
+
+	NSSearchField *search = [[NSSearchField alloc] initWithFrame:NSMakeRect(W - 308, 30, 288, 24)];
+	search.placeholderString = NSLocalizedString(@"Filter by Content or Title", @"Settings › LaTeX Panel: the placeholder of the search field of the buttons");
 	search.accessibilityLabel = search.placeholderString;
 	search.identifier = @"latexpanel.search";
 	search.delegate = self;
 	search.target = self;
 	search.action = @selector(searchChanged:);
 	search.sendsSearchStringImmediately = YES;
-	[search.widthAnchor constraintEqualToConstant:TSSearchWidth].active = YES;
+	search.autoresizingMask = NSViewMinXMargin;
+	[view addSubview:search];
 	self.searchField = search;
+	NSBox *line = [[NSBox alloc] initWithFrame:NSMakeRect(20, 82, W - 40, 1)];
+	// A line of one point drawn in the color of separators (a separator box has no height to lay out).
+	line.boxType = NSBoxCustom;
+	line.borderWidth = 0;
+	line.fillColor = [NSColor separatorColor];
+	line.titlePosition = NSNoTitle;
+	line.contentViewMargins = NSZeroSize;
+	line.identifier = @"latexpanel.separator";
+	line.autoresizingMask = NSViewWidthSizable;
+	[view addSubview:line];
 
-	// The buttons of the group, scrolling sideways when wider than the pane, or the results of the search.
-	TSLaTeXPanelButtonGrid *grid = [[TSLaTeXPanelButtonGrid alloc] initWithFrame:NSMakeRect(0, 0, 400, 100)];
+	// The buttons of the page, scrolling when larger than their room.
+	TSLaTeXPanelButtonGrid *grid = [[TSLaTeXPanelButtonGrid alloc] initWithFrame:NSMakeRect(0, 0, TSGridWidth, 100)];
 	grid.delegate = self;
 	grid.identifier = @"latexpanel.grid";
 	self.grid = grid;
-	NSScrollView *gridScroll = [[NSScrollView alloc] init];
-	gridScroll.translatesAutoresizingMaskIntoConstraints = NO;
+	NSScrollView *gridScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 100, TSGridWidth, 308)];
 	gridScroll.drawsBackground = NO;
 	gridScroll.hasHorizontalScroller = YES;
+	gridScroll.hasVerticalScroller = YES;
 	gridScroll.autohidesScrollers = YES;
 	gridScroll.documentView = grid;
+	[view addSubview:gridScroll];
 	self.gridScroll = gridScroll;
-	self.gridHeight = [gridScroll.heightAnchor constraintEqualToConstant:100];
-	self.gridHeight.active = YES;
-	NSTableView *results = [[NSTableView alloc] init];
-	results.headerView = nil;
-	results.style = NSTableViewStyleInset;
-	results.rowHeight = 30;
-	results.identifier = @"latexpanel.results";
-	results.accessibilityLabel = search.placeholderString;
-	NSTableColumn *resultColumn = [[NSTableColumn alloc] initWithIdentifier:@"result"];
-	resultColumn.title = @"";
-	[results addTableColumn:resultColumn];
-	results.dataSource = self;
-	results.delegate = self;
-	results.target = self;
-	results.action = @selector(chooseResult:);
-	self.resultTable = results;
-	NSScrollView *resultScroll = [[NSScrollView alloc] init];
-	resultScroll.translatesAutoresizingMaskIntoConstraints = NO;
-	resultScroll.documentView = results;
-	resultScroll.hasVerticalScroller = YES;
-	resultScroll.drawsBackground = NO;
-	resultScroll.hidden = YES;
-	self.resultScroll = resultScroll;
 
-	// The custom buttons: add, delete, duplicate.
-	TSListBottomBar *buttonBar = [[TSListBottomBar alloc] initWithTarget:self addAction:@selector(addButton:)
-		addToolTip:NSLocalizedString(@"Add Button", @"Settings › LaTeX Panel: adds a custom button")
-		removeAction:@selector(removeButton:) removeToolTip:NSLocalizedString(@"Delete Button", @"Settings › LaTeX Panel: deletes a custom button")
-		actionsToolTip:NSLocalizedString(@"More", @"Settings › LaTeX Panel: the menu of more actions")];
-	buttonBar.translatesAutoresizingMaskIntoConstraints = NO;
-	buttonBar.identifier = @"latexpanel.button-bar";
-	NSMenuItem *duplicateButton = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Duplicate", @"Settings › LaTeX Panel: duplicates a button or shape")
-															 action:@selector(duplicateButton:) keyEquivalent:@""];
-	duplicateButton.target = self;
-	[buttonBar.actionsButton.menu addItem:duplicateButton];
-	self.buttonBar = buttonBar;
-	self.addButtonButton = buttonBar.addButton;
-	self.removeButtonButton = buttonBar.removeButton;
+	[self makeEditorIn:view];
+	[self makeTestDocumentIn:view];
 
-	// The shapes of the button.
-	NSTableView *shapes = [[NSTableView alloc] init];
-	shapes.headerView = nil;
-	shapes.rowHeight = 30;
-	shapes.style = NSTableViewStyleFullWidth;
-	shapes.backgroundColor = [NSColor clearColor];
-	shapes.identifier = @"latexpanel.shapes";
-	shapes.accessibilityLabel = NSLocalizedString(@"Shapes", @"Settings › LaTeX Panel: the shapes of a button");
-	NSTableColumn *shapeColumn = [[NSTableColumn alloc] initWithIdentifier:@"shape"];
-	shapeColumn.title = @"";
-	[shapes addTableColumn:shapeColumn];
-	shapes.dataSource = self;
-	shapes.delegate = self;
-	[shapes registerForDraggedTypes:@[TSShapeRowType]];
-	[shapes setDraggingSourceOperationMask:NSDragOperationMove forLocal:YES];
-	self.shapeTable = shapes;
-	NSScrollView *shapeScroll = [[NSScrollView alloc] init];
-	shapeScroll.translatesAutoresizingMaskIntoConstraints = NO;
-	shapeScroll.documentView = shapes;
-	shapeScroll.hasVerticalScroller = YES;
-	shapeScroll.autohidesScrollers = YES;
-	shapeScroll.drawsBackground = NO;
-	TSListBottomBar *shapeBar = [[TSListBottomBar alloc] initWithTarget:self addAction:@selector(addShape:)
-		addToolTip:NSLocalizedString(@"Add Shape", @"Settings › LaTeX Panel: adds a shape to a button")
-		removeAction:@selector(removeShape:) removeToolTip:NSLocalizedString(@"Delete Shape", @"Settings › LaTeX Panel: deletes a shape")
-		actionsToolTip:NSLocalizedString(@"More", @"Settings › LaTeX Panel: the menu of more actions")];
-	shapeBar.translatesAutoresizingMaskIntoConstraints = NO;
-	shapeBar.identifier = @"latexpanel.shape-bar";
-	for (NSArray *item in @[@[NSLocalizedString(@"Duplicate", @""), NSStringFromSelector(@selector(duplicateShape:))],
-							@[NSLocalizedString(@"Move Up", @"Settings › LaTeX Panel: moves a shape up"), NSStringFromSelector(@selector(moveShapeUp:))],
-							@[NSLocalizedString(@"Move Down", @"Settings › LaTeX Panel: moves a shape down"), NSStringFromSelector(@selector(moveShapeDown:))]]) {
-		NSMenuItem *menuItem = [[NSMenuItem alloc] initWithTitle:item[0] action:NSSelectorFromString(item[1]) keyEquivalent:@""];
-		menuItem.target = self;
-		[shapeBar.actionsButton.menu addItem:menuItem];
-	}
-	self.shapeBar = shapeBar;
-	self.addShapeButton = shapeBar.addButton;
-	self.removeShapeButton = shapeBar.removeButton;
-	TSListFrameView *shapeFrame = [[TSListFrameView alloc] init];
-	shapeFrame.translatesAutoresizingMaskIntoConstraints = NO;
-	[shapeFrame addSubview:shapeScroll];
-	[shapeFrame addSubview:shapeBar];
-
-	// What the shape inserts, and the name of a custom button.
-	NSScrollView *titleScroll = nil, *commandScroll = nil;
-	self.titleView = [self fieldView:TSLaTeXPanelPaneFieldTitle scroll:&titleScroll];
-	self.titleView.identifier = @"latexpanel.name";
-	self.titleView.accessibilityLabel = NSLocalizedString(@"Button Name", @"Settings › LaTeX Panel: the name of a custom button");
-	self.titleScroll = titleScroll;
-	self.titleLabel = [NSTextField labelWithString:self.titleView.accessibilityLabel ?: @""];
-	self.titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
-	self.commandView = [self fieldView:TSLaTeXPanelPaneFieldCommand scroll:&commandScroll];
-	self.commandView.identifier = @"latexpanel.command";
-	self.commandView.accessibilityLabel = NSLocalizedString(@"Inserted Text", @"Settings › LaTeX Panel: the text a shape inserts");
-	self.commandScroll = commandScroll;
-	NSPopUpButton *insert = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
-	insert.translatesAutoresizingMaskIntoConstraints = NO;
-	insert.identifier = @"latexpanel.insert";
-	[insert addItemWithTitle:NSLocalizedString(@"Insert", @"Key binding Insert menu")];
-	// The items and order of Insert of the key bindings.
-	TSAddPlaceholderInsertItems(insert.menu, self, @selector(insertMark:));
-	self.insertButton = insert;
-	NSButton *help = [NSButton buttonWithTitle:@"" target:self action:@selector(showSymbols:)];
-	help.translatesAutoresizingMaskIntoConstraints = NO;
+	NSButton *panel = [self pushButton:@"" action:@selector(togglePanel:) identifier:@"latexpanel.show-panel"];
+	panel.frame = NSMakeRect(14, 688, [self panelButtonWidth], 32);
+	[view addSubview:panel];
+	self.panelButton = panel;
+	NSButton *help = [[NSButton alloc] initWithFrame:NSMakeRect(W - 45, 692, 25, 25)];
 	help.bezelStyle = NSBezelStyleHelpButton;
-	help.identifier = @"latexpanel.symbols";
-	help.accessibilityLabel = NSLocalizedString(@"Symbols", @"Key binding symbols help button");
-	help.toolTip = help.accessibilityLabel;
+	help.title = @"";
+	help.target = self;
+	help.action = @selector(showHelp:);
+	help.identifier = @"latexpanel.help";
+	help.autoresizingMask = NSViewMinXMargin;
+	[view addSubview:help];
 	self.helpButton = help;
+	[self updatePanelButton];
 
-	// The buttons below.
-	self.resetButtonButton = [self button:NSLocalizedString(@"Reset Button to Default", @"Settings › LaTeX Panel: resets the button chosen")
-								   action:@selector(resetButton:) identifier:@"latexpanel.reset-button"];
-	self.exportButton = [self button:NSLocalizedString(@"Export…", @"Settings › LaTeX Panel: exports the buttons")
-							  action:@selector(exportButtons:) identifier:@"latexpanel.export"];
-	self.importButton = [self button:NSLocalizedString(@"Import…", @"Settings › LaTeX Panel: imports buttons")
-							  action:@selector(importButtons:) identifier:@"latexpanel.import"];
-	self.resetAllButton = [self button:NSLocalizedString(@"Reset All to Defaults…", @"Settings › LaTeX Panel: resets every button")
-								action:@selector(resetAllButtons:) identifier:@"latexpanel.reset-all"];
-	NSButton *outlines = [NSButton checkboxWithTitle:NSLocalizedString(@"Always Show Button Outlines", @"Settings › LaTeX Panel: LPanelOutlines")
-											  target:self action:@selector(toggleOutlines:)];
-	outlines.translatesAutoresizingMaskIntoConstraints = NO;
-	outlines.identifier = @"latexpanel.outlines";
-	outlines.state = [self.defaults boolForKey:TSOutlinesKey] ? NSControlStateValueOff : NSControlStateValueOn;
-	self.outlinesButton = outlines;
-
-	NSTextField *shapesHeading = [self heading:shapes.accessibilityLabel];
-	NSTextField *commandHeading = [self heading:self.commandView.accessibilityLabel];
-	for (NSView *child in @[note, show, choosers[0], choosers[1], search, gridScroll, resultScroll, buttonBar, shapesHeading, shapeFrame,
-							commandHeading, self.titleLabel, titleScroll, commandScroll, insert, help, self.resetButtonButton,
-							self.exportButton, self.importButton, self.resetAllButton, outlines])
-		[view addSubview:child];
-	NSView *editor = commandScroll;
-	[NSLayoutConstraint activateConstraints:@[
-		[show.topAnchor constraintEqualToAnchor:view.topAnchor],
-		[show.trailingAnchor constraintEqualToAnchor:view.trailingAnchor],
-		[note.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
-		[note.centerYAnchor constraintEqualToAnchor:show.centerYAnchor],
-		[note.trailingAnchor constraintLessThanOrEqualToAnchor:show.leadingAnchor constant:-12],
-		[choosers[0].topAnchor constraintEqualToAnchor:show.bottomAnchor constant:12],
-		[choosers[0].leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
-		[choosers[1].topAnchor constraintEqualToAnchor:choosers[0].bottomAnchor constant:6],
-		[choosers[1].leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
-		[search.trailingAnchor constraintEqualToAnchor:view.trailingAnchor],
-		[gridScroll.topAnchor constraintEqualToAnchor:(self.searchBesideGroups ? choosers[1] : search).bottomAnchor constant:12],
-		[gridScroll.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
-		[gridScroll.trailingAnchor constraintEqualToAnchor:view.trailingAnchor],
-		[resultScroll.topAnchor constraintEqualToAnchor:gridScroll.topAnchor],
-		[resultScroll.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
-		[resultScroll.trailingAnchor constraintEqualToAnchor:view.trailingAnchor],
-		[resultScroll.heightAnchor constraintEqualToAnchor:gridScroll.heightAnchor],
-		[buttonBar.topAnchor constraintEqualToAnchor:gridScroll.bottomAnchor constant:4],
-		[buttonBar.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
-		[buttonBar.widthAnchor constraintEqualToConstant:200],
-		[shapesHeading.topAnchor constraintEqualToAnchor:buttonBar.bottomAnchor constant:12],
-		[shapesHeading.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
-		[shapeFrame.topAnchor constraintEqualToAnchor:shapesHeading.bottomAnchor constant:6],
-		[shapeFrame.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
-		[shapeFrame.widthAnchor constraintEqualToAnchor:view.widthAnchor multiplier:0.45],
-		[shapeScroll.topAnchor constraintEqualToAnchor:shapeFrame.topAnchor],
-		[shapeScroll.leadingAnchor constraintEqualToAnchor:shapeFrame.leadingAnchor],
-		[shapeScroll.trailingAnchor constraintEqualToAnchor:shapeFrame.trailingAnchor],
-		[shapeScroll.heightAnchor constraintEqualToConstant:150],
-		[shapeBar.topAnchor constraintEqualToAnchor:shapeScroll.bottomAnchor],
-		[shapeBar.leadingAnchor constraintEqualToAnchor:shapeFrame.leadingAnchor],
-		[shapeBar.trailingAnchor constraintEqualToAnchor:shapeFrame.trailingAnchor],
-		[shapeBar.bottomAnchor constraintEqualToAnchor:shapeFrame.bottomAnchor],
-		[commandHeading.topAnchor constraintEqualToAnchor:shapesHeading.topAnchor],
-		[commandHeading.leadingAnchor constraintEqualToAnchor:shapeFrame.trailingAnchor constant:16],
-		[self.titleLabel.topAnchor constraintEqualToAnchor:shapeFrame.topAnchor],
-		[self.titleLabel.leadingAnchor constraintEqualToAnchor:commandHeading.leadingAnchor],
-		[titleScroll.topAnchor constraintEqualToAnchor:self.titleLabel.bottomAnchor constant:4],
-		[titleScroll.leadingAnchor constraintEqualToAnchor:commandHeading.leadingAnchor],
-		[titleScroll.trailingAnchor constraintEqualToAnchor:view.trailingAnchor],
-		[titleScroll.heightAnchor constraintEqualToConstant:24],
-		[editor.topAnchor constraintEqualToAnchor:titleScroll.bottomAnchor constant:8],
-		[editor.leadingAnchor constraintEqualToAnchor:commandHeading.leadingAnchor],
-		[editor.trailingAnchor constraintEqualToAnchor:view.trailingAnchor],
-		[editor.bottomAnchor constraintEqualToAnchor:insert.topAnchor constant:-6],
-		[insert.bottomAnchor constraintEqualToAnchor:shapeFrame.bottomAnchor],
-		[help.centerYAnchor constraintEqualToAnchor:insert.centerYAnchor],
-		[help.trailingAnchor constraintEqualToAnchor:view.trailingAnchor],
-		[insert.trailingAnchor constraintEqualToAnchor:help.leadingAnchor constant:-8],
-		[self.resetButtonButton.topAnchor constraintEqualToAnchor:shapeFrame.bottomAnchor constant:16],
-		[self.resetButtonButton.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
-		[self.resetAllButton.centerYAnchor constraintEqualToAnchor:self.resetButtonButton.centerYAnchor],
-		[self.resetAllButton.trailingAnchor constraintEqualToAnchor:view.trailingAnchor],
-		[self.resetAllButton.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.resetButtonButton.trailingAnchor constant:12],
-		// Export and Import on the row below, beside the outlines, so that both rows fit the width of Settings.
-		[self.importButton.centerYAnchor constraintEqualToAnchor:outlines.centerYAnchor],
-		[self.importButton.trailingAnchor constraintEqualToAnchor:view.trailingAnchor],
-		[self.exportButton.centerYAnchor constraintEqualToAnchor:outlines.centerYAnchor],
-		[self.exportButton.trailingAnchor constraintEqualToAnchor:self.importButton.leadingAnchor constant:-8],
-		[self.exportButton.leadingAnchor constraintGreaterThanOrEqualToAnchor:outlines.trailingAnchor constant:12],
-		[outlines.topAnchor constraintEqualToAnchor:self.resetButtonButton.bottomAnchor constant:12],
-		[outlines.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
-		[self.importButton.bottomAnchor constraintLessThanOrEqualToAnchor:view.bottomAnchor],
-		[outlines.bottomAnchor constraintEqualToAnchor:view.bottomAnchor]]];
-	if (self.searchBesideGroups)
-		[NSLayoutConstraint activateConstraints:@[[search.centerYAnchor constraintEqualToAnchor:choosers[1].centerYAnchor],
-			[search.leadingAnchor constraintGreaterThanOrEqualToAnchor:choosers[1].trailingAnchor constant:TSSearchGap]]];
-	else
-		[search.topAnchor constraintEqualToAnchor:choosers[1].bottomAnchor constant:8].active = YES;
-	// Without the name, the field of the command takes its place.
 	self.view = view;
 	[self showSavedChoice];
 }
 
-// Whether the button chosen can be changed (a button of the user's in an empty place by Placed, the others by the
-// container of their group), or with none chosen the buttons of the group shown.
-- (BOOL)canChange
+// As wide as the longer of its two titles.
+- (CGFloat)panelButtonWidth
 {
-	NSString *button = self.buttonIdentifier;
-	if (self.store == nil)
-		return NO;
-	return button != nil && [self currentButton] != nil ? [self.store canChangeButton:button] : [self.store canChangeGroup:self.group];
+	NSButton *probe = [NSButton buttonWithTitle:@"" target:nil action:nil];
+	CGFloat width = 150;
+	for (NSString *title in @[[self showPanelTitle], [self hidePanelTitle]]) {
+		probe.title = title;
+		width = MAX(width, ceil(probe.fittingSize.width) + 8);
+	}
+	return width;
+}
+
+- (NSString *)showPanelTitle
+{
+	return NSLocalizedString(@"Show LaTeX Panel", @"Settings › LaTeX Panel: shows the LaTeX Panel");
+}
+
+- (NSString *)hidePanelTitle
+{
+	return NSLocalizedString(@"Hide LaTeX Panel", @"Settings › LaTeX Panel: hides the LaTeX Panel");
+}
+
+- (void)makeEditorIn:(NSView *)view
+{
+	const CGFloat x0 = TSGridWidth + 44, width = TSPaneWidth - x0 - 20;
+	TSLaTeXPanelPaneView *editor = [[TSLaTeXPanelPaneView alloc] initWithFrame:NSMakeRect(x0, 96, width, 384)];
+	editor.identifier = @"latexpanel.editor";
+	editor.autoresizingMask = NSViewWidthSizable;
+	editor.autoresizesSubviews = YES;
+	[view addSubview:editor];
+	self.editorView = editor;
+	NSTextField *empty = [NSTextField labelWithString:NSLocalizedString(@"No Button Selected", @"Settings › LaTeX Panel: where the shapes of a button are, while none is chosen")];
+	empty.textColor = [NSColor secondaryLabelColor];
+	empty.font = [NSFont systemFontOfSize:15];
+	empty.alignment = NSTextAlignmentCenter;
+	empty.frame = NSMakeRect(x0, 250, width, 22);
+	empty.autoresizingMask = NSViewWidthSizable;
+	empty.identifier = @"latexpanel.no-button";
+	[view addSubview:empty];
+	self.emptyLabel = empty;
+
+	// The shapes: the one the button shows, how it shows, and what it inserts on one line.
+	TSLaTeXPanelShapeTable *table = [[TSLaTeXPanelShapeTable alloc] initWithFrame:NSMakeRect(0, 0, width, 150)];
+	table.pane = self;
+	for (NSArray *column in @[@[TSFrontColumn, NSLocalizedString(@"Front", @"Settings › LaTeX Panel: the column of the shape a button shows"), @36],
+							  @[TSDisplayColumn, NSLocalizedString(@"Display", @"Settings › LaTeX Panel: the column of the title or icon of a shape"), @84],
+							  @[TSContentColumn, NSLocalizedString(@"Content", @"Settings › LaTeX Panel: the column of what a shape inserts"), @180]]) {
+		NSTableColumn *one = [[NSTableColumn alloc] initWithIdentifier:column[0]];
+		one.title = column[1];
+		one.width = [column[2] doubleValue];
+		one.resizingMask = [column[0] isEqualToString:TSContentColumn] ? NSTableColumnAutoresizingMask : NSTableColumnNoResizing;
+		[table addTableColumn:one];
+	}
+	table.style = NSTableViewStyleFullWidth;
+	table.usesAlternatingRowBackgroundColors = YES;
+	table.rowHeight = 26;
+	table.dataSource = self;
+	table.delegate = self;
+	table.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle;
+	table.identifier = @"latexpanel.shapes";
+	[table registerForDraggedTypes:@[TSShapeRowType]];
+	table.draggingDestinationFeedbackStyle = NSTableViewDraggingDestinationFeedbackStyleGap;
+	NSScrollView *tableScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 4, width, 150)];
+	tableScroll.hasVerticalScroller = YES;
+	tableScroll.borderType = NSBezelBorder;
+	tableScroll.documentView = table;
+	tableScroll.autoresizingMask = NSViewWidthSizable;
+	[editor addSubview:tableScroll];
+	self.shapeTable = table;
+
+	NSImage *plus = [NSImage imageNamed:NSImageNameAddTemplate] ?: [[NSImage alloc] init], *minus = [NSImage imageNamed:NSImageNameRemoveTemplate] ?: [[NSImage alloc] init];
+	NSSegmentedControl *addRemove = [NSSegmentedControl segmentedControlWithImages:@[plus, minus]
+																	  trackingMode:NSSegmentSwitchTrackingMomentary target:self action:@selector(addOrRemoveShape:)];
+	addRemove.segmentStyle = NSSegmentStyleSmallSquare;
+	[addRemove setWidth:26 forSegment:0];
+	[addRemove setWidth:26 forSegment:1];
+	[addRemove setToolTip:NSLocalizedString(@"Add Shape", @"Settings › LaTeX Panel: + below the list of shapes") forSegment:0];
+	[addRemove setToolTip:NSLocalizedString(@"Remove Shape", @"Settings › LaTeX Panel: − below the list of shapes") forSegment:1];
+	addRemove.frame = NSMakeRect(0, 153, 54, 22);
+	addRemove.identifier = @"latexpanel.shapes.add-remove";
+	[editor addSubview:addRemove];
+	self.addRemoveControl = addRemove;
+
+	NSMutableDictionary<NSString *, NSTextField *> *labels = [NSMutableDictionary dictionary];
+	labels[@"command"] = [self label:NSLocalizedString(@"Content:", @"Settings › LaTeX Panel: the field of what a shape inserts") in:editor];
+	labels[@"face"] = [self label:NSLocalizedString(@"Display:", @"Settings › LaTeX Panel: whether a button shows the title or the icon of a shape") in:editor];
+	labels[@"title"] = [self label:NSLocalizedString(@"Title:", @"Settings › LaTeX Panel: the field of the title of a shape") in:editor];
+	labels[@"usage"] = [self label:NSLocalizedString(@"Description:", @"Settings › LaTeX Panel: the field of what a shape is for") in:editor];
+	self.fieldLabels = labels;
+	CGFloat labelWidth = 60;
+	for (NSTextField *label in [labels allValues])
+		labelWidth = MAX(labelWidth, ceil(label.fittingSize.width));
+	self.labelWidth = labelWidth;
+
+	// What the shape inserts: one line with its symbols as tokens, as the output of a key binding.
+	NSTextField *command = [[NSTextField alloc] initWithFrame:NSZeroRect];
+	command.cell = [[TSKeyBindingOutputCell alloc] initTextCell:@""];
+	command.editable = YES;
+	command.selectable = YES;
+	command.bezeled = YES;
+	command.bezelStyle = NSTextFieldRoundedBezel;
+	command.usesSingleLineMode = YES;
+	command.cell.scrollable = YES;
+	command.cell.wraps = NO;
+	command.font = [TSKeyBindingsController outputFont];
+	command.allowsEditingTextAttributes = YES;
+	command.importsGraphics = NO;
+	command.delegate = self;
+	command.identifier = @"latexpanel.command";
+	command.accessibilityLabel = NSLocalizedString(@"Content", @"Settings › LaTeX Panel: the column of what a shape inserts");
+	command.autoresizingMask = NSViewWidthSizable;
+	[editor addSubview:command];
+	self.commandField = command;
+	NSPopUpButton *insert = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
+	insert.bezelStyle = NSBezelStylePush;
+	insert.bordered = YES;
+	insert.refusesFirstResponder = YES;
+	[insert addItemWithTitle:NSLocalizedString(@"Insert", @"Key binding Insert menu")];
+	TSAddPlaceholderInsertItems(insert.menu, self, @selector(insertMark:));
+	insert.identifier = @"latexpanel.insert";
+	insert.autoresizingMask = NSViewMinXMargin;
+	[editor addSubview:insert];
+	self.insertButton = insert;
+
+	NSButton *titleRadio = [NSButton radioButtonWithTitle:NSLocalizedString(@"Title", @"Settings › LaTeX Panel: a button shows the title of the shape") target:self action:@selector(showTitle:)];
+	titleRadio.identifier = @"latexpanel.face.title";
+	[titleRadio sizeToFit];
+	[editor addSubview:titleRadio];
+	self.titleRadio = titleRadio;
+	NSButton *iconRadio = [NSButton radioButtonWithTitle:NSLocalizedString(@"Icon", @"Settings › LaTeX Panel: a button shows the icon of the shape") target:self action:@selector(showIcon:)];
+	iconRadio.identifier = @"latexpanel.face.icon";
+	[iconRadio sizeToFit];
+	[editor addSubview:iconRadio];
+	self.iconRadio = iconRadio;
+	NSButton *iconButton = [[NSButton alloc] initWithFrame:NSZeroRect];
+	iconButton.bezelStyle = NSBezelStyleSmallSquare;
+	iconButton.imagePosition = NSImageOnly;
+	iconButton.imageScaling = NSImageScaleProportionallyDown;
+	iconButton.title = @"";
+	iconButton.target = self;
+	iconButton.action = @selector(chooseIcon:);
+	iconButton.identifier = @"latexpanel.icon";
+	iconButton.accessibilityLabel = NSLocalizedString(@"Icon", @"Settings › LaTeX Panel: a button shows the icon of the shape");
+	[editor addSubview:iconButton];
+	self.iconButton = iconButton;
+
+	NSTextField *title = [NSTextField textFieldWithString:@""];
+	title.delegate = self;
+	title.usesSingleLineMode = YES;
+	title.cell.scrollable = YES;
+	title.identifier = @"latexpanel.title";
+	title.autoresizingMask = NSViewWidthSizable;
+	[editor addSubview:title];
+	self.titleField = title;
+	NSTextField *usage = [NSTextField textFieldWithString:@""];
+	usage.delegate = self;
+	usage.usesSingleLineMode = NO;
+	usage.cell.wraps = YES;
+	usage.cell.scrollable = NO;
+	usage.identifier = @"latexpanel.usage";
+	usage.autoresizingMask = NSViewWidthSizable;
+	[editor addSubview:usage];
+	self.usageField = usage;
+
+	NSButton *bottom = [self pushButton:@"" action:@selector(resetOrDeleteButton:) identifier:@"latexpanel.reset-or-delete"];
+	[editor addSubview:bottom];
+	self.bottomButton = bottom;
+	[self layoutShapeFields];
+}
+
+// Title shows only for a shape that shows its title; the fields below it move up when it does not.
+- (void)layoutShapeFields
+{
+	NSView *editor = self.editorView;
+	const CGFloat lw = self.labelWidth, fx = lw + 6, fw = NSWidth(editor.bounds) - fx;
+	BOOL showTitle = [self currentShape].shownPictureName == nil;
+	__block CGFloat y = 188;
+	CGFloat (^row)(NSString *, CGFloat) = ^CGFloat(NSString *key, CGFloat height) {
+		self.fieldLabels[key].frame = NSMakeRect(0, y + 3, lw, 17);
+		CGFloat top = y;
+		y += height + 12;
+		return top;
+	};
+	CGFloat commandTop = row(@"command", 22);
+	CGFloat insertWidth = MAX(80, ceil(self.insertButton.fittingSize.width));
+	self.commandField.frame = NSMakeRect(fx, commandTop, fw - insertWidth - 4, 22);
+	self.insertButton.frame = NSMakeRect(fx + fw - insertWidth + 2, commandTop - 2, insertWidth, 26);
+	CGFloat faceTop = row(@"face", 30);
+	self.titleRadio.frame = NSMakeRect(fx, faceTop + 2, NSWidth(self.titleRadio.frame), 20);
+	self.iconRadio.frame = NSMakeRect(NSMaxX(self.titleRadio.frame) + 12, faceTop + 2, NSWidth(self.iconRadio.frame), 20);
+	self.iconButton.frame = NSMakeRect(NSMaxX(self.iconRadio.frame) + 12, faceTop - 6, 56, 38);
+	self.fieldLabels[@"title"].hidden = !showTitle;
+	self.titleField.hidden = !showTitle;
+	if (showTitle)
+		self.titleField.frame = NSMakeRect(fx, row(@"title", 22), fw, 22);
+	self.usageField.frame = NSMakeRect(fx, row(@"usage", 40), fw, 40);
+	[self.bottomButton sizeToFit];
+	self.bottomButton.frame = NSMakeRect(fx - 6, y + 2, MAX(NSWidth(self.bottomButton.frame) + 16, 140), 28);
+}
+
+- (void)makeTestDocumentIn:(NSView *)view
+{
+	NSBox *box = [[NSBox alloc] initWithFrame:NSMakeRect(16, 488, TSPaneWidth - 32, 192)];
+	box.title = NSLocalizedString(@"Test Document", @"Macro editor › the title of the text Test inserts a macro into");
+	box.identifier = @"latexpanel.test-document";
+	box.autoresizingMask = NSViewWidthSizable;
+	TSLaTeXPanelPaneView *inner = [[TSLaTeXPanelPaneView alloc] initWithFrame:box.contentView.bounds];
+	inner.autoresizesSubviews = YES;
+	box.contentView = inner;
+	[view addSubview:box];
+	const CGFloat width = NSWidth(inner.bounds), height = NSHeight(inner.bounds);
+	TSTestDocumentView *document = [[TSTestDocumentView alloc] initWithFrame:NSMakeRect(10, 6, width - 120, height - 14)];
+	document.identifier = @"latexpanel.test-document.text";
+	document.autoresizingMask = NSViewWidthSizable;
+	document.textView.accessibilityLabel = box.title;
+	document.scrollView.borderType = NSBezelBorder;
+	[inner addSubview:document];
+	self.testDocument = document;
+	NSButton *test = [self pushButton:NSLocalizedString(@"Test", @"Settings › LaTeX Panel: inserts the shape chosen into the test document")
+							   action:@selector(testShape:) identifier:@"latexpanel.test"];
+	test.frame = NSMakeRect(width - 104, 2, 96, 32);
+	test.autoresizingMask = NSViewMinXMargin;
+	[inner addSubview:test];
+	self.testButton = test;
 }
 
 #pragma mark Choosing
@@ -795,7 +483,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	return [button isKindOfClass:[NSString class]] ? button : nil;
 }
 
-// The buttons a page shows: those TeXShop comes with, then those of the user's in its empty places by their tags.
+// The buttons a page shows: those TeXShop comes with, then the custom buttons in its empty places by their tags.
 - (NSArray<TSLaTeXPanelButton *> *)shownButtonsOfGroup:(NSString *)group
 {
 	NSArray<TSLaTeXPanelButton *> *buttons = [self.store buttonsOfGroup:group] ?: @[];
@@ -818,38 +506,6 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	return nil;
 }
 
-// A button chosen, or another group shown, leaves the empty place chosen (showGroup:emptyTag:).
-- (void)setButtonIdentifier:(nullable NSString *)buttonIdentifier
-{
-	_buttonIdentifier = [buttonIdentifier copy];
-	if (buttonIdentifier != nil)
-		_emptyTag = NSNotFound;
-}
-
-- (void)setGroup:(NSString *)group
-{
-	if (![group isEqualToString:_group])
-		_emptyTag = NSNotFound;
-	_group = [group copy];
-}
-
-- (BOOL)showGroup:(NSString *)group emptyTag:(NSInteger)tag
-{
-	(void)self.view;
-	[self commitPendingEdit];
-	if (self.store == nil || ![self.store.catalog.groups containsObject:group])
-		return NO;
-	if ([self.searchField.stringValue length])
-		[self setSearchText:@""];
-	self.group = group;
-	self.buttonIdentifier = nil;
-	self.shapeIdentifier = nil;
-	BOOL empty = [self.store isEmptyPlace:tag inGroup:group] && [self.store placedButtonOfTag:tag inGroup:group] == nil;
-	self.emptyTag = empty ? tag : NSNotFound;
-	[self reloadAll];
-	return empty;
-}
-
 - (void)setGroup:(NSString *)group buttonIdentifier:(nullable NSString *)button
 {
 	self.group = group;
@@ -858,13 +514,12 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	[self saveChoice];
 	[self reloadAll];
 	NSString *shown = self.buttonIdentifier;
-	if (shown != nil) {
-		TSLaTeXPanelGridCell *cell = [self.grid cellOfButton:shown];
-		if (cell != nil)
-			[cell scrollRectToVisible:[cell bounds]];
-	}
+	TSLaTeXPanelGridCell *cell = shown != nil ? [self.grid cellOfButton:shown] : nil;
+	if (cell != nil)
+		[cell scrollRectToVisible:[cell bounds]];
 }
 
+// The page and button last chosen.
 - (void)showSavedChoice
 {
 	if (self.store == nil) {
@@ -874,9 +529,8 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	NSString *group = [self savedState][TSStateGroupKey];
 	if (![group isKindOfClass:[NSString class]] || ![self.store.catalog.groups containsObject:group])
 		group = self.store.catalog.groups.firstObject ?: @"Math";
-	TSLaTeXPanelButton *button = [self shownButton:[self savedButtonOfGroup:group] inGroup:group] ?: [self.store buttonsOfGroup:group].firstObject;
 	self.group = group;
-	self.buttonIdentifier = button.identifier;
+	self.buttonIdentifier = [self shownButton:[self savedButtonOfGroup:group] inGroup:group].identifier;
 	self.shapeIdentifier = nil;
 	[self reloadAll];
 }
@@ -897,20 +551,29 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 			[self setGroup:button.group buttonIdentifier:button.identifier];
 			return YES;
 		}
-		// Not shown: only its group, nothing chosen.
-		if (place != nil && [groups containsObject:place]) {
-			self.group = place;
-			self.buttonIdentifier = nil;
-			self.shapeIdentifier = nil;
-			[self reloadAll];
-		}
+		// Not shown: only its page, nothing chosen.
+		if (place != nil && [groups containsObject:place])
+			[self setGroup:place buttonIdentifier:nil];
 		return NO;
 	}
 	if (group == nil || ![groups containsObject:group])
 		return NO;
-	TSLaTeXPanelButton *button = [self shownButton:[self savedButtonOfGroup:group] inGroup:group] ?: [self.store buttonsOfGroup:group].firstObject;
-	[self setGroup:group buttonIdentifier:button.identifier];
+	// The page alone: the button last chosen in it, if any.
+	[self setGroup:group buttonIdentifier:[self shownButton:[self savedButtonOfGroup:group] inGroup:group].identifier];
 	return YES;
+}
+
+- (BOOL)showGroup:(NSString *)group emptyTag:(NSInteger)tag
+{
+	(void)self.view;
+	[self commitPendingEdit];
+	if (self.store == nil || ![self.store.catalog.groups containsObject:group])
+		return NO;
+	if ([self.searchField.stringValue length])
+		[self setSearchText:@""];
+	if (![group isEqualToString:self.group])
+		[self setGroup:group buttonIdentifier:nil];
+	return [self addButtonAtTag:tag];
 }
 
 - (BOOL)showSearchTarget:(NSString *)target
@@ -924,9 +587,8 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	return [self showGroup:[self.store.catalog groupOfButton:identifier] button:identifier];
 }
 
-// What the search of the whole settings finds (§3.3): the names of the groups, and the buttons as TeXShop comes with
-// them, by their titles and the commands of their shapes; never what the user wrote. A button the user hid or deleted
-// is found too: choosing it shows its group (showGroup:button:).
+// What the search of the whole settings finds: the names of the pages, and the buttons as TeXShop comes with them, by
+// their titles and the commands of their shapes; never what the user wrote.
 - (NSArray<TSSettingsSearchEntry *> *)settingsSearchEntries
 {
 	NSMutableArray<TSSettingsSearchEntry *> *entries = [NSMutableArray array];
@@ -940,7 +602,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 			NSString *target = TSLaTeXPanelButtonViewIdentifier(button.identifier);
 			TSLaTeXPanelFace *face = [catalog faceOfButton:button language:[self language]];
 			NSString *title = [face.title length] ? face.title : TSLaTeXPanelCommandName(button.displayedShape.command ?: @"");
-			// The name of the group goes with each button found: a command several buttons have is found in each.
+			// The name of the page goes with each button found: a command several buttons have is found in each.
 			NSString *context = [name length] ? name : nil;
 			if ([title length])
 				[entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryLaTeXPanel target:target text:title
@@ -966,8 +628,8 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	[self commitPendingEdit];
 	if (![self.store.catalog.groups containsObject:group])
 		return;
-	TSLaTeXPanelButton *button = [self shownButton:[self savedButtonOfGroup:group] inGroup:group] ?: [self.store buttonsOfGroup:group].firstObject;
-	[self setGroup:group buttonIdentifier:button.identifier];
+	// Another page leaves no button chosen.
+	[self setGroup:group buttonIdentifier:[group isEqualToString:self.group] ? self.buttonIdentifier : nil];
 }
 
 - (void)chooseGroup:(NSSegmentedControl *)sender
@@ -984,7 +646,9 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 - (void)selectButton:(NSString *)identifier
 {
 	[self commitPendingEdit];
-	if ([self shownButton:identifier inGroup:self.group] == nil)
+	if (identifier != nil && [self shownButton:identifier inGroup:self.group] == nil)
+		return;
+	if (TSLaTeXPanelIdentifiersMatch(identifier, self.buttonIdentifier) && identifier != nil)
 		return;
 	self.buttonIdentifier = identifier;
 	self.shapeIdentifier = nil;
@@ -1026,21 +690,28 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	return [face.title length] ? face.title : TSLaTeXPanelCommandName(button.displayedShape.command ?: @"");
 }
 
-// What the tooltip and VoiceOver's help of a button tell after its name (§3.4, §4.7): what the shape it shows is for,
-// then Changed for a button TeXShop comes with whose content is changed (not its choice of shape alone), or Custom for
-// a button of the user's. Nil when none.
-- (nullable NSString *)helpOf:(TSLaTeXPanelButton *)button
+// The title a shape shows in the list, in the menus and in the confirmations.
+- (NSString *)titleOfShape:(TSLaTeXPanelShape *)shape
 {
-	NSMutableArray<NSString *> *lines = [NSMutableArray array];
+	return [self.store.catalog titleOfShape:shape group:self.group language:[self language]];
+}
+
+// The title of a shape when it has none of its own (the field shows it faint): made from what it inserts.
+- (BOOL)hasOwnTitle:(TSLaTeXPanelShape *)shape
+{
+	return [shape.title length] > 0 || (shape.title == nil && [[self.store.catalog defaultTitleOfShape:shape group:self.group language:[self language]] length] > 0);
+}
+
+// The tooltip of a button: its title and what it inserts, or what it inserts alone when that is its title.
+- (NSString *)toolTipOf:(TSLaTeXPanelButton *)button
+{
 	TSLaTeXPanelShape *shape = button.displayedShape;
-	NSString *usage = shape != nil ? [self.store.catalog usageOfShape:shape language:[self language]] : nil;
-	if ([usage length])
-		[lines addObject:usage];
-	if (TSLaTeXPanelIsUserIdentifier(button.identifier))
-		[lines addObject:NSLocalizedString(@"Custom", @"LaTeX Panel: what VoiceOver and the tooltip tell of a button the user made")];
-	else if ([self.store isButtonContentChanged:button.identifier])
-		[lines addObject:NSLocalizedString(@"Changed", @"Settings › LaTeX Panel: a button changed from its default, as VoiceOver reads it")];
-	return [lines count] ? [lines componentsJoinedByString:@"\n"] : nil;
+	NSCharacterSet *spaces = [NSCharacterSet whitespaceCharacterSet];
+	NSString *name = [(shape != nil ? [self titleOfShape:shape] : [self titleOf:button]) stringByTrimmingCharactersInSet:spaces];
+	NSString *command = [shape.command ?: @"" stringByTrimmingCharactersInSet:spaces];
+	if ([name length] == 0 || [name isEqualToString:command])
+		return command;
+	return [command length] ? [NSString stringWithFormat:@"%@\n%@", name, command] : name;
 }
 
 - (TSLaTeXPanelGridItem *)itemOf:(TSLaTeXPanelButton *)button
@@ -1048,10 +719,9 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	TSLaTeXPanelFace *face = [self faceOf:button];
 	NSString *title = [self titleOf:button];
 	BOOL user = TSLaTeXPanelIsUserIdentifier(button.identifier);
-	// The dot goes by the content only: a shape chosen is no change of it (§3.1).
 	BOOL placed = [self.store isPlacedButton:button.identifier group:NULL tag:NULL];
 	return [[TSLaTeXPanelGridItem alloc] initWithIdentifier:button.identifier title:title pictureName:face.pictureName
-		accessibilityLabel:[face.accessibilityLabel length] ? face.accessibilityLabel : title help:[self helpOf:button]
+		accessibilityLabel:[face.accessibilityLabel length] ? face.accessibilityLabel : title help:[self toolTipOf:button]
 		changed:!user && [self.store isButtonContentChanged:button.identifier] userButton:user
 		movable:placed && [self.store canMoveButton:button.identifier] shapeCount:[button.usableShapes count]
 		listedShapeCount:[button.shapes count] enabled:face.enabled];
@@ -1072,8 +742,6 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 		// The Document page takes the cells of Functions (cellSizesForCandidates:).
 		if ([one isEqualToString:TSLaTeXPanelGroupCustomized] || ![[TSLaTeXPanelLayout groupsOfWords] containsObject:one])
 			continue;
-		// Each title shown, with the chevron's corner only when its own button has one; the buttons of the user's in
-		// empty places are not among them (buttonsOfGroup:).
 		NSMutableArray<NSNumber *> *widths = [NSMutableArray array];
 		for (TSLaTeXPanelButton *button in [self.store buttonsOfGroup:one])
 			[widths addObject:@([TSLaTeXPanelLayout candidateWidthOfTitle:[self titleOf:button] font:font hasVariant:[button.usableShapes count] >= 2])];
@@ -1095,27 +763,24 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 		return;
 	NSMutableArray *places = [NSMutableArray array];
 	for (NSNumber *tag in [catalog tagsOfGroup:group]) {
-			NSInteger place = [tag integerValue];
-			// A button TeXShop comes with, a button of the user's in an empty place, an empty place that can take one
-			// (dashed, with a plus), or nothing (no cell, or an empty place that is occupied or cannot be changed).
-			TSLaTeXPanelButton *button = place >= 0 ? [store buttonOfTag:place inGroup:group] ?: [store placedButtonOfTag:place inGroup:group] : nil;
-			if (button != nil)
-				[places addObject:[self itemOf:button]];
-			else if (place >= 0 && [store canAddButtonAtTag:place inGroup:group])
-				[places addObject:tag];
-			else
-				[places addObject:[NSNull null]];
-		}
+		NSInteger place = [tag integerValue];
+		// A button TeXShop comes with, a custom button in an empty place, an empty place that can take one (dashed,
+		// with a plus), or nothing.
+		TSLaTeXPanelButton *button = place >= 0 ? [store buttonOfTag:place inGroup:group] ?: [store placedButtonOfTag:place inGroup:group] : nil;
+		if (button != nil)
+			[places addObject:[self itemOf:button]];
+		else if (place >= 0 && [store canAddButtonAtTag:place inGroup:group])
+			[places addObject:tag];
+		else
+			[places addObject:[NSNull null]];
+	}
 	self.grid.selectedIdentifier = self.buttonIdentifier;
+	self.grid.matchingIdentifiers = [self matchingButtonsOfGroup:group];
 	[self.grid showItems:places rows:[catalog rowsOfGroup:group] columns:[catalog columnsOfGroup:group] cellSize:[self cellSizeOfGroup:group]
-			 emptyPlaces:NO reorderable:NO fixedWidth:![[TSLaTeXPanelLayout groupsOfWords] containsObject:group]];
-	CGFloat scroller = NSWidth([self.grid frame]) > NSWidth([self.gridScroll frame]) && NSWidth([self.gridScroll frame]) > 0
-		? [NSScroller scrollerWidthForControlSize:NSControlSizeRegular scrollerStyle:[NSScroller preferredScrollerStyle]] : 0;
-	self.gridHeight.constant = NSHeight([self.grid frame]) + 2 + scroller;
+			  fixedWidth:![[TSLaTeXPanelLayout groupsOfWords] containsObject:group]];
 }
 
-// The screen the sizes go by may have changed: only the sizes of the cells are made again. The selection, the place
-// scrolled to and what is being typed (with the focus) stay as they are.
+// The screen the sizes go by may have changed: only the sizes of the cells are made again.
 - (void)screensDidChange:(NSNotification *)notification
 {
 	if (![self isViewLoaded] || self.store == nil)
@@ -1125,951 +790,123 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 		if (window == nil || window != self.view.window)
 			return;
 	}
-	NSClipView *clip = self.gridScroll.contentView;
-	NSPoint place = clip.bounds.origin;
 	[self reloadGrid];
-	[self.gridScroll layoutSubtreeIfNeeded];
-	[clip scrollToPoint:[clip constrainBoundsRect:NSMakeRect(place.x, place.y, NSWidth(clip.bounds), NSHeight(clip.bounds))].origin];
-	[self.gridScroll reflectScrolledClipView:clip];
 }
 
-// Shows the store: the groups, the buttons, the shapes and the fields, all but what is being typed.
+// Shows the store: the pages, the buttons, the shapes and the fields.
 - (void)reloadAll
 {
 	if (![self isViewLoaded])
 		return;
-	self.syncing++;
-	TSLaTeXPanelStore *store = self.store;
-	BOOL readOnly = store == nil || store.readOnly;
-	for (NSUInteger row = 0; row < [self.groupChoosers count]; row++) {
-		NSUInteger index = [self.groupsOfChoosers[row] indexOfObject:self.group];
-		[self.groupChoosers[row] setSelectedSegment:index != NSNotFound ? (NSInteger)index : -1];
-	}
-	if (self.buttonIdentifier != nil && [self currentButton] == nil) {
-		// The button is gone: the one at its place, or the group's first.
-		self.buttonIdentifier = [store buttonsOfGroup:self.group].firstObject.identifier;
+	NSString *group = self.group;
+	[self.groupsOfChoosers enumerateObjectsUsingBlock:^(NSArray<NSString *> *groups, NSUInteger row, BOOL *stop) {
+		NSUInteger index = [groups indexOfObject:group];
+		self.groupChoosers[row].selectedSegment = index == NSNotFound ? -1 : (NSInteger)index;
+	}];
+	[self updateGroupLabels];
+	if ([self currentButton] == nil)
+		self.buttonIdentifier = nil;
+	TSLaTeXPanelShape *shape = [self currentShape];
+	if (shape != nil && ![shape.identifier isEqualToString:self.shapeIdentifier ?: @""])
+		self.shapeIdentifier = shape.identifier;
+	if (shape == nil)
 		self.shapeIdentifier = nil;
-	}
 	[self reloadGrid];
+	BOOL chosen = [self currentButton] != nil;
+	self.editorView.hidden = !chosen;
+	self.emptyLabel.hidden = chosen;
+	[self reloadShapeTable];
+	[self reloadShapeFields];
+	[self updateBottomButton];
+	self.testButton.enabled = chosen;
+}
+
+- (void)reloadShapeTable
+{
+	self.syncing++;
+	[self.shapeTable reloadData];
 	TSLaTeXPanelButton *button = [self currentButton];
 	TSLaTeXPanelShape *shape = [self currentShape];
-	// The button chosen cannot be changed (read only, or its container is not of its kind).
-	BOOL locked = readOnly || ![self canChange];
-	self.shapeIdentifier = shape.identifier;
-	[self.shapeTable reloadData];
-	NSInteger row = shape != nil ? (NSInteger)[button.shapes indexOfObject:shape] : -1;
-	[self.shapeTable selectRowIndexes:row >= 0 ? [NSIndexSet indexSetWithIndex:(NSUInteger)row] : [NSIndexSet indexSet] byExtendingSelection:NO];
-
-	BOOL user = button != nil && TSLaTeXPanelIsUserIdentifier(button.identifier);
-	// The name: a button of the user's in an empty place (§3.1).
-	BOOL named = button != nil && [store isPlacedButton:button.identifier group:NULL tag:NULL];
-	self.buttonBar.hidden = YES;
-	self.titleLabel.hidden = self.titleScroll.hidden = !named;
-	[self loadField:TSLaTeXPanelPaneFieldTitle];
-	[self loadField:TSLaTeXPanelPaneFieldCommand];
-	[self.commandView setEditable:!locked && shape != nil];
-	[self.titleView setEditable:!locked && button != nil && named];
-
-	self.noteField.stringValue = store.state == TSLaTeXPanelStoredStateNewer
-		? NSLocalizedString(@"These settings were changed by a newer version of TeXShop.", @"Settings › LaTeX Panel: the settings are read only")
-		: store.state == TSLaTeXPanelStoredStateBroken ? NSLocalizedString(@"These settings cannot be read.", @"Settings › LaTeX Panel: the settings are read only") : @"";
-	if (!readOnly && locked)
-		self.noteField.stringValue = NSLocalizedString(@"These buttons cannot be read. To change them, choose Reset All to Defaults…", @"Settings › LaTeX Panel: the buttons of the group are stored in a form that cannot be read");
-	self.noteField.hidden = !locked || store == nil;
-	self.addShapeButton.enabled = !locked && button != nil;
-	self.removeShapeButton.enabled = !locked && [button.shapes count] >= 2 && shape != nil;
-	self.addButtonButton.enabled = !locked && self.emptyTag != NSNotFound && [store canAddButtonAtTag:self.emptyTag inGroup:self.group];
-	self.removeButtonButton.enabled = user && [store canDeleteButton:button.identifier];
-	for (NSMenuItem *item in self.buttonBar.actionItems)
-		item.enabled = NO;
-	self.buttonBar.actionsButton.enabled = NO;
-	self.shapeBar.actionsButton.enabled = !locked && shape != nil;
-	self.insertButton.enabled = !locked && shape != nil;
-	// A button of the user's has Delete Button in place of Reset Button to Default (§3.1).
-	NSString *resetTitle = user ? NSLocalizedString(@"Delete Button", @"Settings › LaTeX Panel: deletes a custom button")
-		: NSLocalizedString(@"Reset Button to Default", @"Settings › LaTeX Panel: resets the button chosen");
-	if (![self.resetButtonButton.title isEqualToString:resetTitle])
-		self.resetButtonButton.title = resetTitle;
-	self.resetButtonButton.action = user ? @selector(removeButton:) : @selector(resetButton:);
-	self.resetButtonButton.enabled = button != nil && (user ? [store canDeleteButton:button.identifier]
-		: !locked && [store hasStoredEntryForButton:button.identifier]);
-	self.exportButton.enabled = !readOnly;
-	self.importButton.enabled = self.resetAllButton.enabled = store != nil;
-	self.outlinesButton.state = [self.defaults boolForKey:TSOutlinesKey] ? NSControlStateValueOff : NSControlStateValueOn;
-	[self.shapeTable setEnabled:store != nil];
-	if ([self.searchField.stringValue length])
-		[self reloadResults];
+	NSUInteger row = shape != nil ? [button.shapes indexOfObject:shape] : NSNotFound;
+	if (row != NSNotFound) {
+		[self.shapeTable selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];
+		[self.shapeTable scrollRowToVisible:(NSInteger)row];
+	} else
+		[self.shapeTable deselectAll:nil];
 	self.syncing--;
 }
 
-- (NSTextView *)viewOfField:(TSLaTeXPanelPaneField)field
-{
-	return field == TSLaTeXPanelPaneFieldTitle ? self.titleView : self.commandView;
-}
-
-- (NSString *)textOfField:(TSLaTeXPanelPaneField)field
-{
-	return TSTextOfDisplay([[self viewOfField:field] textStorage]);
-}
-
-- (void)setText:(NSString *)text ofField:(TSLaTeXPanelPaneField)field
-{
-	NSTextView *view = [self viewOfField:field];
-	NSAttributedString *shown = field == TSLaTeXPanelPaneFieldCommand ? TSDisplayOfText(text, TSCommandFont(), [view textColor])
-		: [[NSAttributedString alloc] initWithString:text attributes:@{NSFontAttributeName: [NSFont systemFontOfSize:[NSFont systemFontSize]],
-			NSForegroundColorAttributeName: [NSColor textColor]}];
-	if ([[view textStorage] isEqualToAttributedString:shown])
-		return;
-	NSRange selection = [view selectedRange];
-	[[view textStorage] setAttributedString:shown];
-	[view setSelectedRange:NSMakeRange(MIN(selection.location, [shown length]), 0)];
-}
-
-// A field shows the store, unless it is being typed in for what it shows.
-- (void)loadField:(TSLaTeXPanelPaneField)field
+- (void)reloadShapeFields
 {
 	TSLaTeXPanelButton *button = [self currentButton];
-	NSString *shape = field == TSLaTeXPanelPaneFieldCommand ? [self currentShape].identifier : nil;
-	NSString *binding = button != nil ? [NSString stringWithFormat:@"%@|%@", button.identifier, shape ?: @""] : nil;
-	NSString *old = field == TSLaTeXPanelPaneFieldTitle ? self.titleBinding : self.commandBinding;
-	TSLaTeXPanelEditTarget *target = self.editTarget;
-	BOOL edited = target != nil && target.field == field;
-	if (edited)
+	TSLaTeXPanelShape *shape = [self currentShape];
+	BOOL editable = shape != nil && [self canChange];
+	for (NSControl *control in @[self.commandField, self.titleField, self.usageField, self.titleRadio, self.iconRadio, self.iconButton, self.insertButton])
+		control.enabled = editable;
+	NSFont *font = [TSKeyBindingsController outputFont];
+	if (self.commandField.currentEditor == nil)
+		self.commandField.attributedStringValue = [TSKeyBindingsController displayStringForOutput:shape.command ?: @"" font:font];
+	if (self.titleField.currentEditor == nil)
+		self.titleField.stringValue = shape != nil ? [self titleFieldTextOf:shape] : @"";
+	self.titleField.placeholderString = shape != nil ? TSLaTeXPanelDerivedTitle(shape.command) : @"";
+	if (self.usageField.currentEditor == nil)
+		self.usageField.stringValue = shape != nil ? [self.store.catalog usageOfShape:shape language:[self language]] ?: @"" : @"";
+	[self reloadFaceControls];
+	[self.addRemoveControl setEnabled:[self canChange] && button != nil forSegment:0];
+	[self.addRemoveControl setEnabled:[self canChange] && [button.shapes count] > 1 && shape != nil forSegment:1];
+}
+
+// What the field of the title shows: the title given, else the one the shape came with; empty for one made from what
+// it inserts (shown faint as the placeholder).
+- (NSString *)titleFieldTextOf:(TSLaTeXPanelShape *)shape
+{
+	if (shape.title != nil)
+		return shape.title;
+	return [self.store.catalog defaultTitleOfShape:shape group:self.group language:[self language]] ?: @"";
+}
+
+- (void)reloadFaceControls
+{
+	TSLaTeXPanelShape *shape = [self currentShape];
+	BOOL icon = shape.shownPictureName != nil;
+	self.titleRadio.state = icon ? NSControlStateValueOff : NSControlStateValueOn;
+	self.iconRadio.state = icon ? NSControlStateValueOn : NSControlStateValueOff;
+	self.iconButton.image = icon ? [TSLaTeXPanelPictures pictureNamed:shape.shownPictureName] : nil;
+	self.iconButton.hidden = !icon;
+	[self layoutShapeFields];
+}
+
+- (void)updateBottomButton
+{
+	TSLaTeXPanelButton *button = [self currentButton];
+	if (button == nil)
 		return;
-	if (!(binding == old || [binding isEqualToString:old ?: @""]))
-		[[[self viewOfField:field] undoManager] removeAllActions];
-	if (field == TSLaTeXPanelPaneFieldTitle)
-		self.titleBinding = binding;
-	else
-		self.commandBinding = binding;
-	[self setText:(field == TSLaTeXPanelPaneFieldTitle ? button.explicitTitle : [button shapeWithIdentifier:shape ?: @""].command) ?: @"" ofField:field];
-}
-
-#pragma mark Saving what is typed
-
-- (nullable TSLaTeXPanelPaneField *)fieldOfView:(NSTextView *)view field:(TSLaTeXPanelPaneField *)field
-{
-	*field = view == self.titleView ? TSLaTeXPanelPaneFieldTitle : TSLaTeXPanelPaneFieldCommand;
-	return field;
-}
-
-- (BOOL)textView:(NSTextView *)textView shouldChangeTextInRange:(NSRange)range replacementString:(NSString *)string
-{
-	if (self.syncing || ![self canChange])
-		return self.syncing > 0;
-	TSLaTeXPanelPaneField field;
-	[self fieldOfView:textView field:&field];
-	return [self beginEditingField:field];
-}
-
-// What a field is typed for, from its first change (typing, or its own Undo and Redo) until it is saved: the button,
-// the shape, and the stored value then.
-- (BOOL)beginEditingField:(TSLaTeXPanelPaneField)field
-{
-	TSLaTeXPanelEditTarget *target = self.editTarget;
-	if (target != nil && target.field != field) {
-		// Typing in the other field: the first is saved.
-		[self commitPendingEdit];
-		target = nil;
+	if (TSLaTeXPanelIsUserIdentifier(button.identifier)) {
+		self.bottomButton.title = NSLocalizedString(@"Delete Button…", @"Settings › LaTeX Panel: deletes the custom button chosen");
+		self.bottomButton.enabled = [self.store canDeleteButton:button.identifier];
+	} else {
+		self.bottomButton.title = NSLocalizedString(@"Restore Default…", @"Settings › LaTeX Panel: puts the button chosen back as TeXShop comes with it");
+		self.bottomButton.enabled = [self canChange] && [self.store isButtonContentChanged:button.identifier];
 	}
-	if (target == nil) {
-		TSLaTeXPanelButton *button = [self currentButton];
-		NSString *shape = field == TSLaTeXPanelPaneFieldCommand ? [self currentShape].identifier : nil;
-		NSString *original = TSFieldValue(button, field, shape);
-		if (button == nil || original == nil)
-			return NO;
-		target = [[TSLaTeXPanelEditTarget alloc] init];
-		target.button = button.identifier;
-		target.shape = shape;
-		target.field = field;
-		target.original = original;
-		self.editTarget = target;
-	}
-	return YES;
+	[self layoutShapeFields];
 }
 
-- (void)textDidChange:(NSNotification *)notification
+// After a change made here: all but the field being edited.
+- (void)refreshAfterEdit
 {
-	[self fieldDidChange:[notification object]];
+	[self reloadGrid];
+	[self reloadShapeTable];
+	[self reloadShapeFields];
+	[self updateBottomButton];
 }
 
-// Typed, or changed by the field's own Undo and Redo (which tell no delegate): saved after a pause.
-- (void)fieldDidChange:(NSTextView *)view
+// Whether the button chosen can be changed (a custom button by Placed, the others by the container of their page).
+- (BOOL)canChange
 {
-	TSLaTeXPanelPaneField field;
-	[self fieldOfView:view field:&field];
-	if (self.syncing || ![self canChange] || ![self beginEditingField:field])
-		return;
-	[self.saveTimer invalidate];
-	self.saveTimer = nil;
-	// No save while text is being composed.
-	if (![view hasMarkedText]) {
-		// The timer holds the pane weakly: a pane let go meanwhile is not kept for it.
-		__weak TSLaTeXPanelPaneController *weakSelf = self;
-		self.saveTimer = [NSTimer scheduledTimerWithTimeInterval:TSSaveDelay repeats:NO block:^(NSTimer *timer) {
-			[weakSelf saveTimerFired:timer];
-		}];
-	}
-}
-
-- (void)textDidEndEditing:(NSNotification *)notification
-{
-	if (self.syncing)
-		return;
-	[self commitPendingEdit];
-}
-
-- (void)saveTimerFired:(NSTimer *)timer
-{
-	[self saveAfterPause];
-}
-
-- (BOOL)hasSaveTimer
-{
-	return self.saveTimer != nil;
-}
-
-- (void)saveAfterPause
-{
-	[self.saveTimer invalidate];
-	self.saveTimer = nil;
-	TSLaTeXPanelEditTarget *target = self.editTarget;
-	if (target == nil || [[self viewOfField:target.field] hasMarkedText])
-		return;
-	[self commitPendingEdit];
-}
-
-- (BOOL)fieldHasUnsavedInput:(NSTextView *)view
-{
-	TSLaTeXPanelEditTarget *target = self.editTarget;
-	if (target == nil || [self viewOfField:target.field] != view)
+	NSString *button = self.buttonIdentifier;
+	if (self.store == nil)
 		return NO;
-	return [view hasMarkedText] || ![[self textOfField:target.field] isEqualToString:target.original];
-}
-
-// Drops what is typed (and composed) in the field of a target, showing the store.
-- (void)discardEdit
-{
-	TSLaTeXPanelEditTarget *target = self.editTarget;
-	if (target == nil)
-		return;
-	NSTextView *view = [self viewOfField:target.field];
-	if ([view hasMarkedText]) {
-		[[view inputContext] discardMarkedText];
-		[view unmarkText];
-	}
-	self.editTarget = nil;
-	[self.saveTimer invalidate];
-	self.saveTimer = nil;
-	[[view undoManager] removeAllActions];
-}
-
-- (void)commitPendingEdit
-{
-	TSLaTeXPanelEditTarget *target = self.editTarget;
-	if (target == nil || self.committing || self.store == nil)
-		return;
-	self.committing = YES;
-	NSTextView *view = [self viewOfField:target.field];
-	if ([view hasMarkedText])
-		[view unmarkText];
-	[self.saveTimer invalidate];
-	self.saveTimer = nil;
-	// A change from outside is taken in first: it may drop what is typed.
-	[self.store takeInStoredValue];
-	if (self.editTarget != target) {
-		self.committing = NO;
-		return;
-	}
-	self.editTarget = nil;
-	NSString *text = [self textOfField:target.field];
-	BOOL typed = ![text isEqualToString:target.original];
-	TSLaTeXPanelButton *button = [self.store canChangeButton:target.button] ? [self.store buttonWithIdentifier:target.button] : nil;
-	NSString *now = TSFieldValue(button, target.field, target.shape);
-	if (now == nil || ![now isEqualToString:target.original]) {
-		// The button or shape is gone, or the field was changed elsewhere: what is typed is dropped.
-		if (typed)
-			NSBeep();
-		[[view undoManager] removeAllActions];
-		self.committing = NO;
-		[self reloadAll];
-		return;
-	}
-	if (!typed) {
-		// As saved already: nothing is written, and the field keeps its own Undo and Redo.
-		self.committing = NO;
-		[self reloadAll];
-		return;
-	}
-	TSLaTeXPanelPaneField field = target.field;
-	NSString *shape = target.shape, *original = target.original;
-	TSLaTeXPanelStoreWrite *write = [self recording:^TSLaTeXPanelStoreWrite *{
-		return [self.store modifyButton:target.button using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *current) {
-			if (![TSFieldValue(current, field, shape) isEqualToString:original])
-				return nil;
-			return field == TSLaTeXPanelPaneFieldTitle ? [current buttonWithExplicitTitle:[text length] ? text : nil]
-				: [current buttonWithCommand:text ofShape:shape ?: @""];
-		}];
-	}];
-	if (write != nil)
-		[[view undoManager] removeAllActions];
-	else
-		NSBeep();
-	self.committing = NO;
-	[self reloadAll];
-}
-
-- (void)panelWillAct:(NSNotification *)notification
-{
-	[self commitPendingEdit];
-}
-
-#pragma mark Changes from the store
-
-- (void)storeDidChange:(NSNotification *)notification
-{
-	TSLaTeXPanelChangeOrigin origin = [notification.userInfo[TSLaTeXPanelChangeOriginKey] integerValue];
-	BOOL own = self.writing > 0 && (origin == TSLaTeXPanelChangeOriginSettings || origin == TSLaTeXPanelChangeOriginUndo
-								  || origin == TSLaTeXPanelChangeOriginReplacement);
-	if (!own) {
-		// A change from elsewhere: what the pane did cannot be taken back any more.
-		[self.undoRecords removeAllObjects];
-		[self.redoRecords removeAllObjects];
-		TSLaTeXPanelEditTarget *target = self.editTarget;
-		if (self.store.readOnly || (target != nil && ![self.store canChangeButton:target.button]))
-			[self discardEdit];
-		else if (target != nil && !self.committing) {
-			NSString *now = TSFieldValue([self.store buttonWithIdentifier:target.button], target.field, target.shape);
-			if (now == nil || ![now isEqualToString:target.original]) {
-				BOOL typed = [self fieldHasUnsavedInput:[self viewOfField:target.field]];
-				[self discardEdit];
-				if (typed)
-					NSBeep();
-			}
-		}
-	}
-	if (!self.committing)
-		[self reloadAll];
-}
-
-// A write of the pane, kept to be taken back.
-- (nullable TSLaTeXPanelStoreWrite *)recording:(TSLaTeXPanelStoreWrite *_Nullable (^)(void))make
-{
-	self.writing++;
-	TSLaTeXPanelStoreWrite *write = make();
-	self.writing--;
-	if (write != nil) {
-		TSLaTeXPanelPaneRecord *record = [[TSLaTeXPanelPaneRecord alloc] init];
-		record.value = write.previousValue;
-		record.expected = write.writtenValue;
-		[self.undoRecords addObject:record];
-		[self.redoRecords removeAllObjects];
-	}
-	return write;
-}
-
-#pragma mark Undo
-
-- (BOOL)canUndo
-{
-	return [self.undoRecords count] > 0;
-}
-
-- (BOOL)canRedo
-{
-	return [self.redoRecords count] > 0;
-}
-
-- (void)takeBack:(NSMutableArray<TSLaTeXPanelPaneRecord *> *)from to:(NSMutableArray<TSLaTeXPanelPaneRecord *> *)to
-{
-	[self commitPendingEdit];
-	TSLaTeXPanelPaneRecord *record = from.lastObject;
-	if (record == nil || self.store == nil) {
-		NSBeep();
-		return;
-	}
-	NSString *command = [self textOfField:TSLaTeXPanelPaneFieldCommand], *title = [self textOfField:TSLaTeXPanelPaneFieldTitle];
-	self.writing++;
-	TSLaTeXPanelStoreWrite *write = [self.store restoreValue:record.value expecting:record.expected];
-	self.writing--;
-	if (write == nil) {
-		[self.undoRecords removeAllObjects];
-		[self.redoRecords removeAllObjects];
-		NSBeep();
-		[self reloadAll];
-		return;
-	}
-	[from removeLastObject];
-	TSLaTeXPanelPaneRecord *back = [[TSLaTeXPanelPaneRecord alloc] init];
-	back.value = record.expected;
-	back.expected = write.writtenValue;
-	[to addObject:back];
-	[self reloadAll];
-	// A field whose value changed starts again from it.
-	if (![command isEqualToString:[self textOfField:TSLaTeXPanelPaneFieldCommand]])
-		[[self.commandView undoManager] removeAllActions];
-	if (![title isEqualToString:[self textOfField:TSLaTeXPanelPaneFieldTitle]])
-		[[self.titleView undoManager] removeAllActions];
-}
-
-- (IBAction)undo:(id)sender
-{
-	[self takeBack:self.undoRecords to:self.redoRecords];
-}
-
-- (IBAction)redo:(id)sender
-{
-	[self takeBack:self.redoRecords to:self.undoRecords];
-}
-
-- (BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item
-{
-	if ([item action] == @selector(undo:))
-		return self.canUndo;
-	if ([item action] == @selector(redo:))
-		return self.canRedo;
-	return [self respondsToSelector:[item action]];
-}
-
-- (void)fieldView:(NSTextView *)view undo:(id)sender
-{
-	if ([self fieldHasUnsavedInput:view]) {
-		// Typed and not saved: only the field's own Undo.
-		if ([view hasMarkedText] || ![[view undoManager] canUndo])
-			NSBeep();
-		else {
-			[[view undoManager] undo];
-			[self fieldDidChange:view];
-		}
-		return;
-	}
-	if ([[view undoManager] canUndo]) {
-		[[view undoManager] undo];
-		[self fieldDidChange:view];
-	} else
-		[self undo:sender];
-}
-
-- (void)fieldView:(NSTextView *)view redo:(id)sender
-{
-	if ([self fieldHasUnsavedInput:view]) {
-		// Typed and not saved: only the field's own Redo.
-		if ([[view undoManager] canRedo]) {
-			[[view undoManager] redo];
-			[self fieldDidChange:view];
-		} else
-			NSBeep();
-		return;
-	}
-	if ([[view undoManager] canRedo]) {
-		[[view undoManager] redo];
-		[self fieldDidChange:view];
-	} else
-		[self redo:sender];
-}
-
-#pragma mark Changes
-
-- (void)focusCommand
-{
-	NSWindow *window = self.view.window;
-	if (window != nil && [self.commandView isEditable])
-		[window makeFirstResponder:self.commandView];
-}
-
-- (void)chooseShape:(NSString *)shapeIdentifier
-{
-	[self commitPendingEdit];
-	NSString *button = self.buttonIdentifier;
-	self.shapeIdentifier = shapeIdentifier;
-	if (button == nil || ![self canChange])
-		return;
-	TSLaTeXPanelStoreWrite *write = [self recording:^TSLaTeXPanelStoreWrite *{
-		return [self.store modifyButton:button using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *current) {
-			return [[current shapeWithIdentifier:shapeIdentifier] isUsable] ? [current buttonWithChosenShapeIdentifier:shapeIdentifier] : nil;
-		}];
-	}];
-	if (write == nil)
-		[self reloadAll];
-}
-
-- (void)radioClicked:(NSButton *)sender
-{
-	NSInteger row = [self.shapeTable rowForView:sender];
-	TSLaTeXPanelButton *button = [self currentButton];
-	if (row >= 0 && row < (NSInteger)[button.shapes count])
-		[self chooseShape:button.shapes[(NSUInteger)row].identifier];
-}
-
-- (void)changeShapes:(NSArray<TSLaTeXPanelShape *> *(^)(TSLaTeXPanelButton *current))change ofButton:(NSString *)identifier
-{
-	[self recording:^TSLaTeXPanelStoreWrite *{
-		return [self.store modifyButton:identifier using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *current) {
-			NSArray<TSLaTeXPanelShape *> *shapes = change(current);
-			return shapes != nil ? [current buttonWithShapes:shapes] : nil;
-		}];
-	}];
-}
-
-- (IBAction)addShape:(id)sender
-{
-	[self commitPendingEdit];
-	NSString *button = self.buttonIdentifier;
-	if (button == nil || ![self canChange]) {
-		NSBeep();
-		return;
-	}
-	TSLaTeXPanelShape *shape = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:@"" defaultCommand:nil pictureName:nil];
-	[self changeShapes:^NSArray<TSLaTeXPanelShape *> *(TSLaTeXPanelButton *current) {
-		return [current.shapes arrayByAddingObject:shape];
-	} ofButton:button];
-	if ([[self currentButton] shapeWithIdentifier:shape.identifier] != nil) {
-		self.shapeIdentifier = shape.identifier;
-		[self reloadAll];
-		[self focusCommand];
-	}
-}
-
-- (IBAction)removeShape:(id)sender
-{
-	// The shape chosen when Delete was chosen, whatever saving what is typed does to the list.
-	NSString *button = self.buttonIdentifier, *shape = self.shapeIdentifier;
-	[self commitPendingEdit];
-	if (button == nil || shape == nil || [self recording:^TSLaTeXPanelStoreWrite *{ return [self.store removeShape:shape ofButton:button]; }] == nil) {
-		NSBeep();
-		return;
-	}
-	self.shapeIdentifier = nil;
-	[self reloadAll];
-}
-
-- (IBAction)duplicateShape:(id)sender
-{
-	NSString *button = self.buttonIdentifier, *source = self.shapeIdentifier;
-	[self commitPendingEdit];
-	if (button == nil || source == nil || ![self canChange]) {
-		NSBeep();
-		return;
-	}
-	NSString *identifier = TSLaTeXPanelNewUserIdentifier();
-	[self changeShapes:^NSArray<TSLaTeXPanelShape *> *(TSLaTeXPanelButton *current) {
-		TSLaTeXPanelShape *shape = [current shapeWithIdentifier:source];
-		if (shape == nil)
-			return nil;
-		NSMutableArray *shapes = [current.shapes mutableCopy];
-		[shapes insertObject:[[TSLaTeXPanelShape alloc] initWithIdentifier:identifier command:shape.command defaultCommand:nil pictureName:nil]
-					 atIndex:[shapes indexOfObject:shape] + 1];
-		return shapes;
-	} ofButton:button];
-	if ([[self currentButton] shapeWithIdentifier:identifier] != nil) {
-		self.shapeIdentifier = identifier;
-		[self reloadAll];
-		[self focusCommand];
-		return;
-	}
-	[self reloadAll];
-}
-
-- (void)moveShapeAtIndex:(NSUInteger)from toIndex:(NSUInteger)to
-{
-	// Saving what is typed comes first, and the shape moved is the one at `from` before it.
-	NSString *button = self.buttonIdentifier;
-	NSString *moved = from < [[self currentButton].shapes count] ? [self currentButton].shapes[from].identifier : nil;
-	[self commitPendingEdit];
-	if (button == nil || moved == nil || ![self canChange]) {
-		NSBeep();
-		return;
-	}
-	[self changeShapes:^NSArray<TSLaTeXPanelShape *> *(TSLaTeXPanelButton *current) {
-		TSLaTeXPanelShape *shape = [current shapeWithIdentifier:moved];
-		if (shape == nil || to >= [current.shapes count])
-			return nil;
-		NSMutableArray *shapes = [current.shapes mutableCopy];
-		[shapes removeObject:shape];
-		[shapes insertObject:shape atIndex:to];
-		return shapes;
-	} ofButton:button];
-	[self reloadAll];
-}
-
-- (IBAction)moveShapeUp:(id)sender
-{
-	TSLaTeXPanelShape *shape = [self currentShape];
-	NSUInteger index = shape != nil ? [[self currentButton].shapes indexOfObject:shape] : NSNotFound;
-	if (index == NSNotFound || index == 0) {
-		NSBeep();
-		return;
-	}
-	[self moveShapeAtIndex:index toIndex:index - 1];
-}
-
-- (IBAction)moveShapeDown:(id)sender
-{
-	NSArray *shapes = [self currentButton].shapes;
-	TSLaTeXPanelShape *shape = [self currentShape];
-	NSUInteger index = shape != nil ? [shapes indexOfObject:shape] : NSNotFound;
-	if (index == NSNotFound || index + 1 >= [shapes count]) {
-		NSBeep();
-		return;
-	}
-	[self moveShapeAtIndex:index toIndex:index + 1];
-}
-
-- (IBAction)addButton:(id)sender
-{
-	// A button in the empty place chosen (showGroup:emptyTag:).
-	if (self.emptyTag == NSNotFound) {
-		NSBeep();
-		return;
-	}
-	[self addButtonAtTag:self.emptyTag];
-}
-
-- (IBAction)removeButton:(id)sender
-{
-	// The button chosen when Delete was chosen, whatever saving what is typed does (§3.1, by its ID).
-	NSString *identifier = self.buttonIdentifier;
-	[self commitPendingEdit];
-	TSLaTeXPanelStore *store = self.store;
-	TSLaTeXPanelReplacement *replacement = identifier != nil ? [store replacementDeletingButton:identifier] : nil;
-	if (replacement == nil) {
-		NSBeep();
-		return;
-	}
-	NSArray<TSLaTeXPanelButton *> *before = [self shownButtonsOfGroup:self.group];
-	NSUInteger index = [before indexOfObjectPassingTest:^BOOL(TSLaTeXPanelButton *one, NSUInteger i, BOOL *stop) {
-		return TSLaTeXPanelIdentifiersMatch(one.identifier, identifier);
-	}];
-	// What the button does not show and goes with it is asked for first, and kept in the backups (§2.3).
-	if (replacement.needsBackup) {
-		__weak TSLaTeXPanelStore *weakStore = store;
-		[self confirmReplacement:^TSLaTeXPanelReplacement *{ return [weakStore replacementDeletingButton:identifier]; } kind:TSReplacementKindDeleteButton];
-		return;
-	}
-	if ([self recording:^TSLaTeXPanelStoreWrite *{ return [store deleteButton:identifier]; }] == nil) {
-		NSBeep();
-		return;
-	}
-	[self chooseAfterDeleting:index];
-}
-
-// After a button is deleted: the page's first button as when none is chosen.
-- (void)chooseAfterDeleting:(NSUInteger)index
-{
-	if ([self currentButton] == nil)
-		self.buttonIdentifier = nil;
-	self.shapeIdentifier = nil;
-	[self saveChoice];
-	[self reloadAll];
-}
-
-- (void)addButtonAtTag:(NSInteger)tag
-{
-	[self commitPendingEdit];
-	NSString *group = self.group;
-	__block TSLaTeXPanelButton *made = nil;
-	if ([self recording:^TSLaTeXPanelStoreWrite *{ return [self.store addButtonAtTag:tag inGroup:group button:&made]; }] == nil || made == nil) {
-		NSBeep();
-		return;
-	}
-	[self setGroup:group buttonIdentifier:made.identifier];
-	[self focusCommand];
-}
-
-- (void)moveButton:(NSString *)identifier toTag:(NSInteger)tag
-{
-	[self commitPendingEdit];
-	if ([self recording:^TSLaTeXPanelStoreWrite *{ return [self.store moveButton:identifier toTag:tag]; }] == nil) {
-		NSBeep();
-		[self reloadAll];
-		return;
-	}
-	[self reloadAll];
-}
-
-- (IBAction)duplicateButton:(id)sender
-{
-	NSBeep();
-}
-
-- (void)moveCustomButtonAtIndex:(NSUInteger)from toIndex:(NSUInteger)to
-{
-	// The Document page keeps its buttons in their places as the other pages (moveButton:toTag:).
-	NSBeep();
-}
-
-- (IBAction)resetButton:(id)sender
-{
-	NSString *identifier = self.buttonIdentifier;
-	[self commitPendingEdit];
-	TSLaTeXPanelStore *store = self.store;
-	TSLaTeXPanelReplacement *replacement = identifier != nil ? [store replacementResettingButton:identifier] : nil;
-	if (identifier == nil || replacement == nil) {
-		NSBeep();
-		return;
-	}
-	// What the button does not show and the reset removes is asked for first, and kept in the backups (§3.1).
-	if (replacement.lostUnknownItemCount > 0) {
-		__weak TSLaTeXPanelStore *weakStore = store;
-		[self confirmReplacement:^TSLaTeXPanelReplacement *{ return [weakStore replacementResettingButton:identifier]; } kind:TSReplacementKindResetButton];
-		return;
-	}
-	if ([self recording:^TSLaTeXPanelStoreWrite *{ return [store resetButton:identifier]; }] == nil) {
-		NSBeep();
-		return;
-	}
-	self.shapeIdentifier = nil;
-	[self reloadAll];
-}
-
-- (IBAction)toggleOutlines:(id)sender
-{
-	[self.defaults setBool:self.outlinesButton.state != NSControlStateValueOn forKey:TSOutlinesKey];
-}
-
-- (IBAction)showLaTeXPanel:(id)sender
-{
-	[self commitPendingEdit];
-	[NSApp sendAction:NSSelectorFromString(@"showLaTeXPanelFromSettings:") to:nil from:self];
-}
-
-// An item of Insert: a token, a line break or a tab as itself, or a mark with a note, the insertion point left in the
-// note as Insert of the key bindings leaves it.
-- (void)insertMark:(NSMenuItem *)sender
-{
-	NSString *mark = [sender representedObject];
-	if (![mark isKindOfClass:[NSString class]] || ![self.commandView isEditable])
-		return;
-	[self.view.window makeFirstResponder:self.commandView];
-	[(TSLaTeXPanelFieldView *)self.commandView insertText:mark asMarks:YES];
-	if ([mark hasSuffix:@"\u203A"] && self.commandView.selectedRange.location > 0)
-		self.commandView.selectedRange = NSMakeRange(self.commandView.selectedRange.location - 1, 0);
-}
-
-- (NSView *)symbolList
-{
-	return self.symbolListProvider != nil ? self.symbolListProvider() : nil;
-}
-
-- (void)showSymbols:(id)sender
-{
-	if (self.symbolsPopover.shown) {
-		[self.symbolsPopover close];
-		return;
-	}
-	NSView *list = [self symbolList];
-	if (list == nil)
-		return;
-	NSPopover *popover = [[NSPopover alloc] init];
-	popover.behavior = NSPopoverBehaviorTransient;
-	NSViewController *content = [[NSViewController alloc] initWithNibName:nil bundle:nil];
-	list.frame = (NSRect){NSZeroPoint, list.fittingSize};
-	content.view = list;
-	content.preferredContentSize = list.frame.size;
-	popover.contentViewController = content;
-	self.symbolsPopover = popover;
-	[popover showRelativeToRect:self.helpButton.bounds ofView:self.helpButton preferredEdge:NSRectEdgeMaxY];
-}
-
-#pragma mark Replacing, exporting
-
-- (void)showProblem:(NSString *)message details:(NSString *)details
-{
-	NSAlert *alert = [[NSAlert alloc] init];
-	alert.alertStyle = NSAlertStyleWarning;
-	alert.messageText = message;
-	alert.informativeText = details;
-	self.alertPresenter(alert, ^(NSModalResponse response) {});
-}
-
-- (NSString *)backupFolderName
-{
-	NSString *path = self.store.backupFolder.path ?: @"";
-	NSString *home = NSHomeDirectory();
-	return [path hasPrefix:home] ? [@"~" stringByAppendingString:[path substringFromIndex:[home length]]] : path;
-}
-
-// Asks, then replaces the buttons (Import, Reset All, Reset Button that removes what the button does not show); made
-// again and asked again when the buttons changed meanwhile.
-- (void)confirmReplacement:(TSLaTeXPanelReplacement *_Nullable (^)(void))make kind:(TSReplacementKind)kind
-{
-	TSLaTeXPanelReplacement *replacement = make();
-	if (replacement == nil) {
-		if (kind == TSReplacementKindResetButton)
-			NSBeep();
-		return;
-	}
-	BOOL importing = kind == TSReplacementKindImport, deleting = kind == TSReplacementKindDeleteButton;
-	NSAlert *alert = [[NSAlert alloc] init];
-	switch (kind) {
-		case TSReplacementKindImport:
-			alert.messageText = NSLocalizedString(@"Replace the LaTeX Panel’s buttons with those of the file?", @"Settings › LaTeX Panel: Import");
-			break;
-		case TSReplacementKindResetAll:
-			alert.messageText = NSLocalizedString(@"Reset all LaTeX Panel buttons to their defaults?", @"Settings › LaTeX Panel: Reset All");
-			break;
-		case TSReplacementKindResetButton:
-			alert.messageText = NSLocalizedString(@"Reset this LaTeX Panel button to its default?", @"Settings › LaTeX Panel: Reset Button to Default that removes what the button does not show");
-			break;
-		case TSReplacementKindDeleteButton:
-			alert.messageText = NSLocalizedString(@"Delete this LaTeX Panel button?", @"Settings › LaTeX Panel: Delete Button that removes what the button does not show");
-			break;
-	}
-	NSMutableArray<NSString *> *lines = [NSMutableArray array];
-	if (kind != TSReplacementKindResetButton && !deleting)
-		[lines addObject:[NSString localizedStringWithFormat:NSLocalizedString(@"Buttons that change: %lu. Buttons that go: %lu.", @"Settings › LaTeX Panel: what Import or Reset All changes: the buttons whose items differ or come, and those whose items go"),
-			(unsigned long)replacement.changedButtonCount, (unsigned long)replacement.lostChangeCount]];
-	if (replacement.lostUnknownItemCount > 0)
-		[lines addObject:[NSString localizedStringWithFormat:NSLocalizedString(@"Items the LaTeX Panel does not show that are removed: %lu.", @"Settings › LaTeX Panel: what Import, Reset All or Reset Button removes that the panel does not show, whatever made it"),
-			(unsigned long)replacement.lostUnknownItemCount]];
-	if (replacement.isRecovery)
-		[lines addObject:NSLocalizedString(@"The present settings, which this version cannot change, are moved to the backups.", @"Settings › LaTeX Panel: leaving the read-only state")];
-	if (replacement.needsBackup)
-		[lines addObject:[NSString localizedStringWithFormat:NSLocalizedString(@"The present settings are saved in %@.", @"Settings › LaTeX Panel: the folder of the backups"), [self backupFolderName]]];
-	alert.informativeText = [lines componentsJoinedByString:@"\n"];
-	[alert addButtonWithTitle:importing ? NSLocalizedString(@"Replace", @"") : deleting ? NSLocalizedString(@"Delete", @"Delete the selected key bindings")
-		: NSLocalizedString(@"Reset", @"Settings › LaTeX Panel: confirms Reset All")];
-	[alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"")];
-	__weak TSLaTeXPanelPaneController *weakSelf = self;
-	self.alertPresenter(alert, ^(NSModalResponse response) {
-		TSLaTeXPanelPaneController *pane = weakSelf;
-		if (pane == nil || response != NSAlertFirstButtonReturn)
-			return;
-		[pane commitPendingEdit];
-		NSArray<TSLaTeXPanelButton *> *before = [pane shownButtonsOfGroup:pane.group];
-		NSString *deleted = replacement.buttonIdentifier;
-		NSUInteger index = [before indexOfObjectPassingTest:^BOOL(TSLaTeXPanelButton *one, NSUInteger i, BOOL *stop) {
-			return TSLaTeXPanelIdentifiersMatch(one.identifier, deleted);
-		}];
-		TSLaTeXPanelStoreWrite *write = nil;
-		pane.writing++;
-		TSLaTeXPanelCommitResult result = [pane.store commitReplacement:replacement backupURL:NULL write:&write];
-		pane.writing--;
-		switch (result) {
-			case TSLaTeXPanelCommitResultCommitted:
-				if (replacement.isRecovery || write == nil) {
-					[pane.undoRecords removeAllObjects];
-					[pane.redoRecords removeAllObjects];
-				} else {
-					TSLaTeXPanelPaneRecord *record = [[TSLaTeXPanelPaneRecord alloc] init];
-					record.value = write.previousValue;
-					record.expected = write.writtenValue;
-					[pane.undoRecords addObject:record];
-					[pane.redoRecords removeAllObjects];
-				}
-				if (deleting)
-					[pane chooseAfterDeleting:index];
-				else {
-					pane.shapeIdentifier = nil;
-					[pane reloadAll];
-				}
-				break;
-			case TSLaTeXPanelCommitResultChanged:
-				[pane confirmReplacement:make kind:kind];
-				break;
-			case TSLaTeXPanelCommitResultBackupFailed:
-				[pane showProblem:NSLocalizedString(@"The present settings could not be saved in the backups.", @"Settings › LaTeX Panel: the backup failed")
-						  details:NSLocalizedString(@"Nothing was changed.", @"Settings › LaTeX Panel: the backup failed")];
-				break;
-		}
-	});
-}
-
-- (IBAction)resetAllButtons:(id)sender
-{
-	[self commitPendingEdit];
-	if (self.store == nil)
-		return;
-	__weak TSLaTeXPanelStore *store = self.store;
-	[self confirmReplacement:^TSLaTeXPanelReplacement *{ return [store replacementResettingAll]; } kind:TSReplacementKindResetAll];
-}
-
-- (void)importValue:(id)value
-{
-	__weak TSLaTeXPanelStore *store = self.store;
-	TSLaTeXPanelFileKind kind = TSLaTeXPanelFileKindBroken;
-	NSArray<NSString *> *problems = nil;
-	if ([store replacementImporting:value kind:&kind problems:&problems] == nil) {
-		if (kind == TSLaTeXPanelFileKindNewer)
-			[self showProblem:NSLocalizedString(@"This file was exported by a newer version of TeXShop.", @"Settings › LaTeX Panel: Import")
-					  details:NSLocalizedString(@"Nothing was changed.", @"")];
-		else
-			[self showProblem:NSLocalizedString(@"This file is not one of LaTeX Panel buttons that this version can read.", @"Settings › LaTeX Panel: Import")
-					  details:[problems count] ? [problems componentsJoinedByString:@", "] : NSLocalizedString(@"Nothing was changed.", @"")];
-		return;
-	}
-	[self confirmReplacement:^TSLaTeXPanelReplacement *{ return [store replacementImporting:value kind:NULL problems:NULL]; } kind:TSReplacementKindImport];
-}
-
-- (IBAction)importButtons:(id)sender
-{
-	[self commitPendingEdit];
-	if (self.store == nil)
-		return;
-	NSOpenPanel *panel = [NSOpenPanel openPanel];
-	panel.allowedContentTypes = @[UTTypePropertyList];
-	panel.allowsMultipleSelection = NO;
-	__weak TSLaTeXPanelPaneController *weakSelf = self;
-	self.openPanelPresenter(panel, ^(NSURL *url) {
-		TSLaTeXPanelPaneController *pane = weakSelf;
-		if (pane == nil || url == nil)
-			return;
-		NSError *error = nil;
-		NSData *data = [NSData dataWithContentsOfURL:url options:0 error:&error];
-		id value = data != nil ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
-		if (data == nil) {
-			[pane showProblem:NSLocalizedString(@"The file could not be read.", @"Settings › LaTeX Panel: Import") details:error.localizedDescription ?: @""];
-			return;
-		}
-		[pane importValue:value ?: [NSNull null]];
-	});
-}
-
-// What to do for the places that cannot be exported, each with the way that loses the fewest changes.
-static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber *> *repairs)
-{
-	NSArray<NSString *> *formats = @[
-		NSLocalizedString(@"Choose Reset Button to Default for: %@", @"Settings › LaTeX Panel: Export; the places a reset of their button puts right"),
-		NSLocalizedString(@"Delete the shape: %@", @"Settings › LaTeX Panel: Export; the duplicate shapes that deleting the shape puts right"),
-		NSLocalizedString(@"Delete the button: %@", @"Settings › LaTeX Panel: Export; the custom buttons that deleting puts right"),
-		NSLocalizedString(@"Choose Reset All to Defaults…: %@", @"Settings › LaTeX Panel: Export; the places only Reset All puts right"),
-	];
-	// A place that only Reset All puts right: Reset All, for every place, and nothing else.
-	BOOL all = [repairs count] < [problems count] || [repairs containsObject:@(TSLaTeXPanelRepairResetAll)];
-	NSMutableArray<NSString *> *lines = [NSMutableArray array];
-	for (NSInteger repair = TSLaTeXPanelRepairResetButton; repair <= TSLaTeXPanelRepairResetAll; repair++) {
-		NSMutableArray<NSString *> *places = [NSMutableArray array];
-		for (NSUInteger i = 0; i < [problems count]; i++)
-			if ((all ? TSLaTeXPanelRepairResetAll : [repairs[i] integerValue]) == repair)
-				[places addObject:problems[i]];
-		if ([places count])
-			[lines addObject:[NSString localizedStringWithFormat:formats[(NSUInteger)repair], [places componentsJoinedByString:@", "]]];
-	}
-	return [lines componentsJoinedByString:@"\n"];
-}
-
-- (IBAction)exportButtons:(id)sender
-{
-	[self commitPendingEdit];
-	NSArray<NSString *> *problems = nil;
-	NSArray<NSNumber *> *repairs = nil;
-	NSData *data = [self.store exportedDataWithProblems:&problems repairs:&repairs];
-	if (data == nil) {
-		if (self.store != nil)
-			[self showProblem:NSLocalizedString(@"These buttons cannot be exported.", @"Settings › LaTeX Panel: Export")
-					  details:TSRepairAdvice(problems ?: @[], repairs ?: @[])];
-		return;
-	}
-	NSSavePanel *panel = [NSSavePanel savePanel];
-	panel.allowedContentTypes = @[UTTypePropertyList];
-	NSString *fileName = NSLocalizedString(@"LaTeX Panel Buttons", @"Settings › LaTeX Panel: the name of an exported file");
-	panel.nameFieldStringValue = [fileName stringByAppendingPathExtension:@"plist"] ?: fileName;
-	__weak TSLaTeXPanelPaneController *weakSelf = self;
-	self.savePanelPresenter(panel, ^(NSURL *url) {
-		NSError *error = nil;
-		if (url != nil && ![data writeToURL:url options:NSDataWritingAtomic error:&error])
-			[weakSelf showProblem:NSLocalizedString(@"The file could not be saved.", @"Settings › LaTeX Panel: Export") details:error.localizedDescription ?: @""];
-	});
+	return button != nil && [self currentButton] != nil ? [self.store canChangeButton:button] : [self.store canChangeGroup:self.group];
 }
 
 #pragma mark Search
@@ -2081,259 +918,690 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	[self setSearchText:sender.stringValue];
 }
 
-- (void)controlTextDidChange:(NSNotification *)notification
-{
-	if (notification.object == self.searchField)
-		[self searchChanged:self.searchField];
-}
-
 - (void)setSearchText:(NSString *)text
 {
-	[self commitPendingEdit];
 	if (![self.searchField.stringValue isEqualToString:text])
 		self.searchField.stringValue = text;
-	BOOL searching = [[text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] length] > 0;
-	self.gridScroll.hidden = searching;
-	self.resultScroll.hidden = !searching;
-	[self reloadResults];
+	[self updateGroupLabels];
+	self.grid.matchingIdentifiers = [self matchingButtonsOfGroup:self.group];
 }
 
-// What the search of the pane looks at in a button (§3.1): its title and the name the user gave it; for each usable
-// shape, the title the button shows with it (the short title) and its name in the language of the pane (the detailed
-// title: of a shape TeXShop comes with as it came, the catalog's, else from its present command), and the short title
-// of a shape as it came that shows a picture; what each shape inserts, what any shape it came with inserts (a shape
-// removed too), and the commands of the same meaning those are found by (Aliases, found here only).
-- (NSArray<NSString *> *)searchTextsOf:(TSLaTeXPanelButton *)button
+- (NSString *)query
+{
+	return [[self.searchField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
+}
+
+// A button the search finds: one of its shapes has the text in what it inserts or in its title.
+- (BOOL)button:(TSLaTeXPanelButton *)button matches:(NSString *)query inGroup:(NSString *)group
 {
 	TSLaTeXPanelCatalog *catalog = self.store.catalog;
-	NSString *language = [self language];
-	NSMutableArray<NSString *> *texts = [NSMutableArray arrayWithObject:[self titleOf:button]];
-	if (button.explicitTitle != nil)
-		[texts addObject:button.explicitTitle];
-	for (TSLaTeXPanelShape *shape in button.shapes) {
-		[texts addObject:shape.command];
-		if ([shape isUsable]) {
-			NSString *shortTitle = [catalog faceOfButton:[[button buttonWithExplicitTitle:nil] buttonWithChosenShapeIdentifier:shape.identifier] language:language].title;
-			if ([shortTitle length])
-				[texts addObject:shortTitle];
-			[texts addObject:[catalog nameOfShape:shape language:language]];
-		}
-		// A shape as it came keeps its short title also where its button shows its picture.
-		NSString *defaultCommand = shape.defaultCommand;
-		NSString *titleBase = defaultCommand != nil && [shape.command isEqualToString:defaultCommand] ? [catalog titleBaseOfShapeIdentifier:shape.identifier] : nil;
-		if ([titleBase length])
-			[texts addObject:titleBase];
-	}
-	for (TSLaTeXPanelShape *shape in [catalog defaultButtonWithIdentifier:button.identifier].shapes) {
-		NSString *defaultCommand = shape.defaultCommand;
-		if (defaultCommand != nil)
-			[texts addObject:defaultCommand];
-		[texts addObjectsFromArray:[catalog aliasesOfShapeIdentifier:shape.identifier] ?: @[]];
-	}
-	return texts;
+	for (TSLaTeXPanelShape *shape in button.shapes)
+		if ([[shape.command lowercaseString] containsString:query]
+			|| [[[catalog titleOfShape:shape group:group language:[self language]] lowercaseString] containsString:query])
+			return YES;
+	return NO;
 }
 
-// Every button with the text in what the search looks at (searchTextsOf:): the buttons of the pages, those of the
-// user's in their empty places (with the group of their page).
-- (void)reloadResults
+// The buttons of a page the search finds; nil with no search.
+- (nullable NSSet<NSString *> *)matchingButtonsOfGroup:(NSString *)group
 {
-	NSString *query = [self.searchField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-	NSMutableArray<NSDictionary *> *results = [NSMutableArray array];
-	if ([query length] && self.store != nil)
-		for (NSString *group in self.store.catalog.groups)
-			for (TSLaTeXPanelButton *button in [self shownButtonsOfGroup:group]) {
-				NSArray<NSString *> *texts = [self searchTextsOf:button];
-				for (NSString *text in texts)
-					if ([text rangeOfString:query options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch | NSWidthInsensitiveSearch].location != NSNotFound) {
-						// The row shows the picture of the button or else its title, and its command apart.
-						TSLaTeXPanelFace *face = [self faceOf:button];
-						NSString *picture = face.pictureName;
-						NSString *command = button.displayedShape.command;
-						NSMutableDictionary *result = [@{@"Group": group, @"Button": button.identifier,
-							@"GroupName": [self.store.catalog titleOfGroup:group language:[self language]] ?: @"",
-							@"Title": [self titleOf:button], @"Spoken": [face.accessibilityLabel length] ? face.accessibilityLabel : [self titleOf:button],
-							@"Command": command != nil ? TSFirstLineOfCommand(command) : @""} mutableCopy];
-						if ([TSLaTeXPanelPictures pictureNamed:picture] != nil)
-							result[@"Picture"] = picture;
-						[results addObject:result];
-						break;
-					}
-			}
-	self.results = results;
-	[self.resultTable reloadData];
+	NSString *query = [self query];
+	if ([query length] == 0)
+		return nil;
+	NSMutableSet<NSString *> *found = [NSMutableSet set];
+	for (TSLaTeXPanelButton *button in [self shownButtonsOfGroup:group])
+		if ([self button:button matches:query inGroup:group])
+			[found addObject:button.identifier];
+	return found;
 }
 
-- (void)chooseResult:(id)sender
+// While searching, each page tells how many buttons it has found.
+- (void)updateGroupLabels
 {
-	NSInteger row = [self.resultTable clickedRow] >= 0 ? [self.resultTable clickedRow] : [self.resultTable selectedRow];
-	if (row < 0 || row >= (NSInteger)[self.results count])
+	TSLaTeXPanelCatalog *catalog = self.store.catalog;
+	BOOL searching = [[self query] length] > 0;
+	[self.groupsOfChoosers enumerateObjectsUsingBlock:^(NSArray<NSString *> *groups, NSUInteger row, BOOL *stop) {
+		[groups enumerateObjectsUsingBlock:^(NSString *group, NSUInteger segment, BOOL *innerStop) {
+			NSString *name = [catalog titleOfGroup:group language:[self language]];
+			NSString *label = searching ? [NSString localizedStringWithFormat:NSLocalizedString(@"%@ (%lu)", @"Settings › LaTeX Panel: a page and the number of its buttons the search finds"),
+				name, (unsigned long)[[self matchingButtonsOfGroup:group] count]] : name;
+			[self.groupChoosers[row] setLabel:label forSegment:(NSInteger)segment];
+		}];
+	}];
+}
+
+#pragma mark Editing
+
+- (void)commitPendingEdit
+{
+	// What is typed is saved as it is typed: only the editing ends, so that the panel and the pane agree.
+	NSWindow *window = [self isViewLoaded] ? self.view.window : nil;
+	for (NSTextField *field in [self isViewLoaded] ? @[self.commandField, self.titleField, self.usageField] : @[])
+		if (field.currentEditor != nil && window != nil)
+			[window makeFirstResponder:nil];
+}
+
+- (void)panelWillAct:(NSNotification *)notification
+{
+	[self commitPendingEdit];
+}
+
+// Writes as the pane; the store's notice of it is not taken as a change from elsewhere.
+- (nullable TSLaTeXPanelStoreWrite *)writing:(TSLaTeXPanelStoreWrite *_Nullable (^)(void))make
+{
+	self.writing++;
+	TSLaTeXPanelStoreWrite *write = make();
+	self.writing--;
+	return write;
+}
+
+// Changes the shape chosen as `change` says, on the button as stored now.
+- (void)changeShape:(TSLaTeXPanelShape *_Nullable (^)(TSLaTeXPanelShape *shape))change
+{
+	NSString *button = self.buttonIdentifier, *identifier = [self currentShape].identifier;
+	if (button == nil || identifier == nil || ![self canChange])
 		return;
-	NSDictionary *result = self.results[(NSUInteger)row];
-	[self showGroup:result[@"Group"] button:result[@"Button"]];
+	[self writing:^TSLaTeXPanelStoreWrite *{
+		return [self.store modifyButton:button using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *current) {
+			TSLaTeXPanelShape *shape = [current shapeWithIdentifier:identifier];
+			TSLaTeXPanelShape *changed = shape != nil ? change(shape) : nil;
+			if (changed == nil)
+				return nil;
+			NSMutableArray<TSLaTeXPanelShape *> *shapes = [current.shapes mutableCopy];
+			shapes[[shapes indexOfObject:shape]] = changed;
+			return [current buttonWithShapes:shapes];
+		}];
+	}];
+	[self refreshAfterEdit];
 }
 
-#pragma mark The lists
+- (NSString *)commandText
+{
+	NSTextView *editor = (NSTextView *)self.commandField.currentEditor;
+	NSAttributedString *text = [editor isKindOfClass:[NSTextView class]] ? editor.textStorage : self.commandField.attributedStringValue;
+	return [TSKeyBindingsController outputForDisplayString:text];
+}
+
+// A title the same as the one the shape came with is no title of its own; an empty one is made from the content.
+- (nullable NSString *)titleToStore:(NSString *)text ofShape:(TSLaTeXPanelShape *)shape
+{
+	NSString *came = [self.store.catalog defaultTitleOfShape:shape group:self.group language:[self language]] ?: @"";
+	if ([text isEqualToString:came])
+		return nil;
+	return text;
+}
+
+// A description the same as the one the shape came with is none of its own; an empty one is none.
+- (nullable NSString *)usageToStore:(NSString *)text ofShape:(TSLaTeXPanelShape *)shape
+{
+	NSString *came = [self.store.catalog usageOfShape:[shape shapeWithUsage:nil] language:[self language]] ?: @"";
+	if ([text isEqualToString:came])
+		return nil;
+	return text;
+}
+
+- (void)controlTextDidChange:(NSNotification *)notification
+{
+	id field = notification.object;
+	if (field == self.searchField) {
+		[self searchChanged:self.searchField];
+		return;
+	}
+	NSTextView *editor = notification.userInfo[@"NSFieldEditor"];
+	if ([editor isKindOfClass:[NSTextView class]] && [editor hasMarkedText])
+		return;
+	if (field == self.commandField) {
+		NSString *command = [self commandText];
+		[self changeShape:^TSLaTeXPanelShape *(TSLaTeXPanelShape *shape) { return [shape shapeWithCommand:command]; }];
+	} else if (field == self.titleField) {
+		NSString *text = self.titleField.stringValue;
+		[self changeShape:^TSLaTeXPanelShape *(TSLaTeXPanelShape *shape) { return [shape shapeWithTitle:[self titleToStore:text ofShape:shape]]; }];
+	} else if (field == self.usageField) {
+		NSString *text = self.usageField.stringValue;
+		[self changeShape:^TSLaTeXPanelShape *(TSLaTeXPanelShape *shape) { return [shape shapeWithUsage:[self usageToStore:text ofShape:shape]]; }];
+	}
+}
+
+// Return makes a new line in the description.
+- (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)selector
+{
+	if (control == self.usageField && selector == @selector(insertNewline:)) {
+		[textView insertNewlineIgnoringFieldEditor:nil];
+		return YES;
+	}
+	return NO;
+}
+
+- (void)typeCommand:(NSString *)command
+{
+	self.commandField.attributedStringValue = [TSKeyBindingsController displayStringForOutput:command font:[TSKeyBindingsController outputFont]];
+	[self controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:self.commandField]];
+}
+
+- (void)typeTitle:(NSString *)title
+{
+	self.titleField.stringValue = title;
+	[self controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:self.titleField]];
+}
+
+- (void)typeUsage:(NSString *)usage
+{
+	self.usageField.stringValue = usage;
+	[self controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:self.usageField]];
+}
+
+// An item of Insert: at the insertion point of the content field, or after its text when it is not being edited.
+- (void)insertMark:(NSMenuItem *)sender
+{
+	NSString *mark = [sender representedObject];
+	NSWindow *window = self.view.window;
+	if (![mark isKindOfClass:[NSString class]] || !self.commandField.enabled) {
+		NSBeep();
+		return;
+	}
+	NSTextView *editor = (NSTextView *)self.commandField.currentEditor;
+	if (editor == nil && window != nil && [window makeFirstResponder:self.commandField]) {
+		editor = (NSTextView *)self.commandField.currentEditor;
+		editor.selectedRange = NSMakeRange(editor.string.length, 0);
+	}
+	if (![editor isKindOfClass:[TSKeyBindingFieldEditor class]]) {
+		// No window to edit in: the mark goes after the text.
+		[self typeCommand:[[self commandText] stringByAppendingString:mark]];
+		return;
+	}
+	[(TSKeyBindingFieldEditor *)editor insertOutput:mark];
+	// A mark with a note leaves the insertion point in the note.
+	if ([mark hasSuffix:@"›"] && editor.selectedRange.location > 0)
+		editor.selectedRange = NSMakeRange(editor.selectedRange.location - 1, 0);
+}
+
+#pragma mark Title and icon
+
+- (IBAction)showTitle:(id)sender
+{
+	TSLaTeXPanelShape *shape = [self currentShape];
+	if (shape.effectivePictureName != nil && !shape.prefersTitle)
+		[self changeShape:^TSLaTeXPanelShape *(TSLaTeXPanelShape *one) { return [one shapeWithIconName:one.iconName prefersTitle:YES]; }];
+	[self reloadFaceControls];
+}
+
+// A shape with no icon yet opens the sheet of icons at once.
+- (IBAction)showIcon:(id)sender
+{
+	TSLaTeXPanelShape *shape = [self currentShape];
+	if (shape == nil)
+		return;
+	if (shape.effectivePictureName == nil) {
+		[self reloadFaceControls];
+		[self chooseIcon:sender];
+		return;
+	}
+	if (shape.prefersTitle)
+		[self changeShape:^TSLaTeXPanelShape *(TSLaTeXPanelShape *one) { return [one shapeWithIconName:one.iconName prefersTitle:NO]; }];
+	[self reloadFaceControls];
+}
+
+- (TSLaTeXPanelIconPicker *)iconPicker
+{
+	TSLaTeXPanelCatalog *catalog = self.store.catalog;
+	if (_iconPicker == nil && catalog != nil)
+		_iconPicker = [[TSLaTeXPanelIconPicker alloc] initWithCatalog:catalog language:[self language]];
+	return _iconPicker;
+}
+
+- (IBAction)chooseIcon:(id)sender
+{
+	TSLaTeXPanelShape *shape = [self currentShape];
+	TSLaTeXPanelIconPicker *picker = self.iconPicker;
+	if (shape == nil || picker == nil || ![self canChange])
+		return;
+	[self commitPendingEdit];
+	NSString *button = self.buttonIdentifier, *identifier = shape.identifier;
+	[picker prepareWithIcon:shape.effectivePictureName command:shape.command];
+	__weak TSLaTeXPanelPaneController *weakSelf = self;
+	picker.completion = ^(NSString *icon) {
+		TSLaTeXPanelPaneController *pane = weakSelf;
+		if (pane == nil)
+			return;
+		// The shape the sheet was opened for, if it is still the one chosen.
+		if (icon != nil && TSLaTeXPanelIdentifiersMatch(pane.buttonIdentifier, button) && [[pane currentShape].identifier isEqualToString:identifier])
+			[pane changeShape:^TSLaTeXPanelShape *(TSLaTeXPanelShape *one) { return [one shapeWithIconName:icon prefersTitle:NO]; }];
+		[pane reloadFaceControls];
+	};
+	self.iconSheetPresenter(picker);
+}
+
+#pragma mark Shapes
+
+- (void)changeShapes:(NSArray<TSLaTeXPanelShape *> *_Nullable (^)(TSLaTeXPanelButton *current))change
+{
+	NSString *identifier = self.buttonIdentifier;
+	if (identifier == nil || ![self canChange])
+		return;
+	[self writing:^TSLaTeXPanelStoreWrite *{
+		return [self.store modifyButton:identifier using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *current) {
+			NSArray<TSLaTeXPanelShape *> *shapes = change(current);
+			return shapes != nil ? [current buttonWithShapes:shapes] : nil;
+		}];
+	}];
+}
+
+- (void)chooseShape:(NSString *)shapeIdentifier
+{
+	[self commitPendingEdit];
+	NSString *button = self.buttonIdentifier;
+	self.shapeIdentifier = shapeIdentifier;
+	if (button != nil && [self canChange])
+		[self writing:^TSLaTeXPanelStoreWrite *{
+			return [self.store modifyButton:button using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *current) {
+				return [[current shapeWithIdentifier:shapeIdentifier] isUsable] ? [current buttonWithChosenShapeIdentifier:shapeIdentifier] : nil;
+			}];
+		}];
+	[self reloadAll];
+}
+
+- (void)frontClicked:(NSButton *)sender
+{
+	NSInteger row = [self.shapeTable rowForView:sender];
+	TSLaTeXPanelButton *button = [self currentButton];
+	if (row >= 0 && row < (NSInteger)[button.shapes count])
+		[self chooseShape:button.shapes[(NSUInteger)row].identifier];
+}
+
+- (void)addOrRemoveShape:(NSSegmentedControl *)sender
+{
+	if (sender.selectedSegment == 1) {
+		[self removeShape:sender];
+		return;
+	}
+	TSLaTeXPanelButton *button = [self currentButton];
+	if (button == nil)
+		return;
+	// A button TeXShop comes with offers the shapes it came with that were removed, too.
+	if (!TSLaTeXPanelIsUserIdentifier(button.identifier))
+		[[self addShapeMenu] popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSMaxY(sender.bounds) + 2) inView:sender];
+	else
+		[self addShape:sender];
+}
+
+- (NSMenu *)addShapeMenu
+{
+	NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+	menu.autoenablesItems = NO;
+	NSMenuItem *add = [menu addItemWithTitle:NSLocalizedString(@"New Shape", @"Settings › LaTeX Panel, the menu of +: adds an empty shape") action:@selector(addShape:) keyEquivalent:@""];
+	add.target = self;
+	[menu addItem:[NSMenuItem separatorItem]];
+	NSArray<TSLaTeXPanelShape *> *removed = [self removedDefaultShapes];
+	NSString *heading = [removed count] ? NSLocalizedString(@"Restore Removed Default Shape", @"Settings › LaTeX Panel, the menu of +: above the shapes TeXShop comes with that were removed")
+		: NSLocalizedString(@"No Removed Default Shapes", @"Settings › LaTeX Panel, the menu of +: no shape TeXShop comes with was removed");
+	NSMenuItem *head = [menu addItemWithTitle:heading action:nil keyEquivalent:@""];
+	head.enabled = NO;
+	for (TSLaTeXPanelShape *shape in removed) {
+		NSMenuItem *item = [menu addItemWithTitle:[self titleOfShape:shape] action:@selector(restoreShapeItem:) keyEquivalent:@""];
+		item.target = self;
+		item.representedObject = shape.identifier;
+		item.indentationLevel = 1;
+		if (@available(macOS 14.4, *))
+			item.subtitle = shape.command;
+		NSImage *picture = [TSLaTeXPanelPictures pictureNamed:shape.shownPictureName];
+		if (picture != nil) {
+			NSSize size = picture.size;
+			CGFloat scale = MIN(1, 24 / MAX(size.height, 1));
+			NSImage *small = [picture copy];
+			small.size = NSMakeSize(size.width * scale, size.height * scale);
+			item.image = small;
+		}
+	}
+	return menu;
+}
+
+- (NSArray<TSLaTeXPanelShape *> *)removedDefaultShapes
+{
+	TSLaTeXPanelButton *button = [self currentButton];
+	if (button == nil || TSLaTeXPanelIsUserIdentifier(button.identifier))
+		return @[];
+	NSMutableArray<TSLaTeXPanelShape *> *removed = [NSMutableArray array];
+	for (TSLaTeXPanelShape *shape in [self.store.catalog defaultButtonWithIdentifier:button.identifier].shapes)
+		if ([button shapeWithIdentifier:shape.identifier] == nil)
+			[removed addObject:shape];
+	return removed;
+}
+
+- (void)restoreShapeItem:(NSMenuItem *)sender
+{
+	NSString *identifier = [sender.representedObject isKindOfClass:[NSString class]] ? sender.representedObject : nil;
+	if (identifier != nil)
+		[self restoreShape:identifier];
+}
+
+// As it came, right after the nearest shape before it in the catalog that the button still has (else first).
+- (void)restoreShape:(NSString *)shapeIdentifier
+{
+	[self commitPendingEdit];
+	TSLaTeXPanelButton *defaults = [self.store.catalog defaultButtonWithIdentifier:self.buttonIdentifier ?: @""];
+	[self changeShapes:^NSArray<TSLaTeXPanelShape *> *(TSLaTeXPanelButton *current) {
+		TSLaTeXPanelShape *original = [defaults shapeWithIdentifier:shapeIdentifier];
+		if (original == nil || [current shapeWithIdentifier:shapeIdentifier] != nil)
+			return nil;
+		NSUInteger at = 0, index = [defaults.shapes indexOfObject:original];
+		for (NSUInteger i = index; i > 0; i--) {
+			TSLaTeXPanelShape *before = [current shapeWithIdentifier:defaults.shapes[i - 1].identifier];
+			if (before != nil) {
+				at = [current.shapes indexOfObject:before] + 1;
+				break;
+			}
+		}
+		NSMutableArray<TSLaTeXPanelShape *> *shapes = [current.shapes mutableCopy];
+		[shapes insertObject:original atIndex:at];
+		return shapes;
+	}];
+	if ([[self currentButton] shapeWithIdentifier:shapeIdentifier] != nil)
+		self.shapeIdentifier = shapeIdentifier;
+	[self reloadAll];
+}
+
+- (IBAction)addShape:(id)sender
+{
+	[self commitPendingEdit];
+	TSLaTeXPanelButton *button = [self currentButton];
+	if (button == nil || ![self canChange]) {
+		NSBeep();
+		return;
+	}
+	TSLaTeXPanelShape *shape = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:@"" defaultCommand:nil pictureName:nil];
+	NSString *after = [self currentShape].identifier;
+	[self changeShapes:^NSArray<TSLaTeXPanelShape *> *(TSLaTeXPanelButton *current) {
+		NSMutableArray<TSLaTeXPanelShape *> *shapes = [current.shapes mutableCopy];
+		TSLaTeXPanelShape *chosen = after != nil ? [current shapeWithIdentifier:after] : nil;
+		[shapes insertObject:shape atIndex:chosen != nil ? [shapes indexOfObject:chosen] + 1 : [shapes count]];
+		return shapes;
+	}];
+	if ([[self currentButton] shapeWithIdentifier:shape.identifier] != nil)
+		self.shapeIdentifier = shape.identifier;
+	[self reloadAll];
+	[self focusCommand];
+}
+
+- (IBAction)removeShape:(id)sender
+{
+	NSString *button = self.buttonIdentifier, *shape = [self currentShape].identifier;
+	[self commitPendingEdit];
+	if (button == nil || shape == nil || [[self currentButton].shapes count] < 2
+		|| [self writing:^TSLaTeXPanelStoreWrite *{ return [self.store removeShape:shape ofButton:button]; }] == nil) {
+		NSBeep();
+		return;
+	}
+	self.shapeIdentifier = nil;
+	[self reloadAll];
+}
+
+- (void)moveShapeAtIndex:(NSUInteger)from toIndex:(NSUInteger)to
+{
+	NSArray<TSLaTeXPanelShape *> *shapes = [self currentButton].shapes;
+	NSString *moved = from < [shapes count] ? shapes[from].identifier : nil;
+	[self commitPendingEdit];
+	if (moved == nil || ![self canChange]) {
+		NSBeep();
+		return;
+	}
+	[self changeShapes:^NSArray<TSLaTeXPanelShape *> *(TSLaTeXPanelButton *current) {
+		TSLaTeXPanelShape *shape = [current shapeWithIdentifier:moved];
+		if (shape == nil || to >= [current.shapes count])
+			return nil;
+		NSMutableArray *list = [current.shapes mutableCopy];
+		[list removeObject:shape];
+		[list insertObject:shape atIndex:to];
+		return list;
+	}];
+	self.shapeIdentifier = moved;
+	[self reloadAll];
+}
+
+- (void)focusCommand
+{
+	NSWindow *window = self.view.window;
+	if (window != nil && self.commandField.enabled)
+		[window makeFirstResponder:self.commandField];
+}
+
+#pragma mark Buttons
+
+- (BOOL)addButtonAtTag:(NSInteger)tag
+{
+	[self commitPendingEdit];
+	NSString *group = self.group;
+	__block TSLaTeXPanelButton *made = nil;
+	if ([self writing:^TSLaTeXPanelStoreWrite *{ return [self.store addButtonAtTag:tag inGroup:group button:&made]; }] == nil || made == nil) {
+		NSBeep();
+		return NO;
+	}
+	[self setGroup:group buttonIdentifier:made.identifier];
+	[self focusCommand];
+	return YES;
+}
+
+- (void)moveButton:(NSString *)identifier toTag:(NSInteger)tag
+{
+	[self commitPendingEdit];
+	if ([self writing:^TSLaTeXPanelStoreWrite *{ return [self.store moveButton:identifier toTag:tag]; }] == nil)
+		NSBeep();
+	[self reloadAll];
+}
+
+- (void)swapButton:(NSString *)identifier withButton:(NSString *)other
+{
+	[self commitPendingEdit];
+	if ([self writing:^TSLaTeXPanelStoreWrite *{ return [self.store swapButton:identifier withButton:other]; }] == nil)
+		NSBeep();
+	[self reloadAll];
+}
+
+// The name of a button in the confirmations: the title of the shape it shows.
+- (NSString *)confirmationNameOf:(TSLaTeXPanelButton *)button
+{
+	TSLaTeXPanelShape *shape = button.displayedShape ?: button.shapes.firstObject;
+	NSString *name = shape != nil ? [self titleOfShape:shape] : [self titleOf:button];
+	return [name length] ? name : [self titleOf:button];
+}
+
+// Nothing written in any of its shapes.
+- (BOOL)isBlank:(TSLaTeXPanelButton *)button
+{
+	if ([button.explicitTitle length])
+		return NO;
+	for (TSLaTeXPanelShape *shape in button.shapes)
+		if (![shape isBlank])
+			return NO;
+	return YES;
+}
+
+- (IBAction)resetOrDeleteButton:(id)sender
+{
+	[self commitPendingEdit];
+	TSLaTeXPanelButton *button = [self currentButton];
+	NSString *identifier = button.identifier;
+	if (button == nil) {
+		NSBeep();
+		return;
+	}
+	BOOL custom = TSLaTeXPanelIsUserIdentifier(identifier);
+	// A custom button with nothing in it has nothing to lose.
+	if (custom && [self isBlank:button]) {
+		[self deleteButton:identifier];
+		return;
+	}
+	NSAlert *alert = [[NSAlert alloc] init];
+	NSString *name = [self confirmationNameOf:button];
+	if (custom) {
+		alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"Delete the button “%@”?", @"Settings › LaTeX Panel: asks before deleting a custom button"), name];
+		NSButton *delete = [alert addButtonWithTitle:NSLocalizedString(@"Delete", @"Delete")];
+		delete.hasDestructiveAction = YES;
+	} else {
+		alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"Restore the button “%@” to its default?", @"Settings › LaTeX Panel: asks before putting a button back as TeXShop comes with it"), name];
+		[alert addButtonWithTitle:NSLocalizedString(@"Restore Default", @"Restore Default")];
+	}
+	alert.informativeText = NSLocalizedString(@"You can’t undo this action.", @"Settings › LaTeX Panel: below the question before deleting or restoring a button");
+	[alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"Cancel")];
+	__weak TSLaTeXPanelPaneController *weakSelf = self;
+	self.alertPresenter(alert, ^(NSModalResponse response) {
+		TSLaTeXPanelPaneController *pane = weakSelf;
+		if (pane == nil || response != NSAlertFirstButtonReturn || !TSLaTeXPanelIdentifiersMatch(pane.buttonIdentifier, identifier))
+			return;
+		if (custom)
+			[pane deleteButton:identifier];
+		else
+			[pane resetButton:identifier];
+	});
+}
+
+// Asked already: what the stored value has for the button and the panel does not show goes too (kept in the backups).
+- (void)deleteButton:(NSString *)identifier
+{
+	TSLaTeXPanelStore *store = self.store;
+	if ([self writing:^TSLaTeXPanelStoreWrite *{ return [store deleteButton:identifier]; }] == nil) {
+		TSLaTeXPanelReplacement *replacement = [store replacementDeletingButton:identifier];
+		if (replacement == nil || [self commitReplacement:replacement] != TSLaTeXPanelCommitResultCommitted) {
+			NSBeep();
+			return;
+		}
+	}
+	[self setGroup:self.group buttonIdentifier:nil];
+}
+
+- (void)resetButton:(NSString *)identifier
+{
+	TSLaTeXPanelStore *store = self.store;
+	if ([self writing:^TSLaTeXPanelStoreWrite *{ return [store resetButton:identifier]; }] == nil) {
+		TSLaTeXPanelReplacement *replacement = [store replacementResettingButton:identifier];
+		if (replacement == nil || [self commitReplacement:replacement] != TSLaTeXPanelCommitResultCommitted) {
+			NSBeep();
+			return;
+		}
+	}
+	self.shapeIdentifier = nil;
+	[self reloadAll];
+}
+
+- (TSLaTeXPanelCommitResult)commitReplacement:(TSLaTeXPanelReplacement *)replacement
+{
+	self.writing++;
+	TSLaTeXPanelCommitResult result = [self.store commitReplacement:replacement backupURL:NULL write:NULL];
+	self.writing--;
+	return result;
+}
+
+#pragma mark Test document, panel, help
+
+- (void)insertShape:(nullable TSLaTeXPanelShape *)shape
+{
+	NSString *command = shape.command;
+	if (![shape isUsable] || command == nil || ![self.testDocument insertSpecial:command undoActionName:NSLocalizedString(@"LaTeX Panel", @"LaTeX Panel")])
+		NSBeep();
+}
+
+- (IBAction)testShape:(id)sender
+{
+	[self commitPendingEdit];
+	TSLaTeXPanelShape *shape = [self currentShape];
+	[self insertShape:[shape isUsable] ? shape : [self currentButton].displayedShape];
+}
+
+- (BOOL)panelShown
+{
+	return TSLaTeXPanelLayout.panelToBeShown;
+}
+
+- (void)updatePanelButton
+{
+	self.panelButton.title = [self panelShown] ? [self hidePanelTitle] : [self showPanelTitle];
+}
+
+- (void)panelVisibilityDidChange:(NSNotification *)notification
+{
+	if ([self isViewLoaded])
+		[self updatePanelButton];
+}
+
+- (IBAction)togglePanel:(id)sender
+{
+	[self commitPendingEdit];
+	NSString *action = [self panelShown] ? @"hideLaTeXPanelFromSettings:" : @"showLaTeXPanelFromSettings:";
+	[NSApp sendAction:NSSelectorFromString(action) to:nil from:self];
+	[self updatePanelButton];
+}
+
+- (IBAction)showHelp:(id)sender
+{
+	[TSHelpAnchor openAnchor:@"latexpanel"];
+}
+
+#pragma mark Changes from elsewhere
+
+- (void)storeDidChange:(NSNotification *)notification
+{
+	if (self.writing > 0 || ![self isViewLoaded])
+		return;
+	// The field being edited keeps what is typed; the rest shows the store.
+	[self reloadAll];
+}
+
+#pragma mark The list of shapes
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView
 {
-	if (tableView == self.resultTable)
-		return (NSInteger)[self.results count];
 	return (NSInteger)[[self currentButton].shapes count];
+}
+
+- (NSView *)centered:(NSView *)view height:(CGFloat)height inset:(CGFloat)inset
+{
+	NSView *holder = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 26)];
+	view.translatesAutoresizingMaskIntoConstraints = NO;
+	[holder addSubview:view];
+	[NSLayoutConstraint activateConstraints:@[[view.leadingAnchor constraintEqualToAnchor:holder.leadingAnchor constant:inset],
+		[view.trailingAnchor constraintLessThanOrEqualToAnchor:holder.trailingAnchor constant:-2],
+		[view.centerYAnchor constraintEqualToAnchor:holder.centerYAnchor]]];
+	if (height > 0)
+		[view.heightAnchor constraintEqualToConstant:height].active = YES;
+	return holder;
 }
 
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)column row:(NSInteger)row
 {
-	if (tableView == self.resultTable) {
-		NSDictionary *result = self.results[(NSUInteger)row];
-		NSString *(^text)(NSString *) = ^NSString *(NSString *key) {
-			return [result[key] isKindOfClass:[NSString class]] ? result[key] : @"";
-		};
-		TSLaTeXPanelResultRow *cell = [[TSLaTeXPanelResultRow alloc] init];
-		cell.groupName = [NSTextField labelWithString:text(@"GroupName")];
-		cell.groupName.textColor = [NSColor secondaryLabelColor];
-		cell.picture = [[NSImageView alloc] init];
-		cell.picture.imageScaling = NSImageScaleProportionallyDown;
-		NSString *pictureName = text(@"Picture");
-		// The image of the asset catalog follows the appearance of the table, light or dark.
-		cell.picture.image = [TSLaTeXPanelPictures pictureNamed:pictureName];
-		cell.picture.hidden = cell.picture.image == nil;
-		cell.picture.accessibilityLabel = text(@"Spoken");
-		cell.title = [NSTextField labelWithString:cell.picture.hidden ? text(@"Title") : @""];
-		cell.title.hidden = !cell.picture.hidden;
-		cell.title.lineBreakMode = NSLineBreakByTruncatingTail;
-		[cell.title setContentCompressionResistancePriority:250 forOrientation:NSLayoutConstraintOrientationHorizontal];
-		[cell.title setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
-		// The command as the field shows it: its marks as tokens (§3.6).
-		cell.command = [NSTextField labelWithAttributedString:TSDisplayOfText(text(@"Command"), TSCommandFont(), [NSColor labelColor])];
-		cell.command.font = TSCommandFont();
-		cell.command.lineBreakMode = NSLineBreakByTruncatingTail;
-		[cell.command setContentCompressionResistancePriority:249 forOrientation:NSLayoutConstraintOrientationHorizontal];
-		cell.textField = cell.command;
-		for (NSView *view in @[cell.groupName, cell.picture, cell.title, cell.command]) {
-			view.translatesAutoresizingMaskIntoConstraints = NO;
-			[cell addSubview:view];
-		}
-		[cell.groupName setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
-		[NSLayoutConstraint activateConstraints:@[
-			[cell.groupName.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:4],
-			[cell.groupName.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
-			[cell.picture.leadingAnchor constraintEqualToAnchor:cell.groupName.trailingAnchor constant:8],
-			[cell.picture.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
-			[cell.picture.widthAnchor constraintEqualToConstant:cell.picture.hidden ? 0 : 26],
-			[cell.picture.heightAnchor constraintEqualToConstant:26],
-			[cell.title.leadingAnchor constraintEqualToAnchor:cell.picture.trailingAnchor],
-			[cell.title.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
-			[cell.title.widthAnchor constraintLessThanOrEqualToConstant:cell.title.hidden ? 0 : 160],
-			[cell.command.leadingAnchor constraintEqualToAnchor:cell.title.trailingAnchor constant:8],
-			[cell.command.trailingAnchor constraintLessThanOrEqualToAnchor:cell.trailingAnchor constant:-4],
-			[cell.command.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor]]];
-		return cell;
-	}
 	TSLaTeXPanelButton *button = [self currentButton];
+	if (row < 0 || row >= (NSInteger)[button.shapes count])
+		return nil;
 	TSLaTeXPanelShape *shape = button.shapes[(NSUInteger)row];
-	TSLaTeXPanelShapeRow *cell = [[TSLaTeXPanelShapeRow alloc] init];
-	cell.radio = [NSButton radioButtonWithTitle:@"" target:self action:@selector(radioClicked:)];
-	cell.radio.translatesAutoresizingMaskIntoConstraints = NO;
-	cell.radio.state = [shape.identifier isEqualToString:button.displayedShape.identifier ?: @""] ? NSControlStateValueOn : NSControlStateValueOff;
-	cell.radio.enabled = [shape isUsable] && [self canChange];
-	NSString *first = TSFirstLineOfCommand(shape.command);
-	// Named as the panel's menus name the shape: a command of marks only by its marks, a blank one by the word for
-	// blank, and a name two shapes share with the place of the shape.
-	TSLaTeXPanelCatalog *catalog = self.store.catalog;
-	NSString *name = [shape isUsable] ? [catalog nameOfShape:shape inButton:button language:[self language]]
-		: NSLocalizedString(@"Draft", @"Settings › LaTeX Panel: a shape that inserts nothing, as VoiceOver reads it");
-	// The default shape of the button (the catalog's Default) is marked in its row wherever the row is, whatever is
-	// chosen, edited or a draft, and VoiceOver reads it with the name.
-	BOOL isDefault = button.defaultShapeIdentifier != nil && TSLaTeXPanelIdentifiersMatch(shape.identifier, button.defaultShapeIdentifier);
-	cell.radio.accessibilityLabel = isDefault ? [NSString stringWithFormat:NSLocalizedString(@"%@, default", @"Settings › LaTeX Panel: a shape that is the default shape of its button, as VoiceOver reads it"), name] : name;
-	// What the shape is for (§3.4): below the command, in the tooltip after the name, and VoiceOver's help.
-	NSString *usage = [shape isUsable] ? [catalog usageOfShape:shape language:[self language]] : nil;
-	cell.radio.accessibilityHelp = usage;
-	cell.toolTip = usage != nil ? [NSString stringWithFormat:@"%@\n%@", cell.radio.accessibilityLabel, usage] : cell.radio.accessibilityLabel;
-	cell.picture = [[NSImageView alloc] init];
-	cell.picture.translatesAutoresizingMaskIntoConstraints = NO;
-	cell.picture.imageScaling = NSImageScaleProportionallyDown;
-	NSString *pictureName = shape.shownPictureName;
-	cell.picture.image = [TSLaTeXPanelPictures pictureNamed:pictureName];
-	// With no picture the place of the picture takes no width and is not there for VoiceOver; a usable shape shows its
-	// name there instead (the name of the shape, §3.4), as its radio button and the panel's menus name it.
-	cell.picture.hidden = cell.picture.image == nil;
-	NSString *title = cell.picture.hidden && [shape isUsable] ? name : @"";
-	cell.title = [NSTextField labelWithString:title];
-	cell.title.translatesAutoresizingMaskIntoConstraints = NO;
-	cell.title.hidden = [title length] == 0;
-	cell.title.lineBreakMode = NSLineBreakByTruncatingTail;
-	[cell.title setContentCompressionResistancePriority:250 forOrientation:NSLayoutConstraintOrientationHorizontal];
-	[cell.title setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
-	cell.label = [NSTextField labelWithString:[shape isUsable] ? first : NSLocalizedString(@"(Empty)", @"LaTeX Panel: the title of a button that inserts nothing")];
-	cell.label.translatesAutoresizingMaskIntoConstraints = NO;
-	cell.label.font = [shape isUsable] ? TSCommandFont() : [NSFont systemFontOfSize:[NSFont systemFontSize]];
-	cell.label.textColor = [shape isUsable] ? [NSColor labelColor] : [NSColor tertiaryLabelColor];
-	cell.label.lineBreakMode = NSLineBreakByTruncatingTail;
-	[cell.label setContentCompressionResistancePriority:249 forOrientation:NSLayoutConstraintOrientationHorizontal];
-	cell.textField = cell.label;
-	cell.usage = [NSTextField wrappingLabelWithString:usage ?: @""];
-	cell.usage.translatesAutoresizingMaskIntoConstraints = NO;
-	cell.usage.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
-	cell.usage.textColor = [NSColor secondaryLabelColor];
-	cell.usage.maximumNumberOfLines = 2;
-	cell.usage.lineBreakMode = NSLineBreakByTruncatingTail;
-	cell.usage.hidden = usage == nil;
-	[cell.usage setContentCompressionResistancePriority:249 forOrientation:NSLayoutConstraintOrientationHorizontal];
-	cell.defaultMark = [NSTextField labelWithString:isDefault ? NSLocalizedString(@"Default", @"Settings › LaTeX Panel: marks the shape a button inserts when none is chosen, in the list of its shapes") : @""];
-	cell.defaultMark.translatesAutoresizingMaskIntoConstraints = NO;
-	cell.defaultMark.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
-	cell.defaultMark.textColor = [NSColor secondaryLabelColor];
-	cell.defaultMark.hidden = !isDefault;
-	// Read in the name of the radio button already.
-	cell.defaultMark.accessibilityElement = NO;
-	[cell.defaultMark setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
-	[cell.defaultMark setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
-	for (NSView *view in @[cell.radio, cell.picture, cell.title, cell.label, cell.defaultMark])
-		[cell addSubview:view];
-	if (usage != nil)
-		[cell addSubview:cell.usage];
-	[NSLayoutConstraint activateConstraints:@[
-		[cell.radio.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:6],
-		[cell.radio.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
-		[cell.picture.leadingAnchor constraintEqualToAnchor:cell.radio.trailingAnchor constant:4],
-		[cell.picture.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
-		[cell.picture.widthAnchor constraintEqualToConstant:cell.picture.image != nil ? 26 : 0],
-		[cell.picture.heightAnchor constraintEqualToConstant:26],
-		[cell.title.leadingAnchor constraintEqualToAnchor:cell.picture.trailingAnchor constant:cell.title.hidden ? 0 : 6],
-		[cell.title.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
-		[cell.title.widthAnchor constraintLessThanOrEqualToConstant:cell.title.hidden ? 0 : 160],
-		[cell.label.leadingAnchor constraintEqualToAnchor:cell.title.trailingAnchor constant:6],
-		[cell.defaultMark.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor constant:-6]]];
-	if (usage != nil || isDefault)
-		// The command on the whole width, and what the shape is for below it with the mark of the default shape after
-		// it: the command keeps the room it needs.
-		[NSLayoutConstraint activateConstraints:@[
-			[cell.label.topAnchor constraintEqualToAnchor:cell.topAnchor constant:5],
-			[cell.label.trailingAnchor constraintLessThanOrEqualToAnchor:cell.trailingAnchor constant:-6],
-			[cell.defaultMark.topAnchor constraintEqualToAnchor:cell.label.bottomAnchor constant:1]]];
-	if (usage != nil)
-		[NSLayoutConstraint activateConstraints:@[
-			[cell.usage.topAnchor constraintEqualToAnchor:cell.label.bottomAnchor constant:1],
-			[cell.usage.leadingAnchor constraintEqualToAnchor:cell.label.leadingAnchor],
-			[cell.usage.trailingAnchor constraintLessThanOrEqualToAnchor:(isDefault ? cell.defaultMark.leadingAnchor : cell.trailingAnchor) constant:-6]]];
-	else if (!isDefault)
-		[NSLayoutConstraint activateConstraints:@[
-			[cell.label.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
-			[cell.label.trailingAnchor constraintLessThanOrEqualToAnchor:cell.trailingAnchor constant:-6]]];
-	return cell;
-}
-
-// A row of a shape with what it is for, or of the default shape, is two lines and a bit taller.
-- (CGFloat)tableView:(NSTableView *)tableView heightOfRow:(NSInteger)row
-{
-	if (tableView != self.shapeTable)
-		return tableView.rowHeight;
-	NSArray<TSLaTeXPanelShape *> *shapes = [self currentButton].shapes;
-	TSLaTeXPanelShape *shape = row >= 0 && row < (NSInteger)[shapes count] ? shapes[(NSUInteger)row] : nil;
-	TSLaTeXPanelButton *button = [self currentButton];
-	BOOL isDefault = shape != nil && button.defaultShapeIdentifier != nil && TSLaTeXPanelIdentifiersMatch(shape.identifier, button.defaultShapeIdentifier);
-	return isDefault || ([shape isUsable] && [self.store.catalog usageOfShape:shape language:[self language]] != nil) ? 48 : tableView.rowHeight;
+	NSString *identifier = column.identifier;
+	if ([identifier isEqualToString:TSFrontColumn]) {
+		NSButton *radio = [NSButton radioButtonWithTitle:@"" target:self action:@selector(frontClicked:)];
+		radio.state = [shape.identifier isEqualToString:button.displayedShape.identifier ?: @""] ? NSControlStateValueOn : NSControlStateValueOff;
+		radio.enabled = [shape isUsable] && [self canChange];
+		radio.accessibilityLabel = [self titleOfShape:shape];
+		return [self centered:radio height:0 inset:9];
+	}
+	if ([identifier isEqualToString:TSDisplayColumn]) {
+		NSImage *picture = [TSLaTeXPanelPictures pictureNamed:shape.shownPictureName];
+		if (picture != nil) {
+			NSImageView *image = [NSImageView imageViewWithImage:picture];
+			image.imageScaling = NSImageScaleProportionallyDown;
+			image.accessibilityLabel = [self titleOfShape:shape];
+			[image.widthAnchor constraintEqualToConstant:MAX(0, MIN(picture.size.width, column.width - 6))].active = YES;
+			return [self centered:image height:22 inset:2];
+		}
+		NSTextField *title = [NSTextField labelWithString:[self titleOfShape:shape]];
+		title.lineBreakMode = NSLineBreakByTruncatingTail;
+		if (![self hasOwnTitle:shape])
+			title.textColor = [NSColor secondaryLabelColor];
+		[title setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+		return [self centered:title height:0 inset:2];
+	}
+	NSTextField *content = [NSTextField labelWithAttributedString:[TSKeyBindingsController displayStringForOutput:shape.command font:[TSKeyBindingsController outputFont]]];
+	content.lineBreakMode = NSLineBreakByTruncatingTail;
+	content.maximumNumberOfLines = 1;
+	content.usesSingleLineMode = YES;
+	content.cell.wraps = NO;
+	[content setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+	return [self centered:content height:0 inset:2];
 }
 
 - (void)tableViewSelectionDidChange:(NSNotification *)notification
@@ -2341,14 +1609,14 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	if (self.syncing || notification.object != self.shapeTable)
 		return;
 	NSInteger row = [self.shapeTable selectedRow];
-	NSArray *shapes = [self currentButton].shapes;
+	NSArray<TSLaTeXPanelShape *> *shapes = [self currentButton].shapes;
 	if (row >= 0 && row < (NSInteger)[shapes count])
-		[self selectShape:((TSLaTeXPanelShape *)shapes[(NSUInteger)row]).identifier];
+		[self selectShape:shapes[(NSUInteger)row].identifier];
 }
 
 - (id<NSPasteboardWriting>)tableView:(NSTableView *)tableView pasteboardWriterForRow:(NSInteger)row
 {
-	if (tableView != self.shapeTable || ![self canChange])
+	if (![self canChange])
 		return nil;
 	NSPasteboardItem *item = [[NSPasteboardItem alloc] init];
 	[item setString:[@(row) stringValue] forType:TSShapeRowType];
@@ -2358,7 +1626,7 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 - (NSDragOperation)tableView:(NSTableView *)tableView validateDrop:(id<NSDraggingInfo>)info proposedRow:(NSInteger)row
 	   proposedDropOperation:(NSTableViewDropOperation)operation
 {
-	if (tableView != self.shapeTable || [info draggingSource] != tableView)
+	if ([info draggingSource] != tableView)
 		return NSDragOperationNone;
 	[tableView setDropRow:row dropOperation:NSTableViewDropAbove];
 	return NSDragOperationMove;
@@ -2384,16 +1652,6 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	[self selectButton:identifier];
 }
 
-- (void)gridDidAskToAddButton:(TSLaTeXPanelButtonGrid *)grid
-{
-	[self addButton:grid];
-}
-
-- (void)grid:(TSLaTeXPanelButtonGrid *)grid moveButtonAtIndex:(NSUInteger)from toIndex:(NSUInteger)to
-{
-	[self moveCustomButtonAtIndex:from toIndex:to];
-}
-
 - (void)grid:(TSLaTeXPanelButtonGrid *)grid addButtonAtTag:(NSInteger)tag
 {
 	[self addButtonAtTag:tag];
@@ -2404,14 +1662,65 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	[self moveButton:identifier toTag:tag];
 }
 
+- (void)grid:(TSLaTeXPanelButtonGrid *)grid swapButton:(NSString *)identifier withButton:(NSString *)other
+{
+	[self swapButton:identifier withButton:other];
+}
+
+// A double click tries the button in the test document, as the panel would insert it.
+- (void)grid:(TSLaTeXPanelButtonGrid *)grid insertButton:(NSString *)identifier
+{
+	[self selectButton:identifier];
+	[self insertShape:[self currentButton].displayedShape];
+}
+
+// The chevron: the shapes of the button, the one chosen goes to the front and into the test document.
+- (void)grid:(TSLaTeXPanelButtonGrid *)grid showShapesOfButton:(NSString *)identifier below:(NSRect)cellFrame
+{
+	TSLaTeXPanelButton *button = [self shownButton:identifier inGroup:self.group];
+	if (button == nil)
+		return;
+	self.menuButton = identifier;
+	NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+	menu.autoenablesItems = NO;
+	for (TSLaTeXPanelShape *shape in button.usableShapes) {
+		NSMenuItem *item = [menu addItemWithTitle:[self titleOfShape:shape] action:@selector(chooseFromMenu:) keyEquivalent:@""];
+		item.target = self;
+		item.representedObject = shape.identifier;
+		item.state = [shape.identifier isEqualToString:button.displayedShape.identifier ?: @""] ? NSControlStateValueOn : NSControlStateValueOff;
+		NSString *usage = [self.store.catalog usageOfShape:shape language:[self language]];
+		if ([usage length])
+			if (@available(macOS 14.4, *))
+				item.subtitle = usage;
+		NSImage *picture = [TSLaTeXPanelPictures pictureNamed:shape.shownPictureName];
+		if (picture != nil) {
+			NSImage *small = [picture copy];
+			CGFloat scale = MIN(1, 24 / MAX(picture.size.height, 1));
+			small.size = NSMakeSize(picture.size.width * scale, picture.size.height * scale);
+			item.image = small;
+		}
+	}
+	[menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(NSMinX(cellFrame), NSMaxY(cellFrame) + 2) inView:grid];
+}
+
+- (void)chooseFromMenu:(NSMenuItem *)sender
+{
+	NSString *identifier = self.menuButton, *shape = sender.representedObject;
+	if (identifier == nil || ![shape isKindOfClass:[NSString class]])
+		return;
+	if (!TSLaTeXPanelIdentifiersMatch(identifier, self.buttonIdentifier))
+		[self selectButton:identifier];
+	[self chooseShape:shape];
+	[self insertShape:[[self currentButton] shapeWithIdentifier:shape]];
+}
+
 - (NSArray<NSAccessibilityCustomAction *> *)grid:(TSLaTeXPanelButtonGrid *)grid accessibilityActionsOfButton:(NSString *)identifier
 {
 	return [self accessibilityActionsOfButton:identifier];
 }
 
-// VoiceOver's ways to what the pointer does to a button (§4.7): Reset Button to Default when it can be used, Delete
-// Button for a button that can be deleted, and a move to each empty place of its page it can go to (the drag). Made
-// from the store as it is; each finds its button again by its ID when used.
+// VoiceOver's ways to what the pointer does to a button: Restore Default… or Delete Button…, and a move to each empty
+// place of its page a custom button can go to (the drag).
 - (NSArray<NSAccessibilityCustomAction *> *)accessibilityActionsOfButton:(NSString *)identifier
 {
 	TSLaTeXPanelStore *store = self.store;
@@ -2420,29 +1729,19 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 		return @[];
 	NSMutableArray<NSAccessibilityCustomAction *> *actions = [NSMutableArray array];
 	__weak TSLaTeXPanelPaneController *weakSelf = self;
-	BOOL (^choose)(void) = ^BOOL{
-		TSLaTeXPanelPaneController *pane = weakSelf;
-		if (pane == nil || [pane.store buttonWithIdentifier:identifier] == nil)
-			return NO;
-		NSString *group = [pane.store buttonWithIdentifier:identifier].group;
-		if (![group isEqualToString:pane.group] || !TSLaTeXPanelIdentifiersMatch(pane.buttonIdentifier, identifier))
-			[pane showGroup:group button:identifier];
-		return TSLaTeXPanelIdentifiersMatch(pane.buttonIdentifier, identifier);
-	};
-	if (!TSLaTeXPanelIsUserIdentifier(identifier) && [store canChangeButton:identifier] && [store hasStoredEntryForButton:identifier])
-		[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:NSLocalizedString(@"Reset Button to Default", @"Settings › LaTeX Panel: resets the button chosen") handler:^BOOL{
-			if (!choose())
+	BOOL user = TSLaTeXPanelIsUserIdentifier(identifier);
+	if (user ? [store canDeleteButton:identifier] : [store isButtonContentChanged:identifier] && [store canChangeButton:identifier]) {
+		NSString *name = user ? NSLocalizedString(@"Delete Button…", @"Settings › LaTeX Panel: deletes the custom button chosen")
+			: NSLocalizedString(@"Restore Default…", @"Settings › LaTeX Panel: puts the button chosen back as TeXShop comes with it");
+		[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:name handler:^BOOL{
+			TSLaTeXPanelPaneController *pane = weakSelf;
+			if (pane == nil || [pane.store buttonWithIdentifier:identifier] == nil)
 				return NO;
-			[weakSelf resetButton:nil];
+			[pane showGroup:[pane.store buttonWithIdentifier:identifier].group button:identifier];
+			[pane resetOrDeleteButton:nil];
 			return YES;
 		}]];
-	if ([store canDeleteButton:identifier])
-		[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:NSLocalizedString(@"Delete Button", @"Settings › LaTeX Panel: deletes a custom button") handler:^BOOL{
-			if (!choose())
-				return NO;
-			[weakSelf removeButton:nil];
-			return YES;
-		}]];
+	}
 	NSString *group = nil;
 	if ([store isPlacedButton:identifier group:&group tag:NULL] && group != nil && [store canMoveButton:identifier]) {
 		NSArray<NSNumber *> *tags = [store.catalog tagsOfGroup:group];

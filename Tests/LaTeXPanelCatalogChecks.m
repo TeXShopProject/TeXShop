@@ -214,14 +214,18 @@ static void CheckTitleRules(void)
 	Check([[Catalog faceOfButton:Button(@"Symbols.52") language:nil].pictureName isEqual:@"m7"] && [[Catalog faceOfButton:Button(@"Symbols.52") language:nil].title isEqual:@""]
 		  && [[Catalog faceOfButton:[Button(@"Symbols.52") buttonWithChosenShapeIdentifier:@"Symbols.52/varnothing"] language:nil].pictureName isEqual:Shape(@"Symbols.52/varnothing").pictureName],
 		  @"main titles: a symbol shows the picture of the shape chosen");
-	// A shape whose command changed: its title and its name from the command, its picture and its translated title gone.
+	// A shape whose command changed keeps the title, the name and the picture it came with (a title or an icon of the
+	// user's is what changes them).
 	TSLaTeXPanelButton *textsl = [Button(@"Typeface.3") buttonWithCommand:@"\\textsl{#SEL##INS#}" ofShape:@"Typeface.3/textsc"];
-	Check([[Catalog faceOfButton:textsl language:@"ja"].title isEqual:@"\\textsl"] && [[Catalog nameOfShape:textsl.shapes[0] language:@"ja"] isEqual:@"\\textsl"]
-		  && [[Catalog faceOfButton:textsl language:@"ja"].accessibilityLabel isEqual:@"\\textsl"], @"titles: \\textsc changed to \\textsl is \\textsl, title and name");
+	Check([[Catalog faceOfButton:textsl language:@"ja"].title isEqual:[Catalog faceOfButton:Button(@"Typeface.3") language:@"ja"].title]
+		  && [[Catalog nameOfShape:textsl.shapes[0] language:@"ja"] isEqual:[Catalog nameOfShape:Shape(@"Typeface.3/textsc") language:@"ja"]],
+		  [NSString stringWithFormat:@"titles: \\textsc changed to \\textsl keeps its title and name (%@, %@)", [Catalog faceOfButton:textsl language:@"ja"].title, [Catalog nameOfShape:textsl.shapes[0] language:@"ja"]]);
 	TSLaTeXPanelButton *sin = [Button(@"Functions.0") buttonWithCommand:@"\\arcsin " ofShape:@"Functions.0/sin"];
-	Check([[Catalog faceOfButton:sin language:nil].title isEqual:@"\\arcsin"], @"titles: sin changed to \\arcsin no longer shows sin");
+	Check([[Catalog faceOfButton:sin language:nil].title isEqual:[Catalog faceOfButton:Button(@"Functions.0") language:nil].title], @"titles: sin changed to \\arcsin keeps the title sin");
 	TSLaTeXPanelButton *empty = [Button(@"Symbols.52") buttonWithCommand:@"\\varnothing{}" ofShape:@"Symbols.52/emptyset"];
-	Check([Catalog faceOfButton:empty language:nil].pictureName == nil && [[Catalog faceOfButton:empty language:nil].title isEqual:@"\\varnothing"], @"titles: a symbol whose command changed shows the name of its command");
+	Check([[Catalog faceOfButton:empty language:nil].pictureName isEqual:@"m7"], @"titles: a symbol whose command changed keeps its picture");
+	TSLaTeXPanelButton *titled = [empty buttonWithShapes:@[[[empty.shapes.firstObject shapeWithTitle:@"\\vn"] shapeWithIconName:nil prefersTitle:YES], empty.shapes[1]]];
+	Check([Catalog faceOfButton:titled language:nil].pictureName == nil && [[Catalog faceOfButton:titled language:nil].title isEqual:@"\\vn"], @"titles: a title of the user's shows instead of the picture");
 
 	// The names of the shapes: the translated title of the language (Base when it has none), else the short title,
 	// else rules iii and iv.
@@ -276,9 +280,10 @@ static void CheckTitleRules(void)
 	Check([Catalog usageOfShape:Shape(@"Math.0/shape") language:@"ja"] == nil && [Catalog usageOfShape:Shape(@"Symbols.52/emptyset") language:nil] == nil && [Catalog usageOfShape:Shape(@"Functions.0/sin") language:@"ja"] == nil, @"descriptions: none for a shape without any");
 	TSLaTeXPanelButton *cases = [Button(@"Environments.12") buttonWithCommand:@"\\begin{cases} #SEL##INS# \\end{cases}" ofShape:@"Environments.12/cases"];
 	TSLaTeXPanelButton *frac = [Button(@"Math.3") buttonWithCommand:@"\\frac{#SEL##INS#}{}" ofShape:@"Math.3/frac"];
-	Check([Catalog usageOfShape:cases.shapes[0] language:@"ja"] == nil && [Catalog usageOfShape:frac.shapes[0] language:@"ja"] == nil
-		  && [Catalog usageOfShape:UserButton(TSLaTeXPanelGroupCustomized, nil, @"\\frac{#SEL##INS#}{\u2022}").shapes[0] language:@"ja"] == nil,
-		  @"descriptions: none for a shape whose command changed, nor for one of the user's (with marks too)");
+	NSString *casesUsage = [Catalog usageOfShape:cases.shapes[0] language:@"ja"], *fracUsage = [Catalog usageOfShape:frac.shapes[0] language:@"ja"];
+	NSString *userUsage = [Catalog usageOfShape:UserButton(TSLaTeXPanelGroupCustomized, nil, @"\\frac{#SEL##INS#}{\u2022}").shapes[0] language:@"ja"];
+	Check([casesUsage isEqual:[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"]] && [fracUsage isEqual:marks] && userUsage == nil,
+		  [NSString stringWithFormat:@"descriptions: a shape whose command changed keeps the one it came with; none for one of the user's (with marks too) (%@ / %@ / %@)", casesUsage, fracUsage, userUsage]);
 	// The description of the marks comes exactly with the shapes that have marks.
 	NSUInteger marked = 0;
 	NSString *markUsage = [Catalog markUsageInLanguage:nil];

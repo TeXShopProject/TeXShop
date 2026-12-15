@@ -12,9 +12,12 @@ def sources(root, names=NAMES):
 def key_binding_sources(root):
     return [root/'Sources/Settings/TSKeyBindingsController.m', root/'Sources/App/GlobalData.m', root/'Sources/Editor/TSMarkMenu.m', root/'Sources/Utilities/TSHelpAnchor.m', root/'Sources/Editor/TSPlaceholderToken.m', *latexpanel_sources(root)]
 
-# Settings › LaTeX Panel and the store, catalog and layout it shares with the panel.
+# Settings › LaTeX Panel and the store, catalog and layout it shares with the panel; its sheet of icons, and its test
+# document with what it inserts by (the source's look comes with theme_preview_sources).
 def latexpanel_sources(root):
-    return [root/'Sources/Settings/TSLaTeXPanelPaneController.m', root/'Sources/Settings/TSLaTeXPanelButtonGrid.m', *(root/'Sources/Panels'/(n+'.m') for n in ['TSLaTeXPanelStore','TSLaTeXPanelCatalog','TSLaTeXPanelButton','TSLaTeXPanelLayout'])]
+    return [root/'Sources/Settings/TSLaTeXPanelPaneController.m', root/'Sources/Settings/TSLaTeXPanelButtonGrid.m', root/'Sources/Settings/TSLaTeXPanelIconPicker.m',
+            *(root/'Sources/Panels'/(n+'.m') for n in ['TSLaTeXPanelStore','TSLaTeXPanelCatalog','TSLaTeXPanelButton','TSLaTeXPanelLayout']),
+            root/'Sources/Editor/TSTestDocumentView.m', *(root/'Sources/Utilities'/n for n in ['TSSpecialInsertion.m','NSMutableString-Extras.m','NSText-Extras.m'])]
 
 def bundles(root, temp, names=NAMES, product=None, dock=False):
     compiled=temp/'compiled';compiled.mkdir()

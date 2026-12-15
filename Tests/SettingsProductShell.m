@@ -22,6 +22,8 @@
 #import "TSLaTeXPanelPaneController.h"
 #import "PanelEnvironment.h"
 #import "TSLaTeXPanelButtonGrid.h"
+#import "TSLaTeXPanelIconPicker.h"
+#import "TSTestDocumentView.h"
 #import "TSLaTeXPanelStore.h"
 #import "TSSettingsSidebarRow.h"
 #import "TSSettingsSearch.h"
@@ -500,7 +502,51 @@ int main(int argc,char **argv){@autoreleasepool{
   }
   Check(labelled.count==2,[NSString stringWithFormat:@"\\circ finds Math.29 and Symbols.38 as two results %@",labelled]);
   [shell setSettingsSearchQuery:@""];
+  // Pictures of the pane as it is used (with an output folder only): a button TeXShop comes with, a custom button with
+  // its tokens, the search, the sheet of icons (both kinds) and the test document after Test, in both appearances.
+  if(argc>2){
+   NSString *directory=@(argv[2]);
+   latex.alertPresenter=^(NSAlert *alert,void (^completion)(NSModalResponse)){completion(NSAlertSecondButtonReturn);};
+   latex.iconSheetPresenter=^(TSLaTeXPanelIconPicker *picker){[picker cancel:nil];};
+   NSView *view=latex.view;
+   void (^save)(NSView *,NSString *)=^(NSView *what,NSString *name){
+    for(NSString *appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
+     shell.window.appearance=[NSAppearance appearanceNamed:appearance];what.appearance=[NSAppearance appearanceNamed:appearance];
+     [shell.window.contentView layoutSubtreeIfNeeded];[what.window.contentView layoutSubtreeIfNeeded];
+     Save(what,[directory stringByAppendingPathComponent:[NSString stringWithFormat:@"latexpanel-%@-%@.png",name,[appearance isEqual:NSAppearanceNameAqua]?@"light":@"dark"]]);
+    }
+    what.appearance=nil;
+   };
+   [latex showGroup:@"Symbols" button:@"Symbols.52"];
+   save(view,@"1-builtin");
+   [latex showGroup:@"Customized" button:nil];
+   [latex addButtonAtTag:20];
+   [latex typeCommand:@"\\frac{#SEL#}{#INS#}•"];
+   [latex addButtonAtTag:21];
+   [latex typeCommand:@"\\mathbb{#SEL#}"];
+   [latex typeTitle:@"ℝ"];
+   [latex showGroup:@"Customized" button:[latex.store placedButtonOfTag:20 inGroup:@"Customized"].identifier];
+   save(view,@"2-custom");
+   [latex showGroup:@"Math" button:@"Math.0"];
+   [latex setSearchText:@"frac"];
+   save(view,@"3-search");
+   [latex setSearchText:@""];
+   [latex showGroup:@"Greek" button:nil];
+   [latex selectButton:[latex.store buttonOfTag:0 inGroup:@"Greek"].identifier];
+   TSLaTeXPanelIconPicker *picker=latex.iconPicker;
+   [picker prepareWithIcon:nil command:@"\\alpha "];
+   save(picker.panel.contentView,@"4-icons-latex");
+   [picker showKind:TSLaTeXPanelIconKindSymbols];
+   [picker setFilter:@"arrow"];
+   save(picker.panel.contentView,@"5-icons-symbols");
+   [picker setFilter:@""];
+   [latex showGroup:@"Customized" button:[latex.store placedButtonOfTag:20 inGroup:@"Customized"].identifier];
+   [latex testShape:nil];
+   save(view,@"6-test");
+   [latex.testDocument resetText];
+  }
   TSIsolatedAppKitDefaults.values=[remembered mutableCopy];
+  [latex.store takeInStoredValue];
  }
  {
   // The paper of light pages has its own heading, in the Background column right above the

@@ -232,12 +232,26 @@ NSString *TSLaTeXPanelCommandName(NSString *command)
 - (instancetype)initWithIdentifier:(NSString *)identifier command:(NSString *)command
 					defaultCommand:(NSString *)defaultCommand pictureName:(NSString *)pictureName
 {
+	return [self initWithIdentifier:identifier command:command defaultCommand:defaultCommand pictureName:pictureName
+							  title:nil usage:nil iconName:nil prefersTitle:NO];
+}
+
+- (instancetype)initWithIdentifier:(NSString *)identifier command:(NSString *)command defaultCommand:(NSString *)defaultCommand
+					   pictureName:(NSString *)pictureName title:(NSString *)title usage:(NSString *)usage
+						  iconName:(NSString *)iconName prefersTitle:(BOOL)prefersTitle
+{
 	if ((self = [super init])) {
 		_identifier = [identifier copy];
 		_command = [command copy];
 		_defaultCommand = [defaultCommand copy];
 		// No picture is nil, never an empty name.
 		_pictureName = [pictureName length] ? [pictureName copy] : nil;
+		_title = [title copy];
+		_usage = [usage copy];
+		// The picture it came with is no icon of its own.
+		_iconName = [iconName length] && ![iconName isEqualToString:_pictureName ?: @""] ? [iconName copy] : nil;
+		// Showing the title is kept only where there is an icon to show instead.
+		_prefersTitle = prefersTitle && (_iconName ?: _pictureName) != nil;
 	}
 	return self;
 }
@@ -257,15 +271,49 @@ NSString *TSLaTeXPanelCommandName(NSString *command)
 	return self.defaultCommand != nil;
 }
 
+- (NSString *)effectivePictureName
+{
+	return self.iconName ?: self.pictureName;
+}
+
 - (NSString *)shownPictureName
 {
-	NSString *defaultCommand = self.defaultCommand;
-	return defaultCommand != nil && [self.command isEqualToString:defaultCommand] ? self.pictureName : nil;
+	return self.prefersTitle ? nil : self.effectivePictureName;
+}
+
+- (BOOL)isBlank
+{
+	return [self.command length] == 0 && [self.title length] == 0 && [self.usage length] == 0 && self.effectivePictureName == nil;
 }
 
 - (TSLaTeXPanelShape *)shapeWithCommand:(NSString *)command
 {
-	return [[TSLaTeXPanelShape alloc] initWithIdentifier:self.identifier command:command defaultCommand:self.defaultCommand pictureName:self.pictureName];
+	return [[TSLaTeXPanelShape alloc] initWithIdentifier:self.identifier command:command defaultCommand:self.defaultCommand pictureName:self.pictureName
+												   title:self.title usage:self.usage iconName:self.iconName prefersTitle:self.prefersTitle];
+}
+
+- (TSLaTeXPanelShape *)shapeWithTitle:(NSString *)title
+{
+	return [[TSLaTeXPanelShape alloc] initWithIdentifier:self.identifier command:self.command defaultCommand:self.defaultCommand pictureName:self.pictureName
+												   title:title usage:self.usage iconName:self.iconName prefersTitle:self.prefersTitle];
+}
+
+- (TSLaTeXPanelShape *)shapeWithUsage:(NSString *)usage
+{
+	return [[TSLaTeXPanelShape alloc] initWithIdentifier:self.identifier command:self.command defaultCommand:self.defaultCommand pictureName:self.pictureName
+												   title:self.title usage:usage iconName:self.iconName prefersTitle:self.prefersTitle];
+}
+
+- (TSLaTeXPanelShape *)shapeWithIconName:(NSString *)iconName prefersTitle:(BOOL)prefersTitle
+{
+	return [[TSLaTeXPanelShape alloc] initWithIdentifier:self.identifier command:self.command defaultCommand:self.defaultCommand pictureName:self.pictureName
+												   title:self.title usage:self.usage iconName:iconName prefersTitle:prefersTitle];
+}
+
+- (TSLaTeXPanelShape *)shapeAsItCame
+{
+	return [[TSLaTeXPanelShape alloc] initWithIdentifier:self.identifier command:self.defaultCommand ?: @"" defaultCommand:self.defaultCommand
+											 pictureName:self.pictureName];
 }
 
 static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
@@ -281,7 +329,9 @@ static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 		return NO;
 	TSLaTeXPanelShape *other = object; // Swift: object as? TSLaTeXPanelShape
 	return [self.identifier isEqualToString:other.identifier] && [self.command isEqualToString:other.command]
-		&& TSEqualOrBothNil(self.defaultCommand, other.defaultCommand) && TSEqualOrBothNil(self.pictureName, other.pictureName);
+		&& TSEqualOrBothNil(self.defaultCommand, other.defaultCommand) && TSEqualOrBothNil(self.pictureName, other.pictureName)
+		&& TSEqualOrBothNil(self.title, other.title) && TSEqualOrBothNil(self.usage, other.usage)
+		&& TSEqualOrBothNil(self.iconName, other.iconName) && self.prefersTitle == other.prefersTitle;
 }
 
 - (NSUInteger)hash
@@ -433,7 +483,8 @@ static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 	NSString *chosen = nil;
 	for (TSLaTeXPanelShape *shape in self.shapes) {
 		TSLaTeXPanelShape *copy = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:shape.command
-																defaultCommand:nil pictureName:nil];
+																defaultCommand:nil pictureName:nil title:shape.title usage:shape.usage
+																	  iconName:shape.effectivePictureName prefersTitle:shape.prefersTitle];
 		if (chosen == nil && TSLaTeXPanelIdentifiersMatch(self.chosenShapeIdentifier, shape.identifier))
 			chosen = copy.identifier;
 		[shapes addObject:copy];

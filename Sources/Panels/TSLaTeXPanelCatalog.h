@@ -111,17 +111,23 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
 /// The name of a button: the name the user gave it, else the name of the shape it shows (nameOfShape:language:), else
 /// the title it shows without a usable shape.
 - (NSString *)nameOfButton:(TSLaTeXPanelButton *)button language:(nullable NSString *)language;
-/// The name of a shape (menus, the settings' list of shapes, tooltips, VoiceOver): for a shape TeXShop comes with that
-/// inserts what it came with, its title in the language, else its short title; else, and for a shape changed or of the
-/// user's, the name of what it inserts or its text title (rules iii and iv).
+/// The name of a shape (menus, tooltips, VoiceOver): the title given it; else, with none given, for a shape TeXShop
+/// comes with its title in the language, else its short title; else the name of what it inserts or its text title
+/// (rules iii and iv). Changing the command does not change a title.
 - (NSString *)nameOfShape:(TSLaTeXPanelShape *)shape language:(nullable NSString *)language;
+/// The title a shape TeXShop comes with has when none is given (rule ii): International its title in the language, the
+/// Document page none, the others their short titles; nil for none and for a shape of the user's.
+- (nullable NSString *)defaultTitleOfShape:(TSLaTeXPanelShape *)shape group:(NSString *)group language:(nullable NSString *)language;
+/// The title a shape shows: the one given, else (none given) its default title, else the name of what it inserts or a
+/// few of its characters (TSLaTeXPanelDerivedTitle).
+- (NSString *)titleOfShape:(TSLaTeXPanelShape *)shape group:(NSString *)group language:(nullable NSString *)language;
 /// The name of a usable shape of a button in the chevron's and the right-click menus and the VoiceOver actions: its
 /// name (nameOfShape:language:), told apart from the names of the button's other usable shapes by
 /// TSLaTeXPanelDistinctNames with their places among them. A shape the button cannot use has its name alone.
 - (NSString *)nameOfShape:(TSLaTeXPanelShape *)shape inButton:(TSLaTeXPanelButton *)button language:(nullable NSString *)language;
-/// What a shape is for: for a shape TeXShop comes with that inserts what it came with, the description of where its
-/// button is used (Mode md, mt), then its own, then what its marks are for when it has any, in the language (Base when
-/// the language has none); nil when it has none of them, and for a shape changed or of the user's.
+/// What a shape is for: the description given it (nil for an empty one); else, with none given, for a shape TeXShop
+/// comes with the description of where its button is used (Mode md, mt), then its own, then what its marks are for
+/// when it came with any, in the language (Base when the language has none); nil when it has none of them.
 - (nullable NSString *)usageOfShape:(TSLaTeXPanelShape *)shape language:(nullable NSString *)language;
 
 /// The matrix of a group: rows, columns and the tags of its cells from the top left, row by row.
