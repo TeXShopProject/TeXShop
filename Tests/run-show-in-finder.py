@@ -17,7 +17,8 @@
 - Old KeyEquivalents.plist positions do not count the new item.
 - The production method finderURLsForFiles: runs unchanged in an off-screen harness on files in
   its own TMPDIR: a missing file, a folder of the same name, a PDF the Preview has not read (or
-  could not read: notePDFLoadedAtPath: records only a PDF the Preview shows), or an
+  could not read: notePDFLoadedAtPath: and applyExternalPDFPath: record only a PDF the Preview
+  shows), or an
   unsaved document is left out, the same file is selected once, and a PDF opened by itself is the
   document's own file. Nothing is shown;
   the harness does not call the Finder, and touches no defaults.
@@ -40,6 +41,8 @@ MUTATIONS = {
     'unread-pdf': ("NSString *pdfPath = [self documentIsPDF] ? sourcePath : self.loadedPDFPath;", "NSString *pdfPath = [self shownPDFPath];"),
     # The PDF the title names is selected, though the Preview has not read it.
     'title-pdf': ("NSString *pdfPath = [self documentIsPDF] ? sourcePath : self.loadedPDFPath;", "NSString *pdfPath = [self documentIsPDF] ? sourcePath : self.previewTitlePath;"),
+    # A PDF read again on its own after an outside change is not recorded.
+    'external-load': ("    [self.myPDFKitView reShowWithDocument:replacement];\n    self.loadedPDFPath = self.myPDFKitView.document != nil ? path : nil;\n", "    [self.myPDFKitView reShowWithDocument:replacement];\n"),
     # A PDF that could not be read counts as read.
     'failed-load': ("self.loadedPDFPath = self.myPDFKitView.document != nil ? path : nil;", "self.loadedPDFPath = path;"),
     # A panel that reaches the document selects its source.
@@ -169,6 +172,8 @@ if 'if ([self sourceWindowIsKey])\n\t\t[self showFilesInFinder: TSFinderFilesSou
     fail('the source window selects its source, for the menu and its check; panels that reach the document do not')
 if 'self.loadedPDFPath = self.myPDFKitView.document != nil ? path : nil;' not in production_method(document, '- (void)notePDFLoadedAtPath:'):
     fail('the PDF the Preview has read is recorded when it is read, and forgotten when it could not be read')
+if '[self.myPDFKitView reShowWithDocument:replacement];\n    self.loadedPDFPath = self.myPDFKitView.document != nil ? path : nil;' not in production_method(document, '- (void)applyExternalPDFPath:'):
+    fail('a PDF the Preview reads again on its own, after it changed outside TeXShop, is recorded as read')
 replace = texts['TSMultipleReplaceWindowController.m']
 if 'showInFinder:' in replace or 'action:@selector(showSetsInFinder:)' not in replace:
     fail('File › Show in Finder never reaches Multiple Replace, which shows its sets with an action of its own')

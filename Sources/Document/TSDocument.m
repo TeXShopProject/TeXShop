@@ -9069,6 +9069,7 @@ if (! useFullSplitWindow) {
     if (split)
         [self.myPDFKitView2 prepareSecond];
     [self.myPDFKitView reShowWithDocument:replacement];
+    self.loadedPDFPath = self.myPDFKitView.document != nil ? path : nil;
     if (split) {
         [self.myPDFKitView2 setDocument:self.myPDFKitView.document];
         [self.myPDFKitView2 reShowForSecond];
