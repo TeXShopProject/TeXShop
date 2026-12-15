@@ -3949,6 +3949,11 @@ else {
     [self.logWindow close];
     [scrapPDFWindow close];
     [scrapWindow close];
+    // The dividers take what they put into the windows out again here, on the main thread: the last
+    // reference to the document can go away on another thread (#107).
+    [self.fullSplitDivider tearDown];
+    [self.sourceSplitDivider tearDown];
+    [self.pdfKitWindow.previewSplitDivider tearDown];
     // The shared color and font panels close only if this document's annotation toolbar opened
     // them and they still serve it (annotationWindowWillClose: above).
 	

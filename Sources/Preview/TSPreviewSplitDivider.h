@@ -28,6 +28,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithSplitView:(NSSplitView *)splitView;
 - (instancetype)init NS_UNAVAILABLE;
 
+// Takes the divider's mark out of the window and stops following the split view, on the main thread,
+// when its document closes: the last reference to a closed document can go away on another thread (#107).
+- (void)tearDown;
+
 // Called when the user lets go of the divider with a part shrunk away: the part, and the lengths
 // of the two parts along the split (the band under the toolbar left out) when the drag started.
 @property (copy, nullable) void (^partFolded)(NSView *part, NSArray<NSNumber *> *lengthsBefore);
@@ -90,9 +94,16 @@ static NSString * const TSSplitDividerColorsDidChangeNotification = @"TSSplitDiv
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 // Puts the mark over the divider again, or hides it.
 - (void)place;
+// Takes the mark out of the window for good when its divider goes: it no longer follows the split view.
+- (void)takeAway;
 // The gray of the band beside parts that show these colors, and that of the grip on it.
 + (NSColor *)bandColorBesideColors:(NSArray<NSColor *> *)colors;
 + (NSColor *)gripColorOnBand:(NSColor *)band;
 @end
+
+// Runs a block on the main thread: at once on it, or later from another thread. A divider takes what it
+// put into its window out again this way, as AppKit wants, also when the last reference to it goes away
+// on another thread (#107).
+FOUNDATION_EXPORT void TSRunOnMainThread(dispatch_block_t block);
 
 NS_ASSUME_NONNULL_END

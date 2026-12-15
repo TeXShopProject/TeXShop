@@ -54,10 +54,10 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
 @property (weak) NSSplitView *splitView;
 @property (weak) NSView *sourceView;
 @property BOOL restoring;
-@property (strong) TSFullSplitEdgeHandle *edgeHandle;
-@property (strong) TSSplitDividerMark *mark;
+@property (strong, nullable) TSFullSplitEdgeHandle *edgeHandle;
+@property (strong, nullable) TSSplitDividerMark *mark;
 @property (strong, nullable) TSFullSplitRevealTab *revealTab;
-@property (strong) NSArray<NSLayoutConstraint *> *revealTabPlacement;
+@property (strong, nullable) NSArray<NSLayoutConstraint *> *revealTabPlacement;
 @property TSFullSplitFold lastFold;
 // The minimum widths of the two sides, as constraints the divider stops at.
 @property (strong) NSArray<NSLayoutConstraint *> *minimumWidths;
@@ -67,6 +67,8 @@ typedef NS_ENUM(NSInteger, TSFullSplitFold) {
 @property CGFloat pressOffset;
 @property (strong, nullable) id pressMonitor;
 @property BOOL folding;
+// Whether the divider has been taken out of its window (tearDown).
+@property BOOL tornDown;
 // A drag of the divider going on, and what was remembered when it started.
 @property BOOL dragging;
 @property (strong, nullable) id rememberedAtDragStart;
@@ -336,17 +338,50 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
     return self;
 }
 
+- (void)tearDown
+{
+    if (self.tornDown)
+        return;
+    self.tornDown = YES;
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self];
+    [self takeOutOfWindow];
+    self.minimumWidths = @[];
+    self.pressMonitor = nil;
+    self.edgeHandle = nil;
+    self.mark = nil;
+    self.revealTabPlacement = nil;
+    self.revealTab = nil;
+}
+
+// The minimum widths, the watch on presses of the mouse button, and the views over the divider
+// out of the window.
+- (void)takeOutOfWindow
+{
+    NSMutableArray<NSLayoutConstraint *> *constraints = [NSMutableArray arrayWithArray:_minimumWidths ?: @[]];
+    [constraints addObjectsFromArray:_revealTabPlacement ?: @[]];
+    id monitor = _pressMonitor;
+    NSMutableArray<NSView *> *views = [NSMutableArray array];
+    if (_edgeHandle != nil)
+        [views addObject:_edgeHandle];
+    if (_revealTab != nil)
+        [views addObject:_revealTab];
+    TSSplitDividerMark *mark = _mark;
+    TSRunOnMainThread(^{
+        [NSLayoutConstraint deactivateConstraints:constraints];
+        if (monitor != nil)
+            [NSEvent removeMonitor:monitor];
+        for (NSView *view in views)
+            [view removeFromSuperview];
+        [mark takeAway];
+    });
+}
+
 - (void)dealloc
 {
     [NSNotificationCenter.defaultCenter removeObserver:self];
-    [NSObject cancelPreviousPerformRequestsWithTarget:self];
-    [NSLayoutConstraint deactivateConstraints:_minimumWidths ?: @[]];
-    if (_pressMonitor != nil)
-        [NSEvent removeMonitor:_pressMonitor];
-    [_edgeHandle removeFromSuperview];
-    [_mark removeFromSuperview];
-    [NSLayoutConstraint deactivateConstraints:_revealTabPlacement ?: @[]];
-    [_revealTab removeFromSuperview];
+    if (!_tornDown)
+        [self takeOutOfWindow];
 }
 
 + (CGFloat)usableFraction:(double)fraction
@@ -615,7 +650,7 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
 {
     NSSplitView *splitView = self.splitView;
     NSView *superview = splitView.superview;
-    if (splitView == nil || superview == nil)
+    if (splitView == nil || superview == nil || self.tornDown)
         return;
     BOOL show = splitView.isVertical && splitView.subviews.count == 2 && [splitView isSubviewCollapsed:splitView.subviews.firstObject];
     if (!show) {
@@ -646,7 +681,7 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
     TSFullSplitFold fold = [self fold];
     NSView *folded = fold == TSFullSplitFoldSource ? [self sourceSide] : fold == TSFullSplitFoldPreview ? [self previewSide] : nil;
     NSView *shown = fold == TSFullSplitFoldSource ? [self previewSide] : [self sourceSide];
-    if (folded == nil || shown == nil || superview == nil) {
+    if (folded == nil || shown == nil || superview == nil || self.tornDown) {
         if (self.revealTabPlacement != nil)
             [NSLayoutConstraint deactivateConstraints:self.revealTabPlacement];
         self.revealTabPlacement = nil;

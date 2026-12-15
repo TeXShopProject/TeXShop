@@ -50,7 +50,9 @@ static const CGFloat TSSplitPartMinimumWidth = 150;
 // The divider is being put in place by the closing or opening of a part.
 @property BOOL placingPart;
 @property BOOL keepingTextTops;
-@property (strong) TSSplitDividerMark *mark;
+@property (strong, nullable) TSSplitDividerMark *mark;
+// Whether the divider has been taken out of its window (tearDown).
+@property BOOL tornDown;
 @end
 
 static NSClipView *TSPartClip(PDFView *view)
@@ -239,15 +241,50 @@ static CGFloat TSSplitPartLength(NSSplitView *splitView, NSView *part)
     return self;
 }
 
+void TSRunOnMainThread(dispatch_block_t block)
+{
+    if (NSThread.isMainThread)
+        block();
+    else
+        dispatch_async(dispatch_get_main_queue(), block);
+}
+
+- (void)tearDown
+{
+    if (self.tornDown)
+        return;
+    self.tornDown = YES;
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self];
+    [self takeOutOfWindow];
+    self.settleTimer = nil;
+    self.settling = NO;
+    self.mark = nil;
+}
+
+// The mark out of the window, a part closing or opening stopped, and the parts quiet during a drag
+// telling their frames again.
+- (void)takeOutOfWindow
+{
+    NSMutableArray<PDFView *> *quiet = [NSMutableArray array];
+    for (PDFView *view in _anchors.keyEnumerator.allObjects)
+        if ([_anchors objectForKey:view].quiet)
+            [quiet addObject:view];
+    TSSplitDividerMark *mark = _mark;
+    NSTimer *timer = _settleTimer;
+    TSRunOnMainThread(^{
+        [timer invalidate];
+        for (PDFView *view in quiet)
+            view.postsFrameChangedNotifications = YES;
+        [mark takeAway];
+    });
+}
+
 - (void)dealloc
 {
-    [_mark removeFromSuperview];
-    [_settleTimer invalidate];
-    [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [NSNotificationCenter.defaultCenter removeObserver:self];
-    for (PDFView *view in self.anchors.keyEnumerator.allObjects)
-        if ([self.anchors objectForKey:view].quiet)
-            view.postsFrameChangedNotifications = YES;
+    if (!_tornDown)
+        [self takeOutOfWindow];
 }
 
 // The split view whose divider the last press of the mouse button was on, if any.
@@ -767,10 +804,12 @@ static const CGFloat TSSplitDividerMarkCorner = 10;
 @property (strong) NSArray<NSView *> *watchedParts;
 // The split view watched for a move to another view: when the sides of the single window are switched,
 // the split view of the Preview moves to another view at the same size, and no part changes its frame.
-@property (strong) NSSplitView *watchedSplitView;
+@property (strong, nullable) NSSplitView *watchedSplitView;
 // Whether the mark watches the content layout rectangle of its window: when the toolbar is shown or
 // hidden, the band under it changes with no change of any frame (#93).
 @property BOOL watchesWindow;
+// Whether the mark has been taken away with its divider (takeAway).
+@property BOOL takenAway;
 @end
 
 static void *TSSplitDividerMarkHiddenContext = &TSSplitDividerMarkHiddenContext;
@@ -893,6 +932,19 @@ static const double TSSplitGripContrast = 3;
     [_watchedSplitView removeObserver:self forKeyPath:@"superview" context:TSSplitDividerMarkSuperviewContext];
 }
 
+- (void)takeAway
+{
+    self.takenAway = YES;
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self];
+    for (NSView *part in self.watchedParts)
+        [part removeObserver:self forKeyPath:@"hidden" context:TSSplitDividerMarkHiddenContext];
+    self.watchedParts = @[];
+    [self.watchedSplitView removeObserver:self forKeyPath:@"superview" context:TSSplitDividerMarkSuperviewContext];
+    self.watchedSplitView = nil;
+    [self removeFromSuperview];
+}
+
 - (void)watchParts:(NSArray<NSView *> *)parts
 {
     if ([parts isEqualToArray:self.watchedParts ?: @[]])
@@ -986,6 +1038,8 @@ static const double TSSplitGripContrast = 3;
 
 - (void)place
 {
+    if (self.takenAway)
+        return;
     NSSplitView *splitView = self.splitView;
     NSView *superview = splitView.superview;
     NSArray<NSView *> *parts = splitView.subviews;
