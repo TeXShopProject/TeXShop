@@ -2179,7 +2179,7 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 - (BOOL)value:(NSDictionary *)current hasItem:(NSDictionary *)item
 {
 	for (id entry in [TSAs(current[TSPlacedKey], [NSDictionary class]) allValues])
-		if ([entry isEqual:item])
+		if (TSLaTeXPanelPropertyListsEqual(entry, item))
 			return YES;
 	return NO;
 }
@@ -2265,7 +2265,9 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 		// user's whose identifier is in use already, are kept under new identifiers (the original is in the backups).
 		// (They were not shown, and have no place of their own.)
 		if ([seen containsObject:normalized]) {
-			BOOL same = [earlier[normalized] containsObject:element];
+			BOOL same = NO;
+			for (id one in earlier[normalized])
+				same = same || TSLaTeXPanelPropertyListsEqual(one, element);
 			[earlier[normalized] addObject:element];
 			if (item != nil && !same && ![self value:current hasItem:item]) {
 				[items addObject:TSItemWithNewIdentifiers(item)];
@@ -2399,9 +2401,9 @@ typedef NS_ENUM(NSInteger, TSLegacyFileLook) {
 		NSDictionary *merged = [self valueSplittingRepeatedPlaced:repaired split:NO] ?: repaired;
 		NSDictionary *taken = [self valueTakingFormerCustomList:merged] ?: merged;
 		NSDictionary *next = [self valueSplittingRepeatedPlaced:taken split:YES] ?: taken;
-		if ([next isEqual:current])
+		if (TSLaTeXPanelPropertyListsEqual(next, current))
 			return nil;
-		if (![keptValue isEqual:current]) {
+		if (keptValue == nil || !TSLaTeXPanelPropertyListsEqual(keptValue, current)) {
 			if ([self keepInBackups:current] == nil) {
 				held = YES;
 				return nil;

@@ -2250,6 +2250,25 @@ static void CheckRepeatsBeforeFormerCustom(void)
 		  && !TSLaTeXPanelIdentifiersMatch([store placedButtonOfTag:19 inGroup:@"Customized"].identifier, c) && now[@"Customized.20"] == nil
 		  && defaults.values[TSLaTeXPanelButtonsKey][@"Custom"] == nil && Backups(home).count == 1,
 		  [NSString stringWithFormat:@"repeats across Placed and the former Custom: A, B and B is A, B, 20 empty (%@)", now]);
+	// The same with an extra key of B a Boolean in Placed and the number 1 in the former Custom: they are not the same
+	// stored value, so both are kept, as three buttons (audit 5-1).
+	NSMutableDictionary *boolB = [two mutableCopy], *numberB = [two mutableCopy];
+	boolB[@"Extra"] = @YES;
+	numberB[@"Extra"] = @1;
+	defaults = [TSMemoryDefaults new];
+	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Placed": @{@"Customized.18": one, @"Customized.19": boolB}, @"Custom": @[numberB]});
+	store = MakeStore(defaults, &home);
+	[store migrateIfNeeded];
+	now = defaults.values[TSLaTeXPanelButtonsKey][@"Placed"];
+	Check(now.count == 3 && defaults.values[TSLaTeXPanelButtonsKey][@"Custom"] == nil && Backups(home).count == 1,
+		  [NSString stringWithFormat:@"repeats across Placed and the former Custom: a Boolean and a number are not the same value, three buttons (%@)", now]);
+	// Both in the former Custom: two buttons.
+	defaults = [TSMemoryDefaults new];
+	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Custom": @[boolB, numberB], @"Placed": @{}});
+	store = MakeStore(defaults, NULL);
+	[store migrateIfNeeded];
+	now = defaults.values[TSLaTeXPanelButtonsKey][@"Placed"];
+	Check(now.count == 2, [NSString stringWithFormat:@"former Custom: a Boolean and a number are not the same value, two buttons (%@)", now]);
 	// The same in the former Custom.
 	defaults = [TSMemoryDefaults new];
 	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Custom": @[one, two, two], @"Placed": @{}});
