@@ -1425,7 +1425,6 @@ DQ
             </subviews>
             <point key="canvasLocation" x="-136" y="-282"/>
         </customView>
-        <customObject id="V0R-Zn-KdF"/>
         <window title="Window" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="PdfKitWindow" animationBehavior="default" toolbarStyle="expanded" id="675" userLabel="PDFKit Window" customClass="TSPreviewWindow">
             <windowStyleMask key="styleMask" titled="YES" closable="YES" miniaturizable="YES" resizable="YES"/>
             <windowCollectionBehavior key="collectionBehavior" fullScreenPrimary="YES"/>
@@ -2276,18 +2275,6 @@ Gw
                         <action selector="changeMouseMode:" target="675" id="F1Q-TR-pep"/>
                     </connections>
                 </matrix>
-                <searchField wantsLayer="YES" focusRingType="none" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="NzO-Ch-Ng6">
-                    <rect key="frame" x="200" y="135" width="96" height="22"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                    <searchFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" borderStyle="bezel" usesSingleLineMode="YES" bezelStyle="round" sendsWholeSearchString="YES" id="7ZR-x9-T4H">
-                        <font key="font" metaFont="message"/>
-                        <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                        <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-                    </searchFieldCell>
-                    <connections>
-                        <action selector="doFindOne:" target="852" id="TRp-Nk-bcA"/>
-                    </connections>
-                </searchField>
                 <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="hTI-Lu-p9K">
                     <rect key="frame" x="371" y="128" width="48" height="32"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
@@ -2434,19 +2421,6 @@ Gw
             </view>
             <point key="canvasLocation" x="2398" y="-59"/>
         </box>
-        <textField focusRingType="none" verticalHuggingPriority="750" id="mIM-e2-oXd">
-            <rect key="frame" x="0.0" y="0.0" width="253" height="47"/>
-            <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-            <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" borderStyle="border" alignment="left" drawsBackground="YES" id="Z1y-d2-jlt">
-                <font key="font" metaFont="system"/>
-                <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-            </textFieldCell>
-            <connections>
-                <action selector="gotoURL:" target="-2" id="8W3-p7-SAX"/>
-            </connections>
-            <point key="canvasLocation" x="3304" y="-24"/>
-        </textField>
         <menu id="TBx-4H-rU6">
             <items>
                 <menuItem title="Selections" id="S2x-nv-18N">
@@ -2582,7 +2556,6 @@ Gw
             </items>
             <point key="canvasLocation" x="1071" y="643"/>
         </menu>
-        <imageCell controlSize="small" refusesFirstResponder="YES" alignment="left" imageScaling="proportionallyDown" id="NOF-lg-f6i"/>
     </objects>
     <resources>
         <image name="BackAdorn" width="11" height="13"/>

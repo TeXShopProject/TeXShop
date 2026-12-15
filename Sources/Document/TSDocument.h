@@ -242,7 +242,6 @@ enum RootCommand
     IBOutlet    NSControl       *wLog;
     IBOutlet    NSControl       *errorLog;
     
-    NSSavePanel                 *theSavePanel;
     
     IBOutlet    NSBox           *myURLField;
     
@@ -701,7 +700,6 @@ enum RootCommand
 
 - (NSMenu *)getContextMenu;
 
- - (IBAction)setSaveExtension: sender;
 - (IBAction)changeMouseMode: sender;
 
 - (NSWindow *)previewWindowForRestoration;

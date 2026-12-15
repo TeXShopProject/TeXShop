@@ -15,8 +15,8 @@ CORRECTED={
     # (The text annotation panel itself left the nib in 6.00; see PANELS.)
     'ro.lproj':([outlet('textView','RAn-kp-SNH','Jbj-v1-ByF')],
                 [outlet('textView','21','Jbj-v1-ByF')]),
-    # Previous pointed to the log window's content view; the encoding pop-up of the older Save accessory changed the file type.
-    'es.lproj':([outlet('previousButton','1606','qdu-yl-BAe'),action('setSaveExtension:','fqS-Vq-hgb')],
+    # Previous pointed to the log window's content view.
+    'es.lproj':([outlet('previousButton','1606','qdu-yl-BAe')],
                 [outlet('previousButton','393','qdu-yl-BAe')]),
     # (The text annotation choices, which lacked the strikeout button, left the nib in 6.00; see PANELS.)
     'fr.lproj':([],[outlet('tLog','LqC-fO-238','VgR-V5-IfL')]),
@@ -40,6 +40,15 @@ INDEX_COLOR=('indexColorBox','indexColorSplitBox')
 # are gone in every language. Nothing else may change.
 PANELS=('annotationChoices','EditModeCheckBox','SaveAllCheckBox','stringWindow','stringWindowTextView','stringLeft','stringCenter','stringRight')
 PANEL_WINDOWS=('annotationChoices','stringWindow')
+# Objects that nothing shows left the document nib in 6.01: the second Save accessory (its view,
+# pop-ups and label, whose file type pop-up sent setSaveExtension:), and controls that sat in no
+# window and had no outlet: a search field in every language and, in Base, a URL field, a Typeset
+# button and a mouse mode matrix. Their connections are gone; every other connection stays.
+OLD_SAVE=('openSaveViewHS','openSaveBoxHS','saveFormatLabel','saveFormatMenu')
+SPARE={'Base.lproj':('8W3-p7-SAX','AKU-ek-32B','TRp-Nk-bcA','gvx-Yv-xuc'),'de.lproj':('fbR-gs-4iW',),
+       'es.lproj':('Dpx-kQ-hU1',),'fr.lproj':('aXi-1q-bwt',),'it.lproj':('K1G-aK-qiF',),'ja.lproj':('Yrn-Mf-JaW',),
+       'ko.lproj':('u0R-h5-Vbf',),'nl.lproj':('nuh-yz-rqT',),'pt-PT.lproj':('TWC-qQ-X89',),'pt.lproj':('P2x-Nd-GWq',),
+       'ro.lproj':('2Ds-vd-cPV',),'zh_CN.lproj':('XZq-aB-iP1',)}
 # The window of Fullscreen (Old Method) left the document nib in 6.00 with the menu item: the outlets to it
 # and its PDF view, and its own outlet to the document, are gone in every language.
 FULLSCREEN=('fullscreenWindow','fullscreenPDFView')
@@ -71,6 +80,7 @@ for kind in ('TSDocument',):
     for path in sorted((root/'Resources/Interfaces').glob(f'*/{kind}.nib/designable.nib')):
         relative=path.relative_to(root)
         current=ET.parse(path).getroot()
+        language=path.parent.parent.name
         def connections(r):
             result=[]
             panel_connections=inside_panels(r) if kind=='TSDocument' else set()
@@ -80,6 +90,7 @@ for kind in ('TSDocument',):
                 if kind=='TSDocument' and (id(e) in panel_connections or attrs.get('property') in PANELS+FULLSCREEN): continue
                 if kind=='TSDocument' and (attrs.get('property') in STATISTICS or attrs.get('selector')=='updateStatistics:' or e.tag=='accessibilityConnection'): continue
                 if kind=='TSDocument' and (attrs.get('property') in INDEX_COLOR or attrs.get('selector')=='showIndexColor:'): continue
+                if kind=='TSDocument' and (attrs.get('property') in OLD_SAVE or attrs.get('selector')=='setSaveExtension:' or attrs.get('id') in SPARE[language]): continue
                 if kind=='TSDocument' and attrs.get('property')=='htmlView': attrs['property']='htmlViewContainer'
                 result.append((e.tag,tuple(sorted(attrs.items()))))
             return sorted(result)
@@ -100,6 +111,8 @@ for kind in ('TSDocument',):
             assert not [e for e in current.iter('outlet') if e.get('property') in PANELS],path
             assert not [e for e in current.iter('outlet') if e.get('property') in INDEX_COLOR],path
             assert not [e for e in current.iter('outlet') if e.get('property') in FULLSCREEN],path
+            assert not [e for e in current.iter('outlet') if e.get('property') in OLD_SAVE],path
+            assert not [e for e in current.iter('action') if e.get('selector')=='setSaveExtension:' or e.get('id') in SPARE[language]],path
             assert not [w for w in current.iter('window') if w.get('customClass')=='TSFullscreenWindow'],path
             assert not [e for e in current.iter('action') if e.get('selector')=='showIndexColor:'],path
             assert not [w for w in current.iter('window') if w.get('identifier')=='TextPanel'],path

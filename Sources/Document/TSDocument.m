@@ -2570,12 +2570,6 @@ if (! skipTextWindow) {
     return YES;
 }
 
-- (IBAction)setSaveExtension: sender
-{
-    NSInteger theIndex = [sender indexOfSelectedItem];
-    [theSavePanel setRequiredFileType:fileExtensions[theIndex]];
-}
-
 /* A user reported that while working with an external editor, he quit TeXShop and was
 asked if he wanted to save documents. When he did, the source file was replaced with an
 empty file. He had used Page Setup, which marked the file as changed. The code below

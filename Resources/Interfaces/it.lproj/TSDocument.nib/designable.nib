@@ -2474,18 +2474,6 @@ Gw
                         <action selector="changeMouseMode:" target="-2" id="OKz-wD-Ixu"/>
                     </connections>
                 </matrix>
-                <searchField wantsLayer="YES" focusRingType="none" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Umb-y3-eZA">
-                    <rect key="frame" x="200" y="135" width="96" height="22"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                    <searchFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" borderStyle="bezel" usesSingleLineMode="YES" bezelStyle="round" sendsWholeSearchString="YES" id="kOp-C3-Yla">
-                        <font key="font" metaFont="system"/>
-                        <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                        <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-                    </searchFieldCell>
-                    <connections>
-                        <action selector="doPDFSearch:" target="-2" id="K1G-aK-qiF"/>
-                    </connections>
-                </searchField>
                 <matrix identifier="Automatic" verticalHuggingPriority="750" fixedFrame="YES" mode="list" allowsEmptySelection="NO" autosizesCells="NO" translatesAutoresizingMaskIntoConstraints="NO" id="orq-BV-exS">
                     <rect key="frame" x="387" y="82" width="120" height="24"/>
                     <autoresizingMask key="autoresizingMask"/>

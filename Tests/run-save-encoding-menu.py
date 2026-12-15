@@ -86,9 +86,7 @@ static FakeDefaults *gDefaults;
     @public
     NSPopUpButton *openSaveBox;
     NSView *openSaveView;
-    NSSavePanel *theSavePanel;
     NSStringEncoding _encoding, _tempencoding, _unreadableEncoding;
-    NSString *fileExtensions[1];
     NSTextStorage *_textStorage;
     NSInteger _ownTextFile;
 }

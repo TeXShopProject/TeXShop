@@ -17,10 +17,9 @@ args = parser.parse_args()
 production = {
     'Sources/Document/TSDocument.m': 'if (linePanel) [dialogPanels addObject:linePanel];\n\tif (projectPanel) [dialogPanels addObject:projectPanel];\n\tif (extensionPanel) [dialogPanels addObject:extensionPanel];\n\tfor (NSWindow *panel in dialogPanels)\n\t\tTSLayoutDialogButtonRow(panel);',
     'Sources/App/HelpDocuments.m': 'if (packageHelpPanel) TSLayoutDialogButtonRow(packageHelpPanel);\n\tif (openStyleFilePanel) TSLayoutDialogButtonRow(openStyleFilePanel);',
-    'Sources/Editor/TextFinder.m': 'TSLayoutBottomActionRow([findTextField window]);',
 }
 for path, call in production.items():
-    text = (root / path).read_text(encoding='latin-1' if path.endswith('TextFinder.m') else 'utf-8', errors='replace')
+    text = (root / path).read_text(encoding='utf-8')
     assert call in text, ('The application lays out this window as the check does', path)
 sources = []
 for lproj in sorted((root / 'Resources/Interfaces').glob('*.lproj')):

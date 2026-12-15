@@ -231,25 +231,6 @@
  {
   "nib": "MainMenu",
   "change": "missing",
-  "fact": "- | top | NSMenuItem",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "placeholder items, separators and empty submenus of the Base menu"
- },
- {
-  "nib": "MainMenu",
-  "change": "missing",
   "fact": "- | top:NSMenu | NSMenuItem",
   "languages": [
    "de",
@@ -495,7 +476,7 @@
    "ro",
    "zh_CN"
   ],
-  "reason": "legacy mouseModeMatrix of MyPDFView; its toolbar item exists only with MITSU_PDF, which is not defined"
+  "reason": "legacy mouseModeMatrix of a localized nib: the five-tool matrix of the Preview window; the image window's Mouse Mode item shows it only before Monterey and is a segmented control otherwise"
  },
  {
   "nib": "TSDocument",
@@ -519,11 +500,97 @@
  {
   "nib": "TSDocument",
   "change": "extra",
-  "fact": "- | top | NSMenuItem tag=6",
+  "fact": "- | top:NSMatrix | NSButtonCell tag=1",
   "languages": [
-   "ko"
+   "de",
+   "es",
+   "fr",
+   "it",
+   "ja",
+   "ko",
+   "nl",
+   "pt",
+   "pt-PT",
+   "ro",
+   "zh_CN"
   ],
-  "reason": "unused top-level menu item"
+  "reason": "the matrix that the document's mouseModeMatrix outlet takes in a localized nib (in Base that outlet takes the four-tool matrix of the image window); the image window's Mouse Mode item shows it only before Monterey and is a segmented control otherwise"
+ },
+ {
+  "nib": "TSDocument",
+  "change": "extra",
+  "fact": "- | top:NSMatrix | NSButtonCell tag=2",
+  "languages": [
+   "de",
+   "es",
+   "fr",
+   "it",
+   "ja",
+   "ko",
+   "nl",
+   "pt",
+   "pt-PT",
+   "ro",
+   "zh_CN"
+  ],
+  "reason": "the matrix that the document's mouseModeMatrix outlet takes in a localized nib (in Base that outlet takes the four-tool matrix of the image window); the image window's Mouse Mode item shows it only before Monterey and is a segmented control otherwise"
+ },
+ {
+  "nib": "TSDocument",
+  "change": "extra",
+  "fact": "- | top:NSMatrix | NSButtonCell tag=3",
+  "languages": [
+   "de",
+   "es",
+   "fr",
+   "it",
+   "ja",
+   "ko",
+   "nl",
+   "pt",
+   "pt-PT",
+   "ro",
+   "zh_CN"
+  ],
+  "reason": "the matrix that the document's mouseModeMatrix outlet takes in a localized nib (in Base that outlet takes the four-tool matrix of the image window); the image window's Mouse Mode item shows it only before Monterey and is a segmented control otherwise"
+ },
+ {
+  "nib": "TSDocument",
+  "change": "extra",
+  "fact": "- | top:NSMatrix | NSButtonCell tag=4",
+  "languages": [
+   "de",
+   "es",
+   "fr",
+   "it",
+   "ja",
+   "ko",
+   "nl",
+   "pt",
+   "pt-PT",
+   "ro",
+   "zh_CN"
+  ],
+  "reason": "the matrix that the document's mouseModeMatrix outlet takes in a localized nib (in Base that outlet takes the four-tool matrix of the image window); the image window's Mouse Mode item shows it only before Monterey and is a segmented control otherwise"
+ },
+ {
+  "nib": "TSDocument",
+  "change": "extra",
+  "fact": "- | top:NSMatrix | NSMatrix",
+  "languages": [
+   "de",
+   "es",
+   "fr",
+   "it",
+   "ja",
+   "ko",
+   "nl",
+   "pt",
+   "pt-PT",
+   "ro",
+   "zh_CN"
+  ],
+  "reason": "the matrix that the document's mouseModeMatrix outlet takes in a localized nib (in Base that outlet takes the four-tool matrix of the image window); the image window's Mouse Mode item shows it only before Monterey and is a segmented control otherwise"
  },
  {
   "nib": "TSDocument",
@@ -542,7 +609,7 @@
    "ro",
    "zh_CN"
   ],
-  "reason": "legacy mouseModeMatrix of MyPDFView; its toolbar item exists only with MITSU_PDF, which is not defined"
+  "reason": "legacy mouseModeMatrix of a localized nib: the five-tool matrix of the Preview window; the image window's Mouse Mode item shows it only before Monterey and is a segmented control otherwise"
  },
  {
   "nib": "TSDocument",
@@ -580,26 +647,7 @@
    "ro",
    "zh_CN"
   ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
- },
- {
-  "nib": "TSDocument",
-  "change": "extra",
-  "fact": "action NSSearchField (NSSearchField in top:NSMatrix) doPDFSearch: -> Owner",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
+  "reason": "the four-tool matrix of the image window, which the image view's outlet takes in every language; in Base the document's mouseModeMatrix outlet takes it too, in a localized nib the five-tool matrix"
  },
  {
   "nib": "TSDocument",
@@ -623,198 +671,6 @@
  {
   "nib": "TSDocument",
   "change": "missing",
-  "fact": "- | top | NSBox",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "- | top | NSImageCell tag=-1",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "- | top | NSObject",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "- | top | NSPopUpButton action=setSaveExtension:>Owner",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "- | top | NSTextField",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them",
-  "count": 2
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "- | top:NSBox | NSView",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "- | top:NSMatrix | NSButton",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "- | top:NSMatrix | NSButtonCell tag=5",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "legacy mouseModeMatrix of MyPDFView; its toolbar item exists only with MITSU_PDF, which is not defined"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "- | top:NSPopUpButton | NSMenu",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "- | top:NSPopUpButton | NSMenuItem id=_popUpItemAction: action=_popUpItemAction:>NSPopUpButtonCell",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them",
-  "count": 3
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
   "fact": "action @mouseModeMatrix (NSMatrix in top:NSMatrix) changeMouseMode: -> @pdfView",
   "languages": [
    "de",
@@ -829,7 +685,7 @@
    "ro",
    "zh_CN"
   ],
-  "reason": "legacy mouseModeMatrix of MyPDFView; its toolbar item exists only with MITSU_PDF, which is not defined"
+  "reason": "legacy mouseModeMatrix of a localized nib: the five-tool matrix of the Preview window; the image window's Mouse Mode item shows it only before Monterey and is a segmented control otherwise"
  },
  {
   "nib": "TSDocument",
@@ -849,100 +705,5 @@
    "zh_CN"
   ],
   "reason": "TSDocument changeMouseMode: forwards to the Preview window, so both targets do the same"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "action NSButton (NSButton in top:NSMatrix) doTypeset: -> Owner",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "action NSMatrix (NSMatrix in top:NSMatrix) changeMouseMode: -> @pdfKitWindow",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "action NSPopUpButton (NSPopUpButton in top) setSaveExtension: -> Owner",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "action NSSearchField (NSSearchField in top:NSMatrix) doFindOne: -> @myPDFKitView",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
- },
- {
-  "nib": "TSDocument",
-  "change": "missing",
-  "fact": "action NSTextField (NSTextField in top) gotoURL: -> Owner",
-  "languages": [
-   "de",
-   "es",
-   "fr",
-   "it",
-   "ja",
-   "ko",
-   "nl",
-   "pt",
-   "pt-PT",
-   "ro",
-   "zh_CN"
-  ],
-  "reason": "unconnected leftovers in the palette or at the top level of the Base nib; nothing refers to them"
  }
 ]
