@@ -111,6 +111,12 @@ tiLabelMacros				= "Makros";
 tiPaletteLabelMacros			= "Makros";
 tiToolTipMacros				= "Makros einfügen";
 
+tiLabelLaTeXPanel			= "LaTeX-Palette";
+tiPaletteLabelLaTeXPanel	= "LaTeX-Palette";
+
+tiLabelMatrixPanel			= "Matrix-Palette";
+tiPaletteLabelMatrixPanel	= "Matrix-Palette";
+
 tiLabelMacrosEE				= "Makros";
 tiPaletteLabelMacrosEE		= "Makros";
 tiToolTipMacrosEE           = "Makros einfügen";
