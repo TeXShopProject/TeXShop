@@ -2273,6 +2273,21 @@ static void CheckRepeatsBeforeFormerCustom(void)
 	Check(now.count == 3 && [now[@"Customized.12"] isEqual:two] && [now[@"Customized.18"] isEqual:one] && [moved.displayedShape.command isEqual:@"\\B"]
 		  && !TSLaTeXPanelIdentifiersMatch(moved.identifier, c) && defaults.values[TSLaTeXPanelButtonsKey][@"Custom"] == nil,
 		  [NSString stringWithFormat:@"an item kept unread at a place not shown does not stand for a former custom button (%@)", now]);
+	// B given identifiers of its own reads as it did: its Chosen naming its shape in the other case, a shape of no kind
+	// the panel reads and a repeat of one shape in the other case stay what the panel leaves aside (audit 7-1).
+	NSString *lower = @"u:abcdef00-0000-0000-0000-0000000000b1", *upper = @"u:ABCDEF00-0000-0000-0000-0000000000B1";
+	NSDictionary *cased = @{@"ID": c, @"Chosen": upper, @"Shapes": @[Shape(@"Foreign.1", @"\\foreign"), Shape(User(910), @"\\fallback"),
+															  Shape(lower, @"\\B"), Shape(upper, @"\\duplicate")]};
+	for (NSNumber *withA in @[@NO, @YES]) {
+		defaults = [TSMemoryDefaults new];
+		defaults.values[TSLaTeXPanelButtonsKey] = V(withA.boolValue ? @{@"Placed": @{@"Customized.18": one}, @"Custom": @[cased]} : @{@"Custom": @[cased]});
+		store = MakeStore(defaults, &home);
+		[store migrateIfNeeded];
+		TSLaTeXPanelButton *b = [store placedButtonOfTag:withA.boolValue ? 19 : 18 inGroup:@"Customized"];
+		NSArray *commands = [b.shapes valueForKey:@"command"];
+		Check([b.displayedShape.command isEqual:@"\\B"] && [commands isEqual:(@[@"\\fallback", @"\\B"])],
+			  [NSString stringWithFormat:@"new identifiers: the chosen shape, the shapes listed as before (%@: %@, %@)", withA, b.displayedShape.command, commands]);
+	}
 	// Both in the former Custom: two buttons.
 	defaults = [TSMemoryDefaults new];
 	defaults.values[TSLaTeXPanelButtonsKey] = V(@{@"Custom": @[boolB, numberB], @"Placed": @{}});

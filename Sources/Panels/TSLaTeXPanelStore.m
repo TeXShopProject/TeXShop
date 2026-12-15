@@ -217,7 +217,9 @@ static NSArray<TSLaTeXPanelShape *> *TSShapesWithButtonName(NSArray<TSLaTeXPanel
 	return named;
 }
 
-// An item of a button of the user's under a new identifier, its shapes too (the one chosen with them).
+// An item of a button of the user's under a new identifier, its shapes of the user's too (by normalized identifier, so
+// that the repeats of one still name one shape, and the one chosen with them); a shape of another kind keeps its
+// identifier, so that the item reads as it did.
 static NSDictionary *TSItemWithNewIdentifiers(NSDictionary *item)
 {
 	NSMutableDictionary *copy = [item mutableCopy];
@@ -227,19 +229,20 @@ static NSDictionary *TSItemWithNewIdentifiers(NSDictionary *item)
 	for (id element in TSAs(item[TSShapesKey], [NSArray class])) {
 		NSDictionary *shape = TSAs(element, [NSDictionary class]);
 		NSString *identifier = TSAs(shape[TSIDKey], [NSString class]);
-		if (shape == nil || identifier == nil) {
+		if (shape == nil || identifier == nil || !TSLaTeXPanelIsUserIdentifier(identifier)) {
 			[shapes addObject:element];
 			continue;
 		}
+		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);
 		NSMutableDictionary *renamedShape = [shape mutableCopy];
-		renamedShape[TSIDKey] = renamed[identifier] ?: (renamed[identifier] = TSLaTeXPanelNewUserIdentifier());
+		renamedShape[TSIDKey] = renamed[normalized] ?: (renamed[normalized] = TSLaTeXPanelNewUserIdentifier());
 		[shapes addObject:renamedShape];
 	}
 	if (item[TSShapesKey] != nil)
 		copy[TSShapesKey] = shapes;
 	NSString *chosen = TSAs(item[TSChosenKey], [NSString class]);
-	if (chosen != nil && renamed[chosen] != nil)
-		copy[TSChosenKey] = renamed[chosen];
+	if (chosen != nil && renamed[TSLaTeXPanelNormalizedIdentifier(chosen)] != nil)
+		copy[TSChosenKey] = renamed[TSLaTeXPanelNormalizedIdentifier(chosen)];
 	return copy;
 }
 

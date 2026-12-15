@@ -14,6 +14,8 @@ from source_tree import include_args, source_file
 root = Path(__file__).resolve().parents[1]
 store_source = source_file(root, 'TSLaTeXPanelStore.m')
 MUTATIONS = {
+    'audit 7-1: new identifiers by the identifier as it is written': ('		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);\n		NSMutableDictionary *renamedShape', '		NSString *normalized = identifier;\n		NSMutableDictionary *renamedShape'),
+    'audit 7-1: a shape of no kind renamed': ('		if (shape == nil || identifier == nil || !TSLaTeXPanelIsUserIdentifier(identifier)) {', '		if (shape == nil || identifier == nil) {'),
     'audit 6-1: an item kept unread stands for a former custom button': ('		if (TSIsRecognizedPlaced(key, placed[key], self.places) && TSLaTeXPanelPropertyListsEqual(placed[key], item))', '		if (TSLaTeXPanelPropertyListsEqual(placed[key], item))'),
     'audit 5-1: Placed and the former Custom compared with isEqual:': ('&& TSLaTeXPanelPropertyListsEqual(placed[key], item))', '&& [placed[key] isEqual:item])'),
     'audit 5-1: the former Custom compared with containsObject:': ('				same = same || TSLaTeXPanelPropertyListsEqual(one, element);', '				same = same || [one isEqual:element];'),
@@ -101,7 +103,7 @@ MUTATIONS = {
     'held: the change written without backups': ('			if ([self keepInBackups:current] == nil) {\n				held = YES;\n				return nil;\n			}', '			if ([self keepInBackups:current] == nil) {\n				held = YES;\n				return next;\n			}'),
     'former Custom: an emptied button dropped': ('	if (asItCame)\n		return nil;', '	if (asItCame || front == nil)\n		return nil;'),
     'repeats: compared with the first only': ('		for (id one in items)\n			same = same || TSLaTeXPanelPropertyListsEqual(one, item);', '		same = TSLaTeXPanelPropertyListsEqual(items.firstObject, item);'),
-    'former Custom: repeats compared with the first only': ('			BOOL same = [earlier[normalized] containsObject:element];', '			BOOL same = [earlier[normalized].firstObject isEqual:element];'),
+    'former Custom: repeats compared with the first only': ('			for (id one in earlier[normalized])\n				same = same || TSLaTeXPanelPropertyListsEqual(one, element);', '			same = TSLaTeXPanelPropertyListsEqual(earlier[normalized].firstObject, element);'),
     'migration: the repeats made one after the former Custom placed': ('		NSDictionary *merged = [self valueSplittingRepeatedPlaced:repaired split:NO] ?: repaired;', '		NSDictionary *merged = repaired;'),
     'migration: new identifiers before the former Custom is compared': ('		NSDictionary *merged = [self valueSplittingRepeatedPlaced:repaired split:NO] ?: repaired;', '		NSDictionary *merged = [self valueSplittingRepeatedPlaced:repaired split:YES] ?: repaired;'),
     'migration: the repeats with something else left sharing an identifier': ('		NSDictionary *next = [self valueSplittingRepeatedPlaced:taken split:YES] ?: taken;', '		NSDictionary *next = taken;'),
