@@ -107,6 +107,7 @@
 #import "TSWindowTheme.h"
 #import "TSRootFileResolver.h"
 #import "TSImagePages.h"
+#import "TSTestDocumentView.h"
 
 
 #define COLORTIME  0.02

@@ -333,6 +333,10 @@
 "Mark with Note" = "Señal con nota";
 "note" = "nota";
 "Insert" = "Insertar";
+/* Macro editor › the title of the text Test inserts a macro into */
+"Test Document" = "Documento de prueba";
+/* Macro editor › the title of Test while the selected macro is an AppleScript one, which it runs */
+"Run Script" = "Ejecutar script";
 "Add" = "Añadir";
 "Delete" = "Eliminar";
 "Symbols" = "Símbolos";

@@ -161,6 +161,10 @@ static void CaptureSheet(id self, SEL cmd, NSWindow *window, void (^handler)(NSM
 - (BOOL)saveNodes:(id)nodes toFile:(NSString *)path { return [super saveNodes:nodes toFile:self.failWrite ? [path stringByAppendingPathComponent:@"missing/file"] : path]; }
 - (void)endShortcutRecording {}
 - (void)endShortcutRecordingUnlessSelected {}
+// The window is not laid out in these tests: there is no test document to move under the message, and the title of
+// Test is not laid out (run-macro-shortcut-layout checks it).
+- (void)layoutTestDocument {}
+- (void)syncTestButtonTitle {}
 // The menu refresh inside a clear has to update this editor before the save. A later rebuild would hide a missing refresh.
 - (BOOL)autosaveMacroEdits {
     self.conflictClearedBeforeSave = self.previousItem != nil && [self shortcutConflictForNode:self.previousItem] == nil;

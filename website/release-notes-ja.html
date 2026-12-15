@@ -25,7 +25,7 @@
     </header>
     <main class="archive-content release-notes">
         <h1>変更履歴</h1>
-<nav class="release-notes-contents" aria-label="目次"><ul><li><a href="#v6.01">TeXShop 6.01</a><ul><li><a href="#v6.01-preview">プレビュー</a></li><li><a href="#v6.01-toolbar">ツールバー</a></li><li><a href="#v6.01-latex-panel">LaTeXパネル</a></li><li><a href="#v6.01-source">ソース</a></li><li><a href="#v6.01-window">ウインドウ</a></li><li><a href="#v6.01-fixes-preview">不具合の修正：プレビュー</a></li><li><a href="#v6.01-fixes-macros">不具合の修正：マクロ</a></li><li><a href="#v6.01-fixes-programs">不具合の修正：タイプセットとほかのプログラム</a></li></ul></li><li><a href="#v6.00">TeXShop 6.00</a><ul><li><a href="#v6.00-main-changes">主な変更</a></li><li><a href="#v6.00-advanced-find-panel">詳細検索パネル</a></li><li><a href="#v6.00-latex-aware-spell-checking">LaTeXの構文を考慮するスペルチェック</a></li><li><a href="#v6.00-preview">プレビュー</a></li><li><a href="#v6.00-editing">編集</a></li><li><a href="#v6.00-settings-window">設定画面</a></li><li><a href="#v6.00-app-icon-and-appearance">アプリのアイコンと見た目</a></li><li><a href="#v6.00-changes-in-behavior-from-earlier-versions">以前の版から変わった動き</a></li><li><a href="#v6.00-fixes-typesetting-and-the-console">不具合の修正：タイプセットとコンソール</a></li><li><a href="#v6.00-fixes-preview">不具合の修正：プレビュー</a></li><li><a href="#v6.00-fixes-opening-and-saving-documents">不具合の修正：書類の読み書き</a></li><li><a href="#v6.00-fixes-editing-and-other">不具合の修正：編集とその他</a></li><li><a href="#v6.00-manual-help-and-bundled-tools">マニュアル・ヘルプ・同梱ツール</a></li></ul></li><li><a href="#v5.59">TeXShop 5.59</a></li></ul></nav>
+<nav class="release-notes-contents" aria-label="目次"><ul><li><a href="#v6.01">TeXShop 6.01</a><ul><li><a href="#v6.01-preview">プレビュー</a></li><li><a href="#v6.01-toolbar">ツールバー</a></li><li><a href="#v6.01-latex-panel">LaTeXパネル</a></li><li><a href="#v6.01-macros">マクロ</a></li><li><a href="#v6.01-source">ソース</a></li><li><a href="#v6.01-window">ウインドウ</a></li><li><a href="#v6.01-fixes-preview">不具合の修正：プレビュー</a></li><li><a href="#v6.01-fixes-macros">不具合の修正：マクロ</a></li><li><a href="#v6.01-fixes-programs">不具合の修正：タイプセットとほかのプログラム</a></li></ul></li><li><a href="#v6.00">TeXShop 6.00</a><ul><li><a href="#v6.00-main-changes">主な変更</a></li><li><a href="#v6.00-advanced-find-panel">詳細検索パネル</a></li><li><a href="#v6.00-latex-aware-spell-checking">LaTeXの構文を考慮するスペルチェック</a></li><li><a href="#v6.00-preview">プレビュー</a></li><li><a href="#v6.00-editing">編集</a></li><li><a href="#v6.00-settings-window">設定画面</a></li><li><a href="#v6.00-app-icon-and-appearance">アプリのアイコンと見た目</a></li><li><a href="#v6.00-changes-in-behavior-from-earlier-versions">以前の版から変わった動き</a></li><li><a href="#v6.00-fixes-typesetting-and-the-console">不具合の修正：タイプセットとコンソール</a></li><li><a href="#v6.00-fixes-preview">不具合の修正：プレビュー</a></li><li><a href="#v6.00-fixes-opening-and-saving-documents">不具合の修正：書類の読み書き</a></li><li><a href="#v6.00-fixes-editing-and-other">不具合の修正：編集とその他</a></li><li><a href="#v6.00-manual-help-and-bundled-tools">マニュアル・ヘルプ・同梱ツール</a></li></ul></li><li><a href="#v5.59">TeXShop 5.59</a></li></ul></nav>
         <article id="v6.01"><h2>TeXShop 6.01</h2><p class="release-date">準備中 · <a href="https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-beta.3">beta 3 を試す</a></p>
 <h3 id="v6.01-preview">プレビュー</h3>
 <ul>
@@ -56,6 +56,10 @@
 <li>以前のバージョンの<code>completion.plist</code>のカスタムのボタンは、最初の起動で一度だけ取り込みます。TeXShopに最初からあったものから変えたカスタムのボタンは、「文書」のページの空いた場所に置く自分のボタンになります。ほかのボタンはこのバージョンのデフォルトから始まり、そのあとでファイルを変更しても反映されません。</li>
 <li><code>ウインドウ</code>→<code>LaTeXパネル…</code>で、書類を開いていなくてもパネルを開けるようになりました。ボタンは、最後に手前にあったソースウインドウにコードを入れます。</li>
 <li>LaTeXパネルでページを何度か切り替えると、ポインタが離れたボタンに灰色の地が残ることがありましたが、残らなくなりました。</li>
+</ul>
+<h3 id="v6.01-macros">マクロ</h3>
+<ul>
+<li>マクロエディタの「挿入」の下に「テスト用の書類」を設けました。選択範囲のある短いLaTeXのテキストが、ソースウインドウのフォントとテーマの色、シンタックスハイライトで表示されます。「テスト」を押すと、選んだマクロがソースウインドウと同じようにここに挿入され（#SEL#はここで選択しているテキストになります）、⌘Zで取り消せるので、書類を変えずにテキストのマクロを試せます。AppleScriptのマクロでは、ボタンが「スクリプトを実行」になり、これまでどおり「マクロ」メニューと同じようにスクリプトを実行します。</li>
 </ul>
 <h3 id="v6.01-source">ソース</h3>
 <ul>

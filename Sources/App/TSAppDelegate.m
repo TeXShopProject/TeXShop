@@ -76,10 +76,7 @@
 #import "TSSourceStatusBar.h"
 #import "TSAdvancedFindFieldStyle.h"
 #import "TSLaTeXPanelPaneController.h"
-#import "TSSyntaxHighlighter.h"
-#import "TSSyntaxTeXScanner.h"
-#import "TSThemeSystemColor.h"
-#import <objc/runtime.h>
+#import "TSTestDocumentView.h"
 #import "TSSourceScannerOptions.h"
 #import "TSPreferenceEffects.h"
 #import "TSLibraryVersion.h"
@@ -100,82 +97,6 @@
 
 @class TSTextEditorWindow;
 
-
-// The field of what a shape of the LaTeX Panel inserts, in Settings › LaTeX Panel, as the source is shown: the
-// theme's text, background, insertion point and selection colors, and the source's syntax coloring, following the
-// theme, the settings of syntax coloring and the appearance as the Advanced Find panel's fields do.
-@interface TSLaTeXPanelCommandColoring : NSObject
-@property (weak) NSTextView *textView;
-@property (strong) TSSyntaxHighlighter *highlighter;
-@end
-
-static void *TSCommandColoringAppearance = &TSCommandColoringAppearance;
-
-@implementation TSLaTeXPanelCommandColoring
-
-+ (void)colorTextView:(NSTextView *)textView
-{
-    TSLaTeXPanelCommandColoring *coloring = [[TSLaTeXPanelCommandColoring alloc] init];
-    coloring.textView = textView;
-    coloring.highlighter = [[TSSyntaxHighlighter alloc] initWithTextView:textView scanner:nil scheme:nil];
-    [coloring.highlighter followEdits];
-    // Kept as long as the field is.
-    objc_setAssociatedObject(textView, @selector(colorTextView:), coloring, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [coloring apply];
-    [NSNotificationCenter.defaultCenter addObserver:coloring selector:@selector(styleDidChange:) name:TSAdvancedFindFieldStyleDidChangeNotification object:nil];
-    [NSApp addObserver:coloring forKeyPath:@"effectiveAppearance" options:0 context:TSCommandColoringAppearance];
-}
-
-- (void)dealloc
-{
-    [NSNotificationCenter.defaultCenter removeObserver:self];
-    [NSApp removeObserver:self forKeyPath:@"effectiveAppearance" context:TSCommandColoringAppearance];
-}
-
-- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey, id> *)change context:(void *)context
-{
-    if (context == TSCommandColoringAppearance)
-        [self apply];
-    else
-        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
-}
-
-- (void)styleDidChange:(NSNotification *)notification
-{
-    [self apply];
-}
-
-- (void)apply
-{
-    NSTextView *view = self.textView;
-    if (view == nil)
-        return;
-    TSAdvancedFindFieldStyle *style = [TSAdvancedFindFieldStyle styleForWindow:view.window];
-    NSColor *text = style.textColor ?: NSColor.textColor, *background = style.backgroundColor ?: NSColor.textBackgroundColor;
-    view.textColor = text;
-    view.drawsBackground = YES;
-    view.backgroundColor = background;
-    view.enclosingScrollView.backgroundColor = background;
-    view.insertionPointColor = style.insertionPointColor ?: NSColor.textColor;
-    TSThemeSetSelectionColor(view, style.selectionColor);
-    NSMutableDictionary<NSAttributedStringKey, id> *typing = [view.typingAttributes mutableCopy] ?: [NSMutableDictionary dictionary];
-    typing[NSForegroundColorAttributeName] = text;
-    view.typingAttributes = typing;
-    // The theme's colors of TeX, none while syntax coloring is off.
-    self.highlighter.scheme = style.scheme;
-    TSSyntaxTeXScanner *old = (TSSyntaxTeXScanner *)self.highlighter.scanner;
-    if (![old isKindOfClass:[TSSyntaxTeXScanner class]] || ![old.options isEqual:style.texOptions])
-        self.highlighter.scanner = [[TSSyntaxTeXScanner alloc] initWithOptions:style.texOptions];
-}
-
-@end
-
-static void TSInstallLaTeXPanelCommandColoring(void)
-{
-    TSLaTeXPanelPaneController.commandTextDecorator = ^(NSTextView *textView) {
-        [TSLaTeXPanelCommandColoring colorTextView:textView];
-    };
-}
 
 // BEGIN Advanced Find field style
 // The Advanced Find panel's find and replace fields and the rules of Multiple Replace look like the macro editor's
@@ -238,6 +159,32 @@ static void TSInstallAdvancedFindFieldStyle(void)
         }];
 }
 // END Advanced Find field style
+
+// BEGIN test document style
+// The test document of the macro editor (TSTestDocumentView) is a source window of the light or the dark theme with
+// the settings of the moment: its font and colors, and the scanner options of a new source (TSSourceScannerOptions).
+static TSAdvancedFindFieldStyle *TSTestDocumentStyleForTheme(NSDictionary<NSString *, id> *theme, BOOL dark)
+{
+    TSAdvancedFindFieldStyle *style = TSAdvancedFindFieldStyleForTheme(theme, dark);
+    BOOL texAwareSpelling = [SUD boolForKey:TSTeXAwareSpellCheckingKey] && g_texChar == '\\';
+    TSMutableSyntaxTeXOptions *options = TSSourceScannerOptions(style.scheme, [SUD boolForKey:expl3SyntaxColoringKey], [SUD boolForKey:IndexColorStartKey],
+                                                                NO, texAwareSpelling);
+    return [[TSAdvancedFindFieldStyle alloc] initWithScheme:style.scheme texOptions:options font:style.font textColor:style.textColor
+                                            backgroundColor:style.backgroundColor insertionPointColor:style.insertionPointColor
+                                             selectionColor:style.selectionColor];
+}
+
+static void TSInstallTestDocumentStyle(void)
+{
+    TSTestDocumentView.styleProvider = ^TSAdvancedFindFieldStyle *(BOOL dark) {
+        return TSTestDocumentStyleForTheme(dark ? darkColors : liteColors, dark);
+    };
+    // A Japanese encoding or another changes the character of commands, which the test document takes at once.
+    [NSNotificationCenter.defaultCenter addObserverForName:TSPreferenceEncodingChangedNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
+        [TSAdvancedFindFieldStyle styleDidChange];
+    }];
+}
+// END test document style
 
 @interface TSAppDelegate (Private)
 
@@ -971,7 +918,7 @@ static void TSInstallAdvancedFindFieldStyle(void)
     [[TSColorSupport sharedInstance] updateBundledThemeColors];
     [[TSColorSupport sharedInstance]  initializeColors];
     TSInstallAdvancedFindFieldStyle();
-    TSInstallLaTeXPanelCommandColoring();
+    TSInstallTestDocumentStyle();
     TSWindowThemeInstallInMainMenu(NSApp.mainMenu);
     TSPageBoxInstallInMainMenu(NSApp.mainMenu);
     [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
@@ -1344,6 +1291,17 @@ static void TSInstallAdvancedFindFieldStyle(void)
 		if ([item action] == @selector(displayLatexPanel:)) {
 			[item setTitle:NSLocalizedString(@"Close LaTeX Panel", @"Close LaTeX Panel")];
 			[item setTag:1];
+		}
+}
+
+// Hide LaTeX Panel in Settings › LaTeX Panel: the panel closed, as with Window › Close LaTeX Panel.
+- (void)hideLaTeXPanelFromSettings:(id)sender
+{
+	[[TSLaTeXPanelController sharedInstance] hideWindow:self];
+	for (NSMenuItem *item in [[NSApp windowsMenu] itemArray])
+		if ([item action] == @selector(displayLatexPanel:)) {
+			[item setTitle:NSLocalizedString(@"LaTeX Panel...", @"LaTeX Panel...")];
+			[item setTag:0];
 		}
 }
 

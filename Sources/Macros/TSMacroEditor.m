@@ -49,6 +49,7 @@
 #import "TSSyntaxMacroContentScanner.h"
 #import "TSSyntaxTeXScanner.h"
 #import "TSAdvancedFindTextView.h"
+#import "TSTestDocumentView.h"
 
 static void *TSMacroContentAppearanceContext = &TSMacroContentAppearanceContext;
 
@@ -611,6 +612,7 @@ static const NSSize TSMacroContentsInset = {8, 8};
     editor.minSize = NSMakeSize(TSListSidebarMinimumWidth + split.splitView.dividerThickness + narrowest, minimumHeight);
     [split.view layoutSubtreeIfNeeded];
     self.sidebar = sidebar; self.listBar = bar;
+    [self installTestDocument];
     // The name is edited in place in the list, not by a double click (listDoubleClicked:).
     [rows tableColumnWithIdentifier:@"Name"].editable = YES;
     [rows tableColumnWithIdentifier:@"Key"].editable = NO;
@@ -631,6 +633,78 @@ static const NSSize TSMacroContentsInset = {8, 8};
         return weakSelf ? [weakSelf keyForContents:event] : event;
     }];
     [self syncListControls];
+}
+// What the contents give the test document in height, and the space around it.
+static const CGFloat TSMacroTestDocumentHeight = 100;
+static const CGFloat TSMacroTestDocumentGap = 8;
+// The test document, in a box with its title, takes the space between the row of Insert and Test, and as much again
+// of the contents: the message about the shortcut, when there is one, takes the top of that space
+// (layoutTestDocument). The window is fresh each time the editor opens, and so is the test document.
+- (void)installTestDocument
+{
+    NSView *main = self.editorView;
+    if (self.testDocument || main == nil) return;
+    NSScrollView *contents = [contentTextView enclosingScrollView];
+    CGFloat buttonTop = NSMaxY(testButton.frame), taken = TSMacroTestDocumentHeight;
+    for (NSView *view in main.subviews) {
+        if (view == testButton || view == contents || NSMinY(view.frame) < buttonTop) continue;
+        NSRect frame = view.frame;
+        frame.origin.y += taken;
+        view.frame = frame;
+    }
+    if (contents) {
+        NSRect frame = contents.frame;
+        frame.origin.y += taken; frame.size.height -= taken;
+        contents.frame = frame;
+    }
+    NSBox *box = [[NSBox alloc] initWithFrame:NSMakeRect(TSDialogMargin, buttonTop, NSWidth(main.bounds) - 2 * TSDialogMargin, taken)];
+    box.identifier = @"macro.testDocument";
+    box.boxType = NSBoxPrimary;
+    box.titlePosition = NSAtTop;
+    box.title = NSLocalizedString(@"Test Document", @"Macro editor › the title of the text Test inserts a macro into");
+    box.contentViewMargins = NSMakeSize(0, 0);
+    box.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
+    TSTestDocumentView *document = [[TSTestDocumentView alloc] initWithFrame:box.contentView.bounds];
+    document.identifier = @"macro.testDocument.text";
+    document.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    document.textView.accessibilityLabel = box.title;
+    // Edged as a text area, so that a theme's background that is the window's still shows where the text is.
+    document.scrollView.borderType = NSBezelBorder;
+    box.contentView = document;
+    [main addSubview:box];
+    self.testDocument = document;
+    self.testDocumentBox = box;
+    [self layoutTestDocument];
+    // The smallest window is that much taller, and a smaller one restored from an earlier opening grows down.
+    NSWindow *editor = window;
+    NSSize minimum = editor.minSize;
+    minimum.height += taken;
+    editor.minSize = minimum;
+    NSRect frame = editor.frame;
+    if (NSHeight(frame) < minimum.height) {
+        frame.origin.y -= minimum.height - NSHeight(frame);
+        frame.size.height = minimum.height;
+        [editor setFrame:frame display:NO];
+    }
+}
+// From above Test up to the row of Insert, or to the message about the shortcut while one shows.
+- (void)layoutTestDocument
+{
+    NSBox *box = self.testDocumentBox;
+    NSView *main = self.editorView;
+    if (box == nil || main == nil) return;
+    CGFloat bottom = NSMaxY(testButton.frame) + TSMacroTestDocumentGap, top = CGFLOAT_MAX;
+    NSMutableArray<NSView *> *above = [NSMutableArray array];
+    BOOL message = self.shortcutStatusMark != nil && !self.shortcutStatusMark.hidden;
+    for (NSView *view in message ? @[self.shortcutStatus ?: main, self.shortcutStatusMark ?: main, self.removeMenuShortcutButton ?: main]
+                                 : @[self.insertPlaceholderButton ?: main, self.placeholdersButton ?: main])
+        if (view != main && !view.hidden) [above addObject:view];
+    for (NSView *view in above) top = MIN(top, NSMinY(view.frame));
+    if (top == CGFLOAT_MAX) top = NSMinY([contentTextView enclosingScrollView].frame);
+    top -= TSMacroTestDocumentGap;
+    box.frame = NSMakeRect(TSDialogMargin, bottom, NSWidth(main.bounds) - 2 * TSDialogMargin, MAX(0, top - bottom));
+    // What #SEL# takes stays in sight when the box is laid out and when the message makes it lower.
+    [self.testDocument scrollSelectionToVisible];
 }
 // Return, Enter and Escape go where the keyboard focus is, as in Finder and the source:
 // - in the list, Return and Enter start renaming the selected item, and Escape does nothing;
@@ -716,6 +790,7 @@ static const NSSize TSMacroContentsInset = {8, 8};
     self.shortcutStatus = nil; self.shortcutStatusMark = nil; self.removeMenuShortcutButton = nil;
     self.sidebar = nil; self.listBar = nil; self.editorView = nil;
     self.insertPlaceholderButton = nil; self.placeholdersButton = nil;
+    self.testDocument = nil; self.testDocumentBox = nil;
     self.recordingCell = nil;
     self.pendingShortcutKey = @"";
 }
@@ -1199,7 +1274,20 @@ static void TSSendButtonAction(NSButton *button)
     }
     [window setDefaultButtonCell:nil];
     testButton.keyEquivalent = @"";
+    if (self.testButtonTitle == nil) self.testButtonTitle = testButton.title;
     TSLayoutDialogButtons(self.editorView ?: [window contentView], @[testButton], @[]);
+}
+
+// Test inserts a text macro into the test document; an AppleScript macro it runs as the Macros menu does, on the
+// documents the script works on, so the button says so: Run Script. Choosing a macro and editing one decide it alike.
+- (void)syncTestButtonTitle
+{
+    NSString *title = self.testButtonTitle ?: testButton.title;
+    if (testButton.isEnabled && TSMacroContentKindForString([contentTextView string]) != TSMacroContentKindTeX)
+        title = NSLocalizedString(@"Run Script", @"Macro editor › the title of Test while the selected macro is an AppleScript one, which it runs");
+    if ([testButton.title isEqualToString:title]) return;
+    testButton.title = title;
+    [self layoutDialogButtons];
 }
 
 - (void)collectShortcutCandidates:(TSMacroTreeNode *)parent path:(NSString *)path
@@ -1243,6 +1331,7 @@ static void TSSendButtonAction(NSButton *button)
     self.shortcutStatus.stringValue = message ?: @"";
     self.shortcutStatusMark.hidden = message.length == 0;
     [self placeRemoveMenuShortcutButton:[self removableMenuShortcutForStatus:message] != nil];
+    [self layoutTestDocument];
 }
 // The menu command of the warning now showing, when Settings › Keyboard can clear its shortcut.
 // Nothing while a recording error replaces that warning, or when the other use is a macro,
@@ -1556,15 +1645,16 @@ static NSAlert *TSShortcutConflictsAlert(NSString *details)
 }
 
 // action for Test button
+// A macro of text goes into the test document, as a source window inserts it; ⌘Z undoes it there. An AppleScript
+// macro runs as from the Macros menu, on the front document: a script cannot work on the test document.
 - (IBAction)doMacroTest:(id)sender
 {
-	//[window orderOut: self];
-	// In order to test an AppleScript properly, especially if it refers to the first window,
-	// it may be better to hide the TSMacroEditor window on "Test".
-	// On the other hand, users might think that something wrong has happened if the window
-	// suddenly goes away.
-	[[TSMacroMenuController sharedInstance] doMacro: [contentTextView string]];
-	//[window makeKeyAndOrderFront:nil]; // get the window back
+	NSString *macro = [contentTextView string];
+	if (self.testDocument != nil && TSMacroContentKindForString(macro) == TSMacroContentKindTeX) {
+		[self.testDocument insertSpecial:macro undoActionName:NSLocalizedString(@"Macro", @"Macro")];
+		return;
+	}
+	[[TSMacroMenuController sharedInstance] doMacro: macro];
 }
 
 
@@ -1587,6 +1677,7 @@ static NSAlert *TSShortcutConflictsAlert(NSString *details)
 		dataTouched = YES;
 		contentTouched = NO;
 	}
+	[self syncTestButtonTitle];
 	[self autosaveMacroEdits];
 }
 
@@ -1684,6 +1775,7 @@ static NSAlert *TSShortcutConflictsAlert(NSString *details)
         self.previousItem = nil;
 //	self.previousItem = (newItem)?[newItem retain]:nil;
 	[self syncPlaceholderControls];
+	[self syncTestButtonTitle];
 	nameTouched = NO;
 	contentTouched = NO;
 	keyTouched = NO;

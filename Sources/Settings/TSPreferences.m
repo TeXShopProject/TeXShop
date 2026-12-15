@@ -2833,19 +2833,21 @@ person script. See also: DefaultTypesetMode.
 {
     
     [SUD setBool:[(NSCell *)[sender selectedCell] state] forKey:TurnOffCommandSpellCheckKey];
+    [self applyEffectsForPreferenceKeys:[NSSet setWithObject:TurnOffCommandSpellCheckKey]];
 }
 
 - (IBAction)spellCheckParameterPressed:sender
 {
     
     [SUD setBool:[(NSCell *)[sender selectedCell] state]  forKey:TurnOffParameterSpellCheckKey];
-    
+    [self applyEffectsForPreferenceKeys:[NSSet setWithObject:TurnOffParameterSpellCheckKey]];
 }
 
 - (IBAction)spellCheckCommentPressed:sender
 {
     
     [SUD setBool:[(NSCell *)[sender selectedCell] state]  forKey:TurnOffCommentSpellCheckKey];
+    [self applyEffectsForPreferenceKeys:[NSSet setWithObject:TurnOffCommentSpellCheckKey]];
 }
 
 
