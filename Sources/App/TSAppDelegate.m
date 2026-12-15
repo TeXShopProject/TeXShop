@@ -66,7 +66,6 @@
 #import "TSSettingsQuitWindows.h"
 #import "TSSettingsNothingOpen.h"
 #import "TSSystemShortcuts.h"
-#import "TextFinder.h"
 #import "TSApplication.h"
 #import "TSPreferenceLaunch.h"
 #import "TSMultipleReplaceMenu.h"
@@ -834,57 +833,6 @@ static void TSInstallTestDocumentStyle(void)
                             nil];
 
     
-    fileExtensions = [[NSArray alloc] initWithObjects:
-                      @"tex",
-                      @"ltx",
-                      @"ctx",
-                      @"html",
-                      @"texi",
-                      @"mp",
-                      @"sty",
-                      @"cls",
-                      @"mf",
-                      @"bst",
-                      @"bib",
-                      @"comment",
-                      @"engine",
-                      @"htx",
-                      @"sk",
-                      @"ins",
-                      @"dtx",
-                      @"drv",
-                      @"def",
-                      @"fd",
-                      @"clo",
-                      @"dn",
-                      @"abc",
-                      @"ly",
-                      @"Rnw",
-                      @"asy",
-                      @"Stex",
-                      @"lytex",
-                      @"cbx",
-                      @"lbx",
-                      @"bbx",
-                      @"skt",
-                      @"utf8",
-                      @"md",
-                      @"txt",
-                      @"fdd",
-                      @"lhs",
-                      @"lua",
-                      @"gabc",
-                      @"gtex",
-                      @"glog",
-                      @"gaux",
-                      @"sh",
-                      @"xml",
-                      @"ptx",
-                      @"py",
-                      @"typ",
-                      @"adoc",
-                       nil];
-    
     commandsToSpellCheck = [[NSArray alloc] initWithObjects:
                     @"\\emph",
                     @"\\verbatim",
@@ -1008,8 +956,6 @@ static void TSInstallTestDocumentStyle(void)
     TSSettingsRememberLaunchValue(FindMethodKey, @([SUD integerForKey:FindMethodKey]));
 	if ([SUD integerForKey:FindMethodKey] == 2) 
 		[OgreTextFinder sharedTextFinder];  //this line modifies menus and hooks up the OgreTextFinder
-	else 
-        [TextFinder sharedInstance];
     
     if ([SUD integerForKey:DefaultCommandKey] == 3)
     {

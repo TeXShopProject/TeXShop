@@ -96,7 +96,6 @@
   },
   "nl": {
     "SettingsCategories.strings": {
-      "themes": "Thema’s",
       "catalog.appearance.2.0.column.1": "Achtergrond",
       "catalog.appearance.5.0.item.0": "( )",
       "group.editor.6.title": "Invoegpunt",
@@ -188,7 +187,6 @@
   },
   "pt-PT": {
     "SettingsCategories.strings": {
-      "themes": "Temas",
       "catalog.appearance.2.0.column.1": "Fundo",
       "catalog.appearance.5.0.item.0": "( )",
       "group.editor.6.title": "Ponto de inserção",
@@ -279,8 +277,6 @@
       "catalog.general.2.0.title": "Sursă",
       "catalog.general.1.2.title": "Deschideți ferestrele noi ca file",
       "catalog.console.1.1.title": "Redimensionarea consolei",
-      "themes": "Teme",
-      "source": "Sursă",
       "catalog.typesetting.8.1.title": "Motor BibTeX",
       "catalog.appearance.2.0.column.1": "Fundal",
       "catalog.appearance.3.0.item.0": "Punct de inserare",

@@ -1,9 +1,5 @@
 /* needs to be localized */
 
-tiLabelSave				= "Guardar";
-tiPaletteLabelSave			= "Guardar";
-tiToolTipSave				= "Guardar el código del documento";
-
 /* tool tips for the default Print item. Different actions depending on the window */
 tiToolTipPrintSource			= "Imprimir el código TeX";
 tiToolTipPrint				= "Imprimir el PDF previsto";
@@ -41,21 +37,9 @@ tiLabelMetaPost				= "MetaPost";
 tiPaletteLabelMetaPost			= "MetaPost";
 tiToolTipMetaPost			= "Ejecutar MetaPost";
 
-tiLabelConTeX				= "ConTeXt";
-tiPaletteLabelConTeX			= "ConTeXt";
-tiToolTipConTeX				= "Ejecutar ConTeXt";
-
 tiLabelMetaFont				= "MetaFont";
 tiPaletteLabelMetaFont			= "MetaFont";
 tiToolTipMetaFont			= "Ejecutar MetaFont";
-
-tiLabelPreviousPage			= "Anterior";
-tiPaletteLabelPreviousPage		= "Página anterior alternativa";
-tiToolTipPreviousPage			= "Mostrar página anterior";
-
-tiLabelNextPage				= "Siguiente";
-tiPaletteLabelNextPage			= "Página siguiente alternativa";
-tiToolTipNextPage			= "Mostrar página siguiente";
 
 tiLabelGotoPage				= "Ir a la página";
 tiPaletteLabelGotoPage			= "Ir a la página";
@@ -80,10 +64,6 @@ tiToolTipPreviousPageButton		= "Mostrar página anterior";
 tiLabelNextPageButton			= "Siguiente";
 tiPaletteLabelNextPageButton		= "Página siguiente";
 tiToolTipNextPageButton			= "Mostrar página siguiente";
-
-tiLabelTypesetEE			= "Componer";
-tiPaletteLabelTypesetEE			= "Componer";
-tiToolTipTypesetEE			= "Ejecutar el programa que compone";
 
 tiLabelProgramEE			= "Programa";
 tiPaletteLabelProgramEE			= "Programa";
@@ -136,18 +116,10 @@ tiLabelSearchKIT				= "Buscar";
 tiPaletteLabelSearchKIT         = "Buscar";
 tiToolTipSearchKIT				= "Buscar";
 
-tiLabelTypesetKIT				= "Componer";
-tiPaletteLabelTypesetKIT		= "Componer";
-tiToolTipTypesetKIT				= "Ejecutar el programa que compone";
-
 tiLabelSharingKIT				= "Compartir";
 tiPaletteLabelSharingKIT		= "Compartir";
 tiToolTipSharingKIT				= "Compartir texto e imágenes";
 
-
-tiLabelProgramKIT				= "Programa";
-tiPaletteLabelProgramKIT		= "Programa";
-tiToolTipProgramKIT				= "Elegir el programa que compone";
 
 tiLabelPreviousPageButtonKIT		= "Anterior";
 tiPaletteLabelPreviousPageButtonKIT	= "Página anterior";
@@ -165,10 +137,6 @@ tiLabelMagnificationKIT			= "Escala";
 tiPaletteLabelMagnificationKIT	= "Escala";
 tiToolTipMagnificationKIT		= "Establecer escala de página";
 
-tiLabelMacrosKIT				= "Macros";
-tiPaletteLabelMacrosKIT			= "Macros";
-tiToolTipMacrosKIT              = "Insertar macros";
-
 tiLabelMouseModeKIT				= "Modo de ratón";
 tiPaletteLabelMouseModeKIT		= "Modo de ratón";
 tiToolTipMouseModeScroll = "Desplazar: arrastrar para mover el documento";
@@ -176,10 +144,6 @@ tiToolTipMouseModeSelectText = "Seleccionar texto: arrastrar para seleccionar te
 tiToolTipMouseModeMagnify = "Aumentar: mantener pulsado para ver a través de una lupa pequeña";
 tiToolTipMouseModeMagnifyLarge = "Aumentar (Grande): mantener pulsado para ver a través de una lupa grande";
 tiToolTipMouseModeSelectPDF = "Seleccionar PDF: arrastrar para seleccionar un área y copiarla como imagen";
-
-tiLabelSyncMarksKIT				= "Marcas sinc.";
-tiPaletteLabelSyncMarksKIT		= "Marcas de sincronización";
-tiToolTipSyncMarksKIT			= "Mostrar marcas de sincronización";
 
 tiLabelBackForthKIT				= "Atrás/Adelante";
 tiPaletteLabelBackForthKIT		= "Atrás/Adelante";

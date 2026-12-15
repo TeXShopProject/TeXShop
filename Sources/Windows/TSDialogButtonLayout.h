@@ -20,7 +20,4 @@ FOUNDATION_EXPORT void TSLayoutTrailingButtons(NSView *host, NSArray<NSButton *>
 // and lays it out as above. The default (Return) button and Cancel (Escape)
 // form the trailing group; the other buttons in the row lead.
 FOUNDATION_EXPORT void TSLayoutDialogButtonRow(NSWindow *window);
-// Keeps the bottom row of action buttons of a panel such as Find apart, in
-// their order, against the trailing edge.
-FOUNDATION_EXPORT void TSLayoutBottomActionRow(NSWindow *window);
 NS_ASSUME_NONNULL_END

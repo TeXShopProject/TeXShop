@@ -44,10 +44,6 @@ with tempfile.TemporaryDirectory(prefix='texshop-classification-') as temp:
   menu=actual.get('Complete Label or Citation Key')
   assert menu and menu in categories['catalog.keyboard.3.0.note'],(lang,'menu name in the label completion note',menu)
   assert all(actual.get(k)==v for k,v in expected[lang].items() if k!='Preview'),lang
-  # The named theme confirmation is translated in every language.
-  for key,ja in [('Replace','置き換える'),('The theme “%@” already exists. Replace it?','テーマ「%@」はすでにあります。置き換えますか？')]:
-   if lang=='ja':assert actual.get(key)==ja,(lang,key,actual.get(key))
-   elif lang!='Base':assert actual.get(key) not in (None,key),(lang,key,'untranslated')
   import shutil
   dest=bundle/'Contents/Resources'/('en.lproj' if lang=='Base' else lang+'.lproj');dest.mkdir(exist_ok=True);shutil.copy2(f,dest/'Localizable.strings')
   if args.app:

@@ -3,10 +3,6 @@
 /* Tags menu */
 "Tags" = "Etichete";
 "Typeset" = "Compilare";
-"Save" = "Salvați";
-"Print..." = "Tipăriți...";
-"Print Source..." = "Tipăriți sursa...";
-"Set Project Root..." = "Stabiliți fișierul principal al proiectului...";
 "LaTeX Panel..." = "Panoul LaTeX...";
 "Close LaTeX Panel" = "Închideți panoul LaTeX";
 "Matrix Panel..." = "Panoul de matrice...";
@@ -14,9 +10,6 @@
 "Open for Preview..." = "Deschideți pentru previzualizare...";
 "Open for Editing..." = "Deschideți pentru editare...";
 "File" = "Fișier";
-"Goto Error" = "Accesați eroarea";
-"RotateClockwise" = "Rotiți spre dreapta";
-"RotateCounterclockwise" = "Rotiți spre stânga";
 "Comment" = "Transformați în comentariu";
 "Uncomment" = "Eliminați comentariul";
 "Indent" = "Indentați";
@@ -27,29 +20,22 @@
 "Add macros from file..." = "Adăugați macrocomenzi din fișier...";
 "Save selection to file..." = "Salvați selecția în fișier...";
 "Edit" = "Editare";
-"Warning" = "Avertisment";
 "Don't Save" = "Nu salvați";
 "Cancel" = "Anulați";
-"Do you want to save macros?" = "Doriți să salvați macrocomenzile?";
-"Save Spot" = "Salvați poziția";
 "Template" = "Model";
 "AutoComplete" = "Asocieri de taste";  //Should be translation of "Key Bindings", even in English
 "Page Number" = "Număr pagină";
-"Page Number Panel" = "Panoul de număr de pagină";
-"Magnification Panel" = "Panoul de mărire";
 "Omit Shell Escape" = "Omiteți shell escape";
 "Warning: Using Shell Escape" = "Avertisment: se folosește shell escape";
 "Preview" = "Previzualizare";
 "Display Format" = "Format de afișare";// mitsu 1.29b
 "Magnification" = "Mărire";// mitsu 1.29b
 "Copy Format" = "Format de copiere";// mitsu 1.29b
-"ToolbarItems" = "ToolbarItems";
 "Autocompletion" = "Asociere de taste";
 "Completion" = "Completare";
 "Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@" = "Cale: %@\nDimensiunea fișierului (octeți): %d\nData creării: %@\nData modificării: %@";
 "Info: %@" = "Informații: %@";
 "%@\n\nCharacters: %d" = "%@\n\nCaractere: %d";
-"The file encoding changed; characters can be lost if the wrong encoding is used." = "Codificarea fișierului s-a schimbat; unele caractere se pot pierde dacă se folosește o codificare greșită.";
 "Currently open files retain their old encoding." = "Fișierele deschise în prezent își păstrează vechea codificare.";
 "Drag && Drop" = "Tragere și plasare";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Instalați cea mai recentă versiune de TeX Live sau MacTeX. Apoi, în Configurări > Compilare, alegeți un profil din „Profilul motorului” și după aceea alegeți „Detectați căile”.";
@@ -62,10 +48,8 @@
 "%@ does not have the executable bit set." = "%@ nu are setat bitul de executare.";
 "This file was opened with IsoLatin9 encoding." = "Acest fișier a fost deschis cu codificarea IsoLatin9.";
 "Error" = "Eroare";
-"This version of TeXShop requires Mac OS X 10.4 or higher. Use TeXShop 1.37 instead." = "Această versiune de TeXShop necesită Mac OS X 10.4 sau o versiune ulterioară. Folosiți TeXShop 1.37.";
 "Hard Wrap" = "Împărțire fixă";
 "Newline Removal" = "Eliminarea sfârșiturilor de rând";
-"Help" = "Ajutor";
 "Sync" = "Sincronizați";
 "ShowFullPath" = "Afișați calea completă";
 "Close Current Environment" = "Închideți mediul curent"; // Terada
@@ -93,9 +77,6 @@
 "deprecated" = "învechit";
 "Unknown encoding; using UTF-8." = "Codificare necunoscută; se folosește UTF-8.";
 "Source" = "Sursă";
-"<<Close All - unlocalized>>" = "Închideți tot";
-"Close All" = "Închideți tot";
-"File Already Exists" = "Fișierul există deja";
 "Labels" = "Referințe";
 "New Tag" = "Etichetă nouă";
 "Split Window" = "Scindați fereastra";
@@ -163,10 +144,6 @@
 "Continue Editing" = "Continuați editarea";
 "Restore This Field" = "Restaurați acest câmp";
 "The theme could not be saved. Its last saved colors have been restored." = "Tema nu a putut fi salvată. Au fost restabilite ultimele culori salvate.";
-"Choose another theme name. Names beginning with a dot, path separators, control characters, and symbolic links are not allowed." = "Alegeți alt nume pentru temă. Nu sunt permise numele care încep cu punct, separatorii de cale, caracterele de control sau legăturile simbolice.";
-"The new theme could not be saved. The original theme is unchanged." = "Tema nouă nu a putut fi salvată. Tema originală nu a fost modificată.";
-
-"Reopen Settings or select a readable theme before editing or duplicating it." = "Redeschideți Configurările sau selectați o temă care poate fi citită înainte de a o edita sau duplica.";
 
 "Back" = "Înapoi";
 
@@ -212,23 +189,15 @@
 /* Number of key search results, announced by VoiceOver. */
 "Matches: %lu" = "Rezultate: %lu";
 
-"The theme “%@” already exists. Replace it?" = "Tema „%@” există deja. O înlocuiți?";
-
-"Replace" = "Înlocuiți";
-
-"Appearance" = "Aspect";
 "Use LaTeX-aware spell checking (recommended)" = "Folosiți verificarea adaptată la LaTeX (recomandat)";
 "Key Bindings" = "Asocieri de taste";
 "Edit Command Completion…" = "Editați completarea comenzilor…";
-"Command Completion" = "Completarea comenzilor";
 
 "Install TeX Live or MacTeX, then choose Detect Paths in Settings > Typesetting." = "Instalați TeX Live sau MacTeX, apoi alegeți „Detectați căile” în Configurări > Compilare.";
 "Ghostscript was not found. Install Ghostscript, then choose Detect Paths in Settings > Typesetting." = "Ghostscript nu a fost găsit. Instalați Ghostscript, apoi alegeți „Detectați căile” în Configurări > Compilare.";
 
 
 "This key is reserved for command completion." = "Această tastă este rezervată completării comenzilor.";
-
-"Encoding" = "Codificare";
 
 
 /* Page label in the corner of a link popup; %@ is the page label given in the PDF */

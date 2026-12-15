@@ -23,7 +23,7 @@
       <rect key="frame" x="10" y="33" width="652" height="623" />
       <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
       <subviews>
-        <box fixedFrame="YES" title="Console Font" translatesAutoresizingMaskIntoConstraints="NO" id="752" identifier="settings.752">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="752" identifier="settings.752">
           <rect key="frame" x="123" y="531" width="370" height="80" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="fU9-qN-0Tl" identifier="settings.fU9-qN-0Tl">
@@ -53,7 +53,7 @@
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Ot0-Z2-OiZ" identifier="settings.Ot0-Z2-OiZ">
                 <rect key="frame" x="19" y="11" width="181" height="18" />
                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" />
-                <buttonCell key="cell" type="check" title="Use Also for Macro Editor" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="Zuj-f0-WHa">
+                <buttonCell key="cell" type="check" title="" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="Zuj-f0-WHa">
                   <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES" />
                   <font key="font" metaFont="system" />
                   <connections>
@@ -65,7 +65,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Console Position" translatesAutoresizingMaskIntoConstraints="NO" id="WQX-9X-AFi" identifier="settings.WQX-9X-AFi">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="WQX-9X-AFi" identifier="settings.WQX-9X-AFi">
           <rect key="frame" x="123" y="419" width="370" height="100" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="42C-eP-vDT" identifier="settings.42C-eP-vDT">
@@ -75,7 +75,7 @@
               <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="ySw-P2-zn6" identifier="settings.ySw-P2-zn6">
                 <rect key="frame" x="39" y="6" width="195" height="32" />
                 <autoresizingMask key="autoresizingMask" />
-                <buttonCell key="cell" type="push" title="Set with current position" bezelStyle="rounded" alignment="center" borderStyle="border" inset="2" id="mNl-sx-FY0">
+                <buttonCell key="cell" type="push" title="" bezelStyle="rounded" alignment="center" borderStyle="border" inset="2" id="mNl-sx-FY0">
                   <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES" />
                   <font key="font" metaFont="system" />
                 </buttonCell>
@@ -113,7 +113,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Console Resize" translatesAutoresizingMaskIntoConstraints="NO" id="772" identifier="settings.772">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="772" identifier="settings.772">
           <rect key="frame" x="123" y="337" width="370" height="70" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="BCz-G7-Yrz" identifier="settings.BCz-G7-Yrz">
@@ -150,7 +150,7 @@
           </view>
           <font key="titleFont" metaFont="system" />
         </box>
-        <box fixedFrame="YES" title="Show Console" translatesAutoresizingMaskIntoConstraints="NO" id="828" identifier="settings.828">
+        <box fixedFrame="YES" title="" translatesAutoresizingMaskIntoConstraints="NO" id="828" identifier="settings.828">
           <rect key="frame" x="123" y="256" width="370" height="69" />
           <autoresizingMask key="autoresizingMask" />
           <view key="contentView" id="a7e-iG-Bgc" identifier="settings.a7e-iG-Bgc">

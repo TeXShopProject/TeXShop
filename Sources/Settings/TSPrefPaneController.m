@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSPrefPaneController.h"
-#import "TSPrefPaneLayout.h"
 @interface TSPrefPaneController ()
 @property (copy, readwrite) NSArray<NSObject *> *nibObjects;
 @end
@@ -19,6 +18,5 @@
         [NSException raise:NSInternalInconsistencyException format:@"Cannot load settings pane %@", self.nibName];
     }
     self.nibObjects = objects;
-    [TSPrefPaneLayout arrangeView:self.view];
 }
 @end

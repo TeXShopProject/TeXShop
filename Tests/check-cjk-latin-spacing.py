@@ -2,8 +2,8 @@
 """Japanese and Chinese interface text has no space between CJK and Latin letters or digits.
 
 macOS writes these languages without such a space and adds the visual gap when it draws
-the text. Korean separates words with spaces, so it is not checked. The help pages and
-the historical Preferences.nib are not interface text in use.
+the text. Korean separates words with spaces, so it is not checked. The help pages are
+not interface text.
 
 Code quoted in the text keeps its spaces, so that it can be read: a backslash escape such
 as \\h or \\section in the regular expression cheat sheet may be followed by a space.
@@ -33,7 +33,7 @@ def after_escape(text, match):
 def interface_files(language):
     for path in sorted((root / 'Resources/Interfaces' / f'{language}.lproj').rglob('*')):
         text = str(path)
-        if 'TeXShopHelp' in text or 'Preferences.nib' in text:
+        if 'TeXShopHelp' in text:
             continue
         if path.name.endswith('.strings') or path.name == 'designable.nib' or path.suffix == '.xib':
             yield path
@@ -81,7 +81,7 @@ import plistlib
 compiled = 0
 for language in ('ja', 'zh_CN'):
     for path in sorted((root / 'Resources/Interfaces' / f'{language}.lproj').rglob('*.nib')):
-        if path.is_dir() or 'Preferences.nib' in path.parts or 'TeXShopHelp' in path.parts:
+        if path.is_dir() or 'TeXShopHelp' in path.parts:
             continue
         data = path.read_bytes()
         compiled += 1
@@ -95,8 +95,9 @@ for language in ('ja', 'zh_CN'):
             for match in spaced.finditer(text):
                 failures.append(f'{path.relative_to(root)}: {text[max(0, match.start() - 12):match.end() + 12]!r}')
 # 33 since Movie.nib went with TeXShop Demos (#43); 31 since MainMenu.nib has no
-# keyedobjects-110000.nib (the stationery panel left it).
-assert compiled > 30, compiled
+# keyedobjects-110000.nib (the stationery panel left it); 26 since the unused FindPanel.nib and
+# Preferences.nib went.
+assert compiled >= 26, compiled
 
 # The Japanese help lost the same spaces where it quotes the interface (checked by
 # check-settings-guidance.py). The help uses the system font of its stylesheet; a font

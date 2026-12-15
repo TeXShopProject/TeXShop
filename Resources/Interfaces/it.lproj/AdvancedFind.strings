@@ -65,7 +65,6 @@
 "AdvancedFind.FindHistory" = "Ricerche recenti";
 "AdvancedFind.FindLabel" = "Trova:";
 "AdvancedFind.Found" = "Corrispondenze: %lu";
-"AdvancedFind.Highlight" = "Evidenzia";
 "AdvancedFind.HighlightAll" = "Evidenzia tutto";
 "AdvancedFind.History" = "Stringhe recenti";
 "AdvancedFind.IgnoreCase" = "Ignora maiuscole/minuscole";

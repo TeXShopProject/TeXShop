@@ -434,7 +434,7 @@ int main(int argc, const char *argv[])
         NSString *mode = argc > 1 ? @(argv[1]) : @"";
         if ([mode isEqualToString:@"nib"] && argc > 4) {
             for (NSString *name in @[@"HelpDocuments", @"TSAppDelegate", @"TSDocumentController", @"TSMacroEditor", @"TSMacroMenuController",
-                                     @"TSPreferences", @"TSSparkleController", @"TSStationery", @"TextFinder"]) {
+                                     @"TSPreferences", @"TSSparkleController", @"TSStationery"]) {
                 Class c = objc_allocateClassPair(NSObject.class, name.UTF8String, 0);
                 class_addMethod(c, @selector(setValue:forUndefinedKey:), (IMP)IgnoreOutlet, "v@:@@");
                 objc_registerClassPair(c);

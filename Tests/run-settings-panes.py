@@ -24,6 +24,4 @@ with tempfile.TemporaryDirectory(prefix='texshop-settings-panes-') as temp:
         (resources/'expected.json').write_text(json.dumps(expected))
         print('CHECK',language,flush=True)
         command=[str(p/'probe'),str(bundle)]
-        if os.environ.get('PANE_DRAWINGS'):
-            drawings=Path(os.environ['PANE_DRAWINGS'])/language;drawings.mkdir(parents=True,exist_ok=True);command.append(str(drawings))
         subprocess.run(command,check=True,timeout=90)

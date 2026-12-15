@@ -15,13 +15,11 @@ interfaces = root / 'Resources/Interfaces'
 problems = []
 sources = sorted(interfaces.glob('*.lproj/*.nib/designable.nib')) + sorted(interfaces.glob('*.lproj/*.xib'))
 for path in sources:
-    if path.parent.name == 'Preferences.nib':
-        continue  # historical; not built
     for match in re.finditer(r'<font [^>]*\bname="([^"]+)"', path.read_text(encoding='utf-8')):
         problems.append(f'{path.relative_to(root)}: {match.group(1)}')
 compiled = 0
 for path in sorted(interfaces.glob('*.lproj/*.nib')) + sorted(interfaces.glob('*.lproj/*.nib/keyedobjects*.nib')):
-    if path.is_dir() or 'Preferences.nib' in path.parts:
+    if path.is_dir():
         continue
     data = path.read_bytes()
     if not data.startswith(b'bplist'):
@@ -101,8 +99,6 @@ REPLACED_AT_LOAD = {
 }
 archives = 0
 for path in sorted(interfaces.glob('*.lproj/*.nib/keyedobjects*.nib')):
-    if 'Preferences.nib' in path.parts:
-        continue
     data = path.read_bytes()
     if not data.startswith(b'NIBArchive'):
         continue

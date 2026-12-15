@@ -3,10 +3,6 @@
 /* Tags menu */
 "Tags" = "タグ";
 "Typeset" = "タイプセット";
-"Save" = "保存";
-"Print..." = "プリント...";
-"Print Source..." = "ソースをプリント...";
-"Set Project Root..." = "プロジェクトルートの設定...";
 "LaTeX Panel..." = "LaTeXパネル...";
 "Close LaTeX Panel" = "LaTeXパネルを閉じる";
 "Matrix Panel..." = "行列パネル...";
@@ -14,9 +10,6 @@
 "Open for Preview..." = "プレビューを開く...";
 "Open for Editing..." = "開いて編集する...";
 "File" = "ファイル";
-"Goto Error" = "エラー箇所へ移動";
-"RotateClockwise" = "時計回りに回転";
-"RotateCounterclockwise" = "反時計回りに回転";
 "Comment" = "コメント";
 "Uncomment" = "コメントを外す";
 "Indent" = "行を右シフト";
@@ -27,29 +20,22 @@
 "Add macros from file..." = "ファイルからマクロを追加...";
 "Save selection to file..." = "選択したマクロをファイルに保存...";
 "Edit" = "編集";
-"Warning" = "警告";
 "Don't Save" = "保存しない";
 "Cancel" = "キャンセル";
-"Do you want to save macros?" = "マクロの変更内容を保存しますか？";
-"Save Spot" = "保存ポイント";
 "Template" = "テンプレート";
 "AutoComplete" = "キーバインド";  //Should be translation of "Key Bindings", even in English
 "Autocompletion" = "キーバインドによる入力";
 "Page Number" = "ページ数";
-"Page Number Panel" = "ページ数パネル";
-"Magnification Panel" = "ズーム倍率パネル";
 "Omit Shell Escape" = "Shell Escapeを無視する";
 "Warning: Using Shell Escape" = "警告：Shell Escapeが使われています";
 "Preview" = "プレビュー";
 "Display Format" = "ページレイアウト";// mitsu 1.29b
 "Magnification" = "ズーム倍率";// mitsu 1.29b
 "Copy Format" = "コピーフォーマット";// mitsu 1.29b
-"ToolbarItems" = "ツールバー項目";
 "Completion" = "コマンド補完";
 "Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@" = "場所： %@\nファイルサイズ： %dバイト\n作成日： %@\n変更日： %@";
 "Info: %@" = "情報: %@";
 "%@\n\nCharacters: %d" = "%@\n\n文字数: %d文字";
-"The file encoding changed; characters can be lost if the wrong encoding is used." = "ファイルのエンコーディングが変更されました。違うエンコーディングを使うと、文字情報が失われることがあります。";
 "Currently open files retain their old encoding." = "現在開かれているファイルのエンコーディングは変更されません。";
 "Drag && Drop" = "ドラッグ＆ドロップ"; // zenitani 1.33
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "TeX LiveかMacTeXの最新版をインストールしてください。そのあと、設定の「タイプセット」で「エンジンのプロファイル」からプロファイルを選び、「パスの自動検出」を選んでください。";
@@ -62,10 +48,8 @@
 "%@ does not have the executable bit set." = "%@ に実行権限がセットされていません。";
 "This file was opened with IsoLatin9 encoding." = "このファイルはIsoLatin9エンコーディングで開かれました。";
 "Error" = "エラー";
-"This version of TeXShop requires Mac OS X 10.4 or higher. Use TeXShop 1.37 instead." = "このバージョンのTeXShopが動作するためにはMac OS X 10.4以上が必要です。代わりにTeXShop 1.37をお使いください。";
 "Hard Wrap" = "改行を挿入";
 "Newline Removal" = "改行を削除";
-"Help" = "ヘルプ";
 "Sync" = "同期";
 "ShowFullPath" = "フルパス表示";
 "Close Current Environment" = "現在の環境を閉じる"; // Terada
@@ -93,9 +77,6 @@
 "deprecated" = "非推奨";
 "Unknown encoding; using UTF-8." = "未知のエンコーディングが指定されたため、代わりにUTF-8エンコーディングを使用しました。";
 "Source" = "ソース";
-"<<Close All - unlocalized>>" = "すべてを閉じる";
-"Close All" = "すべてを閉じる";
-"File Already Exists" = "同名ファイルが存在しています。";
 "Labels" = "ラベル";
 "New Tag" = "タグを追加";
 "Split Window" = "ウインドウを分割する";
@@ -186,10 +167,6 @@
 "Continue Editing" = "編集を続ける";
 "Restore This Field" = "この欄を元に戻す";
 "The theme could not be saved. Its last saved colors have been restored." = "テーマを保存できませんでした。最後に保存した色へ戻しました。";
-"Choose another theme name. Names beginning with a dot, path separators, control characters, and symbolic links are not allowed." = "別のテーマ名を指定してください。ドットで始まる名前、パス区切り文字、制御文字、シンボリックリンクは使用できません。";
-"The new theme could not be saved. The original theme is unchanged." = "新しいテーマを保存できませんでした。元のテーマは変更していません。";
-
-"Reopen Settings or select a readable theme before editing or duplicating it." = "設定を開き直すか、読み取れるテーマを選んでから編集・複製してください。";
 
 "Back" = "戻る";
 
@@ -235,15 +212,9 @@
 /* Number of key search results, announced by VoiceOver. */
 "Matches: %lu" = "一致する項目: %lu";
 
-"The theme “%@” already exists. Replace it?" = "テーマ「%@」はすでにあります。置き換えますか？";
-
-"Replace" = "置き換える";
-
-"Appearance" = "外観";
 "Use LaTeX-aware spell checking (recommended)" = "LaTeXの構文を考慮する（推奨）";
 "Key Bindings" = "キーバインド";
 "Edit Command Completion…" = "コマンド補完ファイルを編集…";
-"Command Completion" = "コマンド補完";
 
 "Install TeX Live or MacTeX, then choose Detect Paths in Settings > Typesetting." = "TeX LiveかMacTeXをインストールしてから、設定の「タイプセット」で「パスの自動検出」を選んでください。";
 "Ghostscript was not found. Install Ghostscript, then choose Detect Paths in Settings > Typesetting." = "Ghostscriptが見つかりませんでした。Ghostscriptをインストールしてから、設定の「タイプセット」で「パスの自動検出」を選んでください。";
@@ -257,8 +228,6 @@
 
 
 "This key is reserved for command completion." = "予約済みのキーです（コマンド補完の呼び出し）。";
-
-"Encoding" = "文字コード";
 
 
 /* Page label in the corner of a link popup; %@ is the page label given in the PDF */

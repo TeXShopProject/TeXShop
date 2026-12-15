@@ -33,7 +33,7 @@ static NSView *InputHeader(void) {
   NSTextField *heading=[NSTextField labelWithString:box.accessibilityLabel];heading.identifier=[@"heading.group." stringByAppendingString:key];[rows addObject:heading];
   if(![key isEqual:@"shortcuts"])for(NSUInteger i=0;i<([key isEqual:@"completion"]?3:1);i++){
    NSButton *button=[NSButton buttonWithTitle:i==0?NSLocalizedString(@"Completion trigger",@""):@"Input fixture" target:nil action:NULL];
-   NSView *row=[TSPrefPaneLayout viewForRow:[[TSSettingsControlRow alloc]initWithControls:@[button] indentation:0]];
+   NSView *row=[TSPrefPaneLayout catalogRowWithTitle:button.title note:@"" accessory:button expands:NO indent:0];
    if([key isEqual:@"completion"] && i==0)row.identifier=@"row.catalog.keyboard.1.0";
    if([key isEqual:@"completion"] && i==1)row.identifier=@"row.catalog.keyboard.1.3"; // the Option and Control mark keys
    [rows addObject:row];

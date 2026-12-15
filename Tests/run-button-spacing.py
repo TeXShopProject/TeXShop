@@ -17,17 +17,16 @@ args = parser.parse_args()
 production = {
     'Sources/Document/TSDocument.m': 'if (linePanel) [dialogPanels addObject:linePanel];\n\tif (projectPanel) [dialogPanels addObject:projectPanel];\n\tif (extensionPanel) [dialogPanels addObject:extensionPanel];\n\tfor (NSWindow *panel in dialogPanels)\n\t\tTSLayoutDialogButtonRow(panel);',
     'Sources/App/HelpDocuments.m': 'if (packageHelpPanel) TSLayoutDialogButtonRow(packageHelpPanel);\n\tif (openStyleFilePanel) TSLayoutDialogButtonRow(openStyleFilePanel);',
-    'Sources/Editor/TextFinder.m': 'TSLayoutBottomActionRow([findTextField window]);',
 }
 for path, call in production.items():
-    text = (root / path).read_text(encoding='latin-1' if path.endswith('TextFinder.m') else 'utf-8', errors='replace')
+    text = (root / path).read_text(encoding='utf-8')
     assert call in text, ('The application lays out this window as the check does', path)
 sources = []
 for lproj in sorted((root / 'Resources/Interfaces').glob('*.lproj')):
     for item in sorted(lproj.iterdir()):
-        # Preferences.nib is no longer loaded; the Settings panes, the macro editor
+        # The Settings panes, the macro editor
         # and the toolbar items are laid out and checked by their own code and tests.
-        if item.name == 'Preferences.nib' or item.name.startswith('Settings') or item.name == 'MacroEditor.nib':
+        if item.name.startswith('Settings') or item.name == 'MacroEditor.nib':
             continue
         if item.suffix == '.xib':
             sources.append((f'{lproj.stem}/{item.name}', item))

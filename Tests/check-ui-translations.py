@@ -8,17 +8,14 @@ file: names, commands and words that are the same in that language. The check co
 - the .strings tables (other than Settings*.strings, which run-settings-visible-text.py
   checks in the composed Settings window): every English key must exist, and its value
   must not be the English text;
-- the localized nibs (all of them but Preferences.nib, which is no longer loaded):
+- the localized nibs:
   visible titles, tool tips, placeholders and labels that equal a text of the Base nib.
   Hidden views, untitled boxes and image-only buttons are skipped. A nib that exists
   only compiled is read from the compiled archive (all its texts). The tool tips are
   also read from every compiled variant the application may load (keyed archives and
   NIBArchive files), where Interface Builder keeps them apart from the views, so a tool
   tip translated in the source but not in the compiled nib is found too. LaTeX code in
-  the tool tips of the LaTeX panel is the same in every language. The tool tips of the
-  old Find panel (FindPanel.nib) are left out while nothing opens that panel: the check
-  looks, on the safe side, for any code that uses TextFinder beyond creating it or that
-  names findPanel, and for a nib that connects TextFinder, and then checks them too.
+  the tool tips of the LaTeX panel is the same in every language.
 
 Japanese, Korean and Chinese text must also contain a character of that script unless
 it is allowed (catches English that differs from the current English wording), and
@@ -66,8 +63,8 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 INTERFACES = ROOT / 'Resources/Interfaces'
 LANGUAGES = ['de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt-PT', 'pt', 'ro', 'zh_CN']
-TABLES = ['Localizable', 'ToolbarItems', 'InfoPlist', 'Encodings', 'FindPanel', 'CustomModalWindowController', 'AdvancedFindEngine', 'AdvancedFind', 'MultipleReplaceSamples']
-NIBS = ['MainMenu', 'TSDocument', 'MacroEditor', 'matrixpanel', 'completionpanel1.2', 'FindPanel']
+TABLES = ['Localizable', 'ToolbarItems', 'InfoPlist', 'Encodings', 'CustomModalWindowController', 'AdvancedFindEngine', 'AdvancedFind', 'MultipleReplaceSamples']
+NIBS = ['MainMenu', 'TSDocument', 'MacroEditor', 'matrixpanel', 'completionpanel1.2']
 ATTRIBUTES = ('title', 'toolTip', 'placeholderString', 'label', 'paletteLabel')
 ARCHIVE_KEYS = ('NSTitle', 'NSToolTip', 'NSContents', 'NSPlaceholderString', 'NSWindowTitle')
 CJK = re.compile(r'[぀-ヿ㐀-鿿가-힯＀-￯]')
@@ -266,68 +263,13 @@ def all_strings(nib_dir):
     return out
 
 
-def opens_old_find_panel(source):
-    """Whether source code may open the old Find panel (FindPanel.nib, TextFinder's panel). Kept on the safe
-    side: any use of TextFinder but creating its shared instance and importing its header, any findPanel getter
-    or message however it is written, the panel's actions, and the nib's name."""
-    source = re.sub(r'#import\s+"TextFinder\.h"', '', source)
-    source = re.sub(r'\[\s*TextFinder\s+sharedInstance\s*\]\s*;', '', source)
-    return bool(re.search(r'\bTextFinder\b|\bfindPanel\b|orderFrontFindPanel|findNextAndOrderFindPanelOut|"FindPanel"', source))
-
-
-# What the check must take for opening the panel, and what it must not (the application's only use of TextFinder).
-assert all(opens_old_find_panel(code) for code in (
-    '[[TextFinder sharedInstance] orderFrontFindPanel:nil];',
-    '[((TextFinder *)[TextFinder sharedInstance]).findPanel makeKeyAndOrderFront:nil];',
-    '[[[TextFinder sharedInstance] findPanel ] makeKeyAndOrderFront:nil];',
-    '[[[TextFinder sharedInstance]\n    findPanel] orderFront:nil];',
-    'TextFinder *finder = [TextFinder sharedInstance]; [finder.findPanel orderFront:nil];',
-    '[NSBundle loadNibNamed: @"FindPanel" owner:self];',
-    '[[NSNib alloc] initWithNibNamed:@"FindPanel" bundle:nil];'))
-assert not opens_old_find_panel('#import "TextFinder.h"\n        [TextFinder sharedInstance];\n[outputText setUsesFindPanel: YES];')
-
-
-def old_find_panel_callers():
-    """What opens the old Find panel: sources (other than TextFinder's own) that may open it, and nibs that
-    connect TextFinder or send its actions. Advanced Find and the system's find bar replaced it."""
-    callers = [str(f.relative_to(ROOT)) for f in sorted((ROOT / 'Sources').rglob('*'))
-               if f.is_file() and f.suffix in ('.m', '.mm', '.h', '.inc', '.c', '.swift') and not f.name.startswith('TextFinder.')
-               and opens_old_find_panel(f.read_text(errors='replace'))]
-    for nib in sorted(INTERFACES.glob('*.lproj/*.nib')):
-        if nib.stem == 'FindPanel':
-            continue
-        for f in ([nib] if nib.is_file() else sorted(p for p in nib.iterdir() if p.is_file())):
-            data = f.read_bytes()
-            if b'orderFrontFindPanel' in data or b'findNextAndOrderFindPanelOut' in data:
-                callers.append(str(f.relative_to(ROOT)))
-            elif f.name == 'designable.nib':
-                # The TextFinder object of MainMenu.nib, connected to nothing.
-                text = data.decode('utf-8', 'replace')
-                for finder in re.findall(r'<customObject id="([^"]+)"[^>]*customClass="TextFinder"', text):
-                    if re.search(r'(?:target|destination)="' + re.escape(finder) + '"', text):
-                        callers.append(str(f.relative_to(ROOT)))
-    return callers
-
-
-# The tool tips of the old Find panel are never shown while nothing opens it (its other texts are checked).
-# Once something opens it again, its tool tips are checked too.
-UNSHOWN_TOOLTIPS = () if old_find_panel_callers() else ('FindPanel',)
-
-
 def interface_texts(nib_dir):
     """A localized nib is checked from its source when it has one, otherwise from the compiled nib, and its
     tool tips from every compiled variant too."""
     source = nib_dir / 'designable.nib'
     texts = nib_texts(source) if source.exists() else compiled_texts(nib_dir)
-    if nib_dir.stem in UNSHOWN_TOOLTIPS:
-        return texts - compiled_tooltips(nib_dir) - (tooltip_texts(source) if source.exists() else set())
     return texts | compiled_tooltips(nib_dir)
 
-
-def tooltip_texts(path):
-    """The tool tips written in the source of an older nib."""
-    root = ET.parse(path).getroot()
-    return {archive_string(s) for s in root.iter('string') if s.get('key') == 'toolTip' and s.text} if root.tag == 'archive' else set()
 
 
 def main():

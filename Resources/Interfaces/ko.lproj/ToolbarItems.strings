@@ -1,9 +1,5 @@
 /* needs to be localized */
 
-tiLabelSave				= "저장";
-tiPaletteLabelSave			= "저장";
-tiToolTipSave				= "문서의 소스 저장";
-
 /* tool tips for the default Print item. Different actions depending on the window */
 tiToolTipPrintSource			= "TeX 소스 프린트";
 tiToolTipPrint				= "PDF 이미지 프린트";
@@ -41,21 +37,9 @@ tiLabelMetaPost				= "MetaPost";
 tiPaletteLabelMetaPost			= "MetaPost";
 tiToolTipMetaPost			= "MetaPost 실행";
 
-tiLabelConTeX				= "ConTeXt";
-tiPaletteLabelConTeX			= "ConTeXt";
-tiToolTipConTeX				= "ConTeXt 실행";
-
 tiLabelMetaFont				= "MetaFont";
 tiPaletteLabelMetaFont			= "MetaFont";
 tiToolTipMetaFont			= "MetaFont 실행";
-
-tiLabelPreviousPage			= "이전";
-tiPaletteLabelPreviousPage		= "이전 페이지(대체)";
-tiToolTipPreviousPage			= "이전 페이지 보기";
-
-tiLabelNextPage				= "다음";
-tiPaletteLabelNextPage			= "다음 페이지(대체)";
-tiToolTipNextPage			= "다음 페이지 보기";
 
 tiLabelGotoPage				= "페이지로 이동";
 tiPaletteLabelGotoPage			= "페이지로 이동";
@@ -80,10 +64,6 @@ tiToolTipPreviousPageButton		= "이전 페이지 보기";
 tiLabelNextPageButton			= "다음";
 tiPaletteLabelNextPageButton		= "다음 페이지";
 tiToolTipNextPageButton			= "다음 페이지 보기";
-
-tiLabelTypesetEE			= "조판";
-tiPaletteLabelTypesetEE			= "조판";
-tiToolTipTypesetEE			= "조판 프로그램 실행";
 
 tiLabelProgramEE			= "프로그램";
 tiPaletteLabelProgramEE			= "프로그램";
@@ -132,10 +112,6 @@ tiLabelSyncMarks			= "동기화 마크";
 tiPaletteLabelSyncMarks		= "동기화 마크";
 tiToolTipSyncMarks			= "동기화 마크 보기";
 
-tiLabelTypesetKIT				= "조판";
-tiPaletteLabelTypesetKIT		= "조판";
-tiToolTipTypesetKIT				= "조판 프로그램 실행";
-
 tiLabelSearchKIT				= "PDF 검색";
 tiPaletteLabelSearchKIT         = "PDF 검색";
 tiToolTipSearchKIT				= "PDF 검색";
@@ -143,10 +119,6 @@ tiToolTipSearchKIT				= "PDF 검색";
 tiLabelSharingKIT				= "미리보기 공유";
 tiPaletteLabelSharingKIT		= "미리보기 공유";
 tiToolTipSharingKIT				= "텍스트 및 이미지 공유";
-
-tiLabelProgramKIT				= "프로그램";
-tiPaletteLabelProgramKIT		= "프로그램";
-tiToolTipProgramKIT				= "조판 프로그램 선택";
 
 tiLabelPreviousPageButtonKIT		= "이전";
 tiPaletteLabelPreviousPageButtonKIT	= "이전 페이지";
@@ -164,10 +136,6 @@ tiLabelMagnificationKIT			= "배율";
 tiPaletteLabelMagnificationKIT	= "배율";
 tiToolTipMagnificationKIT		= "페이지 배율 설정";
 
-tiLabelMacrosKIT				= "매크로";
-tiPaletteLabelMacrosKIT			= "매크로";
-tiToolTipMacrosKIT              = "매크로 삽입";
-
 tiLabelMouseModeKIT				= "마우스 모드";
 tiPaletteLabelMouseModeKIT		= "마우스 모드";
 tiToolTipMouseModeScroll = "스크롤: 드래그하여 문서 이동";
@@ -175,10 +143,6 @@ tiToolTipMouseModeSelectText = "텍스트 선택: 드래그하여 복사할 텍�
 tiToolTipMouseModeMagnify = "확대경: 누르고 있는 동안 작은 확대경으로 보기";
 tiToolTipMouseModeMagnifyLarge = "확대경 (크게): 누르고 있는 동안 큰 확대경으로 보기";
 tiToolTipMouseModeSelectPDF = "직사각형 선택: 드래그하여 이미지로 복사할 영역 선택";
-
-tiLabelSyncMarksKIT				= "동기화 마크";
-tiPaletteLabelSyncMarksKIT		= "동기화 마크";
-tiToolTipSyncMarksKIT			= "동기화 마크 보기";
 
 tiLabelBackForthKIT				= "뒤로/앞으로";
 tiPaletteLabelBackForthKIT		= "뒤로/앞으로";

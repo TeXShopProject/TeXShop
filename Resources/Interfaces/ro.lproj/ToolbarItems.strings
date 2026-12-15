@@ -1,9 +1,5 @@
 /* needs to be localized */
 
-tiLabelSave				= "Salvați";
-tiPaletteLabelSave			= "Salvați";
-tiToolTipSave				= "Salvați sursa documentului";
-
 /* tool tips for the default Print item. Different actions depending on the window */
 tiToolTipPrintSource			= "Tipăriți sursa TeX";
 tiToolTipPrint				= "Tipăriți imaginea PDF";
@@ -41,21 +37,9 @@ tiLabelMetaPost				= "MetaPost";
 tiPaletteLabelMetaPost			= "MetaPost";
 tiToolTipMetaPost			= "Rulați MetaPost";
 
-tiLabelConTeX				= "ConTeXt";
-tiPaletteLabelConTeX			= "ConTeXt";
-tiToolTipConTeX				= "Rulați ConTeXt";
-
 tiLabelMetaFont				= "MetaFont";
 tiPaletteLabelMetaFont			= "MetaFont";
 tiToolTipMetaFont			= "Rulați MetaFont";
-
-tiLabelPreviousPage			= "Anterior";
-tiPaletteLabelPreviousPage		= "Pagina anterioară (alternativ)";
-tiToolTipPreviousPage			= "Afișați pagina anterioară";
-
-tiLabelNextPage				= "Următor";
-tiPaletteLabelNextPage			= "Pagina următoare (alternativ)";
-tiToolTipNextPage			= "Afișați pagina următoare";
 
 tiLabelGotoPage				= "Accesați pagina";
 tiPaletteLabelGotoPage			= "Accesați pagina";
@@ -80,10 +64,6 @@ tiToolTipPreviousPageButton		= "Afișați pagina anterioară";
 tiLabelNextPageButton			= "Următor";
 tiPaletteLabelNextPageButton		= "Pagina următoare";
 tiToolTipNextPageButton			= "Afișați pagina următoare";
-
-tiLabelTypesetEE			= "Compilare";
-tiPaletteLabelTypesetEE			= "Compilare";
-tiToolTipTypesetEE			= "Rulați programul de compilare";
 
 tiLabelProgramEE			= "Program";
 tiPaletteLabelProgramEE			= "Program";
@@ -136,18 +116,10 @@ tiLabelSearchKIT				= "Căutați în PDF";
 tiPaletteLabelSearchKIT         = "Căutați în PDF";
 tiToolTipSearchKIT				= "Căutați în PDF";
 
-tiLabelTypesetKIT				= "Compilare";
-tiPaletteLabelTypesetKIT		= "Compilare";
-tiToolTipTypesetKIT				= "Rulați programul de compilare";
-
 tiLabelSharingKIT				= "Partajați";
 tiPaletteLabelSharingKIT		= "Partajați";
 tiToolTipSharingKIT				= "Partajați text și imagini";
 
-
-tiLabelProgramKIT				= "Program";
-tiPaletteLabelProgramKIT		= "Program";
-tiToolTipProgramKIT				= "Alegeți programul de compilare";
 
 tiLabelPreviousPageButtonKIT		= "Anterior";
 tiPaletteLabelPreviousPageButtonKIT	= "Pagina anterioară";
@@ -165,10 +137,6 @@ tiLabelMagnificationKIT			= "Mărire";
 tiPaletteLabelMagnificationKIT	= "Mărire";
 tiToolTipMagnificationKIT		= "Stabiliți mărirea paginii";
 
-tiLabelMacrosKIT				= "Macro";
-tiPaletteLabelMacrosKIT			= "Macro";
-tiToolTipMacrosKIT              = "Inserați macrocomenzi";
-
 tiLabelMouseModeKIT				= "Mod maus";
 tiPaletteLabelMouseModeKIT		= "Mod maus";
 tiToolTipMouseModeScroll = "Derulare: trageți pentru a muta documentul";
@@ -176,10 +144,6 @@ tiToolTipMouseModeSelectText = "Selecție text: trageți pentru a selecta textul
 tiToolTipMouseModeMagnify = "Lupă: țineți apăsat pentru a privi printr-o lupă mică";
 tiToolTipMouseModeMagnifyLarge = "Lupă (mare): țineți apăsat pentru a privi printr-o lupă mare";
 tiToolTipMouseModeSelectPDF = "Selecție PDF: trageți pentru a selecta o zonă de copiat ca imagine";
-
-tiLabelSyncMarksKIT				= "Marcaje sinc.";
-tiPaletteLabelSyncMarksKIT		= "Marcaje de sincronizare";
-tiToolTipSyncMarksKIT			= "Afișați marcajele de sincronizare";
 
 tiLabelBackForthKIT				= "Înapoi/Înainte";
 tiPaletteLabelBackForthKIT		= "Înapoi/Înainte";

@@ -1,12 +1,7 @@
-"source" = "Código";
 "editor" = "Editor";
 "preview" = "Vista previa";
 "console" = "Consola";
 "typesetting" = "Composición";
-"engines" = "Motor";
-"misc-1" = "Misc1";
-"misc-2" = "Misc2";
-"themes" = "Temas";
 
 "general" = "General";
 "documents" = "Documentos y guardado";

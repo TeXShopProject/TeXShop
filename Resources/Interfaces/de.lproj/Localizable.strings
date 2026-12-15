@@ -3,10 +3,6 @@
 /* Tags menu */
 "Tags" = "Markierungen";
 "Typeset" = "Setzen";
-"Save" = "Sichern";
-"Print..." = "Drucken …";
-"Print Source..." = "Quelltext drucken …";
-"Set Project Root..." = "Hauptdatei festlegen …";
 "LaTeX Panel..." = "LaTeX-Palette …";
 "Close LaTeX Panel" = "LaTeX-Palette schließen";
 "Matrix Panel..." = "Matrix-Palette …";
@@ -14,9 +10,6 @@
 "Open for Preview..." = "Zur Vorschau öffnen …";
 "Open for Editing..." = "Zum Bearbeiten öffnen …";
 "File" = "Ablage";
-"Goto Error" = "Gehe zu Fehler";
-"RotateClockwise" = "Drehen im Uhrzeigersinn";
-"RotateCounterclockwise" = "Drehen gegen den Uhrzeigersinn";
 "Comment" = "Kommentar";
 "Uncomment" = "Kein Kommentar";
 "Indent" = "Einrückung erhöhen";
@@ -27,28 +20,21 @@
 "Add macros from file..." = "Makros aus Datei hinzufügen …";
 "Save selection to file..." = "Auswahl in Datei sichern …";
 "Edit" = "Bearbeiten";
-"Warning" = "Achtung";
 "Don't Save" = "Nicht sichern";
 "Cancel" = "Abbrechen";
-"Do you want to save macros?" = "Sollen die Makros gesichert werden?";
-"Save Spot" = "Sicherungsgrenze";
 "Template" = "Vorlage";
 "AutoComplete" = "Tastenbelegungen";  //Should be translation of "Key Bindings", even in English
 "Page Number" = "Seitenzahl";
-"Page Number Panel" = "Seitenzahl-Palette";
-"Magnification Panel" = "Vergrößerungspalette";
 "Omit Shell Escape" = "Shell Escape nicht benutzen";
 "Warning: Using Shell Escape" = "Warnung: Sie benutzen Shell Escape";
 "Preview" = "Vorschau";
 "Display Format" = "PDF-Darstellung";// mitsu 1.29b
 "Magnification" = "Vergrößerung";// mitsu 1.29b
 "Copy Format" = "Kopierformat"; //"Bildkopie Format";// mitsu 1.29b
-"ToolbarItems" = "Werkzeugleistenelemente";
 "Autocompletion" = "Eingabe über Tastenbelegung";
 "Completion" = "Vervollständigung";
 "Info: %@" = "Info: %@";
 "%@\n\nCharacters: %d" = "%@\n\nZeichen: %d";
-"The file encoding changed; characters can be lost if the wrong encoding is used." = "Die Dateicodierung hat sich geändert. Einige Zeichen können bei falscher Codierung verloren gehen.";
 "Currently open files retain their old encoding." = "Gerade geöffnete Dateien behalten ihre alte Codierung.";
 "Drag && Drop" = "Drag && Drop";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Installieren Sie die neueste Version von TeX Live oder MacTeX. Wählen Sie danach unter Einstellungen > Satz ein Profil unter „Engine-Profil“ und dann „Pfade erkennen“.";
@@ -61,10 +47,8 @@
 "%@ does not have the executable bit set." = "%@ hat das Execute-Recht nicht gesetzt.";
 "This file was opened with IsoLatin9 encoding." = "Diese Datei wurde mit IsoLatin9-Codierung geöffnet.";
 "Error" = "Fehler";
-"This version of TeXShop requires Mac OS X 10.4 or higher. Use TeXShop 1.37 instead." = "Diese Version von TeXShop benötigt Mac OS X 10.4 oder höher. Verwenden Sie stattdessen TeXShop 1.37.";
 "Hard Wrap" = "Harter Zeilenumbruch";
 "Newline Removal" = "Zeilenumbrüche entfernen";
-"Help" = "Hilfe";
 "Sync" = "Synchronisieren";
 "ShowFullPath" = "Vollständigen Pfad anzeigen";
 "Close Current Environment" = "Aktuelle Umgebung schließen"; // Terada
@@ -92,9 +76,6 @@
 "deprecated" = "veraltet";
 "Unknown encoding; using UTF-8." = "Unbekannte Codierung; UTF-8 wird verwendet.";
 "Source" = "Quelltext";
-"<<Close All - unlocalized>>" = "Alle schließen";
-"Close All" = "Alle schließen";
-"File Already Exists" = "Datei existiert bereits";
 "Labels" = "Labels";
 "New Tag" = "Neue Markierung";
 "Split Window" = "Geteiltes Fenster";
@@ -162,10 +143,6 @@
 "Continue Editing" = "Weiter bearbeiten";
 "Restore This Field" = "Dieses Feld wiederherstellen";
 "The theme could not be saved. Its last saved colors have been restored." = "Das Thema konnte nicht gesichert werden. Die zuletzt gesicherten Farben wurden wiederhergestellt.";
-"Choose another theme name. Names beginning with a dot, path separators, control characters, and symbolic links are not allowed." = "Wählen Sie einen anderen Namen für das Thema. Namen mit einem Punkt am Anfang, Pfadtrennzeichen, Steuerzeichen und symbolische Links sind nicht erlaubt.";
-"The new theme could not be saved. The original theme is unchanged." = "Das neue Thema konnte nicht gesichert werden. Das ursprüngliche Thema bleibt unverändert.";
-
-"Reopen Settings or select a readable theme before editing or duplicating it." = "Öffnen Sie die Einstellungen erneut oder wählen Sie ein lesbares Thema, bevor Sie es bearbeiten oder duplizieren.";
 
 "Back" = "Zurück";
 
@@ -211,23 +188,15 @@
 /* Number of key search results, announced by VoiceOver. */
 "Matches: %lu" = "Treffer: %lu";
 
-"The theme “%@” already exists. Replace it?" = "Das Thema „%@“ ist bereits vorhanden. Möchten Sie es ersetzen?";
-
-"Replace" = "Ersetzen";
-
-"Appearance" = "Erscheinungsbild";
 "Use LaTeX-aware spell checking (recommended)" = "LaTeX-bewusste Rechtschreibprüfung verwenden (empfohlen)";
 "Key Bindings" = "Tastenbelegungen";
 "Edit Command Completion…" = "Befehlsvervollständigung bearbeiten …";
-"Command Completion" = "Befehlsvervollständigung";
 
 "Install TeX Live or MacTeX, then choose Detect Paths in Settings > Typesetting." = "Installieren Sie TeX Live oder MacTeX und wählen Sie dann „Pfade erkennen“ unter Einstellungen > Satz.";
 "Ghostscript was not found. Install Ghostscript, then choose Detect Paths in Settings > Typesetting." = "Ghostscript wurde nicht gefunden. Installieren Sie Ghostscript und wählen Sie dann „Pfade erkennen“ unter Einstellungen > Satz.";
 
 
 "This key is reserved for command completion." = "Diese Taste ist für die Befehlsvervollständigung reserviert.";
-
-"Encoding" = "Codierung";
 
 
 /* Page label in the corner of a link popup; %@ is the page label given in the PDF */
