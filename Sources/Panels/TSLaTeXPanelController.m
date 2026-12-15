@@ -57,7 +57,7 @@ static const void *TSActionMakerKey = &TSActionMakerKey;
 typedef NSArray<NSAccessibilityCustomAction *> *_Nullable (^TSActionMaker)(void);
 // Whether a button may show its frame only under the pointer, as LPanelOutlines asks (arrangeControls).
 static const void *TSOutlineCandidateKey = &TSOutlineCandidateKey;
-// Whether a button is one of the user's (a custom button the user added, or one put in an empty place): it has the
+// Whether a button is one of the user's (one put in an empty place): it has the
 // small triangle of the settings in its top left corner (§3.2). The dot of a changed button is not shown on the panel.
 static const void *TSUserButtonKey = &TSUserButtonKey;
 // Whether a button is put in an empty place of its page: its title and chevron count for no size (§4.6).
@@ -256,8 +256,6 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 @property BOOL fitWhenHidden;
 @end
 
-// The custom buttons: 5 rows of 6, tags 0-29 from the top left, row by row.
-
 @implementation TSLaTeXPanelController
 
 static id _sharedInstance = nil;
@@ -396,7 +394,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 }
 
 // The pages as the catalog has them (§4.6, §6 stage 1): the upper row Math, Greek, Symbols, Arrows & Logic and
-// International, the lower row Functions, Environments, Typeface and Custom. The compiled panels have Functions in the
+// International, the lower row Functions, Environments, Typeface and Document. The compiled panels have Functions in the
 // upper row and no Arrows & Logic: Functions moves to the front of the lower row, and Arrows & Logic is made in its
 // place above from the Math page (a matrix of the same cells, and a page titled in the panel's language). Each page
 // is known by its group (the identifier of its tab view item), which the segmented controls made from the tabs open.
@@ -491,7 +489,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 }
 
 // The matrices as the catalog has them: its rows and columns, and the tags of the cells from the top left, row by row.
-// A matrix of the compiled panels that is not so (the custom buttons, 4 rows of 4 there; the pages the catalog made
+// A matrix of the compiled panels that is not so (the Document page, 4 rows of 4 there; the pages the catalog made
 // larger) is made again from its first cell.
 - (void)arrangeMatricesAsTheCatalog
 {
@@ -525,10 +523,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 - (nullable TSLaTeXPanelButton *)buttonOfTag:(NSInteger)tag inGroup:(NSString *)group
 {
 	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
-	TSLaTeXPanelButton *button = [store buttonOfTag:tag inGroup:group];
-	if (button == nil && ![group isEqualToString:TSLaTeXPanelGroupCustomized])
-		button = [store placedButtonOfTag:tag inGroup:group];
-	return button;
+	return [store buttonOfTag:tag inGroup:group] ?: [store placedButtonOfTag:tag inGroup:group];
 }
 
 // What the tooltip and VoiceOver's help of a button tell after its name (§3.4, §4.7): what the shape it shows is for,
@@ -544,6 +539,13 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	if (TSLaTeXPanelIsUserIdentifier(button.identifier))
 		[lines addObject:NSLocalizedString(@"Custom", @"LaTeX Panel: what VoiceOver and the tooltip tell of a button the user made")];
 	return [lines count] ? [lines componentsJoinedByString:@"\n"] : nil;
+}
+
++ (NSString *)toolTipWithName:(NSString *)name command:(nullable NSString *)command help:(nullable NSString *)help
+{
+	if (command != nil && [name isEqualToString:command])
+		return command;
+	return help != nil ? [NSString stringWithFormat:@"%@\n%@", name, help] : name;
 }
 
 // A cell with no button: no frame, nothing to press, read or tell.
@@ -580,19 +582,20 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	BOOL onHover = [[NSUserDefaults standardUserDefaults] boolForKey:LPanelOutlinesKey];
 	for (NSString *group in catalog.groups) {
 		NSMatrix *matrix = [self matrixOfGroup:group];
-		BOOL custom = [group isEqualToString:TSLaTeXPanelGroupCustomized];
+		BOOL document = [group isEqualToString:TSLaTeXPanelGroupCustomized];
 		for (NSButtonCell *cell in [matrix cells]) {
 			TSLaTeXPanelButton *button = [self buttonOfTag:[cell tag] inGroup:group];
 			if (button == nil) {
-				// A place with no button (the empty places of the catalog, whatever the compiled panel has there, and the
-				// custom places not in use) is empty. VoiceOver passes over it: the matrix leaves it out of its children.
+				// A place with no button (the empty places of the catalog, whatever the compiled panel has there) is
+				// empty. VoiceOver passes over it: the matrix leaves it out of its children.
 				[self emptyCell:cell ofMatrix:matrix];
 				continue;
 			}
-			BOOL placed = !custom && [store buttonOfTag:[cell tag] inGroup:group] == nil;
-			if (custom || placed) {
-				// The custom buttons in use and the buttons put in empty places are outlined whether or not
-				// LPanelOutlines is NO; their frames are shown as the other buttons' (TSShowsOutlineOnHover).
+			BOOL placed = [store buttonOfTag:[cell tag] inGroup:group] == nil;
+			if (document || placed) {
+				// The buttons of the Document page (whose cells the compiled panel made for buttons of the user's) and the
+				// buttons put in empty places have frames whatever the compiled panel has there; they are shown as the
+				// other buttons' (TSShowsOutlineOnHover).
 				[cell setShowsBorderOnlyWhileMouseInside:NO];
 				[cell setBordered:YES];
 				objc_setAssociatedObject(cell, TSOutlineCandidateKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -602,7 +605,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 			objc_setAssociatedObject(cell, TSUserButtonKey, TSLaTeXPanelIsUserIdentifier(button.identifier) ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 			TSLaTeXPanelFace *face = [catalog faceOfButton:button language:language];
 			NSString *pictureName = placed ? nil : face.pictureName;
-			NSImage *picture = pictureName != nil ? [NSImage imageNamed:pictureName] : nil;
+			NSImage *picture = [TSLaTeXPanelPictures pictureNamed:pictureName];
 			if (picture != nil) {
 				[cell setTitle:@""];
 				[cell setImage:picture];
@@ -620,7 +623,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 			NSString *help = [self helpOfButton:button];
 			NSString *name = [catalog nameOfButton:button language:language];
 			[cell setAccessibilityHelp:help];
-			[matrix setToolTip:help != nil ? [NSString stringWithFormat:@"%@\n%@", name, help] : name forCell:cell];
+			[matrix setToolTip:[[self class] toolTipWithName:name command:button.displayedShape.command help:help] forCell:cell];
 			NSArray<TSLaTeXPanelShape *> *shapes = button.usableShapes;
 			// A cell as the nib has it is one of the panel's from the first time its button is shown (before
 			// arrangeControls), so that it offers its VoiceOver actions from the start.
@@ -630,7 +633,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 				object_setClass(cell, [TSLaTeXPanelVariantButtonCell class]);
 			else if ([cell class] == [TSLaTeXPanelVariantButtonCell class])
 				object_setClass(cell, [TSLaTeXPanelButtonCell class]);
-			// VoiceOver offers Insert, each shape of a button with other shapes, and Edit This Button, made each time
+			// VoiceOver offers Insert, each shape of a button with other shapes, and Edit Button, made each time
 			// they are asked for from the store as saved, and found again when used.
 			[cell setAccessibilityCustomActions:nil];
 			if ([cell isKindOfClass:[TSLaTeXPanelButtonCell class]]) {
@@ -824,18 +827,30 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 }
 
 // Every way of inserting from the panel comes here (a click, the chevron, the right-click menu, VoiceOver): the source
-// in front inserts the command, and tells whether it did. NO with no source to insert in, or when the source refused
-// the change (§3.2, whether it was inserted).
+// window last in front inserts the command, whatever window is in front now, and tells whether it did. NO with no
+// source window to insert in, or when the source refused the change (§3.2, whether it was inserted).
 - (BOOL)insert:(NSString *)command
 {
+	NSWindow *target = [[self class] sourceWindowToInsertInOf:[NSApp orderedWindows]];
+	if (target == nil)
+		return NO;
 	TSSpecialInsertionOutcome *outcome = [[TSSpecialInsertionOutcome alloc] init];
 	[[NSNotificationCenter defaultCenter] postNotificationName:@"completionpanel" object:command
-													  userInfo:@{TSSpecialInsertionOutcomeKey: outcome}];
+													  userInfo:@{TSSpecialInsertionOutcomeKey: outcome, TSSpecialInsertionTargetWindowKey: target}];
 	return outcome.inserted;
 }
 
++ (nullable NSWindow *)sourceWindowToInsertInOf:(NSArray<NSWindow *> *)orderedWindows
+{
+	Class source = NSClassFromString(@"TSTextEditorWindow"), combined = NSClassFromString(@"TSFullSplitWindow");
+	for (NSWindow *window in orderedWindows)
+		if ([window isVisible] && ((source != Nil && [window isKindOfClass:source]) || (combined != Nil && [window isKindOfClass:combined])))
+			return window;
+	return nil;
+}
+
 // The command of a button inserted: once it was, and only then, the button is the one the gear opens the settings at
-// (§3.2). Edit This Button…, a menu closed without a choice and an insertion that failed leave it as it was.
+// (§3.2). Edit Button…, a menu closed without a choice and an insertion that failed leave it as it was.
 - (BOOL)insert:(NSString *)command ofButton:(NSString *)buttonIdentifier
 {
 	if (![self insert:command])
@@ -882,12 +897,11 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 }
 
 // The VoiceOver actions of a button, made from the store as saved: Insert, one for each usable shape when it has two
-// or more, and Edit This Button; none for a button with no usable shape (only drafts), which cannot be pressed and so
-// has no right-click menu either (§3.2). Used, an action has what is typed in the settings saved first; it is done
-// only when the button, found again by its ID among those of its group wherever it moved, would have it again (Insert
-// of the same shape inserting the same, the shape among its usable shapes inserting the same, Edit This Button of a
-// button that can still be pressed); else it inserts nothing, keeps nothing, asks the settings for nothing, fails and
-// tells VoiceOver to ask for the actions again.
+// or more, and Edit Button (the only one of a button with no usable shape, which cannot be pressed), as its right-click
+// menu. Used, an action has what is typed in the settings saved first; it is done only when the button, found again by
+// its ID among those of its group wherever it moved, would have it again (Insert of the same shape inserting the same,
+// the shape among its usable shapes inserting the same, Edit Button of a button still shown); else it inserts nothing,
+// keeps nothing, asks the settings for nothing, fails and tells VoiceOver to ask for the actions again.
 - (nullable NSArray<NSAccessibilityCustomAction *> *)actionsOfTag:(NSInteger)tag inGroup:(NSString *)group matrix:(nullable NSMatrix *)matrix
 {
 	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
@@ -937,7 +951,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 				return [weakSelf chooseShape:shapeIdentifier ofButton:buttonIdentifier inGroup:group];
 			}]];
 		}
-	[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:NSLocalizedString(@"Edit This Button…", @"LaTeX Panel: opens the button in Settings") handler:^BOOL{
+	[actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:NSLocalizedString(@"Edit Button…", @"LaTeX Panel: opens the button in Settings") handler:^BOOL{
 		TSLaTeXPanelButton *now = again();
 		if (now == nil || ![now isUsable])
 			return fail();
@@ -965,8 +979,9 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	return YES;
 }
 
-// Insert “…”, the shapes of a button with other shapes, and Edit This Button…, made from the store as saved after what
-// is typed in the settings is saved; nothing for a place with no button.
+// Insert “…”, the shapes of a button with other shapes, and Edit Button…, made from the store as saved after what is
+// typed in the settings is saved (nothing for a button that cannot be pressed); Add Button… for an empty
+// place of the page with no button; nothing for a place of the compiled panel the page does not use.
 - (void)menuNeedsUpdate:(NSMenu *)menu
 {
 	[menu removeAllItems];
@@ -981,12 +996,19 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	if (group == nil || ![self clickedTag:&tag inMatrix:matrix])
 		return;
 	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
-	// The button is the one clicked, found again by its ID after what is typed in the settings is saved; one that can
-	// no longer be pressed has no menu.
+	// The button is the one clicked, found again by its ID after what is typed in the settings is saved.
 	[store takeInStoredValue];
 	NSString *identifier = [self buttonOfTag:tag inGroup:group].identifier;
-	if (identifier == nil)
+	if (identifier == nil) {
+		if (![store isEmptyPlace:tag inGroup:group])
+			return;
+		NSMenuItem *add = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Add Button…", @"LaTeX Panel: opens an empty place in Settings")
+													 action:@selector(addFromMenu:) keyEquivalent:@""];
+		[add setTarget:self];
+		[add setRepresentedObject:@{@"Group": group, @"Tag": @(tag)}];
+		[menu addItem:add];
 		return;
+	}
 	[[NSNotificationCenter defaultCenter] postNotificationName:TSLaTeXPanelWillMakeMenuNotification object:self];
 	[store takeInStoredValue];
 	TSLaTeXPanelButton *button = [store buttonWithIdentifier:identifier];
@@ -1025,7 +1047,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	}
 	if ([menu numberOfItems] > 0)
 		[menu addItem:[NSMenuItem separatorItem]];
-	NSMenuItem *edit = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Edit This Button…", @"") action:@selector(editFromMenu:) keyEquivalent:@""];
+	NSMenuItem *edit = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Edit Button…", @"") action:@selector(editFromMenu:) keyEquivalent:@""];
 	[edit setTarget:self];
 	[edit setRepresentedObject:choice(nil)];
 	[menu addItem:edit];
@@ -1046,9 +1068,8 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	[self insert:shape.command ofButton:choice.button];
 }
 
-// Edit This Button, used: what is typed in the settings is saved, and the settings show the button by its ID only when
-// its group still shows it and it can still be pressed (§3.1, as VoiceOver's action); else nothing is looked for (a
-// beep).
+// Edit Button, used: what is typed in the settings is saved, and the settings show the button by its ID only when its
+// group still shows it (as VoiceOver's action); else nothing is looked for (a beep).
 - (void)editFromMenu:(NSMenuItem *)item
 {
 	TSLaTeXPanelShapeChoice *choice = [item representedObject];
@@ -1062,8 +1083,19 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:choice.group button:choice.button] send];
 }
 
+// Add Button, used: the settings show the empty place clicked, chosen.
+- (void)addFromMenu:(NSMenuItem *)item
+{
+	NSDictionary *place = [item representedObject];
+	NSString *group = [place isKindOfClass:[NSDictionary class]] ? place[@"Group"] : nil;
+	NSNumber *tag = [place isKindOfClass:[NSDictionary class]] ? place[@"Tag"] : nil;
+	if (![group isKindOfClass:[NSString class]] || ![tag isKindOfClass:[NSNumber class]])
+		return;
+	[[[TSLaTeXPanelSettingsRequest alloc] initWithGroup:group emptyTag:[tag integerValue]] send];
+}
+
 // The gear: the settings at the group of the button last inserted from, found again by its ID where it is shown now
-// (§2.3 principle A: a custom button among the first 30, or the page of its empty place); else at the group of the page
+// (the page of its place); else at the group of the page
 // shown above. A button no longer found (deleted, its container broken, whatever the reason) is forgotten, as if none
 // had been pressed.
 - (void)openSettings:(id)sender
@@ -1120,7 +1152,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 		[item setState:[shape.identifier isEqualToString:displayed.identifier] ? NSControlStateValueOn : NSControlStateValueOff];
 		// The picture of the shape before its command, in the title: the menu draws no image of an item here.
 		NSString *pictureName = shape.shownPictureName;
-		NSImage *picture = pictureName != nil ? [[NSImage imageNamed:pictureName] copy] : nil;
+		NSImage *picture = [[TSLaTeXPanelPictures pictureNamed:pictureName] copy];
 		if (picture != nil) {
 			NSFont *font = [NSFont menuFontOfSize:0];
 			[picture setSize:NSMakeSize(20, 24.7)];
@@ -1290,7 +1322,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 
 - (void)showFromSettings
 {
-	[self showWithSourceInFront:[[self class] isSourceWindowInFrontOf:[NSApp orderedWindows]]];
+	[self showWithSourceInFront:YES];
 }
 
 - (void)observeSourceWindow:(NSWindow *)window
@@ -1576,7 +1608,7 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	}];
 
 	for (NSMatrix *matrix in [self allMatrices]) {
-		// The custom buttons in use may change when the store does (buttonsDidChange:, applyButtons).
+		// The buttons in use may change when the store does (buttonsDidChange:, applyButtons).
 		for (NSButtonCell *cell in [matrix cells]) {
 			if ([cell class] == [NSButtonCell class])
 				object_setClass(cell, [TSLaTeXPanelButtonCell class]);
@@ -1584,7 +1616,7 @@ static NSRect TSUnionOfSubviews(NSView *view)
 			// The panel, not AppKit, shows the frame under the pointer (TSShowsOutlineOnHover): AppKit draws the
 			// frame of every bordered button, and the button fills it where the pointer is.
 			// Any button with a frame may show it only under the pointer, as LPanelOutlines asks (applyOutlines).
-			if (([cell showsBorderOnlyWhileMouseInside] || [cell isBordered]) && [cell isEnabled] && matrix != custombuttonmatrix) {
+			if (([cell showsBorderOnlyWhileMouseInside] || [cell isBordered]) && [cell isEnabled]) {
 				[cell setShowsBorderOnlyWhileMouseInside:NO];
 				[cell setBordered:YES];
 				objc_setAssociatedObject(cell, TSOutlineCandidateKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1680,8 +1712,8 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	[centered setLineBreakMode:NSLineBreakByTruncatingMiddle];
 	// The words in the regular size of text, as in the segmented controls; each page of words as wide as its
 	// widest word needs, with room for the chevron of the buttons with other shapes, never narrower than the short
-	// titles of all the shapes it comes with need (its floor), and no wider than the screen leaves. The custom buttons
-	// take the cells of the Functions buttons as they are: their own titles are shortened.
+	// titles of all the shapes it comes with need (its floor), and no wider than the screen leaves. The Document page
+	// takes the cells of the Functions buttons as they are, as the lower row's pages of six columns.
 	TSLaTeXPanelCatalog *catalog = [TSLaTeXPanelStore sharedStore].catalog;
 	NSMutableArray<NSMatrix *> *words = [NSMutableArray array];
 	for (NSString *group in catalog.groups) {

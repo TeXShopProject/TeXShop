@@ -1,0 +1,54 @@
+# 分数・根号・添字
+\frac{\B}{\B}	分数	\frac
+\sqrt{\B}	根号	\sqrt
+\sqrt[\B]{\B}	n乗根	\sqrt[]
+\B^{\B}	上付き	^
+\B_{\B}	下付き	_
+\B_{\B}^{\B}	上下付き	_^
+{}^{\B}_{\B}\B	左の添字	{}^{}_{}
+\B'	プライム	'
+\binom{\B}{\B}	二項係数	\binom
+\log_{\B}\B	対数	\log_
+# 括弧
+\left(\B\right)	丸括弧	\left( \right)
+\left[\B\right]	角括弧	\left[ \right]
+\left\{\B\right\}	波括弧	\left\{ \right\}
+\left|\B\right|	絶対値	\left| \right|
+\left\|\B\right\|	ノルム	\left\| \right\|
+\left\langle\B\right\rangle	山括弧	\left\langle \right\rangle
+\left\lfloor\B\right\rfloor	床関数	\lfloor \rfloor
+\left\lceil\B\right\rceil	天井関数	\lceil \rceil
+\left.\B\right|_{\B}^{\B}	代入の縦線	\right|_{}^{}
+# 和・積分・極限
+\sum_{\B}^{\B}\B	和	\sum_{}^{}
+\prod_{\B}^{\B}\B	積	\prod_{}^{}
+\int_{\B}^{\B}\B\,d\B	定積分	\int_{}^{}
+\iint_{\B}\B	重積分	\iint
+\oint_{\B}\B	周回積分	\oint
+\lim_{\B\to\B}\B	極限	\lim_{\to}
+\frac{d\B}{d\B}	微分	\frac{d}{d}
+\frac{\partial\B}{\partial\B}	偏微分	\frac{\partial}{\partial}
+# 飾り
+\hat{\B}	ハット	\hat
+\widehat{\B\B}	広いハット	\widehat
+\bar{\B}	バー	\bar
+\overline{\B\B}	上線	\overline
+\underline{\B\B}	下線	\underline
+\vec{\B}	ベクトル	\vec
+\overrightarrow{\B\B}	長い矢印	\overrightarrow
+\dot{\B}	ドット	\dot
+\ddot{\B}	2つのドット	\ddot
+\tilde{\B}	チルダ	\tilde
+\overbrace{\B\B\B}^{\B}	上の波括弧	\overbrace
+\underbrace{\B\B\B}_{\B}	下の波括弧	\underbrace
+\overset{\B}{\B}	上に載せる	\overset
+\underset{\B}{\B}	下に載せる	\underset
+\boxed{\B}	枠	\boxed
+\xrightarrow{\B}	文字付き矢印	\xrightarrow
+# 行列・場合分け
+\begin{pmatrix}\B&\B\\\B&\B\end{pmatrix}	行列（丸括弧）	pmatrix
+\begin{bmatrix}\B&\B\\\B&\B\end{bmatrix}	行列（角括弧）	bmatrix
+\begin{vmatrix}\B&\B\\\B&\B\end{vmatrix}	行列式	vmatrix
+\begin{pmatrix}\B\\\B\end{pmatrix}	列ベクトル	pmatrix
+\begin{cases}\B&\B\\\B&\B\end{cases}	場合分け	cases
+\B\pmod{\B}	合同式	\pmod

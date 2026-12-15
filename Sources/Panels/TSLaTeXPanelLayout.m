@@ -267,3 +267,133 @@ static NSValue *TSVisibleFrameForChecks;
 }
 
 @end
+
+NSString *const TSLaTeXPanelIconNameKey = @"Name";
+NSString *const TSLaTeXPanelIconLabelKey = @"Label";
+NSString *const TSLaTeXPanelIconCommandKey = @"Command";
+NSString *const TSLaTeXPanelIconFilterKey = @"Filter";
+NSString *const TSLaTeXPanelIconSectionKey = @"Section";
+
+static NSURL *TSGenericIconsFolder;
+static NSMutableDictionary<NSString *, NSImage *> *TSPictureCache;
+
+static BOOL TSDrawsDark(void)
+{
+	return [[[NSAppearance currentDrawingAppearance] bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]]
+		isEqualToString:NSAppearanceNameDarkAqua];
+}
+
+// A picture of one color drawn in black or white as the appearance it is drawn in: the color over what it draws only,
+// in a layer of its own so that nothing under it is touched.
+static NSImage *TSAppearanceTinted(NSImage *base, NSSize size, NSRect (^place)(NSRect bounds), BOOL tintLight)
+{
+	return [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect bounds) {
+		BOOL dark = TSDrawsDark();
+		CGContextRef context = [[NSGraphicsContext currentContext] CGContext];
+		CGContextBeginTransparencyLayerWithRect(context, NSRectToCGRect(bounds), NULL);
+		NSRect where = place(bounds);
+		[base drawInRect:where];
+		if (dark || tintLight) {
+			[(dark ? [NSColor whiteColor] : [NSColor blackColor]) set];
+			NSRectFillUsingOperation(where, NSCompositingOperationSourceAtop);
+		}
+		CGContextEndTransparencyLayer(context);
+		return YES;
+	}];
+}
+
+// The entries of a list of the generic icons: tab-separated fields, a line starting with # a section's heading.
+static NSArray<NSDictionary<NSString *, NSString *> *> *TSGenericIconList(NSString *file, NSArray<NSString *> *keys,
+																		 NSString *_Nullable (^name)(NSArray<NSString *> *fields, NSUInteger number))
+{
+	NSURL *folder = TSLaTeXPanelPictures.genericIconsFolder;
+	NSString *text = folder != nil ? [NSString stringWithContentsOfURL:[folder URLByAppendingPathComponent:file] encoding:NSUTF8StringEncoding error:NULL] : nil;
+	NSMutableArray<NSDictionary<NSString *, NSString *> *> *entries = [NSMutableArray array];
+	NSString *section = @"";
+	for (NSString *line in [text componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+		if ([line hasPrefix:@"#"]) {
+			section = [[line substringFromIndex:1] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+			continue;
+		}
+		NSArray<NSString *> *fields = [line componentsSeparatedByString:@"\t"];
+		if ([fields count] != [keys count])
+			continue;
+		NSMutableDictionary<NSString *, NSString *> *entry = [NSMutableDictionary dictionary];
+		[keys enumerateObjectsUsingBlock:^(NSString *key, NSUInteger index, BOOL *stop) {
+			entry[key] = fields[index];
+		}];
+		NSString *picture = name(fields, [entries count] + 1);
+		if (picture == nil)
+			continue;
+		entry[TSLaTeXPanelIconNameKey] = picture;
+		entry[TSLaTeXPanelIconSectionKey] = section;
+		[entries addObject:entry];
+	}
+	return entries;
+}
+
+@implementation TSLaTeXPanelPictures
+
++ (NSURL *)genericIconsFolder
+{
+	return TSGenericIconsFolder ?: [[[NSBundle mainBundle] resourceURL] URLByAppendingPathComponent:@"LaTeXPanel/GenericIcons" isDirectory:YES];
+}
+
++ (void)setGenericIconsFolder:(NSURL *)folder
+{
+	TSGenericIconsFolder = [folder copy];
+	[TSPictureCache removeAllObjects];
+}
+
++ (NSImage *)pictureNamed:(NSString *)name
+{
+	if (![name length])
+		return nil;
+	if (TSPictureCache == nil)
+		TSPictureCache = [NSMutableDictionary dictionary];
+	NSImage *cached = TSPictureCache[name];
+	if (cached != nil)
+		return cached;
+	NSImage *picture = nil;
+	if ([name hasPrefix:@"sf:"]) {
+		NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:17 weight:NSFontWeightRegular];
+		NSImage *symbol = [[NSImage imageWithSystemSymbolName:[name substringFromIndex:3] accessibilityDescription:nil]
+			imageWithSymbolConfiguration:configuration];
+		if (symbol != nil) {
+			NSSize inner = [symbol size];
+			picture = TSAppearanceTinted(symbol, NSMakeSize(MAX(30, inner.width + 6), 37), ^NSRect(NSRect bounds) {
+				return NSMakeRect(NSMidX(bounds) - inner.width / 2, NSMidY(bounds) - inner.height / 2, inner.width, inner.height);
+			}, YES);
+		}
+	} else if ([name hasPrefix:@"tpl-"]) {
+		NSURL *url = [[self.genericIconsFolder URLByAppendingPathComponent:name] URLByAppendingPathExtension:@"pdf"];
+		NSImage *template = [[name substringFromIndex:4] rangeOfCharacterFromSet:[[NSCharacterSet decimalDigitCharacterSet] invertedSet]].location == NSNotFound
+			? [[NSImage alloc] initWithContentsOfURL:url] : nil;
+		if (template != nil)
+			picture = TSAppearanceTinted(template, [template size], ^NSRect(NSRect bounds) { return bounds; }, NO);
+	} else
+		return [NSImage imageNamed:name];
+	if (picture != nil) {
+		[picture setAccessibilityDescription:nil];
+		TSPictureCache[name] = picture;
+	}
+	return picture;
+}
+
++ (NSArray<NSDictionary<NSString *, NSString *> *> *)genericTemplateIcons
+{
+	return TSGenericIconList(@"templates.txt", @[TSLaTeXPanelIconCommandKey, TSLaTeXPanelIconLabelKey, TSLaTeXPanelIconFilterKey],
+		^NSString *(NSArray<NSString *> *fields, NSUInteger number) {
+			return [NSString stringWithFormat:@"tpl-%02lu", (unsigned long)number];
+		});
+}
+
++ (NSArray<NSDictionary<NSString *, NSString *> *> *)genericSymbolIcons
+{
+	return TSGenericIconList(@"sfsymbols.txt", @[TSLaTeXPanelIconNameKey, TSLaTeXPanelIconLabelKey],
+		^NSString *(NSArray<NSString *> *fields, NSUInteger number) {
+			return [fields[0] length] ? [@"sf:" stringByAppendingString:fields[0]] : nil;
+		});
+}
+
+@end

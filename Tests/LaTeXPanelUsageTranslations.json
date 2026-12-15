@@ -2029,7 +2029,7 @@
    "ro": "Schimbă mărimea selecției. Pentru paragrafe întregi, puneți \\par înaintea acoladei de închidere, ca să se schimbe și spațierea rândurilor.",
    "zh_CN": "改变所选内容的字号。要改变整段，在右花括号前加 \\par，使行距也随之改变。"
   },
-  "Customized.0/chapter": {
+  "Customized.1/chapter": {
    "Base": "Usable in classes with chapters, such as report and book. The article class has no chapters.",
    "de": "In Klassen mit Kapiteln verwendbar, etwa report und book. Die Klasse article hat keine Kapitel.",
    "es": "Se puede usar en clases con capítulos, como report y book. La clase article no tiene capítulos.",
@@ -2042,7 +2042,7 @@
    "ro": "Se poate folosi în clasele cu capitole, ca report și book. Clasa article nu are capitole.",
    "zh_CN": "可用于有章的文档类，如 report 和 book。article 类没有章。"
   },
-  "Customized.3/chapter*": {
+  "Customized.7/chapter*": {
    "Base": "Usable in classes with chapters, such as report and book. The article class has no chapters.",
    "de": "In Klassen mit Kapiteln verwendbar, etwa report und book. Die Klasse article hat keine Kapitel.",
    "es": "Se puede usar en clases con capítulos, como report y book. La clase article no tiene capítulos.",

@@ -5076,7 +5076,7 @@
 										</object>
 										<string key="NSFrame">{{10, 25}, {360, 141}}</string>
 									</object>
-									<string key="NSLabel">Personalizzato</string>
+									<string key="NSLabel">Documento</string>
 									<reference key="NSColor" ref="634904072"/>
 									<reference key="NSTabView" ref="934198690"/>
 								</object>

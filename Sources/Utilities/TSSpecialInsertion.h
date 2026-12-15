@@ -67,5 +67,9 @@ FOUNDATION_EXPORT BOOL TSInsertSpecialIntoTextView(NSTextView *textView, TSSpeci
 @end
 
 FOUNDATION_EXPORT NSString *const TSSpecialInsertionOutcomeKey;
+/// The window a notice asking to insert is for, under this key of its userInfo: the document whose source window (or
+/// one window with the source) it is inserts, whatever window is in front. Without it, the document whose source
+/// window is the main window inserts.
+FOUNDATION_EXPORT NSString *const TSSpecialInsertionTargetWindowKey;
 
 NS_ASSUME_NONNULL_END

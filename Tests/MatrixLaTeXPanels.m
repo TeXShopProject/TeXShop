@@ -28,6 +28,16 @@
 // Where the pointer is, for the LaTeX panel when its window is made to say so (CheckLaTeXPanel).
 static NSPoint gPointer;
 // The table's data source and delegate.
+// The source window the LaTeX panel inserts in (it inserts in the source window last in front): one, never shown, that
+// says it is visible, given as the only window of TeXShop.
+@interface TSTextEditorWindow : NSWindow
+@end
+@implementation TSTextEditorWindow
+- (BOOL)isVisible { return YES; }
+@end
+static NSWindow *StandInSource;
+static NSArray *StandInOrderedWindows(id app, SEL selector) { return StandInSource != nil ? @[StandInSource] : @[]; }
+
 @interface TSMatrixPanelController (Table)
 - (BOOL)tableView:(NSTableView *)tableView shouldReorderColumn:(NSInteger)columnIndex toColumn:(NSInteger)newColumnIndex;
 - (void)tableView:(NSTableView *)tv setObjectValue:(id)objectValue forTableColumn:(NSTableColumn *)tc row:(NSInteger)row;
@@ -636,7 +646,7 @@ static void CheckMatrixSpreadsheet(NSString *language, NSString *path, Listener 
     Expect(!other.isEnabled && [other.stringValue hasSuffix:@"y"], name([@"tabular keeps what is being typed: " stringByAppendingString:other.stringValue]));
 }
 
-// The VoiceOver actions of a button that choose its shapes: between Insert and Edit This Button….
+// The VoiceOver actions of a button that choose its shapes: between Insert and Edit Button….
 // What VoiceOver reads for a child of a matrix: AppKit hands a proxy of the cell, which answers the old attributes.
 static NSString *ChildName(id child) {
     id name = [child respondsToSelector:@selector(accessibilityLabel)] ? [child accessibilityLabel] : nil;
@@ -705,7 +715,6 @@ static void CheckPanelArrangement(NSString *language, TSLaTeXPanelController *pa
     // Every cell and the button of its place: the catalog's rows, columns and tags; an empty place shows nothing and
     // is not read; a button is read by its name.
     for (NSString *group in catalog.groups) {
-        if ([group isEqual:@"Customized"]) continue;
         NSMatrix *matrix = [panel valueForKey:outlets[group]];
         NSInteger rows = [catalog rowsOfGroup:group], columns = [catalog columnsOfGroup:group];
         BOOL same = matrix.numberOfRows == rows && matrix.numberOfColumns == columns;
@@ -1011,7 +1020,7 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         {"symbolsbuttonmatrix", "putsymbols:", "Symbols", 12, "\\leq "},
         {"greekbuttonmatrix", "putgreek:", "Greek", 44, "\\ell "},
         {"intlbuttonmatrix", "putintl:", "International", 44, "\\'{#SEL##INS#}"},
-        {"custombuttonmatrix", "putcustomized:", "Customized", 1, "\\subsection{#SEL##INS#}"},
+        {"custombuttonmatrix", "putcustomized:", "Customized", 3, "\\subsection{#SEL##INS#}"},
         {"arrowsbuttonmatrix", "putarrows:", "ArrowsLogic", 0, "\\to "},
     };
     for (size_t i = 0; i < sizeof buttons / sizeof buttons[0]; i++) {
@@ -1024,21 +1033,22 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         Expect([listener.posted.lastObject isEqual:expected] && [[catalog defaultButtonWithIdentifier:identifier].displayedShape.command isEqual:expected],
                name([NSString stringWithFormat:@"%s posts %@", buttons[i].action, expected]));
     }
-    // Six columns of five rows of custom buttons: the twelve TeXShop comes with are outlined and the others stay
-    // empty. They show the command they insert.
+    // Six columns of five rows on the Document page: the eighteen buttons TeXShop comes with are outlined and the
+    // twelve empty places stay empty. They show the command they insert.
     NSMatrix *custom = [panel valueForKey:@"custombuttonmatrix"];
     NSArray *customized = completion[@"Customized"];
-    NSArray<NSString *> *customNames = @[@"\\section", @"\\subsection", @"\\subsubsection", @"\\section*", @"\\subsection*",
-                                         @"\\subsubsection*", @"\\href", @"\\footnote", @"\\author", @"\\title", @"\\date", @"\\maketitle"];
-    Expect(customized.count == customNames.count * 2, name(@"completion.plist has the 12 custom commands it came with"));
+    NSArray<NSString *> *customNames = @[@"\\part", @"\\chapter", @"\\section", @"\\subsection", @"\\subsubsection", @"\\paragraph",
+                                         @"\\part*", @"\\chapter*", @"\\section*", @"\\subsection*", @"\\subsubsection*", @"\\paragraph*",
+                                         @"\\href", @"\\footnote", @"\\author", @"\\title", @"\\date", @"\\maketitle"];
+    Expect(customized.count == 24, name(@"completion.plist has the 12 custom commands it came with"));
     Expect(custom.numberOfRows == 5 && custom.numberOfColumns == 6 && NSEqualSizes(custom.cellSize, ((NSMatrix *)[panel valueForKey:@"functionsbuttonmatrix"]).cellSize),
            name([NSString stringWithFormat:@"5 rows of 6 custom buttons as large as the Functions buttons (%ldx%ld)", (long)custom.numberOfRows, (long)custom.numberOfColumns]));
     for (NSInteger tag = 0; tag < 30; tag++) {
         NSButtonCell *cell = [custom cellWithTag:tag];
-        BOOL used = tag < (NSInteger)customized.count / 2;
+        BOOL used = tag < (NSInteger)customNames.count;
         NSString *shown = used && tag < (NSInteger)customNames.count ? customNames[tag] : @"";
         Expect(used ? ([cell.title isEqual:shown] && cell.isBordered && cell.isEnabled) : !cell.isBordered,
-               name([NSString stringWithFormat:@"custom button %ld %@ (%@)", (long)tag, used ? shown : @"stays empty", cell.title]));
+               name([NSString stringWithFormat:@"Document page button %ld %@ (%@)", (long)tag, used ? shown : @"stays empty", cell.title]));
     }
     // Every button shows its frame only under the pointer unless LPanelOutlines is NO, with rounded corners;
     // the words and text symbols are in the color of text, not in the gray of a title whose frame is hidden.
@@ -1204,7 +1214,7 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
                 BOOL has = [TSLaTeXPanelStore.sharedStore buttonOfTag:cell.tag inGroup:group] != nil;
                 has ? buttons++ : empty++;
                 apart = apart && cell.isAccessibilityElement == has;
-                if (!has && ![group isEqual:@"Customized"])
+                if (!has)
                     apart = apart && cell.image == nil && cell.title.length == 0 && !cell.isEnabled && !cell.isBordered && ShapeActions(cell).count == 0;
             }
             NSInteger blank = 0;
@@ -1213,7 +1223,7 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
                     blank++;
             emptyPlaces += empty;
             Expect(m != nil && apart && (NSInteger)m.accessibilityChildren.count == buttons && blank == 0
-                   && ([group isEqual:@"Customized"] || (NSUInteger)empty == [catalog emptyTagsOfGroup:group].count),
+                   && (NSUInteger)empty == [catalog emptyTagsOfGroup:group].count,
                    name([NSString stringWithFormat:@"%@ shows VoiceOver its %ld buttons and none of its %ld empty places (%lu children, %ld unnamed)",
                          group, (long)buttons, (long)empty, (unsigned long)m.accessibilityChildren.count, (long)blank]));
         }
@@ -1502,12 +1512,13 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         TSLaTeXPanelButton *button = [TSLaTeXPanelStore.sharedStore buttonWithIdentifier:identifier];
         buttons[identifier] = @{@"Shapes": @[Shape(button.shapes[0].identifier, changes[identifier])]};
     }
-    NSMutableArray *list = [NSMutableArray array];
-    for (NSInteger i = 0; i < 12; i++) [list addObject:@{@"ID": [NSString stringWithFormat:@"Customized.%ld", (long)i]}];
-    list[0] = @{@"ID": @"Customized.0", @"Shapes": @[Shape(@"Customized.0/section", @"\\chapter{#SEL##INS#}")]};
-    list[1] = @{@"ID": @"Customized.1", @"Title": @"My title"};
-    list[2] = @{@"ID": @"Customized.2", @"Title": @"", @"Shapes": @[Shape(@"Customized.2/subsubsection", @"Plain text")]};
-    [defaults setObject:@{@"Version": @1, @"Buttons": buttons, @"Custom": list} forKey:TSLaTeXPanelButtonsKey];
+    buttons[@"Customized.0"] = @{@"Shapes": @[Shape(@"Customized.0/part", @"\\chapter{#SEL##INS#}")]};
+    NSDictionary *named = @{
+        @"Customized.18": @{@"ID": @"u:00000000-0000-0000-0002-000000000018", @"Title": @"My title",
+                            @"Shapes": @[Shape(@"u:00000000-0000-0000-0003-000000000018", @"\\mine")]},
+        @"Customized.19": @{@"ID": @"u:00000000-0000-0000-0002-000000000019", @"Title": @"",
+                            @"Shapes": @[Shape(@"u:00000000-0000-0000-0003-000000000019", @"Plain text")]}};
+    [defaults setObject:@{@"Version": @1, @"Buttons": buttons, @"Placed": named} forKey:TSLaTeXPanelButtonsKey];
     struct { NSMatrix *matrix; NSInteger tag; NSString *shown; const char *what; } titles[] = {
         {environments, 4, @"wrapfigure", "a changed environment button shows its new environment"},
         {environments, 5, @"\\centering", "an environment button whose text begins with a command shows the command"},
@@ -1519,10 +1530,10 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         {typeface, 4, @"\\section", "the first command counts, not an environment on a later line"},
         {typeface, 11, @"\\my@macro*", "a command with @ and a star shows all its name"},
         {typeface, 10, @"\\mathbf", "the other typeface buttons are unchanged"},
-        {custom, 0, @"\\chapter", "a custom button shows its new command"},
-        {custom, 1, @"My title", "a custom button shows the name given it"},
-        {custom, 2, @"Plain text", "an empty name is no name"},
-        {custom, 3, @"\\section*", "the other custom buttons are unchanged"}};
+        {custom, 0, @"\\chapter", "a changed button of the Document page shows its new command"},
+        {custom, 18, @"My title", "a button of the user's on the Document page shows the name given it"},
+        {custom, 19, @"Plain text", "an empty name is no name"},
+        {custom, 8, @"\\section*", "the other buttons of the Document page are unchanged"}};
     for (size_t i = 0; i < sizeof titles / sizeof *titles; i++)
         Expect([[titles[i].matrix cellWithTag:titles[i].tag].title isEqual:titles[i].shown]
                && [((NSButtonCell *)[titles[i].matrix cellWithTag:titles[i].tag]).attributedTitle.string isEqual:titles[i].shown],
@@ -1530,14 +1541,14 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     Expect(![compiledTable isEqual:@"% a table"], @"stored buttons: the compiled title was another");
     Expect(NSEqualPoints(corner, NSMakePoint(NSMinX(w.frame), NSMaxY(w.frame))), @"stored buttons: the panel keeps its top left corner");
 
-    // Thirty custom buttons, one with a long name: the cells stay as large as the Functions buttons, the panel no
-    // wider, and the thirtieth button, in the fifth row, can be pressed.
-    NSMutableArray *thirty = [NSMutableArray array];
-    for (NSInteger i = 0; i < 30; i++)
-        [thirty addObject:@{@"ID": [NSString stringWithFormat:@"u:00000000-0000-0000-0000-%012ld", (long)i + 1], @"Title": [NSString stringWithFormat:@"B%ld", (long)i + 1],
-                            @"Shapes": @[Shape([NSString stringWithFormat:@"u:00000000-0000-0000-0001-%012ld", (long)i + 1], [NSString stringWithFormat:@"\\b%ld", (long)i + 1])]}];
-    thirty[0] = @{@"ID": @"u:00000000-0000-0000-0000-000000000001", @"Title": @"A much longer name of a button than any cell holds",
-                  @"Shapes": @[Shape(@"u:00000000-0000-0000-0001-000000000001", @"\\b1")]};
+    // The twelve empty places of the Document page filled with buttons of the user's, one with a long name: the cells
+    // stay as large as the Functions buttons, the panel no wider, and the last one, in the fifth row, can be pressed.
+    NSMutableDictionary *thirty = [NSMutableDictionary dictionary];
+    for (NSInteger i = 18; i < 30; i++)
+        thirty[[NSString stringWithFormat:@"Customized.%ld", (long)i]] = @{@"ID": [NSString stringWithFormat:@"u:00000000-0000-0000-0000-%012ld", (long)i + 1], @"Title": [NSString stringWithFormat:@"B%ld", (long)i + 1],
+                            @"Shapes": @[Shape([NSString stringWithFormat:@"u:00000000-0000-0000-0001-%012ld", (long)i + 1], [NSString stringWithFormat:@"\\b%ld", (long)i + 1])]};
+    thirty[@"Customized.18"] = @{@"ID": @"u:00000000-0000-0000-0000-000000000019", @"Title": @"A much longer name of a button than any cell holds",
+                  @"Shapes": @[Shape(@"u:00000000-0000-0000-0001-000000000019", @"\\b19")]};
     CGFloat width = NSWidth(w.frame);
     // What VoiceOver reads among the custom buttons.
     NSArray<NSString *> *(^customChildren)(void) = ^NSArray<NSString *> *{
@@ -1548,17 +1559,17 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     };
     NSButtonCell *last = [custom cellWithTag:29];
     NSArray<NSString *> *before = customChildren();
-    Expect(last != nil && !last.isAccessibilityElement && ![before containsObject:@"B30"] && (NSInteger)before.count == [TSLaTeXPanelStore.sharedStore buttonsOfGroup:@"Customized"].count,
-           [NSString stringWithFormat:@"the thirtieth custom place, empty at first, is not read by VoiceOver (%lu children)", (unsigned long)before.count]);
-    [defaults setObject:@{@"Version": @1, @"Custom": thirty} forKey:TSLaTeXPanelButtonsKey];
-    Expect([last.title isEqual:@"B30"] && last.isEnabled && last.isBordered, [NSString stringWithFormat:@"thirty custom buttons, the last one in use (%@)", last.title]);
+    Expect(last != nil && !last.isAccessibilityElement && ![before containsObject:@"B30"] && (NSInteger)before.count == [TSLaTeXPanelStore.sharedStore buttonsOfGroup:@"Customized"].count + [TSLaTeXPanelStore.sharedStore placedButtonsOfGroup:@"Customized"].count,
+           [NSString stringWithFormat:@"the last place of the Document page, empty at first, is not read by VoiceOver (%lu children)", (unsigned long)before.count]);
+    [defaults setObject:@{@"Version": @1, @"Placed": [thirty copy]} forKey:TSLaTeXPanelButtonsKey];
+    Expect([last.title isEqual:@"B30"] && last.isEnabled && last.isBordered, [NSString stringWithFormat:@"the Document page full, the last button in use (%@)", last.title]);
     NSArray<NSString *> *filled = customChildren();
     Expect(last.isAccessibilityElement && filled.count == 30 && [filled.lastObject isEqual:@"B30"],
-           [NSString stringWithFormat:@"the thirtieth custom button, added, is read by VoiceOver by its title (%lu children, last %@)", (unsigned long)filled.count, filled.lastObject]);
+           [NSString stringWithFormat:@"the last button of the Document page, added, is read by VoiceOver by its title (%lu children, last %@)", (unsigned long)filled.count, filled.lastObject]);
     Expect(NSEqualSizes(custom.cellSize, functions.cellSize) && NSEqualSizes(functions.cellSize, functionsCell) && NSWidth(w.frame) <= width,
            [NSString stringWithFormat:@"a long name widens neither the custom buttons nor the panel (%.0f, %.0f)", custom.cellSize.width, NSWidth(w.frame) - width]);
     NSRect lastFrame = [custom convertRect:[custom cellFrameAtRow:4 column:5] toView:nil];
-    Expect(NSContainsRect(w.contentView.bounds, lastFrame) && NSHeight(lastFrame) > 0, @"the thirtieth custom button is inside the panel");
+    Expect(NSContainsRect(w.contentView.bounds, lastFrame) && NSHeight(lastFrame) > 0, @"the last button of the Document page is inside the panel");
     // The page of the custom buttons shown: the fifth row is on it.
     NSArray<NSTabView *> *pages = [panel valueForKey:@"buttonPages"];
     NSArray<NSSegmentedControl *> *choosers = [panel valueForKey:@"pageChoosers"];
@@ -1568,20 +1579,21 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
                 choosers[g].selectedSegment = i; [choosers[g] sendAction:choosers[g].action to:choosers[g].target];
             }
     NSRect onPage = [custom convertRect:[custom cellFrameAtRow:4 column:5] toView:custom.superview];
-    Expect(custom.window == w && NSContainsRect(custom.superview.bounds, onPage), @"the fifth row of custom buttons is on its page");
+    Expect(custom.window == w && NSContainsRect(custom.superview.bounds, onPage), @"the fifth row of the Document page is on its page");
     [listener.posted removeAllObjects];
     [custom selectCellWithTag:29];
     [panel putcustomized:custom];
-    Expect([listener.posted.lastObject isEqual:@"\\b30"], @"the thirtieth custom button inserts its command");
+    Expect([listener.posted.lastObject isEqual:@"\\b30"], @"the last button of the Document page inserts its command");
     BOOL followed = NO;
     for (NSTrackingArea *area in custom.trackingAreas)
         followed = followed || ((area.options & NSTrackingMouseMoved) && NSEqualRects(area.rect, custom.bounds));
     Expect(followed, @"the custom buttons follow the pointer over the matrix as it now is");
-    // The thirtieth custom button deleted: its place is empty again and VoiceOver passes over it.
-    [defaults setObject:@{@"Version": @1, @"Custom": [thirty subarrayWithRange:NSMakeRange(0, 29)]} forKey:TSLaTeXPanelButtonsKey];
+    // The last button of the Document page deleted: its place is empty again and VoiceOver passes over it.
+    [thirty removeObjectForKey:@"Customized.29"];
+    [defaults setObject:@{@"Version": @1, @"Placed": [thirty copy]} forKey:TSLaTeXPanelButtonsKey];
     NSArray<NSString *> *deleted = customChildren();
     Expect(!last.isAccessibilityElement && deleted.count == 29 && ![deleted containsObject:@"B30"] && [deleted containsObject:@"B29"],
-           [NSString stringWithFormat:@"the thirtieth custom button, deleted, is no longer read by VoiceOver (%lu children)", (unsigned long)deleted.count]);
+           [NSString stringWithFormat:@"the last button of the Document page, deleted, is no longer read by VoiceOver (%lu children)", (unsigned long)deleted.count]);
 
     // The VoiceOver actions of a button are made from the store as saved when asked for; used, an action has what is
     // typed in the settings saved first, and one whose command changed since inserts nothing and fails.
@@ -1613,14 +1625,14 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         [NSNotificationCenter.defaultCenter removeObserver:observer];
         [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"\\pending")]}}} forKey:TSLaTeXPanelButtonsKey];
         actions = cell.accessibilityCustomActions;
-        // The varnothing shape is not removed now, so the button has its two shapes again: Insert, two shapes, Edit This Button….
+        // The varnothing shape is not removed now, so the button has its two shapes again: Insert, two shapes, Edit Button….
         Expect(actions.count == 4 && [actions[0].name containsString:@"\\pending"] && actions[0].handler() && [listener.posted.lastObject isEqual:@"\\pending"],
                @"the actions made again show what was saved");
     }
 
     // A broken value shows the buttons TeXShop comes with; the panel writes nothing.
     [defaults setObject:@"broken" forKey:TSLaTeXPanelButtonsKey];
-    Expect([[typeface cellWithTag:0].title isEqual:@"\\emph"] && [[custom cellWithTag:0].title isEqual:@"\\section"] && [defaults objectForKey:TSLaTeXPanelButtonsKey] != nil
+    Expect([[typeface cellWithTag:0].title isEqual:@"\\emph"] && [[custom cellWithTag:0].title isEqual:@"\\part"] && [defaults objectForKey:TSLaTeXPanelButtonsKey] != nil
            && [[defaults objectForKey:TSLaTeXPanelButtonsKey] isEqual:@"broken"], @"a broken value shows the buttons TeXShop comes with and is left as it is");
 
     // Buttons of the user's in empty places (§3.2, §4.6): shown by their titles, never a picture (on the Greek page
@@ -1635,16 +1647,17 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         NSString *longTitle = @"A much longer name of a button than any cell holds";
         NSDictionary *buttons = @{@"Functions.32": @{@"Removed": @[@"Functions.32/mod", @"Functions.32/pod"]},
                                   @"Greek.1": @{@"Shapes": @[Shape(@"Greek.1/beta", @"\\beta{}")]}};
-        NSArray *customs = @[@{@"ID": @"Customized.0"}, @{@"ID": mine, @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B70", @"\\mine")]}];
+        NSDictionary *mineAt = @{@"ID": mine, @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B70", @"\\mine")]};
         CGFloat plainWidth = NSWidth(w.frame);
-        [defaults setObject:@{@"Version": @1, @"Buttons": buttons, @"Custom": customs} forKey:TSLaTeXPanelButtonsKey];
+        [defaults setObject:@{@"Version": @1, @"Buttons": buttons, @"Placed": @{@"Customized.20": mineAt}} forKey:TSLaTeXPanelButtonsKey];
         NSSize cellsBefore = functions.cellSize;
         CGFloat widthBefore = NSWidth(w.frame), heightBefore = NSHeight(w.frame);
         NSDictionary *placed = @{
+            @"Customized.20": mineAt,
             @"Greek.30": @{@"ID": digamma, @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B71", @"\\digamma ")]},
             @"Functions.34": @{@"ID": longer, @"Title": longTitle, @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B72", @"\\one"),
                                                                                   Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B73", @"\\two")]}};
-        [defaults setObject:@{@"Version": @1, @"Buttons": buttons, @"Custom": customs, @"Placed": placed} forKey:TSLaTeXPanelButtonsKey];
+        [defaults setObject:@{@"Version": @1, @"Buttons": buttons, @"Placed": placed} forKey:TSLaTeXPanelButtonsKey];
         NSButtonCell *greek30 = [greek cellWithTag:30], *greek31 = [greek cellWithTag:31], *functions34 = [functions cellWithTag:34];
         Expect(greek30.image == nil && [greek30.title isEqual:@"\\digamma"] && greek30.isEnabled && greek30.isBordered && greek30.isAccessibilityElement
                && [greek30.accessibilityLabel isEqual:@"\\digamma"] && [greek30.accessibilityHelp containsString:@"Custom"]
@@ -1665,7 +1678,7 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         [functions selectCellWithTag:34];
         [panel putfunctions1:functions];
         Expect([listener.posted.lastObject isEqual:@"\\two"], @"the button in an empty place inserts the shape chosen");
-        // The marks, as drawn: the triangle of a button of the user's (in an empty place, or added to the custom buttons),
+        // The marks, as drawn: the triangle of a button of the user's (in an empty place of any page, the Document page too),
         // none on a button TeXShop comes with, changed (Greek.1) or not (Greek.0, Customized.0).
         NSUInteger (^inkAt)(NSMatrix *, NSInteger) = ^NSUInteger(NSMatrix *matrix, NSInteger tag) {
             NSInteger row = 0, column = 0;
@@ -1692,9 +1705,9 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         show(functions);
         NSUInteger functionsInk = inkAt(functions, 34);
         show(custom);
-        NSUInteger mineInk = inkAt(custom, 1), bundledInk = inkAt(custom, 0);
+        NSUInteger mineInk = inkAt(custom, 20), bundledInk = inkAt(custom, 0);
         Expect(placedInk > 0 && functionsInk > 0 && mineInk > 0 && plainInk == 0 && changedInk == 0 && bundledInk == 0,
-               [NSString stringWithFormat:@"the triangle on the buttons of the user's only, no dot on a changed one (placed %lu, %lu; added %lu; TeXShop's %lu, changed %lu, custom %lu)",
+               [NSString stringWithFormat:@"the triangle on the buttons of the user's only, no dot on a changed one (placed %lu, %lu, on the Document page %lu; TeXShop's %lu, changed %lu, Document page %lu)",
                 (unsigned long)placedInk, (unsigned long)functionsInk, (unsigned long)mineInk, (unsigned long)plainInk, (unsigned long)changedInk, (unsigned long)bundledInk]);
         [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
         Expect(!greek30.isEnabled && !greek30.isAccessibilityElement && greek30.title.length == 0 && NSWidth(w.frame) == plainWidth,
@@ -1723,6 +1736,9 @@ int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
     TSInstallPanelEnvironment();
+    StandInSource = [[TSTextEditorWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    StandInSource.releasedWhenClosed = NO;
+    method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(orderedWindows)), (IMP)StandInOrderedWindows);
     Listener *listener = [Listener new];
     [NSNotificationCenter.defaultCenter addObserver:listener selector:@selector(got:) name:@"matrixpanel" object:nil];
     [NSNotificationCenter.defaultCenter addObserver:listener selector:@selector(got:) name:@"completionpanel" object:nil];
@@ -1737,5 +1753,5 @@ int main(int argc, char **argv) { @autoreleasepool {
         else CheckLaTeXPanelFit(parts[0], parts[2]);
     }
     if (failures) { printf("FAIL: %d problems\n", failures); return 1; }
-    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons, draws its buttons from LaTeXPanelButtons as it changes with 30 custom buttons in 5 rows, shows on each environment, typeface and bundled custom button the environment or command it inserts and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
+    printf("PASS: in %d languages the Matrix panel inserts what it did, numbers its rows without a ruler, starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel shows its groups with segmented controls, posts what it did, names its custom buttons, draws its buttons from LaTeXPanelButtons as it changes with the Document page full in 5 rows, shows on each environment, typeface and Document button the environment or command it inserts and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text\n", argc - 1);
 } return 0; }

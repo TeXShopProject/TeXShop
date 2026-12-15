@@ -718,6 +718,14 @@ Loads the .nib file if necessary, fills all the controls with the values from th
     return [self.latexPanelPane showGroup:group button:button];
 }
 
+- (BOOL)showLaTeXPanelSettingsWithGroup:(NSString *)group emptyTag:(NSInteger)tag
+{
+    [self showPreferences:self];
+    if (self.settingsController == nil || _prefsWindow.attachedSheet != nil) return NO;
+    if (![self.settingsController selectCategoryIdentifier:TSSettingsCategoryLaTeXPanel]) return NO;
+    return [self.latexPanelPane showGroup:group emptyTag:tag];
+}
+
 - (BOOL)prepareSettingsWindow
 {
     if (self.settingsController != nil) return YES;

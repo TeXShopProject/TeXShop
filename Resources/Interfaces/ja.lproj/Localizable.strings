@@ -740,7 +740,8 @@
 "Draft" = "下書き";
 "Default" = "デフォルト";
 "%@, default" = "%@、デフォルト";
-"Edit This Button…" = "このボタンを編集…";
+"Edit Button…" = "ボタンを編集…";
+"Add Button…" = "ボタンを追加…";
 "Export…" = "書き出す…";
 "Import…" = "読み込む…";
 "Insert “%@”" = "「%@」を入力";

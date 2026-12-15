@@ -139,7 +139,7 @@ static const CGFloat TSMarkInset = 3, TSMarkSide = 6;
 	NSRect room = [self bounds];
 	room.size.width = [TSLaTeXPanelLayout titleWidthInCellWidth:NSWidth(room) hasVariant:variant];
 	NSString *pictureName = item.pictureName;
-	NSImage *picture = pictureName != nil ? [NSImage imageNamed:pictureName] : nil;
+	NSImage *picture = [TSLaTeXPanelPictures pictureNamed:pictureName];
 	if (picture != nil) {
 		NSSize size = [picture size];
 		NSRect inner = NSInsetRect(room, 2, 2);

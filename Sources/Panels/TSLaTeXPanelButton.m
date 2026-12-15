@@ -329,7 +329,7 @@ static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 
 - (BOOL)isCustom
 {
-	return [self.group isEqualToString:@"Customized"];
+	return TSLaTeXPanelIsUserIdentifier(self.identifier);
 }
 
 - (NSArray<TSLaTeXPanelShape *> *)usableShapes
@@ -441,7 +441,7 @@ static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 	// A button with no shape gets one empty shape to be filled in.
 	if ([shapes count] == 0)
 		[shapes addObject:[[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:@"" defaultCommand:nil pictureName:nil]];
-	TSLaTeXPanelButton *duplicate = [[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:TSLaTeXPanelGroupCustomized
+	TSLaTeXPanelButton *duplicate = [[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:self.group
 																	 explicitTitle:self.explicitTitle shapes:shapes chosenShapeIdentifier:chosen];
 	// The copy has no default shape: when it would show another shape than this button shows (its default shape at
 	// work, for a choice kept or not), the copy of the shape shown is chosen. This button's own value is not changed.

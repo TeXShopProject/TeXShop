@@ -106,7 +106,7 @@ FOUNDATION_EXPORT NSArray<NSString *> *TSLaTeXPanelDistinctNames(NSArray<NSStrin
 @property (readonly, nullable) TSLaTeXPanelShape *chosenShape;
 /// Whether the button can be pressed: it has a usable shape.
 @property (readonly, getter=isUsable) BOOL usable;
-/// Whether the button is one of the custom buttons.
+/// Whether the button is a custom button: one the user added in an empty place (its identifier is one the user made).
 @property (readonly, getter=isCustom) BOOL custom;
 
 - (nullable TSLaTeXPanelShape *)shapeWithIdentifier:(NSString *)identifier;

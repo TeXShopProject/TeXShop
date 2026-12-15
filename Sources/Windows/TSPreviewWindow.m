@@ -1073,7 +1073,7 @@ static BOOL TSPreviewWindowsTerminating = NO;
 		return [self.myDocument fromKit] && [[[self.myDocument pdfKitView] document] pageCount] > 0;
 
 	if ([anItem action] == sel_getUid("displayLatexPanel:"))
-		return NO;
+		return YES;
 	if ([anItem action] == sel_getUid("displayMatrixPanel:"))
 		return NO;
 

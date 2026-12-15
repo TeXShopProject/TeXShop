@@ -9544,10 +9544,15 @@ if (! useFullSplitWindow) {
 }
 
 // The notice's object: a command (a template of one piece) or the pieces of a template; whether it was inserted is
-// told back under TSSpecialInsertionOutcomeKey of its userInfo.
+// told back under TSSpecialInsertionOutcomeKey of its userInfo. The window it is for, under
+// TSSpecialInsertionTargetWindowKey, else the main window, is this document's source window or one window.
 - (void)insertFromNotification:(NSNotification *)notification undoKey:(NSString *)key
 {
-	if (!(([[self textWindow] isMainWindow]) || ([fullSplitWindow isMainWindow])))
+	id target = [notification userInfo][TSSpecialInsertionTargetWindowKey];
+	if ([target isKindOfClass:[NSWindow class]]) {
+		if (target != [self textWindow] && target != fullSplitWindow)
+			return;
+	} else if (!(([[self textWindow] isMainWindow]) || ([fullSplitWindow isMainWindow])))
 		return;
 	id object = [notification object];
 	TSSpecialInsertionTemplate *insertion = [object isKindOfClass:[TSSpecialInsertionTemplate class]] ? object

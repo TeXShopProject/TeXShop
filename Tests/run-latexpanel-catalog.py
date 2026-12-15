@@ -50,14 +50,14 @@ EXPECTED = {
                'Matrices': dict(MATRICES, Typeface=[4, 5]),
                'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
                          'International': list(range(35, 44)), 'Functions': [34, 35], 'Environments': [26, 27],
-                         'Typeface': [], 'Customized': []}},
+                         'Typeface': [], 'Customized': list(range(12, 30))}},
     # The layout file the specification's numbers are of (§0: the one checked against, fixed).
     '第21版': {'Buttons': 358, 'Shapes': 711, 'LegacyKeys': 23, 'MarkedShapes': 23, 'Marks': 35, 'Aliased': 33,
                'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
                'Matrices': dict(MATRICES, Typeface=[4, 6]),
                'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
                          'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
-                         'Typeface': [21, 22, 23], 'Customized': []},
+                         'Typeface': [21, 22, 23], 'Customized': list(range(12, 30))},
                'Usage': 156, 'Titles': 96, 'WithoutLegacy': 401, 'OneShape': 225, 'OnPictures': 498, 'PicturelessOnPictures': 0,
                'FirstIsNotDefault': ['Math.50', 'Math.52', 'Typeface.20', 'Customized.0', 'Customized.3']},
     '第22版': {'Buttons': 358, 'Shapes': 713, 'LegacyKeys': 23, 'MarkedShapes': 23, 'Marks': 35, 'Aliased': 33,
@@ -65,12 +65,19 @@ EXPECTED = {
                'Matrices': dict(MATRICES, Typeface=[4, 6]),
                'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
                          'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
-                         'Typeface': [21, 22, 23], 'Customized': []}},
+                         'Typeface': [21, 22, 23], 'Customized': list(range(12, 30))}},
+    # The Document page with 18 buttons and 12 empty places.
+    '第23版': {'Buttons': 364, 'Shapes': 713, 'LegacyKeys': 23, 'MarkedShapes': 23, 'Marks': 35, 'Aliased': 33,
+               'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
+               'Matrices': dict(MATRICES, Typeface=[4, 6]),
+               'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
+                         'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
+                         'Typeface': [21, 22, 23], 'Customized': list(range(18, 30))}},
 }
 if layout.get('Version') not in EXPECTED:
     sys.exit('FAIL: the layout file is %s: add what it has to EXPECTED in %s' % (layout.get('Version'), Path(__file__).name))
 EXPECT = EXPECTED[layout['Version']]
-EMPTY = {group: tags for group, tags in EXPECT['Empty'].items() if group != 'Customized'}
+EMPTY = EXPECT['Empty']
 UPPER = ['Math', 'Greek', 'Symbols', 'ArrowsLogic', 'International']
 LOWER = ['Functions', 'Environments', 'Typeface', 'Customized']
 TOKEN = re.compile(r'#(?:SEL|INS|PASTE)#|•')
@@ -212,12 +219,9 @@ def check_plist(catalog):
         mine = by_name.get(group['Name'], {})
         check((mine.get('Columns'), mine.get('Rows')) == (group['Columns'], group['Rows']), '%s: columns and rows' % group['Name'])
         check([group['Columns'], group['Rows']] == EXPECT['Matrices'][group['Name']], '%s: %s columns and rows in the layout file' % (group['Name'], EXPECT['Matrices'][group['Name']]))
-        if group['Name'] != 'Customized':
-            check(mine.get('EmptyTags') == EMPTY[group['Name']], '%s: the empty places are %s, not %s' % (group['Name'], EMPTY[group['Name']], mine.get('EmptyTags')))
-            check(sorted(set(range(group['Columns'] * group['Rows'])) - {b['Tag'] for b in group['Buttons']}) == EMPTY[group['Name']],
-                  '%s: the layout file has the empty places expected' % group['Name'])
-        else:
-            check('EmptyTags' not in mine, 'Customized: no empty places')
+        check(mine.get('EmptyTags') == EMPTY[group['Name']], '%s: the empty places are %s, not %s' % (group['Name'], EMPTY[group['Name']], mine.get('EmptyTags')))
+        check(sorted(set(range(group['Columns'] * group['Rows'])) - {b['Tag'] for b in group['Buttons']}) == EMPTY[group['Name']],
+              '%s: the layout file has the empty places expected' % group['Name'])
         ours = {b['ID']: b for b in mine.get('Buttons', [])}
         check(len(ours) == len(group['Buttons']), '%s: as many buttons as the layout file' % group['Name'])
         for button in group['Buttons']:
@@ -368,7 +372,7 @@ def check_defaults(generator=make_catalog, catalog_source=None, button_source=No
     for group in probe['Groups']:
         for button in buttons_of(group):
             button.pop('Default', None)
-    given = {'Symbols.52': 'Symbols.52/varnothing', 'Typeface.2': 'Typeface.2/textsl', 'Customized.0': 'Customized.0/section'}
+    given = {'Symbols.52': 'Symbols.52/varnothing', 'Typeface.2': 'Typeface.2/textsl', 'Customized.5': 'Customized.5/subparagraph'}
     for identifier, shape in given.items():
         button_of(probe, identifier)['Default'] = shape
     made = generator.make(probe)
@@ -377,7 +381,7 @@ def check_defaults(generator=make_catalog, catalog_source=None, button_source=No
     read, objc = defaults_read(made, catalog_source, button_source)
     failures += objc
     check(all(read.get(b, {}).get('Default') == s and read.get(b, {}).get('Implicit') == s for b, s in given.items())
-          and read.get('Symbols.52', {}).get('First') == 'Symbols.52/emptyset' and read.get('Typeface.2', {}).get('First') == 'Typeface.2/textit',
+          and read.get('Symbols.52', {}).get('First') == 'Symbols.52/emptyset' and read.get('Typeface.2', {}).get('First') == 'Typeface.2/textit' and read.get('Customized.5', {}).get('First') == 'Customized.5/paragraph',
           'the catalog reads Default and shows it, the order kept: %s' % {b: read.get(b) for b in given})
     check(all(v['Default'] is None and v['Implicit'] == v['First'] for b, v in read.items() if b not in given),
           'a button without Default shows its first shape')
@@ -519,12 +523,15 @@ def check_editions(generator=make_catalog, catalog_source=None, button_source=No
     def shape_of(probe, identifier):
         return next(s for g in probe['Groups'] for b in g['Buttons'] if b for s in b['Shapes'] if s['ID'] == identifier)
 
-    # The international layout file: stopped without LegacyShapes, without the shape of a custom button's former entry,
-    # without the twelve pairs of the bundled completion.plist; not without the Legacy of an ordinary shape.
+    # The international layout file: stopped without LegacyShapes, with a command of the twelve former custom buttons
+    # not on the Document page, without the twelve pairs of the bundled completion.plist; not without the Legacy of an
+    # ordinary shape.
     probe = copy.deepcopy(layout); probe.pop('LegacyShapes')
     check(stops(probe) is True, 'the international layout file without LegacyShapes stops the generator')
-    probe = copy.deepcopy(layout); shape_of(probe, 'Customized.0/section').pop('Legacy', None)
-    check(stops(probe) is True, 'a custom button without the shape of its former entry stops the generator')
+    probe = copy.deepcopy(layout)
+    document = next(g for g in probe['Groups'] if g['Name'] == 'Customized')
+    document['Buttons'] = [b for b in document['Buttons'] if b and b['ID'] != 'Customized.17']
+    check(stops(probe) is True, 'a former custom button (\\maketitle) not on the Document page stops the generator')
     probe = copy.deepcopy(layout); shape_of(probe, 'Math.2/prime').pop('Legacy', None)
     check(stops(probe) is False, 'an ordinary shape without Legacy does not stop the generator')
     bundled = generator.BUNDLED
@@ -571,12 +578,12 @@ def check_editions(generator=make_catalog, catalog_source=None, button_source=No
     groups = {g['Name']: g for g in made['Groups']}
     shapes = {s['ID']: s for g in made['Groups'] for b in g['Buttons'] for s in b['Shapes']}
     buttons = {b['ID']: b for g in made['Groups'] for b in g['Buttons']}
-    check(not {'Legacy', 'LegacyShapes'} & set(made) and 'LegacyKey' not in groups['Customized']
+    check(not {'Legacy', 'LegacyCustom', 'LegacyShapes'} & set(made) and 'LegacyKey' not in groups['Customized']
           and not any(k in b for b in buttons.values() for k in ('LegacyTitle', 'LegacyCommand'))
           and not any('Legacy' in s for s in shapes.values()), 'the in-house catalog has nothing of the former versions')
     for group in inhouse['Groups']:
         tags = {b['Tag'] for b in group['Buttons'] if b}
-        expected = sorted(set(range(group['Columns'] * group['Rows'])) - tags) if group['Name'] != 'Customized' else None
+        expected = sorted(set(range(group['Columns'] * group['Rows'])) - tags)
         check(groups[group['Name']].get('EmptyTags') == expected, '%s: the empty places from the tags of its buttons' % group['Name'])
         for button in (b for b in group['Buttons'] if b):
             mine = buttons.get(button['ID'], {})
@@ -613,7 +620,9 @@ GENERATOR_MUTATIONS = {
     'editions: a reuse of a picture TeXShop has not taken': ("                elif kind == 'reuse' and not has_picture(image['Stem']):", "                elif False:"),
     'editions: a page of pictures takes no shape without a picture': ("                elif kind == 'none' and image.get('Stem'):", "                elif kind == 'none' and name in SYMBOL_PAGES:"),
     'editions: the in-house layout file asked for LegacyShapes': ("    if edition == 'international' and 'LegacyShapes' not in layout:", "    if 'LegacyShapes' not in layout:"),
-    'editions: the bundled pairs not asked for': ("    if not isinstance(pairs, list) or len(pairs) != 2 * len(custom) or not all(isinstance(p, str) for p in pairs):", "    if not isinstance(pairs, list):"),
+    'editions: the bundled pairs not asked for': ("    if not isinstance(pairs, list) or len(pairs) != 2 * LEGACY_CUSTOM_COUNT or not all(isinstance(p, str) for p in pairs):", "    if not isinstance(pairs, list):"),
+    'editions: a former custom button not on the Document page taken': ("        if name(command) not in document:", "        if False:"),
+    'the Document page without empty places': ("entry['EmptyTags'] = sorted(set(range(places)) - tags)", "entry['EmptyTags'] = sorted(set(range(places)) - tags) if name != 'Customized' else []"),
     'editions: Titles in every language asked for': ("    for key in ('TitleBase', 'Titles', 'Usage', 'Aliases'):\n        if key in shape:",
                                                      "    assert 'Titles' not in shape or len(shape['Titles']) == 12, shape['ID']\n    for key in ('TitleBase', 'Titles', 'Usage', 'Aliases'):\n        if key in shape:"),
     "editions: a group's title in Base in every language": ("                compiled = titles.get(language) or titles.get('Base')", "                compiled = titles.get('Base')"),
@@ -665,6 +674,8 @@ CATALOG_MUTATIONS = {
                                                 '					own = own || defaultShape != nil;'),
     'editions: a shape without a picture titled by what it inserts': ('	else if (![group isEqualToString:TSLaTeXPanelGroupCustomized])\n		title = [self titleBaseOfShapeIdentifier:shape.identifier];',
         '	else if ([@[TSLaTeXPanelGroupFunctions, TSLaTeXPanelGroupEnvironments, TSLaTeXPanelGroupTypeface] containsObject:group])\n		title = [self titleBaseOfShapeIdentifier:shape.identifier];'),
+    'former custom buttons: one left out': ('		[legacyTitles addObject:title];', '		if ([legacyTitles count] == 6) { [legacyCommands addObject:command]; continue; }\n		[legacyTitles addObject:title];'),
+    'former custom buttons: titles for commands': ('		[legacyCommands addObject:command];', '		[legacyCommands addObject:title];'),
     'Default: a button of drafts only titled by its first shape': ('		TSLaTeXPanelShape *first = original.defaultShape ?: [original.shapes firstObject];',
                                                                     '		TSLaTeXPanelShape *first = [original.shapes firstObject];'),
 }

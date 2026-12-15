@@ -588,7 +588,7 @@
 			<key>ArrowsLogic</key>
 			<string>Arrows &amp; Logic</string>
 			<key>Customized</key>
-			<string>Custom</string>
+			<string>Document</string>
 			<key>Environments</key>
 			<string>Environments</string>
 			<key>Functions</key>
@@ -609,7 +609,7 @@
 			<key>ArrowsLogic</key>
 			<string>Pfeile &amp; Logik</string>
 			<key>Customized</key>
-			<string>Eigene</string>
+			<string>Dokument</string>
 			<key>Environments</key>
 			<string>Umgebungen</string>
 			<key>Functions</key>
@@ -630,7 +630,7 @@
 			<key>ArrowsLogic</key>
 			<string>Flechas y lógica</string>
 			<key>Customized</key>
-			<string>Personalizado</string>
+			<string>Documento</string>
 			<key>Environments</key>
 			<string>Entornos</string>
 			<key>Functions</key>
@@ -651,7 +651,7 @@
 			<key>ArrowsLogic</key>
 			<string>Flèches et logique</string>
 			<key>Customized</key>
-			<string>Personnalisé</string>
+			<string>Document</string>
 			<key>Environments</key>
 			<string>Environnements</string>
 			<key>Functions</key>
@@ -672,7 +672,7 @@
 			<key>ArrowsLogic</key>
 			<string>Frecce e logica</string>
 			<key>Customized</key>
-			<string>Personalizzato</string>
+			<string>Documento</string>
 			<key>Environments</key>
 			<string>Ambienti</string>
 			<key>Functions</key>
@@ -693,9 +693,9 @@
 			<key>ArrowsLogic</key>
 			<string>矢印・論理</string>
 			<key>Customized</key>
-			<string>カスタム</string>
+			<string>文書</string>
 			<key>Environments</key>
-			<string>TeX環境</string>
+			<string>環境</string>
 			<key>Functions</key>
 			<string>関数</string>
 			<key>Greek</key>
@@ -714,9 +714,9 @@
 			<key>ArrowsLogic</key>
 			<string>화살표·논리</string>
 			<key>Customized</key>
-			<string>사용자화</string>
+			<string>문서</string>
 			<key>Environments</key>
-			<string>TeX 환경</string>
+			<string>환경</string>
 			<key>Functions</key>
 			<string>함수</string>
 			<key>Greek</key>
@@ -735,7 +735,7 @@
 			<key>ArrowsLogic</key>
 			<string>Pijlen en logica</string>
 			<key>Customized</key>
-			<string>Aangepast</string>
+			<string>Document</string>
 			<key>Environments</key>
 			<string>Omgevingen</string>
 			<key>Functions</key>
@@ -756,7 +756,7 @@
 			<key>ArrowsLogic</key>
 			<string>Setas e lógica</string>
 			<key>Customized</key>
-			<string>Personalizado</string>
+			<string>Documento</string>
 			<key>Environments</key>
 			<string>Ambientes</string>
 			<key>Functions</key>
@@ -777,7 +777,7 @@
 			<key>ArrowsLogic</key>
 			<string>Setas e lógica</string>
 			<key>Customized</key>
-			<string>Personalizado</string>
+			<string>Documento</string>
 			<key>Environments</key>
 			<string>Ambientes</string>
 			<key>Functions</key>
@@ -798,7 +798,7 @@
 			<key>ArrowsLogic</key>
 			<string>Săgeți și logică</string>
 			<key>Customized</key>
-			<string>Personalizat</string>
+			<string>Document</string>
 			<key>Environments</key>
 			<string>Medii</string>
 			<key>Functions</key>
@@ -819,7 +819,7 @@
 			<key>ArrowsLogic</key>
 			<string>箭头与逻辑</string>
 			<key>Customized</key>
-			<string>自定义</string>
+			<string>文档</string>
 			<key>Environments</key>
 			<string>环境</string>
 			<key>Functions</key>
@@ -20038,13 +20038,9 @@
 			<array>
 				<dict>
 					<key>Default</key>
-					<string>Customized.0/section</string>
+					<string>Customized.0/part</string>
 					<key>ID</key>
 					<string>Customized.0</string>
-					<key>LegacyCommand</key>
-					<string>\section{#SEL##INS#}</string>
-					<key>LegacyTitle</key>
-					<string>Section</string>
 					<key>Mode</key>
 					<string>t</string>
 					<key>Shapes</key>
@@ -20055,11 +20051,24 @@
 							<key>ID</key>
 							<string>Customized.0/part</string>
 						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>0</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>Customized.1/chapter</string>
+					<key>ID</key>
+					<string>Customized.1</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
 						<dict>
 							<key>Command</key>
 							<string>\chapter{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.0/chapter</string>
+							<string>Customized.1/chapter</string>
 							<key>Usage</key>
 							<dict>
 								<key>Base</key>
@@ -20088,11 +20097,24 @@
 								<string>可用于有章的文档类，如 report 和 book。article 类没有章。</string>
 							</dict>
 						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>1</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>Customized.2/section</string>
+					<key>ID</key>
+					<string>Customized.2</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
 						<dict>
 							<key>Command</key>
 							<string>\section{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.0/section</string>
+							<string>Customized.2/section</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -20103,17 +20125,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>0</integer>
+					<integer>2</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Customized.1/subsection</string>
+					<string>Customized.3/subsection</string>
 					<key>ID</key>
-					<string>Customized.1</string>
-					<key>LegacyCommand</key>
-					<string>\subsection{#SEL##INS#}</string>
-					<key>LegacyTitle</key>
-					<string>Subsection</string>
+					<string>Customized.3</string>
 					<key>Mode</key>
 					<string>t</string>
 					<key>Shapes</key>
@@ -20122,7 +20140,7 @@
 							<key>Command</key>
 							<string>\subsection{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.1/subsection</string>
+							<string>Customized.3/subsection</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -20133,17 +20151,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>1</integer>
+					<integer>3</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Customized.2/subsubsection</string>
+					<string>Customized.4/subsubsection</string>
 					<key>ID</key>
-					<string>Customized.2</string>
-					<key>LegacyCommand</key>
-					<string>\subsubsection{#SEL##INS#}</string>
-					<key>LegacyTitle</key>
-					<string>Subsubscn.</string>
+					<string>Customized.4</string>
 					<key>Mode</key>
 					<string>t</string>
 					<key>Shapes</key>
@@ -20152,7 +20166,7 @@
 							<key>Command</key>
 							<string>\subsubsection{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.2/subsubsection</string>
+							<string>Customized.4/subsubsection</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -20161,31 +20175,40 @@
 								<integer>2</integer>
 							</dict>
 						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>4</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>Customized.5/paragraph</string>
+					<key>ID</key>
+					<string>Customized.5</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
 						<dict>
 							<key>Command</key>
 							<string>\paragraph{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.2/paragraph</string>
+							<string>Customized.5/paragraph</string>
 						</dict>
 						<dict>
 							<key>Command</key>
 							<string>\subparagraph{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.2/subparagraph</string>
+							<string>Customized.5/subparagraph</string>
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>2</integer>
+					<integer>5</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Customized.3/section</string>
+					<string>Customized.6/part*</string>
 					<key>ID</key>
-					<string>Customized.3</string>
-					<key>LegacyCommand</key>
-					<string>\section*{#SEL##INS#}</string>
-					<key>LegacyTitle</key>
-					<string>Section*</string>
+					<string>Customized.6</string>
 					<key>Mode</key>
 					<string>t</string>
 					<key>Shapes</key>
@@ -20194,13 +20217,26 @@
 							<key>Command</key>
 							<string>\part*{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.3/part*</string>
+							<string>Customized.6/part*</string>
 						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>6</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>Customized.7/chapter*</string>
+					<key>ID</key>
+					<string>Customized.7</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
 						<dict>
 							<key>Command</key>
 							<string>\chapter*{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.3/chapter*</string>
+							<string>Customized.7/chapter*</string>
 							<key>Usage</key>
 							<dict>
 								<key>Base</key>
@@ -20229,11 +20265,24 @@
 								<string>可用于有章的文档类，如 report 和 book。article 类没有章。</string>
 							</dict>
 						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>7</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>Customized.8/section*</string>
+					<key>ID</key>
+					<string>Customized.8</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
 						<dict>
 							<key>Command</key>
 							<string>\section*{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.3/section</string>
+							<string>Customized.8/section*</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -20244,17 +20293,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>3</integer>
+					<integer>8</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Customized.4/subsection</string>
+					<string>Customized.9/subsection*</string>
 					<key>ID</key>
-					<string>Customized.4</string>
-					<key>LegacyCommand</key>
-					<string>\subsection*{#SEL##INS#}</string>
-					<key>LegacyTitle</key>
-					<string>Subsection*</string>
+					<string>Customized.9</string>
 					<key>Mode</key>
 					<string>t</string>
 					<key>Shapes</key>
@@ -20263,7 +20308,7 @@
 							<key>Command</key>
 							<string>\subsection*{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.4/subsection</string>
+							<string>Customized.9/subsection*</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -20274,17 +20319,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>4</integer>
+					<integer>9</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Customized.5/subsubsection</string>
+					<string>Customized.10/subsubsection*</string>
 					<key>ID</key>
-					<string>Customized.5</string>
-					<key>LegacyCommand</key>
-					<string>\subsubsection*{#SEL##INS#}</string>
-					<key>LegacyTitle</key>
-					<string>Subsubscn.*</string>
+					<string>Customized.10</string>
 					<key>Mode</key>
 					<string>t</string>
 					<key>Shapes</key>
@@ -20293,7 +20334,7 @@
 							<key>Command</key>
 							<string>\subsubsection*{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.5/subsubsection</string>
+							<string>Customized.10/subsubsection*</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -20302,31 +20343,40 @@
 								<integer>5</integer>
 							</dict>
 						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>10</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>Customized.11/paragraph*</string>
+					<key>ID</key>
+					<string>Customized.11</string>
+					<key>Mode</key>
+					<string>t</string>
+					<key>Shapes</key>
+					<array>
 						<dict>
 							<key>Command</key>
 							<string>\paragraph*{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.5/paragraph*</string>
+							<string>Customized.11/paragraph*</string>
 						</dict>
 						<dict>
 							<key>Command</key>
 							<string>\subparagraph*{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.5/subparagraph*</string>
+							<string>Customized.11/subparagraph*</string>
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>5</integer>
+					<integer>11</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Customized.6/href</string>
+					<string>Customized.12/href</string>
 					<key>ID</key>
-					<string>Customized.6</string>
-					<key>LegacyCommand</key>
-					<string>\href{#SEL#}{#INS#}</string>
-					<key>LegacyTitle</key>
-					<string>Href</string>
+					<string>Customized.12</string>
 					<key>Mode</key>
 					<string>t</string>
 					<key>Shapes</key>
@@ -20335,7 +20385,7 @@
 							<key>Command</key>
 							<string>\href{#SEL##INS#}{•}</string>
 							<key>ID</key>
-							<string>Customized.6/href</string>
+							<string>Customized.12/href</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -20346,17 +20396,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>6</integer>
+					<integer>12</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Customized.7/footnote</string>
+					<string>Customized.13/footnote</string>
 					<key>ID</key>
-					<string>Customized.7</string>
-					<key>LegacyCommand</key>
-					<string>\footnote{#SEL##INS#}</string>
-					<key>LegacyTitle</key>
-					<string>Footnote</string>
+					<string>Customized.13</string>
 					<key>Mode</key>
 					<string>t</string>
 					<key>Shapes</key>
@@ -20365,7 +20411,7 @@
 							<key>Command</key>
 							<string>\footnote{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.7/footnote</string>
+							<string>Customized.13/footnote</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -20376,17 +20422,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>7</integer>
+					<integer>13</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Customized.8/author</string>
+					<string>Customized.14/author</string>
 					<key>ID</key>
-					<string>Customized.8</string>
-					<key>LegacyCommand</key>
-					<string>\author{#SEL##INS#}</string>
-					<key>LegacyTitle</key>
-					<string>Author</string>
+					<string>Customized.14</string>
 					<key>Mode</key>
 					<string>t</string>
 					<key>Shapes</key>
@@ -20395,7 +20437,7 @@
 							<key>Command</key>
 							<string>\author{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.8/author</string>
+							<string>Customized.14/author</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -20406,17 +20448,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>8</integer>
+					<integer>14</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Customized.9/title</string>
+					<string>Customized.15/title</string>
 					<key>ID</key>
-					<string>Customized.9</string>
-					<key>LegacyCommand</key>
-					<string>\title{#SEL##INS#}</string>
-					<key>LegacyTitle</key>
-					<string>Title</string>
+					<string>Customized.15</string>
 					<key>Mode</key>
 					<string>t</string>
 					<key>Shapes</key>
@@ -20425,7 +20463,7 @@
 							<key>Command</key>
 							<string>\title{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.9/title</string>
+							<string>Customized.15/title</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -20436,17 +20474,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>9</integer>
+					<integer>15</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Customized.10/date</string>
+					<string>Customized.16/date</string>
 					<key>ID</key>
-					<string>Customized.10</string>
-					<key>LegacyCommand</key>
-					<string>\date{#SEL##INS#}</string>
-					<key>LegacyTitle</key>
-					<string>Date</string>
+					<string>Customized.16</string>
 					<key>Mode</key>
 					<string>t</string>
 					<key>Shapes</key>
@@ -20455,7 +20489,7 @@
 							<key>Command</key>
 							<string>\date{#SEL##INS#}</string>
 							<key>ID</key>
-							<string>Customized.10/date</string>
+							<string>Customized.16/date</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -20466,17 +20500,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>10</integer>
+					<integer>16</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Customized.11/maketitle</string>
+					<string>Customized.17/maketitle</string>
 					<key>ID</key>
-					<string>Customized.11</string>
-					<key>LegacyCommand</key>
-					<string>\maketitle</string>
-					<key>LegacyTitle</key>
-					<string>Maketitle</string>
+					<string>Customized.17</string>
 					<key>Mode</key>
 					<string>t</string>
 					<key>Shapes</key>
@@ -20485,7 +20515,7 @@
 							<key>Command</key>
 							<string>\maketitle </string>
 							<key>ID</key>
-							<string>Customized.11/maketitle</string>
+							<string>Customized.17/maketitle</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -20496,11 +20526,26 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>11</integer>
+					<integer>17</integer>
 				</dict>
 			</array>
 			<key>Columns</key>
 			<integer>6</integer>
+			<key>EmptyTags</key>
+			<array>
+				<integer>18</integer>
+				<integer>19</integer>
+				<integer>20</integer>
+				<integer>21</integer>
+				<integer>22</integer>
+				<integer>23</integer>
+				<integer>24</integer>
+				<integer>25</integer>
+				<integer>26</integer>
+				<integer>27</integer>
+				<integer>28</integer>
+				<integer>29</integer>
+			</array>
 			<key>LegacyKey</key>
 			<string>Customized</string>
 			<key>Name</key>
@@ -20511,93 +20556,81 @@
 			<string>Lower</string>
 		</dict>
 	</array>
-	<key>Legacy</key>
-	<dict>
-		<key>Customized.0</key>
+	<key>LegacyCustom</key>
+	<array>
 		<dict>
-			<key>Shapes</key>
-			<array>
-				<string>Customized.0/section</string>
-			</array>
+			<key>Command</key>
+			<string>\section{#SEL##INS#}</string>
+			<key>Title</key>
+			<string>Section</string>
 		</dict>
-		<key>Customized.1</key>
 		<dict>
-			<key>Shapes</key>
-			<array>
-				<string>Customized.1/subsection</string>
-			</array>
+			<key>Command</key>
+			<string>\subsection{#SEL##INS#}</string>
+			<key>Title</key>
+			<string>Subsection</string>
 		</dict>
-		<key>Customized.10</key>
 		<dict>
-			<key>Shapes</key>
-			<array>
-				<string>Customized.10/date</string>
-			</array>
+			<key>Command</key>
+			<string>\subsubsection{#SEL##INS#}</string>
+			<key>Title</key>
+			<string>Subsubscn.</string>
 		</dict>
-		<key>Customized.11</key>
 		<dict>
-			<key>Shapes</key>
-			<array>
-				<string>Customized.11/maketitle</string>
-			</array>
+			<key>Command</key>
+			<string>\section*{#SEL##INS#}</string>
+			<key>Title</key>
+			<string>Section*</string>
 		</dict>
-		<key>Customized.2</key>
 		<dict>
-			<key>Shapes</key>
-			<array>
-				<string>Customized.2/subsubsection</string>
-			</array>
+			<key>Command</key>
+			<string>\subsection*{#SEL##INS#}</string>
+			<key>Title</key>
+			<string>Subsection*</string>
 		</dict>
-		<key>Customized.3</key>
 		<dict>
-			<key>Shapes</key>
-			<array>
-				<string>Customized.3/section</string>
-			</array>
+			<key>Command</key>
+			<string>\subsubsection*{#SEL##INS#}</string>
+			<key>Title</key>
+			<string>Subsubscn.*</string>
 		</dict>
-		<key>Customized.4</key>
 		<dict>
-			<key>Shapes</key>
-			<array>
-				<string>Customized.4/subsection</string>
-			</array>
+			<key>Command</key>
+			<string>\href{#SEL#}{#INS#}</string>
+			<key>Title</key>
+			<string>Href</string>
 		</dict>
-		<key>Customized.5</key>
 		<dict>
-			<key>Shapes</key>
-			<array>
-				<string>Customized.5/subsubsection</string>
-			</array>
+			<key>Command</key>
+			<string>\footnote{#SEL##INS#}</string>
+			<key>Title</key>
+			<string>Footnote</string>
 		</dict>
-		<key>Customized.6</key>
 		<dict>
-			<key>Shapes</key>
-			<array>
-				<string>Customized.6/href</string>
-			</array>
+			<key>Command</key>
+			<string>\author{#SEL##INS#}</string>
+			<key>Title</key>
+			<string>Author</string>
 		</dict>
-		<key>Customized.7</key>
 		<dict>
-			<key>Shapes</key>
-			<array>
-				<string>Customized.7/footnote</string>
-			</array>
+			<key>Command</key>
+			<string>\title{#SEL##INS#}</string>
+			<key>Title</key>
+			<string>Title</string>
 		</dict>
-		<key>Customized.8</key>
 		<dict>
-			<key>Shapes</key>
-			<array>
-				<string>Customized.8/author</string>
-			</array>
+			<key>Command</key>
+			<string>\date{#SEL##INS#}</string>
+			<key>Title</key>
+			<string>Date</string>
 		</dict>
-		<key>Customized.9</key>
 		<dict>
-			<key>Shapes</key>
-			<array>
-				<string>Customized.9/title</string>
-			</array>
+			<key>Command</key>
+			<string>\maketitle</string>
+			<key>Title</key>
+			<string>Maketitle</string>
 		</dict>
-	</dict>
+	</array>
 	<key>LegacyShapes</key>
 	<dict>
 		<key>Delta</key>
@@ -20962,9 +20995,9 @@
 	<key>Source</key>
 	<dict>
 		<key>BaseCommit</key>
-		<string>6ef94055d</string>
+		<string>7c75145ec</string>
 		<key>Layout</key>
-		<string>第22版</string>
+		<string>第23版</string>
 	</dict>
 	<key>Survey</key>
 	<array>

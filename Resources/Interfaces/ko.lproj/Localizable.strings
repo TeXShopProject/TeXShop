@@ -720,7 +720,8 @@
 "Draft" = "초안";
 "Default" = "기본";
 "%@, default" = "%@, 기본";
-"Edit This Button…" = "이 버튼 편집…";
+"Edit Button…" = "버튼 편집…";
+"Add Button…" = "버튼 추가…";
 "Export…" = "내보내기…";
 "Import…" = "가져오기…";
 "Insert “%@”" = "“%@” 입력";

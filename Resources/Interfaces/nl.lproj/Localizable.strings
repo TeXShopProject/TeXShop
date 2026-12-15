@@ -720,7 +720,8 @@
 "Draft" = "Concept";
 "Default" = "Standaard";
 "%@, default" = "%@, standaard";
-"Edit This Button…" = "Deze knop wijzigen…";
+"Edit Button…" = "Knop wijzigen…";
+"Add Button…" = "Knop toevoegen…";
 "Export…" = "Exporteer…";
 "Import…" = "Importeer…";
 "Insert “%@”" = "‘%@’ invoegen";

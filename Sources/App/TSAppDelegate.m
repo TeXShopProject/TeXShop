@@ -1335,8 +1335,8 @@ static void TSInstallAdvancedFindFieldStyle(void)
 	}
 }
 
-// Show LaTeX Panel in Settings › LaTeX Panel: the panel to be shown, as with Window › LaTeX Panel…, and the Window
-// menu saying so; it comes up now only while a source window is in front.
+// Show LaTeX Panel in Settings › LaTeX Panel: the panel shown, as with Window › LaTeX Panel…, and the Window menu
+// saying so.
 - (void)showLaTeXPanelFromSettings:(id)sender
 {
 	[[TSLaTeXPanelController sharedInstance] showFromSettings];
@@ -1347,10 +1347,13 @@ static void TSInstallAdvancedFindFieldStyle(void)
 		}
 }
 
-// The panel's Edit This Button… and its gear: Settings › LaTeX Panel at a group and button.
+// The panel's Edit Button…, Add Button… and its gear: Settings › LaTeX Panel at a group and button, or an empty place.
 - (void)showLaTeXPanelSettings:(TSLaTeXPanelSettingsRequest *)request
 {
-	request.chosen = [[TSPreferences sharedInstance] showLaTeXPanelSettingsWithGroup:request.group button:request.button];
+	if (request.emptyTag != NSNotFound && request.group != nil)
+		request.chosen = [[TSPreferences sharedInstance] showLaTeXPanelSettingsWithGroup:request.group emptyTag:request.emptyTag];
+	else
+		request.chosen = [[TSPreferences sharedInstance] showLaTeXPanelSettingsWithGroup:request.group button:request.button];
 }
 
 - (IBAction)displayMatrixPanel:(id)sender
@@ -1406,8 +1409,9 @@ static void TSInstallAdvancedFindFieldStyle(void)
     }
     value1 = [[NSApp mainWindow] isKindOfClass:[TSTextEditorWindow class]];
     value2 = [[NSApp mainWindow] isKindOfClass:[TSFullSplitWindow class]];
+	// The LaTeX Panel can be shown with no source window (what it inserts goes to the source window last in front).
 	if ([anItem action] == @selector(displayLatexPanel:)) {
-		return (value1 || value2);
+		return YES;
 	} else if ([anItem action] == @selector(displayMatrixPanel:)) {
 		return (value1 || value2);
 	} else

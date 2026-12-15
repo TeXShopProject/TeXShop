@@ -2,7 +2,7 @@
 // How the LaTeX Panel's buttons are sized, for the panel and the settings alike: the cells of a group of words are
 // as wide as their widest title needs, between the compiled panel's width and 180 points (or what the screen leaves
 // for the group), with room in the corner of a button with other shapes for its chevron; a title that does not fit
-// is set smaller (the symbols and accents, down to 9 points) or loses its middle. The custom buttons take the cells
+// is set smaller (the symbols and accents, down to 9 points) or loses its middle. The Document page takes the cells
 // of the Functions buttons as they are.
 #import <Cocoa/Cocoa.h>
 
@@ -52,7 +52,7 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeN
 /// The floor of the width of the cells of a group of words: what the short title (TitleBase) of every shape its buttons
 /// come with asks (candidateWidthOfTitle:font:hasVariant: in the system font, the chevron's 11 points for a button that
 /// comes with two shapes or more), chosen or not. Fixed by the catalog: the shapes chosen, removed or edited later do not
-/// lower it. 0 for a group that is not of words, and for the custom buttons (they take the cells of Functions).
+/// lower it. 0 for a group that is not of words, and for the Document page (it takes the cells of Functions).
 + (CGFloat)floorWidthOfGroup:(NSString *)group catalog:(TSLaTeXPanelCatalog *)catalog;
 /// The width a title has in a cell: all of it, less the corner of the chevron for a button with other shapes.
 + (CGFloat)titleWidthInCellWidth:(CGFloat)cellWidth hasVariant:(BOOL)hasVariant;
@@ -84,7 +84,7 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeN
 + (CGFloat)maximumGroupWidthOnScreen:(nullable NSScreen *)screen;
 /// The cells of each group as the panel and the settings make them, from what the titles shown on the groups' buttons
 /// ask (candidateWidthOfTitle:font:hasVariant:, by group) and the floors of the groups (floorWidthOfGroup:catalog:): the
-/// size of a cell of each group by its name. The custom buttons take the cells of the Functions buttons. `leastSizes`
+/// size of a cell of each group by its name. The Document page takes the cells of the Functions buttons. `leastSizes`
 /// are the compiled panel's cells.
 + (NSDictionary<NSString *, NSValue *> *)cellSizesForCandidates:(NSDictionary<NSString *, NSArray<NSNumber *> *> *)candidates
 														 floors:(NSDictionary<NSString *, NSNumber *> *)floors
@@ -108,10 +108,36 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeN
 /// window's frame alone in both directions (`frame`, what the frame adds to the content). Otherwise only its size follows
 /// the screen.
 + (BOOL)placesWindowWithFrame:(NSSize)frame inVisible:(NSSize)visible;
-/// The groups whose cells are as wide as their titles need (the custom buttons among them, which take those of
+/// The groups whose cells are as wide as their titles need (the Document page among them, which takes those of
 /// Functions; Chemistry and Numbering of the in-house catalog too).
 + (NSSet<NSString *> *)groupsOfWords;
 
+@end
+
+#pragma mark Pictures
+
+/// The keys of an entry of the generic icons (genericTemplateIcons, genericSymbolIcons).
+FOUNDATION_EXPORT NSString *const TSLaTeXPanelIconNameKey;		// the picture's name: tpl-01, sf:doc.text
+FOUNDATION_EXPORT NSString *const TSLaTeXPanelIconLabelKey;		// its name for people, as the list has it
+FOUNDATION_EXPORT NSString *const TSLaTeXPanelIconCommandKey;	// a template's command, its boxes \B (none for a symbol)
+FOUNDATION_EXPORT NSString *const TSLaTeXPanelIconFilterKey;	// a template's command to filter by, as \frac (none for a symbol)
+FOUNDATION_EXPORT NSString *const TSLaTeXPanelIconSectionKey;	// the heading of the list it comes under
+
+/// The pictures a button or a shape may name (TSLaTeXPanelFace pictureName, TSLaTeXPanelShape shownPictureName): those
+/// of the application's asset catalog, the templates of the generic icons (tpl-01 to tpl-49, in black, drawn white in
+/// dark appearance), and SF Symbols (sf:<name>, 17 points in a box 37 points high and at least 30 wide, in black or
+/// white as the appearance). For the panel and the settings alike.
+@interface TSLaTeXPanelPictures : NSObject
+/// The picture of a name, drawn as the appearance it is drawn in asks; nil for no such picture.
++ (nullable NSImage *)pictureNamed:(nullable NSString *)name;
+/// The folder of the generic icons: LaTeXPanel/GenericIcons of the application, unless set (for checks).
+@property (class, copy, nullable) NSURL *genericIconsFolder;
+/// The templates of the generic icons in the order of their list (templates.txt), each with its name, label, command,
+/// filter and section.
+@property (class, readonly, copy) NSArray<NSDictionary<NSString *, NSString *> *> *genericTemplateIcons;
+/// The SF Symbols of the generic icons in the order of their list (sfsymbols.txt), each with its name (sf:<symbol>),
+/// label and section.
+@property (class, readonly, copy) NSArray<NSDictionary<NSString *, NSString *> *> *genericSymbolIcons;
 @end
 
 NS_ASSUME_NONNULL_END

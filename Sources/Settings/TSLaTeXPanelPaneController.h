@@ -28,15 +28,20 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelPaneField) {
 /// The language of the names of the groups and buttons (an .lproj name; nil for Base): the panel's, unless set (for
 /// checks) before the view is loaded.
 @property (copy, nullable) NSString *language;
-@property (readonly, copy) NSString *group;
-@property (readonly, copy, nullable) NSString *buttonIdentifier;
+@property (readonly, copy, nonatomic) NSString *group;
+@property (readonly, copy, nullable, nonatomic) NSString *buttonIdentifier;
 @property (readonly, copy, nullable) NSString *shapeIdentifier;
 
 /// Shows a group and chooses a button in it (the entries of Settings › LaTeX Panel), the search of the pane cleared:
 /// the button asked for, or else the one last chosen in the group, or else the group's first. A button that is not
-/// shown (gone, or past the 30 custom buttons shown) shows its group with no button chosen. Returns whether what was
+/// shown (gone) shows its group with no button chosen. Returns whether what was
 /// asked for was chosen.
 - (BOOL)showGroup:(nullable NSString *)group button:(nullable NSString *)button;
+/// Shows a page with an empty place of it chosen (Add Button… of the panel), the search cleared and no button chosen:
+/// whether the place is an empty place of the page with no button in it.
+- (BOOL)showGroup:(NSString *)group emptyTag:(NSInteger)tag;
+/// The empty place chosen by showGroup:emptyTag:, until a button is chosen or another page shown; NSNotFound for none.
+@property (readonly) NSInteger emptyTag;
 /// The group and button last chosen, as when the pane opens.
 - (void)showSavedChoice;
 /// What the settings search finds here, from the catalog and never from the user's buttons: each group by its name

@@ -720,7 +720,8 @@
 "Draft" = "Rascunho";
 "Default" = "Padrão";
 "%@, default" = "%@, padrão";
-"Edit This Button…" = "Editar este botão…";
+"Edit Button…" = "Editar botão…";
+"Add Button…" = "Adicionar botão…";
 "Export…" = "Exportar…";
 "Import…" = "Importar…";
 "Insert “%@”" = "Inserir “%@”";

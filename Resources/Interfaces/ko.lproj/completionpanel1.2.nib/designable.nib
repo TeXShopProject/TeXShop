@@ -4533,7 +4533,7 @@
 										<string key="NSFrame">{{10, 25}, {360, 141}}</string>
 										<reference key="NSNextKeyView" ref="365639842"/>
 									</object>
-									<string key="NSLabel">TeX 환경</string>
+									<string key="NSLabel">환경</string>
 									<reference key="NSColor" ref="1109"/>
 									<reference key="NSTabView" ref="776510021"/>
 								</object>
@@ -5085,7 +5085,7 @@
 										<reference key="NSWindow"/>
 										<reference key="NSNextKeyView" ref="1003"/>
 									</object>
-									<string key="NSLabel">사용자화</string>
+									<string key="NSLabel">문서</string>
 									<reference key="NSColor" ref="1109"/>
 									<reference key="NSTabView" ref="776510021"/>
 								</object>

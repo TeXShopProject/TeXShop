@@ -18,10 +18,8 @@ FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupInternational;
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupFunctions;
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupEnvironments;
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupTypeface;
+/// The Document page (the Custom page of the former versions, whose key it keeps).
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupCustomized;
-
-/// The most custom buttons there are: 5 rows of 6.
-FOUNDATION_EXPORT const NSUInteger TSLaTeXPanelCustomLimit;
 
 /// The two rows of the panel, each showing one of its pages.
 typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
@@ -44,10 +42,11 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
 - (TSLaTeXPanelTier)tierOfGroup:(NSString *)group;
 /// The groups of a row of the panel, in their order.
 - (NSArray<NSString *> *)groupsOfTier:(TSLaTeXPanelTier)tier;
-/// The key of a group in completion.plist of the former versions, for the groups migration takes (the custom buttons).
+/// The key of a group in completion.plist of the former versions, for the groups migration takes (the custom buttons
+/// of the former versions, whose page is now the Document page).
 - (nullable NSString *)legacyKeyOfGroup:(NSString *)group;
 
-/// The buttons of a group as TeXShop comes with them, in the order of their tags; for the custom buttons, the twelve
+/// The buttons of a group as TeXShop comes with them, in the order of their tags.
 /// TeXShop comes with. Each has the default shape the catalog gives it (Default), if any: a catalog whose Default is not
 /// one of the button's own shapes that inserts something is not read.
 - (NSArray<TSLaTeXPanelButton *> *)defaultButtonsOfGroup:(NSString *)group;
@@ -62,11 +61,11 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
 /// t (in text), tp (in text, as a paragraph), mt (in math or in text).
 - (nullable NSString *)modeOfButton:(NSString *)identifier;
 
-/// The button of a cell of a group other than the custom buttons (whose tags are their places in the list).
+/// The button TeXShop comes with in a cell of a group; nil for an empty place.
 - (nullable NSString *)buttonIdentifierOfTag:(NSInteger)tag inGroup:(NSString *)group;
 /// The tag of the cell of a button TeXShop comes with; NSNotFound for none.
 - (NSInteger)tagOfButton:(NSString *)identifier;
-/// The empty places of a page: the tags with no button TeXShop comes with. None for the custom buttons.
+/// The empty places of a page: the tags with no button TeXShop comes with, where the user's own buttons go.
 - (NSIndexSet *)emptyTagsOfGroup:(NSString *)group;
 
 /// What a shape TeXShop comes with has, by its identifier: its short title (Functions, Environments, Typeface), its
@@ -84,12 +83,11 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
 /// What the description of a shape with marks adds, in a language (Base when the language has none).
 - (NSString *)markUsageInLanguage:(nullable NSString *)language;
 
-/// The title one of the twelve custom buttons came with (Section, Subsection, ...), and its command.
-- (nullable NSString *)legacyTitleOfButton:(NSString *)identifier;
-- (nullable NSString *)legacyCommandOfButton:(NSString *)identifier;
-/// The shape that took the place of what an entry of completion.plist filled for one of the twelve custom buttons
-/// (number 0); nil for any other number or button.
-- (nullable NSString *)legacyShapeOfButton:(NSString *)identifier number:(NSInteger)number;
+/// The titles (Section, Subsection, ...) and the commands of the twelve custom buttons the former versions came with,
+/// in their order (completion.plist up to 6.00): an entry that is not the one at its place becomes a button of the
+/// user's in an empty place when completion.plist is taken in.
+@property (readonly, copy) NSArray<NSString *> *legacyCustomTitles;
+@property (readonly, copy) NSArray<NSString *> *legacyCustomCommands;
 /// The keys under which the former versions kept the shapes chosen (LaTeXPanelShapes), in order.
 @property (readonly, copy) NSArray<NSString *> *legacyShapesKeys;
 /// The shape a number kept under a key of LaTeXPanelShapes meant, by a table fixed once and for all: not the order of

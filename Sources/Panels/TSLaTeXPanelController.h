@@ -64,8 +64,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// source window or the one window with the source. A Preview window comes first as such whatever owns it: a
 /// document's Preview is tied to it by its nib (TSPreviewWindow document), not by a window controller.
 + (BOOL)isSourceWindowInFrontOf:(NSArray<NSWindow *> *)orderedWindows;
-/// Show LaTeX Panel from the settings: showWithSourceInFront: with the windows of the application as they are now.
+/// Show LaTeX Panel from the settings: the panel comes up at once, as with Window › LaTeX Panel…, whatever window is in
+/// front.
 - (void)showFromSettings;
+/// The window the panel inserts in: among `orderedWindows` (front to back), the first visible source window or one
+/// window with the source, whatever comes before it (the source window last in front); nil for none.
++ (nullable NSWindow *)sourceWindowToInsertInOf:(NSArray<NSWindow *> *)orderedWindows;
+/// The tooltip of a button: its name, then what `help` tells (what it is for, and Custom for a button of the user's),
+/// one per line; only the command when the name is the command itself.
++ (NSString *)toolTipWithName:(NSString *)name command:(nullable NSString *)command help:(nullable NSString *)help;
 /// The panel, when it is to be shown, comes forward each time `window` (a source window, or the one window with the
 /// source) becomes key; a document tells the panel of each such window it has. Nil (no such window) observes nothing.
 - (void)observeSourceWindow:(NSWindow *_Nullable)window;

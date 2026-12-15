@@ -306,9 +306,10 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 @property (readwrite, nullable) TSLaTeXPanelStore *store;
 @property (strong) NSUserDefaults *defaults;
 @property (strong) TSSettingsStateStore *stateStore;
-@property (readwrite, copy) NSString *group;
-@property (readwrite, copy, nullable) NSString *buttonIdentifier;
+@property (readwrite, copy, nonatomic) NSString *group;
+@property (readwrite, copy, nullable, nonatomic) NSString *buttonIdentifier;
 @property (readwrite, copy, nullable) NSString *shapeIdentifier;
+@property (readwrite) NSInteger emptyTag;
 @property (strong) NSMutableArray<TSLaTeXPanelPaneRecord *> *undoRecords, *redoRecords;
 @property (strong, nullable) TSLaTeXPanelEditTarget *editTarget;
 @property (strong, nullable) NSTimer *saveTimer;
@@ -359,6 +360,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 		_defaults = defaults;
 		_stateStore = [[TSSettingsStateStore alloc] initWithDefaults:defaults];
 		_group = store.catalog.groups.firstObject ?: @"Math";
+		_emptyTag = NSNotFound;
 		_language = [store.catalog.currentLanguage copy];
 		_undoRecords = [NSMutableArray array];
 		_redoRecords = [NSMutableArray array];
@@ -428,11 +430,6 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 		update();
 	else
 		dispatch_async(dispatch_get_main_queue(), update);
-}
-
-- (BOOL)isCustomGroup
-{
-	return [self.group isEqualToString:TSLaTeXPanelGroupCustomized];
 }
 
 #pragma mark View
@@ -802,8 +799,6 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 - (NSArray<TSLaTeXPanelButton *> *)shownButtonsOfGroup:(NSString *)group
 {
 	NSArray<TSLaTeXPanelButton *> *buttons = [self.store buttonsOfGroup:group] ?: @[];
-	if ([group isEqualToString:TSLaTeXPanelGroupCustomized])
-		return buttons;
 	NSDictionary<NSNumber *, TSLaTeXPanelButton *> *placed = [self.store placedButtonsOfGroup:group];
 	for (NSNumber *tag in [[placed allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
 		TSLaTeXPanelButton *button = placed[tag];
@@ -821,6 +816,38 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 		if (TSLaTeXPanelIdentifiersMatch(button.identifier, identifier))
 			return button;
 	return nil;
+}
+
+// A button chosen, or another group shown, leaves the empty place chosen (showGroup:emptyTag:).
+- (void)setButtonIdentifier:(nullable NSString *)buttonIdentifier
+{
+	_buttonIdentifier = [buttonIdentifier copy];
+	if (buttonIdentifier != nil)
+		_emptyTag = NSNotFound;
+}
+
+- (void)setGroup:(NSString *)group
+{
+	if (![group isEqualToString:_group])
+		_emptyTag = NSNotFound;
+	_group = [group copy];
+}
+
+- (BOOL)showGroup:(NSString *)group emptyTag:(NSInteger)tag
+{
+	(void)self.view;
+	[self commitPendingEdit];
+	if (self.store == nil || ![self.store.catalog.groups containsObject:group])
+		return NO;
+	if ([self.searchField.stringValue length])
+		[self setSearchText:@""];
+	self.group = group;
+	self.buttonIdentifier = nil;
+	self.shapeIdentifier = nil;
+	BOOL empty = [self.store isEmptyPlace:tag inGroup:group] && [self.store placedButtonOfTag:tag inGroup:group] == nil;
+	self.emptyTag = empty ? tag : NSNotFound;
+	[self reloadAll];
+	return empty;
 }
 
 - (void)setGroup:(NSString *)group buttonIdentifier:(nullable NSString *)button
@@ -865,8 +892,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	NSArray<NSString *> *groups = self.store.catalog.groups;
 	if (identifier != nil) {
 		TSLaTeXPanelButton *button = [self.store buttonWithIdentifier:identifier];
-		NSString *place = button.group ?: [self.store.catalog groupOfButton:identifier]
-			?: (TSLaTeXPanelIsUserIdentifier(identifier) ? TSLaTeXPanelGroupCustomized : group);
+		NSString *place = button.group ?: [self.store.catalog groupOfButton:identifier] ?: group;
 		if (button != nil && [self shownButton:identifier inGroup:button.group] != nil) {
 			[self setGroup:button.group buttonIdentifier:button.identifier];
 			return YES;
@@ -1043,6 +1069,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	for (NSString *one in catalog.groups) {
 		least[one] = [NSValue valueWithSize:[catalog cellSizeOfGroup:one language:[self language]]];
 		columns[one] = @([catalog columnsOfGroup:one]);
+		// The Document page takes the cells of Functions (cellSizesForCandidates:).
 		if ([one isEqualToString:TSLaTeXPanelGroupCustomized] || ![[TSLaTeXPanelLayout groupsOfWords] containsObject:one])
 			continue;
 		// Each title shown, with the chevron's corner only when its own button has one; the buttons of the user's in
@@ -1067,12 +1094,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	if (store == nil)
 		return;
 	NSMutableArray *places = [NSMutableArray array];
-	BOOL custom = [self isCustomGroup];
-	if (custom) {
-		for (TSLaTeXPanelButton *button in [store buttonsOfGroup:group])
-			[places addObject:[self itemOf:button]];
-	} else
-		for (NSNumber *tag in [catalog tagsOfGroup:group]) {
+	for (NSNumber *tag in [catalog tagsOfGroup:group]) {
 			NSInteger place = [tag integerValue];
 			// A button TeXShop comes with, a button of the user's in an empty place, an empty place that can take one
 			// (dashed, with a plus), or nothing (no cell, or an empty place that is occupied or cannot be changed).
@@ -1086,8 +1108,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 		}
 	self.grid.selectedIdentifier = self.buttonIdentifier;
 	[self.grid showItems:places rows:[catalog rowsOfGroup:group] columns:[catalog columnsOfGroup:group] cellSize:[self cellSizeOfGroup:group]
-			 emptyPlaces:custom && store.canAddCustomButton reorderable:custom && [store canChangeGroup:group]
-			  fixedWidth:![[TSLaTeXPanelLayout groupsOfWords] containsObject:group] && !custom];
+			 emptyPlaces:NO reorderable:NO fixedWidth:![[TSLaTeXPanelLayout groupsOfWords] containsObject:group]];
 	CGFloat scroller = NSWidth([self.grid frame]) > NSWidth([self.gridScroll frame]) && NSWidth([self.gridScroll frame]) > 0
 		? [NSScroller scrollerWidthForControlSize:NSControlSizeRegular scrollerStyle:[NSScroller preferredScrollerStyle]] : 0;
 	self.gridHeight.constant = NSHeight([self.grid frame]) + 2 + scroller;
@@ -1139,11 +1160,10 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	NSInteger row = shape != nil ? (NSInteger)[button.shapes indexOfObject:shape] : -1;
 	[self.shapeTable selectRowIndexes:row >= 0 ? [NSIndexSet indexSetWithIndex:(NSUInteger)row] : [NSIndexSet indexSet] byExtendingSelection:NO];
 
-	BOOL custom = [self isCustomGroup];
 	BOOL user = button != nil && TSLaTeXPanelIsUserIdentifier(button.identifier);
-	// The name: every custom button, and a button of the user's in an empty place (§3.1).
-	BOOL named = custom || (button != nil && [store isPlacedButton:button.identifier group:NULL tag:NULL]);
-	self.buttonBar.hidden = !custom;
+	// The name: a button of the user's in an empty place (§3.1).
+	BOOL named = button != nil && [store isPlacedButton:button.identifier group:NULL tag:NULL];
+	self.buttonBar.hidden = YES;
 	self.titleLabel.hidden = self.titleScroll.hidden = !named;
 	[self loadField:TSLaTeXPanelPaneFieldTitle];
 	[self loadField:TSLaTeXPanelPaneFieldCommand];
@@ -1158,11 +1178,11 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	self.noteField.hidden = !locked || store == nil;
 	self.addShapeButton.enabled = !locked && button != nil;
 	self.removeShapeButton.enabled = !locked && [button.shapes count] >= 2 && shape != nil;
-	self.addButtonButton.enabled = !locked && store.canAddCustomButton;
-	self.removeButtonButton.enabled = custom && button != nil && [store canDeleteButton:button.identifier];
+	self.addButtonButton.enabled = !locked && self.emptyTag != NSNotFound && [store canAddButtonAtTag:self.emptyTag inGroup:self.group];
+	self.removeButtonButton.enabled = user && [store canDeleteButton:button.identifier];
 	for (NSMenuItem *item in self.buttonBar.actionItems)
-		item.enabled = !locked && store.canAddCustomButton && button != nil;
-	self.buttonBar.actionsButton.enabled = !locked && store.canAddCustomButton && button != nil;
+		item.enabled = NO;
+	self.buttonBar.actionsButton.enabled = NO;
 	self.shapeBar.actionsButton.enabled = !locked && shape != nil;
 	self.insertButton.enabled = !locked && shape != nil;
 	// A button of the user's has Delete Button in place of Reset Button to Default (§3.1).
@@ -1697,23 +1717,12 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 
 - (IBAction)addButton:(id)sender
 {
-	[self commitPendingEdit];
-	if (!self.store.canAddCustomButton) {
+	// A button in the empty place chosen (showGroup:emptyTag:).
+	if (self.emptyTag == NSNotFound) {
 		NSBeep();
 		return;
 	}
-	TSLaTeXPanelShape *shape = [[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:@"" defaultCommand:nil pictureName:nil];
-	TSLaTeXPanelButton *button = [[TSLaTeXPanelButton alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() group:TSLaTeXPanelGroupCustomized
-																 explicitTitle:nil shapes:@[shape] chosenShapeIdentifier:nil];
-	TSLaTeXPanelStoreWrite *write = [self recording:^TSLaTeXPanelStoreWrite *{
-		return [self.store setCustomButtons:[([self.store buttonsOfGroup:TSLaTeXPanelGroupCustomized] ?: @[]) arrayByAddingObject:button]];
-	}];
-	if (write == nil) {
-		NSBeep();
-		return;
-	}
-	[self setGroup:TSLaTeXPanelGroupCustomized buttonIdentifier:button.identifier];
-	[self focusCommand];
+	[self addButtonAtTag:self.emptyTag];
 }
 
 - (IBAction)removeButton:(id)sender
@@ -1744,14 +1753,10 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	[self chooseAfterDeleting:index];
 }
 
-// After a button is deleted: the custom button that took its place in the list; in a page, the page's first button as
-// when none is chosen.
+// After a button is deleted: the page's first button as when none is chosen.
 - (void)chooseAfterDeleting:(NSUInteger)index
 {
-	NSArray<TSLaTeXPanelButton *> *after = [self.store buttonsOfGroup:TSLaTeXPanelGroupCustomized];
-	if ([self isCustomGroup] && index != NSNotFound && [after count])
-		self.buttonIdentifier = after[MIN(index, [after count] - 1)].identifier;
-	else if ([self currentButton] == nil)
+	if ([self currentButton] == nil)
 		self.buttonIdentifier = nil;
 	self.shapeIdentifier = nil;
 	[self saveChoice];
@@ -1763,7 +1768,7 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 	[self commitPendingEdit];
 	NSString *group = self.group;
 	__block TSLaTeXPanelButton *made = nil;
-	if ([self isCustomGroup] || [self recording:^TSLaTeXPanelStoreWrite *{ return [self.store addButtonAtTag:tag inGroup:group button:&made]; }] == nil || made == nil) {
+	if ([self recording:^TSLaTeXPanelStoreWrite *{ return [self.store addButtonAtTag:tag inGroup:group button:&made]; }] == nil || made == nil) {
 		NSBeep();
 		return;
 	}
@@ -1784,35 +1789,13 @@ static void (^TSCommandTextDecorator)(NSTextView *);
 
 - (IBAction)duplicateButton:(id)sender
 {
-	NSString *identifier = self.buttonIdentifier;
-	[self commitPendingEdit];
-	__block TSLaTeXPanelButton *copy = nil;
-	if (identifier == nil || [self recording:^TSLaTeXPanelStoreWrite *{ return [self.store duplicateCustomButton:identifier copy:&copy]; }] == nil || copy == nil) {
-		NSBeep();
-		return;
-	}
-	[self setGroup:TSLaTeXPanelGroupCustomized buttonIdentifier:copy.identifier];
+	NSBeep();
 }
 
 - (void)moveCustomButtonAtIndex:(NSUInteger)from toIndex:(NSUInteger)to
 {
-	NSArray<TSLaTeXPanelButton *> *shown = [self.store buttonsOfGroup:TSLaTeXPanelGroupCustomized];
-	NSString *moved = from < [shown count] ? shown[from].identifier : nil;
-	[self commitPendingEdit];
-	shown = [self.store buttonsOfGroup:TSLaTeXPanelGroupCustomized];
-	NSMutableArray *buttons = [shown mutableCopy];
-	NSUInteger index = [shown indexOfObjectPassingTest:^BOOL(TSLaTeXPanelButton *one, NSUInteger i, BOOL *stop) {
-		return TSLaTeXPanelIdentifiersMatch(one.identifier, moved);
-	}];
-	if (moved == nil || index == NSNotFound || to >= [shown count] || ![self canChange]) {
-		NSBeep();
-		return;
-	}
-	TSLaTeXPanelButton *button = buttons[index];
-	[buttons removeObjectAtIndex:index];
-	[buttons insertObject:button atIndex:to];
-	[self recording:^TSLaTeXPanelStoreWrite *{ return [self.store setCustomButtons:buttons]; }];
-	[self reloadAll];
+	// The Document page keeps its buttons in their places as the other pages (moveButton:toTag:).
+	NSBeep();
 }
 
 - (IBAction)resetButton:(id)sender
@@ -2049,7 +2032,6 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 		NSLocalizedString(@"Choose Reset Button to Default for: %@", @"Settings › LaTeX Panel: Export; the places a reset of their button puts right"),
 		NSLocalizedString(@"Delete the shape: %@", @"Settings › LaTeX Panel: Export; the duplicate shapes that deleting the shape puts right"),
 		NSLocalizedString(@"Delete the button: %@", @"Settings › LaTeX Panel: Export; the custom buttons that deleting puts right"),
-		NSLocalizedString(@"Delete custom buttons until there are no more than 30, or choose Reset All to Defaults…: %@", @"Settings › LaTeX Panel: Export; more than 30 custom buttons"),
 		NSLocalizedString(@"Choose Reset All to Defaults…: %@", @"Settings › LaTeX Panel: Export; the places only Reset All puts right"),
 	];
 	// A place that only Reset All puts right: Reset All, for every place, and nothing else.
@@ -2152,7 +2134,7 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 }
 
 // Every button with the text in what the search looks at (searchTextsOf:): the buttons of the pages, those of the
-// user's in their empty places (with the group of their page), and the custom buttons shown.
+// user's in their empty places (with the group of their page).
 - (void)reloadResults
 {
 	NSString *query = [self.searchField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -2171,7 +2153,7 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 							@"GroupName": [self.store.catalog titleOfGroup:group language:[self language]] ?: @"",
 							@"Title": [self titleOf:button], @"Spoken": [face.accessibilityLabel length] ? face.accessibilityLabel : [self titleOf:button],
 							@"Command": command != nil ? TSFirstLineOfCommand(command) : @""} mutableCopy];
-						if ([picture length] && [NSImage imageNamed:picture] != nil)
+						if ([TSLaTeXPanelPictures pictureNamed:picture] != nil)
 							result[@"Picture"] = picture;
 						[results addObject:result];
 						break;
@@ -2213,7 +2195,7 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 		cell.picture.imageScaling = NSImageScaleProportionallyDown;
 		NSString *pictureName = text(@"Picture");
 		// The image of the asset catalog follows the appearance of the table, light or dark.
-		cell.picture.image = [pictureName length] ? [NSImage imageNamed:pictureName] : nil;
+		cell.picture.image = [TSLaTeXPanelPictures pictureNamed:pictureName];
 		cell.picture.hidden = cell.picture.image == nil;
 		cell.picture.accessibilityLabel = text(@"Spoken");
 		cell.title = [NSTextField labelWithString:cell.picture.hidden ? text(@"Title") : @""];
@@ -2272,7 +2254,7 @@ static NSString *TSRepairAdvice(NSArray<NSString *> *problems, NSArray<NSNumber 
 	cell.picture.translatesAutoresizingMaskIntoConstraints = NO;
 	cell.picture.imageScaling = NSImageScaleProportionallyDown;
 	NSString *pictureName = shape.shownPictureName;
-	cell.picture.image = pictureName != nil ? [NSImage imageNamed:pictureName] : nil;
+	cell.picture.image = [TSLaTeXPanelPictures pictureNamed:pictureName];
 	// With no picture the place of the picture takes no width and is not there for VoiceOver; a usable shape shows its
 	// name there instead (the name of the shape, §3.4), as its radio button and the panel's menus name it.
 	cell.picture.hidden = cell.picture.image == nil;

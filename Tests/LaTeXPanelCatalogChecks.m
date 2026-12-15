@@ -93,13 +93,12 @@ static void CheckGroups(void)
 			[used addIndex:(NSUInteger)tag];
 			Check([button.identifier isEqual:[NSString stringWithFormat:@"%@.%ld", group, (long)tag]] && [button.group isEqual:group],
 				  [NSString stringWithFormat:@"buttons: %@ is named by its group and tag", button.identifier]);
-			if (![group isEqual:@"Customized"])
-				Check([[Catalog buttonIdentifierOfTag:tag inGroup:group] isEqual:button.identifier], [NSString stringWithFormat:@"buttons: the cell of %@", button.identifier]);
+			Check([[Catalog buttonIdentifierOfTag:tag inGroup:group] isEqual:button.identifier], [NSString stringWithFormat:@"buttons: the cell of %@", button.identifier]);
 			for (TSLaTeXPanelShape *shape in button.shapes)
 				Check([shape.identifier hasPrefix:[button.identifier stringByAppendingString:@"/"]] && [[Catalog buttonOfDefaultShape:shape.identifier] isEqual:button.identifier]
 					  && [shape isDefault] && [shape.command isEqual:shape.defaultCommand], [NSString stringWithFormat:@"shapes: %@ is a shape of %@", shape.identifier, button.identifier]);
 		}
-		if (![group isEqual:@"Customized"]) {
+		{
 			NSMutableIndexSet *all = [used mutableCopy];
 			[all addIndexes:[Catalog emptyTagsOfGroup:group]];
 			Check([all count] == [[Catalog tagsOfGroup:group] count] && [Catalog emptyTagsOfGroup:group].count + used.count == all.count,
@@ -150,10 +149,10 @@ static void CheckShapes(void)
 		  @"shapes: the button of the former catalog with the same command");
 	// The former versions: the twelve custom buttons, and the 23 keys of LaTeXPanelShapes by their numbers.
 	Check([[Catalog legacyKeyOfGroup:@"Customized"] isEqual:@"Customized"] && [Catalog legacyKeyOfGroup:@"Math"] == nil, @"former versions: only the custom buttons are taken from completion.plist");
-	Check([[Catalog legacyTitleOfButton:@"Customized.6"] isEqual:@"Href"] && [[Catalog legacyCommandOfButton:@"Customized.6"] isEqual:@"\\href{#SEL#}{#INS#}"]
-		  && [[Catalog legacyCommandOfButton:@"Customized.11"] isEqual:@"\\maketitle"] && [Shape(@"Customized.11/maketitle").command isEqual:@"\\maketitle "]
-		  && [[Catalog legacyShapeOfButton:@"Customized.6" number:0] isEqual:@"Customized.6/href"] && [Catalog legacyShapeOfButton:@"Customized.6" number:1] == nil,
-		  @"former versions: the titles and commands the custom buttons came with, and the shapes that took their places");
+	Check([Catalog.legacyCustomTitles count] == 12 && [Catalog.legacyCustomCommands count] == 12
+		  && [Catalog.legacyCustomTitles[6] isEqual:@"Href"] && [Catalog.legacyCustomCommands[6] isEqual:@"\\href{#SEL#}{#INS#}"]
+		  && [Catalog.legacyCustomCommands[11] isEqual:@"\\maketitle"] && [Shape(@"Customized.17/maketitle").command isEqual:@"\\maketitle "],
+		  @"former versions: the titles and commands of the twelve custom buttons they came with, in their order");
 	Check([Catalog.legacyShapesKeys count] == [Expected[@"LegacyKeys"] unsignedIntegerValue], [NSString stringWithFormat:@"former versions: %@ keys of LaTeXPanelShapes, not %lu", Expected[@"LegacyKeys"], (unsigned long)[Catalog.legacyShapesKeys count]]);
 	Check([[Catalog legacyShapeOfKey:@"leqslant" number:0] isEqual:@"Symbols.12/leqslant"] && [[Catalog legacyShapeOfKey:@"leqslant" number:1] isEqual:@"Symbols.12/leq"]
 		  && [[Catalog legacyShapeOfKey:@"leqslant" number:2] isEqual:@"Symbols.12/leqq"] && [Catalog legacyShapeOfKey:@"leqslant" number:3] == nil
@@ -209,8 +208,8 @@ static void CheckTitleRules(void)
 			  && [[Catalog faceOfButton:Button(@"Typeface.3") language:lang].title isEqual:@"\\textsc"] && [[Catalog faceOfButton:Button(@"Typeface.1") language:lang].title isEqual:@"\\textbf"]
 			  && [[Catalog faceOfButton:Button(@"International.44") language:lang].title isEqual:@"ó"] && [[Catalog faceOfButton:Button(@"International.53") language:lang].title isEqual:@"ő"]
 			  && [[Catalog faceOfButton:Button(@"International.21") language:lang].title isEqual:@"æ"]
-			  && [[Catalog faceOfButton:Button(@"Customized.2") language:lang].title isEqual:@"\\subsubsection"] && [[Catalog faceOfButton:Button(@"Customized.6") language:lang].title isEqual:@"\\href"],
-			  [@"main titles: the short titles, the former titles of International and the names of the custom buttons in " stringByAppendingString:language]);
+			  && [[Catalog faceOfButton:Button(@"Customized.4") language:lang].title isEqual:@"\\subsubsection"] && [[Catalog faceOfButton:Button(@"Customized.12") language:lang].title isEqual:@"\\href"],
+			  [@"main titles: the short titles, the former titles of International and the names of the buttons of the Document page in " stringByAppendingString:language]);
 	}
 	Check([[Catalog faceOfButton:Button(@"Symbols.52") language:nil].pictureName isEqual:@"m7"] && [[Catalog faceOfButton:Button(@"Symbols.52") language:nil].title isEqual:@""]
 		  && [[Catalog faceOfButton:[Button(@"Symbols.52") buttonWithChosenShapeIdentifier:@"Symbols.52/varnothing"] language:nil].pictureName isEqual:Shape(@"Symbols.52/varnothing").pictureName],
@@ -241,13 +240,13 @@ static void CheckTitleRules(void)
 	TSLaTeXPanelButton *emptyName = UserButton(TSLaTeXPanelGroupCustomized, @"", @"plain text");
 	Check([[Catalog faceOfButton:emptyName language:nil].title isEqual:@"plain text"] && [[Catalog nameOfButton:emptyName language:nil] isEqual:@"plain text"], @"names: an empty name is no name");
 	// Drafts only: every shape of the button emptied.
-	TSLaTeXPanelButton *draft = Button(@"Customized.0");
-	for (TSLaTeXPanelShape *shape in Button(@"Customized.0").shapes)
+	TSLaTeXPanelButton *draft = Button(@"Customized.5");
+	for (TSLaTeXPanelShape *shape in Button(@"Customized.5").shapes)
 		draft = [draft buttonWithCommand:@"" ofShape:shape.identifier];
 	draft = [draft buttonWithExplicitTitle:@"Section"];
 	TSLaTeXPanelFace *face = [Catalog faceOfButton:draft language:nil];
 	Check([face.title isEqual:@"Section"] && [face.accessibilityLabel isEqual:@"Section"] && !face.enabled, @"titles: a button of drafts only keeps its name and cannot be pressed");
-	TSLaTeXPanelButton *bare = [Button(@"Customized.1") buttonWithCommand:@"" ofShape:@"Customized.1/subsection"];
+	TSLaTeXPanelButton *bare = [Button(@"Customized.3") buttonWithCommand:@"" ofShape:@"Customized.3/subsection"];
 	Check([[Catalog faceOfButton:bare language:nil].title isEqual:@"\\subsection"] && ![Catalog faceOfButton:bare language:nil].enabled, @"titles: a button of drafts without a name has the present title of its first shape");
 
 	// What a shape is for: the Mode (md, mt), its own description, then the marks; in the language or else Base.
@@ -271,7 +270,7 @@ static void CheckTitleRules(void)
 	NSString *dag = [Catalog usageOfShape:Shape(@"Symbols.53/dag") language:@"ja"];
 	Check([dag hasPrefix:both] && [dag containsString:@"記号（本文でも使える）。二項演算の \\dagger は矢印・論理ページ。"]
 		  && [[Catalog usageOfShape:Shape(@"ArrowsLogic.51/dagger") language:@"ja"] isEqual:@"二項演算。記号の \\dag は記号ページ。"], @"descriptions: \\dag and \\dagger send to each other");
-	Check([[Catalog usageOfShape:Shape(@"Math.3/frac") language:@"ja"] isEqual:marks] && [[Catalog usageOfShape:Shape(@"Customized.6/href") language:nil] isEqual:[Catalog markUsageInLanguage:nil]]
+	Check([[Catalog usageOfShape:Shape(@"Math.3/frac") language:@"ja"] isEqual:marks] && [[Catalog usageOfShape:Shape(@"Customized.12/href") language:nil] isEqual:[Catalog markUsageInLanguage:nil]]
 		  && [[Catalog usageOfShape:Shape(@"Environments.2/description") language:@"ja"] isEqual:[@"選択は項目のラベルになる。" stringByAppendingString:marks]],
 		  @"descriptions: a shape with marks ends with what the marks are for");
 	Check([Catalog usageOfShape:Shape(@"Math.0/shape") language:@"ja"] == nil && [Catalog usageOfShape:Shape(@"Symbols.52/emptyset") language:nil] == nil && [Catalog usageOfShape:Shape(@"Functions.0/sin") language:@"ja"] == nil, @"descriptions: none for a shape without any");

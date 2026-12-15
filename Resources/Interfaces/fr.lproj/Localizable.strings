@@ -720,7 +720,8 @@
 "Draft" = "Brouillon";
 "Default" = "Par défaut";
 "%@, default" = "%@, par défaut";
-"Edit This Button…" = "Modifier ce bouton…";
+"Edit Button…" = "Modifier le bouton…";
+"Add Button…" = "Ajouter un bouton…";
 "Export…" = "Exporter…";
 "Import…" = "Importer…";
 "Insert “%@”" = "Insérer « %@ »";

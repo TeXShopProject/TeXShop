@@ -3,8 +3,7 @@
 them, from the layout file (the JSON of the ideal layout the catalog is made from):
 
 - the groups in the order of the panel's pages, the row of the panel each is in (Upper, Lower), the columns and rows
-  of each page, its empty places (the tags without a button TeXShop comes with; none on the custom page, whose places
-  are its list);
+  of each page, its empty places (the tags without a button TeXShop comes with, the Document page's too);
 - each button: its identifier (group.tag), its tag, its Mode, its Default (the shape it inserts when none is chosen,
   when the layout file gives one: one of its own shapes, with a command, or the catalog is not made); its shapes in
   the order of Shapes (MeaningOrder, when the layout file has it, only checks that order: another order stops it);
@@ -24,7 +23,9 @@ What else it reads:
   application.
 - Tests/Fixtures/LaTeXPanelBundledCompletion.plist, the completion.plist TeXShop came with up to 6.00 (the same in
   TeXShop 3.92, 4.25, 5.58, 6.00 and the in-house 4.41.1, compared byte for byte as property lists): the titles and
-  commands the twelve custom buttons came with (LegacyTitle, LegacyCommand), the only entries migration compares.
+  commands of the twelve custom buttons the former versions came with, in their order (LegacyCustom), the only
+  entries migration compares: an entry of completion.plist that is not one of them at its place becomes a button of
+  the user's in an empty place.
 - The compiled panels, Resources/Interfaces/*.lproj/completionpanel1.2.nib, as the application loads them: the titles
   of their pages and the sizes of their cells (the least width of a button of words), which the layout file has not.
   A page they do not have yet takes its title from PAGE_TITLES and the cell size of the page of symbols.
@@ -36,8 +37,8 @@ the catalog made from REFERENCE_LAYOUT_NAME (the layout file checked against, wh
 catalog shipped take what they expect from its own layout file.
 
 --edition international (the default) or inhouse names the kind of layout file, never guessed from what it has. The
-international one must have what migration needs: LegacyShapes, for each of the twelve custom buttons the shape of its
-former entry (Legacy), and the twelve titles and commands of the bundled completion.plist; it stops without them. The
+international one must have what migration needs: LegacyShapes and the twelve titles and commands of the bundled
+completion.plist; it stops without them. The
 in-house one (TetsuTeXShop's) has none of them, and the catalog made from it has no former keys, titles or commands
 either; its empty places may be written as null among the buttons, and its pages the compiled panels have not
 (Chemistry, Numbering) take their titles from the Titles of their groups (Base for a language without) and the cells of
@@ -46,13 +47,13 @@ Functions.
 With --check, the catalog is made in memory and compared with the one in the source tree; any difference fails
 (run-latexpanel-catalog.py). With --output PATH, it is written there instead of into the source tree."""
 from pathlib import Path
-import argparse, json, os, plistlib, subprocess, sys, tempfile
+import argparse, json, os, plistlib, re, subprocess, sys, tempfile
 
 root = Path(__file__).resolve().parents[1]
 CATALOG = root / 'Resources/LaTeXPanel/DefaultButtons.plist'
 BUNDLED = root / 'Tests/Fixtures/LaTeXPanelBundledCompletion.plist'
 SURVEY = ['TeXShop 3.92', 'TeXShop 4.25', 'TeXShop 4.41.1 (in-house)', 'TeXShop 5.58', 'TeXShop 6.00']
-LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第22版.json'
+LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第23版.json'
 DEFAULT_LAYOUT = root.parent / 'TeXShop-audit' / LAYOUT_NAME
 # The layout file the fixed numbers of the specification are of (the catalog checked against): not the one shipped.
 REFERENCE_LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第21版.json'
@@ -72,6 +73,8 @@ FIRST_LOWER = 'Functions'
 SYMBOL_PAGES = ('Math', 'Greek', 'Symbols', 'ArrowsLogic')
 # The key of the custom buttons in completion.plist of the former versions: the only group migration takes.
 LEGACY_CUSTOM_KEY = 'Customized'
+# The custom buttons the former versions came with (completion.plist, up to 6.00).
+LEGACY_CUSTOM_COUNT = 12
 # The titles of a page the compiled panels do not have yet, by language (the names chosen for it). Once a compiled
 # panel has the page, its title there must be this one.
 PAGE_TITLES = {
@@ -196,8 +199,6 @@ def unreadable(layout, languages, edition='international'):
                     problem('Titles in languages the compiled panels have not', shape['ID'])
                 if not isinstance(shape.get('Usage', {}), dict):
                     problem('a Usage that is not a dictionary of languages', shape['ID'])
-            if edition == 'international' and name == 'Customized' and sum(s.get('Legacy', {}).get('ID') == button['ID'] for s in button['Shapes']) != 1:
-                problem('a custom button without exactly one shape of its former entry (Legacy)', button['ID'])
     if edition == 'international' and 'LegacyShapes' not in layout:
         problem('no LegacyShapes (the shapes the numbers of LaTeXPanelShapes meant)', '(top level)')
     return ['%s: %s%s' % (kind, ', '.join(where[:5]), ' and %d more' % (len(where) - 5) if len(where) > 5 else '')
@@ -276,16 +277,12 @@ def make(layout, edition='international'):
             button_ids[button['ID']] = entry
         entry = {'Name': name, 'Tier': 'Lower' if name in lower else 'Upper', 'Columns': columns, 'Rows': rows,
                  'Buttons': sorted(buttons, key=lambda b: b['Tag'])}
-        # The empty places of a page: its tags without a button TeXShop comes with. The custom page has none: its
-        # places are the list of its buttons.
-        if name != 'Customized':
-            entry['EmptyTags'] = sorted(set(range(places)) - tags)
-        else:
-            assert sorted(tags) == list(range(len(tags))), 'the custom buttons are not the first places of their page'
-            if international:
-                entry['LegacyKey'] = LEGACY_CUSTOM_KEY
+        # The empty places of a page: its tags without a button TeXShop comes with, the Document page's too.
+        entry['EmptyTags'] = sorted(set(range(places)) - tags)
+        if name == 'Customized' and international:
+            entry['LegacyKey'] = LEGACY_CUSTOM_KEY
         groups.append(entry)
-    legacy, legacy_shapes = {}, {}
+    legacy, legacy_shapes = [], {}
     if international:
         legacy, legacy_shapes = legacy_of(layout, groups, bundled, shape_ids)
     # The titles of the pages, from the compiled panels; a page they have not, from PAGE_TITLES.
@@ -317,26 +314,26 @@ def make(layout, edition='international'):
                'ModeUsage': {mode: translated(value, translations['ModeUsage'].get(mode)) for mode, value in layout['ModeUsage'].items()},
                'MarkUsage': translated(layout['MarkUsage'], translations['MarkUsage'])}
     if international:
-        catalog['Legacy'], catalog['LegacyShapes'] = legacy, legacy_shapes
+        catalog['LegacyCustom'], catalog['LegacyShapes'] = legacy, legacy_shapes
     return catalog
 
 
 def legacy_of(layout, groups, bundled, shape_ids):
-    """What migration takes from the international layout file: for each of the twelve custom buttons its former title
-    and command (from the bundled completion.plist) and the shape of its former entry; the shapes the numbers of
-    LaTeXPanelShapes meant. Stops (LayoutError) where one of them is missing."""
-    # The twelve custom buttons as the former versions came with them, at their places.
-    custom = next(g for g in groups if g['Name'] == 'Customized')['Buttons']
+    """What migration takes from the international layout file: the titles and commands of the twelve custom buttons
+    the former versions came with, in their order (from the bundled completion.plist), each a command of a shape of the
+    Document page; the shapes the numbers of LaTeXPanelShapes meant. Stops (LayoutError) where one of them is missing."""
     pairs = bundled.get(LEGACY_CUSTOM_KEY)
-    if not isinstance(pairs, list) or len(pairs) != 2 * len(custom) or not all(isinstance(p, str) for p in pairs):
-        raise LayoutError('the bundled completion.plist has not the titles and commands of the %d custom buttons' % len(custom))
-    legacy = {}
-    for i, button in enumerate(custom):
-        button['LegacyTitle'], button['LegacyCommand'] = pairs[2 * i], pairs[2 * i + 1]
-        # The shape that took the place of the entry: the one whose former button is this one.
-        former = [s['ID'] for s in button['Shapes'] if s.get('Legacy', {}).get('ID') == button['ID']]
-        assert len(former) == 1, button['ID']
-        legacy[button['ID']] = {'Shapes': former}
+    if not isinstance(pairs, list) or len(pairs) != 2 * LEGACY_CUSTOM_COUNT or not all(isinstance(p, str) for p in pairs):
+        raise LayoutError('the bundled completion.plist has not the titles and commands of the %d custom buttons' % LEGACY_CUSTOM_COUNT)
+    name = lambda command: re.match(r'\\[A-Za-z]+\*?', command).group(0)
+    document = {name(s['Command']) for b in next(g for g in groups if g['Name'] == 'Customized')['Buttons'] for s in b['Shapes']}
+    legacy = []
+    for i in range(LEGACY_CUSTOM_COUNT):
+        title, command = pairs[2 * i], pairs[2 * i + 1]
+        # The command each inserts is on the Document page (with the marks of this version there).
+        if name(command) not in document:
+            raise LayoutError('the former custom button %d (%s) is not on the Document page' % (i, command))
+        legacy.append({'Title': title, 'Command': command})
     # The shapes the numbers of LaTeXPanelShapes meant, by former key.
     legacy_shapes = {}
     for item in layout['LegacyShapes']:

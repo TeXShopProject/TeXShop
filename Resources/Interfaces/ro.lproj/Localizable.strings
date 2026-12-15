@@ -720,7 +720,8 @@
 "Draft" = "Ciornă";
 "Default" = "Implicită";
 "%@, default" = "%@, implicită";
-"Edit This Button…" = "Editați acest buton…";
+"Edit Button…" = "Editați butonul…";
+"Add Button…" = "Adăugați un buton…";
 "Export…" = "Exportați…";
 "Import…" = "Importați…";
 "Insert “%@”" = "Inserați „%@”";

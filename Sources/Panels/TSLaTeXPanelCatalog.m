@@ -11,8 +11,6 @@ NSString *const TSLaTeXPanelGroupEnvironments = @"Environments";
 NSString *const TSLaTeXPanelGroupTypeface = @"Typeface";
 NSString *const TSLaTeXPanelGroupCustomized = @"Customized";
 
-const NSUInteger TSLaTeXPanelCustomLimit = 30;
-
 // Values of the catalog, read with their types checked: a catalog that is not as made gives nil.
 static id _Nullable TSValueOfClass(id _Nullable value, Class class)
 {
@@ -48,9 +46,8 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 @property (copy) NSDictionary<NSString *, NSString *> *modes;
 @property (copy) NSDictionary<NSString *, NSDictionary *> *shapeEntries;
 @property (copy) NSDictionary<NSString *, NSString *> *buttonsByShape;
-@property (copy) NSDictionary<NSString *, NSString *> *legacyTitles;
-@property (copy) NSDictionary<NSString *, NSString *> *legacyCommands;
-@property (copy) NSDictionary<NSString *, NSDictionary *> *legacy;
+@property (copy) NSArray<NSString *> *legacyCustomTitles;
+@property (copy) NSArray<NSString *> *legacyCustomCommands;
 @property (copy) NSArray<NSString *> *legacyShapesKeys;
 @property (copy) NSDictionary<NSString *, NSDictionary *> *legacyShapes;
 @property (copy) NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *groupTitles;
@@ -94,7 +91,6 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 	NSMutableDictionary *byIdentifier = [NSMutableDictionary dictionary], *byTag = [NSMutableDictionary dictionary];
 	NSMutableDictionary *tags = [NSMutableDictionary dictionary], *modes = [NSMutableDictionary dictionary];
 	NSMutableDictionary *shapeEntries = [NSMutableDictionary dictionary], *byShape = [NSMutableDictionary dictionary];
-	NSMutableDictionary *legacyTitles = [NSMutableDictionary dictionary], *legacyCommands = [NSMutableDictionary dictionary];
 	for (id item in groups) {
 		NSDictionary *group = TSValueOfClass(item, [NSDictionary class]);
 		NSString *name = TSValueOfClass(group[@"Name"], [NSString class]);
@@ -151,8 +147,6 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 			byTag[[NSString stringWithFormat:@"%@/%@", name, tag]] = identifier;
 			tags[identifier] = tag;
 			modes[identifier] = TSValueOfClass(button[@"Mode"], [NSString class]);
-			legacyTitles[identifier] = TSValueOfClass(button[@"LegacyTitle"], [NSString class]);
-			legacyCommands[identifier] = TSValueOfClass(button[@"LegacyCommand"], [NSString class]);
 		}
 		byGroup[name] = models;
 	}
@@ -165,9 +159,18 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 	self.modes = modes;
 	self.shapeEntries = shapeEntries;
 	self.buttonsByShape = byShape;
-	self.legacyTitles = legacyTitles;
-	self.legacyCommands = legacyCommands;
-	self.legacy = TSValueOfClass(propertyList[@"Legacy"], [NSDictionary class]) ?: @{};
+	// The custom buttons of the former versions, in their order: a pair whose title or command is not text ends them.
+	NSMutableArray<NSString *> *legacyTitles = [NSMutableArray array], *legacyCommands = [NSMutableArray array];
+	for (id item in TSValueOfClass(propertyList[@"LegacyCustom"], [NSArray class]) ?: @[]) {
+		NSDictionary *pair = TSValueOfClass(item, [NSDictionary class]);
+		NSString *title = TSValueOfClass(pair[@"Title"], [NSString class]), *command = TSValueOfClass(pair[@"Command"], [NSString class]);
+		if (title == nil || command == nil)
+			break;
+		[legacyTitles addObject:title];
+		[legacyCommands addObject:command];
+	}
+	self.legacyCustomTitles = legacyTitles;
+	self.legacyCustomCommands = legacyCommands;
 	NSDictionary *legacyShapes = TSValueOfClass(propertyList[@"LegacyShapes"], [NSDictionary class]) ?: @{};
 	self.legacyShapes = legacyShapes;
 	NSMutableArray<NSString *> *keys = [NSMutableArray array];
@@ -235,8 +238,6 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 
 - (NSString *)buttonIdentifierOfTag:(NSInteger)tag inGroup:(NSString *)group
 {
-	if ([group isEqualToString:TSLaTeXPanelGroupCustomized])
-		return nil;
 	return self.buttonsByTag[[NSString stringWithFormat:@"%@/%ld", group, (long)tag]];
 }
 
@@ -299,24 +300,6 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 
 #pragma mark The former versions
 
-- (NSString *)legacyTitleOfButton:(NSString *)identifier
-{
-	return self.legacyTitles[identifier];
-}
-
-- (NSString *)legacyCommandOfButton:(NSString *)identifier
-{
-	return self.legacyCommands[identifier];
-}
-
-- (NSString *)legacyShapeOfButton:(NSString *)identifier number:(NSInteger)number
-{
-	NSArray *shapes = TSValueOfClass(TSValueOfClass(self.legacy[identifier], [NSDictionary class])[@"Shapes"], [NSArray class]);
-	if (number < 0 || number >= (NSInteger)[shapes count])
-		return nil;
-	return TSValueOfClass(shapes[(NSUInteger)number], [NSString class]);
-}
-
 - (NSString *)legacyShapeOfKey:(NSString *)key number:(NSInteger)number
 {
 	if (number < 0)
@@ -367,8 +350,8 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 }
 
 // The title rule ii gives a shape TeXShop comes with that inserts what it came with, by the group of its button: the
-// accents and letters of International their titles in the language; the custom buttons the name of what they insert;
-// the others their short titles (the same in every language: Functions, Environments, Typeface, and a shape without a
+// accents and letters of International their titles in the language; the buttons of the Document page the name of what
+// they insert; the others their short titles (the same in every language: Functions, Environments, Typeface, and a shape without a
 // picture on a page of pictures), else the name of what they insert. Nil when there is none.
 - (nullable NSString *)presentTitleOfShape:(TSLaTeXPanelShape *)shape group:(NSString *)group language:(nullable NSString *)language
 {

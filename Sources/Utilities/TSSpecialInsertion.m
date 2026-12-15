@@ -3,6 +3,7 @@
 #import "NSMutableString-Extras.h"
 
 NSString *const TSSpecialInsertionOutcomeKey = @"TSSpecialInsertionOutcome";
+NSString *const TSSpecialInsertionTargetWindowKey = @"TSSpecialInsertionTargetWindow";
 
 @implementation TSSpecialInsertionPiece
 

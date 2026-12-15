@@ -331,7 +331,7 @@
   
     
     if ([anItem action] == @selector(displayLatexPanel:))
-		return NO;
+		return YES;
 	if ([anItem action] == @selector(displayMatrixPanel:))
 		return NO;
 

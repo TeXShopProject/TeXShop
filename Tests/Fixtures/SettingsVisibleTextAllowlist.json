@@ -178,7 +178,8 @@
       {"text": "LaTeX + dvips + Ghostscript", "id": "settings.engine-profile", "category": "typesetting", "role": "choice", "reason": "Technical name, command or XML element"},
       {"text": "plain TeX (Via DVI)", "id": "settings.alternate-engine", "category": "typesetting", "role": "choice", "reason": "Word also used in this locale"},
       {"text": "LaTeX (Via DVI)", "id": "settings.alternate-engine", "category": "typesetting", "role": "choice", "reason": "Word also used in this locale"},
-      {"text": "International", "id": "latexpanel.groups.upper", "category": "latexpanel", "role": "segment", "reason": "Name of the group of the LaTeX Panel that is the same word in this language"}
+      {"text": "International", "id": "latexpanel.groups.upper", "category": "latexpanel", "role": "segment", "reason": "Name of the group of the LaTeX Panel that is the same word in this language"},
+      {"text": "Document", "id": "latexpanel.groups.lower", "category": "latexpanel", "role": "segment", "reason": "Name of the group of the LaTeX Panel that is the same word in this language"}
     ],
     "it": [
       {"text": "https://texshop.app", "id": "settings.gxJ-rd-D1v", "category": "preview", "role": "placeholder", "reason": "Default web address shown while the field is empty"},
@@ -396,7 +397,8 @@
       {"text": "LaTeX (Direct PDF)", "id": "settings.alternate-engine", "category": "typesetting", "role": "choice", "reason": "Word also used in this locale"},
       {"text": "plain TeX (Via DVI)", "id": "settings.alternate-engine", "category": "typesetting", "role": "choice", "reason": "Word also used in this locale"},
       {"text": "LaTeX (Via DVI)", "id": "settings.alternate-engine", "category": "typesetting", "role": "choice", "reason": "Word also used in this locale"},
-      {"text": "Tab", "id": "latexpanel.insert", "category": "latexpanel", "role": "choice", "reason": "Key name that is the same word in this language"}
+      {"text": "Tab", "id": "latexpanel.insert", "category": "latexpanel", "role": "choice", "reason": "Key name that is the same word in this language"},
+      {"text": "Document", "id": "latexpanel.groups.lower", "category": "latexpanel", "role": "segment", "reason": "Name of the group of the LaTeX Panel that is the same word in this language"}
     ],
     "pt": [
       {"text": "https://texshop.app", "id": "settings.gxJ-rd-D1v", "category": "preview", "role": "placeholder", "reason": "Default web address shown while the field is empty"},
@@ -567,7 +569,8 @@
       {"text": "pLaTeX + dvipdfmx", "id": "settings.engine-profile", "category": "typesetting", "role": "choice", "reason": "Technical name, command or XML element"},
       {"text": "upLaTeX + dvipdfmx", "id": "settings.engine-profile", "category": "typesetting", "role": "choice", "reason": "Technical name, command or XML element"},
       {"text": "LaTeX + dvips + Ghostscript", "id": "settings.engine-profile", "category": "typesetting", "role": "choice", "reason": "Technical name, command or XML element"},
-      {"text": "Tab", "id": "latexpanel.insert", "category": "latexpanel", "role": "choice", "reason": "Key name that is the same word in this language"}
+      {"text": "Tab", "id": "latexpanel.insert", "category": "latexpanel", "role": "choice", "reason": "Key name that is the same word in this language"},
+      {"text": "Document", "id": "latexpanel.groups.lower", "category": "latexpanel", "role": "segment", "reason": "Name of the group of the LaTeX Panel that is the same word in this language"}
     ],
     "zh_CN": [
       {"text": "https://texshop.app", "id": "settings.gxJ-rd-D1v", "category": "preview", "role": "placeholder", "reason": "Default web address shown while the field is empty"},

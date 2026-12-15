@@ -716,7 +716,8 @@
 "Draft" = "Draft";
 "Default" = "Default";
 "%@, default" = "%@, default";
-"Edit This Button…" = "Edit This Button…";
+"Edit Button…" = "Edit Button…";
+"Add Button…" = "Add Button…";
 "Export…" = "Export…";
 "Import…" = "Import…";
 "Insert “%@”" = "Insert “%@”";
