@@ -336,6 +336,8 @@
 "Insert" = "삽입";
 /* Macro editor › the title of the text Test inserts a macro into */
 "Test Document" = "테스트용 문서";
+/* Macro editor › the title of Test while the selected macro is an AppleScript one, which it runs */
+"Run Script" = "스크립트 실행";
 "Add" = "추가";
 "Delete" = "삭제";
 "Symbols" = "기호";

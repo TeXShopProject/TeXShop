@@ -333,6 +333,8 @@
 "Insert" = "插入";
 /* Macro editor › the title of the text Test inserts a macro into */
 "Test Document" = "测试文稿";
+/* Macro editor › the title of Test while the selected macro is an AppleScript one, which it runs */
+"Run Script" = "运行脚本";
 "Add" = "添加";
 "Delete" = "删除";
 "Symbols" = "符号";

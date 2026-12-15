@@ -46,6 +46,8 @@ NS_SWIFT_NAME(TestDocumentView)
 /// Takes the style for the view's appearance again (the view does this itself when the appearance, the theme, the
 /// source font or the settings of syntax coloring change).
 - (void)updateStyle;
+/// Scrolls the text so that the selection, which #SEL# takes, is in sight, after the view has been laid out.
+- (void)scrollSelectionToVisible;
 
 @end
 

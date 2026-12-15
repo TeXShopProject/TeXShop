@@ -132,6 +132,10 @@ with tempfile.TemporaryDirectory(prefix='texshop-macro-layout-') as td:
             'the test document stays under Insert while a message shows': ('    [self placeRemoveMenuShortcutButton:[self removableMenuShortcutForStatus:message] != nil];\n    [self layoutTestDocument];\n', '    [self placeRemoveMenuShortcutButton:[self removableMenuShortcutForStatus:message] != nil];\n'),
             'the contents keep the test document\'s height': ('        frame.origin.y += taken; frame.size.height -= taken;\n', '        frame.size.height -= 0;\n'),
             'the test document has no title': ('    box.titlePosition = NSAtTop;\n', '    box.titlePosition = NSNoTitle;\n'),
+            'what #SEL# takes is out of sight under a message': ('    [self.testDocument scrollSelectionToVisible];\n', ''),
+            # Test says Run Script for an AppleScript macro, in full.
+            'Test stays Test for an AppleScript macro': ('    if (testButton.isEnabled && TSMacroContentKindForString([contentTextView string]) != TSMacroContentKindTeX)\n', '    if (NO)\n'),
+            'Run Script is laid out at the width of Test': ('    testButton.title = title;\n    [self layoutDialogButtons];\n', '    testButton.title = title;\n'),
             'the message\'s triangle is a plain symbol': ('    NSImageView *mark = [TSPrefPaneLayout warningSymbolForFont:status.font ?: [NSFont systemFontOfSize:NSFont.smallSystemFontSize]];', '    NSImageView *mark = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"exclamationmark.triangle.fill" accessibilityDescription:nil]];'),
         }
         # Mutations of the sidebar shared with the Multiple Replace window.

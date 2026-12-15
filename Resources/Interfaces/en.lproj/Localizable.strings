@@ -332,6 +332,8 @@
 "Insert" = "Insert";
 /* Macro editor › the title of the text Test inserts a macro into */
 "Test Document" = "Test Document";
+/* Macro editor › the title of Test while the selected macro is an AppleScript one, which it runs */
+"Run Script" = "Run Script";
 "Add" = "Add";
 "Delete" = "Delete";
 "Symbols" = "Symbols";

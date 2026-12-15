@@ -268,6 +268,14 @@ static void *TSTestDocumentAppearanceContext = &TSTestDocumentAppearanceContext;
     return inserted;
 }
 
+- (void)scrollSelectionToVisible
+{
+    NSTextView *text = self.textView;
+    [self layoutSubtreeIfNeeded];
+    [text.layoutManager ensureLayoutForTextContainer:text.textContainer];
+    [text scrollRangeToVisible:text.selectedRange];
+}
+
 - (void)updateStyle
 {
     NSTextView *text = self.textView;

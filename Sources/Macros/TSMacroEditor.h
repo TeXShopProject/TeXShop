@@ -100,6 +100,8 @@ NSImage *TSMacroSeparatorImage(CGFloat width);
 // Between the row of Insert and Test: the test document Test inserts a text macro into, in a box with its title.
 @property (retain) TSTestDocumentView *testDocument;
 @property (retain) NSBox *testDocumentBox;
+// The nib's title of Test, which the button has while the macro is not an AppleScript one.
+@property (copy) NSString *testButtonTitle;
 // The shortcut of the selected macro, as the macros store it (for example @"M+ShiftKey"); it is
 // recorded in the list, and the nib's key field and Shift, Option and Control boxes stay hidden.
 @property (copy) NSString *pendingShortcutKey;
@@ -143,6 +145,7 @@ NSImage *TSMacroSeparatorImage(CGFloat width);
 - (void)layoutDialogButtons;
 - (void)installTestDocument;
 - (void)layoutTestDocument;
+- (void)syncTestButtonTitle;
 - (void)syncListControls;
 - (NSString *)shortcutConflictForNode:(TSMacroTreeNode *)node;
 - (void)refreshShortcutConflicts;

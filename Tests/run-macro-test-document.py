@@ -40,6 +40,10 @@ assert 'TSTestDocumentView.styleProvider = ^' in style_block(delegate), 'the app
 assert '[self installTestDocument];' in method(editor, '- (void)installSidebar'), 'the editor installs the test document'
 assert 'self.testDocument = nil;' in method(editor, '- (void)releaseWindowControls'), 'closing the window lets go of the test document'
 assert 'Test Document' in method(editor, '- (void)installTestDocument'), 'the test document has its title'
+# Test is Run Script while the macro is an AppleScript one: choosing a macro and editing one decide it alike
+# (run-macro-shortcut-layout checks the title and its layout).
+assert '[self syncTestButtonTitle];' in method(editor, '- (void)reflectChangesInEditor: (BOOL)forceUpdate'), 'choosing a macro sets the title of Test'
+assert '[self syncTestButtonTitle];' in method(editor, '- (IBAction)textDidChange:(id)sender'), 'editing a macro sets the title of Test'
 # The older spelling exclusions color the text again as they change, as the other settings of the table do.
 for action, key in [('spellCheckCommandPressed', 'TurnOffCommandSpellCheckKey'), ('spellCheckParameterPressed', 'TurnOffParameterSpellCheckKey'),
                     ('spellCheckCommentPressed', 'TurnOffCommentSpellCheckKey')]:

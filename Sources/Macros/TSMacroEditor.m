@@ -703,6 +703,8 @@ static const CGFloat TSMacroTestDocumentGap = 8;
     if (top == CGFLOAT_MAX) top = NSMinY([contentTextView enclosingScrollView].frame);
     top -= TSMacroTestDocumentGap;
     box.frame = NSMakeRect(TSDialogMargin, bottom, NSWidth(main.bounds) - 2 * TSDialogMargin, MAX(0, top - bottom));
+    // What #SEL# takes stays in sight when the box is laid out and when the message makes it lower.
+    [self.testDocument scrollSelectionToVisible];
 }
 // Return, Enter and Escape go where the keyboard focus is, as in Finder and the source:
 // - in the list, Return and Enter start renaming the selected item, and Escape does nothing;
@@ -1272,7 +1274,20 @@ static void TSSendButtonAction(NSButton *button)
     }
     [window setDefaultButtonCell:nil];
     testButton.keyEquivalent = @"";
+    if (self.testButtonTitle == nil) self.testButtonTitle = testButton.title;
     TSLayoutDialogButtons(self.editorView ?: [window contentView], @[testButton], @[]);
+}
+
+// Test inserts a text macro into the test document; an AppleScript macro it runs as the Macros menu does, on the
+// documents the script works on, so the button says so: Run Script. Choosing a macro and editing one decide it alike.
+- (void)syncTestButtonTitle
+{
+    NSString *title = self.testButtonTitle ?: testButton.title;
+    if (testButton.isEnabled && TSMacroContentKindForString([contentTextView string]) != TSMacroContentKindTeX)
+        title = NSLocalizedString(@"Run Script", @"Macro editor › the title of Test while the selected macro is an AppleScript one, which it runs");
+    if ([testButton.title isEqualToString:title]) return;
+    testButton.title = title;
+    [self layoutDialogButtons];
 }
 
 - (void)collectShortcutCandidates:(TSMacroTreeNode *)parent path:(NSString *)path
@@ -1662,6 +1677,7 @@ static NSAlert *TSShortcutConflictsAlert(NSString *details)
 		dataTouched = YES;
 		contentTouched = NO;
 	}
+	[self syncTestButtonTitle];
 	[self autosaveMacroEdits];
 }
 
@@ -1759,6 +1775,7 @@ static NSAlert *TSShortcutConflictsAlert(NSString *details)
         self.previousItem = nil;
 //	self.previousItem = (newItem)?[newItem retain]:nil;
 	[self syncPlaceholderControls];
+	[self syncTestButtonTitle];
 	nameTouched = NO;
 	contentTouched = NO;
 	keyTouched = NO;
