@@ -141,8 +141,11 @@ SWITCH_ACTION_COUNTED
 static NSString *skTypesetTID = @"TypesetSplit", *skProgramTID = @"ProgramSplit", *skMacrosTID = @"MacrosSplit",
     *skTemplatesID = @"TemplatesSplit", *skTagsTID = @"TagsSplit", *skLabelsTID = @"LabelsSplit",
     *skAutoCompleteID = @"AutoCompleteSplit", *skShowFullPathID = @"ShowFullPathSplit", *skSharingTID = @"SharingSplit",
-    *kSplitID = @"Split", *TSWindowThemeToolbarID = @"TSWindowTheme";
+    *kSplitID = @"Split", *TSWindowThemeToolbarID = @"TSWindowTheme",
+    *kLaTeXPanelTID = @"LaTeXPanel", *kMatrixPanelTID = @"MatrixPanel", *kShowInFinderTID = @"ShowInFinder";
 SOURCE_ITEMS
+// File › Show in Finder is not part of this test (run-show-in-finder.py).
+typedef NS_ENUM(NSInteger, TSFinderFiles) { TSFinderFilesSource, TSFinderFilesPreview, TSFinderFilesBoth };
 @interface TSDocument : NSObject
 {
 @public
@@ -157,6 +160,7 @@ SOURCE_ITEMS
 // Preview › Page Box is not part of this test (run-preview-page-box.py).
 - (BOOL)isPreviewPageBoxAction:(SEL)action;
 - (BOOL)validatePreviewPageBoxItem:(NSMenuItem *)item;
+- (BOOL)canShowFilesInFinder:(TSFinderFiles)files;
 @end
 @implementation TSDocument
 - (id)fullSplitWindow { return fullSplitWindow; }
@@ -177,6 +181,7 @@ FOCUS
 - (BOOL)validatePreviewLayoutItem:(NSMenuItem *)item { return YES; }
 - (BOOL)isPreviewPageBoxAction:(SEL)action { return NO; }
 - (BOOL)validatePreviewPageBoxItem:(NSMenuItem *)item { return YES; }
+- (BOOL)canShowFilesInFinder:(TSFinderFiles)files { return YES; }
 - (id)pdfKitView { return self.pdfKitWindow.myPDFKitView; }
 @end
 @interface TSFullSplitWindow : NSWindow
