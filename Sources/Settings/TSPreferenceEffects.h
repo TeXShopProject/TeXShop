@@ -33,7 +33,8 @@ static inline TSPreferencePreparation TSPreferencePreparationsForKeys(NSSet<TSPr
     return result;
 }
 
-// One dependency table for individual actions, validated text and profile updates.
+// One dependency table for individual actions, validated text and profile updates. What spell checking leaves out
+// is colored differently (the brackets of arguments), so its settings color the text again.
 static inline NSArray<NSNotificationName> *TSPreferenceNotificationsForKeys(NSSet<TSPreferenceKey> *changed) {
     NSDictionary<NSNotificationName, NSArray<TSPreferenceKey> *> *groups = @{
         DocumentFontChangedNotification: @[DocumentFontKey, DocumentFontAttributesKey, tabsKey, SourceFirstLineHeadIndentKey, SourceHeadIndentKey, SourceInterlineSpaceKey],
@@ -47,7 +48,7 @@ static inline NSArray<NSNotificationName> *TSPreferenceNotificationsForKeys(NSSe
         TSCompletionChangedNotification: @[CommandCompletionCharKey],
         TSFindMethodChangedNotification: @[FindMethodKey, IncrementalSearchKey],
         TSSpellingLanguageChangedNotification: @[spellingLanguageDefaultKey, spellingAutomaticDefaultKey],
-        TSPreferenceNeedsRecolorNotification: @[AlwaysHighlightEnabledKey, ShowIndicatorForMoveEnabledKey, HighlightContentEnabledKey, BeepEnabledKey, FlashBackgroundEnabledKey, CheckBraceEnabledKey, CheckBracketEnabledKey, CheckSquareBracketEnabledKey, CheckParenEnabledKey, HighlightFullwidthSymbolsKey, MakeatletterEnabledKey, expl3SyntaxColoringKey, IndexColorStartKey, ShowInvisibleCharactersEnabledKey, showSpaceCharacterKey, showFullwidthSpaceCharacterKey, showNewLineCharacterKey, showTabCharacterKey, SpaceCharacterKindKey, FullwidthSpaceCharacterKindKey, NewLineCharacterKindKey, TabCharacterKindKey, TSInvisibleExtendedKey(SpaceCharacterKindKey), TSInvisibleExtendedKey(FullwidthSpaceCharacterKindKey), TSInvisibleExtendedKey(NewLineCharacterKindKey), TSInvisibleExtendedKey(TabCharacterKindKey)]
+        TSPreferenceNeedsRecolorNotification: @[TSTeXAwareSpellCheckingKey, TurnOffCommandSpellCheckKey, TurnOffParameterSpellCheckKey, TurnOffCommentSpellCheckKey, ExceptionListExcludesParametersKey, AlwaysHighlightEnabledKey, ShowIndicatorForMoveEnabledKey, HighlightContentEnabledKey, BeepEnabledKey, FlashBackgroundEnabledKey, CheckBraceEnabledKey, CheckBracketEnabledKey, CheckSquareBracketEnabledKey, CheckParenEnabledKey, HighlightFullwidthSymbolsKey, MakeatletterEnabledKey, expl3SyntaxColoringKey, IndexColorStartKey, ShowInvisibleCharactersEnabledKey, showSpaceCharacterKey, showFullwidthSpaceCharacterKey, showNewLineCharacterKey, showTabCharacterKey, SpaceCharacterKindKey, FullwidthSpaceCharacterKindKey, NewLineCharacterKindKey, TabCharacterKindKey, TSInvisibleExtendedKey(SpaceCharacterKindKey), TSInvisibleExtendedKey(FullwidthSpaceCharacterKindKey), TSInvisibleExtendedKey(NewLineCharacterKindKey), TSInvisibleExtendedKey(TabCharacterKindKey)]
     };
     NSMutableOrderedSet<NSNotificationName> *result = [NSMutableOrderedSet orderedSet];
     for (NSNotificationName name in [[groups allKeys] sortedArrayUsingSelector:@selector(compare:)])

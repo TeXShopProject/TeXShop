@@ -19,7 +19,7 @@
 #import "TSPreferenceEffects.h"
 #define REQUIRE(...) do { if (!(__VA_ARGS__)) { fprintf(stderr,"FAIL %d: %s\n",__LINE__,#__VA_ARGS__); exit(1); } } while(0)
 
-// The application's styles (TSAppDelegate.m, from "BEGIN Advanced Find field style" to its end).
+// The application's styles (TSAppDelegate.m, "BEGIN Advanced Find field style" and "BEGIN test document style" to their ends).
 #include "MacroTestDocumentStyle.inc"
 
 // What Test calls for a macro it does not insert itself.
@@ -69,6 +69,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     [defaults setBool:YES forKey:SyntaxColoringEnabledKey];
     g_texChar = '\\';
     TSInstallAdvancedFindFieldStyle();
+    TSInstallTestDocumentStyle();
     REQUIRE(TSTestDocumentView.styleProvider != nil);
 
     // The sample, with a^2 + b^2 of the first $a^2 + b^2 = c^2$ selected.
@@ -169,16 +170,116 @@ int main(int argc, char **argv) { @autoreleasepool {
     }
     REQUIRE(menu.ran.count == 2);
 
-    // A yen as the character of commands (the Japanese encodings): the sample and the inserted text have it.
+    // A yen as the character of commands (the Japanese encodings), chosen while the editor is open: the text that is
+    // there, edited, takes it at once, with its selection and its undo, and keeps its colors; what Test inserts and
+    // what undo and redo put back have it too. Then back to a backslash the same way.
+    NSColor *commandColor = [[[TSSyntaxColorScheme alloc] initWithTheme:liteColors dark:NO] attributesForRole:TSSyntaxRoleCommand][NSForegroundColorAttributeName];
+    // Until then, a yen typed in a test document of a backslash encoding stays a yen, also after undo and redo.
+    [text setSelectedRange:NSMakeRange(text.string.length, 0)];
+    [text insertText:@"\u00A5100" replacementRange:text.selectedRange];
+    [undo undo];
+    [undo redo];
+    REQUIRE([text.string hasSuffix:@"\u00A5100"]);
+    [undo undo];
+    REQUIRE([text.string isEqual:sample]);
+    [text setSelectedRange:TSTestDocumentView.sampleSelectedRange];
+    contents.string = @"\\emph{#SEL#}";
+    [editor doMacroTest:nil];
+    Spin();
+    NSString *inserted2 = text.string;
+    REQUIRE([inserted2 containsString:@"$\\emph{a^2 + b^2} = c^2$"] && undo.canUndo);
+    // \section deleted: undoing that puts a command back.
+    [text insertText:@"" replacementRange:NSMakeRange(0, [@"\\section" length])];
+    Spin();
+    NSString *edited = text.string;
+    REQUIRE([edited hasPrefix:@"{Euclid's Formula}"]);
+    for (NSNumber *character in @[@0x00A5, @'\\']) {
+        unichar to = character.unsignedShortValue, from = to == '\\' ? 0x00A5 : '\\';
+        NSString *toString = [NSString stringWithCharacters:&to length:1], *fromString = [NSString stringWithCharacters:&from length:1];
+        NSString *(^As)(NSString *) = ^NSString *(NSString *string) { return [string stringByReplacingOccurrencesOfString:@"\\" withString:toString]; };
+        NSRange selected = text.selectedRange;
+        g_texChar = to;
+        // As Settings has it: the encoding's notification (TSAppDelegate's test document style) restyles the view.
+        [NSNotificationCenter.defaultCenter postNotificationName:TSPreferenceEncodingChangedNotification object:nil];
+        Spin();
+        REQUIRE(document.style.texOptions.texCharacter == to);
+        REQUIRE([text.string isEqual:As(edited)] && ![text.string containsString:fromString]);
+        REQUIRE(NSEqualRanges(text.selectedRange, selected) && undo.canUndo);
+        // The commands that were there and the one inserted are colored as commands.
+        NSUInteger left = [text.string rangeOfString:[toString stringByAppendingString:@"left"]].location;
+        REQUIRE(Same(Colored(text, left), commandColor) && Same(Colored(text, [text.string rangeOfString:[toString stringByAppendingString:@"emph"]].location), commandColor));
+        contents.string = @"\\textbf{#SEL#}";
+        [editor doMacroTest:nil];
+        Spin();
+        NSString *textbf = [NSString stringWithFormat:@"%@textbf{}", toString];
+        REQUIRE([text.string containsString:textbf] && ![text.string containsString:fromString]);
+        REQUIRE(Same(Colored(text, [text.string rangeOfString:textbf].location), commandColor));
+        // Undo takes back the insertion, the deletion of \section and \emph: the text has the new character all the
+        // while, and redo brings them back with it.
+        [undo undo];
+        REQUIRE([text.string isEqual:As(edited)]);
+        [undo undo];
+        Spin();
+        REQUIRE([text.string isEqual:As(inserted2)] && ![text.string containsString:fromString]);
+        REQUIRE(Same(Colored(text, 0), commandColor));
+        [undo undo];
+        Spin();
+        REQUIRE([text.string isEqual:As(sample)] && NSEqualRanges(text.selectedRange, TSTestDocumentView.sampleSelectedRange));
+        [undo redo];
+        [undo redo];
+        Spin();
+        REQUIRE([text.string isEqual:As(edited)] && ![text.string containsString:fromString]);
+        REQUIRE(Same(Colored(text, [text.string rangeOfString:[toString stringByAppendingString:@"emph"]].location), commandColor));
+    }
+    // Text set again with a yen: the sample has it, with no undo.
     g_texChar = 0x00A5;
     [document updateStyle];
     [document resetText];
     Spin();
     REQUIRE([text.string hasPrefix:@"\u00A5section{Euclid's Formula}"] && ![text.string containsString:@"\\"] && !undo.canUndo);
-    REQUIRE(Same(Colored(text, 0), [[[TSSyntaxColorScheme alloc] initWithTheme:liteColors dark:NO] attributesForRole:TSSyntaxRoleCommand][NSForegroundColorAttributeName]));
+    REQUIRE(Same(Colored(text, 0), commandColor));
     contents.string = @"\\textbf{#SEL#}";
     [editor doMacroTest:nil];
     Spin();
     REQUIRE([text.string containsString:@"$\u00A5textbf{a^2 + b^2} = c^2$"]);
+    g_texChar = '\\';
+    [document updateStyle];
+    [document resetText];
+
+    // What spell checking leaves out is colored differently: changing those settings colors the text again. With
+    // the parameters of commands left out, the brackets of \foo[abc]{def} are colored as the arguments they enclose.
+    // A theme whose braces and square brackets differ: red and blue.
+    NSMutableDictionary *bracketTheme = [liteColors mutableCopy];
+    bracketTheme[@"SyntaxMarkerCurly"] = @[@1, @0, @0, @1];
+    bracketTheme[@"SyntaxMarkerSquare"] = @[@0, @0, @1, @1];
+    liteColors = bracketTheme;
+    [defaults setBool:NO forKey:TSTeXAwareSpellCheckingKey];
+    [defaults setBool:NO forKey:TurnOffParameterSpellCheckKey];
+    [defaults setBool:YES forKey:ExceptionListExcludesParametersKey];
+    TSPostPreferenceNotifications([NSSet setWithObject:TurnOffParameterSpellCheckKey], defaults);
+    Spin();
+    [text setSelectedRange:NSMakeRange(0, 0)];
+    [text insertText:@"\\foo[abc]{def}\n" replacementRange:text.selectedRange];
+    Spin();
+    NSColor *bracketOff = Colored(text, 4);
+    for (NSString *key in @[TurnOffParameterSpellCheckKey, TurnOffCommandSpellCheckKey, TurnOffCommentSpellCheckKey, ExceptionListExcludesParametersKey, TSTeXAwareSpellCheckingKey])
+        REQUIRE([TSPreferenceNotificationsForKeys([NSSet setWithObject:key]) containsObject:TSPreferenceNeedsRecolorNotification]);
+    [defaults setBool:YES forKey:TurnOffParameterSpellCheckKey];
+    TSPostPreferenceNotifications([NSSet setWithObject:TurnOffParameterSpellCheckKey], defaults);
+    Spin();
+    NSColor *bracketOn = Colored(text, 4);
+    // The same as a test document made now with the setting on.
+    TSTestDocumentView *fresh = [[TSTestDocumentView alloc] initWithFrame:NSMakeRect(0, 0, 400, 200)];
+    fresh.textView.string = text.string;
+    Spin();
+    NSColor *red = [NSColor colorWithRed:1 green:0 blue:0 alpha:1], *blue = [NSColor colorWithRed:0 green:0 blue:1 alpha:1];
+    REQUIRE(Same(bracketOff, blue) && Same(bracketOn, red) && Same(Colored(fresh.textView, 4), red));
+    // Off again: blue again.
+    [defaults setBool:NO forKey:TurnOffParameterSpellCheckKey];
+    TSPostPreferenceNotifications([NSSet setWithObject:TurnOffParameterSpellCheckKey], defaults);
+    Spin();
+    REQUIRE(Same(Colored(text, 4), blue));
+    [defaults setBool:NO forKey:TurnOffParameterSpellCheckKey];
+    [defaults setBool:NO forKey:ExceptionListExcludesParametersKey];
     puts("PASS: the test document is a source of the theme, and Test inserts text macros there and runs AppleScript macros as before");
 } return 0; }

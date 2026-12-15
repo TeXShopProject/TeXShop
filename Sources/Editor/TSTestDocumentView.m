@@ -67,6 +67,10 @@ static void *TSTestDocumentAppearanceContext = &TSTestDocumentAppearanceContext;
 @property (nonatomic) NSUndoManager *textUndoManager;
 @property (nonatomic, nullable) TSSyntaxHighlighter *highlighter;
 @property (nonatomic) BOOL observesApplication;
+/// The character for commands that the text has (texCharacter when it was last set or converted).
+@property (nonatomic) unichar shownTeXCharacter;
+/// Whether the text has been converted to another character for commands since it was last set.
+@property (nonatomic) BOOL convertedTeXCharacter;
 @end
 
 @implementation TSTestDocumentView
@@ -97,6 +101,7 @@ static void *TSTestDocumentAppearanceContext = &TSTestDocumentAppearanceContext;
     if (!(self = [super initWithFrame:frame]))
         return nil;
     _textUndoManager = [NSUndoManager new];
+    _shownTeXCharacter = '\\';
     NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:self.bounds];
     scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     scroll.hasVerticalScroller = YES;
@@ -139,6 +144,9 @@ static void *TSTestDocumentAppearanceContext = &TSTestDocumentAppearanceContext;
     _textView = text;
     [self updateStyle];
     [self resetText];
+    // What undo and redo put back has the character of commands of the moment (see convertTeXCharacterInRange:).
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(textStorageWillProcessEditing:)
+                                               name:NSTextStorageWillProcessEditingNotification object:storage];
     // The theme, the source font and the settings of syntax coloring (TSAppDelegate posts it for each of them).
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(styleDidChange:) name:TSAdvancedFindFieldStyleDidChangeNotification object:nil];
     // The application's appearance, which a window's can lag behind (TSAdvancedFindFieldStyle appearanceForWindow:).
@@ -198,9 +206,48 @@ static void *TSTestDocumentAppearanceContext = &TSTestDocumentAppearanceContext;
     return [string stringByReplacingOccurrencesOfString:@"\\" withString:[NSString stringWithCharacters:&character length:1]];
 }
 
+/// The other character for commands, a backslash or a yen, replaced by texCharacter in range of the text, which
+/// keeps its length, selection and undo.
+- (void)convertTeXCharacterInRange:(NSRange)range
+{
+    unichar character = self.texCharacter;
+    unichar other = character == '\\' ? 0x00A5 : '\\';
+    NSTextStorage *storage = self.textView.textStorage;
+    NSString *replacement = [NSString stringWithCharacters:&character length:1];
+    NSString *string = storage.string;
+    NSRange found = [string rangeOfString:[NSString stringWithCharacters:&other length:1] options:NSLiteralSearch range:range];
+    if (found.location == NSNotFound)
+        return;
+    [storage beginEditing];
+    for (; found.location != NSNotFound;
+         found = [string rangeOfString:[NSString stringWithCharacters:&other length:1] options:NSLiteralSearch
+                                 range:NSMakeRange(NSMaxRange(found), NSMaxRange(range) - NSMaxRange(found))])
+        [storage replaceCharactersInRange:found withString:replacement];
+    [storage endEditing];
+}
+
+/// When the encoding changes from or to a Japanese one, the text takes the new character for commands at once, as the
+/// contents of the macro editor do; what undo or redo puts back afterwards is converted as it comes back.
+- (void)textStorageWillProcessEditing:(NSNotification *)notification
+{
+    NSTextStorage *storage = notification.object;
+    NSUndoManager *undo = self.textUndoManager;
+    if (!self.convertedTeXCharacter || !(storage.editedMask & NSTextStorageEditedCharacters) || !(undo.isUndoing || undo.isRedoing))
+        return;
+    NSRange edited = storage.editedRange;
+    unichar character = self.texCharacter;
+    unichar other = character == '\\' ? 0x00A5 : '\\';
+    NSString *replacement = [NSString stringWithCharacters:&character length:1];
+    for (NSUInteger index = edited.location; index < NSMaxRange(edited) && index < storage.length; index++)
+        if ([storage.string characterAtIndex:index] == other)
+            [storage replaceCharactersInRange:NSMakeRange(index, 1) withString:replacement];
+}
+
 - (void)resetText
 {
     NSTextView *text = self.textView;
+    self.shownTeXCharacter = self.texCharacter;
+    self.convertedTeXCharacter = NO;
     text.string = [self withTeXCharacter:TSTestDocumentSample];
     text.selectedRange = TSTestDocumentView.sampleSelectedRange;
     [self.textUndoManager removeAllActions];
@@ -232,6 +279,14 @@ static void *TSTestDocumentAppearanceContext = &TSTestDocumentAppearanceContext;
     TSAdvancedFindFieldStyle *style = TSTestDocumentStyleProvider ? TSTestDocumentStyleProvider(dark) : nil;
     style = style ?: [TSAdvancedFindFieldStyle styleForAppearance:appearance];
     self.style = style;
+    // The character for commands of the encoding of the moment, in the text as it is.
+    if (self.shownTeXCharacter != self.texCharacter) {
+        NSArray<NSValue *> *selection = text.selectedRanges;
+        self.shownTeXCharacter = self.texCharacter;
+        self.convertedTeXCharacter = YES;
+        [self convertTeXCharacterInRange:NSMakeRange(0, text.string.length)];
+        text.selectedRanges = selection;
+    }
     // The source's font and the theme's text, background, insertion point and selection colors.
     NSFont *font = style.font ?: [NSFont userFixedPitchFontOfSize:0] ?: [NSFont systemFontOfSize:0];
     NSColor *textColor = style.textColor ?: NSColor.textColor;

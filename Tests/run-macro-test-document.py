@@ -12,6 +12,8 @@ editor = (root / 'Sources/Macros/TSMacroEditor.m').read_text()
 delegate = (root / 'Sources/App/TSAppDelegate.m').read_text()
 component = (root / 'Sources/Editor/TSTestDocumentView.m').read_text()
 document = (root / 'Sources/Document/TSDocument.m').read_text()
+effects = (root / 'Sources/Settings/TSPreferenceEffects.h').read_text()
+preferences = (root / 'Sources/Settings/TSPreferences.m').read_text()
 
 
 def method(text, signature):
@@ -24,7 +26,9 @@ def test_method(text):
 
 
 def style_block(text):
-    return text[text.index('// BEGIN Advanced Find field style'):text.index('// END Advanced Find field style')]
+    # The field style that the test document builds on, and the test document's own style.
+    return (text[text.index('// BEGIN Advanced Find field style'):text.index('// END Advanced Find field style')] +
+            text[text.index('// BEGIN test document style'):text.index('// END test document style')])
 
 
 # A source window inserts macros and the commands of the LaTeX Panel with the same function as the test document.
@@ -36,17 +40,22 @@ assert 'TSTestDocumentView.styleProvider = ^' in style_block(delegate), 'the app
 assert '[self installTestDocument];' in method(editor, '- (void)installSidebar'), 'the editor installs the test document'
 assert 'self.testDocument = nil;' in method(editor, '- (void)releaseWindowControls'), 'closing the window lets go of the test document'
 assert 'Test Document' in method(editor, '- (void)installTestDocument'), 'the test document has its title'
+# The older spelling exclusions color the text again as they change, as the other settings of the table do.
+for action, key in [('spellCheckCommandPressed', 'TurnOffCommandSpellCheckKey'), ('spellCheckParameterPressed', 'TurnOffParameterSpellCheckKey'),
+                    ('spellCheckCommentPressed', 'TurnOffCommentSpellCheckKey')]:
+    assert f'[self applyEffectsForPreferenceKeys:[NSSet setWithObject:{key}]];' in method(preferences, f'- (IBAction){action}:sender'), action
 
 SOURCES = ['TSAdvancedFindFieldStyle.m', 'TSColorSupport.m', 'TSLibraryRepair.m', 'TSThemeFileStore.m', 'globals.m', 'TSMacroContentKind.m',
            'NSMutableString-Extras.m', 'NSText-Extras.m']
 
 
-def run(editor_text, delegate_text, component_text):
+def run(editor_text, delegate_text, component_text, effects_text=effects):
     with tempfile.TemporaryDirectory(prefix='texshop-macro-test-document-') as tmp:
         tmp = Path(tmp)
         (tmp / 'MacroTestDocumentTest.inc').write_text(test_method(editor_text))
         (tmp / 'MacroTestDocumentStyle.inc').write_text(style_block(delegate_text))
         (tmp / 'TSTestDocumentView.m').write_text(component_text)
+        (tmp / 'TSPreferenceEffects.h').write_text(effects_text)
         binary = tmp / 'test'
         built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(tmp), '-I', str(root / 'Tests'), *include_args(root),
                                 str(root / 'Tests/MacroTestDocument.m'), str(tmp / 'TSTestDocumentView.m'),
@@ -80,12 +89,22 @@ if '--mutations' in sys.argv:
         '#INS# ignored': ('component', '        textView.selectedRange = NSMakeRange(oldRange.location + insertion.location, 0);\n', ''),
         # The application's appearance changing does not restyle the view.
         'the appearance is not followed': ('component', '    if (context == TSTestDocumentAppearanceContext)\n        [self updateStyle];', '    if (context == TSTestDocumentAppearanceContext)\n        ;'),
+        # Another encoding: the text keeps its old character for commands, uncolored.
+        'the text keeps the old character of commands': ('component', '        [self convertTeXCharacterInRange:NSMakeRange(0, text.string.length)];\n', ''),
+        # Undo puts back the old character.
+        'undo puts back the old character': ('component', '    if (!self.convertedTeXCharacter || ', '    if (YES || '),
+        # A yen typed with a backslash encoding is converted on undo.
+        'undo converts a typed yen': ('component', '    if (!self.convertedTeXCharacter || ', '    if ('),
+        # The test document does not hear of another encoding.
+        'the encoding is not followed': ('delegate', '    [NSNotificationCenter.defaultCenter addObserverForName:TSPreferenceEncodingChangedNotification', '    if (0) [NSNotificationCenter.defaultCenter addObserverForName:TSPreferenceEncodingChangedNotification'),
+        # The spelling exclusions do not color the text again.
+        'the spelling exclusions do not recolor': ('effects', 'TSPreferenceNeedsRecolorNotification: @[TSTeXAwareSpellCheckingKey, TurnOffCommandSpellCheckKey, TurnOffParameterSpellCheckKey, TurnOffCommentSpellCheckKey, ExceptionListExcludesParametersKey, ', 'TSPreferenceNeedsRecolorNotification: @['),
     }
-    texts = {'editor': editor, 'delegate': delegate, 'component': component}
+    texts = {'editor': editor, 'delegate': delegate, 'component': component, 'effects': effects}
     for name, (which, before, after) in cases.items():
         assert texts[which].count(before) == 1, name
         changed = dict(texts)
         changed[which] = texts[which].replace(before, after)
-        result = run(changed['editor'], changed['delegate'], changed['component'])
+        result = run(changed['editor'], changed['delegate'], changed['component'], changed['effects'])
         assert result.returncode and 'FAIL' in result.stderr, (name, result.stdout, result.stderr)
         print('DETECTED', name, result.stderr.strip().splitlines()[-1])
