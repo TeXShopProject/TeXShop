@@ -19,12 +19,21 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 
 /// The view of the pane and of its parts, laid out from the top left.
 @interface TSLaTeXPanelPaneView : NSView
+/// Run after its size changed and its subviews were resized, for a part laid out by its width.
+@property (copy, nullable) void (^afterResize)(void);
 @end
 
 @implementation TSLaTeXPanelPaneView
 - (BOOL)isFlipped
 {
 	return YES;
+}
+
+- (void)resizeSubviewsWithOldSize:(NSSize)oldSize
+{
+	[super resizeSubviewsWithOldSize:oldSize];
+	if (self.afterResize != nil && !NSEqualSizes(oldSize, self.frame.size))
+		self.afterResize();
 }
 @end
 
@@ -404,6 +413,11 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	[editor addSubview:bottom];
 	self.bottomButton = bottom;
 	[self layoutShapeFields];
+	// The sample of the icon and the rows follow the width while a shape stays chosen (audit 2-4).
+	__weak TSLaTeXPanelPaneController *weakSelf = self;
+	editor.afterResize = ^{
+		[weakSelf layoutShapeFields];
+	};
 }
 
 // Title shows only for a shape that shows its title; the fields below it move up when it does not.

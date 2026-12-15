@@ -166,7 +166,16 @@ int main(int argc,char **argv){@autoreleasepool{
     NSRect icon=[latex.iconButton convertRect:latex.iconButton.bounds toView:v],field=[latex.usageField convertRect:latex.usageField.bounds toView:v];
     Check(!latex.iconButton.hidden && NSMaxX(icon)<=NSMaxX(field)+0.5,[NSString stringWithFormat:@"The icon sample stays inside the fields at %@: %@ %@",size,NSStringFromRect(icon),NSStringFromRect(field)]);
     for(NSTableColumn *column in latex.shapeTable.tableColumns)Check(column.width>=ceil(column.headerCell.cellSize.width)+4,[NSString stringWithFormat:@"The column title %@ is whole at %@ (%.0f < %.0f)",column.title,size,column.width,column.headerCell.cellSize.width]);
-    [latex showGroup:@"Symbols" button:nil];[w.contentView layoutSubtreeIfNeeded];
+    // The same shape chosen at a wider pane and kept while the pane is made narrower, then wider again (audit 2-4).
+    [latex showGroup:@"Symbols" button:nil];width.constant=1100;[w.contentView layoutSubtreeIfNeeded];
+    [latex showGroup:@"Symbols" button:@"Symbols.52"];[latex selectShape:@"Symbols.52/emptyset"];[w.contentView layoutSubtreeIfNeeded];
+    for(NSNumber *kept in @[size,@1100,size]){
+     width.constant=kept.doubleValue;[w.contentView layoutSubtreeIfNeeded];
+     NSRect keptIcon=[latex.iconButton convertRect:latex.iconButton.bounds toView:v],keptField=[latex.usageField convertRect:latex.usageField.bounds toView:v];
+     NSRect insert=[latex.insertButton.superview convertRect:[latex.insertButton alignmentRectForFrame:latex.insertButton.frame] toView:v];
+     Check(!latex.iconButton.hidden && NSMaxX(keptIcon)<=NSMaxX(keptField)+0.5 && NSMaxX(insert)<=NSMaxX(keptField)+0.5,[NSString stringWithFormat:@"The icon sample and the rows stay inside the fields while the shape stays chosen, at %@ from 1100: %@ %@ %@",kept,NSStringFromRect(keptIcon),NSStringFromRect(insert),NSStringFromRect(keptField)]);
+    }
+    width.constant=size.doubleValue;[latex showGroup:@"Symbols" button:nil];[w.contentView layoutSubtreeIfNeeded];
    }
    if([category isEqual:@"editor"]){
     // A long font name, as a saved font may have, is shortened before the row's title or buttons give way.
