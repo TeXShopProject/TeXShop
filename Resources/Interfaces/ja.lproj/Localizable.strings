@@ -663,8 +663,9 @@
 "Reinterpret: Discard Changes" = "変更内容を破棄";
 "There is no file to read again." = "読み直すファイルがありません。";
 "The file could not be read in “%@”." = "ファイルを“%@”で読めませんでした。";
-"Some auxiliary files were not moved to the Trash." = "ゴミ箱に入れられなかった作業ファイルがあります。";
-"And %ld more." = "ほか%ld個。";
+"Not every auxiliary file could be moved to the Trash." = "すべての作業ファイルをゴミ箱に入れることはできませんでした。";
+"%@: could not look inside. %@" = "%@: 中を調べられませんでした。%@";
+"And %ld more." = "ほか%ld件。";
 "The reason is not known." = "理由はわかりません。";
 "It may have been saved in another encoding, or it may not be a text file." = "別のエンコーディングで保存されているか、テキストファイルではない可能性があります。";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "ファイル内の“%@”によるエンコーディング指定が、選んだエンコーディングと異なります。";

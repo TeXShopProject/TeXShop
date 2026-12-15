@@ -11340,23 +11340,47 @@ static NSArray<NSDictionary *> *TSTrashAuxFiles(NSArray<NSString *> *paths, NSFi
     return failures;
 }
 
+// The name of a file or folder in the alert: its path below the document's folder, compared with the
+// links of the folders resolved, since macOS may give either form; otherwise its whole path.
+static NSString *TSTrashAuxShownName(NSString *path, NSString *folder)
+{
+    NSString *(^below)(NSString *, NSString *) = ^NSString *(NSString *item, NSString *top) {
+        NSString *prefix = [top hasSuffix: @"/"] ? top : [top stringByAppendingString: @"/"];
+        return [item hasPrefix: prefix] && item.length > prefix.length ? [item substringFromIndex: prefix.length] : nil;
+    };
+    NSString *name = below(path, folder);
+    if (name)
+        return name;
+    // The item itself may be a link: only the folders above it are resolved.
+    NSString *resolved = [path.stringByDeletingLastPathComponent.stringByResolvingSymlinksInPath stringByAppendingPathComponent: path.lastPathComponent];
+    name = below(resolved, folder.stringByResolvingSymlinksInPath);
+    if (name)
+        return name;
+    // The document's own folder goes by its name.
+    if ([path.stringByStandardizingPath isEqualToString: folder.stringByStandardizingPath]
+        || [path.stringByResolvingSymlinksInPath isEqualToString: folder.stringByResolvingSymlinksInPath])
+        return folder.lastPathComponent;
+    return path.stringByAbbreviatingWithTildeInPath;
+}
+
 // The alert that names the files Trash Aux Files left, each with the reason macOS gave.
 static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSString *folder)
 {
     const NSUInteger shown = 10;
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
-    NSString *prefix = [folder hasSuffix: @"/"] ? folder : [folder stringByAppendingString: @"/"];
     for (NSDictionary *failure in failures) {
         if (lines.count == shown)
             break;
-        NSString *file = failure[@"path"];
-        NSString *name = [file hasPrefix: prefix] ? [file substringFromIndex: prefix.length] : file.lastPathComponent;
-        // A folder that could not be listed ends with a slash, as it is not a file.
-        if ([failure[@"folder"] boolValue])
-            name = [name stringByAppendingString: @"/"];
+        BOOL isFolder = [failure[@"folder"] boolValue];
+        NSString *name = TSTrashAuxShownName(failure[@"path"], folder);
         // The description of macOS names the file again, so its reason is enough after the name.
         NSError *error = failure[@"error"];
-        NSString *line = [NSString stringWithFormat: @"%@: %@", name, error.localizedFailureReason ?: error.localizedDescription];
+        NSString *reason = error.localizedFailureReason ?: error.localizedDescription;
+        // A folder that could not be listed ends with a slash, as it is not a file, and says what failed.
+        NSString *line = isFolder
+            ? [NSString stringWithFormat: NSLocalizedString(@"%@: could not look inside. %@", @"in the alert of Trash Aux Files, a folder that could not be listed; the first %@ is the folder, the second the reason of macOS"),
+               [name stringByAppendingString: @"/"], reason]
+            : [NSString stringWithFormat: @"%@: %@", name, reason];
         // A line break in a name would look like another entry.
         line = [[line componentsSeparatedByCharactersInSet: NSCharacterSet.newlineCharacterSet] componentsJoinedByString: @" "];
         [lines addObject: line];
@@ -11366,7 +11390,7 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
                            (long)(failures.count - shown)]];
     NSAlert *alert = [[NSAlert alloc] init];
     alert.alertStyle = NSAlertStyleWarning;
-    alert.messageText = NSLocalizedString(@"Some auxiliary files were not moved to the Trash.", @"alert after Trash Aux Files when files could not be trashed");
+    alert.messageText = NSLocalizedString(@"Not every auxiliary file could be moved to the Trash.", @"alert after Trash Aux Files when files could not be trashed or folders could not be looked into");
     alert.informativeText = [lines componentsJoinedByString: @"\n"];
     [alert addButtonWithTitle: NSLocalizedString(@"OK", @"OK")];
     return alert;
@@ -11403,7 +11427,7 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
 	// Folders that cannot be listed are told with the files that could not be trashed; the others are still gone through.
 	NSMutableArray<NSDictionary *> *unlisted = [NSMutableArray array];
 	BOOL (^unreadable)(NSURL *, NSError *) = ^BOOL(NSURL *url, NSError *error) {
-		[unlisted addObject: @{@"path": url.path, @"error": error ?: TSTrashAuxUnknownError(), @"folder": @YES}];
+		[unlisted addObject: @{@"path": url.path ?: url.absoluteString ?: @"", @"error": error ?: TSTrashAuxUnknownError(), @"folder": @YES}];
 		return YES;
 	};
 	if (aggressiveTrash) {

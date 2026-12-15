@@ -655,7 +655,8 @@
 "Reinterpret: Discard Changes" = "Abandonați modificările";
 "There is no file to read again." = "Nu există niciun fișier de recitit.";
 "The file could not be read in “%@”." = "Fișierul nu a putut fi citit în „%@”.";
-"Some auxiliary files were not moved to the Trash." = "Unele fișiere aux nu au fost mutate în coș.";
+"Not every auxiliary file could be moved to the Trash." = "Nu toate fișierele aux au putut fi mutate în coș.";
+"%@: could not look inside. %@" = "%@: conținutul nu a putut fi verificat. %@";
 "And %ld more." = "Și încă %ld.";
 "The reason is not known." = "Motivul nu este cunoscut.";
 "It may have been saved in another encoding, or it may not be a text file." = "Poate a fost salvat în altă codificare sau nu este un fișier text.";

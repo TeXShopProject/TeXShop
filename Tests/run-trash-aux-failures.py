@@ -15,7 +15,7 @@ def function(signature):
     return source[start:end]
 
 functions = (function('static BOOL TSTrashAuxItemIsGone(') + function('static NSError *TSTrashAuxUnknownError(')
-             + function('static NSArray<NSDictionary *> *TSTrashAuxFiles(')) + function('static NSAlert *TSTrashAuxFailureAlert(')
+             + function('static NSArray<NSDictionary *> *TSTrashAuxFiles(') + function('static NSString *TSTrashAuxShownName(')) + function('static NSAlert *TSTrashAuxFailureAlert(')
 trash = function('- (BOOL)trashAUX\n{')
 mutation = sys.argv[1] if len(sys.argv) > 1 else ''
 if mutation == 'silent':
@@ -29,7 +29,14 @@ elif mutation == 'link-followed':
 elif mutation == 'unlisted-dropped':
     trash = replace_counted(trash, '    failures = [unlisted arrayByAddingObjectsFromArray: failures];\n', '', mutation)
 elif mutation == 'folder-unmarked':
-    functions = replace_counted(functions, '        if ([failure[@"folder"] boolValue])\n            name = [name stringByAppendingString: @"/"];\n', '', mutation)
+    functions = replace_counted(functions, '[name stringByAppendingString: @"/"], reason]', 'name, reason]', mutation)
+elif mutation == 'folder-as-file':
+    # A folder that could not be listed reads like a file that was not trashed.
+    functions = replace_counted(functions, '        NSString *line = isFolder\n', '        NSString *line = NO\n', mutation)
+elif mutation == 'links-unresolved':
+    functions = replace_counted(functions, '    name = below(resolved, folder.stringByResolvingSymlinksInPath);\n', '    name = nil;\n', mutation)
+elif mutation == 'own-folder-path':
+    functions = replace_counted(functions, '        return folder.lastPathComponent;\n', '        return path.stringByAbbreviatingWithTildeInPath;\n', mutation)
 elif mutation == 'one-line-break':
     functions = replace_counted(functions, '        line = [[line componentsSeparatedByCharactersInSet: NSCharacterSet.newlineCharacterSet] componentsJoinedByString: @" "];\n', '', mutation)
 elif mutation == 'no-unknown-reason':
@@ -39,9 +46,9 @@ elif mutation == 'no-remove':
 elif mutation == 'protect-once':
     functions = replace_counted(functions, '            if (protects(file))\n                continue;\n            NSError *removeError', '            NSError *removeError', mutation)
 elif mutation == 'no-reason':
-    functions = replace_counted(functions, '[NSString stringWithFormat: @"%@: %@", name, error.localizedFailureReason ?: error.localizedDescription]', 'name', mutation)
+    functions = replace_counted(functions, ': [NSString stringWithFormat: @"%@: %@", name, reason];', ': name;', mutation)
 elif mutation == 'name-twice':
-    functions = replace_counted(functions, 'error.localizedFailureReason ?: error.localizedDescription', 'error.localizedDescription', mutation)
+    functions = replace_counted(functions, 'NSString *reason = error.localizedFailureReason ?: error.localizedDescription;', 'NSString *reason = error.localizedDescription;', mutation)
 elif mutation:
     not_made(mutation, 'no such mutation')
 
@@ -51,7 +58,7 @@ wired = ('TSTrashAuxFiles(pathsToBeMoved, NSFileManager.defaultManager' in trash
          and 'trashItemAtURL' not in trash
          # Both listings of the folder tell the folders they cannot read, and those come first in the alert.
          and trash.count('errorHandler: unreadable]') == 2
-         and '[unlisted addObject: @{@"path": url.path, @"error": error ?: TSTrashAuxUnknownError(), @"folder": @YES}];' in trash
+         and '[unlisted addObject: @{@"path": url.path ?: url.absoluteString ?: @"", @"error": error ?: TSTrashAuxUnknownError(), @"folder": @YES}];' in trash
          and '    failures = [unlisted arrayByAddingObjectsFromArray: failures];\n    if (failures.count) {' in trash)
 
 program = r'''
@@ -127,7 +134,23 @@ int main(void) { @autoreleasepool {
     Check(alert.messageText.length > 0 && alert.buttons.count == 1, @"the alert has a message and one button");
     // A folder that could not be listed is marked as a folder.
     NSAlert *folders = TSTrashAuxFailureAlert(@[@{@"path": @"/tmp/doc/sub", @"error": [NSError errorWithDomain:NSCocoaErrorDomain code:257 userInfo:@{NSLocalizedFailureReasonErrorKey: @"no permission"}], @"folder": @YES}], dir);
-    Check([folders.informativeText isEqualToString:@"sub/: no permission"], [NSString stringWithFormat:@"an unlisted folder ends with a slash: %@", folders.informativeText]);
+    Check([folders.informativeText isEqualToString:@"sub/: could not look inside. no permission"], [NSString stringWithFormat:@"an unlisted folder ends with a slash and says it could not be looked into: %@", folders.informativeText]);
+    // The document's folder reached through a link, and macOS giving the resolved path of a folder below it.
+    NSString *top = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID UUID].UUIDString];
+    NSString *real = [top stringByAppendingPathComponent:@"real"], *link = [top stringByAppendingPathComponent:@"link"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:[real stringByAppendingPathComponent:@"doc/first/locked"] withIntermediateDirectories:YES attributes:nil error:nil];
+    [[NSFileManager defaultManager] createDirectoryAtPath:[real stringByAppendingPathComponent:@"doc/second/locked"] withIntermediateDirectories:YES attributes:nil error:nil];
+    [[NSFileManager defaultManager] createSymbolicLinkAtPath:link withDestinationPath:real error:nil];
+    NSString *docFolder = [link stringByAppendingPathComponent:@"doc"];
+    NSError *denied = [NSError errorWithDomain:NSCocoaErrorDomain code:257 userInfo:@{NSLocalizedFailureReasonErrorKey: @"no permission"}];
+    NSArray *twins = @[@{@"path": [real stringByAppendingPathComponent:@"doc/first/locked"], @"error": denied, @"folder": @YES},
+                       @{@"path": [real stringByAppendingPathComponent:@"doc/second/locked"], @"error": denied, @"folder": @YES},
+                       @{@"path": [real stringByAppendingPathComponent:@"doc"], @"error": denied, @"folder": @YES},
+                       @{@"path": [real stringByAppendingPathComponent:@"doc/a.aux"], @"error": denied}];
+    NSString *shown = TSTrashAuxFailureAlert(twins, docFolder).informativeText;
+    Check([shown isEqualToString:@"first/locked/: could not look inside. no permission\nsecond/locked/: could not look inside. no permission\ndoc/: could not look inside. no permission\na.aux: no permission"],
+          [NSString stringWithFormat:@"folders reached through a link keep their place below the document's folder: %@", shown]);
+    [[NSFileManager defaultManager] removeItemAtPath:top error:nil];
     // A long list is cut after ten files.
     NSMutableArray *many = [NSMutableArray array];
     for (int i = 0; i < 13; i++) [many addObject:@{@"path": [NSString stringWithFormat:@"/tmp/doc/f%d.aux", i], @"error": [NSError errorWithDomain:NSCocoaErrorDomain code:1 userInfo:nil]}];
