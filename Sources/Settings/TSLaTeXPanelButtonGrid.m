@@ -486,6 +486,11 @@ static const CGFloat TSMarkInset = 3, TSMarkSide = 6;
 		return;
 	}
 	[self chooseCell:cell];
+	// Choosing may have made the cells again: the cell of the button now, by its identifier.
+	cell = [self cellOfButton:item.identifier];
+	if (cell == nil)
+		return;
+	item = cell.item;
 	if (item.shapeCount >= 2 && NSPointInRect([cell convertPoint:start fromView:self], [cell chevronRect])
 		&& [delegate respondsToSelector:@selector(grid:showShapesOfButton:below:)]) {
 		[delegate grid:self showShapesOfButton:item.identifier below:[cell frame]];
@@ -503,6 +508,8 @@ static const CGFloat TSMarkInset = 3, TSMarkSide = 6;
 			break;
 		NSPoint point = [self convertPoint:[next locationInWindow] fromView:nil];
 		if ([next type] == NSEventTypeLeftMouseUp) {
+			if ([cell superview] != self)
+				break;
 			[cell setFrame:home];
 			over.dropTarget = NO;
 			[over setNeedsDisplay:YES];
@@ -512,6 +519,9 @@ static const CGFloat TSMarkInset = 3, TSMarkSide = 6;
 		}
 		if (!dragging && hypot(point.x - start.x, point.y - start.y) < 3)
 			continue;
+		// The cells made again meanwhile (the stored value changed): the drag ends.
+		if ([cell superview] != self)
+			break;
 		dragging = YES;
 		[cell setFrameOrigin:NSMakePoint(NSMinX(home) + point.x - start.x, NSMinY(home) + point.y - start.y)];
 		[self addSubview:cell positioned:NSWindowAbove relativeTo:nil];

@@ -18,6 +18,67 @@ static TSLaTeXPanelPaneController *MakeCountingPane(TSLaTeXPanelStore *store, NS
 	return pane;
 }
 
+// A delegate that makes the cells again whenever a button is chosen, moved or swapped, as the pane does when its
+// stored value changes (audit 1-4).
+@interface GridRemaker : NSObject <TSLaTeXPanelButtonGridDelegate>
+@property NSMutableArray *places;
+@property NSUInteger menus, swaps;
+@end
+
+@implementation GridRemaker
+- (void)remake:(TSLaTeXPanelButtonGrid *)grid
+{
+	[grid showItems:self.places rows:1 columns:3 cellSize:NSMakeSize(60, 40) fixedWidth:NO];
+}
+- (void)grid:(TSLaTeXPanelButtonGrid *)grid didChooseButton:(NSString *)identifier { [self remake:grid]; }
+- (void)grid:(TSLaTeXPanelButtonGrid *)grid addButtonAtTag:(NSInteger)tag {}
+- (void)grid:(TSLaTeXPanelButtonGrid *)grid moveButton:(NSString *)identifier toTag:(NSInteger)tag { [self remake:grid]; }
+- (void)grid:(TSLaTeXPanelButtonGrid *)grid swapButton:(NSString *)identifier withButton:(NSString *)other
+{
+	self.swaps++;
+	[self.places exchangeObjectAtIndex:0 withObjectAtIndex:1];
+	[self remake:grid];
+}
+- (void)grid:(TSLaTeXPanelButtonGrid *)grid showShapesOfButton:(NSString *)identifier below:(NSRect)cellFrame { self.menus++; }
+@end
+
+static NSEvent *GridMouse(NSEventType type, TSLaTeXPanelButtonGrid *grid, NSPoint point)
+{
+	return [NSEvent mouseEventWithType:type location:[grid convertPoint:point toView:nil] modifierFlags:0 timestamp:0
+						  windowNumber:grid.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+}
+
+// Audit 1-4: from mouseDown:, the first click on the chevron of a button not chosen opens its shapes, and a drag that
+// swaps two buttons leaves only the cells made again.
+static void CheckGridMouse(void)
+{
+	NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 300, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+	window.releasedWhenClosed = NO;
+	TSLaTeXPanelButtonGrid *grid = [[TSLaTeXPanelButtonGrid alloc] initWithFrame:NSMakeRect(0, 0, 200, 40)];
+	[window.contentView addSubview:grid];
+	GridRemaker *remaker = [GridRemaker new];
+	remaker.places = [@[[[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"one" title:@"one" pictureName:nil accessibilityLabel:@"one" help:nil changed:NO
+														  userButton:YES movable:YES shapeCount:2 listedShapeCount:2 enabled:YES],
+						[[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"two" title:@"two" pictureName:nil accessibilityLabel:@"two" help:nil changed:NO
+														  userButton:YES movable:YES shapeCount:1 listedShapeCount:1 enabled:YES], @7] mutableCopy];
+	grid.delegate = remaker;
+	[remaker remake:grid];
+	TSLaTeXPanelGridCell *one = [grid cellOfButton:@"one"];
+	NSRect chevron = ((NSRect (*)(id, SEL))objc_msgSend)(one, NSSelectorFromString(@"chevronRect"));
+	NSPoint inChevron = [grid convertPoint:NSMakePoint(NSMidX(chevron), NSMidY(chevron)) fromView:one];
+	[grid mouseDown:GridMouse(NSEventTypeLeftMouseDown, grid, inChevron)];
+	Check(remaker.menus == 1 && [grid.selectedIdentifier isEqual:@"one"], [NSString stringWithFormat:@"the first click on the chevron of a button not chosen opens its shapes (%lu)", (unsigned long)remaker.menus]);
+	// Dragged from the second onto the first: swapped, and only the cells made again are in the grid.
+	NSRect from = [grid cellOfButton:@"two"].frame, to = [grid cellOfButton:@"one"].frame;
+	[NSApp postEvent:GridMouse(NSEventTypeLeftMouseDragged, grid, NSMakePoint(NSMidX(to), NSMidY(to))) atStart:NO];
+	[NSApp postEvent:GridMouse(NSEventTypeLeftMouseUp, grid, NSMakePoint(NSMidX(to), NSMidY(to))) atStart:NO];
+	[grid mouseDown:GridMouse(NSEventTypeLeftMouseDown, grid, NSMakePoint(NSMidX(from) - 10, NSMidY(from)))];
+	Check(remaker.swaps == 1 && grid.subviews.count == grid.cells.count && [grid cellOfButton:@"two"].frame.origin.x == 0,
+		  [NSString stringWithFormat:@"a drag that swaps leaves only the cells made again (%lu swaps, %lu views, %lu cells)", (unsigned long)remaker.swaps,
+		   (unsigned long)grid.subviews.count, (unsigned long)grid.cells.count]);
+	[window close];
+}
+
 static void CheckSettingsPaneGrid(void)
 {
 	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
@@ -410,6 +471,7 @@ static void CheckSettingsPaneKeeping(void)
 
 static void CheckSettingsPane(void)
 {
+	CheckGridMouse();
 	CheckSettingsPaneGrid();
 	CheckSettingsPaneShapes();
 	CheckSettingsPaneIconPicker();

@@ -33,6 +33,7 @@ button_source = source_file(root, 'TSLaTeXPanelButton.m')
 layout_source = source_file(root, 'TSLaTeXPanelLayout.m')
 catalog_source = source_file(root, 'TSLaTeXPanelCatalog.m')
 MUTATIONS = {
+    'the cell of a button not taken again after choosing it': (grid_source, '	cell = [self cellOfButton:item.identifier];\n	if (cell == nil)\n		return;\n	item = cell.item;\n', ''),
     'deleting a custom button keeps its duplicates': (store_source, '		return identifier == nil || ![gone containsObject:TSLaTeXPanelNormalizedIdentifier(identifier)];', '		return YES;'),
     'a change is written into a Buttons that is not a dictionary': (store_source, '	if (!TSContainerIsSound(current, key))\n		return nil;\n', ''),
     'Reset Button keeps nothing in the backups': (store_source, '		return self.originalValue != nil && self.lostUnknownItemCount > 0;', '		return NO;'),
