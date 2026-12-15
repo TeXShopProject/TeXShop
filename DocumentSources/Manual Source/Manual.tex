@@ -804,7 +804,7 @@ See \cref{KeyBindingsSection,CommandCompletionSection,MarksSection,LabelCompleti
 
 \section{LaTeX Panel}\label{sec:SettingsLaTeXPanel}
 
-The LaTeX Panel category holds the buttons of the LaTeX Panel, arranged as in the panel. Select a button to change the code it inserts and its shapes, or an empty place of a page to put a button of your own there. \mnu{Export\ldots} and \mnu{Import\ldots} carry the buttons to another Mac, \mnu{Reset All to Defaults\ldots} returns all of them, and \mnu{Always Show Button Outlines} shows the outline of every button of the panel. See \cref{LaTeXPanelCustomizing}.
+The LaTeX Panel category holds the buttons of the LaTeX Panel, arranged as in the panel. Select a button to change the content, title, icon and description of its shapes, or click an empty place of a page to put a button of your own there; \mnu{Test} tries a shape in a test document. See \cref{LaTeXPanelCustomizing}.
 
 \section{Spell Checking}\label{sec:SettingsSpelling}
 
@@ -4493,28 +4493,23 @@ Many programs can edit \texttt{.tex} files, and macOS picks one of them to open 
 
 \section{Customizing the LaTeX Panel}\label{LaTeXPanelCustomizing}
 
-The buttons of the LaTeX Panel (\cref{LaTeXPanelSection}) are changed in \mnu{Settings}\To\mnu{LaTeX Panel}. Any button can insert other code and offer more shapes, and buttons of your own can be put in the empty places of the pages. The gear button of the panel opens this category at the page of the button whose code was inserted last, \mnu{Edit Button\ldots} in the menu of a button opens it with that button selected, and \mnu{Add Button\ldots} in the menu of an empty place opens it with that place selected. \mnu{Show LaTeX Panel} at the top of the category shows the panel.
+The buttons of the LaTeX Panel (\cref{LaTeXPanelSection}) are changed in \mnu{Settings}\To\mnu{LaTeX Panel}. Changes are saved as you make them and show in the panel at once. \mnu{Edit Button\ldots} in the menu of a button of the panel opens this category with that button selected, and \mnu{Add Button\ldots} in the menu of an empty place adds a button of your own there. The gear button of the panel opens the category at the page of the button whose code was inserted last. \mnu{Show LaTeX Panel} at the lower left shows the panel, and \mnu{Hide LaTeX Panel} hides it.
 
-Choose a page with the two rows of tabs, as in the panel, then click a button or move to it with the arrow keys; nothing is inserted into a document. A dot in the upper left corner marks a button changed from its default, a triangle there a button of your own, and a chevron in the lower right corner a button with two or more shapes that have text; choosing a shape with the chevron of the panel does not count as a change. Type in \mnu{Search Commands} to list the buttons of all pages, your own included, by their names, the names of their shapes, the code they insert and other names of their commands, such as \verb|\rightarrow| for \verb|\to|.
+Choose a page with the two rows of tabs, as in the panel, then click a button; nothing is inserted into a document. Type in the search field above the buttons to find buttons by their content or title: the other buttons are dimmed, and each tab tells how many buttons of its page are found. A dot marks a button TeXShop comes with whose content was changed. Buttons of your own are light blue, with a triangle in the upper left corner.
 
-\mnu{Shapes} lists the shapes of the selected button, each with the code it inserts. The radio button of a row chooses the shape the button shows and inserts. Below the list, $+$ adds a shape, $-$ deletes the selected one, and the \mnu{\ldots} menu has \mnu{Duplicate}, \mnu{Move Up} and \mnu{Move Down}; rows can also be dragged. The order of the list is the order of the chevron menu of the panel. A shape without text is shown as \mnu{(Empty)}, and the panel does not offer it. \mnu{Default} after a row marks the default shape, the one the button inserts while no other shape is chosen and the one \mnu{Reset Button to Default} returns to. The button inserts the shape chosen if it has text, otherwise the default shape if that is there and has text, otherwise the first shape of the list that has text. A shape chosen with the chevron of the panel is chosen only when it is inserted into the document and the settings can be saved; while no shape is chosen, choosing the shape that stands in for the default chooses nothing, and while the shape chosen is empty, choosing the one that stands in for it chooses that one. Deleting the shape chosen leaves no shape chosen.
+The list beside the buttons shows the shapes of the selected button. In the \mnu{Front} column, choose the shape the button shows and inserts; this does not count as a change. \mnu{Display} shows the icon or title of each shape, and \mnu{Content} the text it inserts. Below the list, $+$ adds a shape and $-$ removes the selected one. For a button TeXShop comes with, $+$ offers \mnu{New Shape} and each default shape that was removed, which goes back to its place in the list.
 
-\mnu{Inserted Text} is the code of the selected shape. In it,
-\begin{itemize}
-\item \verb|#SEL#| stands for the selected text,
-\item \verb|#INS#| marks where the insertion point goes after the code is inserted, and
-\item \verb|#PASTE#| stands for the text on the clipboard, and
-\item a mark (\verb|•|) or a mark with a note (\verb|•‹note›|) is inserted as it is, for \mnu{Next Mark} to select.
-\end{itemize}
-They are shown as tokens. The \mnu{Insert} menu beside the field adds them, and the \mnu{?} button explains them, with \mnu{How to Use Marks\ldots} for more. For example, \verb|\frac{#SEL##INS#}{•}| puts the selected text in the numerator, with the insertion point after it, and a mark in the denominator. Changes are saved as you make them and show in the panel at once; \mnu{Edit}\To\mnu{Undo} takes them back.
+\mnu{Content} is the text the selected shape inserts. The selected text, the insertion point after inserting, the text on the clipboard, line breaks, tabs and marks are shown as tokens; the \mnu{Insert} menu beside the field adds them, and \mnu{Mark with Note} too. Option-Return types a line break and Option-Tab a tab. A mark (\verb|•|) is inserted as it is, for \mnu{Next Mark} to select.
 
-The empty places of the pages are drawn with a dotted outline and $+$; the \mnu{Document} page has twelve. Click one to add a button of your own there, and give it a name in \mnu{Button Name} and its code in \mnu{Inserted Text}. Drag it to another empty place of the same page to move it; \mnu{Delete Button}, in place of \mnu{Reset Button to Default}, deletes it. The buttons TeXShop comes with cannot be moved. In the panel, a button of your own shows its name, with a small triangle in its corner.
+\mnu{Display} chooses between \mnu{Title} and \mnu{Icon}. With \mnu{Title}, the button shows the title typed in \mnu{Title}; when that is empty, the title is made from the content. With \mnu{Icon}, the button shows an icon: click it to choose another in a sheet, where \mnu{LaTeX} has the pictures of the panel and templates of formulas and \mnu{Symbols} has symbols, and the search field filters them by name or content. Choosing \mnu{Icon} for a shape with no icon yet opens the sheet at once. Changing the content does not change the title, icon or description. \mnu{Description} tells what the shape is for; the panel shows it in the menu of the chevron and in the tooltip of the button.
 
-\mnu{Reset Button to Default} returns the selected button to its default code and shapes, with its default shape chosen. \mnu{Reset All to Defaults\ldots} returns all the buttons. \mnu{Export\ldots} saves the buttons in a \texttt{.plist} file, and \mnu{Import\ldots} replaces the buttons with those of such a file. Before \mnu{Reset All to Defaults\ldots} and \mnu{Import\ldots} change the buttons, the present ones are saved in \path{~/Library/TeXShop/Backups}. \mnu{Always Show Button Outlines} shows the outline of every button of the panel all the time, not only under the pointer.
+\mnu{Restore Default\ldots} returns a button TeXShop comes with to its default content and shapes, with its default shape in front. \mnu{Delete Button\ldots} deletes a button of your own; a button with nothing written in it is deleted without asking. Neither can be undone.
 
-If a newer version of TeXShop has changed these settings, or they cannot be read, the category says so and the buttons cannot be edited. \mnu{Import\ldots} or \mnu{Reset All to Defaults\ldots} makes them editable again, after moving the present settings to \path{~/Library/TeXShop/Backups}.
+The empty places of the pages are drawn with a dotted outline and $+$; the \mnu{Document} page has twelve. Click one to add a button of your own there. Drag a button of your own to an empty place of the same page to move it, or onto another button of your own to swap the two. The buttons TeXShop comes with cannot be moved. In the panel, a button of your own has a small triangle in its corner, and the empty places show nothing.
 
-Earlier versions of TeXShop kept the code of the buttons in the file \path{~/Library/TeXShop/LatexPanel/completion.plist}, which was edited by hand. When this version of TeXShop starts for the first time, it takes in the custom buttons of that file, and the shapes chosen in the panel, once: a custom button changed from the one TeXShop came with becomes a button of your own in an empty place of the \mnu{Document} page. The other buttons start as this version has them; changes made to them in the file stay there, and can be made again in \mnu{Settings}\To\mnu{LaTeX Panel}. Later changes to the file are not used, and \mnu{Import\ldots} does not read it. Earlier versions of TeXShop still use the file.
+\mnu{Test} inserts the shape selected in the list into the test document at the bottom of the category, as a source window does; \mnu{Edit}\To\mnu{Undo} takes it back. Nothing is inserted into your documents.
+
+Earlier versions of TeXShop kept the code of the buttons in the file \path{~/Library/TeXShop/LatexPanel/completion.plist}, which was edited by hand. When this version of TeXShop starts for the first time, it takes in the custom buttons of that file, and the shapes chosen in the panel, once: a custom button changed from the one TeXShop came with becomes a button of your own in an empty place of the \mnu{Document} page. The other buttons start as this version has them; changes made to them in the file stay there, and can be made again in \mnu{Settings}\To\mnu{LaTeX Panel}. Later changes to the file are not used. Earlier versions of TeXShop still use the file.
 
 \section{Localizations}\label{LocalizationsSection}
 
@@ -4759,6 +4754,13 @@ The same with any editor, using a script \cmd{othereditor} that you provide in \
 \texttt{NO} stops watching the source files open in TeXShop for changes made by other programs, such as an external editor or a file synchronization service (\cref{ExternalEditorRefreshSection}). TeXShop watches only while \mnu{Enable Autosave and Versions} is on in the \mnu{Documents and Saving} category of Settings and \texttt{RestoreWindows} is not \texttt{NO}. Restart TeXShop after changing this setting.
 \item[\texttt{IgnoreStartOnReboot}] Boolean, default \texttt{NO}.\\
 \texttt{YES}: TeXShop is not reopened automatically when you log in, even if it was running when you logged out.
+\end{description}
+
+\subsection{Panels}
+
+\begin{description}
+\item[\texttt{LPanelOutlines}] Boolean, default \texttt{YES}.\\
+\texttt{NO} always draws the outlines of the buttons in the \LaTeX\ Panel, not only when the pointer is over them.
 \end{description}
 
 % ===== 32-troubleshooting.tex

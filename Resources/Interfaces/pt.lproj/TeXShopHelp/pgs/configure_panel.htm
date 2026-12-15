@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modificar o Painel LaTeX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="Painel LaTeX; Ajustes; botões; formas; forma padrão; marcas; lugares vazios; botões Personalizado; exportar; importar; redefinir; completion.plist">
+<meta name="description" content="Painel LaTeX; Ajustes; botões; formas; forma da frente; conteúdo; título; ícone; descrição; marcas; lugares vazios; botões seus; restaurar padrão; documento de teste; completion.plist">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -22,34 +22,30 @@
 </ul>
 </nav>
 <main id="content">
-<h1>Modificar o Painel LaTeX</h1>
-<p>Os botões do Painel LaTeX são alterados em Ajustes › Painel LaTeX. Qualquer botão pode inserir outro código e oferecer mais formas, e botões seus podem ser colocados nos lugares vazios das páginas. O botão de engrenagem à direita das abas de baixo do painel abre essa categoria na página do botão cujo código foi inserido por último, “Editar botão…” no menu de um botão (clique nele com a tecla Control pressionada) a abre com esse botão selecionado, e “Adicionar botão…” no menu de um lugar vazio a abre com esse lugar selecionado. “Mostrar Painel LaTeX”, no topo da categoria, mostra o painel.</p>
+<h1><a name="latexpanel"></a>Modificar o Painel LaTeX</h1>
+<p>Os botões do Painel LaTeX são alterados em Ajustes › Painel LaTeX. As alterações são salvas à medida que são feitas e aparecem no painel na hora. “Editar botão…” no menu de um botão do painel (clique nele com a tecla Control pressionada) abre esta categoria com esse botão selecionado, e “Adicionar botão…” no menu de um lugar vazio adiciona ali um botão seu. O botão de engrenagem do painel abre a categoria na página do botão cujo código foi inserido por último. “Mostrar Painel LaTeX” no canto inferior esquerdo mostra o painel, e “Ocultar Painel LaTeX” o oculta.</p>
 
 <h2>Escolher um botão</h2>
-<p>Escolha uma página com as duas fileiras de abas, como no painel, e depois clique em um botão ou vá até ele com as teclas de seta; nada é inserido em um documento. Os botões estão organizados como no painel. Um ponto no canto superior esquerdo de um botão marca um botão alterado em relação ao padrão, e um triângulo ali, um botão seu; uma seta no canto inferior direito marca um botão com duas ou mais formas com texto. Escolher uma forma com a seta do painel não conta como alteração.</p>
-<p>Digite em “Buscar comandos” para listar os botões de todas as páginas, incluindo os seus, pelo nome, pelos nomes das formas no idioma em que o TeXShop é mostrado, pelo código que inserem e por outros nomes dos comandos, como <code>\rightarrow</code> para <code>\to</code>. Selecione um resultado para ir até o botão.</p>
+<p>Escolha uma página com as duas fileiras de abas, como no painel, e clique em um botão; nada é inserido em nenhum documento. Digite no campo de busca acima dos botões para encontrar botões pelo conteúdo ou pelo título: os outros botões ficam esmaecidos, e cada aba indica quantos botões da sua página foram encontrados. Um ponto marca um botão que vem com o TeXShop cujo conteúdo foi alterado. Os botões seus são azul-claros, com um triângulo no canto superior esquerdo.</p>
 
-<h2>Formas e texto inserido</h2>
-<p>“Formas” lista as formas do botão selecionado, cada uma com o código que insere. O botão de opção de uma linha escolhe a forma que o botão mostra e insere; escolhê-la aqui não insere nada. Abaixo da lista, + adiciona uma forma, − apaga a selecionada e o menu … tem “Duplicar”, “Mover para cima” e “Mover para baixo”; as linhas também podem ser arrastadas. A ordem da lista é a ordem do menu da seta do painel. Uma forma sem texto aparece como “(Vazio)”, e o painel não a oferece. “Padrão” depois de uma linha marca a forma padrão do botão, a que ele insere enquanto nenhuma outra forma estiver escolhida e a que “Redefinir o botão para o padrão” restaura.</p>
-<p>O botão insere a forma escolhida, aqui ou com a seta do painel, se ela tiver texto; caso contrário, a forma padrão, se ela estiver lá e tiver texto; caso contrário, a primeira forma da lista que tiver texto. Enquanto nenhuma forma estiver escolhida, escolher no painel a forma que substitui a forma padrão não escolhe nada, e o botão volta à forma padrão assim que ela estiver lá com texto de novo. Enquanto a forma escolhida estiver vazia, escolher a forma que a substitui escolhe essa forma no lugar dela. Apagar a forma escolhida faz com que nenhuma forma fique escolhida. Uma forma escolhida com a seta do painel só fica escolhida quando é inserida no documento e os ajustes podem ser salvos.</p>
-<p>“Texto inserido” é o código da forma selecionada. Nele, <code>#SEL#</code> representa o texto selecionado, <code>#INS#</code> marca para onde vai o ponto de inserção e <code>#PASTE#</code> representa o texto da área de transferência; eles aparecem como fichas. Uma marca (•) e uma marca com nota (•‹nota›) são inseridas como estão, para que Editar › Marcas › Próxima marca as selecione; a marca aparece como uma ficha, seguida da nota. O menu “Inserir” ao lado do campo acrescenta todos esses itens, entre eles “Marca” e “Marca com nota”, e o botão ? os explica, com “Como usar as marcas…” para saber mais. Por exemplo, <code>\frac{#SEL##INS#}{•}</code> coloca o texto selecionado no numerador, com o ponto de inserção depois dele, e uma marca no denominador.</p>
-<p>As alterações são salvas à medida que você as faz e aparecem no painel imediatamente. Editar › Desfazer (<kbd>⌘Z</kbd>) as anula.</p>
+<h2>Formas</h2>
+<p>A lista mostra as formas do botão selecionado. Na coluna “Frente”, escolha a forma que o botão mostra e insere; isso não conta como alteração. “Exibir” mostra o ícone ou o título de cada forma, e “Conteúdo” o texto que ela insere. Abaixo da lista, + adiciona uma forma e − remove a selecionada. Em um botão que vem com o TeXShop, + oferece “Nova Forma” e cada forma padrão removida, que volta ao seu lugar na lista.</p>
 
-<h2>Botões seus nos lugares vazios</h2>
-<p>Os lugares vazios das páginas são desenhados com contorno pontilhado e +; a página Documento tem doze. Clique em um deles para adicionar ali um botão seu e depois dê a ele um nome em “Nome do botão” e o código em “Texto inserido”. Quando “Nome do botão” está vazio, o botão mostra o comando que insere. Arraste o botão para outro lugar vazio da mesma página para movê-lo, e clique em “Apagar botão”, que aparece no lugar de “Redefinir o botão para o padrão”, para apagá-lo. Os botões que vêm com o TeXShop não podem ser movidos. No painel, um botão seu mostra o nome dele, com um pequeno triângulo no canto, e os lugares vazios não mostram nada.</p>
+<h2>Conteúdo, exibição e descrição</h2>
+<p>“Conteúdo” é o texto que a forma selecionada insere. O texto selecionado, o ponto de inserção depois de inserir, o texto da área de transferência, quebras de linha, tabulações e marcas são mostrados como fichas; o menu “Inserir” ao lado do campo os adiciona, e também “Marca com nota”. Option-Return digita uma quebra de linha e Option-Tab uma tabulação. Uma marca (•) é inserida como está, para que Editar › Marcas › Próxima marca a selecione.</p>
+<p>Em “Exibir”, escolha entre “Título” e “Ícone”. Com “Título”, o botão mostra o título digitado em “Título”; se estiver vazio, o título é feito a partir do conteúdo. Com “Ícone”, o botão mostra um ícone: clique nele para escolher outro em uma janela, onde “LaTeX” tem as imagens do painel e modelos de fórmulas e “Símbolos” tem símbolos, e o campo de busca os filtra por nome ou conteúdo. Escolher “Ícone” para uma forma que ainda não tem ícone abre a janela na hora. Alterar o conteúdo não altera o título, o ícone nem a descrição.</p>
+<p>“Descrição” diz para que serve a forma; o painel a mostra no menu da divisa e na dica do botão.</p>
 
-<h2>Voltar aos padrões</h2>
-<p>“Redefinir o botão para o padrão” devolve o botão selecionado ao código e às formas padrão, com a forma padrão escolhida; também pode ser clicado quando apenas outra forma foi escolhida. “Redefinir tudo para os padrões…” redefine todos os botões; os atuais são guardados antes em <code>~/Library/TeXShop/Backups</code>.</p>
+<h2>Restaurar e apagar</h2>
+<p>“Restaurar Padrão…” devolve a um botão que vem com o TeXShop seu conteúdo e suas formas padrão, com a forma padrão na frente. “Apagar Botão…” apaga um botão seu; um botão em que nada está escrito é apagado sem perguntar. Nenhuma das duas ações pode ser desfeita.</p>
 
-<h2>Exportar e importar</h2>
-<p>“Exportar…” salva os botões em um arquivo <code>.plist</code>. “Importar…” substitui os botões pelos de um arquivo desse tipo, por exemplo em outro Mac; os atuais são guardados antes em <code>~/Library/TeXShop/Backups</code>.</p>
-<p>“Mostrar sempre o contorno dos botões” mostra o contorno de todos os botões do painel o tempo todo, e não só sob o ponteiro.</p>
+<h2>Botões seus</h2>
+<p>Os lugares vazios das páginas são desenhados com um contorno pontilhado e +; a página Documento tem doze. Clique em um deles para adicionar ali um botão seu. Arraste um botão seu para um lugar vazio da mesma página para movê-lo, ou sobre outro botão seu para trocar os dois. Os botões que vêm com o TeXShop não podem ser movidos. No painel, um botão seu tem um pequeno triângulo no canto, e os lugares vazios não mostram nada.</p>
 
-<h2>Ajustes alterados por uma versão mais nova</h2>
-<p>Se uma versão mais nova do TeXShop alterou esses ajustes, ou se eles não puderem ser lidos, a categoria avisa acima dos botões, e eles não podem ser editados. “Importar…” ou “Redefinir tudo para os padrões…” os torna editáveis de novo; os ajustes atuais são movidos antes para <code>~/Library/TeXShop/Backups</code>.</p>
-
+<h2>Documento de teste</h2>
+<p>“Testar” insere a forma selecionada na lista no documento de teste embaixo, como faz uma janela de código-fonte. Editar › Desfazer (<kbd>⌘Z</kbd>) a remove. Nada é inserido nos seus documentos.</p>
 <h2>O método anterior: completion.plist</h2>
-<p>As versões anteriores do TeXShop guardavam o código dos botões no arquivo <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, que era editado à mão. Quando esta versão do TeXShop é iniciada pela primeira vez, ela incorpora uma única vez os botões personalizados desse arquivo e as formas escolhidas no painel: um botão personalizado alterado em relação ao que vinha com o TeXShop passa a ser um botão seu em um lugar vazio da página Documento. Os outros botões começam como esta versão os traz; as alterações feitas neles ficam no arquivo e podem ser refeitas em Ajustes › Painel LaTeX. Alterações posteriores no arquivo não são usadas, e “Importar…” não o lê; altere os botões em Ajustes › Painel LaTeX. As versões anteriores do TeXShop continuam usando o arquivo.</p>
+<p>As versões anteriores do TeXShop guardavam o código dos botões no arquivo <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, que era editado à mão. Quando esta versão do TeXShop é iniciada pela primeira vez, ela incorpora uma única vez os botões personalizados desse arquivo e as formas escolhidas no painel: um botão personalizado alterado em relação ao que vinha com o TeXShop passa a ser um botão seu em um lugar vazio da página Documento. Os outros botões começam como esta versão os traz; as alterações feitas neles ficam no arquivo e podem ser refeitas em Ajustes › Painel LaTeX. Alterações posteriores no arquivo não são usadas; altere os botões em Ajustes › Painel LaTeX. As versões anteriores do TeXShop continuam usando o arquivo.</p>
 </main>
 </body>
 </html>

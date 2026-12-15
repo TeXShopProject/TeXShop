@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modifying the LaTeX Panel</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX Panel; Settings; buttons; shapes; default shape; marks; empty places; Custom buttons; export; import; reset; completion.plist">
+<meta name="description" content="LaTeX Panel; Settings; buttons; shapes; front shape; content; title; icon; description; marks; empty places; buttons of your own; restore default; test document; completion.plist">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -22,34 +22,30 @@
 </ul>
 </nav>
 <main id="content">
-<h1>Modifying the LaTeX Panel</h1>
-<p>The buttons of the LaTeX Panel are changed in Settings › LaTeX Panel. Any button can insert other code and offer more shapes, and buttons of your own can be put in the empty places of the pages. The gear button at the right end of the lower tabs of the panel opens this category at the page of the button whose code was inserted last, Edit Button… in the menu of a button (Control-click it) opens it with that button selected, and Add Button… in the menu of an empty place opens it with that place selected. Show LaTeX Panel at the top of the category shows the panel.</p>
+<h1><a name="latexpanel"></a>Modifying the LaTeX Panel</h1>
+<p>The buttons of the LaTeX Panel are changed in Settings › LaTeX Panel. Changes are saved as you make them and show in the panel at once. Edit Button… in the menu of a button of the panel (Control-click it) opens this category with that button selected, and Add Button… in the menu of an empty place adds a button of your own there. The gear button of the panel opens the category at the page of the button whose code was inserted last. Show LaTeX Panel at the lower left shows the panel, and Hide LaTeX Panel hides it.</p>
 
 <h2>Choosing a button</h2>
-<p>Choose a page with the two rows of tabs, as in the panel, then click a button or move to it with the arrow keys; nothing is inserted into a document. The buttons are arranged as in the panel. A dot in the upper left corner of a button marks a button changed from its default, and a triangle there a button of your own; a chevron in the lower right corner marks a button with two or more shapes that have text. Choosing a shape with the chevron of the panel does not count as a change.</p>
-<p>Type in Search Commands to list the buttons of all pages, your own included, by their names, the names of their shapes in the language TeXShop is shown in, the code they insert, and other names of their commands, such as <code>\rightarrow</code> for <code>\to</code>. Select a result to go to its button.</p>
+<p>Choose a page with the two rows of tabs, as in the panel, then click a button; nothing is inserted into a document. Type in the search field above the buttons to find buttons by their content or title: the other buttons are dimmed, and each tab tells how many buttons of its page are found. A dot marks a button TeXShop comes with whose content was changed. Buttons of your own are light blue, with a triangle in the upper left corner.</p>
 
-<h2>Shapes and inserted text</h2>
-<p>Shapes lists the shapes of the selected button, each with the code it inserts. The radio button of a row chooses the shape the button shows and inserts; choosing it here inserts nothing. Below the list, + adds a shape, − deletes the selected one, and the … menu has Duplicate, Move Up and Move Down; rows can also be dragged. The order of the list is the order of the chevron menu of the panel. A shape without text is shown as (Empty), and the panel does not offer it. Default after a row marks the default shape of the button, the one it inserts while no other shape is chosen and the one Reset Button to Default returns to.</p>
-<p>The button inserts the shape chosen, here or with the chevron of the panel, if it has text; otherwise its default shape, if that is there and has text; otherwise the first shape of the list that has text. While no shape is chosen, choosing in the panel the shape that stands in for the default shape chooses nothing, and the button returns to the default shape once that is there with text again. While the shape chosen is empty, choosing the shape that stands in for it chooses that shape instead. Deleting the shape chosen leaves no shape chosen. A shape chosen with the chevron of the panel is chosen only when it is inserted into the document and the settings can be saved.</p>
-<p>Inserted Text is the code of the selected shape. In it, <code>#SEL#</code> stands for the selected text, <code>#INS#</code> marks where the insertion point goes, and <code>#PASTE#</code> stands for the text on the clipboard; they are shown as tokens. A mark (•) and a mark with a note (•‹note›) are inserted as they are, for Edit › Marks › Next Mark to select; the mark is shown as a token, followed by its note. The Insert menu beside the field adds all of these, Mark and Mark with Note among them, and the ? button explains them, with How to Use Marks… for more. For example, <code>\frac{#SEL##INS#}{•}</code> puts the selected text in the numerator, with the insertion point after it, and a mark in the denominator.</p>
-<p>Changes are saved as you make them and show in the panel at once. Edit › Undo (<kbd>⌘Z</kbd>) takes them back.</p>
+<h2>Shapes</h2>
+<p>The list shows the shapes of the selected button. In the Front column, choose the shape the button shows and inserts; this does not count as a change. Display shows the icon or title of each shape, and Content the text it inserts. Below the list, + adds a shape and − removes the selected one. For a button TeXShop comes with, + offers New Shape and each default shape that was removed, which goes back to its place in the list.</p>
 
-<h2>Buttons of your own in the empty places</h2>
-<p>The empty places of the pages are drawn with a dotted outline and +; the Document page has twelve. Click one to add a button of your own there, then give it a name in Button Name and its code in Inserted Text. When Button Name is empty, the button shows the command it inserts. Drag the button to another empty place of the same page to move it, and click Delete Button, which takes the place of Reset Button to Default, to delete it. The buttons TeXShop comes with cannot be moved. In the panel, a button of your own shows its name, with a small triangle in its corner, and the empty places show nothing.</p>
+<h2>Content, display and description</h2>
+<p>Content is the text the selected shape inserts. The selected text, the insertion point after inserting, the text on the clipboard, line breaks, tabs and marks are shown as tokens; the Insert menu beside the field adds them, and Mark with Note too. Option-Return types a line break and Option-Tab a tab. A mark (•) is inserted as it is, for Edit › Marks › Next Mark to select.</p>
+<p>Display chooses between Title and Icon. With Title, the button shows the title typed in Title; when that is empty, the title is made from the content. With Icon, the button shows an icon: click it to choose another in a sheet, where LaTeX has the pictures of the panel and templates of formulas and Symbols has symbols, and the search field filters them by name or content. Choosing Icon for a shape with no icon yet opens the sheet at once. Changing the content does not change the title, icon or description.</p>
+<p>Description tells what the shape is for; the panel shows it in the menu of the chevron and in the tooltip of the button.</p>
 
-<h2>Returning to the defaults</h2>
-<p>Reset Button to Default returns the selected button to its default code and shapes, with its default shape chosen; it can also be clicked when only another shape was chosen. Reset All to Defaults… returns all the buttons; the present ones are saved in <code>~/Library/TeXShop/Backups</code> first.</p>
+<h2>Restoring and deleting</h2>
+<p>Restore Default… returns a button TeXShop comes with to its default content and shapes, with its default shape in front. Delete Button… deletes a button of your own; a button with nothing written in it is deleted without asking. Neither can be undone.</p>
 
-<h2>Exporting and importing</h2>
-<p>Export… saves the buttons in a <code>.plist</code> file. Import… replaces the buttons with those of such a file, for example on another Mac; the present ones are saved in <code>~/Library/TeXShop/Backups</code> first.</p>
-<p>Always Show Button Outlines shows the outline of every button of the panel all the time, not only under the pointer.</p>
+<h2>Buttons of your own</h2>
+<p>The empty places of the pages are drawn with a dotted outline and +; the Document page has twelve. Click one to add a button of your own there. Drag a button of your own to an empty place of the same page to move it, or onto another button of your own to swap the two. The buttons TeXShop comes with cannot be moved. In the panel, a button of your own has a small triangle in its corner, and the empty places show nothing.</p>
 
-<h2>Settings changed by a newer version</h2>
-<p>If a newer version of TeXShop has changed these settings, or they cannot be read, the category says so above the buttons and they cannot be edited. Import… or Reset All to Defaults… makes them editable again; the present settings are moved to <code>~/Library/TeXShop/Backups</code> first.</p>
-
+<h2>Test Document</h2>
+<p>Test inserts the shape selected in the list into the test document at the bottom, as a source window does. Edit › Undo (<kbd>⌘Z</kbd>) takes it back. Nothing is inserted into your documents.</p>
 <h2>The earlier method: completion.plist</h2>
-<p>Earlier versions of TeXShop kept the code of the buttons in the file <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, which was edited by hand. When this version of TeXShop starts for the first time, it takes in the custom buttons of that file, and the shapes chosen in the panel, once: a custom button changed from the one TeXShop came with becomes a button of your own in an empty place of the Document page. The other buttons start as this version has them; changes made to them in the file stay there, and can be made again in Settings › LaTeX Panel. Later changes to the file are not used, and Import… does not read it; change the buttons in Settings › LaTeX Panel. Earlier versions of TeXShop still use the file.</p>
+<p>Earlier versions of TeXShop kept the code of the buttons in the file <code>~/Library/TeXShop/LatexPanel/completion.plist</code>, which was edited by hand. When this version of TeXShop starts for the first time, it takes in the custom buttons of that file, and the shapes chosen in the panel, once: a custom button changed from the one TeXShop came with becomes a button of your own in an empty place of the Document page. The other buttons start as this version has them; changes made to them in the file stay there, and can be made again in Settings › LaTeX Panel. Later changes to the file are not used; change the buttons in Settings › LaTeX Panel. Earlier versions of TeXShop still use the file.</p>
 </main>
 </body>
 </html>
