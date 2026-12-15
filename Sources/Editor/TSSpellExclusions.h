@@ -67,6 +67,9 @@
 /*" Length of the original text this mask was made from. "*/
 @property (nonatomic, readonly) NSUInteger originalLength;
 
+/*" The original text this mask was made from. "*/
+@property (nonatomic, readonly, copy) NSString *original;
+
 @end
 
 
@@ -83,8 +86,18 @@
 + (NSString *)bundledRulesPath;
 
 /*" Create ~/Library/TeXShop/SpellCheck and copy the bundled default rules file
-    there if the user has none. "*/
+    there if the user has none, or if the user's is an unedited earlier one. "*/
 + (void)installDefaultRulesIfNeeded;
+
+/*" Replace the rules file at `path` by the one at `bundledPath` if it is still
+    exactly a rules file that an earlier version of TeXShop put in place, so
+    that people who never edited it get the current rules. The earlier file is
+    kept in ~/Library/TeXShop/Backups. An edited file, one saved meanwhile, and
+    a link are left as they are. Returns YES if the file was replaced. "*/
++ (BOOL)updateUnchangedRulesAtPath:(NSString *)path bundledPath:(NSString *)bundledPath;
+#ifdef TSSPELL_STANDALONE_TEST
++ (void)setRulesUpdateStepHandler:(void (^)(NSString *step))handler;
+#endif
 
 - (instancetype)initWithRulesFile:(NSString *)path;
 - (instancetype)initWithRulesText:(NSString *)text;
