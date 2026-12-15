@@ -65,7 +65,6 @@
 "AdvancedFind.FindHistory" = "検索履歴";
 "AdvancedFind.FindLabel" = "検索:";
 "AdvancedFind.Found" = "%lu件一致";
-"AdvancedFind.Highlight" = "ハイライト";
 "AdvancedFind.HighlightAll" = "すべてハイライト";
 "AdvancedFind.History" = "最近使った文字列";
 "AdvancedFind.IgnoreCase" = "大文字と小文字を区別しない";

@@ -12,7 +12,6 @@
   "LaTeX File" = "LaTeX文件";
   "ConTeXt File" = "ConTeXt文件";
   "HTML File" = "HTML文件";
-  "TEXI File" = "TEXI文件";
   "mp" = "mp";
   "sty" = "sty";
   "cls" = "cls";
@@ -57,7 +56,6 @@
   "skt" = "skt";
   "py" = "Python文件";
   NSStringPboardType = "UTF-8纯文本";
-  "md" = "md";
   "Plain Text" = "纯文本";
   "Any File" = "任意文件";
   

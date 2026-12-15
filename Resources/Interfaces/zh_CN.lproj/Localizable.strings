@@ -17,22 +17,18 @@
     "Copy Format" = "拷贝格式";
     "Currently open files retain their old encoding." = "\U5f53\U524d\U6253\U5f00\U7684\U6587\U4ef6\U4ecd\U4fdd\U7559\U65e7\U7684\U7f16\U7801\U3002";
     "Display Format" = "\U663e\U793a\U6837\U5f0f";
-    "Do you want to save macros?" = "你想保存宏吗？";
     "Don't Save" = "不保存";
     "Drag && Drop" = "拖放";
     Edit = "\U7f16\U8f91";
     Error = "\U9519\U8bef";
     File = "\U6587\U4ef6";
-    "Goto Error" = "\U8f6c\U5230\U9519\U8bef";
     "Hard Wrap" = "\U786c\U6362\U884c";
-    Help = "\U5e2e\U52a9";
     Indent = "\U7f29\U8fdb";
     "Info: %@" = "信息：%@";
     "LaTeX Panel..." = "LaTeX面板…";
 "Edit LaTeX Panel Buttons…" = "编辑 LaTeX 面板按钮…";
     Macros = "\U5b8f";
     Magnification = "放大率";
-    "Magnification Panel" = "放大率面板";
     "Matrix Panel..." = "矩阵面板…";
     "Newline Removal" = "\U5220\U9664\U65b0\U884c";
     "Omit Shell Escape" = "\U5ffd\U7565Shell Escape";
@@ -40,32 +36,20 @@
     "Open for Editing..." = "打开以编辑…";
     "Open for Preview..." = "打开以预览…";
     "Page Number" = "\U9875\U7801";
-    "Page Number Panel" = "\U9875\U7801\U9762\U677f";
     "Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@" = "路径：%@\n文件大小：%d字节\n创建日期：%@\n修改日期：%@";
     Preview = "\U9884\U89c8";
-    "Print Source..." = "打印源代码…";
-    "Print..." = "打印…";
-    RotateClockwise = "\U987a\U65f6\U9488\U65cb\U8f6c";
-    RotateCounterclockwise = "\U9006\U65f6\U9488\U65cb\U8f6c";
-    Save = "保存";
-    "Save Spot" = "保存位置";
     "Save selection to file..." = "保存选区到文件…";
-    "Set Project Root..." = "设置项目根文件…";
     ShowFullPath = "\U663e\U793a\U5b8c\U6574\U8def\U5f84";
     Sync = "\U540c\U6b65";
     "Sync Marks" = "\U540c\U6b65\U6807\U8bb0";
     Tags = "标签";
     Template = "\U6a21\U677f";
-    "The file encoding changed; characters can be lost if the wrong encoding is used." = "\U6587\U4ef6\U7f16\U7801\U5df2\U66f4\U6539\Uff0c\U5982\U679c\U4f7f\U7528\U9519\U8bef\U7684\U7f16\U7801\U5c06\U4f1a\U5bfc\U81f4\U5b57\U7b26\U4e22\U5931\U3002";
     "The source LaTeX document cannot be found." = "找不到LaTeX源文稿。";
     "This file was opened with IsoLatin9 encoding." = "\U672c\U6587\U4ef6\U4ee5IsoLatin9\U897f\U6587\U7f16\U7801\U6253\U5f00\U3002";
-    "This version of TeXShop requires Mac OS X 10.4 or higher. Use TeXShop 1.37 instead." = "\U672c\U7248TeXShop\U9700\U8981Mac OS X 10.4\U6216\U66f4\U9ad8\U7248\U672c\U3002\U8bf7\U4f7f\U7528TeXShop 1.37\U3002";
-    ToolbarItems = "\U5de5\U5177\U680f\U9879\U76ee";
     Typeset = "\U6392\U7248";
     "Typesetting engine cannot be found." = "\U627e\U4e0d\U5230\U6392\U7248\U5f15\U64ce\U3002";
     Uncomment = "\U53d6\U6d88\U6ce8\U91ca";
     Unindent = "\U53d6\U6d88\U7f29\U8fdb";
-    Warning = "\U8b66\U544a";
     "Warning: Using Shell Escape" = "警告：正在使用Shell Escape";
     "Your current setting of %@ will be replaced. OK?" = "你当前%@的设置将会被替换。确定吗？";
     "Convert" = "转换";
@@ -91,9 +75,6 @@
 "deprecated" = "已弃用";
 "Unknown encoding; using UTF-8." = "未知编码；使用UTF-8编码。";
 "Source" = "源代码";
-"<<Close All - unlocalized>>" = "全部关闭";
-"Close All" = "全部关闭";
-"File Already Exists" = "文件已存在";
 "Labels" = "引用标签";
 "New Tag" = "新增标签";
 "Split Window" = "分割窗口";
@@ -161,10 +142,6 @@
 "Continue Editing" = "继续编辑";
 "Restore This Field" = "恢复此栏";
 "The theme could not be saved. Its last saved colors have been restored." = "无法保存主题。已恢复上次保存的颜色。";
-"Choose another theme name. Names beginning with a dot, path separators, control characters, and symbolic links are not allowed." = "请指定其他主题名称。不允许使用以点开头的名称、路径分隔符、控制字符或符号链接。";
-"The new theme could not be saved. The original theme is unchanged." = "无法保存新主题。原主题未更改。";
-
-"Reopen Settings or select a readable theme before editing or duplicating it." = "请先重新打开设置或选择可读取的主题，然后再编辑或复制。";
 
 "Back" = "返回";
 
@@ -210,23 +187,15 @@
 /* Number of key search results, announced by VoiceOver. */
 "Matches: %lu" = "匹配项：%lu";
 
-"The theme “%@” already exists. Replace it?" = "主题“%@”已存在。要替换吗？";
-
-"Replace" = "替换";
-
-"Appearance" = "外观";
 "Use LaTeX-aware spell checking (recommended)" = "使用考虑LaTeX语法的拼写检查（推荐）";
 "Key Bindings" = "按键绑定";
 "Edit Command Completion…" = "编辑命令补全文件…";
-"Command Completion" = "命令补全";
 
 "Install TeX Live or MacTeX, then choose Detect Paths in Settings > Typesetting." = "请安装TeX Live或MacTeX，然后在设置 > 排版中选择“自动检测路径”。";
 "Ghostscript was not found. Install Ghostscript, then choose Detect Paths in Settings > Typesetting." = "未找到Ghostscript。请安装Ghostscript，然后在设置 > 排版中选择“自动检测路径”。";
 
 
 "This key is reserved for command completion." = "此按键已保留用于命令补全。";
-
-"Encoding" = "字符编码";
 
 
 /* Page label in the corner of a link popup; %@ is the page label given in the PDF */

@@ -94,8 +94,6 @@ def strings(language):
                           check=True, capture_output=True).stdout
     return json.loads(data)
 SAME = [('PreviousPageButton', 'PreviousPageButtonKIT', 'all'), ('NextPageButton', 'NextPageButtonKIT', 'all'),
-        # The second pair of page buttons of the image window says "Alternate" in the sheet.
-        ('PreviousPage', 'PreviousPageButtonKIT', 'label tooltip'), ('NextPage', 'NextPageButtonKIT', 'label tooltip'),
         ('GotoPage', 'GotoPageKIT', 'all'), ('Magnification', 'MagnificationKIT', 'all'),
         ('GotoPageSplit', 'GotoPageKIT', 'all'), ('MagnificationSplit', 'MagnificationKIT', 'all'), ('MouseMode', 'MouseModeKIT', 'label palette')]
 problems = []
@@ -105,7 +103,7 @@ for path in sorted((root/'Resources/Interfaces').glob('*.lproj/ToolbarItems.stri
     if args.mutation == 'pt-image-name' and language == 'pt':
         table['tiLabelGotoPage'] = 'Ir para pág.'
     if args.mutation == 'ja-image-tooltip' and language == 'ja':
-        table['tiToolTipPreviousPage'] = '前のページへ移動します'
+        table['tiToolTipPreviousPageButton'] = '前のページへ移動します'
     for old, new, kinds in SAME:
         for kind, prefix in (('label', 'tiLabel'), ('palette', 'tiPaletteLabel'), ('tooltip', 'tiToolTip')):
             if kinds != 'all' and kind not in kinds.split():
