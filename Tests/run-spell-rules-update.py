@@ -21,14 +21,15 @@ for commit, path in versions:
     if data and data != current:
         earlier.setdefault(data, commit[:9])
 assert earlier, 'no earlier rules files in the history'
-# The list in the source has exactly the earlier versions.
+# The list in the source has every earlier version. A tree that takes the changes of another in one
+# piece has fewer versions in its history than are listed; the others do no harm.
 source = (root / 'Sources/Editor/TSSpellExclusions.m').read_text()
 body = source[source.index('TSEarlierBundledRules(void)'):]
 listed = set(re.findall(r'@"([0-9a-f]{64})"', body[:body.index(']];')]))
 history = {hashlib.sha256(data).hexdigest() for data in earlier}
-if listed != history:
-    raise SystemExit('FAIL: the earlier rules files listed in TSSpellExclusions.m are not those of the history: '
-                     f'missing {sorted(history - listed)}, not in the history {sorted(listed - history)}')
+if history - listed:
+    raise SystemExit('FAIL: earlier rules files of the history are not listed in TSSpellExclusions.m: '
+                     f'{sorted(history - listed)}')
 with tempfile.TemporaryDirectory(prefix='texshop-spell-rules-update-') as td:
     t = Path(td)
     files = []
