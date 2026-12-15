@@ -17,6 +17,8 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import "MemoryDefaults.h"
+#import "TSFontSupport.h"
+#import "TSAdvancedFindFieldStyle.h"
 #define COLUMNID_NAME @"Name"
 #define COLUMNID_KEY @"Key"
 #define NEW_ITEM_NAME @"New Item"
@@ -704,6 +706,55 @@ static void CheckContents(TSMacroEditor *owner, NSWindow *window) {
         REQUIRE(!NSIntersectsRect(NSInsetRect(v.frame,.5,.5),scroll.frame));
     }
 }
+// The test document, in its titled box, between Test and the row of Insert, as wide as the fields; while a message
+// shows, under it (the messages are checked with it).
+// Test inserts a text macro into the test document; while the macro is an AppleScript one, which it runs, it is
+// Run Script, in full and in its place, and Test again for a text macro or with nothing to test.
+static void CheckRunScriptTitle(TSMacroEditor *owner) {
+    NSButton *test=[owner valueForKey:@"testButton"]; NSTextView *contents=[owner valueForKey:@"contentTextView"]; NSView *main=owner.editorView;
+    NSWindow *window=[owner valueForKey:@"window"]; NSString *title=owner.testButtonTitle; NSRect frame=window.frame;
+    REQUIRE(title.length>0 && ![title isEqual:NSLocalizedString(@"Run Script",@"")]);
+    BOOL enabled=test.enabled; NSString *saved=contents.string, *initial=test.title;
+    test.enabled=YES;
+    for(NSString *script in @[@"--applescript\nbeep",@"-- AppleScript direct\nbeep"]) {
+        contents.string=script; [owner syncTestButtonTitle];
+        REQUIRE([test.title isEqual:NSLocalizedString(@"Run Script",@"")]);
+        NSRect b=test.frame;
+        if(NSWidth(b)<ceil(test.fittingSize.width) || !NSContainsRect(main.bounds,b) || fabs(NSMaxX(b)-(NSWidth(main.bounds)-TSDialogMargin))>=.5) fprintf(stderr,"RUN SCRIPT %s fitting %.1f in %s\n",NSStringFromRect(b).UTF8String,test.fittingSize.width,NSStringFromRect(main.bounds).UTF8String);
+        REQUIRE(NSWidth(b)>=ceil(test.fittingSize.width) && NSContainsRect(main.bounds,b) && fabs(NSMaxX(b)-(NSWidth(main.bounds)-TSDialogMargin))<.5);
+        REQUIRE(NSMinX(b)>=NSMinX(owner.testDocumentBox.frame) && fabs(NSMinY(owner.testDocumentBox.frame)-(NSMaxY(b)+TSMacroTestDocumentGap))<.5);
+    }
+    contents.string=@"\\emph{#SEL#}"; [owner syncTestButtonTitle];
+    REQUIRE([test.title isEqual:title]);
+    contents.string=@"--applescript\nbeep"; test.enabled=NO; [owner syncTestButtonTitle];
+    REQUIRE([test.title isEqual:title]);
+    // As it was: the harness's own stand-in for choosing a macro does not ask for the title.
+    test.enabled=enabled; contents.string=saved; test.title=initial; [owner layoutDialogButtons];
+    // The window is wide enough for Run Script as it is.
+    REQUIRE(NSEqualRects(frame,window.frame));
+}
+// What #SEL# takes in the test document is in sight: the whole selection, at its place in the text, inside the
+// visible part of the text.
+static void CheckTestDocumentSelectionVisible(TSMacroEditor *owner) {
+    NSTextView *text=owner.testDocument.textView; NSLayoutManager *layout=text.layoutManager;
+    REQUIRE(text.selectedRange.length>0 && text.font.pointSize==TSDefaultDocumentFontSize);
+    NSRange glyphs=[layout glyphRangeForCharacterRange:text.selectedRange actualCharacterRange:NULL];
+    NSRect selection=NSOffsetRect([layout boundingRectForGlyphRange:glyphs inTextContainer:text.textContainer],text.textContainerOrigin.x,text.textContainerOrigin.y);
+    NSRect visible=text.visibleRect;
+    if(!NSContainsRect(visible,selection)) fprintf(stderr,"SELECTION %s outside %s (box %s)\n",NSStringFromRect(selection).UTF8String,NSStringFromRect(visible).UTF8String,NSStringFromRect(owner.testDocumentBox.frame).UTF8String);
+    REQUIRE(NSHeight(visible)>0 && NSContainsRect(visible,selection));
+}
+static void CheckTestDocument(TSMacroEditor *owner) {
+    NSBox *box=owner.testDocumentBox; NSView *main=owner.editorView; NSButton *test=[owner valueForKey:@"testButton"];
+    REQUIRE(box && box.superview==main && !box.hidden && box.titlePosition==NSAtTop && owner.testDocument.superview==box && [box.title isEqual:NSLocalizedString(@"Test Document",@"")]);
+    REQUIRE(owner.testDocument.textView.accessibilityLabel.length>0 && [owner.testDocument.textView.string isEqual:TSTestDocumentView.sampleText]);
+    CGFloat insertBottom=MIN(NSMinY(owner.insertPlaceholderButton.frame),NSMinY(owner.placeholdersButton.frame));
+    if(fabs(NSMaxY(box.frame)-(insertBottom-TSMacroTestDocumentGap))>=.5 || fabs(NSMinY(box.frame)-(NSMaxY(test.frame)+TSMacroTestDocumentGap))>=.5) fprintf(stderr,"TEST DOCUMENT %s, Insert bottom %.1f, Test %s\n",NSStringFromRect(box.frame).UTF8String,insertBottom,NSStringFromRect(test.frame).UTF8String);
+    REQUIRE(owner.shortcutStatusMark.hidden && fabs(NSMaxY(box.frame)-(insertBottom-TSMacroTestDocumentGap))<.5 && fabs(NSMinY(box.frame)-(NSMaxY(test.frame)+TSMacroTestDocumentGap))<.5);
+    REQUIRE(NSHeight(box.frame)>=TSMacroTestDocumentHeight-2*TSMacroTestDocumentGap+NSHeight(owner.shortcutStatus.frame));
+    REQUIRE(fabs(NSMinX(box.frame)-TSDialogMargin)<.5 && fabs(NSMaxX(box.frame)-(NSWidth(main.bounds)-TSDialogMargin))<.5);
+    CheckTestDocumentSelectionVisible(owner);
+}
 // What Insert offers and does, and what the help button lists: the placeholders of a TeX macro
 // and those of an AppleScript macro, each kind enabled for its own macros only.
 static void CheckPlaceholderControls(TSMacroEditor *owner) {
@@ -1208,6 +1259,9 @@ static void CheckReopening(const char *path) {
         window.releasedWhenClosed=NO; [window close];
     }
 }
+#ifdef TS_MANUAL_FIGURE
+#include "MacroManualFigure.inc"
+#endif
 int main(int argc,char **argv) { @autoreleasepool {
     memoryDefaults=[TSMemoryDefaults new];
     UseTestStrings();
@@ -1217,9 +1271,19 @@ int main(int argc,char **argv) { @autoreleasepool {
     // Make even an accidentally-visible nib incapable of ordering a window onscreen.
     method_setImplementation(class_getInstanceMethod(NSWindow.class,@selector(orderWindow:relativeTo:)),(IMP)NoOrder);
     Conflicts=[NSMapTable strongToStrongObjectsMapTable]; UseTestMenu();
+    // The test document in the source font TeXShop starts with (SF Mono, 13 points), whose lines are taller than those
+    // of the field style's own font: the selection is then lower in it, as for a new user.
+    TSTestDocumentView.styleProvider=^TSAdvancedFindFieldStyle *(BOOL dark) {
+        TSAdvancedFindFieldStyle *field=[TSAdvancedFindFieldStyle styleForAppearance:[NSAppearance appearanceNamed:dark?NSAppearanceNameDarkAqua:NSAppearanceNameAqua]];
+        return [[TSAdvancedFindFieldStyle alloc] initWithScheme:field.scheme texOptions:field.texOptions font:TSUsableDocumentFont(nil) textColor:field.textColor
+                                                backgroundColor:field.backgroundColor insertionPointColor:field.insertionPointColor selectionColor:field.selectionColor];
+    };
     [memoryDefaults setObject:@"414 289 585 100 0 0 1920 1080 " forKey:@"NSWindow Frame Macro Editor"];
     CGFloat savedHeight=0;
     if(getenv("TS_RENDER_DIR") && getenv("TS_RENDER_ONLY")) { RenderOnly(argv[1],@(getenv("TS_RENDER_ONLY"))); return 0; }
+#ifdef TS_MANUAL_FIGURE
+    RenderManualFigure(argv[1],@(argv[2]),@(argv[3]),@(argv[4]),@(argv[5])); return 0;
+#endif
     for(int round=0;round<4;round++) {
     TSMacroEditor *owner=[TSMacroEditor new]; Editor=owner;
     NSNib *nib=[[NSNib alloc] initWithNibData:[NSData dataWithContentsOfFile:@(argv[1])] bundle:nil];
@@ -1254,11 +1318,13 @@ int main(int argc,char **argv) { @autoreleasepool {
     NSOutlineView *rows=[owner valueForKey:@"outlineView"];
     CGFloat heightBefore=NSHeight(window.frame), minimumHeightBefore=window.minSize.height, contentsBefore=NSHeight([contentsOf(owner) enclosingScrollView].frame);
     [owner installSidebar];
-    // The window keeps its top edge and height; it is at least as wide as both parts need. Its smallest height
-    // is lower by what the contents gained (the name field and the labels): the contents keep their smallest height.
-    CGFloat gained=NSHeight([contentsOf(owner) enclosingScrollView].frame)-contentsBefore;
-    if(fabs(window.minSize.height-(minimumHeightBefore-gained))>=.5) fprintf(stderr,"MINIMUM HEIGHT %.1f, before %.1f, the contents gained %.1f\n",window.minSize.height,minimumHeightBefore,gained);
-    REQUIRE(fabs(NSMaxY(window.frame)-originalTop)<.1 && NSHeight(window.frame)==heightBefore && gained>0 && fabs(window.minSize.height-(minimumHeightBefore-gained))<.5);
+    // The window keeps its top edge, and its height unless it is lower than its new smallest height; it is at least as
+    // wide as both parts need. Its smallest height is lower by what the contents gained (the name field and the
+    // labels) and higher by what they gave the test document: the contents keep their smallest height.
+    CGFloat grown=NSHeight(window.frame)-heightBefore;
+    CGFloat gained=NSHeight([contentsOf(owner) enclosingScrollView].frame)-contentsBefore+TSMacroTestDocumentHeight-grown;
+    if(fabs(window.minSize.height-(minimumHeightBefore-gained+TSMacroTestDocumentHeight))>=.5) fprintf(stderr,"MINIMUM HEIGHT %.1f, before %.1f, the contents gained %.1f\n",window.minSize.height,minimumHeightBefore,gained);
+    REQUIRE(fabs(NSMaxY(window.frame)-originalTop)<.1 && NSHeight(window.frame)==MAX(heightBefore,window.minSize.height) && gained>0 && fabs(window.minSize.height-(minimumHeightBefore-gained+TSMacroTestDocumentHeight))<.5);
     NSSplitViewController *split=SplitOf(window);
     REQUIRE(fabs(window.minSize.width-(160+split.splitView.dividerThickness+split.splitViewItems[1].minimumThickness))<.5 && NSWidth(window.frame)>=window.minSize.width);
     REQUIRE(fabs(NSWidth(owner.sidebar.frame)-240)<.5 || NSWidth(window.frame)<240+split.splitView.dividerThickness+split.splitViewItems[1].minimumThickness+.5);
@@ -1292,6 +1358,8 @@ int main(int argc,char **argv) { @autoreleasepool {
         if(needed>label.bounds.size.height) fprintf(stderr,"MESSAGE %.0f > %.0f at width %.0f: %s\n",needed,label.bounds.size.height,label.bounds.size.width,text.UTF8String);
         REQUIRE(needed<=label.bounds.size.height);
         REQUIRE(!owner.shortcutStatusMark.hidden && NSContainsRect(host.bounds,owner.shortcutStatusMark.frame));
+        REQUIRE(NSHeight(owner.testDocumentBox.frame)>=TSMacroTestDocumentHeight-2*TSMacroTestDocumentGap);
+        CheckTestDocumentSelectionVisible(owner);
         for (NSView *v in host.subviews) if(v!=label && v!=owner.shortcutStatusMark && !v.hidden) { if([v isKindOfClass:NSScrollView.class]) REQUIRE(NSContainsRect(host.bounds,v.frame)); if(NSIntersectsRect(label.frame,v.frame)) fprintf(stderr,"OVERLAP %s %s label %s\n",NSStringFromClass(v.class).UTF8String,NSStringFromRect(v.frame).UTF8String,NSStringFromRect(label.frame).UTF8String); REQUIRE(!NSIntersectsRect(label.frame,v.frame)); }
         NSBitmapImageRep *rep=[window.contentView bitmapImageRepForCachingDisplayInRect:[window.contentView bounds]];[window.contentView cacheDisplayInRect:[window.contentView bounds] toBitmapImageRep:rep];
         REQUIRE(rep.pixelsWide>400 && rep.pixelsHigh>300 && !window.visible);
@@ -1299,11 +1367,14 @@ int main(int argc,char **argv) { @autoreleasepool {
     }
     [owner showShortcutStatus:nil]; host.appearance=nil;
     [window setFrame:frame display:NO]; [window.contentView layoutSubtreeIfNeeded];
+    CheckTestDocument(owner);
+    CheckRunScriptTitle(owner);
     CheckRemoveMenuShortcut(owner);
     { NSRect again=window.frame; [owner installShortcutStatus]; REQUIRE(NSEqualRects(again,window.frame)); }
     smallest=window.frame; smallest.size.height=window.minSize.height; [window setFrame:smallest display:NO];
     CheckEditor(owner,window);
-    { NSRect narrow=window.frame; narrow.size.width=window.minSize.width; [window setFrame:narrow display:NO]; CheckEditor(owner,window);
+    CheckTestDocument(owner);
+    { NSRect narrow=window.frame; narrow.size.width=window.minSize.width; [window setFrame:narrow display:NO]; CheckEditor(owner,window); CheckRunScriptTitle(owner);
       // At the narrowest, the sidebar at its narrowest and the rest as narrow as it can be.
       REQUIRE(fabs(NSWidth(owner.sidebar.frame)-160)<.5 && fabs(NSWidth(host.frame)-split.splitViewItems[1].minimumThickness)<.5); }
     for (NSView *v in host.subviews) if([v isKindOfClass:NSScrollView.class]) {

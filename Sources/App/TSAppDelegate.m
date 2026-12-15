@@ -74,6 +74,7 @@
 #import "TSAdvancedFindMenu.h"
 #import "TSSourceStatusBar.h"
 #import "TSAdvancedFindFieldStyle.h"
+#import "TSTestDocumentView.h"
 #import "TSSourceScannerOptions.h"
 #import "TSPreferenceEffects.h"
 #import "TSLibraryVersion.h"
@@ -156,6 +157,32 @@ static void TSInstallAdvancedFindFieldStyle(void)
         }];
 }
 // END Advanced Find field style
+
+// BEGIN test document style
+// The test document of the macro editor (TSTestDocumentView) is a source window of the light or the dark theme with
+// the settings of the moment: its font and colors, and the scanner options of a new source (TSSourceScannerOptions).
+static TSAdvancedFindFieldStyle *TSTestDocumentStyleForTheme(NSDictionary<NSString *, id> *theme, BOOL dark)
+{
+    TSAdvancedFindFieldStyle *style = TSAdvancedFindFieldStyleForTheme(theme, dark);
+    BOOL texAwareSpelling = [SUD boolForKey:TSTeXAwareSpellCheckingKey] && g_texChar == '\\';
+    TSMutableSyntaxTeXOptions *options = TSSourceScannerOptions(style.scheme, [SUD boolForKey:expl3SyntaxColoringKey], [SUD boolForKey:IndexColorStartKey],
+                                                                NO, texAwareSpelling);
+    return [[TSAdvancedFindFieldStyle alloc] initWithScheme:style.scheme texOptions:options font:style.font textColor:style.textColor
+                                            backgroundColor:style.backgroundColor insertionPointColor:style.insertionPointColor
+                                             selectionColor:style.selectionColor];
+}
+
+static void TSInstallTestDocumentStyle(void)
+{
+    TSTestDocumentView.styleProvider = ^TSAdvancedFindFieldStyle *(BOOL dark) {
+        return TSTestDocumentStyleForTheme(dark ? darkColors : liteColors, dark);
+    };
+    // A Japanese encoding or another changes the character of commands, which the test document takes at once.
+    [NSNotificationCenter.defaultCenter addObserverForName:TSPreferenceEncodingChangedNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
+        [TSAdvancedFindFieldStyle styleDidChange];
+    }];
+}
+// END test document style
 
 @interface TSAppDelegate (Private)
 
@@ -891,6 +918,7 @@ static void TSInstallAdvancedFindFieldStyle(void)
     [[TSColorSupport sharedInstance] updateBundledThemeColors];
     [[TSColorSupport sharedInstance]  initializeColors];
     TSInstallAdvancedFindFieldStyle();
+    TSInstallTestDocumentStyle();
     TSWindowThemeInstallInMainMenu(NSApp.mainMenu);
     TSPageBoxInstallInMainMenu(NSApp.mainMenu);
     [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
