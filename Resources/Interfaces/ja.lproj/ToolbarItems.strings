@@ -115,6 +115,12 @@ tiLabelMacros				= "マクロ";
 tiPaletteLabelMacros			= "マクロ";
 tiToolTipMacros				= "マクロを挿入します";
 
+tiLabelLaTeXPanel			= "LaTeXパネル";
+tiPaletteLabelLaTeXPanel	= "LaTeXパネル";
+
+tiLabelMatrixPanel			= "行列パネル";
+tiPaletteLabelMatrixPanel	= "行列パネル";
+
 tiLabelMouseMode			= "マウスモード";
 tiPaletteLabelMouseMode			= "マウスモード";
 tiToolTipMouseMode			= "マウスモードを変更します";
