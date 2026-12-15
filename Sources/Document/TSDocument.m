@@ -11291,16 +11291,67 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 }
 */
 
+// Moves each file to the Trash. A file in a folder without a Trash (some cloud folders) is removed
+// instead. A file that protects says must stay is left, and so is one that is gone already. The
+// files that are still there afterwards come back with the error that kept each one (Issue #105).
+static NSArray<NSDictionary *> *TSTrashAuxFiles(NSArray<NSString *> *paths, NSFileManager *manager, BOOL (^protects)(NSString *file))
+{
+    NSMutableArray<NSDictionary *> *failures = [NSMutableArray array];
+    for (NSString *file in paths) {
+        if (protects(file))
+            continue;
+        NSError *error = nil;
+        if ([manager trashItemAtURL: [NSURL fileURLWithPath: file] resultingItemURL: nil error: &error])
+            continue;
+        // Removed for good only if it has not become such an original meanwhile.
+        if (error.code == NSFeatureUnsupportedError && [error.domain isEqualToString: NSCocoaErrorDomain]) {
+            if (protects(file))
+                continue;
+            NSError *removeError = nil;
+            if ([manager removeItemAtPath: file error: &removeError])
+                continue;
+            error = removeError ?: error;
+        }
+        if (! [manager fileExistsAtPath: file])
+            continue;
+        [failures addObject: @{@"path": file, @"error": error ?: [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileWriteUnknownError userInfo: nil]}];
+    }
+    return failures;
+}
+
+// The alert that names the files Trash Aux Files left, each with the reason macOS gave.
+static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSString *folder)
+{
+    const NSUInteger shown = 10;
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    NSString *prefix = [folder hasSuffix: @"/"] ? folder : [folder stringByAppendingString: @"/"];
+    for (NSDictionary *failure in failures) {
+        if (lines.count == shown)
+            break;
+        NSString *file = failure[@"path"];
+        NSString *name = [file hasPrefix: prefix] ? [file substringFromIndex: prefix.length] : file.lastPathComponent;
+        [lines addObject: [NSString stringWithFormat: @"%@: %@", name, [failure[@"error"] localizedDescription]]];
+    }
+    if (failures.count > shown)
+        [lines addObject: [NSString stringWithFormat: NSLocalizedString(@"And %ld more.", @"after the list of files Trash Aux Files could not trash; %ld is how many more"),
+                           (long)(failures.count - shown)]];
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.alertStyle = NSAlertStyleWarning;
+    alert.messageText = NSLocalizedString(@"Some auxiliary files were not moved to the Trash.", @"alert after Trash Aux Files when files could not be trashed");
+    alert.informativeText = [lines componentsJoinedByString: @"\n"];
+    [alert addButtonWithTitle: NSLocalizedString(@"OK", @"OK")];
+    return alert;
+}
+
 - (BOOL)trashAUX
 {
 	NSString                *path;
 	NSString                *extension;
 	NSString                *fileName, *objectFileName, *objectName;
-	NSMutableArray          *pathsToBeMoved, *fileToBeMoved = 0;
+	NSMutableArray          *pathsToBeMoved;
 	id                      anObject, stringObject;
 	BOOL                    doMove, isOneOfOther, trashPDF;
     NSDirectoryEnumerator   *dirEnumerator;
-	NSEnumerator            *enumerator;
 	NSArray                 *otherExtensions;
 	NSEnumerator            *arrayEnumerator;
     NSURL                   *pathURL, *theURL;
@@ -11447,38 +11498,18 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
         if (! [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: keptPath]])
             [pathsToBeMoved addObject: keptPath];
 
-    fileToBeMoved = [NSMutableArray arrayWithCapacity: 1];
-    [fileToBeMoved addObject:@""];
-
-    enumerator = [pathsToBeMoved objectEnumerator];
-    while (anObject = [enumerator nextObject]) {
-        [fileToBeMoved replaceObjectAtIndex:0 withObject: [anObject lastPathComponent]];
-   //     NSLog(path2);
-   //     NSLog([anObject lastPathComponent]);
-        
-  // August, 2021. A note from Erik A. Johnson reports that the following code fails on files in a Google Drive folder, because
-  // Google Drive does not support a trash folder. Moreover, the call itself is deprecated in Big Sur. See the Johnson email
-  // message in the source code Bugs folder.
-
-    /*
-        [[NSWorkspace sharedWorkspace]
-            performFileOperation:NSWorkspaceRecycleOperation source:path2 destination:nil files:fileToBeMoved tag:&myTag];
-    */
-        
- // Johnson provided the following fix. The fix tries to trash the file, but if there is an error, it completely removes the file.
-    
-         
+    NSArray<NSDictionary *> *failures = TSTrashAuxFiles(pathsToBeMoved, NSFileManager.defaultManager, ^BOOL(NSString *file) {
         // An original of an Illustrator file shown as a PDF, or a folder holding one, may be one now.
-        if ([TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: anObject]])
-            continue;
-        NSError *err;
-        [[NSFileManager defaultManager] trashItemAtURL: [NSURL fileURLWithPath:anObject] resultingItemURL: nil error:&err];
-        // Removed for good only if it has not become such an original meanwhile.
-        (err.code==NSFeatureUnsupportedError && ! [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: anObject]]
-            && [[NSFileManager defaultManager] removeItemAtPath:anObject error:nil]);
-        
-     
-     }
+        return [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: file]];
+    });
+    if (failures.count) {
+        NSAlert *alert = TSTrashAuxFailureAlert(failures, path);
+        NSWindow *window = [self windowForSheet];
+        if (window)
+            [alert beginSheetModalForWindow: window completionHandler: nil];
+        else
+            [alert runModal];
+    }
 	return YES;
 }
 

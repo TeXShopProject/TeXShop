@@ -22,7 +22,8 @@ guard = (root / 'Sources/Preview/TSAnnotationGuard.m').read_text(encoding='utf-8
 FUNCTIONS = ['static BOOL TSIsIllustratorPath(NSString *path)',
              'static NSArray<NSString *> *TSIllustratorNamedComponents(NSURL *url)',
              'static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSString *> *inner)',
-             'static BOOL TSIllustratorIsFile(NSURL *url)']
+             'static BOOL TSIllustratorIsFile(NSURL *url)',
+             'static NSArray<NSDictionary *> *TSTrashAuxFiles(NSArray<NSString *> *paths, NSFileManager *manager, BOOL (^protects)(NSString *file))']
 METHODS = ['- (BOOL) readIllustratorFileAtURL: (NSURL *)url error: (NSError **)outError',
            '- (BOOL) illustratorShownUnconfirmed',
            '- (void) setIllustratorShownUnconfirmed: (BOOL)unconfirmed',
@@ -111,7 +112,7 @@ static NSUInteger protectedReports;
 // The end of trashAUXWithAggressiveness:, given the files kept after filtering.
 - (void)trashKept:(NSArray<NSString *> *)kept
 {
-    NSMutableArray *pathsToBeMoved, *fileToBeMoved; NSEnumerator *enumerator; id anObject;
+    NSMutableArray *pathsToBeMoved;
 TRASH
 }
 - (BOOL)readFromURL:(NSURL *)absoluteURL ofType:(NSString *)typeName error:(NSError **)outError
@@ -525,7 +526,7 @@ def build(doc_text, guard_text):
     read = doc_text[start:end]
     assert doc_text.count(read) == 1
     start = doc_text.index('    pathsToBeMoved = [NSMutableArray array];\n')
-    end = doc_text.index('\treturn YES;\n}', start)
+    end = doc_text.index('    if (failures.count) {', start)
     trash = doc_text[start:end]
     assert doc_text.count(trash) == 1
     program = (PROGRAM.replace('FUNCTIONS', '\n'.join(functions))
@@ -573,8 +574,7 @@ if '--mutations' in sys.argv:
                                             '	else if ([TSDocument isIllustratorPath: theFileName])'),
         'folders not held': (D, '		if (TSAnnotationSameFile(url, file) || TSAnnotationDirectoryHoldsFile(url, file))\n			return YES;\n		if (TSIllustratorComponentsHold',
                              '		if (TSAnnotationSameFile(url, file))\n			return YES;\n		if (NO && TSIllustratorComponentsHold'),
-        'removed without a second look': (D, '(err.code==NSFeatureUnsupportedError && ! [TSDocument illustratorProtectsURL: [NSURL fileURLWithPath: anObject]]',
-                                          '(err.code==NSFeatureUnsupportedError'),
+        'removed without a second look': (D, '            if (protects(file))\n                continue;\n            NSError *removeError', '            NSError *removeError'),
         'autosaving succeeds': (D, '    if ([self isIllustratorPreview] && ! [self illustratorAllowsWriteToURL: self.fileURL error: &illustratorError]) {',
                                 '    if (NO) {'),
         'a refused selection drawn again': (D, '				[TSDocument saveIllustratorRefusedData: data extension: extension window: window];', ''),
