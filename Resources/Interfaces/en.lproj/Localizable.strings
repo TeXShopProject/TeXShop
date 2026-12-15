@@ -651,6 +651,10 @@
 "Reinterpret: Discard Changes" = "Discard Changes";
 "There is no file to read again." = "There is no file to read again.";
 "The file could not be read in “%@”." = "The file could not be read in “%@”.";
+"Trash Aux Files could not finish." = "Trash Aux Files could not finish.";
+"%@: could not look inside. %@" = "%@: could not look inside. %@";
+"And %ld more." = "And %ld more.";
+"The reason is not known." = "The reason is not known.";
 "It may have been saved in another encoding, or it may not be a text file." = "It may have been saved in another encoding, or it may not be a text file.";
 "The encoding specified by “%@” in the file differs from the selected encoding." = "The encoding specified by “%@” in the file differs from the selected encoding.";
 "Undo: Change Encoding" = "Change Encoding";
