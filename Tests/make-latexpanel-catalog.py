@@ -17,6 +17,11 @@ them, from the layout file (the JSON of the ideal layout the catalog is made fro
   shape of each number; a number whose shape is null in the layout file is left out, as one out of range).
 
 What else it reads:
+- Tests/LaTeXPanelUsageTranslations.json (TRANSLATIONS), the descriptions (Usage, ModeUsage, MarkUsage) in the languages
+  the layout file has not, each with the Base text it was translated from. A language the layout file has is taken from
+  it; a translation is taken only while its Base is the Base of the layout file (run-latexpanel-catalog.py fails on one
+  that is not, so that it is translated again). It is not in Resources/LaTeXPanel, whose files all go into the
+  application.
 - Tests/Fixtures/LaTeXPanelBundledCompletion.plist, the completion.plist TeXShop came with up to 6.00 (the same in
   TeXShop 3.92, 4.25, 5.58, 6.00 and the in-house 4.41.1, compared byte for byte as property lists): the titles and
   commands the twelve custom buttons came with (LegacyTitle, LegacyCommand), the only entries migration compares.
@@ -54,6 +59,8 @@ REFERENCE_LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第21版.json'
 REFERENCE_LAYOUT = root.parent / 'TeXShop-audit' / REFERENCE_LAYOUT_NAME
 # The kinds of layout file (--edition).
 EDITIONS = ('international', 'inhouse')
+# The descriptions in the languages the layout file has not.
+TRANSLATIONS = root / 'Tests/LaTeXPanelUsageTranslations.json'
 # The pictures TeXShop comes with, each in a light and a dark form.
 IMAGES = root / 'Resources/Images.xcassets'
 # The kinds of Image of a shape.
@@ -197,7 +204,24 @@ def unreadable(layout, languages, edition='international'):
             for kind, where in problems.items()]
 
 
-def shape_entry(group, shape, edition='international'):
+def usage_translations():
+    """The translations of the descriptions: Usage by shape, ModeUsage by Mode, MarkUsage; none without the file."""
+    if not TRANSLATIONS.exists():
+        return {'Usage': {}, 'ModeUsage': {}, 'MarkUsage': {}}
+    return json.loads(TRANSLATIONS.read_text(encoding='utf-8'))
+
+
+def translated(value, translation):
+    """A description of the layout file (a dictionary of languages) with the languages of its translation it has not,
+    when the translation was made from its Base; else as it is."""
+    if not isinstance(value, dict) or not isinstance(translation, dict) or translation.get('Base') != value.get('Base'):
+        return value
+    merged = {language: text for language, text in translation.items() if language != 'Base'}
+    merged.update(value)
+    return merged
+
+
+def shape_entry(group, shape, edition='international', translations=None):
     """A shape of the layout file as the catalog has it."""
     entry = {'ID': shape['ID'], 'Command': shape['Command']}
     assert shape['Image']['Kind'] in IMAGE_KINDS, (shape['ID'], shape['Image'])
@@ -207,6 +231,8 @@ def shape_entry(group, shape, edition='international'):
     for key in ('TitleBase', 'Titles', 'Usage', 'Aliases'):
         if key in shape:
             entry[key] = shape[key]
+    if 'Usage' in shape and translations is not None:
+        entry['Usage'] = translated(shape['Usage'], translations['Usage'].get(shape['ID']))
     if shape.get('NeedsSelection'):
         entry['NeedsSelection'] = True
     if edition == 'international' and 'Legacy' in shape:
@@ -220,6 +246,7 @@ def make(layout, edition='international'):
     bundled = plistlib.loads(BUNDLED.read_bytes())
     facts = nib_facts()
     languages = sorted(facts)
+    translations = usage_translations()
     problems = unreadable(layout, languages, edition)
     if problems:
         raise LayoutError('it is not of the form of the %s layout file:\n  ' % edition + '\n  '.join(problems))
@@ -236,7 +263,7 @@ def make(layout, edition='international'):
             tag = button['Tag']
             assert button['ID'] == '%s.%d' % (name, tag) and 0 <= tag < places and tag not in tags, button['ID']
             tags.add(tag)
-            shapes = [shape_entry(name, s, edition) for s in button['Shapes']]
+            shapes = [shape_entry(name, s, edition, translations) for s in button['Shapes']]
             assert shapes, button['ID']
             for s in shapes:
                 assert s['ID'].startswith(button['ID'] + '/') and s['ID'] not in shape_ids, s['ID']
@@ -286,8 +313,9 @@ def make(layout, edition='international'):
                 matrix = facts[language][CELL_SIZE_OF[name]]
             sizes[language][name] = [matrix['CellWidth'], matrix['CellHeight']]
     catalog = {'Version': 2, 'Survey': SURVEY, 'Source': {'Layout': layout['Version'], 'BaseCommit': layout['BaseCommit']},
-               'Groups': groups, 'GroupTitles': pages, 'CellSizes': sizes, 'ModeUsage': layout['ModeUsage'],
-               'MarkUsage': layout['MarkUsage']}
+               'Groups': groups, 'GroupTitles': pages, 'CellSizes': sizes,
+               'ModeUsage': {mode: translated(value, translations['ModeUsage'].get(mode)) for mode, value in layout['ModeUsage'].items()},
+               'MarkUsage': translated(layout['MarkUsage'], translations['MarkUsage'])}
     if international:
         catalog['Legacy'], catalog['LegacyShapes'] = legacy, legacy_shapes
     return catalog

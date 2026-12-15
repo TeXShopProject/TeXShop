@@ -253,12 +253,15 @@ static void CheckTitleRules(void)
 	// What a shape is for: the Mode (md, mt), its own description, then the marks; in the language or else Base.
 	NSString *math = [Catalog usageOfMode:@"md" language:@"ja"], *both = [Catalog usageOfMode:@"mt" language:@"ja"], *marks = [Catalog markUsageInLanguage:@"ja"];
 	Check([math isEqual:@"数式の中で使う（インライン・別行とも）。"] && [both isEqual:@"数式でも本文でも使える。"] && [Catalog usageOfMode:@"m" language:@"ja"] == nil
-		  && [marks containsString:@"\u2022"] && [[Catalog markUsageInLanguage:@"de"] isEqual:[Catalog markUsageInLanguage:nil]], @"descriptions: of the Modes md and mt, and of the marks");
+		  && [marks containsString:@"\u2022"] && [[Catalog markUsageInLanguage:@"de"] containsString:@"Bearbeiten \u203A Marken \u203A N\u00E4chste Marke"]
+		  && [[Catalog markUsageInLanguage:@"sv"] isEqual:[Catalog markUsageInLanguage:nil]], @"descriptions: of the Modes md and mt, and of the marks (German, Base for a language without)");
 	Check([[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"] isEqual:@"数式の中で使う（インライン・別行とも）。各行は「値 & 条件」の2列。"],
 		  [@"descriptions: cases is 数式の中で使う（インライン・別行とも）。各行は「値 & 条件」の2列。, not " stringByAppendingString:Describe([Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"])]);
 	Check([[Catalog usageOfShape:Shape(@"Environments.12/cases") language:nil] isEqual:@"Use inside math (inline or display). Each row has two columns: value & condition."]
-		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"fr"] isEqual:[Catalog usageOfShape:Shape(@"Environments.12/cases") language:nil]],
-		  @"descriptions: in Base, a space between the sentences; Base for a language without them");
+		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"sv"] isEqual:[Catalog usageOfShape:Shape(@"Environments.12/cases") language:nil]]
+		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"fr"] isEqual:@"S\u2019utilise en mode math\u00E9matique (dans le texte ou hors texte). Chaque ligne a deux colonnes : valeur & condition."]
+		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"zh_CN"] isEqual:@"\u5728\u6570\u5B66\u516C\u5F0F\u4E2D\u4F7F\u7528\uFF08\u884C\u5185\u3001\u884C\u95F4\u5747\u53EF\uFF09\u3002\u6BCF\u884C\u4E24\u5217\uFF1A\u201C\u503C & \u6761\u4EF6\u201D\u3002"],
+		  @"descriptions: in Base and French, a space between the sentences, in Chinese none after its full stop; Base for a language without them");
 	Check([[Catalog usageOfShape:Shape(@"Environments.13/pmatrix") language:@"ja"] isEqual:@"数式の中で使う（インライン・別行とも）。整列済みの本体（a&b\\\\c&d）をそのまま囲む。"],
 		  @"descriptions: pmatrix wraps an aligned body");
 	NSString *array = [Catalog usageOfShape:Shape(@"Environments.16/array") language:@"ja"], *tabular = [Catalog usageOfShape:Shape(@"Environments.17/tabular") language:@"ja"];

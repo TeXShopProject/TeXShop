@@ -2,7 +2,8 @@
 """The catalog of the LaTeX Panel's buttons (Resources/LaTeXPanel/DefaultButtons.plist): that it is what
 make-latexpanel-catalog.py makes from the layout file, that it has what the layout file has (groups, rows of the panel,
 matrices, buttons, shapes, commands, pictures, Mode, titles, descriptions, NeedsSelection, aliases, the former keys),
-the empty places of its pages, the marks of its commands (after the first #INS#, never in the argument of #SEL#, the same
+the empty places of its pages, the descriptions in the twelve languages (those the layout file has not from
+Tests/LaTeXPanelUsageTranslations.json, each translated from the Base the layout file has now), the marks of its commands (after the first #INS#, never in the argument of #SEL#, the same
 number and places in the shapes of a button; the numbers each version of the layout file has are in EXPECTED), and, with TSLaTeXPanelCatalog
 (LaTeXPanelCatalogChecks.m), the titles of the buttons and the names and descriptions of their shapes.
 
@@ -74,6 +75,86 @@ UPPER = ['Math', 'Greek', 'Symbols', 'ArrowsLogic', 'International']
 LOWER = ['Functions', 'Environments', 'Typeface', 'Customized']
 TOKEN = re.compile(r'#(?:SEL|INS|PASTE)#|•')
 MARK = '•'
+
+
+# The catalog of the source tree is made from this layout file (the one shipped): its descriptions must be in every
+# language, from translations of its present Base texts. The layout file checked against (§0) is not held to that.
+SHIPPED = plistlib.loads((root / 'Resources/LaTeXPanel/DefaultButtons.plist').read_bytes())['Source']['Layout'] == layout['Version']
+TRANSLATIONS = make_catalog.TRANSLATIONS
+# The commands of LaTeX in a description, which a translation keeps as they are (and \\, \%, \#).
+LATEX_COMMAND = re.compile(r'\\[A-Za-z]+\*?|\\\\|\\[%#]')
+# The tokens that never are in a description; the mark only in MarkUsage, as many times as in its Base.
+DESCRIPTION_TOKEN = re.compile(r'#(?:SEL|INS|PASTE)#')
+# The command of the menu MarkUsage names (Edit › Marks › Next Mark), by the identifier of its item.
+NEXT_MARK_ITEM = 'TSShortcut.doNextBullet:.0'
+
+
+@functools.lru_cache(maxsize=None)
+def menu_path(language):
+    """Edit › Marks › Next Mark as the main menu of a language names it (Base for Base)."""
+    import xml.etree.ElementTree as ET
+    tree = ET.parse(root / 'Resources/Interfaces' / ('%s.lproj' % language) / 'MainMenu.nib/designable.nib')
+    parents = {child: parent for parent in tree.iter() for child in parent}
+    item = next(e for e in tree.iter('menuItem') if e.get('identifier') == NEXT_MARK_ITEM)
+    titles = []
+    while item is not None:
+        if item.tag == 'menuItem':
+            titles.append(item.get('title'))
+        item = parents.get(item)
+    return ' \u203a '.join(reversed(titles))
+
+
+def check_languages(catalog):
+    """The descriptions of the catalog in every language it has (Usage, ModeUsage, MarkUsage). A list of failures."""
+    languages = set(catalog['GroupTitles'])
+    failures = []
+    for s in (s for g in catalog['Groups'] for b in g['Buttons'] for s in b['Shapes'] if 'Usage' in s):
+        if set(s['Usage']) != languages:
+            failures.append('translations: %s has Usage in %d languages, not %d (lacks %s)' % (s['ID'], len(s['Usage']), len(languages), sorted(languages - set(s['Usage']))))
+    for name, value in [('ModeUsage ' + m, v) for m, v in catalog['ModeUsage'].items()] + [('MarkUsage', catalog['MarkUsage'])]:
+        if set(value) != languages:
+            failures.append('translations: %s in %d languages, not %d (lacks %s)' % (name, len(value), len(languages), sorted(languages - set(value))))
+    return failures
+
+
+def check_translations(translations, languages):
+    """The translations of the descriptions against the layout file: each made from the Base it has now (else translate
+    it again), for its shapes only, in the languages the catalog has, without tokens, with the commands of its Base, and
+    MarkUsage with the menu of its language. A list of failures."""
+    failures = []
+
+    def check(ok, what):
+        if not ok:
+            failures.append('translations: ' + what)
+
+    usage = {s['ID']: s['Usage'] for g in layout['Groups'] for b in g['Buttons'] if b for s in b['Shapes'] if 'Usage' in s}
+    entries = [('Usage of %s' % i, t, usage.get(i)) for i, t in translations.get('Usage', {}).items()]
+    entries += [('ModeUsage %s' % m, t, layout['ModeUsage'].get(m)) for m, t in translations.get('ModeUsage', {}).items()]
+    entries.append(('MarkUsage', translations.get('MarkUsage', {}), layout['MarkUsage']))
+    for i in usage:
+        check(i in translations.get('Usage', {}) or set(usage[i]) >= languages, 'Usage of %s: not translated' % i)
+    for name, translation, theirs in entries:
+        if theirs is None:
+            check(False, '%s: the layout file has no such description' % name)
+            continue
+        check(translation.get('Base') == theirs.get('Base'), '%s: translated from %r, but the Base of the layout file is now %r: translate it again'
+              % (name, translation.get('Base'), theirs.get('Base')))
+        check(set(translation) - {'Base'} <= languages, '%s: languages the catalog has not: %s' % (name, sorted(set(translation) - {'Base'} - languages)))
+        base = translation.get('Base', '')
+        for language, text in translation.items():
+            if language == 'Base':
+                continue
+            check(isinstance(text, str) and text.strip(), '%s in %s: empty' % (name, language))
+            text = text if isinstance(text, str) else ''
+            check(not DESCRIPTION_TOKEN.search(text) and text.count('\u2022') == base.count('\u2022') and '\u2039' not in text,
+                  '%s in %s: a token or a mark (%r)' % (name, language, text))
+            check(sorted(LATEX_COMMAND.findall(text)) == sorted(LATEX_COMMAND.findall(base)),
+                  '%s in %s: the commands of its Base, not %s' % (name, language, sorted(LATEX_COMMAND.findall(text))))
+            check(language != 'zh_CN' or text.endswith('\u3002'), '%s in %s: ends with its full stop' % (name, language))
+    for language in sorted(languages):
+        text = layout['MarkUsage'].get(language) or translations.get('MarkUsage', {}).get(language, '')
+        check(menu_path(language) in text, 'MarkUsage in %s: names the menu as the language does, %s' % (language, menu_path(language)))
+    return failures
 
 
 def sel_argument(command, at):
@@ -149,13 +230,20 @@ def check_plist(catalog):
                 image = theirs['Image']
                 check(s['Command'] == theirs['Command'], '%s: command' % s['ID'])
                 check(s.get('Picture') == (image.get('Stem') or None), '%s: picture (its Stem, none without)' % s['ID'])
-                for key in ('TitleBase', 'Titles', 'Usage', 'Aliases'):
+                for key in ('TitleBase', 'Titles', 'Aliases'):
                     check(s.get(key) == theirs.get(key), '%s: %s' % (s['ID'], key))
+                # The languages of the layout file as it has them; the others are translations.
+                check(('Usage' in s) == ('Usage' in theirs) and all(s['Usage'].get(l) == t for l, t in theirs.get('Usage', {}).items()),
+                      '%s: Usage' % s['ID'])
                 check(bool(s.get('NeedsSelection')) == bool(theirs.get('NeedsSelection')), '%s: NeedsSelection' % s['ID'])
                 check(s.get('Legacy') == theirs.get('Legacy'), '%s: Legacy' % s['ID'])
             check(b.get('Default') == button.get('Default'), '%s: Default' % button['ID'])
     check(buttons == EXPECT['Buttons'] and shapes == EXPECT['Shapes'], 'catalog: %d buttons and %d shapes, not %d and %d' % (EXPECT['Buttons'], EXPECT['Shapes'], buttons, shapes))
-    check(catalog.get('ModeUsage') == layout['ModeUsage'] and catalog.get('MarkUsage') == layout['MarkUsage'], 'catalog: ModeUsage and MarkUsage')
+    check(set(catalog.get('ModeUsage', {})) == set(layout['ModeUsage'])
+          and all(catalog['ModeUsage'][m].get(l) == t for m, v in layout['ModeUsage'].items() for l, t in v.items())
+          and all(catalog.get('MarkUsage', {}).get(l) == t for l, t in layout['MarkUsage'].items()), 'catalog: ModeUsage and MarkUsage')
+    if SHIPPED:
+        failures += check_languages(catalog)
     # The numbers the specification fixes for the layout file checked against (§0, §3.4, §3.6, §6).
     every = [s for g in groups for b in g['Buttons'] for s in b['Shapes']]
     on_pictures = [s for g in groups if g['Name'] in make_catalog.SYMBOL_PAGES for b in g['Buttons'] for s in b['Shapes']]
@@ -534,6 +622,31 @@ GENERATOR_MUTATIONS = {
     'Default: a shape that inserts nothing taken': ("    if not own[default]['Command']:\n        raise", "    if False:\n        raise"),
     'Default: MeaningOrder not checked': ("    if 'MeaningOrder' in button and button['MeaningOrder'] != order:", "    if False:"),
 }
+GENERATOR_MUTATIONS['translations: not taken into the catalog'] = (
+    "        entry['Usage'] = translated(shape['Usage'], translations['Usage'].get(shape['ID']))", "        pass")
+
+
+def _retranslated(t):
+    t['Usage']['Environments.12/cases']['Base'] = 'Each row has two columns.'
+
+
+def _token(t):
+    t['Usage']['Math.3/cfrac']['de'] += ' #INS#'
+
+
+def _english_menu(t):
+    t['MarkUsage']['de'] = t['MarkUsage']['de'].replace('Bearbeiten \u203a Marken \u203a N\u00e4chste Marke', 'Edit \u203a Marks \u203a Next Mark')
+
+
+def _command(t):
+    t['Usage']['Math.3/cfrac']['fr'] = t['Usage']['Math.3/cfrac']['fr'].replace('\\cfrac', 'cfrac')
+
+
+# Faults in the translations, each made in a copy of the file read (check_translations).
+TRANSLATION_MUTATIONS = {'translations: the Base translated from is not the present one': _retranslated,
+                         'translations: a token in a translation': _token,
+                         'translations: the English menu in German': _english_menu,
+                         'translations: a command translated': _command}
 # The generator mutations of Default, checked by what Default needs (check_defaults); the others by the catalog made.
 DEFAULT_GENERATOR_MUTATIONS = {name for name in GENERATOR_MUTATIONS if name.startswith('Default:')}
 EDITION_GENERATOR_MUTATIONS = {name for name in GENERATOR_MUTATIONS if name.startswith('editions:')}
@@ -600,10 +713,40 @@ if __name__ == '__main__':
           'shape; Kinds none, new without a Stem and reuse on the pages of pictures; the in-house layout file (%s) made '
           'without the former versions, its empty places, its pages and their cells, and the cells, names and chevrons of '
           'its 124 shapes without a picture in every language' % INHOUSE_LAYOUT_NAME)
+    translations = json.loads(TRANSLATIONS.read_text(encoding='utf-8'))
+    catalog = plistlib.loads(catalog_path.read_bytes())
+    if SHIPPED:
+        failures = check_languages(catalog) + check_translations(translations, set(catalog['GroupTitles']))
+        for failure in failures:
+            print('FAIL: ' + failure, file=sys.stderr)
+        assert not failures, 'the checks of the translations failed'
+        print('PASS: the descriptions in all %d languages (Usage of %d shapes, ModeUsage md and mt, MarkUsage), the translations '
+              'made from the present Base texts, without tokens, with the commands of their Base, MarkUsage naming the menu of '
+              'its language' % (len(catalog['GroupTitles']), sum('Usage' in s for g in catalog['Groups'] for b in g['Buttons'] for s in b['Shapes'])))
+    else:
+        print('SKIP: the translations of the descriptions are checked with the layout file shipped, not %s' % layout['Version'])
     if '--mutations' in sys.argv:
         only = [o for a in sys.argv if a.startswith('--only=') for o in a[len('--only='):].split(',')]
         wanted = lambda name: not only or any(o in name for o in only)
         detected = 0
+        if SHIPPED:
+            for name, mutate in TRANSLATION_MUTATIONS.items():
+                if not wanted(name):
+                    continue
+                probe = copy.deepcopy(translations)
+                mutate(probe)
+                assert probe != translations, name
+                found = check_translations(probe, set(catalog['GroupTitles']))
+                assert found, 'mutation went unnoticed: ' + name
+                detected += 1
+                print('DETECTED %s: %s' % (name, found[0]))
+            if wanted('translations: a language missing'):
+                probe = copy.deepcopy(catalog)
+                next(s for g in probe['Groups'] for b in g['Buttons'] for s in b['Shapes'] if s['ID'] == 'Environments.12/cases')['Usage'].pop('ko')
+                found = check_plist(probe)
+                assert found, 'mutation went unnoticed: translations: a language missing'
+                detected += 1
+                print('DETECTED translations: a language missing: %s' % found[0])
         source = generator.read_text(encoding='utf-8')
         for name, (before, after) in GENERATOR_MUTATIONS.items():
             if not wanted(name):
