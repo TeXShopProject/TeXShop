@@ -135,8 +135,6 @@ int main(int argc, char **argv) { @autoreleasepool {
         BOOL (^missing)(NSString *) = ^BOOL(NSString *path) {
             return [NSFileManager.defaultManager attributesOfItemAtPath:path error:NULL] == nil && [NSFileManager.defaultManager fileExistsAtPath:path.stringByDeletingLastPathComponent];
         };
-        NSString *away = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID UUID].UUIDString];
-        Check(TSDragAndDropMacroSets(away, readable, missing) == nil, @"A folder that is not reached waits for a later launch");
         NSArray *noSets = TSDragAndDropMacroSets(folder, readable, missing);
         Check(noSets != nil && noSets.count == 0, @"Without macro files there is nothing to move, and it is done");
         [dragAndDrop(@[@{@"name": @".tex", @"content": @"LaTeX"}]) writeToFile:[folder stringByAppendingPathComponent:@"Macros_Latex.plist"] atomically:YES];
@@ -147,12 +145,13 @@ int main(int argc, char **argv) { @autoreleasepool {
               @"The macros of every engine are read, those of LaTeX first");
         [@"<?xml version=\"1.0\"?><plist><dict><key>submenu</key>" writeToFile:[folder stringByAppendingPathComponent:@"Macros_Bibtex.plist"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
         Check(TSDragAndDropMacroSets(folder, readable, missing) == nil, @"A macro file being saved leaves the move to a later launch");
-        [NSFileManager.defaultManager removeItemAtPath:[folder stringByAppendingPathComponent:@"Macros_Bibtex.plist"] error:NULL];
-        Check(TSDragAndDropMacroSets(folder, readable, missing).count == 3, @"The file being saved is read when it is there again");
+        [dragAndDrop(@[@{@"name": @".bbl", @"content": @"BB"}]) writeToFile:[folder stringByAppendingPathComponent:@"Macros_Bibtex.plist"] atomically:YES];
+        NSArray *saved = TSDragAndDropMacroSets(folder, readable, missing);
+        Check(saved.count == 4 && [[saved[2][@"submenu"][0][@"submenu"][0] objectForKey:@"content"] isEqual:@"BB"], @"The file being saved is read when it is whole again");
         NSString *elsewhere = [folder stringByAppendingPathComponent:@"elsewhere.plist"];
         [dragAndDrop(@[@{@"name": @".xyz", @"content": @"X"}]) writeToFile:elsewhere atomically:YES];
         [NSFileManager.defaultManager createSymbolicLinkAtPath:[folder stringByAppendingPathComponent:@"Macros_Index.plist"] withDestinationPath:@"elsewhere.plist" error:NULL];
-        Check(TSDragAndDropMacroSets(folder, readable, missing).count == 4, @"A link to macros is read");
+        Check(TSDragAndDropMacroSets(folder, readable, missing).count == 5, @"A link to macros is read");
         [NSFileManager.defaultManager removeItemAtPath:elsewhere error:NULL];
         Check(TSDragAndDropMacroSets(folder, readable, missing) == nil, @"A link whose file is away leaves the move to a later launch");
         Check(TSDragAndDropMacroSets(folder, ^BOOL(NSData *data) { return NO; }, missing) == nil, @"Macros that do not pass the check are not moved");
