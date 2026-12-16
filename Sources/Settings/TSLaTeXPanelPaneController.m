@@ -673,8 +673,27 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	return nil;
 }
 
+// Leaving a button for another: the buttons of the user's with nothing written in them go, all but the one now chosen,
+// so that empty places tried and left do not fill with empty buttons.
+- (void)dropBlankButtonsBut:(nullable NSString *)kept
+{
+	TSLaTeXPanelStore *store = self.store;
+	if (store == nil || ![store canChangePlacedButtons])
+		return;
+	NSMutableArray<NSString *> *blanks = [NSMutableArray array];
+	for (NSString *group in store.catalog.groups)
+		for (TSLaTeXPanelButton *button in [[store placedButtonsOfGroup:group] allValues])
+			if (TSLaTeXPanelIsUserIdentifier(button.identifier) && !TSLaTeXPanelIdentifiersMatch(button.identifier, kept)
+				&& [store isBlankToDelete:button.identifier])
+				[blanks addObject:button.identifier];
+	for (NSString *identifier in blanks)
+		[self writing:^TSLaTeXPanelStoreWrite *{ return [store deleteButton:identifier]; }];
+}
+
 - (void)setGroup:(NSString *)group buttonIdentifier:(nullable NSString *)button
 {
+	if (!TSLaTeXPanelIdentifiersMatch(button, self.buttonIdentifier) || button == nil)
+		[self dropBlankButtonsBut:button];
 	self.group = group;
 	self.buttonIdentifier = button;
 	self.shapeIdentifier = nil;
@@ -817,6 +836,7 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 		return;
 	if (TSLaTeXPanelIdentifiersMatch(identifier, self.buttonIdentifier) && identifier != nil)
 		return;
+	[self dropBlankButtonsBut:identifier];
 	self.buttonIdentifier = identifier;
 	self.shapeIdentifier = nil;
 	[self saveChoice];
