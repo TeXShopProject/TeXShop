@@ -73,6 +73,15 @@ EXPECTED = {
                'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
                          'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
                          'Typeface': [21, 22, 23], 'Customized': list(range(18, 30))}},
+    # The descriptions as short names of what each shape is for (fewer shapes described: those their title or picture
+    # names were left without).
+    '第24版': {'Buttons': 364, 'Shapes': 713, 'LegacyKeys': 23, 'MarkedShapes': 23, 'Marks': 35, 'Aliased': 33,
+               'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
+               'Matrices': dict(MATRICES, Typeface=[4, 6]),
+               'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
+                         'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
+                         'Typeface': [21, 22, 23], 'Customized': list(range(18, 30))},
+               'Usage': 114},
 }
 if layout.get('Version') not in EXPECTED:
     sys.exit('FAIL: the layout file is %s: add what it has to EXPECTED in %s' % (layout.get('Version'), Path(__file__).name))
@@ -92,6 +101,13 @@ TRANSLATIONS = make_catalog.TRANSLATIONS
 LATEX_COMMAND = re.compile(r'\\[A-Za-z]+\*?|\\\\|\\[%#]')
 # The tokens that never are in a description; the mark only in MarkUsage, as many times as in its Base.
 DESCRIPTION_TOKEN = re.compile(r'#(?:SEL|INS|PASTE)#')
+# The descriptions of the shapes (Usage) are short names of what each shape is for, as menu items are: not sentences
+# nor notes on where the selection goes, what package is needed or when it does not typeset (Settings shows the command).
+# The longest a Japanese and a Base description may be, in characters.
+USAGE_MAX = {'ja': 20, 'Base': 40}
+# The words a description never has, in Japanese and in Base (case ignored).
+USAGE_FORBIDDEN = {'ja': ['選択', 'カーソル', '組めない', 'パッケージ', '範囲'],
+                   'Base': ['selection', 'selected', 'cursor', 'package', 'typeset']}
 # The command of the menu MarkUsage names (Edit › Marks › Next Mark), by the identifier of its item.
 NEXT_MARK_ITEM = 'TSShortcut.doNextBullet:.0'
 
@@ -121,6 +137,27 @@ def check_languages(catalog):
     for name, value in [('ModeUsage ' + m, v) for m, v in catalog['ModeUsage'].items()] + [('MarkUsage', catalog['MarkUsage'])]:
         if set(value) != languages:
             failures.append('translations: %s in %d languages, not %d (lacks %s)' % (name, len(value), len(languages), sorted(languages - set(value))))
+    return failures
+
+
+def check_brevity(catalog):
+    """The descriptions of the shapes (Usage) as short names, in every language: none ending with a full stop, none of
+    two sentences; Japanese within USAGE_MAX['ja'] characters without 。, Base within USAGE_MAX['Base']; neither with a
+    word of USAGE_FORBIDDEN. A list of failures."""
+    failures = []
+    for s in (s for g in catalog['Groups'] for b in g['Buttons'] for s in b['Shapes'] if 'Usage' in s):
+        for language, text in s['Usage'].items():
+            where = 'descriptions: Usage of %s in %s (%r)' % (s['ID'], language, text)
+            if not isinstance(text, str) or not text.strip():
+                failures.append(where + ' is empty')
+                continue
+            if text.rstrip().endswith(('.', '\u3002', '\uff0e')) or re.search(r'[.:;]\s|\u3002|[;\uff1b]', text):
+                failures.append(where + ' is a sentence, not a short name')
+            if language in USAGE_MAX and len(text) > USAGE_MAX[language]:
+                failures.append(where + ' is longer than %d characters' % USAGE_MAX[language])
+            for word in USAGE_FORBIDDEN.get(language, []):
+                if word.lower() in text.lower():
+                    failures.append(where + ' says %r: Settings shows the command' % word)
     return failures
 
 
@@ -157,7 +194,8 @@ def check_translations(translations, languages):
                   '%s in %s: a token or a mark (%r)' % (name, language, text))
             check(sorted(LATEX_COMMAND.findall(text)) == sorted(LATEX_COMMAND.findall(base)),
                   '%s in %s: the commands of its Base, not %s' % (name, language, sorted(LATEX_COMMAND.findall(text))))
-            check(language != 'zh_CN' or text.endswith('\u3002'), '%s in %s: ends with its full stop' % (name, language))
+            check(not name.startswith('Usage') or not text.rstrip().endswith(('.', '\u3002')), '%s in %s: a short name, without a full stop' % (name, language))
+            check(name.startswith('Usage') or language != 'zh_CN' or text.endswith('\u3002'), '%s in %s: ends with its full stop' % (name, language))
     for language in sorted(languages):
         text = layout['MarkUsage'].get(language) or translations.get('MarkUsage', {}).get(language, '')
         check(menu_path(language) in text, 'MarkUsage in %s: names the menu as the language does, %s' % (language, menu_path(language)))
@@ -247,7 +285,7 @@ def check_plist(catalog):
           and all(catalog['ModeUsage'][m].get(l) == t for m, v in layout['ModeUsage'].items() for l, t in v.items())
           and all(catalog.get('MarkUsage', {}).get(l) == t for l, t in layout['MarkUsage'].items()), 'catalog: ModeUsage and MarkUsage')
     if SHIPPED:
-        failures += check_languages(catalog)
+        failures += check_languages(catalog) + check_brevity(catalog)
     # The numbers the specification fixes for the layout file checked against (§0, §3.4, §3.6, §6).
     every = [s for g in groups for b in g['Buttons'] for s in b['Shapes']]
     on_pictures = [s for g in groups if g['Name'] in make_catalog.SYMBOL_PAGES for b in g['Buttons'] for s in b['Shapes']]
@@ -648,14 +686,37 @@ def _english_menu(t):
 
 
 def _command(t):
-    t['Usage']['Math.3/cfrac']['fr'] = t['Usage']['Math.3/cfrac']['fr'].replace('\\cfrac', 'cfrac')
+    t['Usage']['Math.3/cfrac']['fr'] += ' \\cfrac'
+
+
+def _full_stop(t):
+    t['Usage']['Math.3/cfrac']['de'] += '.'
 
 
 # Faults in the translations, each made in a copy of the file read (check_translations).
 TRANSLATION_MUTATIONS = {'translations: the Base translated from is not the present one': _retranslated,
                          'translations: a token in a translation': _token,
                          'translations: the English menu in German': _english_menu,
-                         'translations: a command translated': _command}
+                         'translations: a command not in its Base': _command,
+                         'translations: a full stop after a short name': _full_stop}
+
+
+def _usage(catalog, identifier):
+    return next(s for g in catalog['Groups'] for b in g['Buttons'] for s in b['Shapes'] if s['ID'] == identifier)['Usage']
+
+
+# Descriptions written as notes instead of short names, each made in a copy of the catalog (check_brevity).
+BREVITY_MUTATIONS = {
+    'descriptions: a Japanese sentence': lambda c: _usage(c, 'Environments.26/hspace').__setitem__('ja', '水平の空き。'),
+    'descriptions: a long Japanese description': lambda c: _usage(c, 'Environments.26/hspace').__setitem__('ja', '水平の空き（行頭でも残し、伸び縮みしない長さ）'),
+    'descriptions: where the selection goes (ja)': lambda c: _usage(c, 'Environments.26/hspace').__setitem__('ja', '選択は長さ'),
+    'descriptions: a package named (ja)': lambda c: _usage(c, 'Symbols.16/coloneqq').__setitem__('ja', '定義（mathtools パッケージ）'),
+    'descriptions: a Base sentence': lambda c: _usage(c, 'Environments.26/hspace').__setitem__('Base', 'Horizontal space.'),
+    'descriptions: a long Base description': lambda c: _usage(c, 'Environments.9/flalign').__setitem__('Base', 'Numbered, with the columns spread over the full line'),
+    'descriptions: a package named (Base)': lambda c: _usage(c, 'Symbols.16/coloneqq').__setitem__('Base', 'Defined as (needs Package mathtools)'),
+    'descriptions: the cursor named (Base)': lambda c: _usage(c, 'Math.3/cfrac').__setitem__('Base', 'Cursor in the denominator'),
+    'descriptions: two sentences in French': lambda c: _usage(c, 'Math.3/cfrac').__setitem__('fr', 'Fraction continue. Placez le suivant'),
+}
 # The generator mutations of Default, checked by what Default needs (check_defaults); the others by the catalog made.
 DEFAULT_GENERATOR_MUTATIONS = {name for name in GENERATOR_MUTATIONS if name.startswith('Default:')}
 EDITION_GENERATOR_MUTATIONS = {name for name in GENERATOR_MUTATIONS if name.startswith('editions:')}
@@ -733,7 +794,9 @@ if __name__ == '__main__':
         assert not failures, 'the checks of the translations failed'
         print('PASS: the descriptions in all %d languages (Usage of %d shapes, ModeUsage md and mt, MarkUsage), the translations '
               'made from the present Base texts, without tokens, with the commands of their Base, MarkUsage naming the menu of '
-              'its language' % (len(catalog['GroupTitles']), sum('Usage' in s for g in catalog['Groups'] for b in g['Buttons'] for s in b['Shapes'])))
+              'its language; every Usage a short name without a full stop, Japanese within %d characters and Base within %d, '
+              'without the words of notes' % (len(catalog['GroupTitles']), sum('Usage' in s for g in catalog['Groups'] for b in g['Buttons'] for s in b['Shapes']),
+                                              USAGE_MAX['ja'], USAGE_MAX['Base']))
     else:
         print('SKIP: the translations of the descriptions are checked with the layout file shipped, not %s' % layout['Version'])
     if '--mutations' in sys.argv:
@@ -758,6 +821,16 @@ if __name__ == '__main__':
                 assert found, 'mutation went unnoticed: translations: a language missing'
                 detected += 1
                 print('DETECTED translations: a language missing: %s' % found[0])
+            for name, mutate in BREVITY_MUTATIONS.items():
+                if not wanted(name):
+                    continue
+                probe = copy.deepcopy(catalog)
+                mutate(probe)
+                assert probe != catalog, name
+                found = check_brevity(probe)
+                assert found, 'mutation went unnoticed: ' + name
+                detected += 1
+                print('DETECTED %s: %s' % (name, found[0]))
         source = generator.read_text(encoding='utf-8')
         for name, (before, after) in GENERATOR_MUTATIONS.items():
             if not wanted(name):

@@ -1817,7 +1817,7 @@ static void CheckInsertionOutcome(NSString *nib)
 		  && [[TSLaTeXPanelController toolTipWithName:@"Mine" command:@"\\mine" help:nil] isEqual:@"Mine"],
 		  @"the tooltip: the command alone when the name is the command; else the name, then what is told of it");
 	NSButtonCell *description = [environments cellWithTag:2];
-	Check([description.accessibilityHelp hasPrefix:@"The selection becomes the item label."] && [description.accessibilityHelp hasSuffix:markUsage]
+	Check([description.accessibilityHelp hasPrefix:@"Labeled list"] && [description.accessibilityHelp hasSuffix:markUsage]
 		  && ![description.accessibilityLabel containsString:@"selection"] && [[environments toolTipForCell:description] hasPrefix:[description.accessibilityLabel stringByAppendingString:@"\n"]],
 		  [NSString stringWithFormat:@"description: what its shape is for, then what the marks are for, apart from its name (%@ / %@)", description.accessibilityLabel, description.accessibilityHelp]);
 	NSButtonCell *rightArrow = [arrows cellWithTag:0];

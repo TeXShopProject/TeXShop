@@ -275,24 +275,32 @@ static void CheckTitleRules(void)
 	Check([math isEqual:@"数式の中で使う（インライン・別行とも）。"] && [both isEqual:@"数式でも本文でも使える。"] && [Catalog usageOfMode:@"m" language:@"ja"] == nil
 		  && [marks containsString:@"\u2022"] && [[Catalog markUsageInLanguage:@"de"] containsString:@"Bearbeiten \u203A Marken \u203A N\u00E4chste Marke"]
 		  && [[Catalog markUsageInLanguage:@"sv"] isEqual:[Catalog markUsageInLanguage:nil]], @"descriptions: of the Modes md and mt, and of the marks (German, Base for a language without)");
-	Check([[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"] isEqual:@"数式の中で使う（インライン・別行とも）。各行は「値 & 条件」の2列。"],
-		  [@"descriptions: cases is 数式の中で使う（インライン・別行とも）。各行は「値 & 条件」の2列。, not " stringByAppendingString:Describe([Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"])]);
-	Check([[Catalog usageOfShape:Shape(@"Environments.12/cases") language:nil] isEqual:@"Use inside math (inline or display). Each row has two columns: value & condition."]
+	// A shape's own description is a short name of what it is for, without a full stop (run-latexpanel-catalog.py).
+	Check([[Catalog usageOfShapeIdentifier:@"Environments.12/cases" language:@"ja"] isEqual:@"場合分け"]
+		  && [[Catalog usageOfShapeIdentifier:@"Environments.26/hspace" language:@"ja"] isEqual:@"水平の空き"]
+		  && [[Catalog usageOfShapeIdentifier:@"Environments.26/hspace*" language:@"ja"] isEqual:@"水平の空き（行頭でも残す）"]
+		  && [[Catalog usageOfShapeIdentifier:@"Environments.26/hspace*" language:nil] isEqual:@"Horizontal space (kept at line start)"]
+		  && [[Catalog usageOfShapeIdentifier:@"Environments.9/flalign" language:@"ja"] isEqual:@"番号つき（行幅いっぱい）"]
+		  && [Catalog usageOfShapeIdentifier:@"Symbols.16/dashcolon" language:@"ja"] == nil,
+		  [@"descriptions: short names (cases is 場合分け, \\hspace* 水平の空き（行頭でも残す）, \\dashcolon none), not " stringByAppendingString:Describe([Catalog usageOfShapeIdentifier:@"Environments.12/cases" language:@"ja"])]);
+	Check([[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"] isEqual:[math stringByAppendingString:@"場合分け"]],
+		  [@"descriptions: cases is the Mode, then 場合分け, not " stringByAppendingString:Describe([Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"])]);
+	Check([[Catalog usageOfShape:Shape(@"Environments.12/cases") language:nil] isEqual:@"Use inside math (inline or display). Definition by cases"]
 		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"sv"] isEqual:[Catalog usageOfShape:Shape(@"Environments.12/cases") language:nil]]
-		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"fr"] isEqual:@"S\u2019utilise en mode math\u00E9matique (dans le texte ou hors texte). Chaque ligne a deux colonnes : valeur & condition."]
-		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"zh_CN"] isEqual:@"\u5728\u6570\u5B66\u516C\u5F0F\u4E2D\u4F7F\u7528\uFF08\u884C\u5185\u3001\u884C\u95F4\u5747\u53EF\uFF09\u3002\u6BCF\u884C\u4E24\u5217\uFF1A\u201C\u503C & \u6761\u4EF6\u201D\u3002"],
-		  @"descriptions: in Base and French, a space between the sentences, in Chinese none after its full stop; Base for a language without them");
-	Check([[Catalog usageOfShape:Shape(@"Environments.13/pmatrix") language:@"ja"] isEqual:@"数式の中で使う（インライン・別行とも）。整列済みの本体（a&b\\\\c&d）をそのまま囲む。"],
-		  @"descriptions: pmatrix wraps an aligned body");
+		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"fr"] isEqual:@"S\u2019utilise en mode math\u00E9matique (dans le texte ou hors texte). D\u00E9finition par cas"]
+		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"zh_CN"] isEqual:@"\u5728\u6570\u5B66\u516C\u5F0F\u4E2D\u4F7F\u7528\uFF08\u884C\u5185\u3001\u884C\u95F4\u5747\u53EF\uFF09\u3002\u5206\u60C5\u51B5\u5B9A\u4E49"],
+		  @"descriptions: in Base and French, a space after the sentence of the Mode, in Chinese none after its full stop; Base for a language without them");
+	Check([[Catalog usageOfShape:Shape(@"Environments.13/pmatrix") language:@"ja"] isEqual:[math stringByAppendingString:@"丸括弧の行列"]],
+		  @"descriptions: pmatrix is a matrix in parentheses");
 	NSString *array = [Catalog usageOfShape:Shape(@"Environments.16/array") language:@"ja"], *tabular = [Catalog usageOfShape:Shape(@"Environments.17/tabular") language:@"ja"];
-	Check([array hasPrefix:math] && [array containsString:@"選択は第1セルになる。整列済みの表（a&b\\\\c&d）を選ぶと列や行が余る。"] && [array hasSuffix:marks]
-		  && [tabular hasPrefix:@"選択は第1セルになる。"] && [tabular hasSuffix:marks] && ![tabular isEqual:array],
+	Check([array hasPrefix:math] && [array containsString:@"数式の中の表"] && [array hasSuffix:marks]
+		  && [tabular hasPrefix:@"本文の表"] && [tabular hasSuffix:marks] && ![tabular isEqual:array],
 		  @"descriptions: array and tabular: the Mode first (array is md), their own, the marks last");
 	NSString *dag = [Catalog usageOfShape:Shape(@"Symbols.53/dag") language:@"ja"];
-	Check([dag hasPrefix:both] && [dag containsString:@"記号（本文でも使える）。二項演算の \\dagger は矢印・論理ページ。"]
-		  && [[Catalog usageOfShape:Shape(@"ArrowsLogic.51/dagger") language:@"ja"] isEqual:@"二項演算。記号の \\dag は記号ページ。"], @"descriptions: \\dag and \\dagger send to each other");
+	Check([dag isEqual:[both stringByAppendingString:@"ダガー（本文用）"]]
+		  && [[Catalog usageOfShape:Shape(@"ArrowsLogic.51/dagger") language:@"ja"] isEqual:@"ダガー（二項演算）"], @"descriptions: \\dag and \\dagger told apart");
 	Check([[Catalog usageOfShape:Shape(@"Math.3/frac") language:@"ja"] isEqual:marks] && [[Catalog usageOfShape:Shape(@"Customized.12/href") language:nil] isEqual:[Catalog markUsageInLanguage:nil]]
-		  && [[Catalog usageOfShape:Shape(@"Environments.2/description") language:@"ja"] isEqual:[@"選択は項目のラベルになる。" stringByAppendingString:marks]],
+		  && [[Catalog usageOfShape:Shape(@"Environments.2/description") language:@"ja"] hasPrefix:@"用語と説明の箇条書き"] && [[Catalog usageOfShape:Shape(@"Environments.2/description") language:@"ja"] hasSuffix:marks],
 		  @"descriptions: a shape with marks ends with what the marks are for");
 	Check([Catalog usageOfShape:Shape(@"Math.0/shape") language:@"ja"] == nil && [Catalog usageOfShape:Shape(@"Symbols.52/emptyset") language:nil] == nil && [Catalog usageOfShape:Shape(@"Functions.0/sin") language:@"ja"] == nil, @"descriptions: none for a shape without any");
 	TSLaTeXPanelButton *cases = [Button(@"Environments.12") buttonWithCommand:@"\\begin{cases} #SEL##INS# \\end{cases}" ofShape:@"Environments.12/cases"];
