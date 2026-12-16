@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp:
     ('detached-radio-state','TSSettingsPaneRefresh.inc','useTwoWindowsButton.state = ![defaults boolForKey:SourceAndPreviewInSameWindowKey];',';'),
     ('profile-theme-order','TSPreferences.m','if (preparations & TSPreferencePrepareTheme) [[TSColorSupport sharedInstance] initializeColors];\n    TSPostPreferenceNotifications(changed, self);','TSPostPreferenceNotifications(changed, self);\n    if (preparations & TSPreferencePrepareTheme) [[TSColorSupport sharedInstance] initializeColors];'),
     ('profile-dock','TSPreferences.m','if (preparations & TSPreferencePrepareDock) [[TSDockIconController sharedController] restoreSavedIcon];',';'),
-    ('close-validation','TSPreferences.m','return window != _prefsWindow || [self finishPreferenceEditing:YES];','return YES;'),
+    ('close-validation','TSPreferences.m','    return [self finishPreferenceEditing:YES];\n}\n- (void)windowWillClose:','    return YES;\n}\n- (void)windowWillClose:'),
     ('focus-treated-as-edit','TSPreferenceInput.m','if (self.editedField != field) return YES;','if (self.editedField != field && field.currentEditor == nil) return YES;'),
     ('shared-restore-value','TSPreferenceInput.m','NSString *original = [rule displayStringFromDefaults:defaults];','NSString *original = @"20";'),
     ('disabled-label-color','TSPrefPaneLayout.m','NSColor.disabledControlTextColor','NSColor.labelColor'),
