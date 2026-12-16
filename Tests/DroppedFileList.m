@@ -255,6 +255,23 @@ int main(int argc, char **argv) { @autoreleasepool {
     Spin();
     Check(list.asked == nil && [ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:kept] && table.numberOfRows == 7, @"Closing Settings asks nothing, moves no extension and takes the new row away");
 
+    // With Settings open (another category, the font), the editing ends as when another cell is clicked: the question
+    // stops what was asked for, and Cancel keeps the rows.
+    list.answerLater = YES; list.asked = nil;
+    [table editColumn:0 row:1 withEvent:nil select:YES];
+    editor = (NSTextView *)window.firstResponder;
+    [editor insertText:@"cls bib" replacementRange:editor.selectedRange];
+    BOOL ended = [list endEditing];
+    Check(!ended && list.pendingAnswer != nil && [list.asked isEqual:@[@"bib"]], @"Ending the editing with Settings open asks about the extensions and stops what was asked for");
+    list.pendingAnswer(NO); list.pendingAnswer = nil; list.answerLater = NO;
+    Spin();
+    Check([list endEditing] && [ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:kept], @"After Cancel the rows are as they were and the editing can end");
+    [table editColumn:1 row:1 withEvent:nil select:YES];
+    editor = (NSTextView *)window.firstResponder;
+    [editor insertText:@"X" replacementRange:editor.selectedRange];
+    Check([list endEditing] && [TSDroppedFileInsertionForExtension(TSDroppedFileInsertionsInDefaults(defaults), @"cls") isEqual:@"X"], @"A text ends its editing and is saved");
+    [window.undoManager undo];
+
     // Insert that ends the editing of extensions another row has inserts nothing while the question waits.
     list.answerLater = YES; list.asked = nil;
     [table editColumn:0 row:1 withEvent:nil select:YES];

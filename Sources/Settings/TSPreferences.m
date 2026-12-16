@@ -3155,11 +3155,16 @@ A tag of 0 means "no", a tag of 1 means "yes".
 - (BOOL)finishPreferenceEditing:(BOOL)showError
 {
     if (showError && _prefsWindow.attachedSheet != nil) return NO;
-    // What is typed in LaTeX Panel and in the list of dropped files is saved, not checked.
+    // What is typed in LaTeX Panel is saved, not checked.
     [self.latexPanelPane commitPendingEdit];
-    // The list of dropped files asks nothing then: extensions another row has stay where they are.
-    [self.droppedFiles commitPendingEdit];
-    [self.droppedFiles abortEditing];
+    if (showError) {
+        // Settings stays open: the list of dropped files ends its editing as when another cell is clicked, and its
+        // question about moving extensions stops what was asked for.
+        if (![self.droppedFiles endEditing]) return NO;
+    } else {
+        [self.droppedFiles commitPendingEdit];
+        [self.droppedFiles abortEditing];
+    }
     BOOL valid = YES;
     for (NSControl *field in self.inputRules) {
         if (field.currentEditor != nil && ![self commitPreferenceField:field showError:showError reflect:showError]) {
@@ -3172,7 +3177,13 @@ A tag of 0 means "no", a tag of 1 means "yes".
 }
 - (BOOL)windowShouldClose:(NSWindow *)window
 {
-    return window != _prefsWindow || [self finishPreferenceEditing:YES];
+    if (window != _prefsWindow) return YES;
+    if (window.attachedSheet == nil) {
+        // Closing asks nothing about the list of dropped files: extensions another row has stay where they are.
+        [self.droppedFiles commitPendingEdit];
+        [self.droppedFiles abortEditing];
+    }
+    return [self finishPreferenceEditing:YES];
 }
 - (void)windowWillClose:(NSNotification *)notification
 {

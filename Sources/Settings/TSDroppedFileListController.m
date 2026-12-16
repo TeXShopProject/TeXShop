@@ -387,6 +387,12 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
     return YES;
 }
 
+- (BOOL)endEditing
+{
+    if (!self.asking && [self editedField] != nil) [self.tableView.window makeFirstResponder:self.tableView];
+    return !self.asking;
+}
+
 - (void)abortEditing
 {
     NSTextField *field = [self editedField];
