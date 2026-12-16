@@ -1800,26 +1800,25 @@ static void CheckInsertionOutcome(NSString *nib)
 	listener.textView = nil;
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 
-	// The name and what it is for, apart (§3.4): the label is the name, the help what it is for, ending in what the
-	// marks are for; the tooltip the name, a new line, then what it is for. A shape changed has a name made of what
-	// it inserts (rule iii), and nothing it is for.
+	// The name and what it is for, apart (§3.4): the label is the name, the help what it is for (its short name alone,
+	// nothing of its marks); the tooltip the name, a new line, then what it is for. A shape without a description (the
+	// fraction, with a mark) has the name alone. A shape changed has a name made of what it inserts (rule iii), and
+	// nothing it is for.
 	TSLaTeXPanelCatalog *catalog = store.catalog;
-	NSString *marks = [catalog usageOfShape:[[store buttonWithIdentifier:@"Math.3"] shapeWithIdentifier:@"Math.3/frac"] language:nil];
-	NSString *markUsage = @"The other places to fill in have marks (•): Edit › Marks › Next Mark selects each in turn.";
+	NSString *continued = [catalog usageOfShapeIdentifier:@"Math.3/cfrac" language:nil];
 	fraction = [math cellWithTag:3];
 	NSString *label = fraction.accessibilityLabel, *help = fraction.accessibilityHelp, *tip = [math toolTipForCell:fraction];
-	Check(label.length && ![label containsString:@"•"] && ![label containsString:markUsage] && [help isEqual:marks] && [help hasSuffix:markUsage]
-		  && [tip isEqual:[NSString stringWithFormat:@"%@\n%@", label, help]],
-		  [NSString stringWithFormat:@"the fraction: its name (%@) apart from what it is for (%@), the tooltip both on two lines", label, help]);
+	Check(label.length && ![label containsString:@"•"] && help.length == 0 && [tip isEqual:label] && [continued isEqual:@"Continued fraction"],
+		  [NSString stringWithFormat:@"the fraction: its name (%@), nothing it is for (%@), the tooltip the name alone (%@)", label, help, tip]);
 	// A name that is the command itself: the tooltip is that one line, whatever is said of it.
 	Check([[TSLaTeXPanelController toolTipWithName:@"\\mine" command:@"\\mine" help:@"Custom"] isEqual:@"\\mine"]
 		  && [[TSLaTeXPanelController toolTipWithName:@"Mine" command:@"\\mine" help:@"Custom"] isEqual:@"Mine\nCustom"]
 		  && [[TSLaTeXPanelController toolTipWithName:@"Mine" command:@"\\mine" help:nil] isEqual:@"Mine"],
 		  @"the tooltip: the command alone when the name is the command; else the name, then what is told of it");
 	NSButtonCell *description = [environments cellWithTag:2];
-	Check([description.accessibilityHelp hasPrefix:@"The selection becomes the item label."] && [description.accessibilityHelp hasSuffix:markUsage]
-		  && ![description.accessibilityLabel containsString:@"selection"] && [[environments toolTipForCell:description] hasPrefix:[description.accessibilityLabel stringByAppendingString:@"\n"]],
-		  [NSString stringWithFormat:@"description: what its shape is for, then what the marks are for, apart from its name (%@ / %@)", description.accessibilityLabel, description.accessibilityHelp]);
+	Check([description.accessibilityHelp isEqual:@"Labeled list"]
+		  && ![description.accessibilityLabel containsString:@"selection"] && [[environments toolTipForCell:description] isEqual:[description.accessibilityLabel stringByAppendingString:@"\nLabeled list"]],
+		  [NSString stringWithFormat:@"description: what its shape is for, its short name alone though it has marks, apart from its name (%@ / %@)", description.accessibilityLabel, description.accessibilityHelp]);
 	NSButtonCell *rightArrow = [arrows cellWithTag:0];
 	Check(rightArrow.accessibilityLabel.length && rightArrow.isEnabled && [[arrows toolTipForCell:rightArrow] hasPrefix:rightArrow.accessibilityLabel],
 		  [NSString stringWithFormat:@"Arrows & Logic: its first button is named (%@)", rightArrow.accessibilityLabel]);
@@ -1836,7 +1835,7 @@ static void CheckInsertionOutcome(NSString *nib)
 		}
 	NSArray<NSAccessibilityCustomAction *> *named = fraction.accessibilityCustomActions;
 	Check(names.count == 4 && [names[0] isEqual:named[1].name] && [names[1] isEqual:named[2].name] && [names[2] isEqual:named[3].name] && [names[3] isEqual:named[4].name]
-		  && [subtitles[0] isEqual:marks] && [subtitles[1] hasSuffix:markUsage] && [subtitles[3] hasSuffix:markUsage] && [NSSet setWithArray:names].count == 4,
+		  && [subtitles[0] isEqual:@""] && [subtitles[1] isEqual:@""] && [subtitles[2] isEqual:@""] && [subtitles[3] isEqual:continued] && [NSSet setWithArray:names].count == 4,
 		  [NSString stringWithFormat:@"the right-click menu: the four shapes named as VoiceOver names them, what each is for below (%@)", names]);
 	ClickAt(environments, 2, NO, NSEventTypeRightMouseDown);
 	[environments.menu.delegate menuNeedsUpdate:environments.menu];
