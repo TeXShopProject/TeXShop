@@ -88,6 +88,16 @@ PAGE_TITLES = {
                     'es': 'Flechas y lógica', 'it': 'Frecce e logica', 'nl': 'Pijlen en logica', 'pt': 'Setas e lógica',
                     'pt-PT': 'Setas e lógica', 'ro': 'Săgeți și logică', 'ko': '화살표·논리', 'zh_CN': '箭头与逻辑'},
 }
+# Pages renamed since the compiled panels: Math holds what a formula is built of, Symbols the symbols of relations and
+# operations, so neither title says "symbols" alone.
+RENAMED_PAGE_TITLES = {
+    'Math': {'Base': 'Formulas', 'ja': '数式', 'de': 'Formeln', 'fr': 'Formules', 'es': 'Fórmulas', 'it': 'Formule',
+             'nl': 'Formules', 'pt': 'Fórmulas', 'pt-PT': 'Fórmulas', 'ro': 'Formule', 'ko': '수식', 'zh_CN': '公式'},
+    'Symbols': {'Base': 'Relations & Operators', 'ja': '関係・演算', 'de': 'Relationen & Operatoren',
+                'fr': 'Relations et opérateurs', 'es': 'Relaciones y operadores', 'it': 'Relazioni e operatori',
+                'nl': 'Relaties en operatoren', 'pt': 'Relações e operadores', 'pt-PT': 'Relações e operadores',
+                'ro': 'Relații și operatori', 'ko': '관계·연산', 'zh_CN': '关系与运算'},
+}
 # The page whose cell size a page the compiled panels do not have yet takes.
 CELL_SIZE_OF = {'ArrowsLogic': 'Math', 'Customized': 'Functions', 'Chemistry': 'Functions', 'Numbering': 'Functions'}
 # The pages the compiled panels have.
@@ -300,6 +310,8 @@ def make(layout, edition='international'):
             if name in PAGE_TITLES:
                 assert compiled is None or compiled == PAGE_TITLES[name][language], (language, name, compiled)
                 compiled = PAGE_TITLES[name][language]
+            elif name in RENAMED_PAGE_TITLES:
+                compiled = RENAMED_PAGE_TITLES[name][language]
             elif compiled is None and name not in KNOWN_PAGES:
                 # A page of the in-house layout file: the title of its group in the language, else Base.
                 titles = next(g for g in layout['Groups'] if g['Name'] == name).get('Titles') or {}

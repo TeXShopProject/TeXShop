@@ -132,7 +132,7 @@ static NSArray<NSString *> *Backups(NSString *home)
 static void CheckCatalog(void)
 {
 	// The catalog itself is checked against the layout file by run-latexpanel-catalog.py; here what the store relies on.
-	Check([Catalog.groups isEqual:(@[@"Math", @"Greek", @"Symbols", @"ArrowsLogic", @"International", @"Functions", @"Environments", @"Typeface", @"Customized"])], @"catalog: the groups in the order of the pages");
+	Check([Catalog.groups isEqual:(@[@"Math", @"Symbols", @"ArrowsLogic", @"Greek", @"International", @"Functions", @"Environments", @"Typeface", @"Customized"])], @"catalog: the groups in the order of the pages");
 	Check([ShapeIDs([Catalog defaultButtonWithIdentifier:@"Symbols.52"]) isEqual:(@[@"Symbols.52/emptyset", @"Symbols.52/varnothing"])], @"catalog: Symbols.52 has \\emptyset and \\varnothing");
 	Check([[Catalog buttonIdentifierOfTag:33 inGroup:@"Greek"] isEqual:@"Greek.33"] && [[Catalog buttonIdentifierOfTag:43 inGroup:@"Greek"] isEqual:@"Greek.43"], @"catalog: a button is at the tag of its identifier");
 	Check([Catalog buttonIdentifierOfTag:30 inGroup:@"Greek"] == nil && [Catalog buttonIdentifierOfTag:40 inGroup:@"International"] == nil && [Catalog buttonIdentifierOfTag:34 inGroup:@"Functions"] == nil,

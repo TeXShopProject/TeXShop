@@ -14,12 +14,13 @@ static NSString *const TSPanelOriginXKey = @"PanelOriginX", *const TSPanelOrigin
 static NSString *const TSStateGroupKey = @"Group", *const TSStateButtonsKey = @"Buttons";
 static NSPasteboardType const TSShapeRowType = @"org.texshop.latexpanel-shape-row";
 // The size the pane is laid out in: what Settings leaves beside the list of categories in its first size (1040×780).
-// The grid is wide enough to show the buttons of a symbol page larger than on the panel (TSGridMagnification). A wider
-// pane widens the grid and the editor in the same proportion (layoutPaneParts), and a taller one gives the test
-// document the height added.
+// The buttons are drawn as large as the grid allows, up to TSGridMagnification times their size on the panel. A wider
+// pane widens the grid and the editor in the same proportion (layoutPaneParts), and a taller one shares the height
+// added between the grid and the test document.
 static const CGFloat TSPaneWidth = 1000, TSPaneHeight = 730, TSLeastPaneWidth = 860, TSGridWidth = 620;
 static const CGFloat TSGridLeft = 20, TSGridEditorGap = 24, TSEditorRight = 20;
-static const CGFloat TSGridMagnification = 2;
+static const CGFloat TSGridMagnification = 3, TSGridHeight = 370, TSLeastGridHeight = 200;
+static const CGFloat TSTestDocumentHeight = 192, TSLeastTestDocumentHeight = 150;
 static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"display", *const TSContentColumn = @"content";
 
 /// The view of the pane and of its parts, laid out from the top left.
@@ -231,7 +232,7 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	grid.delegate = self;
 	grid.identifier = @"latexpanel.grid";
 	self.grid = grid;
-	NSScrollView *gridScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 100, TSGridWidth, 308)];
+	NSScrollView *gridScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 100, TSGridWidth, TSGridHeight)];
 	gridScroll.drawsBackground = NO;
 	gridScroll.hasHorizontalScroller = YES;
 	gridScroll.hasVerticalScroller = YES;
@@ -286,8 +287,16 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 		frame.size.width = gridWidth;
 		chooser.frame = frame;
 	}
+	// The grid as tall as its tallest page needs at this width, within what leaves the test document its least height;
+	// the test document takes the rest of the height.
+	const CGFloat tallest = TSGridHeight + TSTestDocumentHeight - TSLeastTestDocumentHeight + dy;
+	const CGFloat needed = self.store != nil ? [self gridHeightNeededForWidth:gridWidth] : TSGridHeight;
+	const CGFloat gridHeight = MAX(TSLeastGridHeight, MIN(tallest, needed));
+	const CGFloat gridExtra = gridHeight - TSGridHeight;
 	NSRect grid = self.gridScroll.frame;
+	gridChanged = gridChanged || fabs(NSHeight(grid) - gridHeight) >= 0.5;
 	grid.size.width = gridWidth;
+	grid.size.height = gridHeight;
 	self.gridScroll.frame = grid;
 	NSRect editor = self.editorView.frame;
 	editor.origin.x = x0;
@@ -303,7 +312,8 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	empty.size.width = NSWidth(editor);
 	self.emptyLabel.frame = empty;
 	NSRect box = self.testDocumentBox.frame;
-	box.size.height = 192 + dy;
+	box.origin.y = 488 + gridExtra;
+	box.size.height = TSTestDocumentHeight + dy - gridExtra;
 	self.testDocumentBox.frame = box;
 	for (NSView *below in @[self.panelButton ?: view, self.helpButton ?: view]) {
 		if (below == view)
@@ -911,6 +921,37 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	return [sizes[group] sizeValue];
 }
 
+// How much larger than on the panel the buttons of a page are drawn in a grid of this size: as large as it shows
+// without scrolling, up to TSGridMagnification, in steps of 0.05.
+- (CGFloat)magnificationOfGroup:(NSString *)group cellSize:(NSSize)cell width:(CGFloat)width height:(CGFloat)height
+{
+	TSLaTeXPanelCatalog *catalog = self.store.catalog;
+	NSInteger columns = [catalog columnsOfGroup:group], rows = [catalog rowsOfGroup:group];
+	if (columns <= 0 || rows <= 0 || cell.width <= 0 || cell.height <= 0)
+		return 1;
+	CGFloat room = width - [NSScroller scrollerWidthForControlSize:NSControlSizeRegular scrollerStyle:NSScrollerStyleOverlay]
+		- (columns - 1) * TSLaTeXPanelCellSpacing;
+	CGFloat tall = height - (rows - 1) * TSLaTeXPanelCellSpacing;
+	CGFloat fit = MIN(room / (columns * cell.width), tall / (rows * cell.height));
+	return MAX(1, MIN(TSGridMagnification, floor(fit * 20) / 20));
+}
+
+// The height the grid needs for its tallest page at this width, its buttons as large as the width allows.
+- (CGFloat)gridHeightNeededForWidth:(CGFloat)width
+{
+	TSLaTeXPanelCatalog *catalog = self.store.catalog;
+	CGFloat needed = 0;
+	for (NSString *group in catalog.groups) {
+		NSSize cell = [self cellSizeOfGroup:group];
+		NSInteger rows = [catalog rowsOfGroup:group];
+		if (rows <= 0 || cell.height <= 0)
+			continue;
+		CGFloat magnification = [self magnificationOfGroup:group cellSize:cell width:width height:CGFLOAT_MAX];
+		needed = MAX(needed, rows * round(cell.height * magnification) + (rows - 1) * TSLaTeXPanelCellSpacing);
+	}
+	return ceil(needed);
+}
+
 - (void)reloadGrid
 {
 	TSLaTeXPanelStore *store = self.store;
@@ -936,18 +977,8 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	BOOL fixedWidth = ![[TSLaTeXPanelLayout groupsOfWords] containsObject:group];
 	NSSize cell = [self cellSizeOfGroup:group];
 	NSInteger columns = [catalog columnsOfGroup:group];
-	// The buttons of a symbol or an accent are drawn as large as the grid's width allows, up to twice their size on the
-	// panel, so that their pictures and short titles can be read; those of words keep their size.
-	CGFloat magnification = 1;
-	if (fixedWidth && columns > 0 && cell.width > 0) {
-		CGFloat room = NSWidth([self.gridScroll frame]) - [NSScroller scrollerWidthForControlSize:NSControlSizeRegular scrollerStyle:NSScrollerStyleOverlay]
-			- (columns - 1) * TSLaTeXPanelCellSpacing;
-		NSInteger rows = [catalog rowsOfGroup:group];
-		// Nor taller than the grid shows without scrolling.
-		CGFloat tall = NSHeight([self.gridScroll frame]) - (rows - 1) * TSLaTeXPanelCellSpacing;
-		CGFloat byHeight = rows > 0 && cell.height > 0 ? tall / (rows * cell.height) : TSGridMagnification;
-		magnification = MAX(1, MIN(TSGridMagnification, floor(MIN(room / (columns * cell.width), byHeight) * 20) / 20));
-	}
+	// The buttons are drawn as large as the grid shows without scrolling, so that their pictures and titles can be read.
+	CGFloat magnification = [self magnificationOfGroup:group cellSize:cell width:NSWidth([self.gridScroll frame]) height:NSHeight([self.gridScroll frame])];
 	self.grid.magnification = magnification;
 	[self.grid showItems:places rows:[catalog rowsOfGroup:group] columns:columns
 				cellSize:NSMakeSize(round(cell.width * magnification), round(cell.height * magnification)) fixedWidth:fixedWidth];

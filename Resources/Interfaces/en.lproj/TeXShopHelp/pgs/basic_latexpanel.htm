@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LaTeX Panel</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="LaTeX Panel; symbols; Greek letters; Arrows &amp; Logic; functions; environments; typeface; amssymb; Document; buttons of your own; shapes; default shape; marks; settings">
+<meta name="description" content="LaTeX Panel; formulas; relations; operators; symbols; Greek letters; Arrows &amp; Logic; functions; environments; typeface; amssymb; Document; buttons of your own; shapes; default shape; marks; settings">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -42,14 +42,14 @@
 <h1>LaTeX Panel</h1>
 <p>Window › LaTeX Panel… opens a panel of LaTeX code: mathematical symbols, Greek letters, symbols, arrows and logic, accented and international characters, functions, environments and typeface commands. Click in the source where the code should go, then click a button in the panel. Its code is inserted at the insertion point. The panel stays in front of the source windows while you work. You can also add a LaTeX Panel button to the toolbar of the source window, or of the window that shows the source and the Preview; it opens and closes the panel.</p>
 <p>The panel can be opened even when no document is open. A button inserts its code in the source window that was in front last; when no source window is open, it inserts nothing.</p>
-<p>The buttons are arranged on pages. Choose a page with the buttons at the top of each part of the panel: Math, Greek, Symbols, Arrows &amp; Logic and International in the upper part, and Functions, Environments, Typeface and Document in the lower part. The lower part opens at Functions.</p>
+<p>The buttons are arranged on pages. Choose a page with the buttons at the top of each part of the panel: Formulas, Relations &amp; Operators, Arrows &amp; Logic, Greek and International in the upper part, and Functions, Environments, Typeface and Document in the lower part. The lower part opens at Functions.</p>
 <p>The Environments page also has labels, references and spaces of a given length, and the Typeface page the sizes of type. Each environment button shows the name of the environment it begins, such as <code>figure</code> or <code>pmatrix</code>. The typeface buttons and the buttons of the Document page show the command they insert, such as <code>\textbf</code> or <code>\section</code>, and so do buttons of your own whose title is left empty. Changing the code a button inserts keeps its title and icon; only a shape whose title is empty shows what it inserts. The button marked <code>begin…end</code> takes the name of the environment from the selected text.</p>
 <p>If text is selected when you click a typeface or environment button, the selected text goes inside the inserted code, as in <code>\textbf{selected text}</code>.</p>
 
 <h2>Shapes</h2>
 <p>A button with a small chevron in its lower right corner offers other shapes: other forms of its symbol and the other commands of its family. The ≤ button offers ≦ and ⩽, among others, the <code>\emptyset</code> button <code>\varnothing</code>, the Greek capitals their slanted forms, and the <code>\paragraph</code> button <code>\subparagraph</code>. Click the chevron and choose a shape in the menu. The menu lists the shapes in order of meaning, not by how often they are used: headings from higher to lower, sizes of type from larger to smaller, brackets from smaller to larger, a symbol before its negation. The slanted capitals need the amsmath package.</p>
 <p>Until you choose another shape, clicking the button inserts its default shape, the one used most. When you choose a shape with the chevron and it is inserted into the document, the button remembers it: it shows and inserts that shape from then on. A shape that could not be inserted, for example because the document cannot be changed, is not remembered.</p>
-<p>The first row of the Symbols page has a key for each kind of bracket: parentheses, braces, square brackets, angle brackets, <code>|</code>, <code>\|</code>, floor and ceiling. A key inserts the pair with the insertion point between them, or around the selected text. Choose the size with the chevron: as they are, <code>\big</code>, <code>\Big</code>, <code>\bigg</code>, <code>\Bigg</code>, or <code>\left</code> and <code>\right</code>, which grow with what they enclose.</p>
+<p>The first row of the Relations &amp; Operators page has a key for each kind of bracket: parentheses, braces, square brackets, angle brackets, <code>|</code>, <code>\|</code>, floor and ceiling. A key inserts the pair with the insertion point between them, or around the selected text. Choose the size with the chevron: as they are, <code>\big</code>, <code>\Big</code>, <code>\bigg</code>, <code>\Bigg</code>, or <code>\left</code> and <code>\right</code>, which grow with what they enclose.</p>
 <p>Some symbols need the amssymb package. Add this line to the preamble of a document that uses them:</p>
 <pre>\usepackage{amssymb}</pre>
 

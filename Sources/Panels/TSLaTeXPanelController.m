@@ -393,8 +393,8 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	return current;
 }
 
-// The pages as the catalog has them (§4.6, §6 stage 1): the upper row Math, Greek, Symbols, Arrows & Logic and
-// International, the lower row Functions, Environments, Typeface and Document. The compiled panels have Functions in the
+// The pages as the catalog has them (§4.6, §6 stage 1): the upper row Formulas, Relations & Operators, Arrows & Logic,
+// Greek and International, the lower row Functions, Environments, Typeface and Document. The compiled panels have Functions in the
 // upper row and no Arrows & Logic: Functions moves to the front of the lower row, and Arrows & Logic is made in its
 // place above from the Math page (a matrix of the same cells, and a page titled in the panel's language). Each page
 // is known by its group (the identifier of its tab view item), which the segmented controls made from the tabs open.
@@ -412,7 +412,10 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 		if (item == nil)
 			continue;
 		items[group] = item;
-		labels[group] = [item label] ?: @"";
+		// Math and Symbols are titled anew since the compiled panels (Formulas, Relations & Operators): their tabs tell
+		// no language.
+		if (![group isEqualToString:TSLaTeXPanelGroupMath] && ![group isEqualToString:TSLaTeXPanelGroupSymbols])
+			labels[group] = [item label] ?: @"";
 		[item setIdentifier:group];
 	}
 	NSTabViewItem *mathItem = items[TSLaTeXPanelGroupMath];
@@ -457,7 +460,8 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 				[view setHidden:YES];
 	}
 	NSString *language = [self languageOfPages:labels];
-	[items[TSLaTeXPanelGroupArrowsLogic] setLabel:[catalog titleOfGroup:TSLaTeXPanelGroupArrowsLogic language:language]];
+	for (NSString *group in items)
+		[items[group] setLabel:[catalog titleOfGroup:group language:language]];
 	// Each row as the catalog has it; a page of a row that is none of the catalog's (none is) stays after them.
 	NSMutableArray<NSArray<NSTabViewItem *> *> *others = [NSMutableArray array];
 	for (NSTabView *row in rows) {
