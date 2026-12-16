@@ -42,6 +42,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)showSearchTarget:(NSString *)target;
 /// Everything typed is saved as it is typed: ends the editing of a field, so that nothing waits.
 - (void)commitPendingEdit;
+/// The test document starts again from the sample, with nothing to undo (Settings closing).
+- (void)resetTestDocument;
 
 #pragma mark Actions
 
