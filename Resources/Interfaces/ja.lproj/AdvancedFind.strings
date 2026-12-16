@@ -26,7 +26,7 @@
 "AdvancedFind.Cheat.Groups" = "グループ";
 "AdvancedFind.Cheat.Han" = "漢字（\\p{Hiragana}、\\p{Katakana} も同様）";
 "AdvancedFind.Cheat.ICUGuide" = "ICUのユーザーガイド";
-"AdvancedFind.Cheat.ICUStyle" = "ICU式（「その他のオプション」で選ぶ）";
+"AdvancedFind.Cheat.ICUStyle" = "$1 形式（「その他のオプション」で選ぶ）";
 "AdvancedFind.Cheat.Lazy" = "できるだけ少なく";
 "AdvancedFind.Cheat.LineBreak" = "改行（LF、CR LF、CRなど）";
 "AdvancedFind.Cheat.LineBreakTab" = "改行とタブ";
@@ -39,13 +39,13 @@
 "AdvancedFind.Cheat.NamedReference" = "nameという名前のグループ";
 "AdvancedFind.Cheat.NonCapturing" = "番号の付かないグループ";
 "AdvancedFind.Cheat.NoneOf" = "a・b・c以外の1文字";
-"AdvancedFind.Cheat.OgreKitStyle" = "OgreKit式（「その他のオプション」で選ぶ）";
+"AdvancedFind.Cheat.OgreKitStyle" = "\\1 形式（「その他のオプション」で選ぶ）";
 "AdvancedFind.Cheat.OneOrMore" = "1回以上";
 "AdvancedFind.Cheat.Quantifiers" = "繰り返し";
 "AdvancedFind.Cheat.Range" = "aからzまでのどれか";
 "AdvancedFind.Cheat.ReplaceTab" = "置換";
-"AdvancedFind.Cheat.ReplacementICU" = "置換（ICU式）";
-"AdvancedFind.Cheat.ReplacementOgreKit" = "置換（OgreKit式）";
+"AdvancedFind.Cheat.ReplacementICU" = "置換（$1 形式）";
+"AdvancedFind.Cheat.ReplacementOgreKit" = "置換（\\1 形式）";
 "AdvancedFind.Cheat.Space" = "空白・タブ・改行（全角空白も）";
 "AdvancedFind.Cheat.Title" = "正規表現の早見表";
 "AdvancedFind.Cheat.WholeMatch" = "一致した全体";
@@ -128,8 +128,8 @@
 "AdvancedFind.Section.Text" = "通常の検索";
 "AdvancedFind.SelectAll" = "すべてを選択";
 "AdvancedFind.StartsFromTop" = "次の検索を先頭から始める";
-"AdvancedFind.Syntax.ICU" = "ICU式（$1）";
-"AdvancedFind.Syntax.OgreKit" = "OgreKit式（\\1）";
+"AdvancedFind.Syntax.ICU" = "$1, $2, …";
+"AdvancedFind.Syntax.OgreKit" = "\\1, \\2, …";
 "AdvancedFind.SyntaxLabel" = "置換の書き方:";
 "AdvancedFind.TextChanged" = "途中で本文が変わったため、変更しませんでした。";
 "AdvancedFind.Title" = "検索と置換";

@@ -27,8 +27,8 @@ static NSString *TSProblemMessage(TSRegexLexerProblem problem)
             return TSLocalized(@"AdvancedFind.Mark.BadGroup", @"Unknown kind of group.");
         case TSRegexLexerProblemNothingToRepeat:
             return TSLocalized(@"AdvancedFind.Mark.NothingToRepeat", @"There is nothing before this to repeat.");
-        case TSRegexLexerProblemLiteralBrace: // the explanation of the table of OgreKit's differences
-            return [TSRegexFindPattern onigmoIncompatibilityOfKind:TSRegexOnigmoIncompatibilityLiteralBrace].message;
+        case TSRegexLexerProblemLiteralBrace: // the mark's text of the table of differences
+            return [TSRegexFindPattern onigmoIncompatibilityOfKind:TSRegexOnigmoIncompatibilityLiteralBrace].fieldMessage;
         case TSRegexLexerProblemTrailingBackslashReplacement:
             return TSLocalized(@"AdvancedFind.Mark.TrailingBackslashReplacement", @"A backslash at the end gives nothing.");
         case TSRegexLexerProblemNoSuchGroup:
@@ -75,10 +75,19 @@ static NSString *TSProblemMessage(TSRegexLexerProblem problem)
 {
     TSRegexPatternLexer *lexer = [self lexerOfString:string];
     NSMutableArray<TSSyntaxDiagnostic *> *diagnostics = [NSMutableArray array];
+    BOOL braceOpen = NO; // a { by itself is marked, and the } that closes it is the same place: {picture} is one
     for (NSUInteger i = 0; i < lexer.numberOfTokens; i++) {
         TSRegexLexerToken token = [lexer tokenAtIndex:i];
+        if (token.role == TSSyntaxRoleInvalid && token.problem == TSRegexLexerProblemLiteralBrace) {
+            BOOL closes = [string characterAtIndex:token.range.location] == '}';
+            if (closes && braceOpen) {
+                braceOpen = NO;
+                continue;
+            }
+            braceOpen = !closes;
+        }
         NSString *message = token.role == TSSyntaxRoleRegexIncompatible
-            ? [TSRegexFindPattern onigmoIncompatibilityOfKind:(TSRegexOnigmoIncompatibilityKind)token.incompatibility].message
+            ? [TSRegexFindPattern onigmoIncompatibilityOfKind:(TSRegexOnigmoIncompatibilityKind)token.incompatibility].fieldMessage
             : token.role == TSSyntaxRoleInvalid ? TSProblemMessage(token.problem) : @"";
         if (message.length > 0)
             [diagnostics addObject:[[TSSyntaxDiagnostic alloc] initWithRange:token.range role:token.role message:message]];

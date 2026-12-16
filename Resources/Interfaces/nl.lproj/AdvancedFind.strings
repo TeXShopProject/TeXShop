@@ -26,7 +26,7 @@
 "AdvancedFind.Cheat.Groups" = "Groepen";
 "AdvancedFind.Cheat.Han" = "een kanji (evenzo \\p{Hiragana}, \\p{Katakana})";
 "AdvancedFind.Cheat.ICUGuide" = "ICU-gebruikershandleiding";
-"AdvancedFind.Cheat.ICUStyle" = "ICU-syntaxis: kies in ‘Meer opties’";
+"AdvancedFind.Cheat.ICUStyle" = "$1-syntaxis: kies in ‘Meer opties’";
 "AdvancedFind.Cheat.Lazy" = "zo min mogelijk keer";
 "AdvancedFind.Cheat.LineBreak" = "een regeleinde (LF, CR LF, CR …)";
 "AdvancedFind.Cheat.LineBreakTab" = "regeleinde en tab";
@@ -39,13 +39,13 @@
 "AdvancedFind.Cheat.NamedReference" = "de groep met de naam ‘name’";
 "AdvancedFind.Cheat.NonCapturing" = "een groep zonder nummer";
 "AdvancedFind.Cheat.NoneOf" = "elk teken behalve a, b en c";
-"AdvancedFind.Cheat.OgreKitStyle" = "OgreKit-syntaxis: kies in ‘Meer opties’";
+"AdvancedFind.Cheat.OgreKitStyle" = "\\1-syntaxis: kies in ‘Meer opties’";
 "AdvancedFind.Cheat.OneOrMore" = "1 keer of vaker";
 "AdvancedFind.Cheat.Quantifiers" = "Herhaling";
 "AdvancedFind.Cheat.Range" = "een teken van a tot en met z";
 "AdvancedFind.Cheat.ReplaceTab" = "Vervang";
-"AdvancedFind.Cheat.ReplacementICU" = "Vervanging (ICU-syntaxis)";
-"AdvancedFind.Cheat.ReplacementOgreKit" = "Vervanging (OgreKit-syntaxis)";
+"AdvancedFind.Cheat.ReplacementICU" = "Vervanging ($1-syntaxis)";
+"AdvancedFind.Cheat.ReplacementOgreKit" = "Vervanging (\\1-syntaxis)";
 "AdvancedFind.Cheat.Space" = "een spatie (ook volle breedte), tab of regeleinde";
 "AdvancedFind.Cheat.Title" = "Overzicht reguliere expressies";
 "AdvancedFind.Cheat.WholeMatch" = "de hele overeenkomst";
@@ -128,8 +128,8 @@
 "AdvancedFind.Section.Text" = "Gewoon zoeken";
 "AdvancedFind.SelectAll" = "Selecteer alles";
 "AdvancedFind.StartsFromTop" = "Begin volgende zoekopdracht bovenaan";
-"AdvancedFind.Syntax.ICU" = "ICU ($1)";
-"AdvancedFind.Syntax.OgreKit" = "OgreKit (\\1)";
+"AdvancedFind.Syntax.ICU" = "$1, $2, …";
+"AdvancedFind.Syntax.OgreKit" = "\\1, \\2, …";
 "AdvancedFind.SyntaxLabel" = "Syntaxis vervanging:";
 "AdvancedFind.TextChanged" = "De tekst is intussen gewijzigd; er is niets gewijzigd.";
 "AdvancedFind.Title" = "Zoek en vervang";

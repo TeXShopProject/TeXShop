@@ -81,8 +81,8 @@ static NSString *_Nullable TSSectionLine(NSString *key, NSString *english, const
                                     sizeof TSRegexOnlyItems / sizeof TSRegexOnlyItems[0], options);
     NSString *syntaxLine = nil;
     if (showsSyntax) {
-        NSString *name = syntax == TSRegexReplacementSyntaxOgreKit ? TSAdvancedFindLocalized(@"AdvancedFind.Syntax.OgreKit", @"OgreKit (\\1)")
-                                                                   : TSAdvancedFindLocalized(@"AdvancedFind.Syntax.ICU", @"ICU ($1)");
+        NSString *name = syntax == TSRegexReplacementSyntaxOgreKit ? TSAdvancedFindLocalized(@"AdvancedFind.Syntax.OgreKit", @"\\1, \\2, …")
+                                                                   : TSAdvancedFindLocalized(@"AdvancedFind.Syntax.ICU", @"$1, $2, …");
         syntaxLine = [NSString stringWithFormat:@"%@ %@", TSAdvancedFindLocalized(@"AdvancedFind.SyntaxLabel", @"Replacement syntax:"), name];
     }
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
@@ -155,8 +155,8 @@ static NSString *_Nullable TSSectionLine(NSString *key, NSString *english, const
         [rows addObject:[self box:TSRegexItems[i] side:TSSideRegex on:(self.regularExpressionOptions & TSRegexItems[i].option) != 0]];
 
     NSPopUpButton *syntax = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-    [syntax addItemsWithTitles:@[TSAdvancedFindLocalized(@"AdvancedFind.Syntax.ICU", @"ICU ($1)"),
-                                 TSAdvancedFindLocalized(@"AdvancedFind.Syntax.OgreKit", @"OgreKit (\\1)")]];
+    [syntax addItemsWithTitles:@[TSAdvancedFindLocalized(@"AdvancedFind.Syntax.ICU", @"$1, $2, …"),
+                                 TSAdvancedFindLocalized(@"AdvancedFind.Syntax.OgreKit", @"\\1, \\2, …")]];
     [syntax selectItemAtIndex:self.replacementSyntax == TSRegexReplacementSyntaxOgreKit ? 1 : 0];
     syntax.identifier = TSSyntax;
     [TSAdvancedFindOptionsForm makeSmall:syntax];

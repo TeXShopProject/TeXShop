@@ -21,26 +21,35 @@
 /* Cheat sheet, differences from OgreKit. “Always capture” is an option of the OgreKit find panel. */
 "Named groups are numbered too, as with OgreKit's “Always capture” on." = "命名分组也会编号（与OgreKit中开启“始终捕获”时相同）。";
 
-/* Cheat sheet and find field, differences from OgreKit: a brace by itself is an error in ICU. */
+/* Cheat sheet, differences from OgreKit: a brace by itself is an error in ICU. */
 "ICU needs \\{ and \\} for literal braces (OgreKit did not)." = "ICU中的字面花括号需写成 \\{ 和 \\}（OgreKit中不需要）。";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU \\h is a horizontal space; in OgreKit it was a hexadecimal digit. For a digit, write [0-9a-fA-F]." = "ICU中的 \\h 是水平空白（在OgreKit中是十六进制数字）。如需数字，请写成 [0-9a-fA-F]。";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU (?m) makes ^ and $ match at each line; OgreKit’s (?m), where . matches line breaks, is (?s)." = "ICU中的 (?m) 使 ^ 和 $ 匹配每一行（在OgreKit中它使 . 匹配换行符，在ICU中即 (?s)）。";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU {n}+ is possessive; in OgreKit it repeated the repetition." = "ICU中的 {n}+ 是占有量词（在OgreKit中是对重复再重复）。";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU has no \\K. Write the part before it as a look-behind (?<=…)." = "ICU没有 \\K。请将其前面的部分写成后行断言 (?<=…)。";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU cannot call a group with \\g<name>. Repeat the group's pattern instead." = "ICU无法用 \\g<名称> 调用分组。请改为重写该分组的模式。";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU has no absent operator (?~…)." = "ICU不支持排除运算符 (?~…)。";
 
 /* Cheat sheet, differences from OgreKit: OgreKit's \p{^…} is an error in ICU. */
 "Write \\P{…} in ICU." = "在ICU中请写成 \\P{…}。";
+
+/* Find field: how a mark reads now. */
+"To find { or } itself, write \\{ or \\}." = "要查找 { 或 } 本身，请写成 \\{ 或 \\}。";
+"\\h is a horizontal space. For a hexadecimal digit, write [0-9a-fA-F]." = "\\h 是水平空白。如需十六进制数字，请写成 [0-9a-fA-F]。";
+"(?m) makes ^ and $ match at each line. For . to match line breaks too, write (?s)." = "(?m) 使 ^ 和 $ 匹配每一行。要使 . 也匹配换行符，请写成 (?s)。";
+"{n}+ is possessive: it never gives back what it matched." = "{n}+ 是占有量词：已匹配的部分不会交还。";
+"\\K cannot be used. Write the part before it as a look-behind (?<=…)." = "不能使用 \\K。请将其前面的部分写成后行断言 (?<=…)。";
+"\\g<name> cannot call a group. Write the group's pattern again instead." = "不能用 \\g<名称> 调用分组。请再写一次该分组的模式。";
+"The absent operator (?~…) cannot be used." = "不能使用排除运算符 (?~…)。";

@@ -26,7 +26,7 @@
 "AdvancedFind.Cheat.Groups" = "그룹";
 "AdvancedFind.Cheat.Han" = "한자(\\p{Hiragana}, \\p{Katakana}도 마찬가지)";
 "AdvancedFind.Cheat.ICUGuide" = "ICU 사용자 가이드";
-"AdvancedFind.Cheat.ICUStyle" = "ICU 방식: ‘추가 옵션’에서 선택";
+"AdvancedFind.Cheat.ICUStyle" = "$1 방식: ‘추가 옵션’에서 선택";
 "AdvancedFind.Cheat.Lazy" = "가능한 한 적게";
 "AdvancedFind.Cheat.LineBreak" = "줄바꿈(LF, CR LF, CR …)";
 "AdvancedFind.Cheat.LineBreakTab" = "줄바꿈과 탭";
@@ -39,13 +39,13 @@
 "AdvancedFind.Cheat.NamedReference" = "이름이 name인 그룹";
 "AdvancedFind.Cheat.NonCapturing" = "번호 없는 그룹";
 "AdvancedFind.Cheat.NoneOf" = "a, b, c를 제외한 문자 1개";
-"AdvancedFind.Cheat.OgreKitStyle" = "OgreKit 방식: ‘추가 옵션’에서 선택";
+"AdvancedFind.Cheat.OgreKitStyle" = "\\1 방식: ‘추가 옵션’에서 선택";
 "AdvancedFind.Cheat.OneOrMore" = "1회 이상";
 "AdvancedFind.Cheat.Quantifiers" = "반복";
 "AdvancedFind.Cheat.Range" = "a부터 z까지 중 문자 1개";
 "AdvancedFind.Cheat.ReplaceTab" = "대치";
-"AdvancedFind.Cheat.ReplacementICU" = "대치(ICU 방식)";
-"AdvancedFind.Cheat.ReplacementOgreKit" = "대치(OgreKit 방식)";
+"AdvancedFind.Cheat.ReplacementICU" = "대치($1 방식)";
+"AdvancedFind.Cheat.ReplacementOgreKit" = "대치(\\1 방식)";
 "AdvancedFind.Cheat.Space" = "공백, 탭, 줄바꿈(전각 공백 포함)";
 "AdvancedFind.Cheat.Title" = "정규 표현식 빠른 참조";
 "AdvancedFind.Cheat.WholeMatch" = "일치 항목 전체";
@@ -128,8 +128,8 @@
 "AdvancedFind.Section.Text" = "텍스트 검색";
 "AdvancedFind.SelectAll" = "전체 선택";
 "AdvancedFind.StartsFromTop" = "다음 검색을 맨 위에서 시작";
-"AdvancedFind.Syntax.ICU" = "ICU ($1)";
-"AdvancedFind.Syntax.OgreKit" = "OgreKit (\\1)";
+"AdvancedFind.Syntax.ICU" = "$1, $2, …";
+"AdvancedFind.Syntax.OgreKit" = "\\1, \\2, …";
 "AdvancedFind.SyntaxLabel" = "대치 구문:";
 "AdvancedFind.TextChanged" = "그 사이 텍스트가 변경되어 아무것도 변경하지 않았습니다.";
 "AdvancedFind.Title" = "찾기 및 대치";
