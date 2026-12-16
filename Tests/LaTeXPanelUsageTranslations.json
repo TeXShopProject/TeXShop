@@ -1690,6 +1690,19 @@
    "pt-PT": "Coeficiente de multiconjunto",
    "ro": "Coeficient de multiset",
    "zh_CN": "多重集组合数"
+  },
+  "Math.6/euler": {
+   "Base": "Eulerian number",
+   "de": "Euler-Zahl",
+   "es": "Número euleriano",
+   "fr": "Nombre eulérien",
+   "it": "Numero euleriano",
+   "ko": "오일러 수",
+   "nl": "Euleriaans getal",
+   "pt": "Número euleriano",
+   "pt-PT": "Número euleriano",
+   "ro": "Număr eulerian",
+   "zh_CN": "欧拉数"
   }
  }
 }

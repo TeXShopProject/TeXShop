@@ -1410,6 +1410,41 @@
 						</dict>
 						<dict>
 							<key>Command</key>
+							<string>\genfrac{\langle}{\rangle}{0pt}{}{#SEL##INS#}{•}</string>
+							<key>ID</key>
+							<string>Math.6/euler</string>
+							<key>Picture</key>
+							<string>mn6v7</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Eulerian number</string>
+								<key>de</key>
+								<string>Euler-Zahl</string>
+								<key>es</key>
+								<string>Número euleriano</string>
+								<key>fr</key>
+								<string>Nombre eulérien</string>
+								<key>it</key>
+								<string>Numero euleriano</string>
+								<key>ja</key>
+								<string>オイラー数</string>
+								<key>ko</key>
+								<string>오일러 수</string>
+								<key>nl</key>
+								<string>Euleriaans getal</string>
+								<key>pt</key>
+								<string>Número euleriano</string>
+								<key>pt-PT</key>
+								<string>Número euleriano</string>
+								<key>ro</key>
+								<string>Număr eulerian</string>
+								<key>zh_CN</key>
+								<string>欧拉数</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
 							<string>\left(\!\binom{#SEL##INS#}{•}\!\right)</string>
 							<key>ID</key>
 							<string>Math.6/multiset</string>
