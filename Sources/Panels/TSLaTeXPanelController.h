@@ -70,6 +70,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// The window the panel inserts in: among `orderedWindows` (front to back), the first visible source window or one
 /// window with the source, whatever comes before it (the source window last in front); nil for none.
 + (nullable NSWindow *)sourceWindowToInsertInOf:(NSArray<NSWindow *> *)orderedWindows;
+/// The test document the panel inserts in instead: the one shown in the first visible window of `orderedWindows` that
+/// is not a panel (the test document of Settings › LaTeX Panel in front of the source windows); nil for none.
++ (nullable NSView *)testDocumentToInsertInOf:(NSArray<NSWindow *> *)orderedWindows;
 /// The tooltip of a button: its name, then what `help` tells (what it is for, and Custom for a button of the user's),
 /// one per line; only the command when the name is the command itself.
 + (NSString *)toolTipWithName:(NSString *)name command:(nullable NSString *)command help:(nullable NSString *)help;

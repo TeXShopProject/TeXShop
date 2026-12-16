@@ -74,7 +74,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     // The model: extensions as typed, rows as saved, and what a file inserts.
     Check([TSDroppedFileExtensionsFromText(@" .PNG,jpg  png、.Tif *") isEqual:(@[@"png", @"jpg", @"tif"])], @"Extensions are taken apart at spaces and commas, without dots, in lower case, each once");
     NSArray<TSDroppedFileInsertion *> *factoryRows = TSDroppedFileInsertionsInDefaults(defaults);
-    Check([ExtensionsOf(factoryRows) isEqual:@"pdf png jpg jpeg tif tiff eps ps|cls|sty|bib|bst|*"], @"FactoryDefaults has the rows of earlier versions, the row of other files last");
+    Check([ExtensionsOf(factoryRows) isEqual:@"pdf ai png jpg jpeg tif tiff eps ps|cls|sty|bib|bst|*"], @"FactoryDefaults has the rows of earlier versions, the row of other files last");
     Check([TSDroppedFileInsertionForExtension(factoryRows, @"EPS") isEqual:@"\\includegraphics[]{%r}\n"] && [TSDroppedFileOtherInsertion(factoryRows) isEqual:@"\\input{%r}\n"], @"A picture gives \\includegraphics, other files \\input, as before");
     NSArray *odd = TSDroppedFileInsertionsFromPropertyList(@[@{@"Extensions": @"*", @"Insertion": @"A"}, @"x", @{@"Extensions": @"png", @"Insertion": @1}, @{@"Extensions": @"png PDF", @"Insertion": @"B"}, @{@"Extensions": @"pdf", @"Insertion": @"C"}, @{@"Extensions": @" ", @"Insertion": @"D"}, @{@"Extensions": @"*", @"Insertion": @"E"}]);
     Check([ExtensionsOf(odd) isEqual:@"png pdf|*"] && [TSDroppedFileOtherInsertion(odd) isEqual:@"A"], @"Odd values: broken rows left out, an extension in its first row only, one row of other files, last");
@@ -102,7 +102,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(TSDroppedFileInsertionsTakingMacros(factoryRows, nil) == factoryRows && TSDroppedFileInsertionsTakingMacros(factoryRows, @{@"submenu": @[@{@"name": @"Drag & Drop", @"submenu": @[@{@"name": @"pdf", @"content": @"x"}, @{@"name": @".PDF", @"content": @"x"}, @{@"name": @".tar.gz", @"content": @"x"}, @{@"name": @".a b", @"content": @"x"}, @{@"name": @".foo、bar", @"content": @"x"}, @{@"name": @".foo\u3000bar", @"content": @"x"}, @{@"name": @".a,b", @"content": @"x"}, @{@"name": @"..pdf", @"content": @"x"}, @{@"name": @".", @"content": @"x"}, @{@"name": @".png", @"submenu": @[]}]}]}) == factoryRows,
               @"Without an item a drop could use, the rows stay as they are");
         NSArray *moved = TSDroppedFileInsertionsTakingMacros(factoryRows, macros(@[@{@"name": @".pdf", @"content": @"\\includegraphics[#INS#]{%r}\n"}, @{@"name": @".sty", @"content": @"S"}, @{@"name": @".pdf", @"content": @"second"}, @{@"name": @".txt", @"content": @"S"}, @{@"name": @".*", @"content": @"%f"}, @{@"name": @".*", @"content": @"second"}]));
-        Check([ExtensionsOf(moved) isEqual:@"png jpg jpeg tif tiff eps ps|cls|bst|pdf|sty txt|bib|*"] && [TSDroppedFileInsertionForExtension(moved, @"pdf") isEqual:@"\\includegraphics[#INS#]{%r}\n"] && [TSDroppedFileInsertionForExtension(moved, @"txt") isEqual:@"S"] && [TSDroppedFileInsertionForExtension(moved, @"bib") isEqual:@"B"] && [TSDroppedFileInsertionForExtension(moved, @"png") isEqual:@"\\includegraphics[]{%r}\n"] && [TSDroppedFileOtherInsertion(moved) isEqual:@"%f"],
+        Check([ExtensionsOf(moved) isEqual:@"ai png jpg jpeg tif tiff eps ps|cls|bst|pdf|sty txt|bib|*"] && [TSDroppedFileInsertionForExtension(moved, @"pdf") isEqual:@"\\includegraphics[#INS#]{%r}\n"] && [TSDroppedFileInsertionForExtension(moved, @"txt") isEqual:@"S"] && [TSDroppedFileInsertionForExtension(moved, @"bib") isEqual:@"B"] && [TSDroppedFileInsertionForExtension(moved, @"png") isEqual:@"\\includegraphics[]{%r}\n"] && [TSDroppedFileOtherInsertion(moved) isEqual:@"%f"],
               [@"The items take their extensions out of the rows, the first of a name counting, those of one text in one row, .* the row of other files: " stringByAppendingString:ExtensionsOf(moved)]);
         NSArray *otherOnly = TSDroppedFileInsertionsTakingMacros(factoryRows, @{@"submenu": @[@{@"name": @"Drag & Drop", @"submenu": @[@{@"name": @".*", @"content": @"O"}]}]});
         Check([ExtensionsOf(otherOnly) isEqual:ExtensionsOf(factoryRows)] && [TSDroppedFileOtherInsertion(otherOnly) isEqual:@"O"], @"The item .* alone changes only the row of other files");
@@ -114,7 +114,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check([mover boolForKey:TSDragAndDropMacrosMovedKey] && mover.values[TSDroppedFileInsertionsKey] == nil, @"Without a Drag & Drop submenu nothing is saved, and it is done");
         [mover removeObjectForKey:TSDragAndDropMacrosMovedKey];
         TSMoveDragAndDropMacros(mover, @[macros(@[@{@"name": @".tex", @"content": @"T"}])]);
-        Check([mover boolForKey:TSDragAndDropMacrosMovedKey] && [ExtensionsOf(TSDroppedFileInsertionsInDefaults(mover)) isEqual:@"png jpg jpeg tif tiff eps ps|cls|sty|bst|tex|pdf|bib|*"], @"The items are saved in the rows, those of a later Drag & Drop submenu after");
+        Check([mover boolForKey:TSDragAndDropMacrosMovedKey] && [ExtensionsOf(TSDroppedFileInsertionsInDefaults(mover)) isEqual:@"ai png jpg jpeg tif tiff eps ps|cls|sty|bst|tex|pdf|bib|*"], @"The items are saved in the rows, those of a later Drag & Drop submenu after");
         TSMoveDragAndDropMacros(mover, @[macros(@[@{@"name": @".log", @"content": @"L"}])]);
         Check(TSDroppedFileInsertionForExtension(TSDroppedFileInsertionsInDefaults(mover), @"log") == nil, @"They are moved once only");
 
@@ -175,9 +175,9 @@ int main(int argc, char **argv) { @autoreleasepool {
         printf("STRIPES %s\n", detail.UTF8String);
         Check(striped, @"Neighboring rows have different backgrounds, light and dark, as the key bindings");
     }
-    Check([Text(table, 0, 0) isEqual:@"pdf png jpg jpeg tif tiff eps ps"] && [Text(table, 0, 5) isEqual:@"Other Files"], @"Extensions are shown with spaces; the last row is Other Files");
+    Check([Text(table, 0, 0) isEqual:@"pdf ai png jpg jpeg tif tiff eps ps"] && [Text(table, 0, 5) isEqual:@"Other Files"], @"Extensions are shown with spaces; the last row is Other Files");
     NSTextField *firstField = [[table viewAtColumn:0 row:0 makeIfNecessary:YES] textField];
-    Check(ceil(firstField.attributedStringValue.size.width) <= NSWidth(firstField.frame) + 0.5 && [firstField.toolTip isEqual:@"pdf png jpg jpeg tif tiff eps ps"], @"The extensions of every default row fit their column, and show in full in the tool tip");
+    Check(ceil(firstField.attributedStringValue.size.width) <= NSWidth(firstField.frame) + 0.5 && [firstField.toolTip isEqual:@"pdf ai png jpg jpeg tif tiff eps ps"], @"The extensions of every default row fit their column, and show in full in the tool tip");
     NSTextField *otherField = [[table viewAtColumn:0 row:5 makeIfNecessary:YES] textField];
     Check(!otherField.isEditable, @"The extensions of the row of other files cannot be edited");
     Check(Tokens([[table viewAtColumn:1 row:0 makeIfNecessary:YES] textField].attributedStringValue) == 2 && Tokens([[table viewAtColumn:1 row:1 makeIfNecessary:YES] textField].attributedStringValue) == 2, @"%r, %n and the line break are shown as tokens");
@@ -244,7 +244,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     [editor insertText:@".TEX, ltx" replacementRange:editor.selectedRange];
     EndEditing(window, table);
     rows = TSDroppedFileInsertionsInDefaults(defaults);
-    Check([ExtensionsOf(rows) isEqual:@"pdf png jpg jpeg tif tiff eps ps|cls|sty|bib|bst|tex ltx|*"] && [TSDroppedFileInsertionForExtension(rows, @"tex") isEqual:@""], @"A new row is saved with its extensions, tidied");
+    Check([ExtensionsOf(rows) isEqual:@"pdf ai png jpg jpeg tif tiff eps ps|cls|sty|bib|bst|tex ltx|*"] && [TSDroppedFileInsertionForExtension(rows, @"tex") isEqual:@""], @"A new row is saved with its extensions, tidied");
     [table editColumn:1 row:5 withEvent:nil select:YES];
     editor = (NSTextView *)window.firstResponder;
     [editor insertText:@"\\include{%n}" replacementRange:editor.selectedRange];
@@ -257,21 +257,21 @@ int main(int argc, char **argv) { @autoreleasepool {
     editor = (NSTextView *)window.firstResponder;
     [editor insertText:@"tex png" replacementRange:editor.selectedRange];
     EndEditing(window, table);
-    Check([list.asked isEqual:@[@"png"]] && [ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) hasPrefix:@"pdf png jpg"] && [Text(table, 0, 5) isEqual:@"tex ltx"], @"Cancel keeps an extension in its row and this row as it was");
+    Check([list.asked isEqual:@[@"png"]] && [ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) hasPrefix:@"pdf ai png jpg"] && [Text(table, 0, 5) isEqual:@"tex ltx"], @"Cancel keeps an extension in its row and this row as it was");
     list.answer = YES; list.asked = nil;
     [table editColumn:0 row:5 withEvent:nil select:YES];
     editor = (NSTextView *)window.firstResponder;
     [editor insertText:@"tex png" replacementRange:editor.selectedRange];
     EndEditing(window, table);
     rows = TSDroppedFileInsertionsInDefaults(defaults);
-    Check([list.asked isEqual:@[@"png"]] && [ExtensionsOf(rows) isEqual:@"pdf jpg jpeg tif tiff eps ps|cls|sty|bib|bst|tex png|*"] && [TSDroppedFileInsertionForExtension(rows, @"png") isEqual:@"\\include{%n}"], @"Move takes the extension out of its row into this one");
+    Check([list.asked isEqual:@[@"png"]] && [ExtensionsOf(rows) isEqual:@"pdf ai jpg jpeg tif tiff eps ps|cls|sty|bib|bst|tex png|*"] && [TSDroppedFileInsertionForExtension(rows, @"png") isEqual:@"\\include{%n}"], @"Move takes the extension out of its row into this one");
     [table editColumn:0 row:1 withEvent:nil select:YES];
     editor = (NSTextView *)window.firstResponder;
     [editor insertText:@"cls sty" replacementRange:editor.selectedRange];
     EndEditing(window, table);
-    Check([ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:@"pdf jpg jpeg tif tiff eps ps|cls sty|bib|bst|tex png|*"], @"A row left without an extension goes");
+    Check([ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:@"pdf ai jpg jpeg tif tiff eps ps|cls sty|bib|bst|tex png|*"], @"A row left without an extension goes");
     [window.undoManager undo];
-    Check([ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:@"pdf jpg jpeg tif tiff eps ps|cls|sty|bib|bst|tex png|*"], @"Undo brings the row back");
+    Check([ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:@"pdf ai jpg jpeg tif tiff eps ps|cls|sty|bib|bst|tex png|*"], @"Undo brings the row back");
 
     // An empty extension cell keeps the row's extensions.
     beeps = 0;
@@ -363,14 +363,14 @@ int main(int argc, char **argv) { @autoreleasepool {
     list.pendingAnswer(YES); list.pendingAnswer = nil; list.answerLater = NO;
     Spin();
     rows = TSDroppedFileInsertionsInDefaults(defaults);
-    Check([ExtensionsOf(rows) isEqual:@"pdf jpg jpeg tif tiff eps ps|sty|bib|bst cls|tex png|*"] && [TSDroppedFileOtherInsertion(rows) isEqual:@"\\input{%r}\n"] && list.addButton.isEnabled, @"Move then changes only the row edited, and the row of other files stays");
+    Check([ExtensionsOf(rows) isEqual:@"pdf ai jpg jpeg tif tiff eps ps|sty|bib|bst cls|tex png|*"] && [TSDroppedFileOtherInsertion(rows) isEqual:@"\\input{%r}\n"] && list.addButton.isEnabled, @"Move then changes only the row edited, and the row of other files stays");
     [window.undoManager undo];
     Check([ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:before], @"One Undo puts the rows back");
 
     // Deleting: the selected rows, never the row of other files.
     [table selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(4, 3)] byExtendingSelection:NO];
     [list delete:nil];
-    Check([ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:@"pdf jpg jpeg tif tiff eps ps|cls|sty|bib|*"], @"Delete removes the selected rows but the row of other files");
+    Check([ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:@"pdf ai jpg jpeg tif tiff eps ps|cls|sty|bib|*"], @"Delete removes the selected rows but the row of other files");
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:4] byExtendingSelection:NO];
     Check(!list.removeButton.isEnabled, @"− is off with only the row of other files selected");
     beeps = 0;
@@ -389,7 +389,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     TestDrop *drop = [TestDrop new]; drop.draggingPasteboard = board; drop.draggingSource = table;
     [(id<NSTableViewDataSource>)list tableView:table validateDrop:(id)drop proposedRow:7 proposedDropOperation:NSTableViewDropAbove];
     BOOL moved = [(id<NSTableViewDataSource>)list tableView:table acceptDrop:(id)drop row:7 dropOperation:NSTableViewDropAbove];
-    Check(moved && [ExtensionsOf(list.rows) isEqual:@"cls|sty|bib|bst|tex png|pdf jpg jpeg tif tiff eps ps|*"] && [ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:ExtensionsOf(list.rows)], @"A row dropped below the last goes above the row of other files");
+    Check(moved && [ExtensionsOf(list.rows) isEqual:@"cls|sty|bib|bst|tex png|pdf ai jpg jpeg tif tiff eps ps|*"] && [ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:ExtensionsOf(list.rows)], @"A row dropped below the last goes above the row of other files");
 
     // Rows equal to the default leave nothing saved; a changed value is kept.
     TSSaveDroppedFileInsertions(factoryRows, defaults);

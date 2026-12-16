@@ -311,9 +311,12 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	empty.origin.x = x0;
 	empty.size.width = NSWidth(editor);
 	self.emptyLabel.frame = empty;
+	// Below the grid and below the editor beside it, whichever ends lower: a grid shorter than the editor leaves the
+	// test document under the editor's fields.
 	NSRect box = self.testDocumentBox.frame;
-	box.origin.y = 488 + gridExtra;
-	box.size.height = TSTestDocumentHeight + dy - gridExtra;
+	const CGFloat boxBottom = 488 + TSTestDocumentHeight + dy;
+	box.origin.y = MAX(488 + gridExtra, NSMaxY(self.editorView.frame) + 8);
+	box.size.height = boxBottom - NSMinY(box);
 	self.testDocumentBox.frame = box;
 	for (NSView *below in @[self.panelButton ?: view, self.helpButton ?: view]) {
 		if (below == view)
