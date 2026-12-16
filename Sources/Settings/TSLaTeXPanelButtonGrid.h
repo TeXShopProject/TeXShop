@@ -88,6 +88,9 @@ FOUNDATION_EXPORT NSString *TSLaTeXPanelButtonViewIdentifier(NSString *buttonIde
 /// 4 points apart.
 - (void)showItems:(NSArray *)places rows:(NSInteger)rows columns:(NSInteger)columns cellSize:(NSSize)cellSize fixedWidth:(BOOL)fixedWidth;
 
+/// How many times larger than on the panel the buttons are drawn (1 or more): the cells given to showItems: are already
+/// this much larger, and their pictures and titles are drawn as much larger.
+@property CGFloat magnification;
 @property (nonatomic, copy, nullable) NSString *selectedIdentifier;
 /// The buttons the search of the pane finds; nil for all. The others are drawn faint.
 @property (nonatomic, copy, nullable) NSSet<NSString *> *matchingIdentifiers;

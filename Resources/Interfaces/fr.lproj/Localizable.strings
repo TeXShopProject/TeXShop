@@ -303,7 +303,7 @@
 "note" = "note";
 "Insert" = "Insérer";
 /* Macro editor › the title of the text Test inserts a macro into */
-"Test Document" = "Document de test";
+"Test Document" = "Essayer";
 /* Macro editor › the title of Test while the selected macro is an AppleScript one, which it runs */
 "Run Script" = "Exécuter le script";
 "Add" = "Ajouter";

@@ -54,8 +54,6 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 @property (copy) NSDictionary<NSString *, NSDictionary *> *legacyShapes;
 @property (copy) NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *groupTitles;
 @property (copy) NSDictionary<NSString *, NSDictionary<NSString *, NSArray *> *> *cellSizes;
-@property (copy) NSDictionary *modeUsage;
-@property (copy) NSDictionary *markUsage;
 @end
 
 @implementation TSLaTeXPanelCatalog
@@ -215,8 +213,6 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 	self.legacyShapesKeys = [keys sortedArrayUsingSelector:@selector(compare:)];
 	self.groupTitles = TSValueOfClass(propertyList[@"GroupTitles"], [NSDictionary class]) ?: @{};
 	self.cellSizes = TSValueOfClass(propertyList[@"CellSizes"], [NSDictionary class]) ?: @{};
-	self.modeUsage = TSValueOfClass(propertyList[@"ModeUsage"], [NSDictionary class]) ?: @{};
-	self.markUsage = TSValueOfClass(propertyList[@"MarkUsage"], [NSDictionary class]) ?: @{};
 	return self;
 }
 
@@ -331,16 +327,6 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 - (NSString *)legacyIdentifierOfShapeIdentifier:(NSString *)shapeIdentifier
 {
 	return TSValueOfClass(TSValueOfClass(self.shapeEntries[shapeIdentifier][@"Legacy"], [NSDictionary class])[@"ID"], [NSString class]);
-}
-
-- (NSString *)usageOfMode:(NSString *)mode language:(NSString *)language
-{
-	return TSStringInLanguage(self.modeUsage[mode], language);
-}
-
-- (NSString *)markUsageInLanguage:(NSString *)language
-{
-	return TSStringInLanguage(self.markUsage, language) ?: @"";
 }
 
 #pragma mark The former versions
@@ -460,29 +446,8 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 		return [shape.usage length] ? shape.usage : nil;
 	if (shape.defaultCommand == nil || self.shapeEntries[shape.identifier] == nil)
 		return nil;
-	NSMutableArray<NSString *> *parts = [NSMutableArray array];
-	NSString *mode = [self modeOfButton:[self buttonOfDefaultShape:shape.identifier] ?: @""];
-	NSString *modeUsage = mode != nil ? [self usageOfMode:mode language:language] : nil;
-	if ([modeUsage length])
-		[parts addObject:modeUsage];
 	NSString *usage = [self usageOfShapeIdentifier:shape.identifier language:language];
-	if ([usage length])
-		[parts addObject:usage];
-	if ([shape.defaultCommand containsString:@"•"]) {
-		NSString *marks = [self markUsageInLanguage:language];
-		if ([marks length])
-			[parts addObject:marks];
-	}
-	if ([parts count] == 0)
-		return nil;
-	// The sentences follow one another: after a full stop of East Asian text with nothing between, else a space.
-	NSMutableString *text = [NSMutableString stringWithString:parts[0]];
-	for (NSUInteger i = 1; i < [parts count]; i++) {
-		if (![text hasSuffix:@"。"])
-			[text appendString:@" "];
-		[text appendString:parts[i]];
-	}
-	return [text copy];
+	return [usage length] ? usage : nil;
 }
 
 static NSString *TSEmptyTitle(void)

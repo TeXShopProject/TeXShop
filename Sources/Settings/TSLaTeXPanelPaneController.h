@@ -12,6 +12,8 @@ NS_ASSUME_NONNULL_BEGIN
 @class TSLaTeXPanelButtonGrid, TSLaTeXPanelIconPicker, TSTestDocumentView;
 
 @interface TSLaTeXPanelPaneController : NSViewController
+/// The height of the pane in a window no taller than it needs; a taller Settings window makes the pane taller.
+@property (class, readonly) CGFloat leastPaneHeight;
 
 /// `defaults` keeps the page and button chosen; nil `store` shows an empty pane.
 - (instancetype)initWithStore:(nullable TSLaTeXPanelStore *)store defaults:(NSUserDefaults *)defaults NS_DESIGNATED_INITIALIZER;

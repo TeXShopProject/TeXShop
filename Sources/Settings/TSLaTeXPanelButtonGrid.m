@@ -94,6 +94,11 @@ static const CGFloat TSMarkInset = 3, TSMarkSide = 6;
 
 @implementation TSLaTeXPanelGridCell
 
+- (CGFloat)magnification
+{
+	return MAX(1, self.grid.magnification);
+}
+
 - (BOOL)isFlipped
 {
 	return YES;
@@ -169,12 +174,12 @@ static const CGFloat TSMarkInset = 3, TSMarkSide = 6;
 	if (picture != nil) {
 		NSSize size = [picture size];
 		NSRect inner = NSInsetRect(room, 2, 2);
-		CGFloat scale = MIN(1, MIN(NSWidth(inner) / MAX(size.width, 1), NSHeight(inner) / MAX(size.height, 1)));
+		CGFloat scale = MIN([self magnification], MIN(NSWidth(inner) / MAX(size.width, 1), NSHeight(inner) / MAX(size.height, 1)));
 		NSSize shown = NSMakeSize(size.width * scale, size.height * scale);
 		[picture drawInRect:NSMakeRect(round(NSMidX(inner) - shown.width / 2), round(NSMidY(inner) - shown.height / 2), shown.width, shown.height)
 				   fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:fraction respectFlipped:YES hints:nil];
 	} else {
-		NSFont *font = [NSFont systemFontOfSize:[NSFont systemFontSize]];
+		NSFont *font = [NSFont systemFontOfSize:[NSFont systemFontSize] * [self magnification]];
 		if (self.fixedWidth)
 			font = [TSLaTeXPanelLayout fontForTitle:item.title font:font width:NSWidth(room) - 4];
 		NSMutableParagraphStyle *centered = [[NSMutableParagraphStyle alloc] init];
