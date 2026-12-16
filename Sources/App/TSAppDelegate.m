@@ -872,7 +872,8 @@ static void TSInstallTestDocumentStyle(void)
 	[macroMenu loadMacros];
 	// Once: what the Drag & Drop submenus of the Macros menu gave a drop goes into Settings > Editor > Dropping Files.
 	TSLibraryFileCheck macrosCheck = TSLibraryMacrosCheck();
-	TSMoveDragAndDropMacros(SUD, TSDragAndDropMacroSets([MacrosPath stringByStandardizingPath], ^BOOL(NSData *data) { return macrosCheck(data, nil); }));
+	TSMoveDragAndDropMacros(SUD, TSDragAndDropMacroSets([MacrosPath stringByStandardizingPath], ^BOOL(NSData *data) { return macrosCheck(data, nil); },
+		^BOOL(NSString *path) { return TSLibraryPathIsMissing(path); }));
 	[self finishAutoCompletionConfigure];
 	[self configureExternalEditor];
     [[TSColorSupport sharedInstance] updateBundledThemeColors];

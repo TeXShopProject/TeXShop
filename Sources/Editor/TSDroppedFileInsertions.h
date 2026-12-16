@@ -56,8 +56,10 @@ FOUNDATION_EXPORT NSString *const TSDragAndDropMacrosMovedKey;
 NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsTakingMacros(NSArray<TSDroppedFileInsertion *> *rows,
                                                                       NSDictionary<NSString *, id> *_Nullable macros);
 /// The macros of every engine in `folder` that has them, those of LaTeX first, then plain TeX, BibTeX, MakeIndex and
-/// MetaPost; nil when a file is there that `check` does not pass now (it may be being saved; the next launch repairs it).
-NSArray<NSDictionary<NSString *, id> *> *_Nullable TSDragAndDropMacroSets(NSString *folder, BOOL (^check)(NSData *data));
+/// MetaPost, a file that `isMissing` (TSLibraryPathIsMissing) leaves out; nil when a file is there that cannot be read or
+/// that `check` does not pass now (it may be being saved or be a link to a file that is away; the next launch tries again).
+NSArray<NSDictionary<NSString *, id> *> *_Nullable TSDragAndDropMacroSets(NSString *folder, BOOL (^check)(NSData *data),
+                                                                        BOOL (^isMissing)(NSString *path));
 /// Once: the rows of `defaults` saved with the items of the Drag & Drop submenus of `macroSets` (TSDragAndDropMacroSets),
 /// so that a drop inserts what it did; for an extension that the engines give different texts, the first counts. Nothing
 /// is done while the macros could not be read (nil).

@@ -190,15 +190,16 @@ NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsTakingMacros(NSArray<T
     return result;
 }
 
-NSArray<NSDictionary<NSString *, id> *> *TSDragAndDropMacroSets(NSString *folder, BOOL (^check)(NSData *data))
+NSArray<NSDictionary<NSString *, id> *> *TSDragAndDropMacroSets(NSString *folder, BOOL (^check)(NSData *data), BOOL (^isMissing)(NSString *path))
 {
     NSMutableArray<NSDictionary<NSString *, id> *> *sets = [NSMutableArray array];
     // As the Macros menu reads them for the engine of a document (TSMacroMenuController loadMacros), LaTeX first.
     for (NSString *name in @[@"Macros_Latex", @"Macros_Tex", @"Macros_Bibtex", @"Macros_Index", @"Macros_Metapost"]) {
-        NSString *path = [[[folder stringByAppendingPathComponent:name] stringByAppendingPathExtension:@"plist"] stringByResolvingSymlinksInPath];
-        if (![NSFileManager.defaultManager fileExistsAtPath:path])
+        NSString *path = [[folder stringByAppendingPathComponent:name] stringByAppendingPathExtension:@"plist"];
+        // Only a file known to be missing is left out: a link whose file is away, or a folder not reached, waits.
+        if (isMissing(path))
             continue;
-        NSData *data = [NSData dataWithContentsOfFile:path];
+        NSData *data = [NSData dataWithContentsOfFile:path.stringByResolvingSymlinksInPath];
         id macros = data && check(data) ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
         if (![macros isKindOfClass:NSDictionary.class])
             return nil;
