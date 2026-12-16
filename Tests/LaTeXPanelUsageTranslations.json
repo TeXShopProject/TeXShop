@@ -1573,6 +1573,84 @@
    "pt-PT": "Sinal de derivada parcial",
    "ro": "Simbolul derivatei parțiale",
    "zh_CN": "偏微分符号"
+  },
+  "ArrowsLogic.9/xrightarrow": {
+   "Base": "Text above",
+   "de": "Beschriftung oben",
+   "es": "Texto encima",
+   "fr": "Texte au-dessus",
+   "it": "Testo sopra",
+   "ko": "위에 표기",
+   "nl": "Tekst erboven",
+   "pt": "Texto acima",
+   "pt-PT": "Texto acima",
+   "ro": "Text deasupra",
+   "zh_CN": "上方标注"
+  },
+  "ArrowsLogic.9/xrightarrow-below": {
+   "Base": "Text below",
+   "de": "Beschriftung unten",
+   "es": "Texto debajo",
+   "fr": "Texte au-dessous",
+   "it": "Testo sotto",
+   "ko": "아래에 표기",
+   "nl": "Tekst eronder",
+   "pt": "Texto abaixo",
+   "pt-PT": "Texto abaixo",
+   "ro": "Text dedesubt",
+   "zh_CN": "下方标注"
+  },
+  "ArrowsLogic.9/xrightarrow-both": {
+   "Base": "Text above and below",
+   "de": "Beschriftung oben und unten",
+   "es": "Texto encima y debajo",
+   "fr": "Texte au-dessus et au-dessous",
+   "it": "Testo sopra e sotto",
+   "ko": "위아래에 표기",
+   "nl": "Tekst erboven en eronder",
+   "pt": "Texto acima e abaixo",
+   "pt-PT": "Texto acima e abaixo",
+   "ro": "Text deasupra și dedesubt",
+   "zh_CN": "上下标注"
+  },
+  "ArrowsLogic.10/xleftarrow": {
+   "Base": "Text above",
+   "de": "Beschriftung oben",
+   "es": "Texto encima",
+   "fr": "Texte au-dessus",
+   "it": "Testo sopra",
+   "ko": "위에 표기",
+   "nl": "Tekst erboven",
+   "pt": "Texto acima",
+   "pt-PT": "Texto acima",
+   "ro": "Text deasupra",
+   "zh_CN": "上方标注"
+  },
+  "ArrowsLogic.10/xleftarrow-below": {
+   "Base": "Text below",
+   "de": "Beschriftung unten",
+   "es": "Texto debajo",
+   "fr": "Texte au-dessous",
+   "it": "Testo sotto",
+   "ko": "아래에 표기",
+   "nl": "Tekst eronder",
+   "pt": "Texto abaixo",
+   "pt-PT": "Texto abaixo",
+   "ro": "Text dedesubt",
+   "zh_CN": "下方标注"
+  },
+  "ArrowsLogic.10/xleftarrow-both": {
+   "Base": "Text above and below",
+   "de": "Beschriftung oben und unten",
+   "es": "Texto encima y debajo",
+   "fr": "Texte au-dessus et au-dessous",
+   "it": "Testo sopra e sotto",
+   "ko": "위아래에 표기",
+   "nl": "Tekst erboven en eronder",
+   "pt": "Texto acima e abaixo",
+   "pt-PT": "Texto acima e abaixo",
+   "ro": "Text deasupra și dedesubt",
+   "zh_CN": "上下标注"
   }
  }
 }
