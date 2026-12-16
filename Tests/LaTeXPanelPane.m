@@ -257,6 +257,12 @@ static id FakeCurrentEvent(id app, SEL selector)
 @end
 @implementation OwnedWindow
 @end
+// A panel in front (the LaTeX Panel, say), visible for the check without being shown.
+@interface StandInPanel : NSPanel
+@end
+@implementation StandInPanel
+- (BOOL)isVisible { return YES; }
+@end
 static NSArray<NSWindow *> *StandInOrder;
 // The windows as they are when StandInOrder gives none: one source window, which the panel inserts in.
 static NSArray<NSWindow *> *DefaultOrder;
@@ -965,6 +971,26 @@ static void CheckPanel(NSString *nib)
 	StandInOrder = @[paneWindow, lonePreview, source];
 	[panel putgreek:greek];
 	Check(nothingInserted && listener.posted.count == 1, [NSString stringWithFormat:@"no source window: a press inserts nothing; a source behind a Preview: inserted (%@)", listener.posted]);
+	// A window in front with a test document shown (Settings › LaTeX Panel): a press inserts there, not in the source
+	// behind; the panels in front are passed over, and a test document hidden or in a window behind is not used.
+	StandInWindow *tryWindow = MakeStandIn(StandInWindow.class);
+	TSTestDocumentView *tried = [[TSTestDocumentView alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
+	[tryWindow.contentView addSubview:tried];
+	tried.textView.string = @"";
+	StandInPanel *floating = [[StandInPanel alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+	[listener.posted removeAllObjects];
+	StandInOrder = @[tryWindow, source];
+	[panel putgreek:greek];
+	NSString *triedText = [tried.textView.string copy];
+	BOOL triedFirst = triedText.length > 0 && listener.posted.count == 0;
+	tried.hidden = YES;
+	[panel putgreek:greek];
+	BOOL hiddenPassed = listener.posted.count == 1 && [tried.textView.string isEqual:triedText];
+	tried.hidden = NO;
+	Check(triedFirst && hiddenPassed && [TSLaTeXPanelController testDocumentToInsertInOf:(@[floating, tryWindow, source])] == tried
+		  && [TSLaTeXPanelController testDocumentToInsertInOf:(@[source, tryWindow])] == nil
+		  && [TSLaTeXPanelController testDocumentToInsertInOf:(@[hiddenSource, preview, tryWindow])] == nil,
+		  [NSString stringWithFormat:@"a test document shown in the window in front takes what a press inserts (%@, %@)", triedText, listener.posted]);
 	StandInOrder = nil;
 	[NSNotificationCenter.defaultCenter removeObserver:listener];
 

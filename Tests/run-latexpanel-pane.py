@@ -34,6 +34,9 @@ layout_source = source_file(root, 'TSLaTeXPanelLayout.m')
 catalog_source = source_file(root, 'TSLaTeXPanelCatalog.m')
 picker_source = source_file(root, 'TSLaTeXPanelIconPicker.m')
 MUTATIONS = {
+    'the test document overlaps the editor under a short grid': (pane_source, 'box.origin.y = MAX(488 + gridExtra, NSMaxY(self.editorView.frame) + 8);', 'box.origin.y = 488 + gridExtra;'),
+    'the panel inserts in the source behind a test document in front': (panel_source, '	if (testDocument != nil)\n		return [(id<TSLaTeXPanelTestDocument>)', '	if (NO && testDocument != nil)\n		return [(id<TSLaTeXPanelTestDocument>)'),
+    'a panel in front hides the test document behind it': (panel_source, "if (![window isVisible] || [window isKindOfClass:[NSPanel class]])", 'if (![window isVisible])'),
     'the settings name their panel button by the panel to be shown': (panel_source, '	TSLaTeXPanelLayout.panelOpen = panelOpen;', '	TSLaTeXPanelLayout.panelOpen = panelOpen || shown;'),
     'a button with no usable shape has no Edit Button…': (panel_source, '	if (button == nil)\n		return;\n	TSLaTeXPanelShapeChoice', '	if (![button isUsable])\n		return;\n	TSLaTeXPanelShapeChoice'),
     'Edit Button… of VoiceOver needs a usable button': (panel_source, '		if (again() == nil)\n			return fail();', '		if (again() == nil || ![again() isUsable])\n			return fail();'),
