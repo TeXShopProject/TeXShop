@@ -56,7 +56,7 @@ static const TSCheatRow TSICURows[] = {
     {@"\\$", @"AdvancedFind.Cheat.Dollar", @"a $ (in TeX math, write \\$…\\$)"},
     {@"\\\\", @"AdvancedFind.Cheat.Backslash", @"one \\ (write \\\\section for \\section)"},
     {@"\\n \\t", @"AdvancedFind.Cheat.LineBreakTabUnescaped", @"a line break and a tab, when the replacement's \\n and \\t are read"},
-    {@"\\1 \\g<name>", @"AdvancedFind.Cheat.OgreKitStyle", @"OgreKit style: choose it in More Options"},
+    {@"\\1 \\g<name>", @"AdvancedFind.Cheat.OgreKitStyle", @"\\1 style: choose it in More Options"},
 };
 
 static const TSCheatRow TSOgreKitRows[] = {
@@ -66,7 +66,7 @@ static const TSCheatRow TSOgreKitRows[] = {
     {@"$", @"AdvancedFind.Cheat.DollarAsIs", @"a $ as it is (TeX math as it is)"},
     {@"\\\\", @"AdvancedFind.Cheat.Backslash", @"one \\ (write \\\\section for \\section)"},
     {@"\\n \\t", @"AdvancedFind.Cheat.LineBreakTab", @"a line break and a tab"},
-    {@"$1", @"AdvancedFind.Cheat.ICUStyle", @"ICU style: choose it in More Options"},
+    {@"$1", @"AdvancedFind.Cheat.ICUStyle", @"$1 style: choose it in More Options"},
 };
 
 #define TSCount(array) (sizeof array / sizeof array[0])
@@ -179,8 +179,8 @@ static const CGFloat TSDescriptionWidth = 170;
 - (NSStackView *)makeReplacementSectionWithWidth:(CGFloat)width
 {
     BOOL ogreKit = self.replacementSyntax == TSRegexReplacementSyntaxOgreKit;
-    NSString *title = ogreKit ? TSLocalized(@"AdvancedFind.Cheat.ReplacementOgreKit", @"Replacement (OgreKit style)")
-                              : TSLocalized(@"AdvancedFind.Cheat.ReplacementICU", @"Replacement (ICU style)");
+    NSString *title = ogreKit ? TSLocalized(@"AdvancedFind.Cheat.ReplacementOgreKit", @"Replacement (\\1 style)")
+                              : TSLocalized(@"AdvancedFind.Cheat.ReplacementICU", @"Replacement ($1 style)");
     return ogreKit ? [self section:title rows:TSOgreKitRows count:TSCount(TSOgreKitRows) pageWidth:width]
                    : [self section:title rows:TSICURows count:TSCount(TSICURows) pageWidth:width];
 }
@@ -259,19 +259,13 @@ static const CGFloat TSDescriptionWidth = 170;
     self.pageArea = [NSView new];
     for (NSView *page in self.pages)
         [self addPage:page];
-    NSTextField *conforms = [NSTextField labelWithString:TSLocalized(@"AdvancedFind.Cheat.Conforms", @"The syntax is that of ICU regular expressions.")];
-    conforms.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
-    conforms.textColor = NSColor.secondaryLabelColor;
     NSButton *link = [NSButton buttonWithTitle:@"" target:self action:@selector(openICUGuide:)];
     link.bordered = NO;
-    link.attributedTitle = [[NSAttributedString alloc] initWithString:TSLocalized(@"AdvancedFind.Cheat.ICUGuide", @"ICU User Guide")
+    link.attributedTitle = [[NSAttributedString alloc] initWithString:TSLocalized(@"AdvancedFind.Cheat.ICUGuide", @"Full syntax")
         attributes:@{NSFontAttributeName: [NSFont systemFontOfSize:NSFont.smallSystemFontSize], NSForegroundColorAttributeName: NSColor.linkColor,
                      NSUnderlineStyleAttributeName: @(NSUnderlineStyleSingle)}];
     link.toolTip = TSAdvancedFindCheatSheet.icuGuideURL.absoluteString;
-    NSStackView *footer = [NSStackView stackViewWithViews:@[conforms, link]];
-    footer.spacing = 4;
-    footer.alignment = NSLayoutAttributeFirstBaseline;
-
+    NSStackView *footer = [NSStackView stackViewWithViews:@[link]]; // keeps the link as wide as its title
     NSStackView *content = [NSStackView stackViewWithViews:@[self.tabs, self.pageArea, footer]];
     content.orientation = NSUserInterfaceLayoutOrientationVertical;
     content.alignment = NSLayoutAttributeCenterX;

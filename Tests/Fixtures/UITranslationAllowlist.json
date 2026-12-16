@@ -1,6 +1,8 @@
 {
  "policy": "Text that may equal the English text. all_languages: program, format, LaTeX command and environment names, math operators, and placeholders that are replaced at run time or never shown (prototype cells, window titles replaced by document names, sheet titles). languages: words that are the same in that language, per file, each reviewed for this localization. Never add a wording because a check failed; translate it. shared: per language, words that a nib element or a .strings text also has in other languages (outside Spanish and the two Portuguese) because they are the same in them. pending: per language and file, untranslated texts of nibs that another change is translating; reported as notes until that change lands, then removed.",
  "all_languages": [
+  "$1, $2, …",
+  "\\1, \\2, …",
   "-- DO NOT LOCALIZE THIS! --",
   "Align",
   "Array",
@@ -21,7 +23,6 @@
   "GNU Public License",
   "HTML",
   "Hiragana → Katakana",
-  "ICU ($1)",
   "Item 1",
   "Item 2",
   "Item 3",
@@ -47,7 +48,6 @@
   "NFD",
   "NFKC",
   "NFKD",
-  "OgreKit (\\1)",
   "Option",
   "OtherViews",
   "PDF",

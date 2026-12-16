@@ -13,7 +13,6 @@
 "AdvancedFind.Cheat.Between" = "de n a m vezes";
 "AdvancedFind.Cheat.CaseFlag" = "ignorar maiúsculas/minúsculas a partir daqui";
 "AdvancedFind.Cheat.Characters" = "Caracteres";
-"AdvancedFind.Cheat.Conforms" = "A sintaxe é a das expressões regulares do ICU.";
 "AdvancedFind.Cheat.Differences" = "Diferenças em relação ao OgreKit";
 "AdvancedFind.Cheat.Digit" = "dígito, também dígitos de largura total";
 "AdvancedFind.Cheat.Dollar" = "um $ (em fórmulas TeX, escreva \\$…\\$)";
@@ -25,8 +24,8 @@
 "AdvancedFind.Cheat.GroupOne" = "grupo 1";
 "AdvancedFind.Cheat.Groups" = "Grupos";
 "AdvancedFind.Cheat.Han" = "kanji (\\p{Hiragana}, \\p{Katakana} idem)";
-"AdvancedFind.Cheat.ICUGuide" = "Guia do utilizador do ICU";
-"AdvancedFind.Cheat.ICUStyle" = "sintaxe ICU: escolha-a em “Mais opções”";
+"AdvancedFind.Cheat.ICUGuide" = "Sintaxe completa";
+"AdvancedFind.Cheat.ICUStyle" = "sintaxe $1: escolha-a em “Mais opções”";
 "AdvancedFind.Cheat.Lazy" = "o mínimo de vezes possível";
 "AdvancedFind.Cheat.LineBreak" = "quebra de linha (LF, CR LF, CR …)";
 "AdvancedFind.Cheat.LineBreakTab" = "quebra de linha e tabulação";
@@ -39,13 +38,13 @@
 "AdvancedFind.Cheat.NamedReference" = "o grupo denominado “name”";
 "AdvancedFind.Cheat.NonCapturing" = "grupo sem número";
 "AdvancedFind.Cheat.NoneOf" = "qualquer carácter exceto a, b e c";
-"AdvancedFind.Cheat.OgreKitStyle" = "sintaxe OgreKit: escolha-a em “Mais opções”";
+"AdvancedFind.Cheat.OgreKitStyle" = "sintaxe \\1: escolha-a em “Mais opções”";
 "AdvancedFind.Cheat.OneOrMore" = "1 ou mais vezes";
 "AdvancedFind.Cheat.Quantifiers" = "Repetição";
 "AdvancedFind.Cheat.Range" = "carácter entre a e z";
 "AdvancedFind.Cheat.ReplaceTab" = "Substituir";
-"AdvancedFind.Cheat.ReplacementICU" = "Substituição (sintaxe ICU)";
-"AdvancedFind.Cheat.ReplacementOgreKit" = "Substituição (sintaxe OgreKit)";
+"AdvancedFind.Cheat.ReplacementICU" = "Substituição (sintaxe $1)";
+"AdvancedFind.Cheat.ReplacementOgreKit" = "Substituição (sintaxe \\1)";
 "AdvancedFind.Cheat.Space" = "espaço, tabulação ou quebra de linha, também o espaço de largura total";
 "AdvancedFind.Cheat.Title" = "Referência rápida de expressões regulares";
 "AdvancedFind.Cheat.WholeMatch" = "a correspondência completa";
@@ -128,8 +127,8 @@
 "AdvancedFind.Section.Text" = "Pesquisa de texto";
 "AdvancedFind.SelectAll" = "Selecionar tudo";
 "AdvancedFind.StartsFromTop" = "Iniciar a pesquisa seguinte no início";
-"AdvancedFind.Syntax.ICU" = "ICU ($1)";
-"AdvancedFind.Syntax.OgreKit" = "OgreKit (\\1)";
+"AdvancedFind.Syntax.ICU" = "$1, $2, …";
+"AdvancedFind.Syntax.OgreKit" = "\\1, \\2, …";
 "AdvancedFind.SyntaxLabel" = "Sintaxe da substituição:";
 "AdvancedFind.TextChanged" = "O texto mudou entretanto; nada foi alterado.";
 "AdvancedFind.Title" = "Procurar e substituir";

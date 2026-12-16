@@ -1071,7 +1071,7 @@ static void TestPanel(NSString *_Nullable imageDirectory)
     NSString *tip = replaceItem.view.toolTip;
     Check([tip hasPrefix:@"a\r\nb\n→ "] && [tip containsString:L(@"AdvancedFind.RecentSearch.Empty", @"(empty)")]
           && [tip containsString:L(@"AdvancedFind.DotMatchesLineSeparators", @". matches line breaks")]
-          && [tip containsString:L(@"AdvancedFind.Syntax.OgreKit", @"OgreKit (\\1)")], @"the tooltip has the whole strings, the other options and the syntax");
+          && [tip containsString:L(@"AdvancedFind.Syntax.OgreKit", @"\\1, \\2, …")], @"the tooltip has the whole strings, the other options and the syntax");
     NSString *spoken = replaceItem.view.accessibilityLabel;
     Check([spoken containsString:L(@"AdvancedFind.RecentSearch.MatchCase", @"Match case")] && [spoken containsString:L(@"AdvancedFind.RegularExpression", @"Regular expression")]
           && ![plainItem.view.accessibilityLabel containsString:L(@"AdvancedFind.RecentSearch.MatchCase", @"Match case")], @"VoiceOver reads the two options that are on");
@@ -1109,7 +1109,7 @@ static void TestPanel(NSString *_Nullable imageDirectory)
               [NSString stringWithFormat:@"searches that differ only in the values kept for the other kind of search are told apart (%@ | %@)", alphaPlain.toolTip, alphaWhole.toolTip]);
         Check(![alphaPlain.toolTip containsString:wholeWord]
               && [alphaWhole.toolTip containsString:[NSString stringWithFormat:@"%@: %@", L(@"AdvancedFind.Section.Text", @"Text Search"), wholeWord]]
-              && [betaOgre.toolTip containsString:L(@"AdvancedFind.Syntax.OgreKit", @"OgreKit (\\1)")] && [betaICU.toolTip containsString:L(@"AdvancedFind.Syntax.ICU", @"ICU ($1)")],
+              && [betaOgre.toolTip containsString:L(@"AdvancedFind.Syntax.OgreKit", @"\\1, \\2, …")] && [betaICU.toolTip containsString:L(@"AdvancedFind.Syntax.ICU", @"$1, $2, …")],
               [NSString stringWithFormat:@"the values kept for the other kind are under its section, and a replacement names its syntax (%@ | %@)", alphaWhole.toolTip, betaOgre.toolTip]);
     }
     // Choosing puts the search back, and nothing is noted

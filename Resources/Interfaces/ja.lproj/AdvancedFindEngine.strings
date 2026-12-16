@@ -21,26 +21,35 @@
 /* Cheat sheet, differences from OgreKit. “Always capture” is an option of the OgreKit find panel. */
 "Named groups are numbered too, as with OgreKit's “Always capture” on." = "名前付きグループにも番号が付きます（OgreKitの「常に捕獲」オンと同じ）。";
 
-/* Cheat sheet and find field, differences from OgreKit: a brace by itself is an error in ICU. */
+/* Cheat sheet, differences from OgreKit: a brace by itself is an error in ICU. */
 "ICU needs \\{ and \\} for literal braces (OgreKit did not)." = "ICUでは、{ と } を文字として書くときは \\{ \\} とします（OgreKitではそのままでよかった）。";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU \\h is a horizontal space; in OgreKit it was a hexadecimal digit. For a digit, write [0-9a-fA-F]." = "ICUの \\h は横方向の空白です（OgreKitでは16進数字）。数字には [0-9a-fA-F] と書きます。";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU (?m) makes ^ and $ match at each line; OgreKit’s (?m), where . matches line breaks, is (?s)." = "ICUの (?m) は ^ と $ を各行に一致させます（OgreKitでは「.」を改行に一致させた。ICUではそれは (?s)）。";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU {n}+ is possessive; in OgreKit it repeated the repetition." = "ICUの {n}+ は強欲な繰り返しです（OgreKitでは繰り返しをさらに繰り返した）。";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU has no \\K. Write the part before it as a look-behind (?<=…)." = "ICUには \\K がありません。その前の部分を後読み (?<=…) で書きます。";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU cannot call a group with \\g<name>. Repeat the group's pattern instead." = "ICUでは \\g<名前> でグループを呼び出せません。グループのパターンを書き直します。";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU has no absent operator (?~…)." = "ICUには不在演算子 (?~…) がありません。";
 
 /* Cheat sheet, differences from OgreKit: OgreKit's \p{^…} is an error in ICU. */
 "Write \\P{…} in ICU." = "ICUでは \\P{…} と書きます。";
+
+/* Find field: how a mark reads now. */
+"To find { or } itself, write \\{ or \\}." = "{ と } を文字として探すときは \\{ \\} と書きます。";
+"\\h is a horizontal space. For a hexadecimal digit, write [0-9a-fA-F]." = "\\h は横方向の空白です。16進数字には [0-9a-fA-F] と書きます。";
+"(?m) makes ^ and $ match at each line. For . to match line breaks too, write (?s)." = "(?m) は ^ と $ を各行に一致させます。「.」を改行にも一致させるには (?s) と書きます。";
+"{n}+ is possessive: it never gives back what it matched." = "{n}+ は独占的な繰り返しです。一致した分を手放しません。";
+"\\K cannot be used. Write the part before it as a look-behind (?<=…)." = "\\K は使えません。前の部分は後読み (?<=…) で書きます。";
+"\\g<name> cannot call a group. Write the group's pattern again instead." = "\\g<name> でグループを呼び出すことはできません。グループのパターンをもう一度書きます。";
+"The absent operator (?~…) cannot be used." = "不在演算子 (?~…) は使えません。";

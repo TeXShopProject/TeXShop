@@ -21,26 +21,35 @@
 /* Cheat sheet, differences from OgreKit. “Always capture” is an option of the OgreKit find panel. */
 "Named groups are numbered too, as with OgreKit's “Always capture” on." = "Ook groepen met een naam krijgen een nummer, zoals in OgreKit met ‘Altijd vastleggen’ aan.";
 
-/* Cheat sheet and find field, differences from OgreKit: a brace by itself is an error in ICU. */
+/* Cheat sheet, differences from OgreKit: a brace by itself is an error in ICU. */
 "ICU needs \\{ and \\} for literal braces (OgreKit did not)." = "ICU vereist \\{ en \\} voor letterlijke accolades (OgreKit niet).";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU \\h is a horizontal space; in OgreKit it was a hexadecimal digit. For a digit, write [0-9a-fA-F]." = "In ICU is \\h horizontale witruimte (OgreKit: hexcijfer). Cijfers: [0-9a-fA-F].";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU (?m) makes ^ and $ match at each line; OgreKit’s (?m), where . matches line breaks, is (?s)." = "ICU: (?m) laat ^ en $ per regel gelden. De (?m) van OgreKit (. met regeleinden) is in ICU (?s).";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU {n}+ is possessive; in OgreKit it repeated the repetition." = "In ICU is {n}+ possessief; in OgreKit herhaalde het de herhaling.";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU has no \\K. Write the part before it as a look-behind (?<=…)." = "ICU kent geen \\K. Schrijf het deel ervoor als lookbehind (?<=…).";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU cannot call a group with \\g<name>. Repeat the group's pattern instead." = "ICU kan geen groep aanroepen met \\g<naam>. Herhaal het patroon van de groep.";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU has no absent operator (?~…)." = "ICU kent geen absent-operator (?~…).";
 
 /* Cheat sheet, differences from OgreKit: OgreKit's \p{^…} is an error in ICU. */
 "Write \\P{…} in ICU." = "Schrijf in ICU \\P{…}.";
+
+/* Find field: how a mark reads now. */
+"To find { or } itself, write \\{ or \\}." = "Schrijf \\{ of \\} om { of } zelf te zoeken.";
+"\\h is a horizontal space. For a hexadecimal digit, write [0-9a-fA-F]." = "\\h is horizontale witruimte. Schrijf voor een hexadecimaal cijfer [0-9a-fA-F].";
+"(?m) makes ^ and $ match at each line. For . to match line breaks too, write (?s)." = "(?m) laat ^ en $ bij elke regel overeenkomen. Schrijf (?s) om . ook met regeleinden te laten overeenkomen.";
+"{n}+ is possessive: it never gives back what it matched." = "{n}+ is possessief: wat het gevonden heeft, geeft het nooit terug.";
+"\\K cannot be used. Write the part before it as a look-behind (?<=…)." = "\\K kan niet worden gebruikt. Schrijf het deel ervoor als lookbehind (?<=…).";
+"\\g<name> cannot call a group. Write the group's pattern again instead." = "\\g<naam> kan geen groep aanroepen. Schrijf het patroon van de groep opnieuw.";
+"The absent operator (?~…) cannot be used." = "De absent-operator (?~…) kan niet worden gebruikt.";

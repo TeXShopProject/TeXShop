@@ -21,26 +21,35 @@
 /* Cheat sheet, differences from OgreKit. “Always capture” is an option of the OgreKit find panel. */
 "Named groups are numbered too, as with OgreKit's “Always capture” on." = "Și grupurile cu nume sunt numerotate, ca în OgreKit cu „Capturați întotdeauna” activat.";
 
-/* Cheat sheet and find field, differences from OgreKit: a brace by itself is an error in ICU. */
+/* Cheat sheet, differences from OgreKit: a brace by itself is an error in ICU. */
 "ICU needs \\{ and \\} for literal braces (OgreKit did not)." = "ICU necesită \\{ și \\} pentru acolade literale (OgreKit nu).";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU \\h is a horizontal space; in OgreKit it was a hexadecimal digit. For a digit, write [0-9a-fA-F]." = "În ICU, \\h este un spațiu orizontal; în OgreKit, o cifră hexazecimală (scrieți [0-9a-fA-F]).";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU (?m) makes ^ and $ match at each line; OgreKit’s (?m), where . matches line breaks, is (?s)." = "ICU: (?m) aplică ^ și $ fiecărei linii. (?m) din OgreKit (. cu întreruperi de linie) e (?s) în ICU.";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU {n}+ is possessive; in OgreKit it repeated the repetition." = "În ICU, {n}+ este posesiv; în OgreKit repeta repetiția.";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU has no \\K. Write the part before it as a look-behind (?<=…)." = "ICU nu acceptă \\K. Scrieți partea dinainte ca (?<=…).";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU cannot call a group with \\g<name>. Repeat the group's pattern instead." = "ICU nu poate apela un grup cu \\g<nume>. Repetați modelul grupului.";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU has no absent operator (?~…)." = "ICU nu are operatorul de absență (?~…).";
 
 /* Cheat sheet, differences from OgreKit: OgreKit's \p{^…} is an error in ICU. */
 "Write \\P{…} in ICU." = "În ICU, scrieți \\P{…}.";
+
+/* Find field: how a mark reads now. */
+"To find { or } itself, write \\{ or \\}." = "Pentru a căuta { sau } ca atare, scrieți \\{ sau \\}.";
+"\\h is a horizontal space. For a hexadecimal digit, write [0-9a-fA-F]." = "\\h este un spațiu orizontal. Pentru o cifră hexazecimală, scrieți [0-9a-fA-F].";
+"(?m) makes ^ and $ match at each line. For . to match line breaks too, write (?s)." = "(?m) potrivește ^ și $ la fiecare linie. Ca . să includă și sfârșiturile de linie, scrieți (?s).";
+"{n}+ is possessive: it never gives back what it matched." = "{n}+ este posesiv: nu cedează niciodată ce a potrivit.";
+"\\K cannot be used. Write the part before it as a look-behind (?<=…)." = "\\K nu poate fi folosit. Scrieți partea dinaintea lui ca privire înapoi (?<=…).";
+"\\g<name> cannot call a group. Write the group's pattern again instead." = "\\g<nume> nu poate apela un grup. Scrieți din nou modelul grupului.";
+"The absent operator (?~…) cannot be used." = "Operatorul de absență (?~…) nu poate fi folosit.";
