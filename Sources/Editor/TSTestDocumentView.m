@@ -33,9 +33,6 @@ static NSString *const TSTestDocumentSample =
     @"  \\left( \\frac{a}{c}, \\frac{b}{c} \\right) = \\left( \\frac{u^2 - v^2}{u^2 + v^2}, \\frac{2uv}{u^2 + v^2} \\right).\n"
     @"\\]\n";
 
-/// The text around what is selected at first: the first $a^2 + b^2 = c^2$.
-static NSString *const TSTestDocumentSelectedMath = @"$a^2 + b^2 = c^2$";
-
 static TSAdvancedFindFieldStyle *_Nullable (^TSTestDocumentStyleProvider)(BOOL dark);
 static void *TSTestDocumentAppearanceContext = &TSTestDocumentAppearanceContext;
 
@@ -59,8 +56,7 @@ static void *TSTestDocumentAppearanceContext = &TSTestDocumentAppearanceContext;
 
 + (NSRange)sampleSelectedRange
 {
-    NSRange math = [TSTestDocumentSample rangeOfString:TSTestDocumentSelectedMath];
-    return NSMakeRange(math.location + 1, [@"a^2 + b^2" length]);
+    return NSMakeRange(0, 0);
 }
 
 + (nullable TSAdvancedFindFieldStyle *_Nullable (^)(BOOL))styleProvider

@@ -1519,6 +1519,11 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 		NSBeep();
 }
 
+- (void)resetTestDocument
+{
+	[self.testDocument resetText];
+}
+
 - (IBAction)testShape:(id)sender
 {
 	[self commitPendingEdit];
