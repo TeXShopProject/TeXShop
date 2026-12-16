@@ -696,8 +696,9 @@ CATALOG_MUTATIONS = {
                                                       '	NSString *usage = [self usageOfShapeIdentifier:shape.identifier language:nil];'),
     'the translated title on the main button of Typeface': ('	if ([group isEqualToString:TSLaTeXPanelGroupInternational])\n		title = [self titleOfShapeIdentifier:shape.identifier language:language];',
                                                             '	if ([group isEqualToString:TSLaTeXPanelGroupInternational] || [group isEqualToString:TSLaTeXPanelGroupTypeface])\n		title = [self titleOfShapeIdentifier:shape.identifier language:language];'),
-    'a changed shape keeps its catalog titles': ('	return defaultCommand != nil && [shape.command isEqualToString:defaultCommand] && self.shapeEntries[shape.identifier] != nil;',
-                                                 '	return defaultCommand != nil && self.shapeEntries[shape.identifier] != nil;'),
+    # A shape whose command changed keeps the titles it came with (defaultTitleOfShape:, rule ii, not by the command).
+    'a changed shape loses its catalog titles': ('	if (shape.defaultCommand == nil || self.shapeEntries[shape.identifier] == nil)\n		return nil;\n	NSString *title = nil;',
+                                                 '	if (shape.defaultCommand == nil || self.shapeEntries[shape.identifier] == nil || ![shape.command isEqualToString:shape.defaultCommand])\n		return nil;\n	NSString *title = nil;'),
     'Default: not read': ('shapes:shapeModels chosenShapeIdentifier:nil defaultShapeIdentifier:defaultShape];', 'shapes:shapeModels chosenShapeIdentifier:nil defaultShapeIdentifier:nil];'),
     'Default: a shape of another button read': ('					own = own || ([shape.identifier isEqualToString:defaultShape ?: @""] && [shape isUsable]);',
                                                 '					own = own || defaultShape != nil;'),
