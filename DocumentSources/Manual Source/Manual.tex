@@ -1716,9 +1716,21 @@ other files, such as \texttt{.tex} & \verb|\input{path}| \\
 
 Here \emph{path} is the path of the file from the folder of the source file, and \emph{name} is the file name without its extension.
 
-Each row of the list in \mnu{Dropping Files} has one or more extensions, separated by spaces, and the text it inserts; double-click a cell to change it. \mnu{+} adds a row, \mnu{$-$} deletes the selected rows, and rows can be dragged to another place. An extension is in one row only: typing one that another row has moves it to the row being edited, after asking. The last row, \mnu{Other Files}, is used for every file that no row names, also a file without an extension; its text can be changed, but it cannot be deleted or moved. In the text, the abbreviations of \cref{DragAndDropMacros} stand for the names of the dropped file, \verb|#INS#| places the insertion point and \verb|#PASTE#| stands for the clipboard, as in key bindings (\cref{KeyBindingsSection}); they are shown as tokens, \mnu{Insert} adds them, and \mnu{?} lists them. \mnu{Edit}\To\mnu{Undo} takes back a change.
+Several files can be dropped at once. The text of each is inserted as it would be alone, one after another in the order of the files, separated by line breaks; the insertion point goes where the first \verb|#INS#| of them is, and \mnu{Edit}\To\mnu{Undo} takes back all of them.
 
-For the \mnu{Drag \& Drop} submenu of the Macros menu and the order in which TeXShop uses it and these settings, see \cref{DragAndDropMacros}.
+Each row of the list in \mnu{Dropping Files} has one or more extensions, separated by spaces, and the text it inserts; double-click a cell to change it. \mnu{+} adds a row, \mnu{$-$} deletes the selected rows, and rows can be dragged to another place. An extension is in one row only: typing one that another row has moves it to the row being edited, after asking. The last row, \mnu{Other Files}, is used for every file that no row names, also a file without an extension; its text can be changed, but it cannot be deleted or moved. In the text, \verb|#INS#| places the insertion point and \verb|#PASTE#| stands for the clipboard, as in key bindings (\cref{KeyBindingsSection}), and these abbreviations stand for the names of the dropped file:
+\begin{center}
+\begin{tabular}{ll}
+\verb|%F| & the full path of the dropped file \\
+\verb|%f| & the name of the file \\
+\verb|%r| & the path of the file from the folder of the source file \\
+\verb|%n| & the name of the file without its extension \\
+\verb|%e| & the extension \\
+\end{tabular}
+\end{center}
+They are shown as tokens, \mnu{Insert} adds them, and \mnu{?} lists them. \mnu{Edit}\To\mnu{Undo} takes back a change.
+
+For the \mnu{Drag \& Drop} submenu of the Macros menu, which earlier versions used for the same purpose, see \cref{DragAndDropMacros}.
 
 \section{Moving with Emacs Keys}\label{EmacsKeysSection}
 
@@ -2352,25 +2364,9 @@ For example, a text macro that puts a selected word into an environment of that 
      \end{#SEL#}
 \end{verbatim}
 
-\subsection{Macros for Dropped Files}\label{DragAndDropMacros}
+\subsection{The Drag \& Drop Submenu of Earlier Versions}\label{DragAndDropMacros}
 
-When a file is dragged from the Finder onto the source, TeXShop inserts the text that \mnu{Settings}\To\mnu{Editor}\To\mnu{Dropping Files} gives for its extension (\cref{DragAndDropSection}). A submenu named \mnu{Drag \& Drop} at the top level of the Macros menu can also give it. In it, add an item named after the extension, such as \mnu{.pdf}, whose content is the text to insert, for example \verb|\includegraphics[#INS#]{%r}|; an item named \mnu{.*} is used for the other extensions. For a dropped file TeXShop uses the first of these that there is:
-\begin{enumerate}
-\item the item of the \mnu{Drag \& Drop} submenu named after its extension;
-\item the row of \mnu{Dropping Files} that has its extension;
-\item the item \mnu{.*} of the \mnu{Drag \& Drop} submenu;
-\item the row \mnu{Other Files} of \mnu{Dropping Files}.
-\end{enumerate}
-The content, as the text of a row, can use these abbreviations:
-\begin{center}
-\begin{tabular}{ll}
-\verb|%F| & the full path of the dropped file \\
-\verb|%f| & the name of the file \\
-\verb|%r| & the path of the file from the folder of the source file \\
-\verb|%n| & the name of the file without its extension \\
-\verb|%e| & the extension \\
-\end{tabular}
-\end{center}
+Before TeXShop 6.01, the text inserted for a file dropped on the source could also be given by a submenu named \mnu{Drag \& Drop} at the top level of the Macros menu, added by Seiji Zenitani in 2003: an item named after an extension, such as \mnu{.pdf}, gave the text for that extension, and an item named \mnu{.*} the text for the other extensions. \mnu{Settings}\To\mnu{Editor}\To\mnu{Dropping Files} (\cref{DragAndDropSection}) now does the same. At the first launch of TeXShop 6.01 the items of the submenu are moved there, where their texts can be changed. The submenu stays in the Macros menu as ordinary macros; a drop no longer reads it.
 
 \section{AppleScript Macros}\label{AppleScriptMacrosSection}
 

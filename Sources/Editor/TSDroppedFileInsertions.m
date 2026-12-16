@@ -5,6 +5,7 @@ NSString *const TSDroppedFileInsertionsKey = @"DroppedFileInsertions";
 static NSString *const TSDroppedFileExtensionsField = @"Extensions";
 static NSString *const TSDroppedFileInsertionField = @"Insertion";
 static NSString *const TSDroppedFileOtherExtensions = @"*";
+NSString *const TSDragAndDropMacrosMovedKey = @"DragAndDropMacrosMoved";
 
 @implementation TSDroppedFileInsertion
 
@@ -129,4 +130,97 @@ NSString *TSDroppedFileOtherInsertion(NSArray<TSDroppedFileInsertion *> *rows)
 {
     for (TSDroppedFileInsertion *row in rows) if (row.isOther) return row.insertion;
     return TSDroppedFileFallbackOtherInsertion();
+}
+
+NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsTakingMacros(NSArray<TSDroppedFileInsertion *> *rows, NSDictionary<NSString *, id> *macros)
+{
+    // The keys of the Macros menu (NAME_KEY, CONTENT_KEY and SUBMENU_KEY of TSMacroMenuController.h).
+    NSArray *menus = [macros[@"submenu"] isKindOfClass:NSArray.class] ? macros[@"submenu"] : @[];
+    NSMutableArray<NSString *> *extensions = [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSString *> *insertions = [NSMutableDictionary dictionary];
+    NSString *otherInsertion = nil;
+    for (id menu in menus) {
+        if (![menu isKindOfClass:NSDictionary.class] || ![menu[@"name"] isEqual:@"Drag & Drop"] || ![menu[@"submenu"] isKindOfClass:NSArray.class])
+            continue;
+        for (id item in menu[@"submenu"]) {
+            NSString *name = [item isKindOfClass:NSDictionary.class] ? item[@"name"] : nil;
+            NSString *content = [item isKindOfClass:NSDictionary.class] ? item[@"content"] : nil;
+            if (![name isKindOfClass:NSString.class] || ![content isKindOfClass:NSString.class] || ![name hasPrefix:@"."])
+                continue;
+            NSString *extension = [name substringFromIndex:1];
+            if ([extension isEqualToString:TSDroppedFileOtherExtensions]) {
+                if (otherInsertion == nil) otherInsertion = content;
+                continue;
+            }
+            // A drop looked for "." and the extension in lowercase. A name the rows would read as another extension, or as
+            // several, is left out with those no file's extension matched.
+            if ([extension containsString:@"."] || ![TSDroppedFileExtensionsFromText(extension) isEqualToArray:@[extension]]
+                || insertions[extension] != nil)
+                continue;
+            insertions[extension] = content;
+            [extensions addObject:extension];
+        }
+    }
+    if (extensions.count == 0 && otherInsertion == nil)
+        return rows;
+    NSMutableArray<TSDroppedFileInsertion *> *result = [NSMutableArray array];
+    for (TSDroppedFileInsertion *row in rows) {
+        if (row.isOther) continue;
+        NSMutableArray<NSString *> *kept = [NSMutableArray array];
+        for (NSString *extension in row.extensions)
+            if (insertions[extension] == nil) [kept addObject:extension];
+        if (kept.count > 0)
+            [result addObject:[[TSDroppedFileInsertion alloc] initWithExtensions:kept insertion:row.insertion]];
+    }
+    NSMutableArray<NSString *> *texts = [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSMutableArray<NSString *> *> *extensionsOfText = [NSMutableDictionary dictionary];
+    for (NSString *extension in extensions) {
+        NSString *text = insertions[extension];
+        if (extensionsOfText[text] == nil) {
+            extensionsOfText[text] = [NSMutableArray array];
+            [texts addObject:text];
+        }
+        [extensionsOfText[text] addObject:extension];
+    }
+    for (NSString *text in texts) {
+        NSArray<NSString *> *extensionsWithText = extensionsOfText[text];
+        if (extensionsWithText) [result addObject:[[TSDroppedFileInsertion alloc] initWithExtensions:extensionsWithText insertion:text]];
+    }
+    [result addObject:[TSDroppedFileInsertion otherWithInsertion:otherInsertion ?: TSDroppedFileOtherInsertion(rows)]];
+    return result;
+}
+
+NSArray<NSDictionary<NSString *, id> *> *TSDragAndDropMacroSets(NSString *folder, BOOL (^check)(NSData *data), BOOL (^isMissing)(NSString *path))
+{
+    NSMutableArray<NSDictionary<NSString *, id> *> *sets = [NSMutableArray array];
+    // As the Macros menu reads them for the engine of a document (TSMacroMenuController loadMacros), LaTeX first.
+    for (NSString *name in @[@"Macros_Latex", @"Macros_Tex", @"Macros_Bibtex", @"Macros_Index", @"Macros_Metapost"]) {
+        NSString *path = [[folder stringByAppendingPathComponent:name] stringByAppendingPathExtension:@"plist"];
+        // Only a file known to be missing is left out: a link whose file is away, or a folder not reached, waits.
+        if (isMissing(path))
+            continue;
+        NSData *data = [NSData dataWithContentsOfFile:path.stringByResolvingSymlinksInPath];
+        id macros = data && check(data) ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
+        if (![macros isKindOfClass:NSDictionary.class])
+            return nil;
+        [sets addObject:macros];
+    }
+    return sets;
+}
+
+void TSMoveDragAndDropMacros(NSUserDefaults *defaults, NSArray<NSDictionary<NSString *, id> *> *macroSets)
+{
+    if (macroSets == nil || [defaults boolForKey:TSDragAndDropMacrosMovedKey])
+        return;
+    // One menu of the submenus of every engine, in order: the first item of a name counts.
+    NSMutableArray *menus = [NSMutableArray array];
+    for (NSDictionary<NSString *, id> *macros in macroSets) {
+        NSArray *submenu = [macros[@"submenu"] isKindOfClass:NSArray.class] ? macros[@"submenu"] : nil;
+        if (submenu) [menus addObjectsFromArray:submenu];
+    }
+    NSArray<TSDroppedFileInsertion *> *rows = TSDroppedFileInsertionsInDefaults(defaults);
+    NSArray<TSDroppedFileInsertion *> *moved = TSDroppedFileInsertionsTakingMacros(rows, @{@"submenu": menus});
+    if (moved != rows)
+        TSSaveDroppedFileInsertions(moved, defaults);
+    [defaults setBool:YES forKey:TSDragAndDropMacrosMovedKey];
 }

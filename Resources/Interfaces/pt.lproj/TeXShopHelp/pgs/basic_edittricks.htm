@@ -63,7 +63,7 @@
 
 <h2>Soltar arquivos no código-fonte</h2>
 
-<p>Arraste um arquivo do Finder para o código-fonte para inserir um comando para ele:</p>
+<p>Arraste arquivos do Finder para o código-fonte para inserir um comando para cada um. O que é inserido para cada extensão é definido em Ajustes › Editor › Soltar arquivos; por padrão:</p>
 
 <table>
 <tr><th>Arquivo</th><th>Comando inserido</th></tr>
@@ -75,9 +75,9 @@
 <tr><td>outros arquivos, como .tex</td><td><code>\input{<var>caminho</var>}</code></td></tr>
 </table>
 
-<p>Aqui, <var>caminho</var> é o caminho do arquivo a partir da pasta do arquivo de código-fonte, e <var>nome</var> é o nome do arquivo sem a extensão. Um alias solto é substituído pelo arquivo que ele representa, que o TeX não conseguiria encontrar sozinho. Um arquivo cujo caminho contém um espaço não é inserido; o TeXShop mostra um aviso em vez disso.</p>
+<p>Aqui, <var>caminho</var> é o caminho do arquivo a partir da pasta do arquivo de código-fonte, e <var>nome</var> é o nome do arquivo sem a extensão. Um alias solto é substituído pelo arquivo que ele representa, que o TeX não conseguiria encontrar sozinho. Quando vários arquivos são soltos de uma vez, os textos de cada um são inseridos em ordem, separados por quebras de linha.</p>
 
-<p>Para inserir outra coisa para um tipo de arquivo, abra o editor de macros (Macros › Abrir editor de macros...) e acrescente um submenu chamado <code>Drag &amp; Drop</code>. Nele, acrescente um item com o nome da extensão, como <code>.pdf</code>, cujo conteúdo é o texto a inserir, por exemplo <code>\includegraphics[#INS#]{%r}</code>; um item chamado <code>.*</code> é usado para todas as outras extensões, as que não têm item próprio e não estão na tabela acima. O conteúdo pode usar estas abreviações:</p>
+<p>Clique duas vezes numa célula da lista para alterá-la; separe várias extensões com espaços. A última linha, Outros arquivos, é usada para todo arquivo cuja extensão nenhuma linha menciona. No texto, <code>#INS#</code> marca o ponto de inserção, e estas abreviações representam os nomes do arquivo solto:</p>
 
 <dl>
 <dt><code>%F</code></dt><dd>o caminho completo do arquivo solto</dd>

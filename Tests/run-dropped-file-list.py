@@ -27,6 +27,16 @@ mutations = {
     'pending-edit-lost': (controller, '        if ([insertion isEqualToString:old.insertion]) return;\n        [self changeWithActionName', '        if (YES) return;\n        [self changeWithActionName', 'still being edited'),
     'broken-value-gives-international': (model, '    return TSDroppedFileInsertionsReadFrom([defaults objectForKey:TSDroppedFileInsertionsKey], TSDroppedFileOtherInsertion(registered)) ?: registered;', '    return TSDroppedFileInsertionsFromPropertyList([defaults objectForKey:TSDroppedFileInsertionsKey]);', 'registered rows'),
     'rows-not-striped': (controller, '    table.usesAlternatingRowBackgroundColors = YES;', '    table.usesAlternatingRowBackgroundColors = NO;', 'Neighboring rows'),
+    'macros-moved-each-launch': (model, '    if (macroSets == nil || [defaults boolForKey:TSDragAndDropMacrosMovedKey])\n        return;', '    if (macroSets == nil)\n        return;', 'moved once only'),
+    'macros-moved-while-unread': (model, '    if (macroSets == nil || [defaults boolForKey:TSDragAndDropMacrosMovedKey])', '    if ([defaults boolForKey:TSDragAndDropMacrosMovedKey])', 'could not be read'),
+    'engine-macros-left': (model, '@[@"Macros_Latex", @"Macros_Tex", @"Macros_Bibtex", @"Macros_Index", @"Macros_Metapost"]', '@[@"Macros_Latex"]', 'every engine are read'),
+    'away-link-skipped': (model, '        if (isMissing(path))', '        if (isMissing(path) || ![NSFileManager.defaultManager fileExistsAtPath:path.stringByResolvingSymlinksInPath])', 'whose file is away'),
+    'damaged-macros-moved': (model, '        if (![macros isKindOfClass:NSDictionary.class])\n            return nil;', '        if (![macros isKindOfClass:NSDictionary.class])\n            continue;', 'being saved'),
+    'macro-extension-kept-in-row': (model, '            if (insertions[extension] == nil) [kept addObject:extension];', '            [kept addObject:extension];', 'take their extensions out'),
+    'last-macro-item-counts': (model, '|| insertions[extension] != nil)\n                continue;', ')\n                continue;', 'first of a name'),
+    'macro-separators-taken': (model, ' || ![TSDroppedFileExtensionsFromText(extension) isEqualToArray:@[extension]]', '', 'rows stay as they are'),
+    'macro-items-one-row-each': (model, '        if (extensionsOfText[text] == nil) {', '        if (YES) {', 'one text in one row'),
+    'macro-other-ignored': (model, '    [result addObject:[TSDroppedFileInsertion otherWithInsertion:otherInsertion ?: TSDroppedFileOtherInsertion(rows)]];', '    [result addObject:[TSDroppedFileInsertion otherWithInsertion:TSDroppedFileOtherInsertion(rows)]];', 'row of other files'),
     'moved-without-asking': (controller, '    if (taken.count == 0) { apply(); return; }', '    apply(); return;', 'Cancel keeps'),
 }
 
@@ -60,6 +70,12 @@ print('PASS: closing Settings saves the list and ends its editing without asking
 assert 'if (![self.droppedFiles endEditing]) return NO;' in finish.split('} else {')[0] and finish.index('[self.droppedFiles abortEditing];') < finish.index('makeFirstResponder:nil'), 'Settings left open drops the list editing'
 print('PASS: other steps with Settings open end the list editing as another cell does, and stop at its question; quitting asks nothing')
 print('PASS: the first launch registers the rows of dropped files and does not save them')
+# The Drag & Drop submenu of the Macros menu is moved once at launch, after the macros are read; a drop reads the rows only.
+delegate = (root / 'Sources/App/TSAppDelegate.m').read_text(encoding='utf-8')
+assert delegate.index('[macroMenu loadMacros];') < delegate.index('TSMoveDragAndDropMacros(SUD, TSDragAndDropMacroSets([MacrosPath stringByStandardizingPath], ^BOOL(NSData *data) { return macrosCheck(data, nil); },\n\t\t^BOOL(NSString *path) { return TSLibraryPathIsMissing(path); }));') < delegate.index('[[TSMacroMenuController sharedInstance] setupMainMacroMenu];'), 'the Drag & Drop macros moved at launch'
+text_view = (root / 'Sources/Editor/TSTextView.m').read_text(encoding='latin-1')
+assert 'getDragnDropMacroString' not in text_view and 'Drag & Drop"' not in text_view, 'a drop reads the macros'
+print('PASS: the Drag & Drop macros are moved once at launch, and a drop reads the rows only')
 result = run(); print(result.stdout, end=''); print(result.stderr, end='', file=sys.stderr)
 assert result.returncode == 0, 'dropped file list test failed'
 if '--mutations' in sys.argv:

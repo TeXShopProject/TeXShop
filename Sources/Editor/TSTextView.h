@@ -52,7 +52,6 @@
 
 // - (void)setDocument: (TSDocument *)doc;
 - (void)registerForCommandCompletion: (id)sender;
-- (NSString *)getDragnDropMacroString: (NSString *)fileExt;
 /// What a file dropped inserts: its template, and the path and names of the file as the data of its slots.
 - (TSSpecialInsertionTemplate *)insertionOfDroppedFile:(NSString *)filePath relativePath:(NSString *)relPath;
 - (NSString *)readSourceFromEquationEditorPDF: (NSString *)filePath;
