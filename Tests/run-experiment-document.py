@@ -101,6 +101,8 @@ static void NSBeep(void) { beeps++; }
 @@BUILTIN@@
 @interface Node : NSObject
 @property (copy) NSString *string, *title;
+@property (strong) Node *previewSplitDivider;
+- (void)tearDown;
 @property NSInteger indexOfSelectedItem;
 @property (copy) NSArray<NSString *> *itemTitles;
 @property BOOL isVisible, hidesOnDeactivate;
@@ -119,6 +121,7 @@ static void NSBeep(void) { beeps++; }
 @end
 static NSUInteger shownWindows;
 @implementation Node
+- (void)tearDown {}
 - (void)close { self.closes++; self.isVisible = NO; }
 - (id)toolbar { return nil; }
 - (void)turnVisibleOff:(BOOL)b { }
@@ -254,7 +257,7 @@ static BOOL auxCopied;
 }
 @property (strong) Document *rootDocument;
 @property (strong) Console *experimentConsole;
-@property (strong) Node *programButton, *textView, *myPDFKitView, *myPDFKitView2, *pdfKitWindow, *logWindow;
+@property (strong) Node *programButton, *textView, *myPDFKitView, *myPDFKitView2, *pdfKitWindow, *logWindow, *fullSplitDivider, *sourceSplitDivider;
 @property (strong) id inputPipe, outputPipe, readHandle, writeHandle;
 @property (strong) NSTimer *tagTimer, *pdfRefreshTimer;
 @property (strong) id pdfActivity;

@@ -94,6 +94,19 @@ static void check(BOOL ok, NSString *message) { checks++; if (!ok) { fprintf(std
 @implementation TSTextEditorWindow
 - (void)close { self.wasClosed = YES; [super close]; }
 @end
+// The dividers of the document, which -[TSDocument close] tears down (#107).
+@interface DividerStub : NSObject
+@property NSInteger tearDowns;
+- (void)tearDown;
+@end
+@implementation DividerStub
+- (void)tearDown { self.tearDowns++; }
+@end
+@interface TSPreviewWindow : NSWindow
+@property DividerStub *previewSplitDivider;
+@end
+@implementation TSPreviewWindow
+@end
 @class TSDocument;
 @interface TSFullSplitWindow : NSWindow
 @property (weak) TSDocument *myDocument;
@@ -108,7 +121,9 @@ static void check(BOOL ok, NSString *message) { checks++; if (!ok) { fprintf(std
 @property Stub *sourceStatusBar, *textStatistics, *myPDFKitView, *myPDFKitView2;
 @property NSTimer *tagTimer, *pdfRefreshTimer;
 @property id pdfActivity;
-@property NSWindow *pdfKitWindow, *logWindow;
+@property TSPreviewWindow *pdfKitWindow;
+@property NSWindow *logWindow;
+@property DividerStub *fullSplitDivider, *sourceSplitDivider;
 @property TSTextEditorWindow *textWindow;
 @property TSFullSplitWindow *fullSplitWindow;
 @property NSWindowController *standardController, *splitController;
@@ -163,6 +178,10 @@ static TSDocument *openDocument(BOOL one) {
     d.standardController = [[NSWindowController alloc] initWithWindow:d.textWindow];
     [d addWindowController:d.standardController];
     d.splitController = [[NSWindowController alloc] initWithWindow:d.fullSplitWindow];
+    d.pdfKitWindow = (TSPreviewWindow *)makeWindow(TSPreviewWindow.class);
+    d.pdfKitWindow.previewSplitDivider = [DividerStub new];
+    d.fullSplitDivider = [DividerStub new];
+    d.sourceSplitDivider = [DividerStub new];
     if (one)
         [d addWindowController:d.splitController];
     return d;
@@ -184,6 +203,10 @@ static void expectClosed(TSDocument *d, BOOL one, NSString *path, void (^close)(
     if (one)
         check(d.fullSplitWindow.wasClosed, [path stringByAppendingString:@": the single window is closed"]);
     check(d.closingDocument && bodies > before, [path stringByAppendingString:@": the document closed as -[TSDocument close] does"]);
+    // A direct close runs the body twice, the second time from the single window's close; a teardown is idempotent.
+    check(d.fullSplitDivider.tearDowns >= 1 && d.sourceSplitDivider.tearDowns >= 1 && d.pdfKitWindow.previewSplitDivider.tearDowns >= 1,
+          [NSString stringWithFormat:@"%@: the dividers are torn down (#107) (%ld %ld %ld)", path, (long)d.fullSplitDivider.tearDowns,
+           (long)d.sourceSplitDivider.tearDowns, (long)d.pdfKitWindow.previewSplitDivider.tearDowns]);
 }
 int main(void) {
     @autoreleasepool {
@@ -207,6 +230,8 @@ int main(void) {
             if ([path isEqual:@"Close"]) [d.fullSplitWindow performClose:nil]; else pressCloseButton(d.fullSplitWindow);
             [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
             check(d.asks == 1, [path stringByAppendingString:@" in the single window asks before closing"]);
+            check(d.fullSplitDivider.tearDowns == 0 && d.sourceSplitDivider.tearDowns == 0 && d.pdfKitWindow.previewSplitDivider.tearDowns == 0,
+                  [path stringByAppendingString:@" cancelled keeps the dividers"]);
             check(!d.fullSplitWindow.wasClosed && !d.textWindow.wasClosed && !d.closingDocument && d.windowControllers.count == 2
                   && [NSDocumentController.sharedDocumentController.documents containsObject:d],
                   [path stringByAppendingString:@" cancelled keeps the single window and the document open"]);

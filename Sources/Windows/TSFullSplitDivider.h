@@ -27,6 +27,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithSplitView:(NSSplitView *)splitView sourceView:(NSView *)sourceView;
 - (instancetype)init NS_UNAVAILABLE;
 
+// Takes what the divider put into the window out again, on the main thread, when its document
+// closes: the last reference to a closed document can go away on another thread (#107).
+- (void)tearDown;
+
 // Moves the divider to the remembered share. Nothing happens before the user
 // has dragged a divider for the first time.
 - (void)restore;
