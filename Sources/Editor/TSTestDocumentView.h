@@ -21,7 +21,7 @@ NS_SWIFT_NAME(TestDocumentView)
 
 /// The text first shown: a section of LaTeX with math, as a source has it, commands beginning with a backslash.
 @property (class, nonatomic, readonly, copy) NSString *sampleText;
-/// What is selected in the sample at first (a^2 + b^2 in the first $a^2 + b^2 = c^2$), so that #SEL# has text.
+/// Where the sample starts: nothing selected, the insertion point at the beginning.
 @property (class, nonatomic, readonly) NSRange sampleSelectedRange;
 
 /// How the source of a light or a dark window looks: its font, theme colors and syntax coloring (TSAppDelegate sets

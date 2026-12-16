@@ -1,4 +1,4 @@
-// The macro editor's test document (TSTestDocumentView): the sample and its selection, the font, the theme colors
+// The macro editor's test document (TSTestDocumentView): the sample and where it starts, the font, the theme colors
 // and the syntax coloring of the source window of the light or dark appearance (the application's own provider,
 // MacroTestDocumentStyle.inc), and Test (MacroTestDocumentTest.inc): a text macro is inserted into the test
 // document as a source inserts it, undone there with its own undo manager, while an AppleScript macro still goes to
@@ -61,6 +61,9 @@ static void Spin(void) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWith
 static BOOL SelectionVisible(NSTextView *text, NSRange range) {
     NSLayoutManager *layout = text.layoutManager;
     [layout ensureLayoutForTextContainer:text.textContainer];
+    // An insertion point: the character after it, whose rectangle is not empty.
+    if (range.length == 0 && range.location < text.string.length)
+        range.length = 1;
     NSRange glyphs = [layout glyphRangeForCharacterRange:range actualCharacterRange:NULL];
     NSRect rect = NSOffsetRect([layout boundingRectForGlyphRange:glyphs inTextContainer:text.textContainer], text.textContainerOrigin.x, text.textContainerOrigin.y);
     return NSHeight(text.visibleRect) > 0 && NSContainsRect(text.visibleRect, rect);
@@ -81,13 +84,14 @@ int main(int argc, char **argv) { @autoreleasepool {
     TSInstallTestDocumentStyle();
     REQUIRE(TSTestDocumentView.styleProvider != nil);
 
-    // The sample, with a^2 + b^2 of the first $a^2 + b^2 = c^2$ selected.
+    // The sample, with nothing selected and the insertion point at the beginning.
     NSString *sample = TSTestDocumentView.sampleText;
     REQUIRE([sample hasPrefix:@"\\section{Euclid's Formula}\n\nEarlier we proved that if $u > v > 0$"]);
     REQUIRE([sample containsString:@"$(x, y) = \\left(\\frac{a}{c}, \\frac{b}{c} \\right)$"] && [sample containsString:@"\\[\n  \\left( \\frac{a}{c}, \\frac{b}{c} \\right) = "]);
     NSRange first = [sample rangeOfString:@"$a^2 + b^2 = c^2$"];
-    REQUIRE(NSEqualRanges(TSTestDocumentView.sampleSelectedRange, NSMakeRange(first.location + 1, 9)));
-    REQUIRE([[sample substringWithRange:TSTestDocumentView.sampleSelectedRange] isEqual:@"a^2 + b^2"]);
+    REQUIRE(first.location != NSNotFound && NSEqualRanges(TSTestDocumentView.sampleSelectedRange, NSMakeRange(0, 0)));
+    // What the user selects in it: a^2 + b^2 of the first $a^2 + b^2 = c^2$.
+    NSRange math = NSMakeRange(first.location + 1, 9);
 
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 300) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
     NSTextView *other = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 200, 400, 100)];
@@ -146,6 +150,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSUndoManager *otherUndo = other.undoManager;
     REQUIRE(otherUndo.canUndo);
     contents.string = @"\\frac{#SEL#}{#INS#}";
+    [text setSelectedRange:math];
     [editor doMacroTest:nil];
     NSString *inserted = @"$\\frac{a^2 + b^2}{} = c^2$";
     REQUIRE(menu.ran.count == 0);
@@ -160,13 +165,13 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSUndoManager *undo = text.undoManager;
     REQUIRE(undo != nil && undo != otherUndo && undo.canUndo && [undo.undoActionName isEqual:@"Macro"]);
     [undo undo];
-    REQUIRE([text.string isEqual:sample] && NSEqualRanges(text.selectedRange, TSTestDocumentView.sampleSelectedRange));
+    REQUIRE([text.string isEqual:sample] && NSEqualRanges(text.selectedRange, math));
     REQUIRE(otherUndo.canUndo && [other.string isEqual:@"typed elsewhere"]);
     // Without #INS#, the insertion point goes after the text.
-    contents.string = @"\\emph{#SEL#}";
+    contents.string = @"\\mathbf{#SEL#}";
     [editor doMacroTest:nil];
-    NSRange emph = [text.string rangeOfString:@"$\\emph{a^2 + b^2} = c^2$"];
-    REQUIRE(emph.location != NSNotFound && NSEqualRanges(text.selectedRange, NSMakeRange(emph.location + 1 + [@"\\emph{a^2 + b^2}" length], 0)));
+    NSRange bold = [text.string rangeOfString:@"$\\mathbf{a^2 + b^2} = c^2$"];
+    REQUIRE(bold.location != NSNotFound && NSEqualRanges(text.selectedRange, NSMakeRange(bold.location + 1 + [@"\\mathbf{a^2 + b^2}" length], 0)));
     [undo undo];
     REQUIRE([text.string isEqual:sample]);
 
@@ -180,7 +185,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     REQUIRE(menu.ran.count == 2);
 
     // A yen as the character of commands (the Japanese encodings), chosen while the editor is open: the test document
-    // starts again in it, as when the editor opens: the sample with a yen, its selection, no undo, colored. Then back
+    // starts again in it, as when the editor opens: the sample with a yen, the insertion point at the beginning, no undo, colored. Then back
     // to a backslash the same way. What was typed before is not converted: a yen typed stays a yen until then, also
     // after undo and redo.
     NSColor *commandColor = [[[TSSyntaxColorScheme alloc] initWithTheme:liteColors dark:NO] attributesForRole:TSSyntaxRoleCommand][NSForegroundColorAttributeName];
@@ -196,11 +201,11 @@ int main(int argc, char **argv) { @autoreleasepool {
         [undo redo];
         REQUIRE([text.string hasSuffix:@"Price: ¥100"]);
         [text setSelectedRange:NSMakeRange(0, 0)];
-        contents.string = @"\\emph{#SEL#}";
+        contents.string = @"\\mathbf{#SEL#}";
         [editor doMacroTest:nil];
         Spin();
         REQUIRE(undo.canUndo && [text.string hasSuffix:@"Price: ¥100"]);
-        // Low, scrolled to the end, far from the selection the sample starts with.
+        // Low, scrolled to the end, far from the beginning where the sample starts.
         NSRect frame = document.frame;
         [document setFrameSize:NSMakeSize(400, 64)];
         [document layoutSubtreeIfNeeded];
@@ -228,14 +233,14 @@ int main(int argc, char **argv) { @autoreleasepool {
         [undo redo];
         REQUIRE([text.string isEqual:[expected stringByAppendingString:@"Price: ¥200"]] && undo.canUndo);
         // Test inserts with the new character, colored.
-        [text setSelectedRange:TSTestDocumentView.sampleSelectedRange];
-        contents.string = @"\\textbf{#SEL#}";
+        [text setSelectedRange:[text.string rangeOfString:@"a^2 + b^2"]];
+        contents.string = @"\\mathbf{#SEL#}";
         [editor doMacroTest:nil];
         Spin();
-        NSString *textbf = [toString stringByAppendingString:@"textbf{a^2 + b^2}"];
+        NSString *mathbf = [toString stringByAppendingString:@"mathbf{a^2 + b^2}"];
         // Only the yen typed is not a command: the text is the sample of the character and what was typed and inserted.
-        REQUIRE([text.string containsString:textbf] && ![[text.string stringByReplacingOccurrencesOfString:@"Price: \u00A5200" withString:@""] containsString:fromString]);
-        REQUIRE(Same(Colored(text, [text.string rangeOfString:textbf].location), commandColor));
+        REQUIRE([text.string containsString:mathbf] && ![[text.string stringByReplacingOccurrencesOfString:@"Price: \u00A5200" withString:@""] containsString:fromString]);
+        REQUIRE(Same(Colored(text, [text.string rangeOfString:mathbf].location), commandColor));
     }
     [document resetText];
 

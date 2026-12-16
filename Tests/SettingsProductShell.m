@@ -913,6 +913,15 @@ int main(int argc,char **argv){@autoreleasepool{
  [shell.window makeFirstResponder:nil];
  [NSNotificationCenter.defaultCenter removeObserver:token];
  [TSIsolatedAppKitDefaults setObject:@"round" forKey:TSDockIconKey];[dock restoreSavedIcon];
+ {
+  // Closing Settings starts the test document of LaTeX Panel again from the sample, with nothing to undo.
+  NSTextView *sample=owner.latexPanelPane.testDocument.textView;
+  Check(sample!=nil && [owner valueForKey:@"prefsWindow"]==shell.window,@"the test document of LaTeX Panel is in the window of Settings");
+  [sample insertText:@"typed " replacementRange:NSMakeRange(0,0)];
+  sample.selectedRange=NSMakeRange(0,3);
+  [(id<NSWindowDelegate>)owner windowWillClose:[NSNotification notificationWithName:NSWindowWillCloseNotification object:shell.window]];
+  Check([sample.string isEqualToString:[TSTestDocumentView sampleText]] && NSEqualRanges(sample.selectedRange,TSTestDocumentView.sampleSelectedRange) && !sample.undoManager.canUndo,@"closing Settings starts the test document again from the sample");
+ }
  NSUInteger oldThemeGeneration=[[owner valueForKey:@"themeOperationGeneration"]unsignedIntegerValue],oldEngineGeneration=[[owner valueForKey:@"enginePathSearchGeneration"]unsignedIntegerValue];
  [owner finishPreferencesForTermination];
  Check([[owner valueForKey:@"themeOperationGeneration"]unsignedIntegerValue]>oldThemeGeneration && [[owner valueForKey:@"enginePathSearchGeneration"]unsignedIntegerValue]>oldEngineGeneration,@"Actual termination invalidates stale theme and engine completions");

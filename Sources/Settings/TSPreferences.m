@@ -3168,7 +3168,10 @@ A tag of 0 means "no", a tag of 1 means "yes".
 }
 - (void)windowWillClose:(NSNotification *)notification
 {
-    if (notification.object == _prefsWindow) [self tearDownPreferenceEditing];
+    if (notification.object != _prefsWindow) return;
+    [self tearDownPreferenceEditing];
+    // What was typed in the test document of LaTeX Panel is not kept: Settings opens again with the sample.
+    [self.latexPanelPane resetTestDocument];
 }
 // Going from Settings to a document or another app saves the field being typed in, as Return does, and the field
 // stays in editing. A value that cannot be saved stays as typed, and its warning is shown when Settings is key again.
