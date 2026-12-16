@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#import <Foundation/Foundation.h>
+NS_ASSUME_NONNULL_BEGIN
+
+// What a file dropped on the source inserts, by its extension (Settings › Editor › Dropping Files).
+//
+// The setting DroppedFileInsertions is an array of dictionaries, each with Extensions (the extensions separated by
+// spaces, such as "pdf png") and Insertion (the text inserted, with the slots %r, %F, %f, %n and %e and the marks of
+// TSSpecialInsertion.h). The last one, whose Extensions is "*", is used for files that no other row names. Its
+// default comes from FactoryDefaults.plist.
+FOUNDATION_EXPORT NSString *const TSDroppedFileInsertionsKey;
+
+/// One row: the extensions it is used for, or the row of other files, and what it inserts.
+@interface TSDroppedFileInsertion : NSObject
+/// The extensions, lowercase without a dot, each once; empty for the row of other files.
+@property (copy, readonly) NSArray<NSString *> *extensions;
+@property (readonly, getter=isOther) BOOL other;
+@property (copy, readonly) NSString *insertion;
+- (instancetype)initWithExtensions:(NSArray<NSString *> *)extensions insertion:(NSString *)insertion;
++ (instancetype)otherWithInsertion:(NSString *)insertion;
+/// The extensions as the list shows them: separated by spaces.
+@property (copy, readonly) NSString *extensionsText;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// The extensions in `text`: separated by spaces or commas, a leading dot and case dropped, each once, in order.
+NSArray<NSString *> *TSDroppedFileExtensionsFromText(NSString *text);
+
+/// The rows of a saved value. A row that is not a dictionary of two strings, or that names no extension, is left out;
+/// an extension named by an earlier row is left out of a later one. The row of other files is always the last, once;
+/// without one, it inserts \input{%r} and a line break.
+NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsFromPropertyList(id _Nullable propertyList);
+/// The value to save for `rows`.
+NSArray<NSDictionary<NSString *, NSString *> *> *TSDroppedFileInsertionsPropertyList(NSArray<TSDroppedFileInsertion *> *rows);
+
+/// The rows in `defaults`. A saved value that gives neither a row with an extension nor the row of other files gives the registered rows, and one without the
+/// row of other files takes the registered row of other files.
+NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsInDefaults(NSUserDefaults *defaults);
+/// Saves `rows` in `defaults`; rows equal to the registered default remove the saved value.
+void TSSaveDroppedFileInsertions(NSArray<TSDroppedFileInsertion *> *rows, NSUserDefaults *defaults);
+
+/// What the row naming `extension` inserts; nil when no row names it.
+NSString *_Nullable TSDroppedFileInsertionForExtension(NSArray<TSDroppedFileInsertion *> *rows, NSString *extension);
+/// What the row of other files inserts.
+NSString *TSDroppedFileOtherInsertion(NSArray<TSDroppedFileInsertion *> *rows);
+
+NS_ASSUME_NONNULL_END

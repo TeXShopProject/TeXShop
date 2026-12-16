@@ -729,3 +729,20 @@
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "Les boutons de la palette LaTeX n’ont pas pu être repris.";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "Impossible d’enregistrer une sauvegarde des réglages de la palette LaTeX dans « %@ ». Vos réglages n’ont pas été modifiés. Vérifiez que vous pouvez écrire dans ce dossier, puis rouvrez TeXShop.";
+
+/* Settings › Editor › Dropping Files: what a file dropped on the source inserts, by its extension */
+"Dropping Files" = "Dépôt de fichiers";
+"Extensions" = "Extensions";
+"Inserted Text" = "Texte inséré";
+"Other Files" = "Autres fichiers";
+"Relative Path" = "Chemin relatif";
+"Full Path" = "Chemin complet";
+"File Name" = "Nom du fichier";
+"Name Without Extension" = "Nom sans extension";
+"Extension" = "Extension";
+"“%@” is in another row. Move it to this row?" = "« %@ » se trouve dans une autre ligne. Le déplacer dans cette ligne ?";
+"Move" = "Déplacer";
+"Add Row" = "Ajouter une ligne";
+"Change Row" = "Modifier la ligne";
+"Delete Rows" = "Supprimer les lignes";
+"Move Rows" = "Déplacer les lignes";

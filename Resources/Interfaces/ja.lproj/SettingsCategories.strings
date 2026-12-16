@@ -97,6 +97,9 @@
 "catalog.editor.2.1.title" = "選択中に括弧類を入力したら、選択範囲を囲む";
 "catalog.editor.2.2.title" = "右から左に書く言語（Arabic、Hebrew、Persian）";
 "catalog.editor.2.2.note" = "ヘブライ文字やアラビア文字で始まる行を右寄せで表示します。シンタックスハイライトがオンのときに働きます。";
+"group.editor.10.title" = "ファイルのドロップ";
+"catalog.editor.10.0.title" = "拡張子と挿入する文字列の一覧";
+"catalog.editor.10.0.keywords" = "ドラッグ ドラッグ&ドロップ 画像 図 includegraphics input";
 "group.editor.3.title" = "シンタックスハイライト";
 "catalog.editor.3.0.title" = "@ をコマンド名の一部と見なす";
 "catalog.editor.3.1.title" = "expl3コードをデフォルトでハイライト";

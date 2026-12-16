@@ -97,6 +97,9 @@
 "catalog.editor.2.1.title" = "Geselecteerde tekst omsluiten bij het typen van een haakje";
 "catalog.editor.2.2.title" = "Talen van rechts naar links (Arabisch, Hebreeuws, Perzisch)";
 "catalog.editor.2.2.note" = "Regels die beginnen met Hebreeuws of Arabisch schrift rechts uitlijnen. Werkt als syntaxmarkering aan staat.";
+"group.editor.10.title" = "Bestanden neerzetten";
+"catalog.editor.10.0.title" = "Extensies en ingevoegde tekst";
+"catalog.editor.10.0.keywords" = "Slepen Neerzetten Afbeelding Figuur includegraphics input";
 "group.editor.3.title" = "Syntaxmarkering";
 "catalog.editor.3.0.title" = "@ in commandonamen";
 "catalog.editor.3.1.title" = "expl3-code standaard markeren";

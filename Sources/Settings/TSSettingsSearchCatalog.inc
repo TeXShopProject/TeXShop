@@ -82,6 +82,10 @@ add(TSSettingsCategoryEditor, @"row.catalog.editor.2.0", @"SettingsCategories", 
 add(TSSettingsCategoryEditor, @"row.catalog.editor.2.1", @"SettingsCategories", @"catalog.editor.2.1.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.2.2", @"SettingsCategories", @"catalog.editor.2.2.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.2.2", @"SettingsCategories", @"catalog.editor.2.2.note", TSSettingsSearchWeightDescription);
+add(TSSettingsCategoryEditor, @"heading.group.editor.10", @"SettingsCategories", @"group.editor.10.title", TSSettingsSearchWeightHeading);
+add(TSSettingsCategoryEditor, @"row.catalog.editor.10.0", @"SettingsCategories", @"catalog.editor.10.0.title", TSSettingsSearchWeightLabel);
+// Words for dropping a picture or another file on the source also find the list.
+add(TSSettingsCategoryEditor, @"row.catalog.editor.10.0", @"SettingsCategories", @"catalog.editor.10.0.keywords", TSSettingsSearchWeightDescription);
 add(TSSettingsCategoryEditor, @"heading.group.editor.3", @"SettingsCategories", @"group.editor.3.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.3.0", @"SettingsCategories", @"catalog.editor.3.0.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.3.1", @"SettingsCategories", @"catalog.editor.3.1.title", TSSettingsSearchWeightLabel);

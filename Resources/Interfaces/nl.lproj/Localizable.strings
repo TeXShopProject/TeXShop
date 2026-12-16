@@ -729,3 +729,20 @@
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "De knoppen van het LaTeX-venster konden niet worden overgenomen.";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "De instellingen van het LaTeX-venster konden niet als reservekopie worden bewaard in ‘%@’. Je instellingen zijn niet gewijzigd. Controleer of je naar die map kunt schrijven en open TeXShop daarna opnieuw.";
+
+/* Settings › Editor › Dropping Files: what a file dropped on the source inserts, by its extension */
+"Dropping Files" = "Bestanden neerzetten";
+"Extensions" = "Extensies";
+"Inserted Text" = "Ingevoegde tekst";
+"Other Files" = "Andere bestanden";
+"Relative Path" = "Relatief pad";
+"Full Path" = "Volledig pad";
+"File Name" = "Bestandsnaam";
+"Name Without Extension" = "Naam zonder extensie";
+"Extension" = "Extensie";
+"“%@” is in another row. Move it to this row?" = "‘%@’ staat in een andere rij. Naar deze rij verplaatsen?";
+"Move" = "Verplaats";
+"Add Row" = "Rij toevoegen";
+"Change Row" = "Rij wijzigen";
+"Delete Rows" = "Rijen verwijderen";
+"Move Rows" = "Rijen verplaatsen";

@@ -22,6 +22,12 @@ NSString *TSPlaceholderTokenTitle(NSString *symbol)
     if ([symbol isEqualToString:@"#TEXPATH#"]) return NSLocalizedString(@"TeX Path", @"Macro token for #TEXPATH#: the path of the document's .tex file");
     if ([symbol isEqualToString:@"#DOCUMENTNAME#"]) return NSLocalizedString(@"Document Name", @"Macro token for #DOCUMENTNAME#: the name of the document");
     if ([symbol isEqualToString:@"#FOLDERPATH#"]) return NSLocalizedString(@"Folder Path", @"Macro token for #FOLDERPATH#: the path of the document's folder");
+    // What a file dropped on the source puts in its slots (Settings › Editor › Dropping Files).
+    if ([symbol isEqualToString:@"%r"]) return NSLocalizedString(@"Relative Path", @"Drop token for %r: the path of the dropped file from the folder of the source file");
+    if ([symbol isEqualToString:@"%F"]) return NSLocalizedString(@"Full Path", @"Drop token for %F: the full path of the dropped file");
+    if ([symbol isEqualToString:@"%f"]) return NSLocalizedString(@"File Name", @"Drop token for %f: the name of the dropped file");
+    if ([symbol isEqualToString:@"%n"]) return NSLocalizedString(@"Name Without Extension", @"Drop token for %n: the name of the dropped file without its extension");
+    if ([symbol isEqualToString:@"%e"]) return NSLocalizedString(@"Extension", @"Drop token for %e: the extension of the dropped file");
     return NSLocalizedString(@"Mark", @"Key binding token for •");
 }
 
@@ -73,6 +79,18 @@ NSArray<NSString *> *TSPlaceholderInsertSymbols(void)
     return @[@"#SEL#", @"#INS#", @"#PASTE#", @"\n", @"\t", @"\u2022"];
 }
 
+NSArray<NSString *> *TSDroppedFileSlotSymbols(void)
+{
+    return @[@"%r", @"%F", @"%f", @"%n", @"%e"];
+}
+
+NSArray<NSString *> *TSDroppedFilePlaceholderSymbols(void)
+{
+    NSMutableArray<NSString *> *symbols = [TSPlaceholderInsertSymbols() mutableCopy];
+    [symbols removeObject:@"#SEL#"];
+    return symbols;
+}
+
 NSString *TSPlaceholderMarkWithNote(void)
 {
     return @"\u2022\u2039\u203A";
@@ -94,4 +112,20 @@ void TSAddPlaceholderInsertItems(NSMenu *menu, id target, SEL action)
     note.target = target;
     note.representedObject = TSPlaceholderMarkWithNote();
     [menu addItem:note];
+}
+
+void TSAddDroppedFileInsertItems(NSMenu *menu, id target, SEL action)
+{
+    if (menu == nil)
+        return;
+    for (NSString *symbol in TSDroppedFileSlotSymbols()) {
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSPlaceholderTokenTitle(symbol) action:action keyEquivalent:@""];
+        item.target = target;
+        item.representedObject = symbol;
+        [menu addItem:item];
+    }
+    [menu addItem:[NSMenuItem separatorItem]];
+    TSAddPlaceholderInsertItems(menu, target, action);
+    for (NSMenuItem *item in [menu.itemArray copy])
+        if ([item.representedObject isEqual:@"#SEL#"]) [menu removeItem:item];
 }

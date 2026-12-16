@@ -57,7 +57,7 @@ static NSAttributedString *TSKeyBindingTokenString(NSString *symbol, NSFont *fon
 @implementation TSKeyBindingFieldEditor
 - (void)insertOutput:(NSString *)output
 {
-    NSAttributedString *text = [TSKeyBindingsController displayStringForOutput:output font:TSKeyBindingOutputFont()];
+    NSAttributedString *text = [TSKeyBindingsController displayStringForOutput:output font:TSKeyBindingOutputFont() symbols:self.symbols];
     NSRange range = self.selectedRange;
     if (![self shouldChangeTextInRange:range replacementString:text.string]) return;
     [self.textStorage replaceCharactersInRange:range withAttributedString:text];
@@ -90,6 +90,8 @@ static NSAttributedString *TSKeyBindingTokenString(NSString *symbol, NSFont *fon
 {
     static TSKeyBindingFieldEditor *editor;
     if (editor == nil) { editor = [[TSKeyBindingFieldEditor alloc] initWithFrame:NSZeroRect]; editor.fieldEditor = YES; }
+    // One editor for every list: it shows the symbols of the field it edits.
+    editor.symbols = self.symbols;
     return editor;
 }
 @end
@@ -136,13 +138,19 @@ static NSString *TSKeyBindingInputCharacter(NSString *text)
 
 + (NSAttributedString *)displayStringForOutput:(NSString *)output font:(NSFont *)font
 {
+    return [self displayStringForOutput:output font:font symbols:nil];
+}
+
++ (NSAttributedString *)displayStringForOutput:(NSString *)output font:(NSFont *)font symbols:(NSArray<NSString *> *)symbols
+{
+    NSArray<NSString *> *shown = symbols ?: TSKeyBindingSymbols();
     NSMutableAttributedString *result = [NSMutableAttributedString new];
     NSDictionary *attributes = @{NSFontAttributeName: font, NSForegroundColorAttributeName: NSColor.labelColor};
     NSMutableString *run = [NSMutableString string];
     NSUInteger index = 0, length = output.length;
     while (index < length) {
         NSString *found = nil;
-        for (NSString *symbol in TSKeyBindingSymbols()) {
+        for (NSString *symbol in shown) {
             if (length - index >= symbol.length && [output compare:symbol options:NSLiteralSearch range:NSMakeRange(index, symbol.length)] == NSOrderedSame) { found = symbol; break; }
         }
         if (found) {
@@ -588,6 +596,11 @@ static BOOL TSKeyBindingPastable(NSString *output) { return !TSKeyBindingOutputH
 
 - (NSView *)makeSymbolListView
 {
+    return [TSKeyBindingsController symbolListViewForSymbols:TSKeyBindingSymbols() identifier:@"keybindings.symbol-list"];
+}
+
++ (NSView *)symbolListViewForSymbols:(NSArray<NSString *> *)shownSymbols identifier:(NSString *)identifier
+{
     NSFont *font = TSKeyBindingOutputFont();
     NSTextField *(^heading)(NSString *) = ^NSTextField *(NSString *title) {
         NSTextField *label = [NSTextField labelWithString:title];
@@ -596,10 +609,10 @@ static BOOL TSKeyBindingPastable(NSString *output) { return !TSKeyBindingOutputH
         return label;
     };
     NSMutableArray<NSArray<NSView *> *> *rows = [NSMutableArray arrayWithObject:@[heading(NSLocalizedString(@"Display", @"Key binding symbols: how a symbol is shown")), heading(NSLocalizedString(@"Typed As", @"Key binding symbols: how a symbol is typed in an output string"))]];
-    NSMutableArray<NSString *> *symbols = [TSKeyBindingSymbols() mutableCopy];
+    NSMutableArray<NSString *> *symbols = [shownSymbols mutableCopy];
     [symbols addObject:[NSString stringWithFormat:@"%@‹%@›", TSKeyBindingMark, NSLocalizedString(@"note", @"Placeholder for the note of a mark: •‹note›")]];
     for (NSString *symbol in symbols) {
-        NSTextField *shown = [NSTextField labelWithAttributedString:[TSKeyBindingsController displayStringForOutput:symbol font:font]];
+        NSTextField *shown = [NSTextField labelWithAttributedString:[TSKeyBindingsController displayStringForOutput:symbol font:font symbols:shownSymbols]];
         // Line breaks and tabs are typed with Option, as in other text fields.
         NSString *typed = [symbol isEqualToString:@"\n"] ? @"⌥↩" : ([symbol isEqualToString:@"\t"] ? @"⌥⇥" : symbol);
         NSTextField *written = [NSTextField labelWithString:typed];
@@ -624,7 +637,7 @@ static BOOL TSKeyBindingPastable(NSString *output) { return !TSKeyBindingOutputH
     stack.alignment = NSLayoutAttributeLeading;
     stack.spacing = 12;
     stack.edgeInsets = NSEdgeInsetsMake(14, 16, 14, 16);
-    stack.identifier = @"keybindings.symbol-list";
+    stack.identifier = identifier;
     // Leading alignment alone lets the fitting width cut the widest symbol.
     for (NSView *child in stack.arrangedSubviews)
         [stack.widthAnchor constraintGreaterThanOrEqualToAnchor:child.widthAnchor constant:stack.edgeInsets.left + stack.edgeInsets.right].active = YES;

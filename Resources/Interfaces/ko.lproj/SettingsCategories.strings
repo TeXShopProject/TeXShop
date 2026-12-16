@@ -97,6 +97,9 @@
 "catalog.editor.2.1.title" = "괄호 입력 시 선택한 텍스트를 감싸기";
 "catalog.editor.2.2.title" = "오른쪽에서 왼쪽으로 쓰는 언어(아랍어, 히브리어, 페르시아어)";
 "catalog.editor.2.2.note" = "히브리 문자나 아랍 문자로 시작하는 줄을 오른쪽 정렬합니다. 구문 하이라이트가 켜져 있을 때 작동합니다.";
+"group.editor.10.title" = "파일 놓기";
+"catalog.editor.10.0.title" = "확장자와 삽입할 텍스트 목록";
+"catalog.editor.10.0.keywords" = "드래그 놓기 이미지 그림 includegraphics input";
 "group.editor.3.title" = "구문 하이라이트";
 "catalog.editor.3.0.title" = "@를 명령 이름의 일부로 취급";
 "catalog.editor.3.1.title" = "기본으로 expl3 코드 하이라이트";

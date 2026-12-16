@@ -97,6 +97,9 @@
 "catalog.editor.2.1.title" = "Rodear el texto seleccionado al escribir un delimitador";
 "catalog.editor.2.2.title" = "Idiomas de derecha a izquierda (árabe, hebreo, persa)";
 "catalog.editor.2.2.note" = "Alinea a la derecha las líneas que empiezan con escritura hebrea o árabe. Funciona cuando el resaltado de sintaxis está activado.";
+"group.editor.10.title" = "Soltar archivos";
+"catalog.editor.10.0.title" = "Extensiones y texto insertado";
+"catalog.editor.10.0.keywords" = "Arrastrar Soltar Imagen Figura includegraphics input";
 "group.editor.3.title" = "Resaltado de sintaxis";
 "catalog.editor.3.0.title" = "@ en nombres de comando";
 "catalog.editor.3.1.title" = "Resaltar el código expl3 por omisión";

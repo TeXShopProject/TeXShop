@@ -8,9 +8,10 @@ NAMES = ('Source','Editor','Preview','Console','Typesetting','Engines','MiscOne'
 def sources(root, names=NAMES):
     return [source_file(root, ('TSPref'+n+'Controller.m')) for n in (*names,'Pane')] + [root/'Sources/Settings/TSPrefPaneLayout.m']
 
-# The key binding list that Settings › Keyboard embeds, and what it uses.
+# The key binding list that Settings › Keyboard embeds, the list of dropped files that Settings › Editor embeds, and
+# what they use.
 def key_binding_sources(root):
-    return [root/'Sources/Settings/TSKeyBindingsController.m', root/'Sources/App/GlobalData.m', root/'Sources/Editor/TSMarkMenu.m', root/'Sources/Utilities/TSHelpAnchor.m', root/'Sources/Editor/TSPlaceholderToken.m', *latexpanel_sources(root)]
+    return [root/'Sources/Settings/TSKeyBindingsController.m', root/'Sources/Settings/TSDroppedFileListController.m', root/'Sources/Editor/TSDroppedFileInsertions.m', root/'Sources/App/GlobalData.m', root/'Sources/Editor/TSMarkMenu.m', root/'Sources/Utilities/TSHelpAnchor.m', root/'Sources/Editor/TSPlaceholderToken.m', *latexpanel_sources(root)]
 
 # Settings › LaTeX Panel and the store, catalog and layout it shares with the panel; its sheet of icons, and its test
 # document with what it inserts by (the source's look comes with theme_preview_sources).

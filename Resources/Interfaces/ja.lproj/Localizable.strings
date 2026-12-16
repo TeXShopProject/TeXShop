@@ -749,3 +749,20 @@
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "LaTeXパネルのボタンを引き継げませんでした。";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "LaTeXパネルの設定を「%@」にバックアップできませんでした。設定はそのままです。このフォルダに書き込めることを確かめてから、TeXShopを開き直してください。";
+
+/* Settings › Editor › Dropping Files: what a file dropped on the source inserts, by its extension */
+"Dropping Files" = "ファイルのドロップ";
+"Extensions" = "拡張子";
+"Inserted Text" = "挿入する文字列";
+"Other Files" = "その他のファイル";
+"Relative Path" = "相対パス";
+"Full Path" = "フルパス";
+"File Name" = "ファイル名";
+"Name Without Extension" = "拡張子を除いた名前";
+"Extension" = "拡張子";
+"“%@” is in another row. Move it to this row?" = "“%@”はほかの行にあります。この行に移動しますか?";
+"Move" = "移動";
+"Add Row" = "行の追加";
+"Change Row" = "行の変更";
+"Delete Rows" = "行の削除";
+"Move Rows" = "行の移動";

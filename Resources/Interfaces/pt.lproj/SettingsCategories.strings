@@ -97,6 +97,9 @@
 "catalog.editor.2.1.title" = "Envolver o texto selecionado ao digitar um parêntese";
 "catalog.editor.2.2.title" = "Idiomas da direita para a esquerda (árabe, hebraico, persa)";
 "catalog.editor.2.2.note" = "Alinha à direita as linhas que começam com escrita hebraica ou árabe. Funciona quando o destaque de sintaxe está ativado.";
+"group.editor.10.title" = "Soltar arquivos";
+"catalog.editor.10.0.title" = "Extensões e texto inserido";
+"catalog.editor.10.0.keywords" = "Arrastar Soltar Imagem Figura includegraphics input";
 "group.editor.3.title" = "Destaque de sintaxe";
 "catalog.editor.3.0.title" = "@ faz parte dos comandos";
 "catalog.editor.3.1.title" = "Destacar o código expl3 por padrão";

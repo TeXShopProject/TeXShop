@@ -26,6 +26,7 @@
 #import "TSShortcutPaneController.h"
 #import "TSFontSupport.h"
 #import "TSPreferences+Panes.h"
+#import "TSDroppedFileListController.h"
 #import "TSSettingsQuitWindows.h"
 #import "TSSettingsNothingOpen.h"
 
@@ -2997,7 +2998,11 @@ A tag of 0 means "no", a tag of 1 means "yes".
 	NSParameterAssert(fileName != nil);
 	factoryDefaults = [[NSString stringWithContentsOfFile:fileName usedEncoding: &theEncoding error: NULL] propertyList];
 
-	[SUD setPersistentDomain:factoryDefaults forName:TSPreferencesDomainName()];
+	// The rows of dropped files (TSDroppedFileInsertionsKey) are only registered: they follow the defaults of a later
+	// TeXShop until they are changed.
+	NSMutableDictionary *firstSettings = [factoryDefaults mutableCopy];
+	[firstSettings removeObjectForKey:@"DroppedFileInsertions"];
+	[SUD setPersistentDomain:firstSettings forName:TSPreferencesDomainName()];
 	[SUD synchronize]; /* added by Koch Feb 19, 2001 to fix pref bug when no defaults present */
 
 	// also register the default font. documentFont was set in -init, dump it here to
@@ -3152,6 +3157,14 @@ A tag of 0 means "no", a tag of 1 means "yes".
     if (showError && _prefsWindow.attachedSheet != nil) return NO;
     // What is typed in LaTeX Panel is saved, not checked.
     [self.latexPanelPane commitPendingEdit];
+    if (showError) {
+        // Settings stays open: the list of dropped files ends its editing as when another cell is clicked, and its
+        // question about moving extensions stops what was asked for.
+        if (![self.droppedFiles endEditing]) return NO;
+    } else {
+        [self.droppedFiles commitPendingEdit];
+        [self.droppedFiles abortEditing];
+    }
     BOOL valid = YES;
     for (NSControl *field in self.inputRules) {
         if (field.currentEditor != nil && ![self commitPreferenceField:field showError:showError reflect:showError]) {
@@ -3164,7 +3177,13 @@ A tag of 0 means "no", a tag of 1 means "yes".
 }
 - (BOOL)windowShouldClose:(NSWindow *)window
 {
-    return window != _prefsWindow || [self finishPreferenceEditing:YES];
+    if (window != _prefsWindow) return YES;
+    if (window.attachedSheet == nil) {
+        // Closing asks nothing about the list of dropped files: extensions another row has stay where they are.
+        [self.droppedFiles commitPendingEdit];
+        [self.droppedFiles abortEditing];
+    }
+    return [self finishPreferenceEditing:YES];
 }
 - (void)windowWillClose:(NSNotification *)notification
 {
@@ -3178,6 +3197,7 @@ A tag of 0 means "no", a tag of 1 means "yes".
 - (void)windowDidResignKey:(NSNotification *)notification
 {
     if (notification.object != _prefsWindow || self.endingPreferences || self.inputErrorPresented) return;
+    [self.droppedFiles commitPendingEdit];
     for (NSControl *field in self.inputRules) {
         NSText *editor = field.currentEditor;
         if (editor == nil) continue;

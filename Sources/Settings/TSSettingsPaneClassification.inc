@@ -167,7 +167,7 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
             [action.bottomAnchor constraintLessThanOrEqualToAnchor:row.bottomAnchor],
             [row.heightAnchor constraintGreaterThanOrEqualToConstant:38]]];
         NSLayoutConstraint *fit=[row.heightAnchor constraintEqualToConstant:38];fit.priority=249;fit.active=YES;
-    }else if([kind isEqual:@"keybindings"]){
+    }else if([kind isEqual:@"keybindings"] || [kind isEqual:@"droppedfiles"]){
         NSView *list=controls.firstObject;list.accessibilityLabel=title;
         NSView *body=TSCatalogRequired(list.subviews.firstObject);
         [NSLayoutConstraint activateConstraints:@[[body.leadingAnchor constraintEqualToAnchor:list.leadingAnchor],[body.trailingAnchor constraintEqualToAnchor:list.trailingAnchor],[body.topAnchor constraintEqualToAnchor:list.topAnchor],[body.bottomAnchor constraintEqualToAnchor:list.bottomAnchor]]];
@@ -321,6 +321,9 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
     // The key binding list is edited in place in Keyboard.
     if(preferences.keyBindings==nil)preferences.keyBindings=[TSKeyBindingsController new];
     NSView *bindings=preferences.keyBindings.view;bindings.identifier=@"settings.key-bindings";views[@"settings.key-bindings"]=bindings;
+    // What a dropped file inserts is edited in place in Editor, in a list made like the key bindings.
+    if(preferences.droppedFiles==nil)preferences.droppedFiles=[[TSDroppedFileListController alloc]initWithDefaults:NSUserDefaults.standardUserDefaults];
+    NSView *droppedFiles=preferences.droppedFiles.view;droppedFiles.identifier=@"settings.dropped-files";views[@"settings.dropped-files"]=droppedFiles;
     // Edit Themes: the themes in ~/Library/TeXShop/Themes, beside those that come with TeXShop.
     NSURL *bundledThemes=[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"TeXShop/Themes" isDirectory:YES];
     preferences.themeList=[[TSSettingsThemeList alloc]initWithStore:[preferences themeStore] bundledDirectory:bundledThemes owner:preferences text:text];
