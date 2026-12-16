@@ -2045,7 +2045,7 @@ Under \mnu{Regular Expression}, the options used when \mnu{Regular expression} i
 \item \mnu{Ignore spaces and \# comments in the pattern}, for long patterns written over several lines.
 \item \mnu{Use Unicode word boundaries} for \verb|\b|.
 \item \mnu{Ignore empty matches}, such as those of \verb|x*| between two characters.
-\item \mnu{Replacement syntax}: \mnu{ICU (\$1)} or \mnu{OgreKit (\textbackslash 1)} (\cref{RegularExpressionsSection}).
+\item \mnu{Replacement syntax}: \mnu{\$1, \$2, \ldots} (the ICU syntax) or \mnu{\textbackslash 1, \textbackslash 2, \ldots} (the OgreKit syntax) (\cref{RegularExpressionsSection}).
 \item \mnu{Read \textbackslash n, \textbackslash t and other escapes in the replacement}.
 \end{itemize}
 Under \mnu{Both}, \mnu{Treat \textyen\ as \textbackslash}, on by default, lets a \textyen\ typed on a Japanese keyboard stand for a backslash.
@@ -2105,7 +2105,7 @@ In the replacement, with the ICU syntax, \verb|$0| is the whole match and \verb|
 \label{fig:RegexReference}
 \end{figure}
 
-The small \mnu{?} button next to \mnu{Regular expression} opens the \mnu{Regular Expression Reference} (\cref{fig:RegexReference}). Its tabs show the syntax of a find pattern (\mnu{Find}), the syntax of a replacement in the style chosen among the options (\mnu{Replace}), and the \mnu{Differences from OgreKit}; the link \mnu{ICU User Guide} at the bottom opens the full description on the web. Dragged away from the panel, the reference stays open as a window of its own.
+The small \mnu{?} button next to \mnu{Regular expression} opens the \mnu{Regular Expression Reference} (\cref{fig:RegexReference}). Its tabs show the syntax of a find pattern (\mnu{Find}), the syntax of a replacement in the style chosen among the options (\mnu{Replace}), and the \mnu{Differences from OgreKit}; the link \mnu{Full syntax} at the bottom opens the full description, ICU's user guide, on the web. Dragged away from the panel, the reference stays open as a window of its own.
 
 Some examples:
 \begin{itemize}
