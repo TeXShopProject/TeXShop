@@ -14,19 +14,34 @@ static NSString *const TSPanelOriginXKey = @"PanelOriginX", *const TSPanelOrigin
 static NSString *const TSStateGroupKey = @"Group", *const TSStateButtonsKey = @"Buttons";
 static NSPasteboardType const TSShapeRowType = @"org.texshop.latexpanel-shape-row";
 // The size the pane is laid out in: what Settings leaves beside the list of categories in its first size (1040×780).
-static const CGFloat TSPaneWidth = 840, TSPaneHeight = 730, TSLeastPaneWidth = 800, TSGridWidth = 460;
+// The grid is wide enough to show the buttons of a symbol page larger than on the panel (TSGridMagnification). A wider
+// pane widens the grid and the editor in the same proportion (layoutPaneParts), and a taller one gives the test
+// document the height added.
+static const CGFloat TSPaneWidth = 1000, TSPaneHeight = 730, TSLeastPaneWidth = 860, TSGridWidth = 620;
+static const CGFloat TSGridLeft = 20, TSGridEditorGap = 24, TSEditorRight = 20;
+static const CGFloat TSGridMagnification = 2;
 static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"display", *const TSContentColumn = @"content";
 
 /// The view of the pane and of its parts, laid out from the top left.
 @interface TSLaTeXPanelPaneView : NSView
 /// Run after its size changed and its subviews were resized, for a part laid out by its width.
 @property (copy, nullable) void (^afterResize)(void);
+/// Run when it is put in a window, for the pane to follow the height of Settings.
+@property (copy, nullable) void (^afterMove)(void);
 @end
 
 @implementation TSLaTeXPanelPaneView
 - (BOOL)isFlipped
 {
 	return YES;
+}
+
+// The pane takes the height of a taller Settings window (TSLaTeXPanelPaneController fitHeightToWindow).
+- (void)viewDidMoveToWindow
+{
+	[super viewDidMoveToWindow];
+	if (self.afterMove != nil)
+		self.afterMove();
 }
 
 - (void)resizeSubviewsWithOldSize:(NSSize)oldSize
@@ -81,6 +96,9 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 @property (readwrite) NSArray<NSSegmentedControl *> *groupChoosers;
 @property (readwrite) NSArray<NSArray<NSString *> *> *groupsOfChoosers;
 @property (strong) NSScrollView *gridScroll;
+@property (strong) NSView *testDocumentBox;
+@property (strong) NSLayoutConstraint *paneHeight;
+@property (weak) NSClipView *followedClip;
 @property (copy) NSDictionary<NSString *, NSTextField *> *fieldLabels;
 // The width of the labels of the fields, the longest in the language.
 @property CGFloat labelWidth;
@@ -161,7 +179,9 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	view.translatesAutoresizingMaskIntoConstraints = NO;
 	view.identifier = @"latexpanel.pane";
 	[view.widthAnchor constraintGreaterThanOrEqualToConstant:TSLeastPaneWidth].active = YES;
-	[view.heightAnchor constraintEqualToConstant:TSPaneHeight].active = YES;
+	NSLayoutConstraint *height = [view.heightAnchor constraintEqualToConstant:TSPaneHeight];
+	height.active = YES;
+	self.paneHeight = height;
 	view.autoresizesSubviews = YES;
 	TSLaTeXPanelCatalog *catalog = self.store.catalog;
 
@@ -224,7 +244,9 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	[self makeTestDocumentIn:view];
 
 	NSButton *panel = [self pushButton:@"" action:@selector(togglePanel:) identifier:@"latexpanel.show-panel"];
-	panel.frame = NSMakeRect(14, 688, [self panelButtonWidth], 32);
+	panel.frame = NSMakeRect(0, 688, [self panelButtonWidth], 32);
+	// The bezel's left edge, not the frame's, in line with the left edge of the test document above.
+	panel.frame = NSOffsetRect(panel.frame, TSGridLeft - NSMinX([panel alignmentRectForFrame:panel.frame]), 0);
 	[view addSubview:panel];
 	self.panelButton = panel;
 	NSButton *help = [[NSButton alloc] initWithFrame:NSMakeRect(W - 45, 692, 25, 25)];
@@ -239,7 +261,102 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	[self updatePanelButton];
 
 	self.view = view;
+	__weak TSLaTeXPanelPaneController *weakSelf = self;
+	view.afterResize = ^{ [weakSelf layoutPaneParts]; };
+	view.afterMove = ^{ [weakSelf followClipView]; };
+	[self layoutPaneParts];
 	[self showSavedChoice];
+}
+
+// The pane's width beyond the least shared by the grid and the editor in the proportion of their least widths, and its
+// height beyond the least given to the test document. A symbol page is drawn again for the width of the grid.
+- (void)layoutPaneParts
+{
+	NSView *view = [self isViewLoaded] ? self.view : nil;
+	if (view == nil || self.gridScroll == nil || self.editorView == nil)
+		return;
+	const CGFloat W = NSWidth(view.bounds), dy = MAX(0, NSHeight(view.bounds) - TSPaneHeight);
+	const CGFloat leastEditor = TSPaneWidth - TSGridLeft - TSGridWidth - TSGridEditorGap - TSEditorRight;
+	const CGFloat room = W - TSGridLeft - TSGridEditorGap - TSEditorRight;
+	const CGFloat gridWidth = round(room * TSGridWidth / (TSGridWidth + leastEditor));
+	const CGFloat x0 = TSGridLeft + gridWidth + TSGridEditorGap;
+	BOOL gridChanged = fabs(NSWidth(self.gridScroll.frame) - gridWidth) >= 0.5;
+	for (NSSegmentedControl *chooser in self.groupChoosers) {
+		NSRect frame = chooser.frame;
+		frame.size.width = gridWidth;
+		chooser.frame = frame;
+	}
+	NSRect grid = self.gridScroll.frame;
+	grid.size.width = gridWidth;
+	self.gridScroll.frame = grid;
+	NSRect editor = self.editorView.frame;
+	editor.origin.x = x0;
+	editor.size.width = W - x0 - TSEditorRight;
+	self.editorView.frame = editor;
+	// The search field above the editor, at the right, never wider than its own width nor past the editor's left edge.
+	NSRect search = self.searchField.frame;
+	search.size.width = MIN(288, NSWidth(editor));
+	search.origin.x = NSMaxX(editor) - NSWidth(search);
+	self.searchField.frame = search;
+	NSRect empty = self.emptyLabel.frame;
+	empty.origin.x = x0;
+	empty.size.width = NSWidth(editor);
+	self.emptyLabel.frame = empty;
+	NSRect box = self.testDocumentBox.frame;
+	box.size.height = 192 + dy;
+	self.testDocumentBox.frame = box;
+	for (NSView *below in @[self.panelButton ?: view, self.helpButton ?: view]) {
+		if (below == view)
+			continue;
+		NSRect frame = below.frame;
+		frame.origin.y = (below == self.panelButton ? 688 : 692) + dy;
+		below.frame = frame;
+	}
+	if (gridChanged && self.store != nil && self.group != nil)
+		[self reloadGrid];
+}
+
++ (CGFloat)leastPaneHeight
+{
+	return TSPaneHeight;
+}
+
+// The pane is as tall as the visible part of Settings leaves below its top, never less than its least height: a taller
+// window gives the test document the height added (layoutPaneParts), and a shorter one scrolls.
+- (void)followClipView
+{
+	NSClipView *clip = [self isViewLoaded] ? self.view.enclosingScrollView.contentView : nil;
+	if (clip == self.followedClip)
+		return;
+	if (self.followedClip != nil)
+		[[NSNotificationCenter defaultCenter] removeObserver:self name:NSViewFrameDidChangeNotification object:self.followedClip];
+	self.followedClip = clip;
+	if (clip == nil)
+		return;
+	clip.postsFrameChangedNotifications = YES;
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(clipViewDidResize:) name:NSViewFrameDidChangeNotification object:clip];
+	[self fitHeightToWindow];
+}
+
+- (void)clipViewDidResize:(NSNotification *)notification
+{
+	[self fitHeightToWindow];
+}
+
+- (void)fitHeightToWindow
+{
+	NSClipView *clip = self.followedClip;
+	NSView *document = clip.documentView;
+	if (clip == nil || document == nil || self.paneHeight == nil)
+		return;
+	NSScrollView *scroll = self.view.enclosingScrollView;
+	NSRect frame = [self.view convertRect:self.view.bounds toView:document];
+	CGFloat top = document.isFlipped ? NSMinY(frame) : NSHeight(document.bounds) - NSMaxY(frame);
+	CGFloat below = document.isFlipped ? NSHeight(document.bounds) - NSMaxY(frame) : NSMinY(frame);
+	CGFloat visible = NSHeight(clip.frame) - scroll.contentInsets.top - scroll.contentInsets.bottom;
+	CGFloat height = MAX(TSPaneHeight, floor(visible - top - below));
+	if (fabs(self.paneHeight.constant - height) >= 1)
+		self.paneHeight.constant = height;
 }
 
 // As wide as the longer of its two titles.
@@ -303,6 +420,9 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	table.delegate = self;
 	table.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle;
 	table.identifier = @"latexpanel.shapes";
+	// A double-click on a shape tries it in the test document, as Test does.
+	table.target = self;
+	table.doubleAction = @selector(testClickedShape:);
 	[table registerForDraggedTypes:@[TSShapeRowType]];
 	table.draggingDestinationFeedbackStyle = NSTableViewDraggingDestinationFeedbackStyleGap;
 	NSScrollView *tableScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 4, width, 150)];
@@ -464,27 +584,35 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 
 - (void)makeTestDocumentIn:(NSView *)view
 {
-	NSBox *box = [[NSBox alloc] initWithFrame:NSMakeRect(16, 488, TSPaneWidth - 32, 192)];
-	box.title = NSLocalizedString(@"Test Document", @"Macro editor › the title of the text Test inserts a macro into");
-	box.identifier = @"latexpanel.test-document";
-	box.autoresizingMask = NSViewWidthSizable;
-	TSLaTeXPanelPaneView *inner = [[TSLaTeXPanelPaneView alloc] initWithFrame:box.contentView.bounds];
-	inner.autoresizesSubviews = YES;
-	box.contentView = inner;
-	[view addSubview:box];
-	const CGFloat width = NSWidth(inner.bounds), height = NSHeight(inner.bounds);
-	TSTestDocumentView *document = [[TSTestDocumentView alloc] initWithFrame:NSMakeRect(10, 6, width - 120, height - 14)];
+	// The text to try a shape in, with Test beside it, under a title of its own (no box around them).
+	TSLaTeXPanelPaneView *area = [[TSLaTeXPanelPaneView alloc] initWithFrame:NSMakeRect(20, 488, TSPaneWidth - 40, 192)];
+	area.identifier = @"latexpanel.test-document";
+	area.autoresizingMask = NSViewWidthSizable;
+	area.autoresizesSubviews = YES;
+	[view addSubview:area];
+	self.testDocumentBox = area;
+	const CGFloat width = NSWidth(area.bounds), height = NSHeight(area.bounds);
+	NSString *title = NSLocalizedString(@"Test Document", @"Macro editor › the title of the text Test inserts a macro into");
+	NSTextField *label = [NSTextField labelWithString:title];
+	label.font = [NSFont boldSystemFontOfSize:[NSFont smallSystemFontSize]];
+	label.frame = NSMakeRect(0, 0, width - 112, 16);
+	label.identifier = @"latexpanel.test-document.title";
+	label.autoresizingMask = NSViewWidthSizable;
+	[area addSubview:label];
+	TSTestDocumentView *document = [[TSTestDocumentView alloc] initWithFrame:NSMakeRect(0, 22, width - 112, height - 22)];
 	document.identifier = @"latexpanel.test-document.text";
-	document.autoresizingMask = NSViewWidthSizable;
-	document.textView.accessibilityLabel = box.title;
+	document.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	document.textView.accessibilityLabel = title;
 	document.scrollView.borderType = NSBezelBorder;
-	[inner addSubview:document];
+	[area addSubview:document];
 	self.testDocument = document;
 	NSButton *test = [self pushButton:NSLocalizedString(@"Test", @"Settings › LaTeX Panel: inserts the shape chosen into the test document")
 							   action:@selector(testShape:) identifier:@"latexpanel.test"];
-	test.frame = NSMakeRect(width - 104, 2, 96, 32);
+	test.frame = NSMakeRect(width - 100, 18, 100, 32);
+	// The bezel's right edge in line with the right edge of the pane's parts.
+	test.frame = NSOffsetRect(test.frame, width - NSMaxX([test alignmentRectForFrame:test.frame]), 0);
 	test.autoresizingMask = NSViewMinXMargin;
-	[inner addSubview:test];
+	[area addSubview:test];
 	self.testButton = test;
 }
 
@@ -805,8 +933,24 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	}
 	self.grid.selectedIdentifier = self.buttonIdentifier;
 	self.grid.matchingIdentifiers = [self matchingButtonsOfGroup:group];
-	[self.grid showItems:places rows:[catalog rowsOfGroup:group] columns:[catalog columnsOfGroup:group] cellSize:[self cellSizeOfGroup:group]
-			  fixedWidth:![[TSLaTeXPanelLayout groupsOfWords] containsObject:group]];
+	BOOL fixedWidth = ![[TSLaTeXPanelLayout groupsOfWords] containsObject:group];
+	NSSize cell = [self cellSizeOfGroup:group];
+	NSInteger columns = [catalog columnsOfGroup:group];
+	// The buttons of a symbol or an accent are drawn as large as the grid's width allows, up to twice their size on the
+	// panel, so that their pictures and short titles can be read; those of words keep their size.
+	CGFloat magnification = 1;
+	if (fixedWidth && columns > 0 && cell.width > 0) {
+		CGFloat room = NSWidth([self.gridScroll frame]) - [NSScroller scrollerWidthForControlSize:NSControlSizeRegular scrollerStyle:NSScrollerStyleOverlay]
+			- (columns - 1) * TSLaTeXPanelCellSpacing;
+		NSInteger rows = [catalog rowsOfGroup:group];
+		// Nor taller than the grid shows without scrolling.
+		CGFloat tall = NSHeight([self.gridScroll frame]) - (rows - 1) * TSLaTeXPanelCellSpacing;
+		CGFloat byHeight = rows > 0 && cell.height > 0 ? tall / (rows * cell.height) : TSGridMagnification;
+		magnification = MAX(1, MIN(TSGridMagnification, floor(MIN(room / (columns * cell.width), byHeight) * 20) / 20));
+	}
+	self.grid.magnification = magnification;
+	[self.grid showItems:places rows:[catalog rowsOfGroup:group] columns:columns
+				cellSize:NSMakeSize(round(cell.width * magnification), round(cell.height * magnification)) fixedWidth:fixedWidth];
 }
 
 // The screen the sizes go by may have changed: only the sizes of the cells are made again.
@@ -1528,6 +1672,13 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 {
 	[self commitPendingEdit];
 	[self insertShape:[self currentShape]];
+}
+
+- (void)testClickedShape:(id)sender
+{
+	if ([self.shapeTable clickedRow] < 0 || ![self.testButton isEnabled])
+		return;
+	[self testShape:sender];
 }
 
 // Open now: hidden by a Preview in front, the panel is shown again by the button.

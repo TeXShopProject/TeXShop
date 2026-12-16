@@ -426,9 +426,11 @@ int main(int argc,char **argv){@autoreleasepool{
     // category around it against the frame given apart from it (first audit 13).
     double frame=[heights[@"categories"][category][@"frame"]doubleValue];
     NSView *own=[category isEqual:TSSettingsCategoryLaTeXPanel] ? owner.latexPanelPane.view : nil;
-    CGFloat measured=own!=nil ? NSHeight(own.frame) : NSHeight(pane.frame);
+    // The pane of LaTeX Panel fills a taller window: its least height is the one against the mockup.
+    CGFloat measured=own!=nil ? TSLaTeXPanelPaneController.leastPaneHeight : NSHeight(pane.frame);
+    if(own!=nil)Check(NSHeight(own.frame)>=measured-0.5,[NSString stringWithFormat:@"The pane of %@ is at least its least height (%.1f)",category,NSHeight(own.frame)]);
     Check(reference>0 && measured<=reference*[heights[@"maximum_ratio"]doubleValue],[NSString stringWithFormat:@"Content height is within 1.15 of the independent approved mockup (%@ %.1f of %.1f)",category,measured,reference]);
-    if(own!=nil)Check(frame>0 && NSHeight(pane.frame)-measured<=frame+0.5,[NSString stringWithFormat:@"The frame of %@ is the one given (%.1f of %.1f)",category,NSHeight(pane.frame)-measured,frame]);
+    if(own!=nil)Check(frame>0 && NSHeight(pane.frame)-NSHeight(own.frame)<=frame+0.5,[NSString stringWithFormat:@"The frame of %@ is the one given (%.1f of %.1f)",category,NSHeight(pane.frame)-measured,frame]);
    }
 
    [NSLayoutConstraint deactivateConstraints:geometry];[pane removeFromSuperview];[originalParent addSubview:pane];[NSLayoutConstraint activateConstraints:originalConstraints];[shell.window.contentView layoutSubtreeIfNeeded];
@@ -552,6 +554,8 @@ int main(int argc,char **argv){@autoreleasepool{
    save(picker.panel.contentView,@"5-icons-symbols");
    [picker setFilter:@""];
    [latex showGroup:@"Customized" button:[latex.store placedButtonOfTag:20 inGroup:@"Customized"].identifier];
+   // A double-click on a row of the shapes tries the shape, as Test does.
+   Check(latex.shapeTable.target==latex && latex.shapeTable.doubleAction==NSSelectorFromString(@"testClickedShape:") && [latex respondsToSelector:latex.shapeTable.doubleAction],@"A double-click on a shape's row runs Test");
    [latex testShape:nil];
    save(view,@"6-test");
    [latex.testDocument resetText];
