@@ -1884,7 +1884,7 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	[self insertShape:[self currentButton].displayedShape];
 }
 
-// The chevron: the shapes of the button, the one chosen goes to the front and into the test document.
+// The chevron: the shapes of the button, the one chosen goes to the front; the test document is left as it is.
 - (void)grid:(TSLaTeXPanelButtonGrid *)grid showShapesOfButton:(NSString *)identifier below:(NSRect)cellFrame
 {
 	TSLaTeXPanelButton *button = [self shownButton:identifier inGroup:self.group];
@@ -1921,7 +1921,6 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	if (!TSLaTeXPanelIdentifiersMatch(identifier, self.buttonIdentifier))
 		[self selectButton:identifier];
 	[self chooseShape:shape];
-	[self insertShape:[[self currentButton] shapeWithIdentifier:shape]];
 }
 
 - (NSArray<NSAccessibilityCustomAction *> *)grid:(TSLaTeXPanelButtonGrid *)grid accessibilityActionsOfButton:(NSString *)identifier

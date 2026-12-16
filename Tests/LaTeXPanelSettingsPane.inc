@@ -310,6 +310,15 @@ static void CheckSettingsPaneShapes(void)
 	[pane.testDocument resetText];
 	[pane testShape:nil];
 	Check([pane.testDocument.textView.string containsString:@"\\varnothing"] && pane.testButton.enabled, @"Test inserts the shape chosen in the list");
+	// A shape chosen with the chevron of a button goes to the front of the button, and the test document is left as it is.
+	[pane.testDocument resetText];
+	text = [pane.testDocument.textView.string copy];
+	[pane setValue:@"Symbols.52" forKey:@"menuButton"];
+	NSMenuItem *chevronItem = [[NSMenuItem alloc] initWithTitle:@"" action:NULL keyEquivalent:@""];
+	chevronItem.representedObject = @"Symbols.52/emptyset";
+	[pane performSelector:@selector(chooseFromMenu:) withObject:chevronItem];
+	Check([pane.testDocument.textView.string isEqual:text] && [[store buttonWithIdentifier:@"Symbols.52"].displayedShape.identifier isEqual:@"Symbols.52/emptyset"],
+		  [NSString stringWithFormat:@"a shape chosen with the chevron: shown first, nothing inserted (%@)", [store buttonWithIdentifier:@"Symbols.52"].displayedShape.identifier]);
 	// Audit 1-5: an empty shape chosen: Test cannot be pressed, and inserts nothing, not the shape shown on the panel.
 	[pane showGroup:@"Customized" button:custom];
 	[pane addShape:nil];
