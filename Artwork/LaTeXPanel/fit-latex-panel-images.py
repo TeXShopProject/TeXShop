@@ -15,6 +15,7 @@ drawn (its ink, measured by Ghostscript) is as large as fits in its button, leav
   than MOST times as large as it would be set at 20 bp, so that a dot does not become a disk;
 - on a button with a menu of shapes, it keeps clear of the chevron in the lower right corner (CHEVRON): it is
   as large as it can be either left of the chevron or above it, whichever is larger;
+- a superscript and a subscript stand on the top and the bottom of their buttons (SCRIPT);
 - pictures whose marks or guides have their places (KEPT: the steps of the sizes of brackets, the marks D and T, the
   guides of spaces) are left as they are set;
 - the shapes of one button whose sizes tell them apart (\\int, \\dint and \\tint; \\frac and \\dfrac; \\displaystyle and \\textstyle; not the sizes of brackets,
@@ -103,6 +104,22 @@ def kept_stems():
 # The size of letter of the drawings not set at 20 bp, by the macro of latex-panel-images.tex (\\img{stem}{\\macro...}):
 # symbols of one kind are compared as if all were set at 20 bp.
 SET_SIZES = {"arrow": 12, "logicarrow": 12, "script": 13}
+
+
+# A superscript or subscript (\\script of latex-panel-images.tex) shows where it goes: it stands on the top or the
+# bottom of the button, the side it was set on, and is at most SCRIPT of the height inside the button, so that the
+# two are told apart.
+SCRIPT = 0.55
+
+
+def script_stems():
+    """The stems drawn as a superscript or subscript (\\script)."""
+    path = os.path.join(HERE, "latex-panel-images.tex")
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as file:
+        text = re.sub(r"(?<!\\)%.*", "", file.read())
+    return set(re.findall(r"\\img\{([A-Za-z0-9]+)\}\{\\script\{", text))
 
 
 def set_sizes():
@@ -242,6 +259,9 @@ def main():
         common = min(scales[stem] for stem in family)
         for stem in family:
             scales[stem] = common
+    scripts = script_stems() & set(cells)
+    for stem in scripts:
+        scales[stem] = min(scales[stem], SCRIPT * (cells[stem][1] - 2 * INSET) / (boxes[stem][3] - boxes[stem][1]))
 
     chosen = cells if not arguments.stems else [stem for stem in arguments.stems.split(",") if stem]
     if arguments.report:
@@ -259,6 +279,9 @@ def main():
         left, bottom, right, top = area
         x = (left + right - width) / 2 - box[0] * scale
         y = (bottom + top - height) / 2 - box[1] * scale
+        if stem in scripts:
+            # On the side it was set on (the pictures as set are 37 pt high).
+            y = (top - height if (box[1] + box[3]) / 2 > 37 / 2 else bottom) - box[1] * scale
         for appearance in ("", "-dark"):
             path = os.path.join(ASSETS, f"{stem}.imageset", f"{stem}{appearance}.pdf")
             old_scale, old_dx, old_dy = applied(path)
