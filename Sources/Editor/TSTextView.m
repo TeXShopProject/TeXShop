@@ -21,6 +21,7 @@
  */
 
 #import "TSTextView.h"
+#import "TSDroppedFileInsertions.h"
 #import "TSSpecialInsertion.h"
 #import "TSCompletionKeys.h"
 #import "TSTeXRootDocumentApplier.h"
@@ -645,15 +646,6 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 			}
 			// zenitani 1.33(2) end
 
-			// zenitani 1.33(0)
-			NSRange myRange = [filePath rangeOfString: @" " options: NSLiteralSearch];
-			if( myRange.location != NSNotFound ){
-				NSBeginAlertSheet(@"Do not use spaces in file names.",
-									nil,nil,nil,[self window],nil,nil,nil,nil,
-									@"Path Name: %@",filePath);
-									return;
-			}
-
 			[self.document insertSpecialTemplate:[self insertionOfDroppedFile:filePath relativePath:relPath]
 										 undoKey: NSLocalizedString(@"Drag && Drop", @"Drag && Drop")];
 //            [[TSMacroMenuController sharedInstance] doMacro: tmpString];
@@ -694,34 +686,21 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 	return resolvedPath;
 }
 
-// What a file dropped inserts: the Drag & Drop macro for its extension, else TeXShop's own for it, else the macro for
-// any file, else \input. The template is read for the marks and the slots %F (the path), %f (the name), %n (the name
-// without its extension), %e (the extension) and %r (the path relative to the source); what goes in the slots is
-// data, never read for marks (TSSpecialInsertion.h).
+// What a file dropped inserts: the Drag & Drop macro for its extension, else the row of Settings › Editor › Dropping
+// Files that names it, else the macro for any file, else the row of other files (TSDroppedFileInsertions.h). The
+// template is read for the marks and the slots %F (the path), %f (the name), %n (the name without its extension), %e
+// (the extension) and %r (the path relative to the source); what goes in the slots is data, never read for marks
+// (TSSpecialInsertion.h).
 - (TSSpecialInsertionTemplate *)insertionOfDroppedFile:(NSString *)filePath relativePath:(NSString *)relPath
 {
 	NSString *fileName = [filePath lastPathComponent];
 	NSString *baseName = [fileName stringByDeletingPathExtension];
 	NSString *fileExt  = [[fileName pathExtension] lowercaseString];
+	NSArray<TSDroppedFileInsertion *> *rows = TSDroppedFileInsertionsInDefaults(SUD);
 	NSString *insertString = [self getDragnDropMacroString: fileExt];
-
-	// Koch fix for missing methods
-	if ( insertString == nil ) {
-		if ( [fileExt  isEqualToString: @"cls"] ) insertString = @"\\documentclass{%n}\n";
-		else if ( [fileExt  isEqualToString: @"sty"] ) insertString = @"\\usepackage{%n}\n";
-		else if ( [fileExt  isEqualToString: @"bib"] ) insertString = @"\\bibliography{%n}\n";
-		else if ( [fileExt  isEqualToString: @"bst"] ) insertString = @"\\bibliographystyle{%n}\n";
-		else if (( [fileExt  isEqualToString: @"pdf"] ) ||
-				( [fileExt isEqualToString: @"png"] ) ||
-				( [fileExt isEqualToString: @"jpeg"] ) || ( [fileExt isEqualToString: @"jpg"] ) ||
-				( [fileExt isEqualToString: @"tiff"] ) || ( [fileExt isEqualToString: @"tif"] ) ||
-				( [fileExt isEqualToString: @"eps"] ) || ( [fileExt isEqualToString: @"ps"] ))
-					insertString = @"\\includegraphics[]{%r}\n";
-		}
-	// end of Koch fix
-
+	if( insertString == nil )    insertString = TSDroppedFileInsertionForExtension(rows, fileExt);
 	if( insertString == nil )    insertString = [self getDragnDropMacroString: @"*"];
-	if( insertString == nil )    insertString = @"\\input{%r}\n";
+	if( insertString == nil )    insertString = TSDroppedFileOtherInsertion(rows);
 
 	return [[TSSpecialInsertionTemplate alloc] initWithPieces:@[[TSSpecialInsertionPiece templatePiece:insertString]]
 														slots:@{@"%F": filePath ?: @"", @"%f": fileName ?: @"", @"%n": baseName ?: @"",

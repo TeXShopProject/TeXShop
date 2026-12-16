@@ -97,6 +97,9 @@
 "catalog.editor.2.1.title" = "Entourer le texte sélectionné lors de la saisie d’une parenthèse";
 "catalog.editor.2.2.title" = "Langues de droite à gauche (arabe, hébreu, persan)";
 "catalog.editor.2.2.note" = "Aligne à droite les lignes qui commencent par de l’écriture hébraïque ou arabe. Fonctionne lorsque le surlignage syntaxique est activé.";
+"group.editor.10.title" = "Dépôt de fichiers";
+"catalog.editor.10.0.title" = "Extensions et texte inséré";
+"catalog.editor.10.0.keywords" = "Glisser Déposer Image Figure includegraphics input";
 "group.editor.3.title" = "Surlignage syntaxique";
 "catalog.editor.3.0.title" = "@ fait partie des noms de commande";
 "catalog.editor.3.1.title" = "Surligner le code expl3 par défaut";

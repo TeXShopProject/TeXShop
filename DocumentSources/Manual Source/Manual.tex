@@ -1700,7 +1700,7 @@ it adds \verb|\end{itemize}|.
 
 \subsection{Dropping Files on the Source}\label{DragAndDropSection}
 
-Drag a file from the Finder onto the source to insert a command for it:
+Drag a file from the Finder onto the source to insert a command for it. What is inserted for each extension is set in \mnu{Settings}\To\mnu{Editor}\To\mnu{Dropping Files}; by default:
 
 \begin{center}
 \begin{tabular}{ll}
@@ -1714,7 +1714,11 @@ other files, such as \texttt{.tex} & \verb|\input{path}| \\
 \end{tabular}
 \end{center}
 
-Here \emph{path} is the path of the file from the folder of the source file, and \emph{name} is the file name without its extension. A file whose path contains a space is not inserted; TeXShop shows a warning instead. To insert something else for a kind of file, add a submenu named \mnu{Drag \& Drop} to the Macros menu; see \cref{DragAndDropMacros}.
+Here \emph{path} is the path of the file from the folder of the source file, and \emph{name} is the file name without its extension.
+
+Each row of the list in \mnu{Dropping Files} has one or more extensions, separated by spaces, and the text it inserts; double-click a cell to change it. \mnu{+} adds a row, \mnu{$-$} deletes the selected rows, and rows can be dragged to another place. An extension is in one row only: typing one that another row has moves it to the row being edited, after asking. The last row, \mnu{Other Files}, is used for every file that no row names, also a file without an extension; its text can be changed, but it cannot be deleted or moved. In the text, the abbreviations of \cref{DragAndDropMacros} stand for the names of the dropped file, \verb|#INS#| places the insertion point and \verb|#PASTE#| stands for the clipboard, as in key bindings (\cref{KeyBindingsSection}); they are shown as tokens, \mnu{Insert} adds them, and \mnu{?} lists them. \mnu{Edit}\To\mnu{Undo} takes back a change.
+
+For the \mnu{Drag \& Drop} submenu of the Macros menu and the order in which TeXShop uses it and these settings, see \cref{DragAndDropMacros}.
 
 \section{Moving with Emacs Keys}\label{EmacsKeysSection}
 
@@ -2350,7 +2354,14 @@ For example, a text macro that puts a selected word into an environment of that 
 
 \subsection{Macros for Dropped Files}\label{DragAndDropMacros}
 
-When a file is dragged from the Finder onto the source, TeXShop inserts a command for it (\cref{DragAndDropSection}). To insert something else for a kind of file, add a submenu named \mnu{Drag \& Drop} at the top level of the Macros menu. In it, add an item named after the extension, such as \mnu{.pdf}, whose content is the text to insert, for example \verb|\includegraphics[#INS#]{%r}|; an item named \mnu{.*} is used for the other extensions, those that have neither an item of their own nor a command of their own in the table of \cref{DragAndDropSection}. The content can use these abbreviations:
+When a file is dragged from the Finder onto the source, TeXShop inserts the text that \mnu{Settings}\To\mnu{Editor}\To\mnu{Dropping Files} gives for its extension (\cref{DragAndDropSection}). A submenu named \mnu{Drag \& Drop} at the top level of the Macros menu can also give it. In it, add an item named after the extension, such as \mnu{.pdf}, whose content is the text to insert, for example \verb|\includegraphics[#INS#]{%r}|; an item named \mnu{.*} is used for the other extensions. For a dropped file TeXShop uses the first of these that there is:
+\begin{enumerate}
+\item the item of the \mnu{Drag \& Drop} submenu named after its extension;
+\item the row of \mnu{Dropping Files} that has its extension;
+\item the item \mnu{.*} of the \mnu{Drag \& Drop} submenu;
+\item the row \mnu{Other Files} of \mnu{Dropping Files}.
+\end{enumerate}
+The content, as the text of a row, can use these abbreviations:
 \begin{center}
 \begin{tabular}{ll}
 \verb|%F| & the full path of the dropped file \\

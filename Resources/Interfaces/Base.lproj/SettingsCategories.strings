@@ -97,6 +97,9 @@
 "catalog.editor.2.1.title" = "Enclose selected text when typing a bracket";
 "catalog.editor.2.2.title" = "Right-to-left languages (Arabic, Hebrew, Persian)";
 "catalog.editor.2.2.note" = "Right-aligns lines that begin with Hebrew or Arabic script. Works when Syntax Highlighting is on.";
+"group.editor.10.title" = "Dropping Files";
+"catalog.editor.10.0.title" = "Extensions and Inserted Text";
+"catalog.editor.10.0.keywords" = "Drag Drop Image Picture Figure includegraphics input";
 "group.editor.3.title" = "Syntax Highlighting";
 "catalog.editor.3.0.title" = "@ as Part of Command Names";
 "catalog.editor.3.1.title" = "Highlight expl3 Code by Default";

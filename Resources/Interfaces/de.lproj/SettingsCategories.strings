@@ -97,6 +97,9 @@
 "catalog.editor.2.1.title" = "Ausgewählten Text beim Eingeben einer Klammer einschließen";
 "catalog.editor.2.2.title" = "Rechts-nach-links-Sprachen (Arabisch, Hebräisch, Persisch)";
 "catalog.editor.2.2.note" = "Zeilen, die mit hebräischer oder arabischer Schrift beginnen, rechtsbündig anzeigen. Wirkt nur, wenn die Syntaxhervorhebung eingeschaltet ist.";
+"group.editor.10.title" = "Dateien ablegen";
+"catalog.editor.10.0.title" = "Suffixe und eingefügter Text";
+"catalog.editor.10.0.keywords" = "Ziehen Ablegen Bild Grafik includegraphics input";
 "group.editor.3.title" = "Syntaxhervorhebung";
 "catalog.editor.3.0.title" = "@ als Teil von Befehlsnamen";
 "catalog.editor.3.1.title" = "expl3-Code standardmäßig hervorheben";

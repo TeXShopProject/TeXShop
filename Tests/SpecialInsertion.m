@@ -2,10 +2,16 @@
 // template read once from the left for #SEL#, #PASTE#, #INS# and the slots of a drop, code unit by code unit; the
 // data (the selection, the clipboard, the cells, the names of a file, the source in a PDF) put in as it is; the first
 // #INS# as the insertion point (UTF-16); the yen mode on all the text; one change to undo; YES when inserted.
-// The drop's template and slots are TSTextView.m's insertionOfDroppedFile:relativePath:, compiled as it is.
+// The drop's template and slots are TSTextView.m's insertionOfDroppedFile:relativePath:, compiled as it is, with the
+// rows of Settings › Editor › Dropping Files read from defaults in memory that hold FactoryDefaults.plist (argv[1]).
 // No window is shown; the clipboard is the test's own (the real one is never read or written).
 #import <Cocoa/Cocoa.h>
 #import "TSSpecialInsertion.h"
+#import "TSDroppedFileInsertions.h"
+#import "MemoryDefaults.h"
+
+static TSMemoryDefaults *TestDefaults;
+#define SUD TestDefaults
 
 static int failures = 0, checks = 0;
 static void Expect(BOOL ok, NSString *what) {
@@ -56,7 +62,9 @@ static TSSpecialInsertionTemplate *T(NSString *s) { return [TSSpecialInsertionTe
 - (BOOL)shouldChangeTextInRange:(NSRange)range replacementString:(NSString *)string { return !self.refuse && [super shouldChangeTextInRange:range replacementString:string]; }
 @end
 
-int main(void) { @autoreleasepool {
+int main(int argc, char **argv) { @autoreleasepool {
+    TestDefaults = [TSMemoryDefaults new];
+    if (argc > 1) [TestDefaults registerDefaults:[NSDictionary dictionaryWithContentsOfFile:@(argv[1])]];
     // §3.2: the LaTeX Panel and the macros; the marks the template makes, never what the data makes.
     Case(@"A#SEL##INS#Z, x#INS#y selected", T(@"A#SEL##INS#Z"), @"x#INS#y", nil, @"Ax#INS#yZ", 8);
     Case(@"#INS#SEL#, x selected", T(@"#INS#SEL#"), @"x", nil, @"SEL#", 0);
@@ -110,6 +118,23 @@ int main(void) { @autoreleasepool {
     Case(@"the five slots, a value with %n in it", [drop insertionOfDroppedFile:@"/p/%n%e.png" relativePath:@"r/%n%e.png"], @"", nil, @"/p/%n%e.png|%n%e.png|%n%e|png|r/%n%e.png", 40);
     drop.macros = @{@"png": @"%n#SEL#"};
     Case(@"a selection with %n in it", [drop insertionOfDroppedFile:@"/p/foo.png" relativePath:@"foo.png"], @"%n", nil, @"foo%n", 5);
+
+    // The rows of Settings › Editor › Dropping Files: a row by its extension, in any case; the Drag & Drop macro of
+    // an extension before the row; the macro for any file before the row of other files; a row changed in Settings.
+    drop.macros = @{};
+    Case(@"FactoryDefaults: a picture in capitals", [drop insertionOfDroppedFile:@"/p/A.PDF" relativePath:@"A.PDF"], @"", nil, @"\\includegraphics[]{A.PDF}\n", 26);
+    Case(@"FactoryDefaults: a class", [drop insertionOfDroppedFile:@"/p/my.cls" relativePath:@"my.cls"], @"", nil, @"\\documentclass{my}\n", 19);
+    Case(@"FactoryDefaults: a file without an extension", [drop insertionOfDroppedFile:@"/p/README" relativePath:@"README"], @"", nil, @"\\input{README}\n", 15);
+    drop.macros = @{@"*": @"%f"};
+    Case(@"the macro for any file before the row of other files", [drop insertionOfDroppedFile:@"/p/a.tex" relativePath:@"a.tex"], @"", nil, @"a.tex", 5);
+    Case(@"a row before the macro for any file", [drop insertionOfDroppedFile:@"/p/a.bib" relativePath:@"a.bib"], @"", nil, @"\\bibliography{a}\n", 17);
+    drop.macros = @{@"bib": @"%e"};
+    Case(@"the macro of an extension before its row", [drop insertionOfDroppedFile:@"/p/a.bib" relativePath:@"a.bib"], @"", nil, @"bib", 3);
+    drop.macros = @{};
+    [TestDefaults setObject:@[@{@"Extensions": @"png JPG", @"Insertion": @"\\img*[c]{%r}\n"}, @{@"Extensions": @"*", @"Insertion": @"%!TEX root = %r\n"}] forKey:TSDroppedFileInsertionsKey];
+    Case(@"a row changed in Settings", [drop insertionOfDroppedFile:@"/p/a.jpg" relativePath:@"f/a.jpg"], @"", nil, @"\\img*[c]{f/a.jpg}\n", 18);
+    Case(@"a row of other files changed in Settings", [drop insertionOfDroppedFile:@"/p/a.pdf" relativePath:@"a.pdf"], @"", nil, @"%!TEX root = a.pdf\n", 19);
+    [TestDefaults removeObjectForKey:TSDroppedFileInsertionsKey];
 
     // The yen mode: all the text, the insertion point where #INS# is in the text filtered.
     NSString *(^yen)(NSString *) = ^NSString *(NSString *s) { return [s stringByReplacingOccurrencesOfString:@"\\" withString:@"\u00A5"]; };

@@ -726,3 +726,20 @@
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "未能迁移LaTeX面板的按钮。";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "未能将LaTeX面板的设置备份到“%@”。设置未作更改。请确认可以写入该文件夹，然后重新打开TeXShop。";
+
+/* Settings › Editor › Dropping Files: what a file dropped on the source inserts, by its extension */
+"Dropping Files" = "拖放文件";
+"Extensions" = "扩展名";
+"Inserted Text" = "插入的文本";
+"Other Files" = "其他文件";
+"Relative Path" = "相对路径";
+"Full Path" = "完整路径";
+"File Name" = "文件名";
+"Name Without Extension" = "不含扩展名的名称";
+"Extension" = "扩展名";
+"“%@” is in another row. Move it to this row?" = "“%@”在另一行中。要移到这一行吗？";
+"Move" = "移动";
+"Add Row" = "添加行";
+"Change Row" = "更改行";
+"Delete Rows" = "删除行";
+"Move Rows" = "移动行";

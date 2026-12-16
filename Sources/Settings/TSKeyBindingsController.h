@@ -35,6 +35,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSView *)makeSymbolListView;
 // Tokens for symbols, and the file text for tokens.
 + (NSAttributedString *)displayStringForOutput:(NSString *)output font:(NSFont *)font;
+// The same with other symbols as tokens; nil for those of the key bindings.
++ (NSAttributedString *)displayStringForOutput:(NSString *)output font:(NSFont *)font symbols:(nullable NSArray<NSString *> *)symbols;
+// The list shown by a help button of symbols: how each of `symbols`, and a mark with a note, is shown and typed.
++ (NSView *)symbolListViewForSymbols:(NSArray<NSString *> *)symbols identifier:(NSString *)identifier;
 + (NSString *)outputForDisplayString:(NSAttributedString *)text;
 // The font of an output string.
 + (NSFont *)outputFont;
@@ -44,10 +48,14 @@ NS_ASSUME_NONNULL_BEGIN
 // Panel): copying writes the file text (#SEL#, line breaks), pasting and dropping text show its symbols as tokens, and
 // Option-Return and Option-Tab insert a line break or a tab.
 @interface TSKeyBindingFieldEditor : NSTextView
+// The symbols shown as tokens; nil for those of the key bindings.
+@property (copy, nullable) NSArray<NSString *> *symbols;
 - (void)insertOutput:(NSString *)output;
 @end
 
 // The cell of a field of an output string: one line, edited by a TSKeyBindingFieldEditor.
 @interface TSKeyBindingOutputCell : NSTextFieldCell
+// The symbols its editor shows as tokens; nil for those of the key bindings.
+@property (copy, nullable) NSArray<NSString *> *symbols;
 @end
 NS_ASSUME_NONNULL_END

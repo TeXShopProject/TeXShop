@@ -74,6 +74,51 @@
 	<string>156 587 525 512 0 0 1920 1178</string>
 	<key>DocumentWindowPositionMode</key>
 	<string>1</string>
+	<key>DroppedFileInsertions</key>
+	<array>
+		<dict>
+			<key>Extensions</key>
+			<string>pdf png jpg jpeg tif tiff eps ps</string>
+			<key>Insertion</key>
+			<string>\includegraphics[]{%r}
+</string>
+		</dict>
+		<dict>
+			<key>Extensions</key>
+			<string>cls</string>
+			<key>Insertion</key>
+			<string>\documentclass{%n}
+</string>
+		</dict>
+		<dict>
+			<key>Extensions</key>
+			<string>sty</string>
+			<key>Insertion</key>
+			<string>\usepackage{%n}
+</string>
+		</dict>
+		<dict>
+			<key>Extensions</key>
+			<string>bib</string>
+			<key>Insertion</key>
+			<string>\bibliography{%n}
+</string>
+		</dict>
+		<dict>
+			<key>Extensions</key>
+			<string>bst</string>
+			<key>Insertion</key>
+			<string>\bibliographystyle{%n}
+</string>
+		</dict>
+		<dict>
+			<key>Extensions</key>
+			<string>*</string>
+			<key>Insertion</key>
+			<string>\input{%r}
+</string>
+		</dict>
+	</array>
 	<key>Encoding</key>
 	<string>UTF-8 Unicode</string>
 	<key>ExternalEditorTypesetAtStart</key>

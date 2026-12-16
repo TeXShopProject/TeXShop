@@ -28,7 +28,7 @@
 #import <AppKit/AppKit.h>
 #import "TSSettingsCategory.h"
 
-@class TSKeyBindingsController, HelpDocuments;
+@class TSKeyBindingsController, TSDroppedFileListController, HelpDocuments;
 @class TSSettingsChangeNotes;
 @interface TSPreferences : NSObject
 {
@@ -262,6 +262,7 @@
 @property (strong) NSTextField *sparkleLastCheckField;
 @property (strong) NSButton *sparkleCheckNowButton;
 @property (strong) TSKeyBindingsController *keyBindings;
+@property (strong) TSDroppedFileListController *droppedFiles;
 @property (strong) HelpDocuments *settingsHelpDocuments;
 - (IBAction)displayCommentLines:(id)sender;
 - (IBAction)legacySpellCheckPressed:(NSButton *)sender;
