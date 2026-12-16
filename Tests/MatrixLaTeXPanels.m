@@ -1096,8 +1096,9 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
             [matrix getRow:&r1 column:&c1 ofCell:first];
             [matrix getRow:&r2 column:&c2 ofCell:second];
             NSRect f1 = [matrix cellFrameAtRow:r1 column:c1], f2 = [matrix cellFrameAtRow:r2 column:c2];
-            // A point inside each frame, away from the title or picture in its middle.
-            NSPoint p1 = NSMakePoint(NSMinX(f1) + 4, NSMidY(f1)), p2 = NSMakePoint(NSMinX(f2) + 4, NSMidY(f2));
+            // A point inside each frame, away from the title or picture: 1 point inside its edge, where no picture draws
+            // (fit-latex-panel-images.py keeps 2 points clear on every side).
+            NSPoint p1 = NSMakePoint(NSMidX(f1), NSMinY(f1) + 1), p2 = NSMakePoint(NSMidX(f2), NSMinY(f2) + 1);
             NSPoint away = [matrix convertPoint:NSMakePoint(NSMaxX(matrix.bounds) + 40, NSMaxY(matrix.bounds) + 40) toView:nil];
             NSUInteger (^alphaAt)(NSPoint) = ^NSUInteger(NSPoint where) {
                 NSBitmapImageRep *bitmap = [matrix bitmapImageRepForCachingDisplayInRect:matrix.bounds];

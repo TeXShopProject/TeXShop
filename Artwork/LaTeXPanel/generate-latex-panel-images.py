@@ -14,7 +14,8 @@ twice, for the light and the dark appearance, with the stems as \\stems, one pag
 becomes one PDF in the image set of its stem, with the letters turned into outlines by Ghostscript, so
 no font is embedded. The image sets keep the vectors, so the buttons are sharp at every scale. A stem
 the layout file names but latex-panel-images.tex does not draw stops the run before any image set is
-changed. No image set is removed: one the layout file no longer names is listed at the end.
+changed. No image set is removed: one the layout file no longer names is listed at the end. Then
+fit-latex-panel-images.py makes every picture as large as its button allows.
 
 Run from the repository root:
     python3 Artwork/LaTeXPanel/generate-latex-panel-images.py [--all] [--layout path/to/layout.json]
@@ -26,6 +27,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 
@@ -99,6 +101,9 @@ def main():
                     and name[:-len(".imageset")] not in named)
     if others:
         print(f"Image sets the layout file no longer names (kept): {', '.join(others)}")
+    # The pictures as large as their buttons allow (fit-latex-panel-images.py): the ones written now are fitted, the
+    # others keep how they were fitted.
+    subprocess.run([sys.executable, os.path.join(HERE, "fit-latex-panel-images.py"), "--layout", arguments.layout], check=True)
 
 
 if __name__ == "__main__":
