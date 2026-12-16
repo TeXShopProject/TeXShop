@@ -70,7 +70,8 @@
 % The mark of a shape: \marked{mark}{math}, the math as \sym draws it but above the bottom 11 pt,
 % and the mark (D or T, nothing for the shape TeX sizes itself) in the bottom-left corner.
 \newcommand\shapemark[1]{\put(2,2.5){\color{ink}\fontsize{8bp}{8bp}\sffamily\bfseries\selectfont#1}}
-\newcommand\marked[2]{\canvas{\shapemark{#1}\fitted{10}{10}{20}{\inkmath{#2}}}}
+\newcommand\marked[2]{\canvas{\shapemark{#1}\ifx\relax#1\relax\fitted{0}{7}{21}{\inkmath{#2}}%
+  \else\fitted{10}{10}{20}{\inkmath{#2}}\fi}}
 % The sizes of math (\displaystyle, \textstyle, \scriptstyle, \scriptscriptstyle): one sum at the
 % size of each, all at the same scale (\displaystyle 22 pt tall), with D, T, S or SS.
 \newcommand\mathsize[2]{\canvas{\shapemark{#1}\centerat(15,23.5){\fontsize{12bp}{14bp}\selectfont\color{ink}%
@@ -114,7 +115,7 @@
 % or when it would reach left of x = left below y = bottom (the mark in the bottom-left corner), it stands on
 % y = bottom instead, at most 35 - bottom pt tall. So a picture leaves no empty band under it unless it must.
 \newsavebox\latexpanel@fit
-\newcommand\fitted[4]{\sbox\latexpanel@fit{\adjustbox{max width=26bp,max totalheight=31bp}{#4}}%
+\newcommand\fitted[4]{\sbox\latexpanel@fit{\latexpanel@size{26bp}{31bp}{#4}}%
   \ifdim\dimexpr18.5bp-(\ht\latexpanel@fit+\dp\latexpanel@fit)/2\relax<#2bp
     \ifdim\dimexpr15bp+\wd\latexpanel@fit/2\relax>#3bp
       \ifdim\dimexpr#3bp-\wd\latexpanel@fit\relax<\ifdim#1bp<2bp 2bp\else#1bp\fi \latexpanel@raised{#2}{#4}%
@@ -123,10 +124,23 @@
     \else\ifdim\dimexpr15bp-\wd\latexpanel@fit/2\relax<#1bp \latexpanel@raised{#2}{#4}%
     \else\centerat(15,18.5){\usebox\latexpanel@fit}\fi\fi
   \else\centerat(15,18.5){\usebox\latexpanel@fit}\fi}
-\newcommand\latexpanel@raised[2]{\bottomat(15,#1){\adjustbox{max width=26bp,max totalheight=\dimexpr35bp-#1bp\relax}{#2}}}
+\newcommand\latexpanel@raised[2]{\bottomat(15,#1){\latexpanel@size{26bp}{\dimexpr35bp-#1bp\relax}{#2}}}
+% \latexpanel@size{width}{height}{box}: the box made smaller where it is wider or taller (\latexpanel@cap, for the
+% pictures drawn at one size), or made as large as the width and the height allow (\latexpanel@fill, for \symfill).
+\newcommand\latexpanel@cap[3]{\adjustbox{max width=#1,max totalheight=#2}{#3}}
+\newsavebox\latexpanel@natural
+\newcommand\latexpanel@fill[3]{\sbox\latexpanel@natural{#3}%
+  \ifdim\dimexpr\wd\latexpanel@natural*\numexpr\dimexpr#2\relax/1000\relax/\numexpr\dimexpr#1\relax/1000\relax\relax
+    >\dimexpr\ht\latexpanel@natural+\dp\latexpanel@natural\relax \resizebox{#1}{!}{\usebox\latexpanel@natural}%
+  \else\resizebox*{!}{#2}{\usebox\latexpanel@natural}\fi}
+\let\latexpanel@size\latexpanel@cap
 % \symabove{math}: math as \sym draws it, as large as the page allows, clear of the menu arrow in the bottom-right
 % corner (its glyph is right of x = 21 and below y = 7).
 \newcommand\symabove[1]{\canvas{\fitted{0}{7}{21}{\inkmath{#1}}}}
+% \symfill{math}: the same, but the math made as large as the page allows, not drawn at the size of \sym: for the
+% pictures of a template with sample letters (\sqrt{x}, \overline{abc}), which leave much of the page empty at that
+% size.
+\newcommand\symfill[1]{\begingroup\let\latexpanel@size\latexpanel@fill\symabove{#1}\endgroup}
 % \sizedmath{step}{scale}{math}: one of the five sizes of something with brackets or a bar (as it is, \big, \Big,
 % \bigg, \Bigg), with the steps of a bracket key: at one scale for the five, on one bottom 11 pt from the bottom of the
 % image, centered on x = 15.
@@ -151,7 +165,7 @@
 \img{m28}{\sym{\bigodot}}\img{m29}{\sym{\mathbf{R}}}\img{m30}{\sym{\mathcal{R}}}
 \img{m31}{\sym{\mathbb{R}}}\img{m32}{\sym{\mathrm{R}}}\img{m33}{\script{5bp}{sup}}
 \img{m34}{\sym{\widetilde{abc}}}\img{m35}{\sym{\underbrace{abc}}}\img{m36}{\sym{\widehat{abc}}}
-\img{m37}{\sym{\underline{abc}}}\img{m38}{\sym{\overrightarrow{abc}}}\img{m39}{\sym{\sqrt{abc}}}
+\img{m37}{\sym{\underline{abc}}}\img{m38}{\sym{\overrightarrow{abc}}}\img{m39}{\symfill{\sqrt{x}}}
 \img{m41}{\sym{\overline{abc}}}\img{m42}{\sym{\overbrace{abc}}}\img{m44}{\script{19bp}{sub}}
 \img{m45}{\sym{\hat{a}}}\img{m46}{\sym{\check{a}}}\img{m47}{\sym{\breve{a}}}
 \img{m48}{\sym{\acute{a}}}\img{m49}{\sym{\grave{a}}}\img{m50}{\sym{\tilde{a}}}
@@ -210,7 +224,7 @@
 % \dfrac with the mark D (\frac and \tfrac below have the same fraction).
 \img{m43}{\marked{D}{\dfrac{abc}{xyz}}}
 % \sqrt[]{}: the degree, which the user types, as an empty frame.
-\img{m40}{\sym{\sqrt[\slot]{abc}}}
+\img{m40}{\symfill{\sqrt[\slot]{x}}}
 % \dagger, a binary operation: the spaces on its sides (\dag in m17 is the same sign without them).
 \img{s43}{\binop{\dagger}}
 % The bracket keys as they are (s56 to s63, no steps) and with \big, \Big, \bigg and \Bigg (v2 to v5),
@@ -354,6 +368,9 @@
 \img{an10v2}{\sym{\xLeftarrow{abc}}}\img{an10v3}{\sym{\xhookleftarrow{abc}}}\img{an10v4}{\sym{\xleftharpoonup{abc}}}
 \img{an10v5}{\sym{\xleftharpoondown{abc}}}\img{an10v6}{\sym{\xleftrightharpoons{abc}}}
 \img{an10v7}{\sym{\xlongleftarrow{abc}}}\img{an10v8}{\sym{\xLongleftarrow{abc}}}
+% The labels of \xrightarrow and \xleftarrow: below only, and above and below, clear of the menu arrow.
+\img{an9v12}{\symabove{\xrightarrow[abc]{}}}\img{an9v13}{\symabove{\xrightarrow[xyz]{abc}}}
+\img{an10v9}{\symabove{\xleftarrow[abc]{}}}\img{an10v10}{\symabove{\xleftarrow[xyz]{abc}}}
 \img{an11v2}{\sym{\upharpoonright}}\img{an11v3}{\sym{\upharpoonleft}}
 \img{an12v2}{\sym{\downharpoonright}}\img{an12v3}{\sym{\downharpoonleft}}
 \img{an21v2}{\sym{\hookleftarrow}}

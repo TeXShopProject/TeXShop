@@ -7532,6 +7532,103 @@
 							<string>ArrowsLogic.9/xrightarrow</string>
 							<key>Picture</key>
 							<string>an9</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Text above</string>
+								<key>de</key>
+								<string>Beschriftung oben</string>
+								<key>es</key>
+								<string>Texto encima</string>
+								<key>fr</key>
+								<string>Texte au-dessus</string>
+								<key>it</key>
+								<string>Testo sopra</string>
+								<key>ja</key>
+								<string>上に注記</string>
+								<key>ko</key>
+								<string>위에 표기</string>
+								<key>nl</key>
+								<string>Tekst erboven</string>
+								<key>pt</key>
+								<string>Texto acima</string>
+								<key>pt-PT</key>
+								<string>Texto acima</string>
+								<key>ro</key>
+								<string>Text deasupra</string>
+								<key>zh_CN</key>
+								<string>上方标注</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xrightarrow[#SEL##INS#]{}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.9/xrightarrow-below</string>
+							<key>Picture</key>
+							<string>an9v12</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Text below</string>
+								<key>de</key>
+								<string>Beschriftung unten</string>
+								<key>es</key>
+								<string>Texto debajo</string>
+								<key>fr</key>
+								<string>Texte au-dessous</string>
+								<key>it</key>
+								<string>Testo sotto</string>
+								<key>ja</key>
+								<string>下に注記</string>
+								<key>ko</key>
+								<string>아래에 표기</string>
+								<key>nl</key>
+								<string>Tekst eronder</string>
+								<key>pt</key>
+								<string>Texto abaixo</string>
+								<key>pt-PT</key>
+								<string>Texto abaixo</string>
+								<key>ro</key>
+								<string>Text dedesubt</string>
+								<key>zh_CN</key>
+								<string>下方标注</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xrightarrow[#INS#]{#SEL#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.9/xrightarrow-both</string>
+							<key>Picture</key>
+							<string>an9v13</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Text above and below</string>
+								<key>de</key>
+								<string>Beschriftung oben und unten</string>
+								<key>es</key>
+								<string>Texto encima y debajo</string>
+								<key>fr</key>
+								<string>Texte au-dessus et au-dessous</string>
+								<key>it</key>
+								<string>Testo sopra e sotto</string>
+								<key>ja</key>
+								<string>上下に注記</string>
+								<key>ko</key>
+								<string>위아래에 표기</string>
+								<key>nl</key>
+								<string>Tekst erboven en eronder</string>
+								<key>pt</key>
+								<string>Texto acima e abaixo</string>
+								<key>pt-PT</key>
+								<string>Texto acima e abaixo</string>
+								<key>ro</key>
+								<string>Text deasupra și dedesubt</string>
+								<key>zh_CN</key>
+								<string>上下标注</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7633,6 +7730,103 @@
 							<string>ArrowsLogic.10/xleftarrow</string>
 							<key>Picture</key>
 							<string>an10</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Text above</string>
+								<key>de</key>
+								<string>Beschriftung oben</string>
+								<key>es</key>
+								<string>Texto encima</string>
+								<key>fr</key>
+								<string>Texte au-dessus</string>
+								<key>it</key>
+								<string>Testo sopra</string>
+								<key>ja</key>
+								<string>上に注記</string>
+								<key>ko</key>
+								<string>위에 표기</string>
+								<key>nl</key>
+								<string>Tekst erboven</string>
+								<key>pt</key>
+								<string>Texto acima</string>
+								<key>pt-PT</key>
+								<string>Texto acima</string>
+								<key>ro</key>
+								<string>Text deasupra</string>
+								<key>zh_CN</key>
+								<string>上方标注</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xleftarrow[#SEL##INS#]{}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.10/xleftarrow-below</string>
+							<key>Picture</key>
+							<string>an10v9</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Text below</string>
+								<key>de</key>
+								<string>Beschriftung unten</string>
+								<key>es</key>
+								<string>Texto debajo</string>
+								<key>fr</key>
+								<string>Texte au-dessous</string>
+								<key>it</key>
+								<string>Testo sotto</string>
+								<key>ja</key>
+								<string>下に注記</string>
+								<key>ko</key>
+								<string>아래에 표기</string>
+								<key>nl</key>
+								<string>Tekst eronder</string>
+								<key>pt</key>
+								<string>Texto abaixo</string>
+								<key>pt-PT</key>
+								<string>Texto abaixo</string>
+								<key>ro</key>
+								<string>Text dedesubt</string>
+								<key>zh_CN</key>
+								<string>下方标注</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\xleftarrow[#INS#]{#SEL#}</string>
+							<key>ID</key>
+							<string>ArrowsLogic.10/xleftarrow-both</string>
+							<key>Picture</key>
+							<string>an10v10</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Text above and below</string>
+								<key>de</key>
+								<string>Beschriftung oben und unten</string>
+								<key>es</key>
+								<string>Texto encima y debajo</string>
+								<key>fr</key>
+								<string>Texte au-dessus et au-dessous</string>
+								<key>it</key>
+								<string>Testo sopra e sotto</string>
+								<key>ja</key>
+								<string>上下に注記</string>
+								<key>ko</key>
+								<string>위아래에 표기</string>
+								<key>nl</key>
+								<string>Tekst erboven en eronder</string>
+								<key>pt</key>
+								<string>Texto acima e abaixo</string>
+								<key>pt-PT</key>
+								<string>Texto acima e abaixo</string>
+								<key>ro</key>
+								<string>Text deasupra și dedesubt</string>
+								<key>zh_CN</key>
+								<string>上下标注</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
