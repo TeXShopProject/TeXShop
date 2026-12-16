@@ -21,26 +21,35 @@
 /* Cheat sheet, differences from OgreKit. “Always capture” is an option of the OgreKit find panel. */
 "Named groups are numbered too, as with OgreKit's “Always capture” on." = "Auch benannte Gruppen werden nummeriert, wie in OgreKit mit aktiviertem „Immer erfassen“.";
 
-/* Cheat sheet and find field, differences from OgreKit: a brace by itself is an error in ICU. */
+/* Cheat sheet, differences from OgreKit: a brace by itself is an error in ICU. */
 "ICU needs \\{ and \\} for literal braces (OgreKit did not)." = "ICU braucht \\{ und \\} für geschweifte Klammern als Zeichen (OgreKit nicht).";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU \\h is a horizontal space; in OgreKit it was a hexadecimal digit. For a digit, write [0-9a-fA-F]." = "In ICU ist \\h ein horizontaler Leerraum (OgreKit: Hexziffer). Ziffern: [0-9a-fA-F].";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU (?m) makes ^ and $ match at each line; OgreKit’s (?m), where . matches line breaks, is (?s)." = "ICU: (?m) lässt ^ und $ je Zeile gelten. OgreKits (?m) (. mit Zeilenumbruch) ist in ICU (?s).";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "In ICU {n}+ is possessive; in OgreKit it repeated the repetition." = "In ICU ist {n}+ possessiv; in OgreKit wiederholte es die Wiederholung.";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU has no \\K. Write the part before it as a look-behind (?<=…)." = "ICU kennt kein \\K. Den Teil davor als Lookbehind (?<=…) schreiben.";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU cannot call a group with \\g<name>. Repeat the group's pattern instead." = "ICU kann keine Gruppe mit \\g<Name> aufrufen. Das Muster der Gruppe wiederholen.";
 
-/* Cheat sheet and find field, differences from OgreKit. */
+/* Cheat sheet, differences from OgreKit. */
 "ICU has no absent operator (?~…)." = "ICU kennt keinen Absent-Operator (?~…).";
 
 /* Cheat sheet, differences from OgreKit: OgreKit's \p{^…} is an error in ICU. */
 "Write \\P{…} in ICU." = "In ICU \\P{…} schreiben.";
+
+/* Find field: how a mark reads now. */
+"To find { or } itself, write \\{ or \\}." = "Um { oder } selbst zu suchen, \\{ oder \\} schreiben.";
+"\\h is a horizontal space. For a hexadecimal digit, write [0-9a-fA-F]." = "\\h ist ein horizontaler Leerraum. Für eine Hexziffer [0-9a-fA-F] schreiben.";
+"(?m) makes ^ and $ match at each line. For . to match line breaks too, write (?s)." = "(?m) lässt ^ und $ an jeder Zeile gelten. Damit . auch Zeilenumbrüche trifft, (?s) schreiben.";
+"{n}+ is possessive: it never gives back what it matched." = "{n}+ ist possessiv: Was es gefunden hat, gibt es nie wieder ab.";
+"\\K cannot be used. Write the part before it as a look-behind (?<=…)." = "\\K ist nicht verfügbar. Den Teil davor als Lookbehind (?<=…) schreiben.";
+"\\g<name> cannot call a group. Write the group's pattern again instead." = "\\g<Name> kann keine Gruppe aufrufen. Stattdessen das Muster der Gruppe noch einmal schreiben.";
+"The absent operator (?~…) cannot be used." = "Der Absent-Operator (?~…) ist nicht verfügbar.";

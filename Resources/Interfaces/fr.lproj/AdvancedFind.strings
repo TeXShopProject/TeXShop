@@ -26,7 +26,7 @@
 "AdvancedFind.Cheat.Groups" = "Groupes";
 "AdvancedFind.Cheat.Han" = "un kanji (idem pour \\p{Hiragana}, \\p{Katakana})";
 "AdvancedFind.Cheat.ICUGuide" = "Guide de l’utilisateur ICU";
-"AdvancedFind.Cheat.ICUStyle" = "syntaxe ICU : à choisir dans « Plus d’options »";
+"AdvancedFind.Cheat.ICUStyle" = "syntaxe $1 : à choisir dans « Plus d’options »";
 "AdvancedFind.Cheat.Lazy" = "le moins de fois possible";
 "AdvancedFind.Cheat.LineBreak" = "un saut de ligne (LF, CR LF, CR …)";
 "AdvancedFind.Cheat.LineBreakTab" = "un saut de ligne et une tabulation";
@@ -39,13 +39,13 @@
 "AdvancedFind.Cheat.NamedReference" = "le groupe nommé « name »";
 "AdvancedFind.Cheat.NonCapturing" = "un groupe sans numéro";
 "AdvancedFind.Cheat.NoneOf" = "tout caractère sauf a, b et c";
-"AdvancedFind.Cheat.OgreKitStyle" = "syntaxe OgreKit : à choisir dans « Plus d’options »";
+"AdvancedFind.Cheat.OgreKitStyle" = "syntaxe \\1 : à choisir dans « Plus d’options »";
 "AdvancedFind.Cheat.OneOrMore" = "1 fois ou plus";
 "AdvancedFind.Cheat.Quantifiers" = "Répétition";
 "AdvancedFind.Cheat.Range" = "un caractère de a à z";
 "AdvancedFind.Cheat.ReplaceTab" = "Remplacement";
-"AdvancedFind.Cheat.ReplacementICU" = "Remplacement (syntaxe ICU)";
-"AdvancedFind.Cheat.ReplacementOgreKit" = "Remplacement (syntaxe OgreKit)";
+"AdvancedFind.Cheat.ReplacementICU" = "Remplacement (syntaxe $1)";
+"AdvancedFind.Cheat.ReplacementOgreKit" = "Remplacement (syntaxe \\1)";
 "AdvancedFind.Cheat.Space" = "espace, tabulation ou saut de ligne (y compris pleine chasse)";
 "AdvancedFind.Cheat.Title" = "Aide-mémoire des expressions régulières";
 "AdvancedFind.Cheat.WholeMatch" = "l’occurrence entière";
@@ -128,8 +128,8 @@
 "AdvancedFind.Section.Text" = "Recherche simple";
 "AdvancedFind.SelectAll" = "Tout sélectionner";
 "AdvancedFind.StartsFromTop" = "Commencer la recherche suivante au début";
-"AdvancedFind.Syntax.ICU" = "ICU ($1)";
-"AdvancedFind.Syntax.OgreKit" = "OgreKit (\\1)";
+"AdvancedFind.Syntax.ICU" = "$1, $2, …";
+"AdvancedFind.Syntax.OgreKit" = "\\1, \\2, …";
 "AdvancedFind.SyntaxLabel" = "Syntaxe de remplacement :";
 "AdvancedFind.TextChanged" = "Le texte a changé entre-temps ; rien n’a été modifié.";
 "AdvancedFind.Title" = "Rechercher et remplacer";

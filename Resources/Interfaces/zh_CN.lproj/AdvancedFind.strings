@@ -26,7 +26,7 @@
 "AdvancedFind.Cheat.Groups" = "分组";
 "AdvancedFind.Cheat.Han" = "汉字（\\p{Hiragana}、\\p{Katakana} 同理）";
 "AdvancedFind.Cheat.ICUGuide" = "ICU用户指南";
-"AdvancedFind.Cheat.ICUStyle" = "ICU语法：在“更多选项”中选择";
+"AdvancedFind.Cheat.ICUStyle" = "$1 语法：在“更多选项”中选择";
 "AdvancedFind.Cheat.Lazy" = "尽可能少";
 "AdvancedFind.Cheat.LineBreak" = "换行符（LF、CR LF、CR …）";
 "AdvancedFind.Cheat.LineBreakTab" = "换行符和制表符";
@@ -39,13 +39,13 @@
 "AdvancedFind.Cheat.NamedReference" = "名为name的分组";
 "AdvancedFind.Cheat.NonCapturing" = "不编号的分组";
 "AdvancedFind.Cheat.NoneOf" = "a、b、c以外的任一字符";
-"AdvancedFind.Cheat.OgreKitStyle" = "OgreKit语法：在“更多选项”中选择";
+"AdvancedFind.Cheat.OgreKitStyle" = "\\1 语法：在“更多选项”中选择";
 "AdvancedFind.Cheat.OneOrMore" = "1次或多次";
 "AdvancedFind.Cheat.Quantifiers" = "重复";
 "AdvancedFind.Cheat.Range" = "a到z中的任一字符";
 "AdvancedFind.Cheat.ReplaceTab" = "替换";
-"AdvancedFind.Cheat.ReplacementICU" = "替换（ICU语法）";
-"AdvancedFind.Cheat.ReplacementOgreKit" = "替换（OgreKit语法）";
+"AdvancedFind.Cheat.ReplacementICU" = "替换（$1 语法）";
+"AdvancedFind.Cheat.ReplacementOgreKit" = "替换（\\1 语法）";
 "AdvancedFind.Cheat.Space" = "空格、制表符、换行符（含全角空格）";
 "AdvancedFind.Cheat.Title" = "正则表达式速查表";
 "AdvancedFind.Cheat.WholeMatch" = "整个匹配项";
@@ -128,8 +128,8 @@
 "AdvancedFind.Section.Text" = "文本查找";
 "AdvancedFind.SelectAll" = "全选";
 "AdvancedFind.StartsFromTop" = "下次查找从顶部开始";
-"AdvancedFind.Syntax.ICU" = "ICU（$1）";
-"AdvancedFind.Syntax.OgreKit" = "OgreKit（\\1）";
+"AdvancedFind.Syntax.ICU" = "$1, $2, …";
+"AdvancedFind.Syntax.OgreKit" = "\\1, \\2, …";
 "AdvancedFind.SyntaxLabel" = "替换语法：";
 "AdvancedFind.TextChanged" = "文本在此期间已更改，因此未作任何更改。";
 "AdvancedFind.Title" = "查找和替换";

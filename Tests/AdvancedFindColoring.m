@@ -295,7 +295,7 @@ static void TestPairsAndNames(void)
     Check([expanded isEqualToString:@"<>"], [NSString stringWithFormat:@"\\g<b> of a name only inside a class gives nothing (%@)", expanded]);
 }
 
-/// Every difference the find field marks gives the cheat sheet's message, from the engine's one table.
+/// Every difference the find field marks gives the table's field message, which names neither OgreKit nor ICU.
 static void TestDifferences(void)
 {
     TSRegexFindOptions regex = TSRegexFindDefaultOptions | TSRegexFindRegularExpression;
@@ -313,10 +313,16 @@ static void TestDifferences(void)
         NSString *example = examples[@(entry.kind)];
         BOOL found = NO;
         for (TSSyntaxDiagnostic *diagnostic in [scanner diagnosticsInString:example ?: @""])
-            found = found || [diagnostic.message isEqualToString:entry.message];
-        Check(example && found, [NSString stringWithFormat:@"the field marks %@ with the table's message", entry.term]);
+            found = found || [diagnostic.message isEqualToString:entry.fieldMessage];
+        Check(example && found, [NSString stringWithFormat:@"the field marks %@ with the table's field message", entry.term]);
+        Check(![entry.fieldMessage containsString:@"OgreKit"] && ![entry.fieldMessage containsString:@"ICU"],
+              [NSString stringWithFormat:@"the field message of %@ names no library (%@)", entry.term, entry.fieldMessage]);
     }
     Check(marked == examples.count, [NSString stringWithFormat:@"the table's %lu marked differences are all marked", (unsigned long)marked]);
+    // A pair of braces by themselves is one place for the message line: {picture} is not "1 more".
+    Check([scanner diagnosticsInString:@"{picture}"].count == 1, @"{picture} is one mark");
+    Check([scanner diagnosticsInString:@"\\begin{a}\\end{a}"].count == 2, @"two pairs of braces are two marks");
+    Check([scanner diagnosticsInString:@"a}b{"].count == 2, @"a } before a { closes nothing: two marks");
 }
 
 #pragma mark The panel
@@ -348,7 +354,7 @@ static void TestPanelFields(void)
     Check(ForegroundAt(replace, 0) == [scheme attributesForRole:TSSyntaxRoleRegexBackreference][NSForegroundColorAttributeName] && UnderlineAt(replace, 0) == nil,
           @"$1 is a reference");
     Check(UnderlineAt(replace, 2) != nil, @"$2 is marked: the pattern has one group");
-    NSString *hexMessage = [TSRegexFindPattern onigmoIncompatibilityOfKind:TSRegexOnigmoIncompatibilityHexDigit].message;
+    NSString *hexMessage = [TSRegexFindPattern onigmoIncompatibilityOfKind:TSRegexOnigmoIncompatibilityHexDigit].fieldMessage;
     NSString *more = [NSString stringWithFormat:TSAdvancedFindLocalized(@"AdvancedFind.MoreMarks", @"(%lu more)"), 1UL];
     Check([panel.statusField.stringValue isEqualToString:[NSString stringWithFormat:@"%@ %@", hexMessage, more]] && panel.statusField.textColor == NSColor.systemOrangeColor,
           [NSString stringWithFormat:@"the message line gives the first mark, in orange, and how many more (%@)", panel.statusField.stringValue]);
@@ -1548,7 +1554,7 @@ static void TestMessagesFit(NSString *language)
             [messages addObject:diagnostic.message];
     for (TSRegexOnigmoIncompatibility *entry in TSRegexFindPattern.onigmoIncompatibilities)
         if (entry.isMarked)
-            [messages addObject:entry.message];
+            [messages addObject:entry.fieldMessage];
     TSRegexFindPattern *one = [[TSRegexFindPattern alloc] initWithFindString:@"(a)" options:TSRegexFindRegularExpression error:NULL];
     for (TSSyntaxDiagnostic *diagnostic in [[[TSAdvancedFindReplacementScanner alloc] initWithSyntax:TSRegexReplacementSyntaxOgreKit options:TSRegexFindRegularExpression pattern:one]
                                             diagnosticsInString:@"\\9\\g<section>\\"])

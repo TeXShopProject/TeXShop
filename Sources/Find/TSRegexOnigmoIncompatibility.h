@@ -29,8 +29,12 @@ NS_SWIFT_NAME(RegexOnigmoIncompatibility)
 @property (nonatomic, readonly, copy) NSString *term;
 /// YES when the find field marks it; the others are only explained.
 @property (nonatomic, readonly, getter=isMarked) BOOL marked;
-/// The explanation, in the user's language (AdvancedFindEngine.strings).
+/// The explanation of the difference, in the user's language (AdvancedFindEngine.strings), for the cheat sheet's
+/// Differences from OgreKit.
 @property (nonatomic, readonly, copy) NSString *message;
+/// What the find field's mark says: how it reads now and what to write, without OgreKit or ICU; empty for an entry
+/// that is not marked.
+@property (nonatomic, readonly, copy) NSString *fieldMessage;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 @end

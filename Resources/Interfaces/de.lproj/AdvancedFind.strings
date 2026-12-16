@@ -26,7 +26,7 @@
 "AdvancedFind.Cheat.Groups" = "Gruppen";
 "AdvancedFind.Cheat.Han" = "ein Kanji (ebenso \\p{Hiragana}, \\p{Katakana})";
 "AdvancedFind.Cheat.ICUGuide" = "ICU-Benutzerhandbuch";
-"AdvancedFind.Cheat.ICUStyle" = "ICU-Syntax: in „Weitere Optionen“ wählen";
+"AdvancedFind.Cheat.ICUStyle" = "$1-Syntax: in „Weitere Optionen“ wählen";
 "AdvancedFind.Cheat.Lazy" = "so selten wie möglich";
 "AdvancedFind.Cheat.LineBreak" = "ein Zeilenumbruch (LF, CR LF, CR …)";
 "AdvancedFind.Cheat.LineBreakTab" = "Zeilenumbruch und Tabulator";
@@ -39,13 +39,13 @@
 "AdvancedFind.Cheat.NamedReference" = "die Gruppe namens „name“";
 "AdvancedFind.Cheat.NonCapturing" = "eine Gruppe ohne Nummer";
 "AdvancedFind.Cheat.NoneOf" = "jedes Zeichen außer a, b und c";
-"AdvancedFind.Cheat.OgreKitStyle" = "OgreKit-Syntax: in „Weitere Optionen“ wählen";
+"AdvancedFind.Cheat.OgreKitStyle" = "\\1-Syntax: in „Weitere Optionen“ wählen";
 "AdvancedFind.Cheat.OneOrMore" = "1-mal oder öfter";
 "AdvancedFind.Cheat.Quantifiers" = "Wiederholung";
 "AdvancedFind.Cheat.Range" = "ein Zeichen von a bis z";
 "AdvancedFind.Cheat.ReplaceTab" = "Ersetzen";
-"AdvancedFind.Cheat.ReplacementICU" = "Ersetzung (ICU-Syntax)";
-"AdvancedFind.Cheat.ReplacementOgreKit" = "Ersetzung (OgreKit-Syntax)";
+"AdvancedFind.Cheat.ReplacementICU" = "Ersetzung ($1-Syntax)";
+"AdvancedFind.Cheat.ReplacementOgreKit" = "Ersetzung (\\1-Syntax)";
 "AdvancedFind.Cheat.Space" = "Leerzeichen (auch volle Breite), Tabulator oder Zeilenumbruch";
 "AdvancedFind.Cheat.Title" = "Kurzreferenz für reguläre Ausdrücke";
 "AdvancedFind.Cheat.WholeMatch" = "der gesamte Treffer";
@@ -128,8 +128,8 @@
 "AdvancedFind.Section.Text" = "Textsuche";
 "AdvancedFind.SelectAll" = "Alle auswählen";
 "AdvancedFind.StartsFromTop" = "Nächste Suche am Anfang beginnen";
-"AdvancedFind.Syntax.ICU" = "ICU ($1)";
-"AdvancedFind.Syntax.OgreKit" = "OgreKit (\\1)";
+"AdvancedFind.Syntax.ICU" = "$1, $2, …";
+"AdvancedFind.Syntax.OgreKit" = "\\1, \\2, …";
 "AdvancedFind.SyntaxLabel" = "Ersetzungssyntax:";
 "AdvancedFind.TextChanged" = "Der Text wurde inzwischen geändert; nichts wurde geändert.";
 "AdvancedFind.Title" = "Suchen und Ersetzen";
