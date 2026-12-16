@@ -78,10 +78,6 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
 - (BOOL)shapeIdentifierNeedsSelection:(NSString *)shapeIdentifier;
 - (NSArray<NSString *> *)aliasesOfShapeIdentifier:(NSString *)shapeIdentifier;
 - (nullable NSString *)legacyIdentifierOfShapeIdentifier:(NSString *)shapeIdentifier;
-/// What a Mode tells of where a shape is used, in a language (Base when the language has none): only md and mt have it.
-- (nullable NSString *)usageOfMode:(NSString *)mode language:(nullable NSString *)language;
-/// What the description of a shape with marks adds, in a language (Base when the language has none).
-- (NSString *)markUsageInLanguage:(nullable NSString *)language;
 
 /// The titles (Section, Subsection, ...) and the commands of the twelve custom buttons the former versions came with,
 /// in their order (completion.plist up to 6.00): an entry that is not the one at its place becomes a button of the
@@ -131,9 +127,8 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
 /// name (nameOfShape:language:), told apart from the names of the button's other usable shapes by
 /// TSLaTeXPanelDistinctNames with their places among them. A shape the button cannot use has its name alone.
 - (NSString *)nameOfShape:(TSLaTeXPanelShape *)shape inButton:(TSLaTeXPanelButton *)button language:(nullable NSString *)language;
-/// What a shape is for: the description given it (nil for an empty one); else, with none given, for a shape TeXShop
-/// comes with the description of where its button is used (Mode md, mt), then its own, then what its marks are for
-/// when it came with any, in the language (Base when the language has none); nil when it has none of them.
+/// What a shape is for, a short name: the description given it (nil for an empty one); else, with none given, for a
+/// shape TeXShop comes with its own description in the language (Base when the language has none); nil without one.
 - (nullable NSString *)usageOfShape:(TSLaTeXPanelShape *)shape language:(nullable NSString *)language;
 
 /// The matrix of a group: rows, columns and the tags of its cells from the top left, row by row.

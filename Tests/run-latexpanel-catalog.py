@@ -99,7 +99,7 @@ SHIPPED = plistlib.loads((root / 'Resources/LaTeXPanel/DefaultButtons.plist').re
 TRANSLATIONS = make_catalog.TRANSLATIONS
 # The commands of LaTeX in a description, which a translation keeps as they are (and \\, \%, \#).
 LATEX_COMMAND = re.compile(r'\\[A-Za-z]+\*?|\\\\|\\[%#]')
-# The tokens that never are in a description; the mark only in MarkUsage, as many times as in its Base.
+# The tokens and the mark that never are in a description.
 DESCRIPTION_TOKEN = re.compile(r'#(?:SEL|INS|PASTE)#')
 # The descriptions of the shapes (Usage) are short names of what each shape is for, as menu items are: not sentences
 # nor notes on where the selection goes, what package is needed or when it does not typeset (Settings shows the command).
@@ -108,35 +108,17 @@ USAGE_MAX = {'ja': 20, 'Base': 40}
 # The words a description never has, in Japanese and in Base (case ignored).
 USAGE_FORBIDDEN = {'ja': ['選択', 'カーソル', '組めない', 'パッケージ', '範囲'],
                    'Base': ['selection', 'selected', 'cursor', 'package', 'typeset']}
-# The command of the menu MarkUsage names (Edit › Marks › Next Mark), by the identifier of its item.
-NEXT_MARK_ITEM = 'TSShortcut.doNextBullet:.0'
-
-
-@functools.lru_cache(maxsize=None)
-def menu_path(language):
-    """Edit › Marks › Next Mark as the main menu of a language names it (Base for Base)."""
-    import xml.etree.ElementTree as ET
-    tree = ET.parse(root / 'Resources/Interfaces' / ('%s.lproj' % language) / 'MainMenu.nib/designable.nib')
-    parents = {child: parent for parent in tree.iter() for child in parent}
-    item = next(e for e in tree.iter('menuItem') if e.get('identifier') == NEXT_MARK_ITEM)
-    titles = []
-    while item is not None:
-        if item.tag == 'menuItem':
-            titles.append(item.get('title'))
-        item = parents.get(item)
-    return ' \u203a '.join(reversed(titles))
-
-
 def check_languages(catalog):
-    """The descriptions of the catalog in every language it has (Usage, ModeUsage, MarkUsage). A list of failures."""
+    """The descriptions of the shapes of the catalog (Usage) in every language it has, and nothing else described (no
+    ModeUsage, no MarkUsage: a description is the shape's short name alone). A list of failures."""
     languages = set(catalog['GroupTitles'])
     failures = []
     for s in (s for g in catalog['Groups'] for b in g['Buttons'] for s in b['Shapes'] if 'Usage' in s):
         if set(s['Usage']) != languages:
             failures.append('translations: %s has Usage in %d languages, not %d (lacks %s)' % (s['ID'], len(s['Usage']), len(languages), sorted(languages - set(s['Usage']))))
-    for name, value in [('ModeUsage ' + m, v) for m, v in catalog['ModeUsage'].items()] + [('MarkUsage', catalog['MarkUsage'])]:
-        if set(value) != languages:
-            failures.append('translations: %s in %d languages, not %d (lacks %s)' % (name, len(value), len(languages), sorted(languages - set(value))))
+    for key in ('ModeUsage', 'MarkUsage'):
+        if key in catalog:
+            failures.append('descriptions: the catalog has %s: a description is the short name of its shape alone' % key)
     return failures
 
 
@@ -163,8 +145,8 @@ def check_brevity(catalog):
 
 def check_translations(translations, languages):
     """The translations of the descriptions against the layout file: each made from the Base it has now (else translate
-    it again), for its shapes only, in the languages the catalog has, without tokens, with the commands of its Base, and
-    MarkUsage with the menu of its language. A list of failures."""
+    it again), for its shapes only, in the languages the catalog has, without tokens or marks, with the commands of its
+    Base, without a full stop; none of a Mode or of the marks. A list of failures."""
     failures = []
 
     def check(ok, what):
@@ -173,8 +155,7 @@ def check_translations(translations, languages):
 
     usage = {s['ID']: s['Usage'] for g in layout['Groups'] for b in g['Buttons'] if b for s in b['Shapes'] if 'Usage' in s}
     entries = [('Usage of %s' % i, t, usage.get(i)) for i, t in translations.get('Usage', {}).items()]
-    entries += [('ModeUsage %s' % m, t, layout['ModeUsage'].get(m)) for m, t in translations.get('ModeUsage', {}).items()]
-    entries.append(('MarkUsage', translations.get('MarkUsage', {}), layout['MarkUsage']))
+    check(not set(translations) - {'Note', 'Usage'}, 'descriptions other than those of the shapes: %s' % sorted(set(translations) - {'Note', 'Usage'}))
     for i in usage:
         check(i in translations.get('Usage', {}) or set(usage[i]) >= languages, 'Usage of %s: not translated' % i)
     for name, translation, theirs in entries:
@@ -190,15 +171,11 @@ def check_translations(translations, languages):
                 continue
             check(isinstance(text, str) and text.strip(), '%s in %s: empty' % (name, language))
             text = text if isinstance(text, str) else ''
-            check(not DESCRIPTION_TOKEN.search(text) and text.count('\u2022') == base.count('\u2022') and '\u2039' not in text,
+            check(not DESCRIPTION_TOKEN.search(text) and '\u2022' not in text and '\u2039' not in text,
                   '%s in %s: a token or a mark (%r)' % (name, language, text))
             check(sorted(LATEX_COMMAND.findall(text)) == sorted(LATEX_COMMAND.findall(base)),
                   '%s in %s: the commands of its Base, not %s' % (name, language, sorted(LATEX_COMMAND.findall(text))))
-            check(not name.startswith('Usage') or not text.rstrip().endswith(('.', '\u3002')), '%s in %s: a short name, without a full stop' % (name, language))
-            check(name.startswith('Usage') or language != 'zh_CN' or text.endswith('\u3002'), '%s in %s: ends with its full stop' % (name, language))
-    for language in sorted(languages):
-        text = layout['MarkUsage'].get(language) or translations.get('MarkUsage', {}).get(language, '')
-        check(menu_path(language) in text, 'MarkUsage in %s: names the menu as the language does, %s' % (language, menu_path(language)))
+            check(not text.rstrip().endswith(('.', '\u3002')), '%s in %s: a short name, without a full stop' % (name, language))
     return failures
 
 
@@ -281,9 +258,7 @@ def check_plist(catalog):
                 check(s.get('Legacy') == theirs.get('Legacy'), '%s: Legacy' % s['ID'])
             check(b.get('Default') == button.get('Default'), '%s: Default' % button['ID'])
     check(buttons == EXPECT['Buttons'] and shapes == EXPECT['Shapes'], 'catalog: %d buttons and %d shapes, not %d and %d' % (EXPECT['Buttons'], EXPECT['Shapes'], buttons, shapes))
-    check(set(catalog.get('ModeUsage', {})) == set(layout['ModeUsage'])
-          and all(catalog['ModeUsage'][m].get(l) == t for m, v in layout['ModeUsage'].items() for l, t in v.items())
-          and all(catalog.get('MarkUsage', {}).get(l) == t for l, t in layout['MarkUsage'].items()), 'catalog: ModeUsage and MarkUsage')
+    check('ModeUsage' not in catalog and 'MarkUsage' not in catalog, 'catalog: no ModeUsage and no MarkUsage (a description is the short name of its shape alone)')
     if SHIPPED:
         failures += check_languages(catalog) + check_brevity(catalog)
     # The numbers the specification fixes for the layout file checked against (§0, §3.4, §3.6, §6).
@@ -681,10 +656,6 @@ def _token(t):
     t['Usage']['Math.3/cfrac']['de'] += ' #INS#'
 
 
-def _english_menu(t):
-    t['MarkUsage']['de'] = t['MarkUsage']['de'].replace('Bearbeiten \u203a Marken \u203a N\u00e4chste Marke', 'Edit \u203a Marks \u203a Next Mark')
-
-
 def _command(t):
     t['Usage']['Math.3/cfrac']['fr'] += ' \\cfrac'
 
@@ -696,7 +667,6 @@ def _full_stop(t):
 # Faults in the translations, each made in a copy of the file read (check_translations).
 TRANSLATION_MUTATIONS = {'translations: the Base translated from is not the present one': _retranslated,
                          'translations: a token in a translation': _token,
-                         'translations: the English menu in German': _english_menu,
                          'translations: a command not in its Base': _command,
                          'translations: a full stop after a short name': _full_stop}
 
@@ -721,15 +691,13 @@ BREVITY_MUTATIONS = {
 DEFAULT_GENERATOR_MUTATIONS = {name for name in GENERATOR_MUTATIONS if name.startswith('Default:')}
 EDITION_GENERATOR_MUTATIONS = {name for name in GENERATOR_MUTATIONS if name.startswith('editions:')}
 CATALOG_MUTATIONS = {
-    'the description of the marks first': ('	NSMutableArray<NSString *> *parts = [NSMutableArray array];\n	NSString *mode',
-                                           '	NSMutableArray<NSString *> *parts = [NSMutableArray array];\n	if ([shape.command containsString:@"\\u2022"]) [parts addObject:[self markUsageInLanguage:language]];\n	NSString *mode'),
-    'the marks told of for every shape': ('	if ([shape.command containsString:@"\u2022"]) {\n		NSString *marks', '	if (YES) {\n		NSString *marks'),
+    'a sentence joined to the description': ('	return [usage length] ? usage : nil;', '	return [usage length] ? [usage stringByAppendingString:@" Use inside math."] : nil;'),
+    'the description in Base whatever the language': ('	NSString *usage = [self usageOfShapeIdentifier:shape.identifier language:language];',
+                                                      '	NSString *usage = [self usageOfShapeIdentifier:shape.identifier language:nil];'),
     'the translated title on the main button of Typeface': ('	if ([group isEqualToString:TSLaTeXPanelGroupInternational])\n		title = [self titleOfShapeIdentifier:shape.identifier language:language];',
                                                             '	if ([group isEqualToString:TSLaTeXPanelGroupInternational] || [group isEqualToString:TSLaTeXPanelGroupTypeface])\n		title = [self titleOfShapeIdentifier:shape.identifier language:language];'),
     'a changed shape keeps its catalog titles': ('	return defaultCommand != nil && [shape.command isEqualToString:defaultCommand] && self.shapeEntries[shape.identifier] != nil;',
                                                  '	return defaultCommand != nil && self.shapeEntries[shape.identifier] != nil;'),
-    'the descriptions of a mode for every mode': ('	NSString *modeUsage = mode != nil ? [self usageOfMode:mode language:language] : nil;',
-                                                  '	NSString *modeUsage = mode != nil ? [self usageOfMode:@"md" language:language] : nil;'),
     'Default: not read': ('shapes:shapeModels chosenShapeIdentifier:nil defaultShapeIdentifier:defaultShape];', 'shapes:shapeModels chosenShapeIdentifier:nil defaultShapeIdentifier:nil];'),
     'Default: a shape of another button read': ('					own = own || ([shape.identifier isEqualToString:defaultShape ?: @""] && [shape isUsable]);',
                                                 '					own = own || defaultShape != nil;'),
@@ -792,9 +760,8 @@ if __name__ == '__main__':
         for failure in failures:
             print('FAIL: ' + failure, file=sys.stderr)
         assert not failures, 'the checks of the translations failed'
-        print('PASS: the descriptions in all %d languages (Usage of %d shapes, ModeUsage md and mt, MarkUsage), the translations '
-              'made from the present Base texts, without tokens, with the commands of their Base, MarkUsage naming the menu of '
-              'its language; every Usage a short name without a full stop, Japanese within %d characters and Base within %d, '
+        print('PASS: the descriptions in all %d languages (Usage of %d shapes; no ModeUsage or MarkUsage), the translations '
+              'made from the present Base texts, without tokens or marks, with the commands of their Base; every Usage a short name without a full stop, Japanese within %d characters and Base within %d, '
               'without the words of notes' % (len(catalog['GroupTitles']), sum('Usage' in s for g in catalog['Groups'] for b in g['Buttons'] for s in b['Shapes']),
                                               USAGE_MAX['ja'], USAGE_MAX['Base']))
     else:

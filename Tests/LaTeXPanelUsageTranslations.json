@@ -1,5 +1,5 @@
 {
- "Note": "The descriptions of the LaTeX Panel shapes (Usage), of the Modes md and mt (ModeUsage) and of the marks (MarkUsage) in the languages the layout file has not: make-latexpanel-catalog.py adds them to the catalog. Each entry keeps the Base text it was translated from; a translation whose Base is not the Base of the layout file is not taken, and run-latexpanel-catalog.py fails until it is translated again.",
+ "Note": "The descriptions of the LaTeX Panel shapes (Usage), short names of what each is for, in the languages the layout file has not: make-latexpanel-catalog.py adds them to the catalog. Each entry keeps the Base text it was translated from; a translation whose Base is not the Base of the layout file is not taken, and run-latexpanel-catalog.py fails until it is translated again.",
  "Usage": {
   "Math.3/cfrac": {
    "Base": "Continued fraction",
@@ -1483,46 +1483,5 @@
    "ro": "Formă de declarație",
    "zh_CN": "声明形式"
   }
- },
- "ModeUsage": {
-  "md": {
-   "Base": "Use inside math (inline or display).",
-   "de": "Im Mathematikmodus verwenden (im Text oder abgesetzt).",
-   "es": "Se usa dentro de fórmulas (en línea o destacadas).",
-   "fr": "S’utilise en mode mathématique (dans le texte ou hors texte).",
-   "it": "Si usa in modo matematico (in linea o in display).",
-   "ko": "수식 안에서 씁니다(인라인·별행 모두).",
-   "nl": "Te gebruiken in wiskundemodus (in de tekst of als losse formule).",
-   "pt": "Use dentro de fórmulas (em linha ou destacadas).",
-   "pt-PT": "Utilize dentro de fórmulas (em linha ou destacadas).",
-   "ro": "Se folosește în modul matematic (în text sau afișat).",
-   "zh_CN": "在数学公式中使用（行内、行间均可）。"
-  },
-  "mt": {
-   "Base": "Use in math or in text.",
-   "de": "Im Mathematikmodus oder im Text verwendbar.",
-   "es": "Se puede usar en fórmulas o en el texto.",
-   "fr": "S’utilise en mode mathématique ou dans le texte.",
-   "it": "Si usa in modo matematico o nel testo.",
-   "ko": "수식에서도 본문에서도 쓸 수 있습니다.",
-   "nl": "Te gebruiken in wiskundemodus of in de tekst.",
-   "pt": "Pode ser usado em fórmulas ou no texto.",
-   "pt-PT": "Pode ser usado em fórmulas ou no texto.",
-   "ro": "Se folosește în modul matematic sau în text.",
-   "zh_CN": "可用于数学公式，也可用于正文。"
-  }
- },
- "MarkUsage": {
-  "Base": "The other places to fill in have marks (•): Edit › Marks › Next Mark selects each in turn.",
-  "de": "Die anderen auszufüllenden Stellen haben Marken (•): Bearbeiten › Marken › Nächste Marke wählt sie nacheinander aus.",
-  "es": "Los demás lugares que hay que rellenar tienen señales (•): Edición › Señales › Señal siguiente los selecciona uno tras otro.",
-  "fr": "Les autres endroits à remplir portent des repères (•) : Édition › Repères › Repère suivant les sélectionne tour à tour.",
-  "it": "Gli altri punti da compilare hanno marcatori (•): Modifica › Marcatori › Marcatore successivo li seleziona uno alla volta.",
-  "ko": "그 밖에 입력할 곳에는 마크(•)가 있습니다. 편집 › 마크 › 다음 마크로 이동으로 차례로 선택합니다.",
-  "nl": "De andere in te vullen plaatsen hebben markeerpunten (•): Wijzig › Markeerpunten › Volgend markeerpunt selecteert ze een voor een.",
-  "pt": "Os outros lugares a preencher têm marcas (•): Editar › Marcas › Próxima marca seleciona cada um por vez.",
-  "pt-PT": "Os outros locais a preencher têm marcas (•): Edição › Marcas › Marca seguinte seleciona cada um à vez.",
-  "ro": "Celelalte locuri de completat au marcaje (•): Editare › Marcaje › Marcajul următor le selectează pe rând.",
-  "zh_CN": "其他要填写的位置带有标记（•）：用 编辑 › 标记 › 下一个标记 依次选择。"
  }
 }

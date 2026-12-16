@@ -270,12 +270,8 @@ static void CheckTitleRules(void)
 	TSLaTeXPanelButton *bare = [Button(@"Customized.3") buttonWithCommand:@"" ofShape:@"Customized.3/subsection"];
 	Check([[Catalog faceOfButton:bare language:nil].title isEqual:@"\\subsection"] && ![Catalog faceOfButton:bare language:nil].enabled, @"titles: a button of drafts without a name has the present title of its first shape");
 
-	// What a shape is for: the Mode (md, mt), its own description, then the marks; in the language or else Base.
-	NSString *math = [Catalog usageOfMode:@"md" language:@"ja"], *both = [Catalog usageOfMode:@"mt" language:@"ja"], *marks = [Catalog markUsageInLanguage:@"ja"];
-	Check([math isEqual:@"数式の中で使う（インライン・別行とも）。"] && [both isEqual:@"数式でも本文でも使える。"] && [Catalog usageOfMode:@"m" language:@"ja"] == nil
-		  && [marks containsString:@"\u2022"] && [[Catalog markUsageInLanguage:@"de"] containsString:@"Bearbeiten \u203A Marken \u203A N\u00E4chste Marke"]
-		  && [[Catalog markUsageInLanguage:@"sv"] isEqual:[Catalog markUsageInLanguage:nil]], @"descriptions: of the Modes md and mt, and of the marks (German, Base for a language without)");
-	// A shape's own description is a short name of what it is for, without a full stop (run-latexpanel-catalog.py).
+	// What a shape is for: its own description alone, a short name (run-latexpanel-catalog.py), in the language or else
+	// Base; nothing joined to it, of where its button is used or of its marks.
 	Check([[Catalog usageOfShapeIdentifier:@"Environments.12/cases" language:@"ja"] isEqual:@"場合分け"]
 		  && [[Catalog usageOfShapeIdentifier:@"Environments.26/hspace" language:@"ja"] isEqual:@"水平の空き"]
 		  && [[Catalog usageOfShapeIdentifier:@"Environments.26/hspace*" language:@"ja"] isEqual:@"水平の空き（行頭でも残す）"]
@@ -283,42 +279,41 @@ static void CheckTitleRules(void)
 		  && [[Catalog usageOfShapeIdentifier:@"Environments.9/flalign" language:@"ja"] isEqual:@"番号つき（行幅いっぱい）"]
 		  && [Catalog usageOfShapeIdentifier:@"Symbols.16/dashcolon" language:@"ja"] == nil,
 		  [@"descriptions: short names (cases is 場合分け, \\hspace* 水平の空き（行頭でも残す）, \\dashcolon none), not " stringByAppendingString:Describe([Catalog usageOfShapeIdentifier:@"Environments.12/cases" language:@"ja"])]);
-	Check([[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"] isEqual:[math stringByAppendingString:@"場合分け"]],
-		  [@"descriptions: cases is the Mode, then 場合分け, not " stringByAppendingString:Describe([Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"])]);
-	Check([[Catalog usageOfShape:Shape(@"Environments.12/cases") language:nil] isEqual:@"Use inside math (inline or display). Definition by cases"]
-		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"sv"] isEqual:[Catalog usageOfShape:Shape(@"Environments.12/cases") language:nil]]
-		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"fr"] isEqual:@"S\u2019utilise en mode math\u00E9matique (dans le texte ou hors texte). D\u00E9finition par cas"]
-		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"zh_CN"] isEqual:@"\u5728\u6570\u5B66\u516C\u5F0F\u4E2D\u4F7F\u7528\uFF08\u884C\u5185\u3001\u884C\u95F4\u5747\u53EF\uFF09\u3002\u5206\u60C5\u51B5\u5B9A\u4E49"],
-		  @"descriptions: in Base and French, a space after the sentence of the Mode, in Chinese none after its full stop; Base for a language without them");
-	Check([[Catalog usageOfShape:Shape(@"Environments.13/pmatrix") language:@"ja"] isEqual:[math stringByAppendingString:@"丸括弧の行列"]],
-		  @"descriptions: pmatrix is a matrix in parentheses");
-	NSString *array = [Catalog usageOfShape:Shape(@"Environments.16/array") language:@"ja"], *tabular = [Catalog usageOfShape:Shape(@"Environments.17/tabular") language:@"ja"];
-	Check([array hasPrefix:math] && [array containsString:@"数式の中の表"] && [array hasSuffix:marks]
-		  && [tabular hasPrefix:@"本文の表"] && [tabular hasSuffix:marks] && ![tabular isEqual:array],
-		  @"descriptions: array and tabular: the Mode first (array is md), their own, the marks last");
+	// A shape of math (cases, Mode md), one with marks (array) and one without a description (\frac, with marks too).
+	for (NSString *language in @[@"ja", @"Base"]) {
+		NSString *asked = [language isEqual:@"Base"] ? nil : language;
+		for (NSString *identifier in @[@"Environments.12/cases", @"Environments.16/array", @"Environments.2/description", @"Math.3/cfrac"]) {
+			NSString *usage = [Catalog usageOfShape:Shape(identifier) language:asked], *own = [Catalog usageOfShapeIdentifier:identifier language:asked];
+			Check(own.length && [usage isEqual:own], [NSString stringWithFormat:@"descriptions: %@ in %@ is its own description alone (%@, not %@)", identifier, language, own, usage]);
+		}
+		Check([Catalog usageOfShape:Shape(@"Math.3/frac") language:asked] == nil && [Catalog usageOfShape:Shape(@"Customized.12/href") language:asked] == nil,
+			  [NSString stringWithFormat:@"descriptions: none for a shape with marks and no description of its own, in %@", language]);
+	}
+	Check([[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"] isEqual:@"場合分け"] && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:nil] isEqual:@"Definition by cases"]
+		  && [[Catalog usageOfShape:Shape(@"Environments.16/array") language:@"ja"] isEqual:@"数式の中の表"] && [[Catalog usageOfShape:Shape(@"Environments.16/array") language:nil] isEqual:@"Array in a formula"],
+		  @"descriptions: cases (math) and array (math, with marks) are their short names exactly, in Japanese and Base");
+	Check([[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"fr"] isEqual:@"D\u00E9finition par cas"]
+		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"zh_CN"] isEqual:@"\u5206\u60C5\u51B5\u5B9A\u4E49"]
+		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"sv"] isEqual:@"Definition by cases"],
+		  @"descriptions: in French and Chinese; Base for a language without them");
 	NSString *dag = [Catalog usageOfShape:Shape(@"Symbols.53/dag") language:@"ja"];
-	Check([dag isEqual:[both stringByAppendingString:@"ダガー（本文用）"]]
-		  && [[Catalog usageOfShape:Shape(@"ArrowsLogic.51/dagger") language:@"ja"] isEqual:@"ダガー（二項演算）"], @"descriptions: \\dag and \\dagger told apart");
-	Check([[Catalog usageOfShape:Shape(@"Math.3/frac") language:@"ja"] isEqual:marks] && [[Catalog usageOfShape:Shape(@"Customized.12/href") language:nil] isEqual:[Catalog markUsageInLanguage:nil]]
-		  && [[Catalog usageOfShape:Shape(@"Environments.2/description") language:@"ja"] hasPrefix:@"用語と説明の箇条書き"] && [[Catalog usageOfShape:Shape(@"Environments.2/description") language:@"ja"] hasSuffix:marks],
-		  @"descriptions: a shape with marks ends with what the marks are for");
+	Check([dag isEqual:@"ダガー（本文用）"] && [[Catalog usageOfShape:Shape(@"ArrowsLogic.51/dagger") language:@"ja"] isEqual:@"ダガー（二項演算）"], @"descriptions: \\dag and \\dagger told apart");
 	Check([Catalog usageOfShape:Shape(@"Math.0/shape") language:@"ja"] == nil && [Catalog usageOfShape:Shape(@"Symbols.52/emptyset") language:nil] == nil && [Catalog usageOfShape:Shape(@"Functions.0/sin") language:@"ja"] == nil, @"descriptions: none for a shape without any");
 	TSLaTeXPanelButton *cases = [Button(@"Environments.12") buttonWithCommand:@"\\begin{cases} #SEL##INS# \\end{cases}" ofShape:@"Environments.12/cases"];
-	TSLaTeXPanelButton *frac = [Button(@"Math.3") buttonWithCommand:@"\\frac{#SEL##INS#}{}" ofShape:@"Math.3/frac"];
-	NSString *casesUsage = [Catalog usageOfShape:cases.shapes[0] language:@"ja"], *fracUsage = [Catalog usageOfShape:frac.shapes[0] language:@"ja"];
+	NSString *casesUsage = [Catalog usageOfShape:cases.shapes[0] language:@"ja"];
 	NSString *userUsage = [Catalog usageOfShape:UserButton(TSLaTeXPanelGroupCustomized, nil, @"\\frac{#SEL##INS#}{\u2022}").shapes[0] language:@"ja"];
-	Check([casesUsage isEqual:[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"]] && [fracUsage isEqual:marks] && userUsage == nil,
-		  [NSString stringWithFormat:@"descriptions: a shape whose command changed keeps the one it came with; none for one of the user's (with marks too) (%@ / %@ / %@)", casesUsage, fracUsage, userUsage]);
-	// The description of the marks comes exactly with the shapes that have marks.
+	Check([casesUsage isEqual:@"場合分け"] && userUsage == nil,
+		  [NSString stringWithFormat:@"descriptions: a shape whose command changed keeps the one it came with; none for one of the user's (with marks too) (%@ / %@)", casesUsage, userUsage]);
+	// No description tells of marks; the names have none.
 	NSUInteger marked = 0;
-	NSString *markUsage = [Catalog markUsageInLanguage:nil];
 	for (NSString *group in Catalog.groups)
 		for (TSLaTeXPanelButton *button in [Catalog defaultButtonsOfGroup:group])
 			for (TSLaTeXPanelShape *shape in button.shapes) {
 				BOOL hasMarks = [shape.command containsString:@"\u2022"];
 				marked += hasMarks;
 				NSString *usage = [Catalog usageOfShape:shape language:nil];
-				Check(hasMarks == [usage hasSuffix:markUsage], [NSString stringWithFormat:@"descriptions: %@ tells of marks only if it has any", shape.identifier]);
+				Check(usage == nil || ([usage isEqual:[Catalog usageOfShapeIdentifier:shape.identifier language:nil]] && ![usage containsString:@"\u2022"]),
+					  [NSString stringWithFormat:@"descriptions: %@ is its own description alone (%@)", shape.identifier, usage]);
 				NSString *name = [Catalog nameOfShape:shape language:nil];
 				Check(![name containsString:@"\u2022"] && ![name containsString:@"\u2039"] && ![name containsString:@"#SEL#"],
 					  [NSString stringWithFormat:@"names: %@ is named without its marks and tokens (%@)", shape.identifier, name]);

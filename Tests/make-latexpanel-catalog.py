@@ -12,11 +12,11 @@ them, from the layout file (the JSON of the ideal layout the catalog is made fro
   none and for a new picture not drawn yet, without a Stem, which shows its title instead), TitleBase, Titles (the
   languages the layout file has; the others show Base), Usage, NeedsSelection, Aliases and Legacy (the button of the
   former catalog with the same command; optional);
-- ModeUsage, MarkUsage, and LegacyShapes (the shapes the numbers of LaTeXPanelShapes meant, by former key: the new
+- LegacyShapes (the shapes the numbers of LaTeXPanelShapes meant, by former key: the new
   shape of each number; a number whose shape is null in the layout file is left out, as one out of range).
 
 What else it reads:
-- Tests/LaTeXPanelUsageTranslations.json (TRANSLATIONS), the descriptions (Usage, ModeUsage, MarkUsage) in the languages
+- Tests/LaTeXPanelUsageTranslations.json (TRANSLATIONS), the descriptions of the shapes (Usage) in the languages
   the layout file has not, each with the Base text it was translated from. A language the layout file has is taken from
   it; a translation is taken only while its Base is the Base of the layout file (run-latexpanel-catalog.py fails on one
   that is not, so that it is translated again). It is not in Resources/LaTeXPanel, whose files all go into the
@@ -212,9 +212,9 @@ def unreadable(layout, languages, edition='international'):
 
 
 def usage_translations():
-    """The translations of the descriptions: Usage by shape, ModeUsage by Mode, MarkUsage; none without the file."""
+    """The translations of the descriptions: Usage by shape; none without the file."""
     if not TRANSLATIONS.exists():
-        return {'Usage': {}, 'ModeUsage': {}, 'MarkUsage': {}}
+        return {'Usage': {}}
     return json.loads(TRANSLATIONS.read_text(encoding='utf-8'))
 
 
@@ -316,9 +316,7 @@ def make(layout, edition='international'):
                 matrix = facts[language][CELL_SIZE_OF[name]]
             sizes[language][name] = [matrix['CellWidth'], matrix['CellHeight']]
     catalog = {'Version': 2, 'Survey': SURVEY, 'Source': {'Layout': layout['Version'], 'BaseCommit': layout['BaseCommit']},
-               'Groups': groups, 'GroupTitles': pages, 'CellSizes': sizes,
-               'ModeUsage': {mode: translated(value, translations['ModeUsage'].get(mode)) for mode, value in layout['ModeUsage'].items()},
-               'MarkUsage': translated(layout['MarkUsage'], translations['MarkUsage'])}
+               'Groups': groups, 'GroupTitles': pages, 'CellSizes': sizes}
     if international:
         catalog['LegacyCustom'], catalog['LegacyShapes'] = legacy, legacy_shapes
         catalog['FormerCustom'] = former_custom()
