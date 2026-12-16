@@ -136,6 +136,29 @@ int main(int argc, char **argv) { @autoreleasepool {
     Case(@"a row of other files changed in Settings", [drop insertionOfDroppedFile:@"/p/a.pdf" relativePath:@"a.pdf"], @"", nil, @"%!TEX root = a.pdf\n", 19);
     [TestDefaults removeObjectForKey:TSDroppedFileInsertionsKey];
 
+    // Several files dropped at once: each as it would be alone, one after another, the insertion point at the first #INS#.
+    NSString *(^noClipboard)(void) = ^NSString * { return @"never"; };
+    TSSpecialInsertionTemplate *one = [drop insertionOfDroppedFile:@"/p/a.sty" relativePath:@"a.sty"];
+    Expect(TSJoinedSpecialInsertion(@[one], @"", noClipboard) == one, @"one file dropped: its own insertion");
+    Case(@"two style files", TSJoinedSpecialInsertion(@[one, [drop insertionOfDroppedFile:@"/p/b.sty" relativePath:@"b.sty"]], @"", noClipboard), @"", nil, @"\\usepackage{a}\n\\usepackage{b}\n", 30);
+    Case(@"a picture, a class and another file", TSJoinedSpecialInsertion(@[[drop insertionOfDroppedFile:@"/p/a.png" relativePath:@"f/a.png"], [drop insertionOfDroppedFile:@"/p/c.cls" relativePath:@"c.cls"], [drop insertionOfDroppedFile:@"/p/d.tex" relativePath:@"d.tex"]], @"", noClipboard), @"", nil, @"\\includegraphics[]{f/a.png}\n\\documentclass{c}\n\\input{d.tex}\n", 60);
+    drop.macros = @{@"png": @"\\includegraphics[#INS#]{%r}\n"};
+    Case(@"the insertion point at the first file's #INS#", TSJoinedSpecialInsertion(@[[drop insertionOfDroppedFile:@"/p/a.png" relativePath:@"a.png"], [drop insertionOfDroppedFile:@"/p/b.png" relativePath:@"b.png"]], @"", noClipboard), @"", nil, @"\\includegraphics[]{a.png}\n\\includegraphics[]{b.png}\n", 17);
+    Case(@"the insertion point at a later file's #INS#", TSJoinedSpecialInsertion(@[[drop insertionOfDroppedFile:@"/p/a.sty" relativePath:@"a.sty"], [drop insertionOfDroppedFile:@"/p/b.png" relativePath:@"b.png"]], @"", noClipboard), @"", nil, @"\\usepackage{a}\n\\includegraphics[]{b.png}\n", 32);
+    drop.macros = @{@"png": @"%f#INS#"};
+    Case(@"an #INS# last in the first file", TSJoinedSpecialInsertion(@[[drop insertionOfDroppedFile:@"/p/a.png" relativePath:@"a.png"], [drop insertionOfDroppedFile:@"/p/b.sty" relativePath:@"b.sty"]], @"", noClipboard), @"", nil, @"a.png\n\\usepackage{b}\n", 5);
+    drop.macros = @{@"*": @"%f"};
+    Case(@"a line break between files whose text has none", TSJoinedSpecialInsertion(@[[drop insertionOfDroppedFile:@"/p/a#INS#%n.tex" relativePath:@"a#INS#%n.tex"], [drop insertionOfDroppedFile:@"/p/b.tex" relativePath:@"b.tex"]], @"", noClipboard), @"", nil, @"a#INS#%n.tex\nb.tex", 18);
+    drop.macros = @{};
+    Case(@"a PDF's source and a file", TSJoinedSpecialInsertion(@[[TSSpecialInsertionTemplate templateWithData:@"$a#INS#b$\n"], [drop insertionOfDroppedFile:@"/p/c.bib" relativePath:@"c.bib"]], @"", noClipboard), @"", nil, @"$a#INS#b$\n\\bibliography{c}\n", 27);
+    __block NSUInteger clipboardAsked = 0;
+    TSSpecialInsertionTemplate *pastes = TSJoinedSpecialInsertion(@[T(@"#PASTE#"), T(@"[#PASTE#|#SEL#]")], @"s", ^NSString * { clipboardAsked++; return @"p#INS#"; });
+    Case(@"the clipboard asked once for all the files", pastes, @"x", @"never", @"p#INS#\n[p#INS#|s]", 17);
+    Expect(clipboardAsked == 1, [NSString stringWithFormat:@"the clipboard asked %lu times", (unsigned long)clipboardAsked]);
+    TSSpecialInsertionResult *joinedYen = Expand(TSJoinedSpecialInsertion(@[T(@"\\a#INS#"), T(@"\\b")], @"", noClipboard), @"", nil,
+                                                 ^NSString *(NSString *s) { return [s stringByReplacingOccurrencesOfString:@"\\" withString:@"\u00A5"]; });
+    Expect([joinedYen.text isEqual:@"\u00A5a\n\u00A5b"] && joinedYen.insertionPoint == 2, [@"the yen mode on the files joined: " stringByAppendingString:Shown(joinedYen.text)]);
+
     // The yen mode: all the text, the insertion point where #INS# is in the text filtered.
     NSString *(^yen)(NSString *) = ^NSString *(NSString *s) { return [s stringByReplacingOccurrencesOfString:@"\\" withString:@"\u00A5"]; };
     TSSpecialInsertionResult *y = Expand(T(@"\\frac{#SEL#}{#INS#}"), @"\\a", nil, yen);

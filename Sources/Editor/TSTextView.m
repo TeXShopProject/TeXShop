@@ -623,36 +623,32 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 		if (cnt == 0)
 			return;
 		NSString *thisFile = [[self.document fileURL] path];
-		{
-			// NSString *filePath = [ar objectAtIndex:i];
-			NSString *tempPath = [ar objectAtIndex:0];
+		NSDragOperation sourceDragMask = [sender draggingSourceOperationMask];
+		// Each file dropped, in the order given, as it would be alone; all of them put in as one change.
+		NSMutableArray<TSSpecialInsertionTemplate *> *insertions = [NSMutableArray array];
+		for (NSString *tempPath in ar) {
 			NSString *filePath = [self resolveAlias:tempPath];
 			NSString *fileExt  = [[[filePath lastPathComponent] pathExtension] lowercaseString];
 			NSString *relPath  = [[TSPreferences sharedInstance] relativePath: filePath fromFile: thisFile ];
-			NSString *insertString;
 
 			// zenitani 1.33(2) begin
 			// If the dropped file is a PDF, pass it on to readSourceFromEquationEditorPDF.
-			NSDragOperation sourceDragMask = [sender draggingSourceOperationMask];
 			if ([fileExt isEqualToString: @"pdf"] &&
 				((sourceDragMask & NSDragOperationLink) || (sourceDragMask & NSDragOperationGeneric)) ){
-				insertString = [self readSourceFromEquationEditorPDF: filePath];
+				NSString *insertString = [self readSourceFromEquationEditorPDF: filePath];
 				if (insertString != nil) {
 					// The source in the PDF is data: put in as it is, the insertion point after it.
-					[self.document insertSpecialTemplate:[TSSpecialInsertionTemplate templateWithData:insertString]
-												 undoKey: NSLocalizedString(@"Drag && Drop", @"Drag && Drop")];
-					return;
+					[insertions addObject:[TSSpecialInsertionTemplate templateWithData:insertString]];
+					continue;
 				}
 			}
 			// zenitani 1.33(2) end
 
-			[self.document insertSpecialTemplate:[self insertionOfDroppedFile:filePath relativePath:relPath]
-										 undoKey: NSLocalizedString(@"Drag && Drop", @"Drag && Drop")];
-//            [[TSMacroMenuController sharedInstance] doMacro: tmpString];
-//            [self insertText:tmpString];
-			return;
+			[insertions addObject:[self insertionOfDroppedFile:filePath relativePath:relPath]];
 		}
-		[self display];
+		NSString *selection = [[self string] substringWithRange:[self selectedRange]];
+		[self.document insertSpecialTemplate:TSJoinedSpecialInsertion(insertions, selection, ^NSString * { return TSSpecialInsertionClipboardText(); })
+									 undoKey: NSLocalizedString(@"Drag && Drop", @"Drag && Drop")];
 	} else {
 		[super concludeDragOperation:sender];
 	}

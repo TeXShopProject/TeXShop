@@ -39,6 +39,12 @@ MUTATIONS = {
                                                 '	if( insertString == nil )    insertString = TSDroppedFileOtherInsertion(rows);\n	if( insertString == nil )    insertString = [self getDragnDropMacroString: @"*"];'),
     'drop slots filled first': ('TSTextView.m', '[TSSpecialInsertionPiece templatePiece:insertString]',
                                 '[TSSpecialInsertionPiece templatePiece:[insertString stringByReplacingOccurrencesOfString:@"%n" withString:baseName]]'),
+    'only the first file joined': ('TSSpecialInsertion.m', '	for (TSSpecialInsertionTemplate *insertion in insertions) {', '	for (TSSpecialInsertionTemplate *insertion in @[insertions[0]]) {'),
+    'no line break between files': ('TSSpecialInsertion.m', '			[text appendString:@"\\n"];', '			;'),
+    'insertion point at the last #INS#': ('TSSpecialInsertion.m', '		if (point == NSNotFound && result.hasInsertionMark)', '		if (result.hasInsertionMark)'),
+    'an #INS# last taken as none': ('TSSpecialInsertion.m', '		if (point == NSNotFound && result.hasInsertionMark)', '		if (point == NSNotFound && result.insertionPoint < [result.text length])'),
+    'files joined read again for marks': ('TSSpecialInsertion.m', '	if (point == NSNotFound)\n		return [TSSpecialInsertionTemplate templateWithData:text];', '	if (point == NSNotFound)\n		return [TSSpecialInsertionTemplate templateWithString:text];'),
+    'clipboard asked for each file': ('TSSpecialInsertion.m', '		if (pasted == nil)\n			pasted = clipboard != nil ? clipboard() : @"";\n		return pasted;', '		pasted = clipboard != nil ? clipboard() : @"";\n		return pasted;'),
     'matrix cells read for marks': ('TSMatrixPanelController.m', '			data([self.myMatrix objectInRow:j', '			piece([self.myMatrix objectInRow:j'),
     'matrix bracket read for marks': ('TSMatrixPanelController.m', '				data([brtfop stringValue]);', '				piece([brtfop stringValue]);'),
 }
@@ -55,8 +61,11 @@ def check_callers():
         assert '[self insertFromNotification:notification undoKey:' in method(document, '- (void)%s:(NSNotification *)notification' % name), name
     notice = method(document, '- (void)insertFromNotification:(NSNotification *)notification undoKey:(NSString *)key')
     assert 'outcome.inserted = YES;' in notice and 'TSSpecialInsertionOutcomeKey' in notice
-    assert '[self.document insertSpecialTemplate:[TSSpecialInsertionTemplate templateWithData:insertString]' in text_view, 'a PDF dropped: data'
-    assert '[self.document insertSpecialTemplate:[self insertionOfDroppedFile:filePath relativePath:relPath]' in text_view, 'a file dropped: template and slots'
+    conclude = text_view.split('- (void) concludeDragOperation')[1].split('\n}\n')[0]
+    assert 'for (NSString *tempPath in ar) {' in conclude, 'every file dropped'
+    assert '[insertions addObject:[TSSpecialInsertionTemplate templateWithData:insertString]];' in conclude, 'a PDF dropped: data'
+    assert '[insertions addObject:[self insertionOfDroppedFile:filePath relativePath:relPath]];' in conclude, 'a file dropped: template and slots'
+    assert '[self.document insertSpecialTemplate:TSJoinedSpecialInsertion(insertions, selection,' in conclude, 'all the files as one change'
     assert 'replaceOccurrencesOfString:@"%' not in text_view.split('- (void) concludeDragOperation')[1].split('\n}\n')[0], 'no slot filled before the template is read'
     do_macro = method(macros, '- (void)doMacro: (id)sender')
     assert do_macro.count('insertSpecial:') >= 2, 'macros go through insertSpecial:'

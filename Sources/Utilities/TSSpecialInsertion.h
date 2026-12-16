@@ -40,6 +40,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)init NS_UNAVAILABLE;
 @property (readonly, copy) NSString *text;
 @property (readonly) NSUInteger insertionPoint;
+/// Whether the template had an #INS#: the insertion point is at the end of the text both when it had none and when
+/// its #INS# was last.
+@property (readonly) BOOL hasInsertionMark;
 @end
 
 /// The template read once from the left, matching #SEL#, #PASTE# and #INS# (and the slots) code unit by code unit, the
@@ -50,6 +53,14 @@ NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT TSSpecialInsertionResult *TSExpandSpecialInsertion(TSSpecialInsertionTemplate *insertion, NSString *selection,
 																	  NSString *(^_Nullable clipboard)(void),
 																	  NSString *(^_Nullable filter)(NSString *text));
+
+/// Several insertions put in one after another as one: the files dropped at once. Each is read for its own marks and
+/// slots as it would be alone (the clipboard asked once for all), a line break put between two when the first does not
+/// end with one; the insertion point goes where the first #INS# of them is, else at the end. One insertion is given back
+/// as it is.
+FOUNDATION_EXPORT TSSpecialInsertionTemplate *TSJoinedSpecialInsertion(NSArray<TSSpecialInsertionTemplate *> *insertions,
+																	   NSString *selection,
+																	   NSString *(^_Nullable clipboard)(void));
 
 /// The clipboard's text as #PASTE# puts it in: empty when there is none, with LF line endings when ConvertLF is on.
 FOUNDATION_EXPORT NSString *TSSpecialInsertionClipboardText(void);
