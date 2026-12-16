@@ -733,12 +733,13 @@ static void CheckRunScriptTitle(TSMacroEditor *owner) {
     // The window is wide enough for Run Script as it is.
     REQUIRE(NSEqualRects(frame,window.frame));
 }
-// What #SEL# takes in the test document is in sight: the whole selection, at its place in the text, inside the
-// visible part of the text.
+// Where Test inserts in the test document is in sight: the insertion point, or the whole selection that #SEL# takes, at
+// its place in the text, inside the visible part of the text.
 static void CheckTestDocumentSelectionVisible(TSMacroEditor *owner) {
     NSTextView *text=owner.testDocument.textView; NSLayoutManager *layout=text.layoutManager;
-    REQUIRE(text.selectedRange.length>0 && text.font.pointSize==TSDefaultDocumentFontSize);
-    NSRange glyphs=[layout glyphRangeForCharacterRange:text.selectedRange actualCharacterRange:NULL];
+    REQUIRE(text.selectedRange.location!=NSNotFound && text.string.length>0 && text.font.pointSize==TSDefaultDocumentFontSize);
+    NSRange chosen=text.selectedRange; if(chosen.length==0) chosen.length=1;
+    NSRange glyphs=[layout glyphRangeForCharacterRange:chosen actualCharacterRange:NULL];
     NSRect selection=NSOffsetRect([layout boundingRectForGlyphRange:glyphs inTextContainer:text.textContainer],text.textContainerOrigin.x,text.textContainerOrigin.y);
     NSRect visible=text.visibleRect;
     if(!NSContainsRect(visible,selection)) fprintf(stderr,"SELECTION %s outside %s (box %s)\n",NSStringFromRect(selection).UTF8String,NSStringFromRect(visible).UTF8String,NSStringFromRect(owner.testDocumentBox.frame).UTF8String);
@@ -753,6 +754,8 @@ static void CheckTestDocument(TSMacroEditor *owner) {
     REQUIRE(owner.shortcutStatusMark.hidden && fabs(NSMaxY(box.frame)-(insertBottom-TSMacroTestDocumentGap))<.5 && fabs(NSMinY(box.frame)-(NSMaxY(test.frame)+TSMacroTestDocumentGap))<.5);
     REQUIRE(NSHeight(box.frame)>=TSMacroTestDocumentHeight-2*TSMacroTestDocumentGap+NSHeight(owner.shortcutStatus.frame));
     REQUIRE(fabs(NSMinX(box.frame)-TSDialogMargin)<.5 && fabs(NSMaxX(box.frame)-(NSWidth(main.bounds)-TSDialogMargin))<.5);
+    // The text keeps some room below the box's title, not right against it.
+    REQUIRE(box.contentViewMargins.height>=4);
     CheckTestDocumentSelectionVisible(owner);
 }
 // What Insert offers and does, and what the help button lists: the placeholders of a TeX macro

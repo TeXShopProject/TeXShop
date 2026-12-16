@@ -662,7 +662,8 @@ static const CGFloat TSMacroTestDocumentGap = 8;
     box.boxType = NSBoxPrimary;
     box.titlePosition = NSAtTop;
     box.title = NSLocalizedString(@"Test Document", @"Macro editor › the title of the text Test inserts a macro into");
-    box.contentViewMargins = NSMakeSize(0, 0);
+    // A little room between the title and the text, as in Settings › LaTeX Panel.
+    box.contentViewMargins = NSMakeSize(0, 6);
     box.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
     TSTestDocumentView *document = [[TSTestDocumentView alloc] initWithFrame:box.contentView.bounds];
     document.identifier = @"macro.testDocument.text";

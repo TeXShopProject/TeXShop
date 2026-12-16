@@ -649,12 +649,32 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	}
 }
 
+- (void)keyWindowDidChange:(NSNotification *)notification
+{
+	NSWindow *window = [notification object];
+	Class settings = NSClassFromString(@"TSSettingsWindow");
+	NSPanel *panel = (NSPanel *)[self window];
+	if (settings == nil || ![window isKindOfClass:settings] || ![panel isKindOfClass:[NSPanel class]])
+		return;
+	BOOL key = [[notification name] isEqualToString:NSWindowDidBecomeKeyNotification];
+	if ([panel isFloatingPanel] != !key)
+		[panel setFloatingPanel:!key];
+	if (key)
+		[window orderFront:nil];
+}
+
 - (void)windowDidLoad
 {
 	NSInteger			i;
 	NSPoint		aPoint;
 
 	[super windowDidLoad];
+	// The panel floats over documents, not over Settings: while Settings is the key window the panel is an ordinary
+	// window, and the one clicked last is in front.
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyWindowDidChange:)
+												 name:NSWindowDidBecomeKeyNotification object:nil];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyWindowDidChange:)
+												 name:NSWindowDidResignKeyNotification object:nil];
 	[[NSNotificationCenter defaultCenter] addObserver: self selector:@selector(panelDidMove:)
 												 name:NSWindowDidMoveNotification object:[self window]];
 	[[NSNotificationCenter defaultCenter] addObserver: self selector:@selector(panelWillClose:)

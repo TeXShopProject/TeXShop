@@ -318,7 +318,7 @@
 "note" = "メモ";
 "Insert" = "挿入";
 /* Macro editor › the title of the text Test inserts a macro into */
-"Test Document" = "テスト用の書類";
+"Test Document" = "試し書き";
 /* Macro editor › the title of Test while the selected macro is an AppleScript one, which it runs */
 "Run Script" = "スクリプトを実行";
 "Add" = "追加";

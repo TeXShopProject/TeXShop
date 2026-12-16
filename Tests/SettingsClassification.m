@@ -157,9 +157,9 @@ int main(int argc,char **argv){@autoreleasepool{
   for(NSString *identifier in [[categoryControls allKeys] sortedArrayUsingSelector:@selector(compare:)])printf("CONTROL %s %s\n",identifier.UTF8String,category.UTF8String);
   NSView *v=[panes[category] view];NSWindow *w=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,1200,900) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
   NSView *content=w.contentView;if(content==nil)abort();[content addSubview:v];NSLayoutConstraint *width=[v.widthAnchor constraintEqualToConstant:700];[NSLayoutConstraint activateConstraints:@[width,[v.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],[v.topAnchor constraintEqualToAnchor:content.topAnchor]]];
-  for(NSNumber *size in ([category isEqual:@"keyboard"] ? @[@570,@660,@700,@960] : [category isEqual:@"latexpanel"] ? @[@872,@960] : @[@570,@700,@960]))for(NSAppearanceName appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
+  for(NSNumber *size in ([category isEqual:@"keyboard"] ? @[@570,@660,@700,@960] : [category isEqual:@"latexpanel"] ? @[@960,@1040] : @[@570,@700,@960]))for(NSAppearanceName appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
    width.constant=size.doubleValue;w.appearance=[NSAppearance appearanceNamed:appearance];[w.contentView layoutSubtreeIfNeeded];Geometry(v);
-   if(argc>3 && (size.integerValue==570 || size.integerValue==700 || (size.integerValue==872 && [category isEqual:@"latexpanel"])))SaveImage(v,[Argument(argv[3]) stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@-%@.png",category,appearance,size]]);
+   if(argc>3 && (size.integerValue==570 || size.integerValue==700 || (size.integerValue==960 && [category isEqual:@"latexpanel"])))SaveImage(v,[Argument(argv[3]) stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@-%@.png",category,appearance,size]]);
    if([category isEqual:@"latexpanel"]){
     // A button chosen whose shape shows its picture: the sample of the icon stays inside the fields' right edge, and the
     // titles of the columns of shapes are whole (audit 1-9).
