@@ -34,6 +34,11 @@
 - (nullable id)document;
 @end
 
+// The test document of Settings (TSTestDocumentView), found by its class name: the panel is also built without it.
+@protocol TSLaTeXPanelTestDocument
+- (BOOL)insertSpecial:(NSString *)string undoActionName:(nullable NSString *)undoActionName;
+@end
+
 // The buttons of the panel: a frame with rounded corners as large as the button, filled under the pointer
 // and when pressed, or drawn as a thin outline all the time when LPanelOutlines is NO. The buttons come from
 // the compiled panels as NSButtonCell; they become this class, which adds no storage of its own.
@@ -854,13 +859,46 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 // source window to insert in, or when the source refused the change (§3.2, whether it was inserted).
 - (BOOL)insert:(NSString *)command
 {
-	NSWindow *target = [[self class] sourceWindowToInsertInOf:[NSApp orderedWindows]];
+	NSArray<NSWindow *> *ordered = [NSApp orderedWindows];
+	NSView *testDocument = [[self class] testDocumentToInsertInOf:ordered];
+	if (testDocument != nil)
+		return [(id<TSLaTeXPanelTestDocument>)testDocument insertSpecial:command undoActionName:NSLocalizedString(@"LaTeX Panel", @"LaTeX Panel")];
+	NSWindow *target = [[self class] sourceWindowToInsertInOf:ordered];
 	if (target == nil)
 		return NO;
 	TSSpecialInsertionOutcome *outcome = [[TSSpecialInsertionOutcome alloc] init];
 	[[NSNotificationCenter defaultCenter] postNotificationName:@"completionpanel" object:command
 													  userInfo:@{TSSpecialInsertionOutcomeKey: outcome, TSSpecialInsertionTargetWindowKey: target}];
 	return outcome.inserted;
+}
+
+// The test document shown in the window in front, the panels passed over (Settings › LaTeX Panel, say): what is tried
+// there goes where it is looked at, not to a source window behind.
++ (nullable NSView *)testDocumentToInsertInOf:(NSArray<NSWindow *> *)orderedWindows
+{
+	Class testDocument = NSClassFromString(@"TSTestDocumentView");
+	if (testDocument == Nil)
+		return nil;
+	for (NSWindow *window in orderedWindows) {
+		if (![window isVisible] || [window isKindOfClass:[NSPanel class]])
+			continue;
+		return [self shownView:testDocument in:window.contentView];
+	}
+	return nil;
+}
+
++ (nullable NSView *)shownView:(Class)viewClass in:(nullable NSView *)view
+{
+	if (view == nil || [view isHiddenOrHasHiddenAncestor])
+		return nil;
+	if ([view isKindOfClass:viewClass])
+		return NSIsEmptyRect([view visibleRect]) || ![view respondsToSelector:@selector(insertSpecial:undoActionName:)] ? nil : view;
+	for (NSView *subview in view.subviews) {
+		NSView *found = [self shownView:viewClass in:subview];
+		if (found != nil)
+			return found;
+	}
+	return nil;
 }
 
 + (nullable NSWindow *)sourceWindowToInsertInOf:(NSArray<NSWindow *> *)orderedWindows
