@@ -1482,6 +1482,19 @@
    "pt-PT": "Forma de declaração",
    "ro": "Formă de declarație",
    "zh_CN": "声明形式"
+  },
+  "Symbols.50/mid": {
+   "Base": "Vertical bar (set builder, divides)",
+   "de": "Senkrechter Strich (Mengenbildung, teilt)",
+   "es": "Barra vertical (conjuntos, divide)",
+   "fr": "Barre verticale (ensemble, divise)",
+   "it": "Barra verticale (insiemi, divide)",
+   "ko": "세로선(집합 조건, 나누어떨어짐)",
+   "nl": "Verticale streep (verzameling, deelt)",
+   "pt": "Barra vertical (conjuntos, divide)",
+   "pt-PT": "Barra vertical (conjuntos, divide)",
+   "ro": "Bară verticală (mulțimi, divide)",
+   "zh_CN": "竖线（集合分隔、整除）"
   }
  }
 }

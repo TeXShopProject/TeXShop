@@ -8095,6 +8095,33 @@
 							<string>Symbols.50/mid</string>
 							<key>Picture</key>
 							<string>sn50</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Vertical bar (set builder, divides)</string>
+								<key>de</key>
+								<string>Senkrechter Strich (Mengenbildung, teilt)</string>
+								<key>es</key>
+								<string>Barra vertical (conjuntos, divide)</string>
+								<key>fr</key>
+								<string>Barre verticale (ensemble, divise)</string>
+								<key>it</key>
+								<string>Barra verticale (insiemi, divide)</string>
+								<key>ja</key>
+								<string>縦線（集合の区切り・割り切る）</string>
+								<key>ko</key>
+								<string>세로선(집합 조건, 나누어떨어짐)</string>
+								<key>nl</key>
+								<string>Verticale streep (verzameling, deelt)</string>
+								<key>pt</key>
+								<string>Barra vertical (conjuntos, divide)</string>
+								<key>pt-PT</key>
+								<string>Barra vertical (conjuntos, divide)</string>
+								<key>ro</key>
+								<string>Bară verticală (mulțimi, divide)</string>
+								<key>zh_CN</key>
+								<string>竖线（集合分隔、整除）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>

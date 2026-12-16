@@ -81,7 +81,7 @@ EXPECTED = {
                'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
                          'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
                          'Typeface': [21, 22, 23], 'Customized': list(range(18, 30))},
-               'Usage': 114},
+               'Usage': 115},
 }
 if layout.get('Version') not in EXPECTED:
     sys.exit('FAIL: the layout file is %s: add what it has to EXPECTED in %s' % (layout.get('Version'), Path(__file__).name))
