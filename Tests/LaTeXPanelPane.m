@@ -971,7 +971,8 @@ static void CheckPanel(NSString *nib)
 		id screenObserver = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidChangeScreenNotification object:panelWindow queue:nil
 																		usingBlock:^(NSNotification *note) { windowScreenNotices++; }];
 		NSMatrix *functions = [panel valueForKey:@"functionsbuttonmatrix"], *customs = [panel valueForKey:@"custombuttonmatrix"];
-		CGFloat (^width)(void) = ^CGFloat { return NSWidth(pane.grid.cells.firstObject.frame); };
+		// The width of a cell of the grid as the panel makes it: Settings draws it magnified.
+		CGFloat (^width)(void) = ^CGFloat { return round(NSWidth(pane.grid.cells.firstObject.frame) / MAX(1, pane.grid.magnification)); };
 		CGFloat (^panelWidth)(void) = ^CGFloat { return functions.cellSize.width; };
 		BOOL (^same)(void) = ^BOOL { return panelWidth() == width() && customs.cellSize.width == width(); };
 		CGFloat (^kept)(void) = ^CGFloat { return [defaults floatForKey:@"PanelOriginX"]; };
