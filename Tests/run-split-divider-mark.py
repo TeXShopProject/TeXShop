@@ -53,7 +53,7 @@ MUTATIONS = {
     'placed-too-early': ('TSPreviewSplitDivider.m', '        [self performSelector:@selector(placeAfterWindowLayout) withObject:nil afterDelay:0 inModes:@[NSRunLoopCommonModes]];\n', ''),
     'put-back': ('TSPreviewSplitDivider.m', '    if (self.superview == nil)\n        return;\n    [self.window layoutIfNeeded];\n', '    [self.window layoutIfNeeded];\n'),
     'toolbar-unwatched': ('TSPreviewSplitDivider.m', '        [window addObserver:self forKeyPath:@"contentLayoutRect" options:0 context:TSSplitDividerMarkLayoutContext];\n        self.watchesWindow = YES;\n', ''),
-    'mark-left-behind': ('TSPreviewSplitDivider.m', '    [_mark removeFromSuperview];\n    [_settleTimer invalidate];\n', '    [_settleTimer invalidate];\n'),
+    'mark-left-behind': ('TSPreviewSplitDivider.m', '        [mark takeAway];\n', ''),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -77,7 +77,8 @@ def check(ok, message):
 full = text['TSFullSplitDivider.m']
 check(re.search(r'_lastFold = \[self fold\];\s*_mark = \[\[TSSplitDividerMark alloc\] initWithSplitView:splitView\];', full),
       'the divider of the single window has the mark')
-check('    [_mark removeFromSuperview];\n' in full, 'the single window takes its mark away with its divider')
+check('    TSSplitDividerMark *mark = _mark;\n' in full and '        [mark takeAway];\n' in full,
+      'the single window takes its mark away with its divider')
 
 # The Preview tells its paper and its backdrop, through the luminosity filter when its pages are shown dark,
 # and says when its paper changes; the source tells the background of its theme, not a flash of the

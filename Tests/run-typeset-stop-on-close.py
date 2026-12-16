@@ -33,10 +33,13 @@ static NSString *DraggedImagePath;
 // Whatever -close and quitting send to the objects around the document: each message is recorded.
 @interface Recorder : NSObject
 @property (copy) NSString *name;
+@property (strong) Recorder *previewSplitDivider;
+- (void)tearDown;
 @property (copy) NSString *CommandCompletionPath;
 - (id)toolbar;
 @end
 @implementation Recorder
+- (void)tearDown {}
 + (instancetype)named:(NSString *)name { Recorder *r = [self new]; r.name = name; return r; }
 + (instancetype)sharedInstance { return [self named:@"shared"]; }
 + (instancetype)sharedGlobalData { return nil; }
@@ -80,7 +83,7 @@ static NSString *DraggedImagePath;
 @property BOOL replacing;
 @property (copy) NSString *label;
 @property TSExperimentConsoleController *experimentConsole;
-@property Recorder *sourceStatusBar, *textStatistics, *pdfKitWindow, *logWindow;
+@property Recorder *sourceStatusBar, *textStatistics, *pdfKitWindow, *logWindow, *fullSplitDivider, *sourceSplitDivider;
 @property id myPDFKitView, myPDFKitView2, pdfActivity;
 @property NSTimer *tagTimer, *pdfRefreshTimer;
 @end

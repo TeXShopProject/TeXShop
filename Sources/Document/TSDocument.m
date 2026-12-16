@@ -511,6 +511,80 @@ withDarkColors = NO;
 	return result;
 }
 
+// Adds the objects that the instance variables of a class (not of its superclasses) hold strongly to held; with
+// clear, the variables let go of them, so that held holds them. Weak properties are left out: their variables are
+// not read. Nothing is autoreleased, which would keep it in the pool of the thread.
+static void TSStrongObjectIvars(id object, Class cls, BOOL clear, NSMutableArray *held)
+{
+    NSMutableSet<NSString *> *weak = [[NSMutableSet alloc] init];
+    unsigned int count = 0;
+    objc_property_t *properties = class_copyPropertyList(cls, &count);
+    for (unsigned int i = 0; i < count; i++) {
+        char *isWeak = property_copyAttributeValue(properties[i], "W");
+        char *variable = property_copyAttributeValue(properties[i], "V");
+        NSString *name = variable != NULL ? [[NSString alloc] initWithUTF8String:variable] : nil;
+        if (isWeak != NULL && name != nil)
+            [weak addObject:name];
+        free(isWeak);
+        free(variable);
+    }
+    free(properties);
+    Ivar *ivars = class_copyIvarList(cls, &count);
+    for (unsigned int i = 0; i < count; i++) {
+        const char *type = ivar_getTypeEncoding(ivars[i]);
+        const char *variable = ivar_getName(ivars[i]);
+        NSString *name = variable != NULL ? [[NSString alloc] initWithUTF8String:variable] : nil;
+        if (type == NULL || type[0] != '@' || name == nil || [weak containsObject:name])
+            continue;
+        id value = object_getIvar(object, ivars[i]);
+        if (value == nil)
+            continue;
+        [held addObject:value];
+        if (clear)
+            object_setIvarWithStrongDefault(object, ivars[i], nil);
+    }
+    free(ivars);
+}
+
+// The variables of a document that it stops or closes when it goes away.
+static const char *const TSDocumentStoppedVariables[] = {"_tagTimer", "_pdfRefreshTimer", "_pdfKitWindow", "_htmlWindow", "_completionConnection"};
+
+// What a document stops and closes when it goes away, by the name of its variable; with everything, also
+// all the objects that its variables hold strongly, which they let go of. Retained for TSDocumentLetGo:
+// once it is handed over, nothing on this thread keeps them (#107).
+static void *TSDocumentHandOver(TSDocument *document, BOOL everything)
+{
+    NSMutableDictionary<NSString *, id> *objects = [[NSMutableDictionary alloc] init];
+    for (size_t i = 0; i < sizeof(TSDocumentStoppedVariables) / sizeof(TSDocumentStoppedVariables[0]); i++) {
+        Ivar ivar = class_getInstanceVariable([TSDocument class], TSDocumentStoppedVariables[i]);
+        NSString *name = [[NSString alloc] initWithUTF8String:TSDocumentStoppedVariables[i]];
+        id value = ivar != NULL ? object_getIvar(document, ivar) : nil;
+        if (value != nil && name != nil)
+            objects[name] = value;
+    }
+    if (everything) {
+        NSMutableArray *held = [[NSMutableArray alloc] init];
+        TSStrongObjectIvars(document, [TSDocument class], YES, held);
+        objects[@"held"] = held;
+    }
+    return (__bridge_retained void *)objects;
+}
+
+// On the main thread: the timers stop, the Preview and HTML windows close, and the connection of command
+// completion ends; then the objects handed over go away.
+static void TSDocumentLetGo(void *context)
+{
+    NSDictionary<NSString *, id> *objects = (__bridge_transfer NSDictionary *)context;
+    [objects[@"_tagTimer"] invalidate];
+    [objects[@"_pdfRefreshTimer"] invalidate];
+    [objects[@"_pdfKitWindow"] close];
+    [objects[@"_htmlWindow"] close];
+    id connection = objects[@"_completionConnection"];
+    [[connection sendPort] invalidate];
+    [[connection receivePort] invalidate];
+    [connection invalidate];
+}
+
 - (void)dealloc
 {
     [sourceFileMonitor stop];
@@ -540,17 +614,9 @@ withDarkColors = NO;
 	
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
 	[[NSNotificationCenter defaultCenter] removeObserver:pdfView];// mitsu 1.29 (O) need to remove here, otherwise updateCurrentPage fails
-	if (self.tagTimer != nil) {
-		[self.tagTimer invalidate];
-//		[self.tagTimer release];
-	}
-
     if ((self.pdfActivity != nil) && ([[NSProcessInfo processInfo] respondsToSelector: @selector(endActivity:)]))
         [[NSProcessInfo processInfo] endActivity: self.pdfActivity];
     self.pdfActivity = nil;
-	[self.pdfRefreshTimer invalidate];
-//	[self.pdfRefreshTimer release];
-	self.pdfRefreshTimer = nil;
 
     /*
 	[self.regularColorAttribute release];
@@ -596,16 +662,10 @@ withDarkColors = NO;
 	if (self.logExtension != nil)
 		[self.logExtension release];
 */
-    [self.pdfKitWindow close];
-    self.pdfKitWindow = nil;
-    self.myPDFKitView = nil;
-    self.myPDFKitView2 = nil;
-    [self.htmlWindow close];
-    self.htmlWindow = nil;
-	
-	[self invalidateCompletionConnection];
-    
-//	[myPDFKitView2 release];
+    // The timers, the windows and the connection are stopped and closed on the main thread. The last
+    // reference to a closed document can go away on another thread, such as the queue of NSDocument's file
+    // presenting: the objects of AppKit that the document holds then go away on the main thread too (#107).
+    TSLetGoOnMainThread(TSDocumentHandOver(self, ! NSThread.isMainThread), TSDocumentLetGo);
 
 //	[super dealloc];
 }
@@ -3950,6 +4010,11 @@ else {
     [self.logWindow close];
     [scrapPDFWindow close];
     [scrapWindow close];
+    // The dividers take what they put into the windows out again here, on the main thread: the last
+    // reference to the document can go away on another thread (#107).
+    [self.fullSplitDivider tearDown];
+    [self.sourceSplitDivider tearDown];
+    [self.pdfKitWindow.previewSplitDivider tearDown];
     // The shared color and font panels close only if this document's annotation toolbar opened
     // them and they still serve it (annotationWindowWillClose: above).
 	

@@ -50,7 +50,9 @@ static const CGFloat TSSplitPartMinimumWidth = 150;
 // The divider is being put in place by the closing or opening of a part.
 @property BOOL placingPart;
 @property BOOL keepingTextTops;
-@property (strong) TSSplitDividerMark *mark;
+@property (strong, nullable) TSSplitDividerMark *mark;
+// Whether the divider has been taken out of its window (tearDown).
+@property BOOL tornDown;
 @end
 
 static NSClipView *TSPartClip(PDFView *view)
@@ -239,15 +241,73 @@ static CGFloat TSSplitPartLength(NSSplitView *splitView, NSView *part)
     return self;
 }
 
+void TSLetGoOnMainThread(void *context, dispatch_function_t work)
+{
+    if (NSThread.isMainThread)
+        work(context);
+    else
+        dispatch_async_f(dispatch_get_main_queue(), context, work);
+}
+
+void TSRunHandedBlock(void *context)
+{
+    dispatch_block_t block = (__bridge_transfer dispatch_block_t)context;
+    block();
+}
+
+- (void)tearDown
+{
+    if (self.tornDown)
+        return;
+    self.tornDown = YES;
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self];
+    [self takeOutOfWindow];
+    self.settling = NO;
+}
+
+// The mark out of the window, a part closing or opening stopped, and the parts quiet during a drag
+// telling their frames again, on the main thread. The divider lets go here of the mark, the timer, the
+// parts of a drag going on and what it noted of the parts.
+- (void)takeOutOfWindow
+{
+    TSLetGoOnMainThread([self handOver], TSRunHandedBlock);
+}
+
+// What -takeOutOfWindow does, as a retained block that holds the only references to the mark, the timer,
+// the parts of a drag and the tables of the parts: once it is handed over, nothing on this thread keeps
+// them. The parts are looked up in the tables on the main thread: an array of them made here would hold
+// them in this thread's pool. Nothing here is autoreleased either.
+- (void *)handOver
+{
+    NSMapTable<PDFView *, TSPreviewSplitAnchor *> *anchors = _anchors;
+    NSMapTable<NSTextView *, TSTextSplitAnchor *> *textAnchors = _textAnchors;
+    NSArray<PDFView *> *dragParts = _dragParts;
+    TSSplitDividerMark *mark = _mark;
+    NSTimer *timer = _settleTimer;
+    _anchors = [[NSMapTable alloc] initWithKeyOptions:NSPointerFunctionsWeakMemory valueOptions:NSPointerFunctionsStrongMemory capacity:0];
+    _textAnchors = [[NSMapTable alloc] initWithKeyOptions:NSPointerFunctionsWeakMemory valueOptions:NSPointerFunctionsStrongMemory capacity:0];
+    _dragParts = nil;
+    _mark = nil;
+    _settleTimer = nil;
+    dispatch_block_t block = ^{
+        [timer invalidate];
+        for (PDFView *view in anchors.keyEnumerator.allObjects)
+            if ([anchors objectForKey:view].quiet)
+                view.postsFrameChangedNotifications = YES;
+        // Let go of here, with the block.
+        (void)textAnchors.count;
+        (void)dragParts.count;
+        [mark takeAway];
+    };
+    return (__bridge_retained void *)[block copy];
+}
+
 - (void)dealloc
 {
-    [_mark removeFromSuperview];
-    [_settleTimer invalidate];
-    [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [NSNotificationCenter.defaultCenter removeObserver:self];
-    for (PDFView *view in self.anchors.keyEnumerator.allObjects)
-        if ([self.anchors objectForKey:view].quiet)
-            view.postsFrameChangedNotifications = YES;
+    if (!_tornDown)
+        [self takeOutOfWindow];
 }
 
 // The split view whose divider the last press of the mouse button was on, if any.
@@ -767,10 +827,12 @@ static const CGFloat TSSplitDividerMarkCorner = 10;
 @property (strong) NSArray<NSView *> *watchedParts;
 // The split view watched for a move to another view: when the sides of the single window are switched,
 // the split view of the Preview moves to another view at the same size, and no part changes its frame.
-@property (strong) NSSplitView *watchedSplitView;
+@property (strong, nullable) NSSplitView *watchedSplitView;
 // Whether the mark watches the content layout rectangle of its window: when the toolbar is shown or
 // hidden, the band under it changes with no change of any frame (#93).
 @property BOOL watchesWindow;
+// Whether the mark has been taken away with its divider (takeAway).
+@property BOOL takenAway;
 @end
 
 static void *TSSplitDividerMarkHiddenContext = &TSSplitDividerMarkHiddenContext;
@@ -893,6 +955,19 @@ static const double TSSplitGripContrast = 3;
     [_watchedSplitView removeObserver:self forKeyPath:@"superview" context:TSSplitDividerMarkSuperviewContext];
 }
 
+- (void)takeAway
+{
+    self.takenAway = YES;
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self];
+    for (NSView *part in self.watchedParts)
+        [part removeObserver:self forKeyPath:@"hidden" context:TSSplitDividerMarkHiddenContext];
+    self.watchedParts = @[];
+    [self.watchedSplitView removeObserver:self forKeyPath:@"superview" context:TSSplitDividerMarkSuperviewContext];
+    self.watchedSplitView = nil;
+    [self removeFromSuperview];
+}
+
 - (void)watchParts:(NSArray<NSView *> *)parts
 {
     if ([parts isEqualToArray:self.watchedParts ?: @[]])
@@ -986,6 +1061,8 @@ static const double TSSplitGripContrast = 3;
 
 - (void)place
 {
+    if (self.takenAway)
+        return;
     NSSplitView *splitView = self.splitView;
     NSView *superview = splitView.superview;
     NSArray<NSView *> *parts = splitView.subviews;
