@@ -24,7 +24,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)reloadFromDefaults;
 /// Saves what is typed in the cell being edited, which stays in editing (Settings leaving the window or quitting).
 - (void)commitPendingEdit;
-/// Ends the editing of a cell without saving it or asking anything (quitting, after commitPendingEdit).
+/// Ends the editing of a cell without saving it or asking anything, and takes away a new row without an extension
+/// (closing Settings or quitting, after commitPendingEdit).
 - (void)abortEditing;
 - (IBAction)add:(nullable id)sender;
 - (IBAction)delete:(nullable id)sender;

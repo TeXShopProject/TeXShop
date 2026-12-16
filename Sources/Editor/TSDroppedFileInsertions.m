@@ -58,7 +58,7 @@ NSArray<NSString *> *TSDroppedFileExtensionsFromText(NSString *text)
 
 static NSString *TSDroppedFileFallbackOtherInsertion(void) { return @"\\input{%r}\n"; }
 
-// The rows of a value, or nil when not one row of it can be read; otherInsertion is for a value without the row of
+// The rows of a value, or nil when it gives neither a row with an extension nor the row of other files; otherInsertion is for a value without the row of
 // other files.
 static NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsReadFrom(id propertyList, NSString *otherInsertion)
 {
@@ -70,15 +70,15 @@ static NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsReadFrom(id pro
         if (![item isKindOfClass:NSDictionary.class]) continue;
         id extensions = item[TSDroppedFileExtensionsField], insertion = item[TSDroppedFileInsertionField];
         if (![extensions isKindOfClass:NSString.class] || ![insertion isKindOfClass:NSString.class]) continue;
-        readable = YES;
         if ([[extensions stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] isEqualToString:TSDroppedFileOtherExtensions]) {
             if (other == nil) other = [TSDroppedFileInsertion otherWithInsertion:insertion];
+            readable = YES;
             continue;
         }
         NSMutableArray<NSString *> *own = [NSMutableArray array];
         for (NSString *extension in TSDroppedFileExtensionsFromText(extensions))
             if (![named containsObject:extension]) { [own addObject:extension]; [named addObject:extension]; }
-        if (own.count) [rows addObject:[[TSDroppedFileInsertion alloc] initWithExtensions:own insertion:insertion]];
+        if (own.count) { [rows addObject:[[TSDroppedFileInsertion alloc] initWithExtensions:own insertion:insertion]]; readable = YES; }
     }
     if (!readable) return nil;
     [rows addObject:other ?: [TSDroppedFileInsertion otherWithInsertion:otherInsertion]];

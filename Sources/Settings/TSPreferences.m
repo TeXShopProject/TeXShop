@@ -3157,7 +3157,9 @@ A tag of 0 means "no", a tag of 1 means "yes".
     if (showError && _prefsWindow.attachedSheet != nil) return NO;
     // What is typed in LaTeX Panel and in the list of dropped files is saved, not checked.
     [self.latexPanelPane commitPendingEdit];
+    // The list of dropped files asks nothing then: extensions another row has stay where they are.
     [self.droppedFiles commitPendingEdit];
+    [self.droppedFiles abortEditing];
     BOOL valid = YES;
     for (NSControl *field in self.inputRules) {
         if (field.currentEditor != nil && ![self commitPreferenceField:field showError:showError reflect:showError]) {
@@ -3243,7 +3245,6 @@ A tag of 0 means "no", a tag of 1 means "yes".
     [self finishPreferenceEditing:NO];
     // Do not invoke formatter delegates or actions that could display a sheet.
     for (NSControl *field in self.inputRules) [field abortEditing];
-    [self.droppedFiles abortEditing];
     [self tearDownPreferenceEditing];
 }
 

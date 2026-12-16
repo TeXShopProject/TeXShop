@@ -331,6 +331,8 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
     } else {
         [self.tableView scrollRowToVisible:row];
         [self.tableView editColumn:column row:row withEvent:nil select:NO];
+        // Ending the editing of the extensions may ask about moving them: then nothing is inserted.
+        if (self.asking) return;
         editor = (NSTextView *)[self editedField].currentEditor;
         editor.selectedRange = NSMakeRange(editor.string.length, 0);
     }
@@ -392,6 +394,12 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
     NSInteger row = [self.tableView rowForView:field];
     [field abortEditing];
     [self reloadRow:row];
+    // A new row left without an extension goes at once: Settings is closing.
+    if (row >= 0 && (NSUInteger)row < self.mutableRows.count && !self.mutableRows[(NSUInteger)row].isOther && self.mutableRows[(NSUInteger)row].extensions.count == 0) {
+        [self.mutableRows removeObjectAtIndex:(NSUInteger)row];
+        [self.tableView removeRowsAtIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] withAnimation:NSTableViewAnimationEffectNone];
+    }
+    [self updateControls];
 }
 
 - (void)commitPendingEdit

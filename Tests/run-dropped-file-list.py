@@ -21,6 +21,8 @@ mutations = {
     'selection-offered': (tokens, "        if ([item.representedObject isEqual:@\"#SEL#\"]) [menu removeItem:item];", '        (void)item;', 'Insert lists the slots'),
     'changed-while-asking': (controller, '    [table.window makeFirstResponder:table];\n    if (self.asking) return;\n    NSIndexSet *rows', '    [table.window makeFirstResponder:table];\n    NSIndexSet *rows', 'change nothing else'),
     'escape-keeps-new-row': (controller, '    [control abortEditing];\n    [self reloadRow:row];\n    [self.tableView.window makeFirstResponder:self.tableView];\n    [self dropUnfinishedRowLater];', '    [control abortEditing];\n    [self reloadRow:row];\n    [self.tableView.window makeFirstResponder:self.tableView];', 'Escape'),
+    'insert-while-asking': (controller, '        // Ending the editing of the extensions may ask about moving them: then nothing is inserted.\n        if (self.asking) return;\n', '', 'Cancel then leaves'),
+    'empty-rows-readable': (model, '![insertion isKindOfClass:NSString.class]) continue;\n', '![insertion isKindOfClass:NSString.class]) continue;\n        readable = YES;\n', 'name no extension'),
     'pending-edit-lost': (controller, '        if ([insertion isEqualToString:old.insertion]) return;\n        [self changeWithActionName', '        if (YES) return;\n        [self changeWithActionName', 'still being edited'),
     'broken-value-gives-international': (model, '    return TSDroppedFileInsertionsReadFrom([defaults objectForKey:TSDroppedFileInsertionsKey], TSDroppedFileOtherInsertion(registered)) ?: registered;', '    return TSDroppedFileInsertionsFromPropertyList([defaults objectForKey:TSDroppedFileInsertionsKey]);', 'registered rows'),
     'rows-not-striped': (controller, '    table.usesAlternatingRowBackgroundColors = YES;', '    table.usesAlternatingRowBackgroundColors = NO;', 'Neighboring rows'),
@@ -49,6 +51,10 @@ def run(replace=None):
 preferences = (root / 'Sources/Settings/TSPreferences.m').read_text(encoding='utf-8')
 first = preferences.split('- (void)registerFactoryDefaults', 1)[1].split('\n}\n', 1)[0]
 assert '[firstSettings removeObjectForKey:@"DroppedFileInsertions"];' in first and 'TSDroppedFileInsertionsKey = @"DroppedFileInsertions";' in (root / 'Sources/Editor/TSDroppedFileInsertions.m').read_text(encoding='utf-8') and 'setPersistentDomain:firstSettings' in first, 'first launch writes the rows of dropped files'
+# Closing Settings saves the text being typed in the list, then ends its editing without asking (TSPreferences.m).
+finish = preferences.split('- (BOOL)finishPreferenceEditing:(BOOL)showError', 1)[1].split('\n}\n', 1)[0]
+assert finish.index('[self.droppedFiles commitPendingEdit];') < finish.index('[self.droppedFiles abortEditing];') < finish.index('makeFirstResponder:nil'), 'closing Settings ends the editing of the list by asking'
+print('PASS: closing Settings saves the list and ends its editing without asking')
 print('PASS: the first launch registers the rows of dropped files and does not save them')
 result = run(); print(result.stdout, end=''); print(result.stderr, end='', file=sys.stderr)
 assert result.returncode == 0, 'dropped file list test failed'

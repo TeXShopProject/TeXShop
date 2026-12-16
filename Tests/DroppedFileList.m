@@ -89,6 +89,9 @@ int main(int argc, char **argv) { @autoreleasepool {
         [company setObject:@[@{@"Extensions": @"tex", @"Insertion": @"T"}] forKey:TSDroppedFileInsertionsKey];
         rows = TSDroppedFileInsertionsInDefaults(company);
         Check([ExtensionsOf(rows) isEqual:@"tex|*"] && [TSDroppedFileOtherInsertion(rows) isEqual:@"%!TEX root = %r\n"], @"A saved value without the row of other files takes the registered one, and no deleted row comes back");
+        [company setObject:@[@{@"Extensions": @" . 、 * ", @"Insertion": @"U"}] forKey:TSDroppedFileInsertionsKey];
+        rows = TSDroppedFileInsertionsInDefaults(company);
+        Check([TSDroppedFileInsertionForExtension(rows, @"png") isEqual:@"\\img*[c]{%r}\n"] && [TSDroppedFileOtherInsertion(rows) isEqual:@"%!TEX root = %r\n"], @"A saved value whose rows name no extension gives the registered rows");
     }
 
     // The list: the rows of FactoryDefaults, tokens, the row of other files.
@@ -232,6 +235,39 @@ int main(int argc, char **argv) { @autoreleasepool {
     Spin();
     [window.undoManager undo];
     Check([TSDroppedFileInsertionForExtension(TSDroppedFileInsertionsInDefaults(defaults), @"cls") isEqual:@"\\documentclass{%n}\n"], @"Undo takes it back");
+
+    // Closing Settings asks nothing: extensions another row has stay where they are, and a new row goes.
+    list.asked = nil;
+    NSString *kept = ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults));
+    [table editColumn:0 row:1 withEvent:nil select:YES];
+    editor = (NSTextView *)window.firstResponder;
+    [editor insertText:@"cls bib" replacementRange:editor.selectedRange];
+    [list commitPendingEdit];
+    [list abortEditing];
+    [window makeFirstResponder:nil];
+    Spin();
+    [list add:nil];
+    editor = (NSTextView *)window.firstResponder;
+    [editor insertText:@"bib" replacementRange:editor.selectedRange];
+    [list commitPendingEdit];
+    [list abortEditing];
+    [window makeFirstResponder:nil];
+    Spin();
+    Check(list.asked == nil && [ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:kept] && table.numberOfRows == 7, @"Closing Settings asks nothing, moves no extension and takes the new row away");
+
+    // Insert that ends the editing of extensions another row has inserts nothing while the question waits.
+    list.answerLater = YES; list.asked = nil;
+    [table editColumn:0 row:1 withEvent:nil select:YES];
+    editor = (NSTextView *)window.firstResponder;
+    [editor insertText:@"cls bib" replacementRange:editor.selectedRange];
+    NSMenuItem *slot = [NSMenuItem new]; slot.representedObject = @"%r";
+    [list insertSymbol:slot];
+    BOOL insertedWhileAsking = [[list.tableView.window.firstResponder isKindOfClass:NSTextView.class] ? ((NSTextView *)list.tableView.window.firstResponder).string : @"" containsString:@"%r"];
+    Check(list.pendingAnswer != nil && !insertedWhileAsking, @"Insert that asks about moving extensions inserts nothing");
+    list.pendingAnswer(NO); list.pendingAnswer = nil; list.answerLater = NO;
+    [window makeFirstResponder:nil];
+    Spin();
+    Check([ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:kept] && [TSDroppedFileInsertionForExtension(TSDroppedFileInsertionsInDefaults(defaults), @"cls") isEqual:@"\\documentclass{%n}\n"], @"Cancel then leaves the rows and the text as they were");
 
     // While the question about moving extensions waits, nothing else changes the rows; the answer goes to the row edited.
     list.answerLater = YES; list.asked = nil;
