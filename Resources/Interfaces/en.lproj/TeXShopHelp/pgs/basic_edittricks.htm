@@ -63,7 +63,7 @@
 
 <h2>Dropping files on the source</h2>
 
-<p>Drag a file from the Finder onto the source to insert a command for it:</p>
+<p>Drag files from the Finder onto the source to insert a command for each. What is inserted for each extension is set in Settings › Editor › Dropping Files; by default:</p>
 
 <table>
 <tr><th>File</th><th>Inserted command</th></tr>
@@ -75,9 +75,9 @@
 <tr><td>other files, such as .tex</td><td><code>\input{<var>path</var>}</code></td></tr>
 </table>
 
-<p>Here <var>path</var> is the path of the file from the folder of the source file, and <var>name</var> is the file name without its extension. A dropped alias is replaced by the file it stands for, which TeX could not find by itself. A file whose path contains a space is not inserted; TeXShop shows a warning instead.</p>
+<p>Here <var>path</var> is the path of the file from the folder of the source file, and <var>name</var> is the file name without its extension. A dropped alias is replaced by the file it stands for, which TeX could not find by itself. When several files are dropped at once, the text of each is inserted in turn, separated by line breaks.</p>
 
-<p>To insert something else for a kind of file, open the Macro Editor (Macros › Open Macro Editor...) and add a submenu named <code>Drag &amp; Drop</code>. In it, add an item named after the extension, such as <code>.pdf</code>, whose content is the text to insert, for example <code>\includegraphics[#INS#]{%r}</code>; an item named <code>.*</code> is used for every other extension, one that has no item of its own and is not in the table above. The content can use these abbreviations:</p>
+<p>Double-click a cell of the list to change it; separate several extensions with spaces. The last row, Other Files, is used for every file whose extension no row names. In the text, <code>#INS#</code> places the insertion point, and these abbreviations stand for the names of the dropped file:</p>
 
 <dl>
 <dt><code>%F</code></dt><dd>the full path of the dropped file</dd>

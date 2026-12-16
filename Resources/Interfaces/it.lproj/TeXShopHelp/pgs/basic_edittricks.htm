@@ -63,7 +63,7 @@
 
 <h2>Trascinare file sul sorgente</h2>
 
-<p>Trascina un file dal Finder sul sorgente per inserire un comando che lo riguarda:</p>
+<p>Trascina dei file dal Finder sul sorgente per inserire un comando per ciascuno. Che cosa si inserisce per ogni estensione si imposta in Impostazioni › Editor › Rilascio di file; in modo predefinito:</p>
 
 <table>
 <tr><th>File</th><th>Comando inserito</th></tr>
@@ -75,9 +75,9 @@
 <tr><td>altri file, come .tex</td><td><code>\input{<var>percorso</var>}</code></td></tr>
 </table>
 
-<p>Qui <var>percorso</var> è il percorso del file a partire dalla cartella del file sorgente, e <var>nome</var> è il nome del file senza estensione. Un alias trascinato viene sostituito dal file che rappresenta, che TeX non saprebbe trovare da solo. Un file il cui percorso contiene uno spazio non viene inserito; TeXShop mostra invece un avviso.</p>
+<p>Qui <var>percorso</var> è il percorso del file a partire dalla cartella del file sorgente, e <var>nome</var> è il nome del file senza estensione. Un alias trascinato viene sostituito dal file che rappresenta, che TeX non saprebbe trovare da solo. Se si rilasciano più file insieme, i testi di ciascuno vengono inseriti in ordine, separati da un a capo.</p>
 
-<p>Per inserire qualcos’altro per un tipo di file, apri l’Editor delle macro (Macro › Apri Editor delle macro...) e aggiungi un sottomenu chiamato <code>Drag &amp; Drop</code>. Al suo interno, aggiungi una voce chiamata come l’estensione, per esempio <code>.pdf</code>, il cui contenuto è il testo da inserire, per esempio <code>\includegraphics[#INS#]{%r}</code>; una voce chiamata <code>.*</code> vale per ogni altra estensione, cioè per quelle che non hanno una voce propria e non compaiono nella tabella qui sopra. Il contenuto può usare queste abbreviazioni:</p>
+<p>Fai doppio clic su una cella dell’elenco per modificarla; separa più estensioni con spazi. L’ultima riga, Altri file, vale per ogni file la cui estensione non compare in nessuna riga. Nel testo, <code>#INS#</code> indica il punto di inserimento, e queste abbreviazioni stanno per i nomi del file rilasciato:</p>
 
 <dl>
 <dt><code>%F</code></dt><dd>il percorso completo del file trascinato</dd>

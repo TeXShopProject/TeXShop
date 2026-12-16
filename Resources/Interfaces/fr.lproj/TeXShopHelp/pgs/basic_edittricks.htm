@@ -63,7 +63,7 @@
 
 <h2>Déposer des fichiers sur la source</h2>
 
-<p>Faites glisser un fichier depuis le Finder sur la source pour insérer une commande qui le concerne :</p>
+<p>Faites glisser des fichiers depuis le Finder sur la source pour insérer une commande pour chacun. Ce qui est inséré pour chaque extension se règle dans Réglages › Éditeur › Dépôt de fichiers ; par défaut :</p>
 
 <table>
 <tr><th>Fichier</th><th>Commande insérée</th></tr>
@@ -75,9 +75,9 @@
 <tr><td>autres fichiers, comme .tex</td><td><code>\input{<var>chemin</var>}</code></td></tr>
 </table>
 
-<p>Ici, <var>chemin</var> est le chemin du fichier depuis le dossier du fichier source, et <var>nom</var> est le nom du fichier sans son extension. Un alias déposé est remplacé par le fichier qu’il représente, que TeX ne pourrait pas trouver lui-même. Un fichier dont le chemin contient une espace n’est pas inséré ; TeXShop affiche un avertissement à la place.</p>
+<p>Ici, <var>chemin</var> est le chemin du fichier depuis le dossier du fichier source, et <var>nom</var> est le nom du fichier sans son extension. Un alias déposé est remplacé par le fichier qu’il représente, que TeX ne pourrait pas trouver lui-même. Si plusieurs fichiers sont déposés à la fois, les textes de chacun sont insérés à tour de rôle, séparés par des retours à la ligne.</p>
 
-<p>Pour insérer autre chose pour un type de fichier, ouvrez l’éditeur de macros (Macros › Ouvrir l'éditeur de macros...) et ajoutez un sous-menu nommé <code>Drag &amp; Drop</code>. Dans ce sous-menu, ajoutez un élément portant le nom de l’extension, comme <code>.pdf</code>, dont le contenu est le texte à insérer, par exemple <code>\includegraphics[#INS#]{%r}</code> ; un élément nommé <code>.*</code> sert pour toutes les autres extensions, celles qui n’ont pas d’élément propre et ne figurent pas dans le tableau ci-dessus. Le contenu peut utiliser ces abréviations :</p>
+<p>Double-cliquez sur une cellule de la liste pour la modifier ; séparez plusieurs extensions par des espaces. La dernière ligne, Autres fichiers, sert pour tout fichier dont aucune ligne ne nomme l’extension. Dans le texte, <code>#INS#</code> place le point d’insertion, et ces abréviations représentent les noms du fichier déposé :</p>
 
 <dl>
 <dt><code>%F</code></dt><dd>le chemin complet du fichier déposé</dd>

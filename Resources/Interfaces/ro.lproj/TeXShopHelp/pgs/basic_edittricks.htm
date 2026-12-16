@@ -63,7 +63,7 @@
 
 <h2>Plasarea fișierelor pe sursă</h2>
 
-<p>Trageți un fișier din Finder pe sursă pentru a insera o comandă pentru el:</p>
+<p>Trageți fișiere din Finder pe sursă pentru a insera câte o comandă pentru fiecare. Ce se inserează pentru fiecare extensie se stabilește în Configurări › Editor › „Plasarea fișierelor”; implicit:</p>
 
 <table>
 <tr><th>Fișier</th><th>Comanda inserată</th></tr>
@@ -75,9 +75,9 @@
 <tr><td>alte fișiere, cum ar fi .tex</td><td><code>\input{<var>cale</var>}</code></td></tr>
 </table>
 
-<p>Aici <var>cale</var> este calea fișierului pornind de la dosarul fișierului sursă, iar <var>nume</var> este numele fișierului fără extensie. Un alias plasat este înlocuit cu fișierul pe care îl reprezintă, pe care TeX nu l-ar putea găsi singur. Un fișier a cărui cale conține un spațiu nu este inserat; TeXShop afișează în schimb un avertisment.</p>
+<p>Aici <var>cale</var> este calea fișierului pornind de la dosarul fișierului sursă, iar <var>nume</var> este numele fișierului fără extensie. Un alias plasat este înlocuit cu fișierul pe care îl reprezintă, pe care TeX nu l-ar putea găsi singur. Când plasați mai multe fișiere deodată, textele fiecăruia sunt inserate pe rând, despărțite prin rânduri noi.</p>
 
-<p>Pentru a insera altceva pentru un anumit tip de fișier, deschideți Editorul de Macro (Macro › Deschideți Editorul de Macro...) și adăugați un submeniu numit <code>Drag &amp; Drop</code>. În el, adăugați un articol numit după extensie, cum ar fi <code>.pdf</code>, al cărui conținut este textul de inserat, de exemplu <code>\includegraphics[#INS#]{%r}</code>; un articol numit <code>.*</code> este folosit pentru orice altă extensie, care nu are un articol propriu și nu se află în tabelul de mai sus. Conținutul poate folosi aceste abrevieri:</p>
+<p>Faceți dublu clic pe o celulă a listei pentru a o modifica; separați mai multe extensii prin spații. Ultimul rând, „Alte fișiere”, este folosit pentru orice fișier a cărui extensie nu apare în niciun rând. În text, <code>#INS#</code> stabilește punctul de inserare, iar aceste abrevieri țin locul numelor fișierului plasat:</p>
 
 <dl>
 <dt><code>%F</code></dt><dd>calea completă a fișierului plasat</dd>

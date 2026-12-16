@@ -44,4 +44,25 @@ NSString *_Nullable TSDroppedFileInsertionForExtension(NSArray<TSDroppedFileInse
 /// What the row of other files inserts.
 NSString *TSDroppedFileOtherInsertion(NSArray<TSDroppedFileInsertion *> *rows);
 
+/// Set once the items of the Drag & Drop submenu of the Macros menu have been moved into the rows (TSMoveDragAndDropMacros).
+FOUNDATION_EXPORT NSString *const TSDragAndDropMacrosMovedKey;
+
+/// The rows with the items of the Drag & Drop submenus of `macros` (the Macros menu as TSMacroMenuController reads it),
+/// which a drop used before these rows: an item named after an extension, such as .pdf, takes the extension out of its
+/// row into a row of its own (items with the same text in one row), and the item .* gives the text of the row of other
+/// files. As before, the first item of a name counts, and a name that no file's extension could match (with capitals or
+/// a second dot) is left out, as is a name the rows would read as other extensions (with a space or a comma). `rows`
+/// themselves when there is no such item.
+NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsTakingMacros(NSArray<TSDroppedFileInsertion *> *rows,
+                                                                      NSDictionary<NSString *, id> *_Nullable macros);
+/// The macros of every engine in `folder` that has them, those of LaTeX first, then plain TeX, BibTeX, MakeIndex and
+/// MetaPost, a file that `isMissing` (TSLibraryPathIsMissing) leaves out; nil when a file is there that cannot be read or
+/// that `check` does not pass now (it may be being saved or be a link to a file that is away; the next launch tries again).
+NSArray<NSDictionary<NSString *, id> *> *_Nullable TSDragAndDropMacroSets(NSString *folder, BOOL (^check)(NSData *data),
+                                                                        BOOL (^isMissing)(NSString *path));
+/// Once: the rows of `defaults` saved with the items of the Drag & Drop submenus of `macroSets` (TSDragAndDropMacroSets),
+/// so that a drop inserts what it did; for an extension that the engines give different texts, the first counts. Nothing
+/// is done while the macros could not be read (nil).
+void TSMoveDragAndDropMacros(NSUserDefaults *defaults, NSArray<NSDictionary<NSString *, id> *> *_Nullable macroSets);
+
 NS_ASSUME_NONNULL_END

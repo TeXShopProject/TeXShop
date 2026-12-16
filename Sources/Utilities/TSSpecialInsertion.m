@@ -71,16 +71,17 @@ NSString *const TSSpecialInsertionTargetWindowKey = @"TSSpecialInsertionTargetWi
 @end
 
 @interface TSSpecialInsertionResult ()
-- (instancetype)initWithText:(NSString *)text insertionPoint:(NSUInteger)insertionPoint;
+- (instancetype)initWithText:(NSString *)text insertionPoint:(NSUInteger)insertionPoint hasInsertionMark:(BOOL)hasInsertionMark;
 @end
 
 @implementation TSSpecialInsertionResult
 
-- (instancetype)initWithText:(NSString *)text insertionPoint:(NSUInteger)insertionPoint
+- (instancetype)initWithText:(NSString *)text insertionPoint:(NSUInteger)insertionPoint hasInsertionMark:(BOOL)hasInsertionMark
 {
 	if ((self = [super init])) {
 		_text = [text copy];
 		_insertionPoint = insertionPoint;
+		_hasInsertionMark = hasInsertionMark;
 	}
 	return self;
 }
@@ -165,7 +166,38 @@ TSSpecialInsertionResult *TSExpandSpecialInsertion(TSSpecialInsertionTemplate *i
 	}
 	NSString *filteredBefore = filter != nil ? filter(before) : before, *filteredAfter = filter != nil ? filter(after) : after;
 	NSString *text = [filteredBefore stringByAppendingString:filteredAfter];
-	return [[TSSpecialInsertionResult alloc] initWithText:text insertionPoint:pointFound ? [filteredBefore length] : [text length]];
+	return [[TSSpecialInsertionResult alloc] initWithText:text insertionPoint:pointFound ? [filteredBefore length] : [text length]
+										   hasInsertionMark:pointFound];
+}
+
+TSSpecialInsertionTemplate *TSJoinedSpecialInsertion(NSArray<TSSpecialInsertionTemplate *> *insertions, NSString *selection,
+													 NSString *(^clipboard)(void))
+{
+	if ([insertions count] == 1)
+		return insertions[0];
+	__block NSString *pasted = nil;
+	NSString *(^pastedOnce)(void) = ^NSString * {
+		if (pasted == nil)
+			pasted = clipboard != nil ? clipboard() : @"";
+		return pasted;
+	};
+	// Each read alone, its text put in as data: the slots of one file are never read in another's text.
+	NSMutableString *text = [NSMutableString string];
+	NSUInteger point = NSNotFound;
+	for (TSSpecialInsertionTemplate *insertion in insertions) {
+		TSSpecialInsertionResult *result = TSExpandSpecialInsertion(insertion, selection, pastedOnce, nil);
+		if ([text length] > 0 && ![text hasSuffix:@"\n"] && ![text hasSuffix:@"\r"])
+			[text appendString:@"\n"];
+		if (point == NSNotFound && result.hasInsertionMark)
+			point = [text length] + result.insertionPoint;
+		[text appendString:result.text];
+	}
+	if (point == NSNotFound)
+		return [TSSpecialInsertionTemplate templateWithData:text];
+	NSArray<TSSpecialInsertionPiece *> *pieces = @[[TSSpecialInsertionPiece dataPiece:[text substringToIndex:point]],
+													 [TSSpecialInsertionPiece templatePiece:@"#INS#"],
+													 [TSSpecialInsertionPiece dataPiece:[text substringFromIndex:point]]];
+	return [[TSSpecialInsertionTemplate alloc] initWithPieces:pieces slots:nil];
 }
 
 NSString *TSSpecialInsertionClipboardText(void)

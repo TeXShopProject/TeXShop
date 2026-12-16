@@ -64,7 +64,7 @@
 
 <h2>Soltar archivos sobre el código fuente</h2>
 
-<p>Arrastre un archivo desde el Finder hasta el código fuente para insertar un comando que lo use:</p>
+<p>Arrastre archivos desde el Finder hasta el código fuente para insertar un comando para cada uno. Lo que se inserta para cada extensión se ajusta en Ajustes › Editor › Soltar archivos; de forma predeterminada:</p>
 
 <table>
 <tr><th>Archivo</th><th>Comando insertado</th></tr>
@@ -76,9 +76,9 @@
 <tr><td>otros archivos, como .tex</td><td><code>\input{<var>ruta</var>}</code></td></tr>
 </table>
 
-<p>Aquí <var>ruta</var> es la ruta del archivo desde la carpeta del archivo fuente, y <var>nombre</var> es el nombre del archivo sin su extensión. Un alias soltado se sustituye por el archivo que representa, que TeX no podría encontrar por sí mismo. Un archivo cuya ruta contiene un espacio no se inserta; TeXShop muestra un aviso en su lugar.</p>
+<p>Aquí <var>ruta</var> es la ruta del archivo desde la carpeta del archivo fuente, y <var>nombre</var> es el nombre del archivo sin su extensión. Un alias soltado se sustituye por el archivo que representa, que TeX no podría encontrar por sí mismo. Si se sueltan varios archivos a la vez, los textos de cada uno se insertan por orden, separados por saltos de línea.</p>
 
-<p>Para insertar otra cosa para un tipo de archivo, abra el editor de macros (Macros › Abrir editor de macros...) y añada un submenú llamado <code>Drag &amp; Drop</code>. En él, añada un elemento con el nombre de la extensión, como <code>.pdf</code>, cuyo contenido sea el texto que se va a insertar, por ejemplo <code>\includegraphics[#INS#]{%r}</code>; un elemento llamado <code>.*</code> se usa para todas las demás extensiones, las que no tienen un elemento propio ni están en la tabla anterior. El contenido puede usar estas abreviaturas:</p>
+<p>Haga doble clic en una celda de la lista para cambiarla; separe varias extensiones con espacios. La última fila, Otros archivos, se usa para todo archivo cuya extensión no nombra ninguna fila. En el texto, <code>#INS#</code> coloca el punto de inserción, y estas abreviaturas representan los nombres del archivo soltado:</p>
 
 <dl>
 <dt><code>%F</code></dt><dd>la ruta completa del archivo soltado</dd>

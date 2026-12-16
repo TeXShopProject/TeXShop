@@ -68,6 +68,7 @@
 #import "TSSystemShortcuts.h"
 #import "TSApplication.h"
 #import "TSPreferenceLaunch.h"
+#import "TSDroppedFileInsertions.h"
 #import "TSMultipleReplaceMenu.h"
 #import "TSTeXRootSearchEntry.h"
 #import "TSHelpAnchor.h"
@@ -867,7 +868,12 @@ static void TSInstallTestDocumentStyle(void)
     TSSettingsRememberLaunchValue(TSQuitAlwaysKeepsWindowsKey,
         @(TSQuitWindowsChoiceInDomain([SUD persistentDomainForName:NSBundle.mainBundle.bundleIdentifier ?: @"TeXShop"])));
     
-	[[TSMacroMenuController sharedInstance] loadMacros];
+	TSMacroMenuController *macroMenu = [TSMacroMenuController sharedInstance];
+	[macroMenu loadMacros];
+	// Once: what the Drag & Drop submenus of the Macros menu gave a drop goes into Settings > Editor > Dropping Files.
+	TSLibraryFileCheck macrosCheck = TSLibraryMacrosCheck();
+	TSMoveDragAndDropMacros(SUD, TSDragAndDropMacroSets([MacrosPath stringByStandardizingPath], ^BOOL(NSData *data) { return macrosCheck(data, nil); },
+		^BOOL(NSString *path) { return TSLibraryPathIsMissing(path); }));
 	[self finishAutoCompletionConfigure];
 	[self configureExternalEditor];
     [[TSColorSupport sharedInstance] updateBundledThemeColors];
