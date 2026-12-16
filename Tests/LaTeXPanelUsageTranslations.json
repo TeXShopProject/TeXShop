@@ -1651,6 +1651,58 @@
    "pt-PT": "Texto acima e abaixo",
    "ro": "Text deasupra și dedesubt",
    "zh_CN": "上下标注"
+  },
+  "Math.6/stirling1": {
+   "Base": "Stirling number of the first kind",
+   "de": "Stirling-Zahl erster Art",
+   "es": "Número de Stirling de primera especie",
+   "fr": "Nombre de Stirling de première espèce",
+   "it": "Numero di Stirling di prima specie",
+   "ko": "제1종 스털링 수",
+   "nl": "Stirlinggetal van de eerste soort",
+   "pt": "Número de Stirling de primeira espécie",
+   "pt-PT": "Número de Stirling de primeira espécie",
+   "ro": "Număr Stirling de speța întâi",
+   "zh_CN": "第一类斯特林数"
+  },
+  "Math.6/stirling2": {
+   "Base": "Stirling number of the second kind",
+   "de": "Stirling-Zahl zweiter Art",
+   "es": "Número de Stirling de segunda especie",
+   "fr": "Nombre de Stirling de seconde espèce",
+   "it": "Numero di Stirling di seconda specie",
+   "ko": "제2종 스털링 수",
+   "nl": "Stirlinggetal van de tweede soort",
+   "pt": "Número de Stirling de segunda espécie",
+   "pt-PT": "Número de Stirling de segunda espécie",
+   "ro": "Număr Stirling de speța a doua",
+   "zh_CN": "第二类斯特林数"
+  },
+  "Math.6/multiset": {
+   "Base": "Multiset coefficient",
+   "de": "Multimengen-Koeffizient",
+   "es": "Coeficiente multiconjunto",
+   "fr": "Coefficient multiensembliste",
+   "it": "Coefficiente multiinsieme",
+   "ko": "중복조합",
+   "nl": "Multisetcoëfficiënt",
+   "pt": "Coeficiente de multiconjunto",
+   "pt-PT": "Coeficiente de multiconjunto",
+   "ro": "Coeficient de multiset",
+   "zh_CN": "多重集组合数"
+  },
+  "Math.6/euler": {
+   "Base": "Eulerian number",
+   "de": "Euler-Zahl",
+   "es": "Número euleriano",
+   "fr": "Nombre eulérien",
+   "it": "Numero euleriano",
+   "ko": "오일러 수",
+   "nl": "Euleriaans getal",
+   "pt": "Número euleriano",
+   "pt-PT": "Número euleriano",
+   "ro": "Număr eulerian",
+   "zh_CN": "欧拉数"
   }
  }
 }
