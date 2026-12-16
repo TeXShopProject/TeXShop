@@ -94,6 +94,31 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check([TSDroppedFileInsertionForExtension(rows, @"png") isEqual:@"\\img*[c]{%r}\n"] && [TSDroppedFileOtherInsertion(rows) isEqual:@"%!TEX root = %r\n"], @"A saved value whose rows name no extension gives the registered rows");
     }
 
+    // The Drag & Drop submenu of the Macros menu, moved once into the rows: a drop inserts what it did.
+    {
+        NSDictionary *(^macros)(NSArray *) = ^NSDictionary *(NSArray *items) {
+            return @{@"submenu": @[@{@"name": @"Other", @"submenu": @[@{@"name": @".png", @"content": @"no"}]}, @{@"name": @"Drag & Drop", @"submenu": items}, @{@"name": @"Drag & Drop", @"submenu": @[@{@"name": @".pdf", @"content": @"late"}, @{@"name": @".bib", @"content": @"B"}]}]};
+        };
+        Check(TSDroppedFileInsertionsTakingMacros(factoryRows, nil) == factoryRows && TSDroppedFileInsertionsTakingMacros(factoryRows, @{@"submenu": @[@{@"name": @"Drag & Drop", @"submenu": @[@{@"name": @"pdf", @"content": @"x"}, @{@"name": @".PDF", @"content": @"x"}, @{@"name": @".tar.gz", @"content": @"x"}, @{@"name": @".a b", @"content": @"x"}, @{@"name": @".", @"content": @"x"}, @{@"name": @".png", @"submenu": @[]}]}]}) == factoryRows,
+              @"Without an item a drop could use, the rows stay as they are");
+        NSArray *moved = TSDroppedFileInsertionsTakingMacros(factoryRows, macros(@[@{@"name": @".pdf", @"content": @"\\includegraphics[#INS#]{%r}\n"}, @{@"name": @".sty", @"content": @"S"}, @{@"name": @".pdf", @"content": @"second"}, @{@"name": @".txt", @"content": @"S"}, @{@"name": @".*", @"content": @"%f"}, @{@"name": @".*", @"content": @"second"}]));
+        Check([ExtensionsOf(moved) isEqual:@"png jpg jpeg tif tiff eps ps|cls|bst|pdf|sty txt|bib|*"] && [TSDroppedFileInsertionForExtension(moved, @"pdf") isEqual:@"\\includegraphics[#INS#]{%r}\n"] && [TSDroppedFileInsertionForExtension(moved, @"txt") isEqual:@"S"] && [TSDroppedFileInsertionForExtension(moved, @"bib") isEqual:@"B"] && [TSDroppedFileInsertionForExtension(moved, @"png") isEqual:@"\\includegraphics[]{%r}\n"] && [TSDroppedFileOtherInsertion(moved) isEqual:@"%f"],
+              [@"The items take their extensions out of the rows, the first of a name counting, those of one text in one row, .* the row of other files: " stringByAppendingString:ExtensionsOf(moved)]);
+        NSArray *otherOnly = TSDroppedFileInsertionsTakingMacros(factoryRows, @{@"submenu": @[@{@"name": @"Drag & Drop", @"submenu": @[@{@"name": @".*", @"content": @"O"}]}]});
+        Check([ExtensionsOf(otherOnly) isEqual:ExtensionsOf(factoryRows)] && [TSDroppedFileOtherInsertion(otherOnly) isEqual:@"O"], @"The item .* alone changes only the row of other files");
+        TSMemoryDefaults *mover = [TSMemoryDefaults new];
+        [mover registerDefaults:factory];
+        TSMoveDragAndDropMacros(mover, nil);
+        Check(![mover boolForKey:TSDragAndDropMacrosMovedKey], @"Macros that could not be read are moved at a later launch");
+        TSMoveDragAndDropMacros(mover, @{@"submenu": @[]});
+        Check([mover boolForKey:TSDragAndDropMacrosMovedKey] && mover.values[TSDroppedFileInsertionsKey] == nil, @"Without a Drag & Drop submenu nothing is saved, and it is done");
+        [mover removeObjectForKey:TSDragAndDropMacrosMovedKey];
+        TSMoveDragAndDropMacros(mover, macros(@[@{@"name": @".tex", @"content": @"T"}]));
+        Check([mover boolForKey:TSDragAndDropMacrosMovedKey] && [ExtensionsOf(TSDroppedFileInsertionsInDefaults(mover)) isEqual:@"png jpg jpeg tif tiff eps ps|cls|sty|bst|tex|pdf|bib|*"], @"The items are saved in the rows, those of a later Drag & Drop submenu after");
+        TSMoveDragAndDropMacros(mover, macros(@[@{@"name": @".log", @"content": @"L"}]));
+        Check(TSDroppedFileInsertionForExtension(TSDroppedFileInsertionsInDefaults(mover), @"log") == nil, @"They are moved once only");
+    }
+
     // The list: the rows of FactoryDefaults, tokens, the row of other files.
     TestList *list = [[TestList alloc] initWithDefaults:defaults];
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 400) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];

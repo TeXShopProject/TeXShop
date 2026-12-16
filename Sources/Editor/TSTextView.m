@@ -682,61 +682,23 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 	return resolvedPath;
 }
 
-// What a file dropped inserts: the Drag & Drop macro for its extension, else the row of Settings › Editor › Dropping
-// Files that names it, else the macro for any file, else the row of other files (TSDroppedFileInsertions.h). The
-// template is read for the marks and the slots %F (the path), %f (the name), %n (the name without its extension), %e
-// (the extension) and %r (the path relative to the source); what goes in the slots is data, never read for marks
-// (TSSpecialInsertion.h).
+// What a file dropped inserts: the row of Settings > Editor > Dropping Files that names its extension, else the row
+// of other files (TSDroppedFileInsertions.h). The template is read for the marks and the slots %F (the path), %f (the
+// name), %n (the name without its extension), %e (the extension) and %r (the path relative to the source); what goes in
+// the slots is data, never read for marks (TSSpecialInsertion.h).
 - (TSSpecialInsertionTemplate *)insertionOfDroppedFile:(NSString *)filePath relativePath:(NSString *)relPath
 {
 	NSString *fileName = [filePath lastPathComponent];
 	NSString *baseName = [fileName stringByDeletingPathExtension];
 	NSString *fileExt  = [[fileName pathExtension] lowercaseString];
 	NSArray<TSDroppedFileInsertion *> *rows = TSDroppedFileInsertionsInDefaults(SUD);
-	NSString *insertString = [self getDragnDropMacroString: fileExt];
-	if( insertString == nil )    insertString = TSDroppedFileInsertionForExtension(rows, fileExt);
-	if( insertString == nil )    insertString = [self getDragnDropMacroString: @"*"];
-	if( insertString == nil )    insertString = TSDroppedFileOtherInsertion(rows);
+	NSString *insertString = TSDroppedFileInsertionForExtension(rows, fileExt) ?: TSDroppedFileOtherInsertion(rows);
 
 	return [[TSSpecialInsertionTemplate alloc] initWithPieces:@[[TSSpecialInsertionPiece templatePiece:insertString]]
 														slots:@{@"%F": filePath ?: @"", @"%f": fileName ?: @"", @"%n": baseName ?: @"",
 																@"%e": fileExt ?: @"", @"%r": relPath ?: @""}];
 }
 
-- (NSString *)getDragnDropMacroString: (NSString *)fileNameExtension
-{
-	NSDictionary *dict1, *dict2;
-	NSEnumerator *enum1, *enum2;
-	NSArray     *array1, *array2;
-	NSString    *nameStr, *targetStr, *contentStr;
-	NSDictionary *macroDict = [[TSMacroMenuController sharedInstance] macroDict];
-	if( macroDict == nil ) return nil;
-
-	targetStr = [NSString stringWithFormat: @".%@", fileNameExtension ];
-	array1 = [macroDict objectForKey: SUBMENU_KEY];
-	enum1 = [array1 objectEnumerator];
-
-	while ((dict1 = (NSDictionary *)[enum1 nextObject])) {
-		nameStr = [dict1 objectForKey: NAME_KEY];
-		if( [nameStr isEqualToString: @"Drag & Drop"] ){
-			array2 = [dict1 objectForKey: SUBMENU_KEY];
-			if( array2 )
-			{
-				enum2 = [array2 objectEnumerator];
-				while ((dict2 = (NSDictionary *)[enum2 nextObject])) {
-					nameStr = [dict2 objectForKey: NAME_KEY];
-					if( [nameStr isEqualToString: targetStr] )
-					{
-						contentStr = [dict2 objectForKey: CONTENT_KEY];
-						if (contentStr)
-							return contentStr;
-					}
-				}
-			}
-		}
-	}
-	return nil;
-}
 // zenitani 1.33 end
 
 // zenitani 1.33(2) begin

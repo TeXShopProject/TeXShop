@@ -5,6 +5,7 @@ NSString *const TSDroppedFileInsertionsKey = @"DroppedFileInsertions";
 static NSString *const TSDroppedFileExtensionsField = @"Extensions";
 static NSString *const TSDroppedFileInsertionField = @"Insertion";
 static NSString *const TSDroppedFileOtherExtensions = @"*";
+NSString *const TSDragAndDropMacrosMovedKey = @"DragAndDropMacrosMoved";
 
 @implementation TSDroppedFileInsertion
 
@@ -129,4 +130,71 @@ NSString *TSDroppedFileOtherInsertion(NSArray<TSDroppedFileInsertion *> *rows)
 {
     for (TSDroppedFileInsertion *row in rows) if (row.isOther) return row.insertion;
     return TSDroppedFileFallbackOtherInsertion();
+}
+
+NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsTakingMacros(NSArray<TSDroppedFileInsertion *> *rows, NSDictionary<NSString *, id> *macros)
+{
+    // The keys of the Macros menu (NAME_KEY, CONTENT_KEY and SUBMENU_KEY of TSMacroMenuController.h).
+    NSArray *menus = [macros[@"submenu"] isKindOfClass:NSArray.class] ? macros[@"submenu"] : @[];
+    NSMutableArray<NSString *> *extensions = [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSString *> *insertions = [NSMutableDictionary dictionary];
+    NSString *otherInsertion = nil;
+    NSCharacterSet *unmatched = [NSCharacterSet characterSetWithCharactersInString:@"., \t\n"];
+    for (id menu in menus) {
+        if (![menu isKindOfClass:NSDictionary.class] || ![menu[@"name"] isEqual:@"Drag & Drop"] || ![menu[@"submenu"] isKindOfClass:NSArray.class])
+            continue;
+        for (id item in menu[@"submenu"]) {
+            NSString *name = [item isKindOfClass:NSDictionary.class] ? item[@"name"] : nil;
+            NSString *content = [item isKindOfClass:NSDictionary.class] ? item[@"content"] : nil;
+            if (![name isKindOfClass:NSString.class] || ![content isKindOfClass:NSString.class] || ![name hasPrefix:@"."])
+                continue;
+            NSString *extension = [name substringFromIndex:1];
+            if ([extension isEqualToString:TSDroppedFileOtherExtensions]) {
+                if (otherInsertion == nil) otherInsertion = content;
+                continue;
+            }
+            // A drop looked for "." and the extension in lowercase.
+            if (extension.length == 0 || ![extension isEqualToString:extension.lowercaseString]
+                || [extension rangeOfCharacterFromSet:unmatched].location != NSNotFound || insertions[extension] != nil)
+                continue;
+            insertions[extension] = content;
+            [extensions addObject:extension];
+        }
+    }
+    if (extensions.count == 0 && otherInsertion == nil)
+        return rows;
+    NSMutableArray<TSDroppedFileInsertion *> *result = [NSMutableArray array];
+    for (TSDroppedFileInsertion *row in rows) {
+        if (row.isOther) continue;
+        NSMutableArray<NSString *> *kept = [NSMutableArray array];
+        for (NSString *extension in row.extensions)
+            if (insertions[extension] == nil) [kept addObject:extension];
+        if (kept.count > 0)
+            [result addObject:[[TSDroppedFileInsertion alloc] initWithExtensions:kept insertion:row.insertion]];
+    }
+    NSMutableArray<NSString *> *texts = [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSMutableArray<NSString *> *> *extensionsOfText = [NSMutableDictionary dictionary];
+    for (NSString *extension in extensions) {
+        NSString *text = insertions[extension];
+        if (extensionsOfText[text] == nil) {
+            extensionsOfText[text] = [NSMutableArray array];
+            [texts addObject:text];
+        }
+        [extensionsOfText[text] addObject:extension];
+    }
+    for (NSString *text in texts)
+        [result addObject:[[TSDroppedFileInsertion alloc] initWithExtensions:extensionsOfText[text] insertion:text]];
+    [result addObject:[TSDroppedFileInsertion otherWithInsertion:otherInsertion ?: TSDroppedFileOtherInsertion(rows)]];
+    return result;
+}
+
+void TSMoveDragAndDropMacros(NSUserDefaults *defaults, NSDictionary<NSString *, id> *macros)
+{
+    if (macros == nil || [defaults boolForKey:TSDragAndDropMacrosMovedKey])
+        return;
+    NSArray<TSDroppedFileInsertion *> *rows = TSDroppedFileInsertionsInDefaults(defaults);
+    NSArray<TSDroppedFileInsertion *> *moved = TSDroppedFileInsertionsTakingMacros(rows, macros);
+    if (moved != rows)
+        TSSaveDroppedFileInsertions(moved, defaults);
+    [defaults setBool:YES forKey:TSDragAndDropMacrosMovedKey];
 }

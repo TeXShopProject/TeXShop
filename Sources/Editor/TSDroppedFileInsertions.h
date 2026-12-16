@@ -44,4 +44,18 @@ NSString *_Nullable TSDroppedFileInsertionForExtension(NSArray<TSDroppedFileInse
 /// What the row of other files inserts.
 NSString *TSDroppedFileOtherInsertion(NSArray<TSDroppedFileInsertion *> *rows);
 
+/// Set once the items of the Drag & Drop submenu of the Macros menu have been moved into the rows (TSMoveDragAndDropMacros).
+FOUNDATION_EXPORT NSString *const TSDragAndDropMacrosMovedKey;
+
+/// The rows with the items of the Drag & Drop submenus of `macros` (the Macros menu as TSMacroMenuController reads it),
+/// which a drop used before these rows: an item named after an extension, such as .pdf, takes the extension out of its
+/// row into a row of its own (items with the same text in one row), and the item .* gives the text of the row of other
+/// files. As before, the first item of a name counts, and a name that no file's extension could match (with capitals, a
+/// second dot or a space) is left out. `rows` themselves when there is no such item.
+NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsTakingMacros(NSArray<TSDroppedFileInsertion *> *rows,
+                                                                      NSDictionary<NSString *, id> *_Nullable macros);
+/// Once: the rows of `defaults` saved with the items of the Drag & Drop submenus of `macros`, so that a drop inserts what
+/// it did. Nothing is done while the macros could not be read (nil).
+void TSMoveDragAndDropMacros(NSUserDefaults *defaults, NSDictionary<NSString *, id> *_Nullable macros);
+
 NS_ASSUME_NONNULL_END

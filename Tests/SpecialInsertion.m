@@ -42,13 +42,21 @@ static void Case(NSString *what, TSSpecialInsertionTemplate *t, NSString *select
 
 static TSSpecialInsertionTemplate *T(NSString *s) { return [TSSpecialInsertionTemplate templateWithString:s]; }
 
-// A drop: TSTextView.m's own method on a stand-in that gives the Drag & Drop macros.
+// A drop: TSTextView.m's own method on a stand-in. Its macros are the items of a Drag & Drop submenu, moved into the
+// rows as at launch (TSMoveDragAndDropMacros), so the cases of the macros before keep what they inserted.
 @interface DropStub : NSObject
-@property (copy) NSDictionary<NSString *, NSString *> *macros;
+@property (nonatomic, copy) NSDictionary<NSString *, NSString *> *macros;
 - (TSSpecialInsertionTemplate *)insertionOfDroppedFile:(NSString *)filePath relativePath:(NSString *)relPath;
 @end
 @implementation DropStub
-- (NSString *)getDragnDropMacroString: (NSString *)fileNameExtension { return self.macros[fileNameExtension]; }
+- (void)setMacros:(NSDictionary<NSString *, NSString *> *)macros
+{
+    _macros = [macros copy];
+    [TestDefaults removeObjectForKey:TSDroppedFileInsertionsKey];
+    NSMutableArray *items = [NSMutableArray array];
+    for (NSString *extension in macros) [items addObject:@{@"name": [@"." stringByAppendingString:extension], @"content": macros[extension]}];
+    TSSaveDroppedFileInsertions(TSDroppedFileInsertionsTakingMacros(TSDroppedFileInsertionsInDefaults(TestDefaults), @{@"submenu": @[@{@"name": @"Drag & Drop", @"submenu": items}]}), TestDefaults);
+}
 @@DROP_SOURCE@@
 @end
 
