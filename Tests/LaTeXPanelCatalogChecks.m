@@ -144,7 +144,7 @@ static void CheckShapes(void)
 		  @"shapes: Environments.4 is \\[ \\], Math.3/frac has its mark");
 	Check([Shape(@"Symbols.44/perp").pictureName isEqual:@"m16"] && Shape(@"Functions.0/sin").pictureName == nil && Shape(@"International.0/shape").pictureName == nil
 		  && [Shape(@"Math.3/frac").pictureName isEqual:@"mn3"], @"shapes: the picture of a shape, the one it shares, none for words");
-	Check([[Catalog modeOfButton:@"Environments.12"] isEqual:@"md"] && [[Catalog modeOfButton:@"Symbols.53"] isEqual:@"mt"] && [[Catalog modeOfButton:@"Math.0"] isEqual:@"m"],
+	Check([[Catalog modeOfButton:@"Environments.12"] isEqual:@"md"] && [[Catalog modeOfButton:@"Symbols.54"] isEqual:@"mt"] && [[Catalog modeOfButton:@"Math.0"] isEqual:@"m"],
 		  @"shapes: the Mode of a button");
 	// NeedsSelection only for the shapes that cannot be typeset without a selection (the environment of any name, and the
 	// space of a given length).
@@ -296,7 +296,7 @@ static void CheckTitleRules(void)
 		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"zh_CN"] isEqual:@"\u5206\u60C5\u51B5\u5B9A\u4E49"]
 		  && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"sv"] isEqual:@"Definition by cases"],
 		  @"descriptions: in French and Chinese; Base for a language without them");
-	NSString *dag = [Catalog usageOfShape:Shape(@"Symbols.53/dag") language:@"ja"];
+	NSString *dag = [Catalog usageOfShape:Shape(@"Symbols.54/dag") language:@"ja"];
 	Check([dag isEqual:@"ダガー（本文用）"] && [[Catalog usageOfShape:Shape(@"ArrowsLogic.51/dagger") language:@"ja"] isEqual:@"ダガー（二項演算）"], @"descriptions: \\dag and \\dagger told apart");
 	Check([Catalog usageOfShape:Shape(@"Math.0/shape") language:@"ja"] == nil && [Catalog usageOfShape:Shape(@"Symbols.42/emptyset") language:nil] == nil && [Catalog usageOfShape:Shape(@"Functions.0/sin") language:@"ja"] == nil, @"descriptions: none for a shape without any");
 	TSLaTeXPanelButton *cases = [Button(@"Environments.12") buttonWithCommand:@"\\begin{cases} #SEL##INS# \\end{cases}" ofShape:@"Environments.12/cases"];

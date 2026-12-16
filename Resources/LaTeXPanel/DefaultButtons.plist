@@ -3019,7 +3019,7 @@
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Math.41/ldots</string>
+					<string>Math.41/shape</string>
 					<key>ID</key>
 					<string>Math.41</string>
 					<key>Mode</key>
@@ -3027,151 +3027,41 @@
 					<key>Shapes</key>
 					<array>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\thinspace</string>
+							</array>
 							<key>Command</key>
-							<string>\ldots </string>
+							<string>\,</string>
 							<key>ID</key>
-							<string>Math.41/ldots</string>
-							<key>Legacy</key>
-							<dict>
-								<key>ID</key>
-								<string>Symbols.10</string>
-								<key>Tag</key>
-								<integer>10</integer>
-							</dict>
+							<string>Math.41/shape</string>
 							<key>Picture</key>
-							<string>s11v2</string>
-							<key>Usage</key>
-							<dict>
-								<key>Base</key>
-								<string>Low dots</string>
-								<key>de</key>
-								<string>Tiefe Punkte</string>
-								<key>es</key>
-								<string>Puntos bajos</string>
-								<key>fr</key>
-								<string>Points bas</string>
-								<key>it</key>
-								<string>Puntini bassi</string>
-								<key>ja</key>
-								<string>低い点</string>
-								<key>ko</key>
-								<string>아래쪽 점</string>
-								<key>nl</key>
-								<string>Lage puntjes</string>
-								<key>pt</key>
-								<string>Reticências baixas</string>
-								<key>pt-PT</key>
-								<string>Reticências baixas</string>
-								<key>ro</key>
-								<string>Puncte jos</string>
-								<key>zh_CN</key>
-								<string>底部省略号</string>
-							</dict>
+							<string>mn9</string>
 						</dict>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\medspace</string>
+								<string>\&gt;</string>
+							</array>
 							<key>Command</key>
-							<string>\dots </string>
+							<string>\:</string>
 							<key>ID</key>
-							<string>Math.41/dots</string>
+							<string>Math.41/shape2</string>
 							<key>Picture</key>
-							<string>mn51v2</string>
-							<key>Usage</key>
-							<dict>
-								<key>Base</key>
-								<string>Automatic dots</string>
-								<key>de</key>
-								<string>Automatische Punkte</string>
-								<key>es</key>
-								<string>Puntos automáticos</string>
-								<key>fr</key>
-								<string>Points automatiques</string>
-								<key>it</key>
-								<string>Puntini automatici</string>
-								<key>ja</key>
-								<string>自動で選ぶ点</string>
-								<key>ko</key>
-								<string>자동 점</string>
-								<key>nl</key>
-								<string>Automatische puntjes</string>
-								<key>pt</key>
-								<string>Reticências automáticas</string>
-								<key>pt-PT</key>
-								<string>Reticências automáticas</string>
-								<key>ro</key>
-								<string>Puncte automate</string>
-								<key>zh_CN</key>
-								<string>自动省略号</string>
-							</dict>
+							<string>mn9v2</string>
 						</dict>
 						<dict>
+							<key>Aliases</key>
+							<array>
+								<string>\thickspace</string>
+							</array>
 							<key>Command</key>
-							<string>\dotsc </string>
+							<string>\;</string>
 							<key>ID</key>
-							<string>Math.41/dotsc</string>
+							<string>Math.41/shape3</string>
 							<key>Picture</key>
-							<string>mn51v3</string>
-							<key>Usage</key>
-							<dict>
-								<key>Base</key>
-								<string>Dots between commas</string>
-								<key>de</key>
-								<string>Punkte zwischen Kommas</string>
-								<key>es</key>
-								<string>Puntos entre comas</string>
-								<key>fr</key>
-								<string>Points entre virgules</string>
-								<key>it</key>
-								<string>Puntini tra virgole</string>
-								<key>ja</key>
-								<string>カンマの間の点</string>
-								<key>ko</key>
-								<string>쉼표 사이의 점</string>
-								<key>nl</key>
-								<string>Puntjes tussen komma’s</string>
-								<key>pt</key>
-								<string>Reticências entre vírgulas</string>
-								<key>pt-PT</key>
-								<string>Reticências entre vírgulas</string>
-								<key>ro</key>
-								<string>Puncte între virgule</string>
-								<key>zh_CN</key>
-								<string>逗号间的省略号</string>
-							</dict>
-						</dict>
-						<dict>
-							<key>Command</key>
-							<string>\dotso </string>
-							<key>ID</key>
-							<string>Math.41/dotso</string>
-							<key>Picture</key>
-							<string>mn51v4</string>
-							<key>Usage</key>
-							<dict>
-								<key>Base</key>
-								<string>Other dots</string>
-								<key>de</key>
-								<string>Andere Punkte</string>
-								<key>es</key>
-								<string>Otros puntos</string>
-								<key>fr</key>
-								<string>Autres points</string>
-								<key>it</key>
-								<string>Altri puntini</string>
-								<key>ja</key>
-								<string>その他の点</string>
-								<key>ko</key>
-								<string>기타 점</string>
-								<key>nl</key>
-								<string>Andere puntjes</string>
-								<key>pt</key>
-								<string>Outras reticências</string>
-								<key>pt-PT</key>
-								<string>Outras reticências</string>
-								<key>ro</key>
-								<string>Alte puncte</string>
-								<key>zh_CN</key>
-								<string>其他省略号</string>
-							</dict>
+							<string>mn9v3</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -3189,62 +3079,12 @@
 						<dict>
 							<key>Aliases</key>
 							<array>
-								<string>\thinspace</string>
-							</array>
-							<key>Command</key>
-							<string>\,</string>
-							<key>ID</key>
-							<string>Math.42/shape</string>
-							<key>Picture</key>
-							<string>mn9</string>
-						</dict>
-						<dict>
-							<key>Aliases</key>
-							<array>
-								<string>\medspace</string>
-								<string>\&gt;</string>
-							</array>
-							<key>Command</key>
-							<string>\:</string>
-							<key>ID</key>
-							<string>Math.42/shape2</string>
-							<key>Picture</key>
-							<string>mn9v2</string>
-						</dict>
-						<dict>
-							<key>Aliases</key>
-							<array>
-								<string>\thickspace</string>
-							</array>
-							<key>Command</key>
-							<string>\;</string>
-							<key>ID</key>
-							<string>Math.42/shape3</string>
-							<key>Picture</key>
-							<string>mn9v3</string>
-						</dict>
-					</array>
-					<key>Tag</key>
-					<integer>42</integer>
-				</dict>
-				<dict>
-					<key>Default</key>
-					<string>Math.43/shape</string>
-					<key>ID</key>
-					<string>Math.43</string>
-					<key>Mode</key>
-					<string>m</string>
-					<key>Shapes</key>
-					<array>
-						<dict>
-							<key>Aliases</key>
-							<array>
 								<string>\negthinspace</string>
 							</array>
 							<key>Command</key>
 							<string>\!</string>
 							<key>ID</key>
-							<string>Math.43/shape</string>
+							<string>Math.42/shape</string>
 							<key>Picture</key>
 							<string>mn49</string>
 						</dict>
@@ -3252,7 +3092,7 @@
 							<key>Command</key>
 							<string>\negmedspace </string>
 							<key>ID</key>
-							<string>Math.43/negmedspace</string>
+							<string>Math.42/negmedspace</string>
 							<key>Picture</key>
 							<string>mn49v2</string>
 						</dict>
@@ -3260,19 +3100,19 @@
 							<key>Command</key>
 							<string>\negthickspace </string>
 							<key>ID</key>
-							<string>Math.43/negthickspace</string>
+							<string>Math.42/negthickspace</string>
 							<key>Picture</key>
 							<string>mn49v3</string>
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>43</integer>
+					<integer>42</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Math.44/quad</string>
+					<string>Math.43/quad</string>
 					<key>ID</key>
-					<string>Math.44</string>
+					<string>Math.43</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -3281,7 +3121,7 @@
 							<key>Command</key>
 							<string>\enskip </string>
 							<key>ID</key>
-							<string>Math.44/enskip</string>
+							<string>Math.43/enskip</string>
 							<key>Picture</key>
 							<string>mn52v3</string>
 							<key>Usage</key>
@@ -3316,7 +3156,7 @@
 							<key>Command</key>
 							<string>\quad </string>
 							<key>ID</key>
-							<string>Math.44/quad</string>
+							<string>Math.43/quad</string>
 							<key>Picture</key>
 							<string>mn52</string>
 						</dict>
@@ -3324,19 +3164,19 @@
 							<key>Command</key>
 							<string>\qquad </string>
 							<key>ID</key>
-							<string>Math.44/qquad</string>
+							<string>Math.43/qquad</string>
 							<key>Picture</key>
 							<string>mn52v2</string>
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>44</integer>
+					<integer>43</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Math.45/displaystyle</string>
+					<string>Math.44/displaystyle</string>
 					<key>ID</key>
-					<string>Math.45</string>
+					<string>Math.44</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -3345,7 +3185,7 @@
 							<key>Command</key>
 							<string>{\displaystyle #SEL##INS#}</string>
 							<key>ID</key>
-							<string>Math.45/displaystyle</string>
+							<string>Math.44/displaystyle</string>
 							<key>Picture</key>
 							<string>mn10</string>
 						</dict>
@@ -3353,7 +3193,7 @@
 							<key>Command</key>
 							<string>{\textstyle #SEL##INS#}</string>
 							<key>ID</key>
-							<string>Math.45/textstyle</string>
+							<string>Math.44/textstyle</string>
 							<key>Picture</key>
 							<string>mn10v2</string>
 						</dict>
@@ -3361,7 +3201,7 @@
 							<key>Command</key>
 							<string>{\scriptstyle #SEL##INS#}</string>
 							<key>ID</key>
-							<string>Math.45/scriptstyle</string>
+							<string>Math.44/scriptstyle</string>
 							<key>Picture</key>
 							<string>mn10v3</string>
 						</dict>
@@ -3369,19 +3209,19 @@
 							<key>Command</key>
 							<string>{\scriptscriptstyle #SEL##INS#}</string>
 							<key>ID</key>
-							<string>Math.45/scriptscriptstyle</string>
+							<string>Math.44/scriptscriptstyle</string>
 							<key>Picture</key>
 							<string>mn10v4</string>
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>45</integer>
+					<integer>44</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Math.46/bigcup</string>
+					<string>Math.45/bigcup</string>
 					<key>ID</key>
-					<string>Math.46</string>
+					<string>Math.45</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -3390,7 +3230,7 @@
 							<key>Command</key>
 							<string>\bigcup </string>
 							<key>ID</key>
-							<string>Math.46/bigcup</string>
+							<string>Math.45/bigcup</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -3403,13 +3243,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>46</integer>
+					<integer>45</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Math.47/bigcap</string>
+					<string>Math.46/bigcap</string>
 					<key>ID</key>
-					<string>Math.47</string>
+					<string>Math.46</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -3418,7 +3258,7 @@
 							<key>Command</key>
 							<string>\bigcap </string>
 							<key>ID</key>
-							<string>Math.47/bigcap</string>
+							<string>Math.46/bigcap</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -3431,13 +3271,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>47</integer>
+					<integer>46</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Math.48/bigoplus</string>
+					<string>Math.47/bigoplus</string>
 					<key>ID</key>
-					<string>Math.48</string>
+					<string>Math.47</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -3446,7 +3286,7 @@
 							<key>Command</key>
 							<string>\bigoplus </string>
 							<key>ID</key>
-							<string>Math.48/bigoplus</string>
+							<string>Math.47/bigoplus</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -3459,13 +3299,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>48</integer>
+					<integer>47</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Math.49/bigotimes</string>
+					<string>Math.48/bigotimes</string>
 					<key>ID</key>
-					<string>Math.49</string>
+					<string>Math.48</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -3474,7 +3314,7 @@
 							<key>Command</key>
 							<string>\bigotimes </string>
 							<key>ID</key>
-							<string>Math.49/bigotimes</string>
+							<string>Math.48/bigotimes</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -3487,13 +3327,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>49</integer>
+					<integer>48</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Math.50/bigodot</string>
+					<string>Math.49/bigodot</string>
 					<key>ID</key>
-					<string>Math.50</string>
+					<string>Math.49</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -3502,7 +3342,7 @@
 							<key>Command</key>
 							<string>\bigodot </string>
 							<key>ID</key>
-							<string>Math.50/bigodot</string>
+							<string>Math.49/bigodot</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -3515,13 +3355,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>50</integer>
+					<integer>49</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Math.51/biguplus</string>
+					<string>Math.50/biguplus</string>
 					<key>ID</key>
-					<string>Math.51</string>
+					<string>Math.50</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -3530,7 +3370,7 @@
 							<key>Command</key>
 							<string>\biguplus </string>
 							<key>ID</key>
-							<string>Math.51/biguplus</string>
+							<string>Math.50/biguplus</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -3543,13 +3383,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>51</integer>
+					<integer>50</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Math.52/bigsqcup</string>
+					<string>Math.51/bigsqcup</string>
 					<key>ID</key>
-					<string>Math.52</string>
+					<string>Math.51</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -3558,19 +3398,19 @@
 							<key>Command</key>
 							<string>\bigsqcup </string>
 							<key>ID</key>
-							<string>Math.52/bigsqcup</string>
+							<string>Math.51/bigsqcup</string>
 							<key>Picture</key>
 							<string>mn45</string>
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>52</integer>
+					<integer>51</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Math.53/bigvee</string>
+					<string>Math.52/bigvee</string>
 					<key>ID</key>
-					<string>Math.53</string>
+					<string>Math.52</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -3579,19 +3419,19 @@
 							<key>Command</key>
 							<string>\bigvee </string>
 							<key>ID</key>
-							<string>Math.53/bigvee</string>
+							<string>Math.52/bigvee</string>
 							<key>Picture</key>
 							<string>mn46</string>
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>53</integer>
+					<integer>52</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Math.54/bigwedge</string>
+					<string>Math.53/bigwedge</string>
 					<key>ID</key>
-					<string>Math.54</string>
+					<string>Math.53</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -3600,19 +3440,21 @@
 							<key>Command</key>
 							<string>\bigwedge </string>
 							<key>ID</key>
-							<string>Math.54/bigwedge</string>
+							<string>Math.53/bigwedge</string>
 							<key>Picture</key>
 							<string>mn47</string>
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>54</integer>
+					<integer>53</integer>
 				</dict>
 			</array>
 			<key>Columns</key>
 			<integer>11</integer>
 			<key>EmptyTags</key>
-			<array/>
+			<array>
+				<integer>54</integer>
+			</array>
 			<key>Name</key>
 			<string>Math</string>
 			<key>Rows</key>
@@ -6795,9 +6637,169 @@
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Symbols.50/cdots</string>
+					<string>Symbols.50/ldots</string>
 					<key>ID</key>
 					<string>Symbols.50</string>
+					<key>Mode</key>
+					<string>m</string>
+					<key>Shapes</key>
+					<array>
+						<dict>
+							<key>Command</key>
+							<string>\ldots </string>
+							<key>ID</key>
+							<string>Symbols.50/ldots</string>
+							<key>Legacy</key>
+							<dict>
+								<key>ID</key>
+								<string>Symbols.10</string>
+								<key>Tag</key>
+								<integer>10</integer>
+							</dict>
+							<key>Picture</key>
+							<string>s11v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Low dots</string>
+								<key>de</key>
+								<string>Tiefe Punkte</string>
+								<key>es</key>
+								<string>Puntos bajos</string>
+								<key>fr</key>
+								<string>Points bas</string>
+								<key>it</key>
+								<string>Puntini bassi</string>
+								<key>ja</key>
+								<string>低い点</string>
+								<key>ko</key>
+								<string>아래쪽 점</string>
+								<key>nl</key>
+								<string>Lage puntjes</string>
+								<key>pt</key>
+								<string>Reticências baixas</string>
+								<key>pt-PT</key>
+								<string>Reticências baixas</string>
+								<key>ro</key>
+								<string>Puncte jos</string>
+								<key>zh_CN</key>
+								<string>底部省略号</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\dots </string>
+							<key>ID</key>
+							<string>Symbols.50/dots</string>
+							<key>Picture</key>
+							<string>mn51v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Automatic dots</string>
+								<key>de</key>
+								<string>Automatische Punkte</string>
+								<key>es</key>
+								<string>Puntos automáticos</string>
+								<key>fr</key>
+								<string>Points automatiques</string>
+								<key>it</key>
+								<string>Puntini automatici</string>
+								<key>ja</key>
+								<string>自動で選ぶ点</string>
+								<key>ko</key>
+								<string>자동 점</string>
+								<key>nl</key>
+								<string>Automatische puntjes</string>
+								<key>pt</key>
+								<string>Reticências automáticas</string>
+								<key>pt-PT</key>
+								<string>Reticências automáticas</string>
+								<key>ro</key>
+								<string>Puncte automate</string>
+								<key>zh_CN</key>
+								<string>自动省略号</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\dotsc </string>
+							<key>ID</key>
+							<string>Symbols.50/dotsc</string>
+							<key>Picture</key>
+							<string>mn51v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Dots between commas</string>
+								<key>de</key>
+								<string>Punkte zwischen Kommas</string>
+								<key>es</key>
+								<string>Puntos entre comas</string>
+								<key>fr</key>
+								<string>Points entre virgules</string>
+								<key>it</key>
+								<string>Puntini tra virgole</string>
+								<key>ja</key>
+								<string>カンマの間の点</string>
+								<key>ko</key>
+								<string>쉼표 사이의 점</string>
+								<key>nl</key>
+								<string>Puntjes tussen komma’s</string>
+								<key>pt</key>
+								<string>Reticências entre vírgulas</string>
+								<key>pt-PT</key>
+								<string>Reticências entre vírgulas</string>
+								<key>ro</key>
+								<string>Puncte între virgule</string>
+								<key>zh_CN</key>
+								<string>逗号间的省略号</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\dotso </string>
+							<key>ID</key>
+							<string>Symbols.50/dotso</string>
+							<key>Picture</key>
+							<string>mn51v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Other dots</string>
+								<key>de</key>
+								<string>Andere Punkte</string>
+								<key>es</key>
+								<string>Otros puntos</string>
+								<key>fr</key>
+								<string>Autres points</string>
+								<key>it</key>
+								<string>Altri puntini</string>
+								<key>ja</key>
+								<string>その他の点</string>
+								<key>ko</key>
+								<string>기타 점</string>
+								<key>nl</key>
+								<string>Andere puntjes</string>
+								<key>pt</key>
+								<string>Outras reticências</string>
+								<key>pt-PT</key>
+								<string>Outras reticências</string>
+								<key>ro</key>
+								<string>Alte puncte</string>
+								<key>zh_CN</key>
+								<string>其他省略号</string>
+							</dict>
+						</dict>
+					</array>
+					<key>Tag</key>
+					<integer>50</integer>
+				</dict>
+				<dict>
+					<key>Default</key>
+					<string>Symbols.51/cdots</string>
+					<key>ID</key>
+					<string>Symbols.51</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -6811,7 +6813,7 @@
 							<key>Command</key>
 							<string>\cdots </string>
 							<key>ID</key>
-							<string>Symbols.50/cdots</string>
+							<string>Symbols.51/cdots</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -6853,7 +6855,7 @@
 							<key>Command</key>
 							<string>\dotsi </string>
 							<key>ID</key>
-							<string>Symbols.50/dotsi</string>
+							<string>Symbols.51/dotsi</string>
 							<key>Picture</key>
 							<string>sn8v3</string>
 							<key>Usage</key>
@@ -6886,13 +6888,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>50</integer>
+					<integer>51</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Symbols.51/vdots</string>
+					<string>Symbols.52/vdots</string>
 					<key>ID</key>
-					<string>Symbols.51</string>
+					<string>Symbols.52</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -6901,7 +6903,7 @@
 							<key>Command</key>
 							<string>\vdots </string>
 							<key>ID</key>
-							<string>Symbols.51/vdots</string>
+							<string>Symbols.52/vdots</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -6941,13 +6943,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>51</integer>
+					<integer>52</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Symbols.52/ddots</string>
+					<string>Symbols.53/ddots</string>
 					<key>ID</key>
-					<string>Symbols.52</string>
+					<string>Symbols.53</string>
 					<key>Mode</key>
 					<string>m</string>
 					<key>Shapes</key>
@@ -6956,7 +6958,7 @@
 							<key>Command</key>
 							<string>\ddots </string>
 							<key>ID</key>
-							<string>Symbols.52/ddots</string>
+							<string>Symbols.53/ddots</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -6996,13 +6998,13 @@
 						</dict>
 					</array>
 					<key>Tag</key>
-					<integer>52</integer>
+					<integer>53</integer>
 				</dict>
 				<dict>
 					<key>Default</key>
-					<string>Symbols.53/dag</string>
+					<string>Symbols.54/dag</string>
 					<key>ID</key>
-					<string>Symbols.53</string>
+					<string>Symbols.54</string>
 					<key>Mode</key>
 					<string>mt</string>
 					<key>Shapes</key>
@@ -7011,7 +7013,7 @@
 							<key>Command</key>
 							<string>\dag </string>
 							<key>ID</key>
-							<string>Symbols.53/dag</string>
+							<string>Symbols.54/dag</string>
 							<key>Legacy</key>
 							<dict>
 								<key>ID</key>
@@ -7049,19 +7051,6 @@
 								<string>剑号（正文）</string>
 							</dict>
 						</dict>
-					</array>
-					<key>Tag</key>
-					<integer>53</integer>
-				</dict>
-				<dict>
-					<key>Default</key>
-					<string>Symbols.54/ddag</string>
-					<key>ID</key>
-					<string>Symbols.54</string>
-					<key>Mode</key>
-					<string>mt</string>
-					<key>Shapes</key>
-					<array>
 						<dict>
 							<key>Command</key>
 							<string>\ddag </string>

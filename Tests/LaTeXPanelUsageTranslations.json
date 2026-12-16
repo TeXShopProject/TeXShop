@@ -157,7 +157,7 @@
    "ro": "Acolade de mulțime (Bigg)",
    "zh_CN": "集合花括号（Bigg）"
   },
-  "Math.41/ldots": {
+  "Symbols.50/ldots": {
    "Base": "Low dots",
    "de": "Tiefe Punkte",
    "es": "Puntos bajos",
@@ -170,7 +170,7 @@
    "ro": "Puncte jos",
    "zh_CN": "底部省略号"
   },
-  "Math.41/dots": {
+  "Symbols.50/dots": {
    "Base": "Automatic dots",
    "de": "Automatische Punkte",
    "es": "Puntos automáticos",
@@ -183,7 +183,7 @@
    "ro": "Puncte automate",
    "zh_CN": "自动省略号"
   },
-  "Math.41/dotsc": {
+  "Symbols.50/dotsc": {
    "Base": "Dots between commas",
    "de": "Punkte zwischen Kommas",
    "es": "Puntos entre comas",
@@ -196,7 +196,7 @@
    "ro": "Puncte între virgule",
    "zh_CN": "逗号间的省略号"
   },
-  "Math.41/dotso": {
+  "Symbols.50/dotso": {
    "Base": "Other dots",
    "de": "Andere Punkte",
    "es": "Otros puntos",
@@ -209,7 +209,7 @@
    "ro": "Alte puncte",
    "zh_CN": "其他省略号"
   },
-  "Math.44/enskip": {
+  "Math.43/enskip": {
    "Base": "Half-em space",
    "de": "Halbgeviert-Abstand",
    "es": "Espacio de media eme",
@@ -222,7 +222,7 @@
    "ro": "Spațiu de jumătate de em",
    "zh_CN": "半 em 空白"
   },
-  "Symbols.50/cdots": {
+  "Symbols.51/cdots": {
    "Base": "Centered dots",
    "de": "Mittige Punkte",
    "es": "Puntos centrados",
@@ -235,7 +235,7 @@
    "ro": "Puncte centrate",
    "zh_CN": "居中省略号"
   },
-  "Symbols.50/dotsi": {
+  "Symbols.51/dotsi": {
    "Base": "Dots between integrals",
    "de": "Punkte zwischen Integralen",
    "es": "Puntos entre integrales",
@@ -248,7 +248,7 @@
    "ro": "Puncte între integrale",
    "zh_CN": "积分间的省略号"
   },
-  "Symbols.51/vdots": {
+  "Symbols.52/vdots": {
    "Base": "Vertical dots",
    "de": "Vertikale Punkte",
    "es": "Puntos verticales",
@@ -261,7 +261,7 @@
    "ro": "Puncte verticale",
    "zh_CN": "竖直省略号"
   },
-  "Symbols.52/ddots": {
+  "Symbols.53/ddots": {
    "Base": "Diagonal dots",
    "de": "Diagonale Punkte",
    "es": "Puntos diagonales",
@@ -456,7 +456,7 @@
    "ro": "Perpendicular",
    "zh_CN": "垂直"
   },
-  "Symbols.53/dag": {
+  "Symbols.54/dag": {
    "Base": "Dagger (text)",
    "de": "Kreuz (Text)",
    "es": "Daga (texto)",
