@@ -106,6 +106,26 @@ static void CheckSettingsPaneGrid(void)
 	Check(AlertsShown == 0 && [store placedButtonOfTag:20 inGroup:@"Customized"] == nil && pane.buttonIdentifier == nil,
 		  [NSString stringWithFormat:@"a blank custom button is deleted with no question (%lu alerts)", (unsigned long)AlertsShown]);
 
+	// Blank and left for another button: deleted, so that empty places tried do not fill with empty buttons; one with
+	// something written stays.
+	Check([pane addButtonAtTag:20] && [pane addButtonAtTag:21], @"buttons added at places 20 and 21");
+	Check([store placedButtonOfTag:20 inGroup:@"Customized"] == nil && [store placedButtonOfTag:21 inGroup:@"Customized"] != nil,
+		  @"a blank custom button left for a new one is deleted");
+	[pane.grid clickCell:[pane.grid cellOfButton:@"Customized.0"]];
+	Check([store placedButtonOfTag:21 inGroup:@"Customized"] == nil && [pane.buttonIdentifier isEqual:@"Customized.0"],
+		  @"a blank custom button left for a built-in one is deleted");
+	[pane addButtonAtTag:22];
+	[pane typeCommand:@"\\kept"];
+	NSString *written = pane.buttonIdentifier;
+	[pane addButtonAtTag:23];
+	[pane showGroup:@"Symbols" button:nil];
+	Check([[store placedButtonOfTag:22 inGroup:@"Customized"].identifier isEqual:written] && [store placedButtonOfTag:23 inGroup:@"Customized"] == nil,
+		  @"one with something written stays; a blank one left for another page goes");
+	[pane showGroup:@"Customized" button:written];
+	[pane resetOrDeleteButton:nil];
+	Check([store placedButtonOfTag:22 inGroup:@"Customized"] == nil, @"the button written in is deleted again");
+	[pane showGroup:@"Customized" button:nil];
+
 	// Two buttons with content: one dragged to an empty place moves, onto the other swaps them.
 	Check([pane addButtonAtTag:20], @"a button added at place 20");
 	[pane typeCommand:@"\\first"];
