@@ -729,3 +729,20 @@
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "Impossibile trasferire i pulsanti del Pannello LaTeX.";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "Impossibile salvare un backup delle impostazioni del Pannello LaTeX in «%@». Le impostazioni non sono state modificate. Verifica di poter scrivere in quella cartella, poi riapri TeXShop.";
+
+/* Settings › Editor › Dropping Files: what a file dropped on the source inserts, by its extension */
+"Dropping Files" = "Rilascio di file";
+"Extensions" = "Estensioni";
+"Inserted Text" = "Testo inserito";
+"Other Files" = "Altri file";
+"Relative Path" = "Percorso relativo";
+"Full Path" = "Percorso completo";
+"File Name" = "Nome del file";
+"Name Without Extension" = "Nome senza estensione";
+"Extension" = "Estensione";
+"“%@” is in another row. Move it to this row?" = "“%@” è in un’altra riga. Spostarlo in questa riga?";
+"Move" = "Sposta";
+"Add Row" = "Aggiungi riga";
+"Change Row" = "Modifica riga";
+"Delete Rows" = "Elimina righe";
+"Move Rows" = "Sposta righe";

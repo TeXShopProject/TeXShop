@@ -97,6 +97,9 @@
 "catalog.editor.2.1.title" = "Încadrați textul selectat la tastarea unei paranteze";
 "catalog.editor.2.2.title" = "Limbi de la dreapta la stânga (arabă, ebraică, persană)";
 "catalog.editor.2.2.note" = "Aliniază la dreapta rândurile care încep cu scriere ebraică sau arabă. Funcționează când evidențierea sintaxei este activată.";
+"group.editor.10.title" = "Plasarea fișierelor";
+"catalog.editor.10.0.title" = "Extensii și text inserat";
+"catalog.editor.10.0.keywords" = "Tragere Plasare Imagine Figură includegraphics input";
 "group.editor.3.title" = "Evidențierea sintaxei";
 "catalog.editor.3.0.title" = "@ face parte din comenzi";
 "catalog.editor.3.1.title" = "Evidențiați codul expl3 implicit";

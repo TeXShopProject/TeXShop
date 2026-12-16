@@ -729,3 +729,20 @@
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "Butoanele panoului LaTeX nu au putut fi preluate.";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "Configurările panoului LaTeX nu au putut fi salvate ca rezervă în „%@”. Configurările dvs. nu au fost modificate. Verificați dacă puteți scrie în acest dosar, apoi redeschideți TeXShop.";
+
+/* Settings › Editor › Dropping Files: what a file dropped on the source inserts, by its extension */
+"Dropping Files" = "Plasarea fișierelor";
+"Extensions" = "Extensii";
+"Inserted Text" = "Text inserat";
+"Other Files" = "Alte fișiere";
+"Relative Path" = "Cale relativă";
+"Full Path" = "Cale completă";
+"File Name" = "Numele fișierului";
+"Name Without Extension" = "Numele fără extensie";
+"Extension" = "Extensie";
+"“%@” is in another row. Move it to this row?" = "„%@” este în alt rând. Îl mutați în acest rând?";
+"Move" = "Mută";
+"Add Row" = "Adăugare rând";
+"Change Row" = "Modificare rând";
+"Delete Rows" = "Ștergere rânduri";
+"Move Rows" = "Mutare rânduri";

@@ -185,6 +185,8 @@
    "Localizable.strings": [
     "Console",
     "Description",
+    "Extension",
+    "Extensions",
     "Labels",
     "Macros",
     "Page %@",

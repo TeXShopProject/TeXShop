@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A7C0BE22719C24D22B20FA60 /* TSDroppedFileListController.m in Sources */ = {isa = PBXBuildFile; fileRef = DA170B381A8AA0AE1B645994 /* TSDroppedFileListController.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
+		3DC7021765025B5CA9482994 /* TSDroppedFileInsertions.m in Sources */ = {isa = PBXBuildFile; fileRef = 581E6FEA584F6582E2863DB0 /* TSDroppedFileInsertions.m */; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=unguarded-availability-new"; }; };
 		F257212DC3CB8C4E6B935B57 /* TSLaTeXPanelButton.h in Headers */ = {isa = PBXBuildFile; fileRef = 1400725FA220B8A663EA99B0 /* TSLaTeXPanelButton.h */; };
 		FBDC04A067E68C29A4C405F7 /* TSLaTeXPanelButton.m in Sources */ = {isa = PBXBuildFile; fileRef = 4852E23372DB599703CFA599 /* TSLaTeXPanelButton.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		EAA79375D1D3E61EF06F4F06 /* TSLaTeXPanelCatalog.h in Headers */ = {isa = PBXBuildFile; fileRef = 13EAED8BC9E3CCF11FC3951F /* TSLaTeXPanelCatalog.h */; };
@@ -469,6 +471,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D5049FDDF0393F0D207F60FC /* TSDroppedFileListController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSDroppedFileListController.h; sourceTree = "<group>"; };
+		DA170B381A8AA0AE1B645994 /* TSDroppedFileListController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSDroppedFileListController.m; sourceTree = "<group>"; };
+		35DE5B956F757B8B886B4233 /* TSDroppedFileInsertions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSDroppedFileInsertions.h; sourceTree = "<group>"; };
+		581E6FEA584F6582E2863DB0 /* TSDroppedFileInsertions.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSDroppedFileInsertions.m; sourceTree = "<group>"; };
 		1400725FA220B8A663EA99B0 /* TSLaTeXPanelButton.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelButton.h; sourceTree = "<group>"; };
 		4852E23372DB599703CFA599 /* TSLaTeXPanelButton.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TSLaTeXPanelButton.m; sourceTree = "<group>"; };
 		13EAED8BC9E3CCF11FC3951F /* TSLaTeXPanelCatalog.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSLaTeXPanelCatalog.h; sourceTree = "<group>"; };
@@ -1451,6 +1457,8 @@
 				068A0284B4D8986B4C59306F /* TSMarkMenu.m */,
 				5FF4987736A8FFE348FDE345 /* TSPlaceholderToken.h */,
 				E517448419B1AE5EE15D8A27 /* TSPlaceholderToken.m */,
+				35DE5B956F757B8B886B4233 /* TSDroppedFileInsertions.h */,
+				581E6FEA584F6582E2863DB0 /* TSDroppedFileInsertions.m */,
 				F98C72D7DDC64FE74352B497 /* TSTestDocumentView.h */,
 				AAF63ABA74C1744F01C9FC43 /* TSTestDocumentView.m */,
 				F510E36D03916F340100009E /* TSTextView.h */,
@@ -1648,6 +1656,8 @@
 				E18200000000000000000310 /* TSSettingsSidebarRow.m */,
 				E18200000000000000000500 /* TSKeyBindingsController.h */,
 				E18200000000000000000510 /* TSKeyBindingsController.m */,
+				D5049FDDF0393F0D207F60FC /* TSDroppedFileListController.h */,
+				DA170B381A8AA0AE1B645994 /* TSDroppedFileListController.m */,
 				E18200000000000000000200 /* TSSettingsStateStore.h */,
 				E18200000000000000000210 /* TSSettingsStateStore.m */,
 				A963ACBDB9B84A97BBD1F03E /* TSLaTeXPanelPaneController.h */,
@@ -2494,6 +2504,7 @@
 				E18300000000000000000003,
 				E18300000000000000000004,
 				E18300000000000000000005,
+				A7C0BE22719C24D22B20FA60 /* TSDroppedFileListController.m in Sources */,
 				E18100000000000000000001,
 				E3B000000000000000000001,
 				7A9051C11D9E4EA1A5210013,
@@ -2515,6 +2526,7 @@
 				407881880519249A006979EA /* TSToolbarController.m in Sources */,
 				BFF34630FF2F234805A3056C /* TSMarkMenu.m in Sources */,
 				C69C962943C84891A9D4A517 /* TSPlaceholderToken.m in Sources */,
+				3DC7021765025B5CA9482994 /* TSDroppedFileInsertions.m in Sources */,
 				1DF7A2512BF13424ECD62E52 /* TSTestDocumentView.m in Sources */,
 				407881890519249A006979EA /* TSTextView.m in Sources */,
 				4078818A0519249A006979EA /* TSEncodingSupport.m in Sources */,

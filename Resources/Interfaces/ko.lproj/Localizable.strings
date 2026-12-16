@@ -729,3 +729,20 @@
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "LaTeX 패널의 버튼을 가져오지 못했습니다.";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "LaTeX 패널 설정을 ‘%@’에 백업하지 못했습니다. 설정은 변경되지 않았습니다. 그 폴더에 쓸 수 있는지 확인한 다음 TeXShop을 다시 여십시오.";
+
+/* Settings › Editor › Dropping Files: what a file dropped on the source inserts, by its extension */
+"Dropping Files" = "파일 놓기";
+"Extensions" = "확장자";
+"Inserted Text" = "삽입할 텍스트";
+"Other Files" = "기타 파일";
+"Relative Path" = "상대 경로";
+"Full Path" = "전체 경로";
+"File Name" = "파일 이름";
+"Name Without Extension" = "확장자를 뺀 이름";
+"Extension" = "확장자";
+"“%@” is in another row. Move it to this row?" = "‘%@’ 항목이 다른 행에 있습니다. 이 행으로 이동하겠습니까?";
+"Move" = "이동";
+"Add Row" = "행 추가";
+"Change Row" = "행 변경";
+"Delete Rows" = "행 삭제";
+"Move Rows" = "행 이동";

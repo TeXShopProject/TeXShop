@@ -480,6 +480,18 @@
      ]
     },
     {
+     "title": "ファイルのドロップ",
+     "rows": [
+      {
+       "kind": "droppedfiles",
+       "title": "拡張子と挿入する文字列の一覧",
+       "src": [
+        "settings.dropped-files"
+       ]
+      }
+     ]
+    },
+    {
      "title": "シンタックスハイライト",
      "rows": [
       {

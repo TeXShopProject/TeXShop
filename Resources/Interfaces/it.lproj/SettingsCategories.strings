@@ -97,6 +97,9 @@
 "catalog.editor.2.1.title" = "Racchiudi il testo selezionato quando digiti una parentesi";
 "catalog.editor.2.2.title" = "Lingue da destra a sinistra (arabo, ebraico, persiano)";
 "catalog.editor.2.2.note" = "Allinea a destra le righe che iniziano con caratteri ebraici o arabi. Funziona quando l’evidenziazione della sintassi è attiva.";
+"group.editor.10.title" = "Rilascio di file";
+"catalog.editor.10.0.title" = "Estensioni e testo inserito";
+"catalog.editor.10.0.keywords" = "Trascinare Rilasciare Immagine Figura includegraphics input";
 "group.editor.3.title" = "Evidenziazione della sintassi";
 "catalog.editor.3.0.title" = "@ fa parte dei nomi dei comandi";
 "catalog.editor.3.1.title" = "Evidenzia il codice expl3 di default";

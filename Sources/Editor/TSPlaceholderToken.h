@@ -25,11 +25,18 @@ NSImage *TSPlaceholderTokenImage(NSString *title, NSFont *font);
 /// What Insert adds, in the order of its menu, for the key bindings and the LaTeX Panel's settings alike: #SEL#,
 /// #INS#, #PASTE#, a line break, a tab and the mark •.
 NSArray<NSString *> *TSPlaceholderInsertSymbols(void);
+/// The slots of a file dropped on the source, in the order of Insert: the path from the source's folder (%r), the full
+/// path (%F), the name (%f), the name without its extension (%n) and the extension (%e).
+NSArray<NSString *> *TSDroppedFileSlotSymbols(void);
 /// A mark with a note, as Insert adds it: •‹›.
 NSString *TSPlaceholderMarkWithNote(void);
 /// Adds the items of Insert to `menu`: the symbols of TSPlaceholderInsertSymbols by their token titles, a separator
 /// before the line break and another before the mark, then Mark with Note. Each item has what it adds as its
 /// represented object. Nothing without a menu.
 void TSAddPlaceholderInsertItems(NSMenu *_Nullable menu, id _Nullable target, SEL _Nullable action);
+
+/// Adds the items of Insert for what a dropped file inserts: the slots of TSDroppedFileSlotSymbols first, a separator,
+/// then the items of TSAddPlaceholderInsertItems.
+void TSAddDroppedFileInsertItems(NSMenu *_Nullable menu, id _Nullable target, SEL _Nullable action);
 
 NS_ASSUME_NONNULL_END

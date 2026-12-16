@@ -34,6 +34,9 @@ MUTATIONS = {
     'undo keeps the insertion point': ('TSSpecialInsertion.m', '		[textView setSelectedRange:oldRange];\n', ''),
     'refusal leaves an undo': ('TSSpecialInsertion.m', '		[undo removeAllActionsWithTarget:selectionToken];\n', ''),
     'empty is no success': ('TSSpecialInsertion.m', '	[textView didChangeText];\n', '	[textView didChangeText];\n	if ([result.text length] == 0)\n		return NO;\n'),
+    'drop rows not read': ('TSTextView.m', '	if( insertString == nil )    insertString = TSDroppedFileInsertionForExtension(rows, fileExt);\n', ''),
+    'drop macro for any file after the rows': ('TSTextView.m', '	if( insertString == nil )    insertString = [self getDragnDropMacroString: @"*"];\n	if( insertString == nil )    insertString = TSDroppedFileOtherInsertion(rows);',
+                                                '	if( insertString == nil )    insertString = TSDroppedFileOtherInsertion(rows);\n	if( insertString == nil )    insertString = [self getDragnDropMacroString: @"*"];'),
     'drop slots filled first': ('TSTextView.m', '[TSSpecialInsertionPiece templatePiece:insertString]',
                                 '[TSSpecialInsertionPiece templatePiece:[insertString stringByReplacingOccurrencesOfString:@"%n" withString:baseName]]'),
     'matrix cells read for marks': ('TSMatrixPanelController.m', '			data([self.myMatrix objectInRow:j', '			piece([self.myMatrix objectInRow:j'),
@@ -79,11 +82,12 @@ def run(mutation=None):
         binary = tmp / 'SpecialInsertion'
         subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Werror', '-Wno-unused-function', '-framework', 'Cocoa',
                         '-I', str(source_file(root, 'TSSpecialInsertion.h').parent), *include_args(root),
-                        str(tmp / 'SpecialInsertion.m'), str(tmp / 'TSSpecialInsertion.m'),
+                        '-I', str(root / 'Tests'),
+                        str(tmp / 'SpecialInsertion.m'), str(tmp / 'TSSpecialInsertion.m'), str(source_file(root, 'TSDroppedFileInsertions.m')),
                         str(source_file(root, 'NSMutableString-Extras.m')), '-o', str(binary)], check=True)
         env = {'HOME': str(tmp), 'CFFIXED_USER_HOME': str(tmp), 'TMPDIR': str(tmp) + '/', 'PATH': '/usr/bin:/bin'}
         try:
-            result = subprocess.run([str(binary)], env=env, capture_output=True, text=True, timeout=60)
+            result = subprocess.run([str(binary), str(root / 'Resources/Defaults/FactoryDefaults.plist')], env=env, capture_output=True, text=True, timeout=60)
             print(result.stdout.strip() or result.stderr.strip())
             ok = result.returncode == 0
         except subprocess.TimeoutExpired:

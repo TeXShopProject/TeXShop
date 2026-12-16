@@ -10,6 +10,7 @@
 #import "TSPrefMiscTwoController.h"
 #import "TSPrefThemesController.h"
 #import "TSKeyBindingsController.h"
+#import "TSDroppedFileListController.h"
 #import "TSPreferences+LiveSettings.h"
 #import "TSSettingsThemeList.h"
 #import "TSLaTeXPanelPaneController.h"
