@@ -337,9 +337,9 @@ static double ChevronContrast(NSAppearanceName name, BOOL selected)
 	back.wantsLayer = NO;
 	TSLaTeXPanelButtonGrid *grid = [[TSLaTeXPanelButtonGrid alloc] initWithFrame:NSMakeRect(0, 0, 60, 40)];
 	[back addSubview:grid];
-	TSLaTeXPanelGridItem *item = [[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"Symbols.52" title:@"" pictureName:nil accessibilityLabel:@"x" changed:NO shapeCount:2 enabled:YES];
+	TSLaTeXPanelGridItem *item = [[TSLaTeXPanelGridItem alloc] initWithIdentifier:@"Symbols.42" title:@"" pictureName:nil accessibilityLabel:@"x" changed:NO shapeCount:2 enabled:YES];
 	[grid showItems:@[item] rows:1 columns:1 cellSize:NSMakeSize(40, 30) fixedWidth:NO];
-	grid.selectedIdentifier = selected ? @"Symbols.52" : nil;
+	grid.selectedIdentifier = selected ? @"Symbols.42" : nil;
 	TSLaTeXPanelGridCell *cell = grid.cells.firstObject;
 	__block NSBitmapImageRep *rep = nil;
 	[back.appearance performAsCurrentDrawingAppearance:^{
@@ -454,21 +454,21 @@ static void CheckPanel(NSString *nib)
 	NSMatrix *math = [panel valueForKey:@"symbolsbuttonmatrix"], *greek = [panel valueForKey:@"greekbuttonmatrix"];
 
 	// A press saves what is typed in the pane first, and inserts it.
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
-	[pane selectShape:@"Symbols.52/emptyset"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
+	[pane selectShape:@"Symbols.42/emptyset"];
 	[pane typeCommand:@"\\typed"];
-	[math selectCellWithTag:52];
+	[math selectCellWithTag:42];
 	[panel putsymbols:math];
-	Check([listener.posted.lastObject isEqual:@"\\typed"] && [CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\typed"], @"a press inserts what was typed in the pane, saved first");
+	Check([listener.posted.lastObject isEqual:@"\\typed"] && [CommandOf(store, @"Symbols.42", @"Symbols.42/emptyset") isEqual:@"\\typed"], @"a press inserts what was typed in the pane, saved first");
 
 	// VoiceOver: Insert, the shapes, Edit Button…
-	NSArray<NSAccessibilityCustomAction *> *actions = [math cellWithTag:52].accessibilityCustomActions;
+	NSArray<NSAccessibilityCustomAction *> *actions = [math cellWithTag:42].accessibilityCustomActions;
 	Check(actions.count == 4 && [actions[0].name containsString:@"\\typed"] && [actions[3].name hasPrefix:@"Edit Button"], @"the actions: Insert, the two shapes, Edit Button…");
 	[pane showGroup:@"Greek" button:@"Greek.0"];
 	settings.sheetOpen = YES;
 	Check(!actions[3].handler() && [pane.buttonIdentifier isEqual:@"Greek.0"], @"Edit Button… fails while a sheet is open on Settings");
 	settings.sheetOpen = NO;
-	Check(actions[3].handler() && [pane.buttonIdentifier isEqual:@"Symbols.52"], @"the same action chooses the button when the sheet is closed");
+	Check(actions[3].handler() && [pane.buttonIdentifier isEqual:@"Symbols.42"], @"the same action chooses the button when the sheet is closed");
 	NSInteger one = 0;
 	while (one < 55 && [store buttonOfTag:one inGroup:@"Symbols"].usableShapes.count != 1)
 		one++;
@@ -492,7 +492,7 @@ static void CheckPanel(NSString *nib)
 	[pane showGroup:@"Customized" button:recorded];
 	[pane typeTitle:@"Record"];
 	[pane commitPendingEdit];
-	NSButtonCell *emptyset = [math cellWithTag:52];
+	NSButtonCell *emptyset = [math cellWithTag:42];
 	NSString *picture = emptyset.image.name;
 	NSArray<NSAccessibilityCustomAction *> *choices = emptyset.accessibilityCustomActions;
 	[listener.posted removeAllObjects];
@@ -516,45 +516,45 @@ static void CheckPanel(NSString *nib)
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
 	[listener.posted removeAllObjects];
-	ClickAt(math, 52, YES, NSEventTypeLeftMouseUp);
+	ClickAt(math, 42, YES, NSEventTypeLeftMouseUp);
 	[panel putsymbols:math];
 	CurrentFake = nil;
 	Check(PoppedMenus == 1 && listener.posted.count == 0, @"the corner of a button with two shapes opens their menu and inserts nothing");
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
-	[pane selectShape:@"Symbols.52/emptyset"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
+	[pane selectShape:@"Symbols.42/emptyset"];
 	[pane typeCommand:@""];
-	ClickAt(math, 52, YES, NSEventTypeLeftMouseUp);
+	ClickAt(math, 42, YES, NSEventTypeLeftMouseUp);
 	[panel putsymbols:math];
 	CurrentFake = nil;
 	// What is typed is saved as it is typed: the button has one shape left when its corner is pressed.
-	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@""] && PoppedMenus == 1 && [listener.posted isEqual:@[@"\\varnothing "]],
+	Check([CommandOf(store, @"Symbols.42", @"Symbols.42/emptyset") isEqual:@""] && PoppedMenus == 1 && [listener.posted isEqual:@[@"\\varnothing "]],
 		  [NSString stringWithFormat:@"the corner of a button whose other shape was just emptied opens no menu and inserts the shape left (%@)", listener.posted]);
 	[listener.posted removeAllObjects];
-	ClickAt(math, 52, NO, NSEventTypeLeftMouseUp);
+	ClickAt(math, 42, NO, NSEventTypeLeftMouseUp);
 	[panel putsymbols:math];
 	CurrentFake = nil;
 	Check([listener.posted isEqual:@[@"\\varnothing "]], @"the button itself still inserts the shape left");
 	// Edit Button… of the right-click menu and of VoiceOver, taken while the button still has a shape left.
-	ClickAt(math, 52, NO, NSEventTypeRightMouseDown);
+	ClickAt(math, 42, NO, NSEventTypeRightMouseDown);
 	[math.menu.delegate menuNeedsUpdate:math.menu];
 	CurrentFake = nil;
 	NSMenuItem *editLeft = math.menu.itemArray.lastObject;
-	NSArray<NSAccessibilityCustomAction *> *leftActions = [math cellWithTag:52].accessibilityCustomActions;
+	NSArray<NSAccessibilityCustomAction *> *leftActions = [math cellWithTag:42].accessibilityCustomActions;
 	Check([editLeft.title hasPrefix:@"Edit Button"] && leftActions.count == 2 && [leftActions.lastObject.name hasPrefix:@"Edit Button"],
 		  [NSString stringWithFormat:@"a button with one shape left: its menu and its actions end with Edit Button… (%lu actions)", (unsigned long)leftActions.count]);
 	// That shape emptied too: the button is left with drafts only and so not pressable, and can still be edited (audit
 	// 1-6): the action taken before asks the settings for it.
-	[pane selectShape:@"Symbols.52/varnothing"];
+	[pane selectShape:@"Symbols.42/varnothing"];
 	[pane typeCommand:@""];
 	asked = settings.asked.count;
 	BOOL editDone = leftActions.lastObject.handler();
-	Check(editDone && settings.asked.count == asked + 1 && [CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@""] && listener.posted.count == 1,
+	Check(editDone && settings.asked.count == asked + 1 && [CommandOf(store, @"Symbols.42", @"Symbols.42/varnothing") isEqual:@""] && listener.posted.count == 1,
 		  [NSString stringWithFormat:@"Edit Button… of VoiceOver on a button left with drafts only asks the settings for it (%d, %lu asked)",
 		   editDone, (unsigned long)(settings.asked.count - asked)]);
 	asked = settings.asked.count;
 	// The button with drafts only: disabled and read by its title as before, with Edit Button… its only VoiceOver
 	// action; the item of the menu taken before asks the settings for it too.
-	NSButtonCell *drafts = [math cellWithTag:52];
+	NSButtonCell *drafts = [math cellWithTag:42];
 	BOOL listed = NO;
 	for (id child in math.accessibilityChildren)
 		listed = listed || [[child accessibilityAttributeValue:NSAccessibilityDescriptionAttribute] isEqual:drafts.accessibilityLabel]
@@ -565,27 +565,27 @@ static void CheckPanel(NSString *nib)
 		   drafts.accessibilityLabel, listed, (unsigned long)drafts.accessibilityCustomActions.count]);
 	// The item of the menu taken before: the shape typed back and emptied again, each saved as it is typed; choosing
 	// the item then, with drafts only left, asks the settings for nothing.
-	[pane selectShape:@"Symbols.52/varnothing"];
+	[pane selectShape:@"Symbols.42/varnothing"];
 	[pane typeCommand:@"\\varnothing "];
-	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@"\\varnothing "],
-		  [NSString stringWithFormat:@"typed back, \\varnothing is stored again at once (%@)", CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing")]);
+	Check([CommandOf(store, @"Symbols.42", @"Symbols.42/varnothing") isEqual:@"\\varnothing "],
+		  [NSString stringWithFormat:@"typed back, \\varnothing is stored again at once (%@)", CommandOf(store, @"Symbols.42", @"Symbols.42/varnothing")]);
 	[pane typeCommand:@""];
 	[NSApp sendAction:editLeft.action to:editLeft.target from:editLeft];
-	Check(settings.asked.count == asked + 1 && [CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@""],
+	Check(settings.asked.count == asked + 1 && [CommandOf(store, @"Symbols.42", @"Symbols.42/varnothing") isEqual:@""],
 		  @"Edit Button… of the menu taken before, with drafts only left, asks the settings for it");
 	asked = settings.asked.count;
 	// A new right-click on a button left with no shape: Edit Button… alone.
-	[pane selectShape:@"Symbols.52/varnothing"];
+	[pane selectShape:@"Symbols.42/varnothing"];
 	[pane typeCommand:@""];
-	ClickAt(math, 52, NO, NSEventTypeRightMouseDown);
+	ClickAt(math, 42, NO, NSEventTypeRightMouseDown);
 	[math.menu.delegate menuNeedsUpdate:math.menu];
 	CurrentFake = nil;
-	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@""] && math.menu.numberOfItems == 1
+	Check([CommandOf(store, @"Symbols.42", @"Symbols.42/varnothing") isEqual:@""] && math.menu.numberOfItems == 1
 		  && [math.menu.itemArray.firstObject.title hasPrefix:@"Edit Button"] && settings.asked.count == asked,
 		  @"a right-click on a button that saving what is typed leaves with no shape saves it and has Edit Button… alone");
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
-	ClickAt(math, 52, NO, NSEventTypeRightMouseDown);
+	ClickAt(math, 42, NO, NSEventTypeRightMouseDown);
 	[math.menu.delegate menuNeedsUpdate:math.menu];
 	CurrentFake = nil;
 	Check(math.menu.numberOfItems == 6, @"a right-click on a button with two shapes: Insert, the shapes, Edit Button…");
@@ -596,41 +596,41 @@ static void CheckPanel(NSString *nib)
 	// audit 03).
 	void (^use)(NSMenuItem *) = ^(NSMenuItem *item) { [NSApp sendAction:item.action to:item.target from:item]; };
 	NSMenuItem *oldInsert = [math.menu itemAtIndex:0], *oldVarnothing = [math.menu itemAtIndex:3];
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
-	[pane selectShape:@"Symbols.52/emptyset"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
+	[pane selectShape:@"Symbols.42/emptyset"];
 	[pane typeCommand:@"\\auditPending"];
 	[listener.posted removeAllObjects];
 	use(oldInsert);
-	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\auditPending"] && [listener.posted isEqual:@[@"\\auditPending"]],
+	Check([CommandOf(store, @"Symbols.42", @"Symbols.42/emptyset") isEqual:@"\\auditPending"] && [listener.posted isEqual:@[@"\\auditPending"]],
 		  [NSString stringWithFormat:@"fifth 03: Insert of a menu made before saves what is typed and inserts it once (%@, %@)",
-		   CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset"), listener.posted]);
-	[pane selectShape:@"Symbols.52/varnothing"];
+		   CommandOf(store, @"Symbols.42", @"Symbols.42/emptyset"), listener.posted]);
+	[pane selectShape:@"Symbols.42/varnothing"];
 	[pane typeCommand:@"\\auditVar"];
 	[listener.posted removeAllObjects];
 	use(oldVarnothing);
-	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/varnothing") isEqual:@"\\auditVar"] && [listener.posted isEqual:@[@"\\auditVar"]]
-		  && [[store buttonWithIdentifier:@"Symbols.52"].chosenShapeIdentifier isEqual:@"Symbols.52/varnothing"],
+	Check([CommandOf(store, @"Symbols.42", @"Symbols.42/varnothing") isEqual:@"\\auditVar"] && [listener.posted isEqual:@[@"\\auditVar"]]
+		  && [[store buttonWithIdentifier:@"Symbols.42"].chosenShapeIdentifier isEqual:@"Symbols.42/varnothing"],
 		  [NSString stringWithFormat:@"fifth 03: a shape of a menu made before saves what is typed, is kept and inserts it once (%@)", listener.posted]);
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
-	ClickAt(math, 52, NO, NSEventTypeRightMouseDown);
+	ClickAt(math, 42, NO, NSEventTypeRightMouseDown);
 	[math.menu.delegate menuNeedsUpdate:math.menu];
 	CurrentFake = nil;
 	oldInsert = [math.menu itemAtIndex:0];
 	NSMenuItem *oldEmptyset = [math.menu itemAtIndex:2];
 	LastPoppedMenu = nil;
-	ClickAt(math, 52, YES, NSEventTypeLeftMouseUp);
+	ClickAt(math, 42, YES, NSEventTypeLeftMouseUp);
 	[panel putsymbols:math];
 	CurrentFake = nil;
 	NSMenuItem *oldChevronEmptyset = [LastPoppedMenu itemAtIndex:0];
-	[defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"external-new")]}}} forKey:TSLaTeXPanelButtonsKey];
+	[defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.42": @{@"Shapes": @[Shape(@"Symbols.42/emptyset", @"external-new")]}}} forKey:TSLaTeXPanelButtonsKey];
 	[listener.posted removeAllObjects];
 	use(oldInsert);
 	use(oldEmptyset);
 	use(oldChevronEmptyset);
 	Check([listener.posted isEqual:@[@"external-new", @"external-new", @"external-new"]],
 		  [NSString stringWithFormat:@"fifth 03: changed elsewhere after the menus were made, Insert and the shape insert the command now (%@)", listener.posted]);
-	[defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"")], @"Removed": @[@"Symbols.52/varnothing"]}}} forKey:TSLaTeXPanelButtonsKey];
+	[defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.42": @{@"Shapes": @[Shape(@"Symbols.42/emptyset", @"")], @"Removed": @[@"Symbols.42/varnothing"]}}} forKey:TSLaTeXPanelButtonsKey];
 	[listener.posted removeAllObjects];
 	use(oldInsert);
 	use(oldEmptyset);
@@ -664,17 +664,17 @@ static void CheckPanel(NSString *nib)
 	NSMenuItem *editEleven = customs.menu.itemArray.lastObject;
 	Check([editEleven.title hasPrefix:@"Edit Button"] && [editFirst.title hasPrefix:@"Edit Button"], @"sixth 02: the right-click menus end with Edit Button…");
 	// Moved: the settings show it by its ID.
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
 	asked = settings.asked.count;
 	use(editFirst);
 	Check(settings.asked.count == asked + 1 && [pane.buttonIdentifier isEqual:mineP],
 		  [NSString stringWithFormat:@"sixth 02: Edit Button… of a button moved shows it (%@)", pane.buttonIdentifier]);
 	// Deleted elsewhere since: nothing is asked and the pane keeps its button.
 	[defaults setObject:@{@"Version": @1, @"Placed": @{@"Customized.18": mine(mineQ, @"\\mineQ")}} forKey:TSLaTeXPanelButtonsKey];
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
 	asked = settings.asked.count;
 	use(editFirst);
-	Check(settings.asked.count == asked && [pane.group isEqual:@"Symbols"] && [pane.buttonIdentifier isEqual:@"Symbols.52"],
+	Check(settings.asked.count == asked && [pane.group isEqual:@"Symbols"] && [pane.buttonIdentifier isEqual:@"Symbols.42"],
 		  [NSString stringWithFormat:@"sixth 02: Edit Button… of a button deleted since asks nothing (%@, %@)", pane.group, pane.buttonIdentifier]);
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
@@ -684,16 +684,16 @@ static void CheckPanel(NSString *nib)
 	CurrentFake = nil;
 	NSMenuItem *editGreek = greek.menu.itemArray.lastObject;
 	NSString *greekButton = [store buttonOfTag:2 inGroup:@"Greek"].identifier;
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
-	[pane selectShape:@"Symbols.52/emptyset"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
+	[pane selectShape:@"Symbols.42/emptyset"];
 	[pane typeCommand:@"\\sheetPending"];
 	settings.sheetOpen = YES;
 	asked = settings.asked.count;
 	use(editGreek);
-	Check([CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\sheetPending"] && settings.asked.count == asked + 1
-		  && [pane.buttonIdentifier isEqual:@"Symbols.52"],
+	Check([CommandOf(store, @"Symbols.42", @"Symbols.42/emptyset") isEqual:@"\\sheetPending"] && settings.asked.count == asked + 1
+		  && [pane.buttonIdentifier isEqual:@"Symbols.42"],
 		  [NSString stringWithFormat:@"sixth 02: with a sheet open, Edit Button… saves what is typed and leaves the pane at its button (%@, %@)",
-		   CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset"), pane.buttonIdentifier]);
+		   CommandOf(store, @"Symbols.42", @"Symbols.42/emptyset"), pane.buttonIdentifier]);
 	settings.sheetOpen = NO;
 	use(editGreek);
 	Check(greekButton != nil && [pane.buttonIdentifier isEqual:greekButton], [NSString stringWithFormat:@"sixth 02: the sheet closed, the same item shows the button (%@)", pane.buttonIdentifier]);
@@ -702,23 +702,23 @@ static void CheckPanel(NSString *nib)
 
 	// A shape whose command is a mark alone is named by the mark, as the title of the button is (rule iv): in the
 	// right-click menu, the chevron's menu and the VoiceOver actions (fourth audit 04).
-	TSLaTeXPanelShape *sample = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Symbols.52/x" command:@"  #INS#\n" defaultCommand:nil pictureName:nil];
+	TSLaTeXPanelShape *sample = [[TSLaTeXPanelShape alloc] initWithIdentifier:@"Symbols.42/x" command:@"  #INS#\n" defaultCommand:nil pictureName:nil];
 	Check([TSLaTeXPanelShapeName(sample.command) isEqual:@"#INS#"] && [TSLaTeXPanelShapeName(@"\\a#SEL#") isEqual:@"\\a"]
 		  && [TSLaTeXPanelShapeName(@"#SEL##PASTE#") isEqual:@"#SEL##PASTE#"] && [TSLaTeXPanelShapeName(@"#IN#SEL#S#") isEqual:@"#INS#"]
 		  && [TSLaTeXPanelShapeName(@"#SE#INS#L#") isEqual:@"#SEL#"],
 		  [NSString stringWithFormat:@"the name of a shape: the marks only when nothing else shows (%@)", TSLaTeXPanelShapeName(sample.command)]);
 	for (NSString *mark in @[@"#SEL#", @"#PASTE#", @"#INS#"]) {
-		[pane showGroup:@"Symbols" button:@"Symbols.52"];
-		[pane selectShape:@"Symbols.52/emptyset"];
+		[pane showGroup:@"Symbols" button:@"Symbols.42"];
+		[pane selectShape:@"Symbols.42/emptyset"];
 		[pane typeCommand:mark];
 		[pane commitPendingEdit];
-		NSArray<NSAccessibilityCustomAction *> *named = [math cellWithTag:52].accessibilityCustomActions;
-		ClickAt(math, 52, NO, NSEventTypeRightMouseDown);
+		NSArray<NSAccessibilityCustomAction *> *named = [math cellWithTag:42].accessibilityCustomActions;
+		ClickAt(math, 42, NO, NSEventTypeRightMouseDown);
 		[math.menu.delegate menuNeedsUpdate:math.menu];
 		CurrentFake = nil;
 		NSString *insert = [NSString stringWithFormat:@"Insert “%@”", mark];
 		LastPoppedMenu = nil;
-		ClickAt(math, 52, YES, NSEventTypeLeftMouseUp);
+		ClickAt(math, 42, YES, NSEventTypeLeftMouseUp);
 		[panel putsymbols:math];
 		CurrentFake = nil;
 		NSMenu *chevron = LastPoppedMenu;
@@ -1965,10 +1965,10 @@ static void CheckStageThree(NSString *nib)
 		[gear performClick:nil];
 		return settings.asked.lastObject;
 	};
-	NSInteger symbol = TagOfButton(@"Symbols.10", @"Symbols"), function = TagOfButton(@"Functions.0", @"Functions");
+	NSInteger symbol = TagOfButton(@"Symbols.52", @"Symbols"), function = TagOfButton(@"Functions.0", @"Functions");
 	NSInteger shaped = TagOfButton(@"Functions.32", @"Functions");
 	Check(symbol != NSNotFound && function != NSNotFound && shaped != NSNotFound && [store buttonWithIdentifier:@"Functions.32"].usableShapes.count >= 2,
-		  @"stage 3: Symbols.10, Functions.0 and Functions.32 (with other shapes) are on the panel");
+		  @"stage 3: Symbols.52, Functions.0 and Functions.32 (with other shapes) are on the panel");
 	// Every button offers its VoiceOver actions as the panel is loaded, those of the cells the nib has as plain
 	// buttons too (Functions, Symbols), before anything changes the store.
 	NSMutableArray<NSString *> *silent = [NSMutableArray array];
@@ -2032,11 +2032,11 @@ static void CheckStageThree(NSString *nib)
 	[store takeInStoredValue];
 
 	// The gear's group with no button: the button last chosen in it; an entry clears the pane's search.
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
 	[pane showGroup:@"Math" button:@"Math.0"];
 	[pane setSearchText:@"varnothing"];
 	Press(panel, symbols, symbol);
-	Check([gearOpens() isEqual:@"Symbols|"] && [pane.buttonIdentifier isEqual:@"Symbols.52"] && pane.searchField.stringValue.length == 0 && pane.grid.matchingIdentifiers == nil,
+	Check([gearOpens() isEqual:@"Symbols|"] && [pane.buttonIdentifier isEqual:@"Symbols.42"] && pane.searchField.stringValue.length == 0 && pane.grid.matchingIdentifiers == nil,
 		  [NSString stringWithFormat:@"stage 3-3: the gear clears the search and chooses the button last chosen in its group (%@)", pane.buttonIdentifier]);
 
 	// A button of the user's in Greek.30 (§3.2): pressed, the gear opens Greek; Edit Button… and the API find it.

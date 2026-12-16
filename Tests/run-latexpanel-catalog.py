@@ -14,7 +14,7 @@ The default shapes (Default, §2.2 of the specification) are checked with layout
 every button taken away but those of a few) and with a layout file whose buttons all have one (--default-layout, else the
 layout file itself), made into catalogs in a temporary folder only (the catalog of the source tree stays as it is): Default copied only where the
 layout file has it, the generator stopping at a Default that is not one of the button's own shapes with a command and
-at a MeaningOrder that is not the order of Shapes, the first shape of Typeface.20 Huge and its implicit one small, and
+at a MeaningOrder that is not the order of Shapes, the first shape of Typeface.10 Huge and its implicit one small, and
 TSLaTeXPanelCatalog reading each Default (LaTeXPanelCatalogChecks.m --defaults).
 
   --mutations   also check that the checks find deliberate faults in make-latexpanel-catalog.py, TSLaTeXPanelCatalog.m
@@ -59,7 +59,7 @@ EXPECTED = {
                          'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
                          'Typeface': [21, 22, 23], 'Customized': list(range(12, 30))},
                'Usage': 156, 'Titles': 96, 'WithoutLegacy': 401, 'OneShape': 225, 'OnPictures': 498, 'PicturelessOnPictures': 0,
-               'FirstIsNotDefault': ['Math.50', 'Math.52', 'Typeface.20', 'Customized.0', 'Customized.3']},
+               'FirstIsNotDefault': ['Math.39', 'Math.44', 'Typeface.10', 'Customized.0', 'Customized.3']},
     '第22版': {'Buttons': 358, 'Shapes': 713, 'LegacyKeys': 23, 'MarkedShapes': 23, 'Marks': 35, 'Aliased': 33,
                'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
                'Matrices': dict(MATRICES, Typeface=[4, 6]),
@@ -75,13 +75,13 @@ EXPECTED = {
                          'Typeface': [21, 22, 23], 'Customized': list(range(18, 30))}},
     # The descriptions as short names of what each shape is for (fewer shapes described: those their title or picture
     # names were left without).
-    '第24版': {'Buttons': 364, 'Shapes': 722, 'LegacyKeys': 23, 'MarkedShapes': 23, 'Marks': 35, 'Aliased': 33,
+    '第24版': {'Buttons': 364, 'Shapes': 726, 'LegacyKeys': 23, 'MarkedShapes': 27, 'Marks': 39, 'Aliased': 33,
                'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
                'Matrices': dict(MATRICES, Typeface=[4, 6]),
                'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
                          'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
                          'Typeface': [21, 22, 23], 'Customized': list(range(18, 30))},
-               'Usage': 127},
+               'Usage': 131},
 }
 if layout.get('Version') not in EXPECTED:
     sys.exit('FAIL: the layout file is %s: add what it has to EXPECTED in %s' % (layout.get('Version'), Path(__file__).name))
@@ -385,7 +385,7 @@ def check_defaults(generator=make_catalog, catalog_source=None, button_source=No
     for group in probe['Groups']:
         for button in buttons_of(group):
             button.pop('Default', None)
-    given = {'Symbols.52': 'Symbols.52/varnothing', 'Typeface.2': 'Typeface.2/textsl', 'Customized.5': 'Customized.5/subparagraph'}
+    given = {'Symbols.42': 'Symbols.42/varnothing', 'Typeface.2': 'Typeface.2/textsl', 'Customized.5': 'Customized.5/subparagraph'}
     for identifier, shape in given.items():
         button_of(probe, identifier)['Default'] = shape
     made = generator.make(probe)
@@ -394,19 +394,19 @@ def check_defaults(generator=make_catalog, catalog_source=None, button_source=No
     read, objc = defaults_read(made, catalog_source, button_source)
     failures += objc
     check(all(read.get(b, {}).get('Default') == s and read.get(b, {}).get('Implicit') == s for b, s in given.items())
-          and read.get('Symbols.52', {}).get('First') == 'Symbols.52/emptyset' and read.get('Typeface.2', {}).get('First') == 'Typeface.2/textit' and read.get('Customized.5', {}).get('First') == 'Customized.5/paragraph',
+          and read.get('Symbols.42', {}).get('First') == 'Symbols.42/emptyset' and read.get('Typeface.2', {}).get('First') == 'Typeface.2/textit' and read.get('Customized.5', {}).get('First') == 'Customized.5/paragraph',
           'the catalog reads Default and shows it, the order kept: %s' % {b: read.get(b) for b in given})
     check(all(v['Default'] is None and v['Implicit'] == v['First'] for b, v in read.items() if b not in given),
           'a button without Default shows its first shape')
     # Where the generator stops: a Default of another button, of no shape, of a shape that inserts nothing, not text;
     # a MeaningOrder that is not the order of Shapes. The same order is no stop.
     wrong = {
-        'a shape of another button': lambda p: button_of(p, 'Symbols.52').__setitem__('Default', button_of(p, 'Symbols.51')['Shapes'][0]['ID']),
-        'a shape that is not there': lambda p: button_of(p, 'Symbols.52').__setitem__('Default', 'Symbols.52/nothing'),
-        'a shape that inserts nothing': lambda p: (button_of(p, 'Symbols.52').__setitem__('Default', 'Symbols.52/varnothing'),
-                                                   button_of(p, 'Symbols.52')['Shapes'][1].__setitem__('Command', '')),
-        'not text': lambda p: button_of(p, 'Symbols.52').__setitem__('Default', 1),
-        'MeaningOrder in another order': lambda p: button_of(p, 'Symbols.52').__setitem__('MeaningOrder', ['Symbols.52/varnothing', 'Symbols.52/emptyset']),
+        'a shape of another button': lambda p: button_of(p, 'Symbols.42').__setitem__('Default', button_of(p, 'Symbols.41')['Shapes'][0]['ID']),
+        'a shape that is not there': lambda p: button_of(p, 'Symbols.42').__setitem__('Default', 'Symbols.42/nothing'),
+        'a shape that inserts nothing': lambda p: (button_of(p, 'Symbols.42').__setitem__('Default', 'Symbols.42/varnothing'),
+                                                   button_of(p, 'Symbols.42')['Shapes'][1].__setitem__('Command', '')),
+        'not text': lambda p: button_of(p, 'Symbols.42').__setitem__('Default', 1),
+        'MeaningOrder in another order': lambda p: button_of(p, 'Symbols.42').__setitem__('MeaningOrder', ['Symbols.42/varnothing', 'Symbols.42/emptyset']),
     }
     for name, change in wrong.items():
         probe = copy.deepcopy(layout)
@@ -414,9 +414,9 @@ def check_defaults(generator=make_catalog, catalog_source=None, button_source=No
         stopped = stops(probe)
         check(stopped is True, 'the generator stops at %s (%s)' % (name, stopped))
     probe = copy.deepcopy(layout)
-    button_of(probe, 'Symbols.52')['MeaningOrder'] = ['Symbols.52/emptyset', 'Symbols.52/varnothing']
+    button_of(probe, 'Symbols.42')['MeaningOrder'] = ['Symbols.42/emptyset', 'Symbols.42/varnothing']
     check(stops(probe) is False, 'a MeaningOrder in the order of Shapes is no stop')
-    # The layout file whose buttons all have Default: each copied, read, and shown; Typeface.20 in the order of meaning,
+    # The layout file whose buttons all have Default: each copied, read, and shown; Typeface.10 in the order of meaning,
     # Huge first in the chevron and small inserted (the two told apart).
     if not default_layout_file.exists():
         failures.append('Default: no layout file with Default at %s: pass --default-layout' % default_layout_file)
@@ -430,9 +430,9 @@ def check_defaults(generator=make_catalog, catalog_source=None, button_source=No
     failures += objc
     check(len(read) == len(theirs) and all(read.get(b, {}).get('Default') == s and read.get(b, {}).get('Displayed') == s for b, s in theirs.items()),
           '%s: each button reads its Default and shows it' % full['Version'])
-    typeface = read.get('Typeface.20', {})
-    check(typeface.get('First') == 'Typeface.20/Huge' and typeface.get('Displayed') == 'Typeface.20/small',
-          '%s: Typeface.20 has Huge first and shows small (%s)' % (full['Version'], typeface))
+    typeface = read.get('Typeface.10', {})
+    check(typeface.get('First') == 'Typeface.10/Huge' and typeface.get('Displayed') == 'Typeface.10/small',
+          '%s: Typeface.10 has Huge first and shows small (%s)' % (full['Version'], typeface))
     return failures
 
 
@@ -680,10 +680,10 @@ BREVITY_MUTATIONS = {
     'descriptions: a Japanese sentence': lambda c: _usage(c, 'Environments.26/hspace').__setitem__('ja', '水平の空き。'),
     'descriptions: a long Japanese description': lambda c: _usage(c, 'Environments.26/hspace').__setitem__('ja', '水平の空き（行頭でも残し、伸び縮みしない長さ）'),
     'descriptions: where the selection goes (ja)': lambda c: _usage(c, 'Environments.26/hspace').__setitem__('ja', '選択は長さ'),
-    'descriptions: a package named (ja)': lambda c: _usage(c, 'Symbols.16/coloneqq').__setitem__('ja', '定義（mathtools パッケージ）'),
+    'descriptions: a package named (ja)': lambda c: _usage(c, 'Symbols.24/coloneqq').__setitem__('ja', '定義（mathtools パッケージ）'),
     'descriptions: a Base sentence': lambda c: _usage(c, 'Environments.26/hspace').__setitem__('Base', 'Horizontal space.'),
-    'descriptions: a long Base description': lambda c: _usage(c, 'Environments.9/flalign').__setitem__('Base', 'Numbered, with the columns spread over the full line'),
-    'descriptions: a package named (Base)': lambda c: _usage(c, 'Symbols.16/coloneqq').__setitem__('Base', 'Defined as (needs Package mathtools)'),
+    'descriptions: a long Base description': lambda c: _usage(c, 'Environments.8/flalign').__setitem__('Base', 'Numbered, with the columns spread over the full line'),
+    'descriptions: a package named (Base)': lambda c: _usage(c, 'Symbols.24/coloneqq').__setitem__('Base', 'Defined as (needs Package mathtools)'),
     'descriptions: the cursor named (Base)': lambda c: _usage(c, 'Math.3/cfrac').__setitem__('Base', 'Cursor in the denominator'),
     'descriptions: two sentences in French': lambda c: _usage(c, 'Math.3/cfrac').__setitem__('fr', 'Fraction continue. Placez le suivant'),
 }
@@ -745,7 +745,7 @@ if __name__ == '__main__':
         print(failure if failure.startswith('FAIL') else 'FAIL: ' + failure, file=sys.stderr)
     assert not failures, 'the checks of Default failed'
     print('PASS: Default copied only where the layout file gives it, the generator stopping at 5 wrong layout files, '
-          'and every Default of %s read and shown by the catalog, Typeface.20 with Huge first and small shown' % default_layout_file.name)
+          'and every Default of %s read and shown by the catalog, Typeface.10 with Huge first and small shown' % default_layout_file.name)
     failures = check_editions()
     for failure in failures:
         print(failure if failure.startswith('FAIL') else 'FAIL: ' + failure, file=sys.stderr)

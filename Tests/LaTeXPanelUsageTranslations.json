@@ -14,7 +14,7 @@
    "ro": "Fracție continuă",
    "zh_CN": "连分数"
   },
-  "Math.17/mathring": {
+  "Math.23/mathring": {
    "Base": "Ring accent",
    "de": "Ringakzent",
    "es": "Acento de anillo",
@@ -27,7 +27,7 @@
    "ro": "Accent inel",
    "zh_CN": "圆圈重音"
   },
-  "Math.24/overbracket": {
+  "Math.33/overbracket": {
    "Base": "Square bracket above",
    "de": "Eckige Klammer oben",
    "es": "Corchete encima",
@@ -40,7 +40,7 @@
    "ro": "Paranteză dreaptă deasupra",
    "zh_CN": "上方方括号"
   },
-  "Math.25/underbracket": {
+  "Math.34/underbracket": {
    "Base": "Square bracket below",
    "de": "Eckige Klammer unten",
    "es": "Corchete debajo",
@@ -53,7 +53,7 @@
    "ro": "Paranteză dreaptă dedesubt",
    "zh_CN": "下方方括号"
   },
-  "Math.30/right": {
+  "Math.38/right": {
    "Base": "Brace on the right only",
    "de": "Geschweifte Klammer nur rechts",
    "es": "Llave solo a la derecha",
@@ -66,7 +66,7 @@
    "ro": "Acoladă doar la dreapta",
    "zh_CN": "仅右侧花括号"
   },
-  "Math.31/aligned": {
+  "Math.40/aligned": {
    "Base": "Aligned rows within a formula",
    "de": "Ausgerichtete Zeilen in einer Formel",
    "es": "Filas alineadas dentro de una fórmula",
@@ -79,7 +79,7 @@
    "ro": "Rânduri aliniate într-o formulă",
    "zh_CN": "公式内对齐的多行"
   },
-  "Math.32/pmb": {
+  "Math.37/pmb": {
    "Base": "Overprinted bold",
    "de": "Fett durch Überdrucken",
    "es": "Negrita por sobreimpresión",
@@ -92,7 +92,7 @@
    "ro": "Aldin prin supratipărire",
    "zh_CN": "叠印粗体"
   },
-  "Math.50/brace": {
+  "Math.39/brace": {
    "Base": "Set braces",
    "de": "Mengenklammern",
    "es": "Llaves de conjunto",
@@ -105,7 +105,7 @@
    "ro": "Acolade de mulțime",
    "zh_CN": "集合花括号"
   },
-  "Math.50/bigl": {
+  "Math.39/bigl": {
    "Base": "Set braces (big)",
    "de": "Mengenklammern (big)",
    "es": "Llaves de conjunto (big)",
@@ -118,7 +118,7 @@
    "ro": "Acolade de mulțime (big)",
    "zh_CN": "集合花括号（big）"
   },
-  "Math.50/Bigl": {
+  "Math.39/Bigl": {
    "Base": "Set braces (Big)",
    "de": "Mengenklammern (Big)",
    "es": "Llaves de conjunto (Big)",
@@ -131,7 +131,7 @@
    "ro": "Acolade de mulțime (Big)",
    "zh_CN": "集合花括号（Big）"
   },
-  "Math.50/biggl": {
+  "Math.39/biggl": {
    "Base": "Set braces (bigg)",
    "de": "Mengenklammern (bigg)",
    "es": "Llaves de conjunto (bigg)",
@@ -144,7 +144,7 @@
    "ro": "Acolade de mulțime (bigg)",
    "zh_CN": "集合花括号（bigg）"
   },
-  "Math.50/Biggl": {
+  "Math.39/Biggl": {
    "Base": "Set braces (Bigg)",
    "de": "Mengenklammern (Bigg)",
    "es": "Llaves de conjunto (Bigg)",
@@ -157,7 +157,7 @@
    "ro": "Acolade de mulțime (Bigg)",
    "zh_CN": "集合花括号（Bigg）"
   },
-  "Math.51/ldots": {
+  "Math.41/ldots": {
    "Base": "Low dots",
    "de": "Tiefe Punkte",
    "es": "Puntos bajos",
@@ -170,7 +170,7 @@
    "ro": "Puncte jos",
    "zh_CN": "底部省略号"
   },
-  "Math.51/dots": {
+  "Math.41/dots": {
    "Base": "Automatic dots",
    "de": "Automatische Punkte",
    "es": "Puntos automáticos",
@@ -183,7 +183,7 @@
    "ro": "Puncte automate",
    "zh_CN": "自动省略号"
   },
-  "Math.51/dotsc": {
+  "Math.41/dotsc": {
    "Base": "Dots between commas",
    "de": "Punkte zwischen Kommas",
    "es": "Puntos entre comas",
@@ -196,7 +196,7 @@
    "ro": "Puncte între virgule",
    "zh_CN": "逗号间的省略号"
   },
-  "Math.51/dotso": {
+  "Math.41/dotso": {
    "Base": "Other dots",
    "de": "Andere Punkte",
    "es": "Otros puntos",
@@ -209,7 +209,7 @@
    "ro": "Alte puncte",
    "zh_CN": "其他省略号"
   },
-  "Math.52/enskip": {
+  "Math.44/enskip": {
    "Base": "Half-em space",
    "de": "Halbgeviert-Abstand",
    "es": "Espacio de media eme",
@@ -222,7 +222,7 @@
    "ro": "Spațiu de jumătate de em",
    "zh_CN": "半 em 空白"
   },
-  "Symbols.8/cdots": {
+  "Symbols.50/cdots": {
    "Base": "Centered dots",
    "de": "Mittige Punkte",
    "es": "Puntos centrados",
@@ -235,7 +235,7 @@
    "ro": "Puncte centrate",
    "zh_CN": "居中省略号"
   },
-  "Symbols.8/dotsi": {
+  "Symbols.50/dotsi": {
    "Base": "Dots between integrals",
    "de": "Punkte zwischen Integralen",
    "es": "Puntos entre integrales",
@@ -248,7 +248,7 @@
    "ro": "Puncte între integrale",
    "zh_CN": "积分间的省略号"
   },
-  "Symbols.9/vdots": {
+  "Symbols.51/vdots": {
    "Base": "Vertical dots",
    "de": "Vertikale Punkte",
    "es": "Puntos verticales",
@@ -261,7 +261,7 @@
    "ro": "Puncte verticale",
    "zh_CN": "竖直省略号"
   },
-  "Symbols.10/ddots": {
+  "Symbols.52/ddots": {
    "Base": "Diagonal dots",
    "de": "Diagonale Punkte",
    "es": "Puntos diagonales",
@@ -274,7 +274,7 @@
    "ro": "Puncte diagonale",
    "zh_CN": "斜省略号"
   },
-  "Symbols.12/lneq": {
+  "Symbols.20/lneq": {
    "Base": "Strictly less (≤ form)",
    "de": "Echt kleiner (Form ≤)",
    "es": "Estrictamente menor (forma ≤)",
@@ -287,7 +287,7 @@
    "ro": "Strict mai mic (forma ≤)",
    "zh_CN": "严格小于（≤ 形）"
   },
-  "Symbols.12/lneqq": {
+  "Symbols.20/lneqq": {
    "Base": "Strictly less (≦ form)",
    "de": "Echt kleiner (Form ≦)",
    "es": "Estrictamente menor (forma ≦)",
@@ -300,7 +300,7 @@
    "ro": "Strict mai mic (forma ≦)",
    "zh_CN": "严格小于（≦ 形）"
   },
-  "Symbols.12/lvertneqq": {
+  "Symbols.20/lvertneqq": {
    "Base": "Strictly less (with vertical stroke)",
    "de": "Echt kleiner (mit senkrechtem Strich)",
    "es": "Estrictamente menor (con trazo vertical)",
@@ -313,7 +313,7 @@
    "ro": "Strict mai mic (cu bară verticală)",
    "zh_CN": "严格小于（带竖线）"
   },
-  "Symbols.13/gneq": {
+  "Symbols.21/gneq": {
    "Base": "Strictly greater (≥ form)",
    "de": "Echt größer (Form ≥)",
    "es": "Estrictamente mayor (forma ≥)",
@@ -326,7 +326,7 @@
    "ro": "Strict mai mare (forma ≥)",
    "zh_CN": "严格大于（≥ 形）"
   },
-  "Symbols.13/gneqq": {
+  "Symbols.21/gneqq": {
    "Base": "Strictly greater (≧ form)",
    "de": "Echt größer (Form ≧)",
    "es": "Estrictamente mayor (forma ≧)",
@@ -339,7 +339,7 @@
    "ro": "Strict mai mare (forma ≧)",
    "zh_CN": "严格大于（≧ 形）"
   },
-  "Symbols.13/gvertneqq": {
+  "Symbols.21/gvertneqq": {
    "Base": "Strictly greater (with vertical stroke)",
    "de": "Echt größer (mit senkrechtem Strich)",
    "es": "Estrictamente mayor (con trazo vertical)",
@@ -352,7 +352,7 @@
    "ro": "Strict mai mare (cu bară verticală)",
    "zh_CN": "严格大于（带竖线）"
   },
-  "Symbols.16/triangleq": {
+  "Symbols.24/triangleq": {
    "Base": "Equal by definition",
    "de": "Gleich nach Definition",
    "es": "Igual por definición",
@@ -365,7 +365,7 @@
    "ro": "Egal prin definiție",
    "zh_CN": "定义等于"
   },
-  "Symbols.16/coloneqq": {
+  "Symbols.24/coloneqq": {
    "Base": "Defined as (:=)",
    "de": "Definiert als (:=)",
    "es": "Definido como (:=)",
@@ -378,7 +378,7 @@
    "ro": "Definit ca (:=)",
    "zh_CN": "定义为（:=）"
   },
-  "Symbols.16/eqqcolon": {
+  "Symbols.24/eqqcolon": {
    "Base": "Defined as (=:)",
    "de": "Definiert als (=:)",
    "es": "Definido como (=:)",
@@ -391,7 +391,7 @@
    "ro": "Definit ca (=:)",
    "zh_CN": "定义为（=:）"
   },
-  "Symbols.31/sqcap": {
+  "Symbols.39/sqcap": {
    "Base": "Lattice meet",
    "de": "Infimum im Verband",
    "es": "Ínfimo de un retículo",
@@ -404,7 +404,7 @@
    "ro": "Infimum într-o latice",
    "zh_CN": "格的交"
   },
-  "Symbols.32/sqcup": {
+  "Symbols.40/sqcup": {
    "Base": "Lattice join or disjoint union",
    "de": "Supremum oder disjunkte Vereinigung",
    "es": "Supremo o unión disjunta",
@@ -417,7 +417,7 @@
    "ro": "Supremum sau reuniune disjunctă",
    "zh_CN": "格的并或不交并"
   },
-  "Symbols.35/ltimes": {
+  "Symbols.10/ltimes": {
    "Base": "Semidirect product",
    "de": "Semidirektes Produkt",
    "es": "Producto semidirecto",
@@ -430,7 +430,7 @@
    "ro": "Produs semidirect",
    "zh_CN": "半直积"
   },
-  "Symbols.35/rtimes": {
+  "Symbols.10/rtimes": {
    "Base": "Semidirect product",
    "de": "Semidirektes Produkt",
    "es": "Producto semidirecto",
@@ -443,7 +443,7 @@
    "ro": "Produs semidirect",
    "zh_CN": "半直积"
   },
-  "Symbols.45/perp": {
+  "Symbols.44/perp": {
    "Base": "Perpendicular",
    "de": "Senkrecht",
    "es": "Perpendicular",
@@ -482,7 +482,7 @@
    "ro": "Cruce dublă (text)",
    "zh_CN": "双剑号（正文）"
   },
-  "ArrowsLogic.28/implies": {
+  "ArrowsLogic.30/implies": {
    "Base": "Implies",
    "de": "Impliziert",
    "es": "Implica",
@@ -495,7 +495,7 @@
    "ro": "Implică",
    "zh_CN": "蕴含"
   },
-  "ArrowsLogic.29/impliedby": {
+  "ArrowsLogic.31/impliedby": {
    "Base": "Implied by",
    "de": "Wird impliziert von",
    "es": "Implicado por",
@@ -508,7 +508,7 @@
    "ro": "Este implicat de",
    "zh_CN": "被蕴含"
   },
-  "ArrowsLogic.30/iff": {
+  "ArrowsLogic.32/iff": {
    "Base": "If and only if",
    "de": "Genau dann, wenn",
    "es": "Si y solo si",
@@ -625,7 +625,7 @@
    "ro": "Cruce dublă (operator)",
    "zh_CN": "双剑号（运算符）"
   },
-  "International.43/t": {
+  "International.54/t": {
    "Base": "Tie over two letters",
    "de": "Bogen über zwei Buchstaben",
    "es": "Ligadura sobre dos letras",
@@ -638,7 +638,7 @@
    "ro": "Arc peste două litere",
    "zh_CN": "跨两个字母的连音符"
   },
-  "International.54/k": {
+  "International.52/k": {
    "Base": "Ogonek",
    "de": "Ogonek",
    "es": "Ogonek",
@@ -703,7 +703,7 @@
    "ro": "Limită inversă (cu săgeată)",
    "zh_CN": "逆向极限（箭头）"
   },
-  "Functions.18/varliminf": {
+  "Functions.19/varliminf": {
    "Base": "Limit inferior (with bar)",
    "de": "Limes inferior (mit Strich)",
    "es": "Límite inferior (con barra)",
@@ -716,7 +716,7 @@
    "ro": "Limită inferioară (cu bară)",
    "zh_CN": "下极限（横线）"
   },
-  "Functions.19/varlimsup": {
+  "Functions.18/varlimsup": {
    "Base": "Limit superior (with bar)",
    "de": "Limes superior (mit Strich)",
    "es": "Límite superior (con barra)",
@@ -820,7 +820,7 @@
    "ro": "Fără număr (centrat)",
    "zh_CN": "无编号（居中）"
   },
-  "Environments.8/equation": {
+  "Environments.7/equation": {
    "Base": "Numbered",
    "de": "Mit Nummer",
    "es": "Con número",
@@ -833,7 +833,7 @@
    "ro": "Cu număr",
    "zh_CN": "有编号"
   },
-  "Environments.8/multline": {
+  "Environments.7/multline": {
    "Base": "Numbered (split long equation)",
    "de": "Mit Nummer (lange Formel umbrochen)",
    "es": "Con número (ecuación larga dividida)",
@@ -846,7 +846,7 @@
    "ro": "Cu număr (ecuație lungă împărțită)",
    "zh_CN": "有编号（长公式换行）"
   },
-  "Environments.9/align": {
+  "Environments.8/align": {
    "Base": "Numbered",
    "de": "Mit Nummer",
    "es": "Con número",
@@ -859,7 +859,7 @@
    "ro": "Cu număr",
    "zh_CN": "有编号"
   },
-  "Environments.9/flalign": {
+  "Environments.8/flalign": {
    "Base": "Numbered (full width)",
    "de": "Mit Nummer (volle Breite)",
    "es": "Con número (ancho completo)",
@@ -872,7 +872,7 @@
    "ro": "Cu număr (lățime completă)",
    "zh_CN": "有编号（占满行宽）"
   },
-  "Environments.10/gather": {
+  "Environments.9/gather": {
    "Base": "Numbered (centered)",
    "de": "Mit Nummer (zentriert)",
    "es": "Con número (centrado)",
@@ -1366,7 +1366,7 @@
    "ro": "Formă de declarație",
    "zh_CN": "声明形式"
   },
-  "Typeface.7/verb": {
+  "Typeface.11/verb": {
    "Base": "Inline text as typed",
    "de": "Text in der Zeile wie eingegeben",
    "es": "Texto en línea tal como se escribe",
@@ -1379,7 +1379,7 @@
    "ro": "Text în linie așa cum e scris",
    "zh_CN": "行内原样显示文本"
   },
-  "Typeface.7/verb*": {
+  "Typeface.11/verb*": {
    "Base": "Inline text as typed (spaces shown)",
    "de": "Text in der Zeile wie eingegeben (Leerzeichen sichtbar)",
    "es": "Texto en línea tal como se escribe (espacios visibles)",
@@ -1392,7 +1392,7 @@
    "ro": "Text în linie așa cum e scris (spații vizibile)",
    "zh_CN": "行内原样显示文本（显示空格）"
   },
-  "Typeface.8/mbox": {
+  "Typeface.12/mbox": {
    "Base": "Text box (full size in subscripts)",
    "de": "Textbox (auch in Indizes volle Größe)",
    "es": "Caja de texto (tamaño completo en subíndices)",
@@ -1405,7 +1405,7 @@
    "ro": "Casetă de text (mărime completă în indici)",
    "zh_CN": "文本盒（下标中不缩小）"
   },
-  "Typeface.11/mathnormal": {
+  "Typeface.15/mathnormal": {
    "Base": "Math italic",
    "de": "Mathematische Kursive",
    "es": "Cursiva matemática",
@@ -1418,7 +1418,7 @@
    "ro": "Cursiv matematic",
    "zh_CN": "数学斜体"
   },
-  "Typeface.12/mathbb": {
+  "Typeface.18/mathbb": {
    "Base": "Blackboard bold",
    "de": "Tafelfett",
    "es": "Negrita de pizarra",
@@ -1431,7 +1431,7 @@
    "ro": "Aldin de tablă",
    "zh_CN": "黑板粗体"
   },
-  "Typeface.13/mathcal": {
+  "Typeface.19/mathcal": {
    "Base": "Calligraphic",
    "de": "Kalligrafisch",
    "es": "Caligráfica",
@@ -1444,7 +1444,7 @@
    "ro": "Caligrafic",
    "zh_CN": "花体"
   },
-  "Typeface.17/upshape": {
+  "Typeface.7/upshape": {
    "Base": "Declaration form",
    "de": "Deklarationsform",
    "es": "Forma de declaración",
@@ -1457,7 +1457,7 @@
    "ro": "Formă de declarație",
    "zh_CN": "声明形式"
   },
-  "Typeface.18/mdseries": {
+  "Typeface.8/mdseries": {
    "Base": "Declaration form",
    "de": "Deklarationsform",
    "es": "Forma de declaración",
@@ -1470,7 +1470,7 @@
    "ro": "Formă de declarație",
    "zh_CN": "声明形式"
   },
-  "Typeface.19/normalfont": {
+  "Typeface.9/normalfont": {
    "Base": "Declaration form",
    "de": "Deklarationsform",
    "es": "Forma de declaración",
@@ -1483,7 +1483,7 @@
    "ro": "Formă de declarație",
    "zh_CN": "声明形式"
   },
-  "Symbols.50/mid": {
+  "Symbols.43/mid": {
    "Base": "Vertical bar (set builder, divides)",
    "de": "Senkrechter Strich (Mengenbildung, teilt)",
    "es": "Barra vertical (conjuntos, divide)",
@@ -1496,7 +1496,7 @@
    "ro": "Bară verticală (mulțimi, divide)",
    "zh_CN": "竖线（集合分隔、整除）"
   },
-  "Math.27/dydx": {
+  "Math.17/dydx": {
    "Base": "Derivative",
    "de": "Ableitung",
    "es": "Derivada",
@@ -1509,7 +1509,7 @@
    "ro": "Derivată",
    "zh_CN": "导数"
   },
-  "Math.27/ddx": {
+  "Math.17/ddx": {
    "Base": "Derivative operator",
    "de": "Ableitungsoperator",
    "es": "Operador derivada",
@@ -1522,7 +1522,7 @@
    "ro": "Operator de derivare",
    "zh_CN": "求导算子"
   },
-  "Math.27/pypx": {
+  "Math.17/pypx": {
    "Base": "Partial derivative",
    "de": "Partielle Ableitung",
    "es": "Derivada parcial",
@@ -1535,7 +1535,7 @@
    "ro": "Derivată parțială",
    "zh_CN": "偏导数"
   },
-  "Math.27/ppx": {
+  "Math.17/ppx": {
    "Base": "Partial derivative operator",
    "de": "Partieller Ableitungsoperator",
    "es": "Operador derivada parcial",
@@ -1548,7 +1548,7 @@
    "ro": "Operator de derivată parțială",
    "zh_CN": "偏导算子"
   },
-  "Math.27/d2ydx2": {
+  "Math.17/d2ydx2": {
    "Base": "Second derivative",
    "de": "Zweite Ableitung",
    "es": "Segunda derivada",
@@ -1561,7 +1561,7 @@
    "ro": "Derivata a doua",
    "zh_CN": "二阶导数"
   },
-  "Math.27/partial": {
+  "Math.17/partial": {
    "Base": "Partial sign",
    "de": "Partielles Differentialzeichen",
    "es": "Signo de derivada parcial",
@@ -1574,7 +1574,7 @@
    "ro": "Simbolul derivatei parțiale",
    "zh_CN": "偏微分符号"
   },
-  "ArrowsLogic.9/xrightarrow": {
+  "ArrowsLogic.8/xrightarrow": {
    "Base": "Text above",
    "de": "Beschriftung oben",
    "es": "Texto encima",
@@ -1587,7 +1587,7 @@
    "ro": "Text deasupra",
    "zh_CN": "上方标注"
   },
-  "ArrowsLogic.9/xrightarrow-below": {
+  "ArrowsLogic.8/xrightarrow-below": {
    "Base": "Text below",
    "de": "Beschriftung unten",
    "es": "Texto debajo",
@@ -1600,7 +1600,7 @@
    "ro": "Text dedesubt",
    "zh_CN": "下方标注"
   },
-  "ArrowsLogic.9/xrightarrow-both": {
+  "ArrowsLogic.8/xrightarrow-both": {
    "Base": "Text above and below",
    "de": "Beschriftung oben und unten",
    "es": "Texto encima y debajo",
@@ -1613,7 +1613,7 @@
    "ro": "Text deasupra și dedesubt",
    "zh_CN": "上下标注"
   },
-  "ArrowsLogic.10/xleftarrow": {
+  "ArrowsLogic.9/xleftarrow": {
    "Base": "Text above",
    "de": "Beschriftung oben",
    "es": "Texto encima",
@@ -1626,7 +1626,7 @@
    "ro": "Text deasupra",
    "zh_CN": "上方标注"
   },
-  "ArrowsLogic.10/xleftarrow-below": {
+  "ArrowsLogic.9/xleftarrow-below": {
    "Base": "Text below",
    "de": "Beschriftung unten",
    "es": "Texto debajo",
@@ -1639,7 +1639,7 @@
    "ro": "Text dedesubt",
    "zh_CN": "下方标注"
   },
-  "ArrowsLogic.10/xleftarrow-both": {
+  "ArrowsLogic.9/xleftarrow-both": {
    "Base": "Text above and below",
    "de": "Beschriftung oben und unten",
    "es": "Texto encima y debajo",
@@ -1651,6 +1651,58 @@
    "pt-PT": "Texto acima e abaixo",
    "ro": "Text deasupra și dedesubt",
    "zh_CN": "上下标注"
+  },
+  "Math.6/stirling1": {
+   "Base": "Stirling number of the first kind",
+   "de": "Stirling-Zahl erster Art",
+   "es": "Número de Stirling de primera especie",
+   "fr": "Nombre de Stirling de première espèce",
+   "it": "Numero di Stirling di prima specie",
+   "ko": "제1종 스털링 수",
+   "nl": "Stirlinggetal van de eerste soort",
+   "pt": "Número de Stirling de primeira espécie",
+   "pt-PT": "Número de Stirling de primeira espécie",
+   "ro": "Număr Stirling de speța întâi",
+   "zh_CN": "第一类斯特林数"
+  },
+  "Math.6/stirling2": {
+   "Base": "Stirling number of the second kind",
+   "de": "Stirling-Zahl zweiter Art",
+   "es": "Número de Stirling de segunda especie",
+   "fr": "Nombre de Stirling de seconde espèce",
+   "it": "Numero di Stirling di seconda specie",
+   "ko": "제2종 스털링 수",
+   "nl": "Stirlinggetal van de tweede soort",
+   "pt": "Número de Stirling de segunda espécie",
+   "pt-PT": "Número de Stirling de segunda espécie",
+   "ro": "Număr Stirling de speța a doua",
+   "zh_CN": "第二类斯特林数"
+  },
+  "Math.6/multiset": {
+   "Base": "Multiset coefficient",
+   "de": "Multimengen-Koeffizient",
+   "es": "Coeficiente multiconjunto",
+   "fr": "Coefficient multiensembliste",
+   "it": "Coefficiente multiinsieme",
+   "ko": "중복조합",
+   "nl": "Multisetcoëfficiënt",
+   "pt": "Coeficiente de multiconjunto",
+   "pt-PT": "Coeficiente de multiconjunto",
+   "ro": "Coeficient de multiset",
+   "zh_CN": "多重集组合数"
+  },
+  "Math.6/euler": {
+   "Base": "Eulerian number",
+   "de": "Euler-Zahl",
+   "es": "Número euleriano",
+   "fr": "Nombre eulérien",
+   "it": "Numero euleriano",
+   "ko": "오일러 수",
+   "nl": "Euleriaans getal",
+   "pt": "Número euleriano",
+   "pt-PT": "Número euleriano",
+   "ro": "Număr eulerian",
+   "zh_CN": "欧拉数"
   }
  }
 }

@@ -1015,11 +1015,11 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     struct { const char *outlet, *action, *key; NSInteger tag; const char *command; } buttons[] = {
         {"environbuttonmatrix", "putenvironments:", "Environments", 4, "\\[ #SEL##INS# %\n\\]"},
         {"typefacebuttonmatrix", "puttypeface:", "Typeface", 2, "\\textit{#SEL##INS#}"},
-        {"functionsbuttonmatrix", "putfunctions1:", "Functions", 5, "\\csc "},
-        {"mathbuttonmatrix", "putmath:", "Math", 7, "\\overset{#INS#}{#SEL#}"},
-        {"symbolsbuttonmatrix", "putsymbols:", "Symbols", 12, "\\leq "},
+        {"functionsbuttonmatrix", "putfunctions1:", "Functions", 9, "\\csc "},
+        {"mathbuttonmatrix", "putmath:", "Math", 35, "\\overset{#INS#}{#SEL#}"},
+        {"symbolsbuttonmatrix", "putsymbols:", "Symbols", 20, "\\leq "},
         {"greekbuttonmatrix", "putgreek:", "Greek", 44, "\\ell "},
-        {"intlbuttonmatrix", "putintl:", "International", 44, "\\'{#SEL##INS#}"},
+        {"intlbuttonmatrix", "putintl:", "International", 42, "\\'{#SEL##INS#}"},
         {"custombuttonmatrix", "putcustomized:", "Customized", 3, "\\subsection{#SEL##INS#}"},
         {"arrowsbuttonmatrix", "putarrows:", "ArrowsLogic", 0, "\\to "},
     };
@@ -1039,7 +1039,7 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     NSArray *customized = completion[@"Customized"];
     NSArray<NSString *> *customNames = @[@"\\part", @"\\chapter", @"\\section", @"\\subsection", @"\\subsubsection", @"\\paragraph",
                                          @"\\part*", @"\\chapter*", @"\\section*", @"\\subsection*", @"\\subsubsection*", @"\\paragraph*",
-                                         @"\\href", @"\\footnote", @"\\author", @"\\title", @"\\date", @"\\maketitle"];
+                                         @"\\title", @"\\author", @"\\date", @"\\maketitle", @"\\footnote", @"\\href"];
     Expect(customized.count == 24, name(@"completion.plist has the 12 custom commands it came with"));
     Expect(custom.numberOfRows == 5 && custom.numberOfColumns == 6 && NSEqualSizes(custom.cellSize, ((NSMatrix *)[panel valueForKey:@"functionsbuttonmatrix"]).cellSize),
            name([NSString stringWithFormat:@"5 rows of 6 custom buttons as large as the Functions buttons (%ldx%ld)", (long)custom.numberOfRows, (long)custom.numberOfColumns]));
@@ -1149,9 +1149,9 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     // language: the environment it begins or the command it inserts; begin…end for the one that takes the name from
     // the selection.
     {
-        NSDictionary<NSString *, NSString *> *some = @{@"Environments.0": @"itemize", @"Environments.4": @"\\[ \\]", @"Environments.8": @"equation",
+        NSDictionary<NSString *, NSString *> *some = @{@"Environments.0": @"itemize", @"Environments.4": @"\\[ \\]", @"Environments.7": @"equation",
             @"Environments.13": @"pmatrix", @"Environments.25": @"begin…end", @"Typeface.0": @"\\emph", @"Typeface.1": @"\\textbf", @"Typeface.3": @"\\textsc",
-            @"Typeface.13": @"\\mathcal", @"Typeface.19": @"\\textnormal"};
+            @"Typeface.19": @"\\mathcal", @"Typeface.9": @"\\textnormal"};
         NSUInteger seen = 0;
         for (NSString *group in @[@"Environments", @"Typeface"]) {
             NSMatrix *matrix = [panel valueForKey:[group isEqual:@"Environments"] ? @"environbuttonmatrix" : @"typefacebuttonmatrix"];
@@ -1170,7 +1170,7 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
     // other letters.
     NSString *panelLanguage = catalog.currentLanguage;
     {
-        NSDictionary<NSString *, NSString *> *some = @{@"Math.3": @"mn3", @"Symbols.52": @"m7", @"Symbols.0": @"s56", @"Symbols.12": @"s45v2", @"Greek.5": @"g7", @"Greek.44": @"m4"};
+        NSDictionary<NSString *, NSString *> *some = @{@"Math.3": @"mn3", @"Symbols.42": @"m7", @"Symbols.0": @"s56", @"Symbols.20": @"s45v2", @"Greek.6": @"g7", @"Greek.44": @"m4"};
         NSUInteger seen = 0;
         for (NSString *group in @[@"Math", @"Symbols", @"Greek", @"ArrowsLogic"]) {
             NSMatrix *m = [panel valueForKey:[group isEqual:@"ArrowsLogic"] ? @"arrowsbuttonmatrix" : [group.lowercaseString stringByAppendingString:@"buttonmatrix"]];
@@ -1185,8 +1185,8 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         }
         Expect(seen == some.count, name([NSString stringWithFormat:@"the pictures of the symbols are those of the layout (%lu of %lu)", (unsigned long)seen, (unsigned long)some.count]));
     }
-    // The bracket keys, tags 0-7 of Symbols: the picture of the pair as it is, with a menu of six shapes; tags 8
-    // and 9 are \cdots and \vdots.
+    // The bracket keys, tags 0-7 of Symbols: the picture of the pair as it is, with a menu of six shapes; tags 50
+    // and 51 are \cdots and \vdots.
     {
         NSMatrix *m = [panel valueForKey:@"symbolsbuttonmatrix"];
         NSArray<NSString *> *reads = @[@"()", @"\\{\\}", @"[]", @"\\langle", @"\\lvert", @"\\lVert", @"\\lfloor", @"\\lceil"];
@@ -1197,8 +1197,8 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
                    && [cell.accessibilityLabel isEqual:reads[(NSUInteger)tag]] && [NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"] && ShapeActions(cell).count == 6,
                    name([NSString stringWithFormat:@"bracket key %ld shows %@, is read as %@ and offers six shapes (%@)", (long)tag, picture, reads[(NSUInteger)tag], cell.accessibilityLabel]));
         }
-        Expect([[m cellWithTag:8].accessibilityLabel isEqual:@"\\cdots"] && [[m cellWithTag:9].accessibilityLabel isEqual:@"\\vdots"] && [m cellWithTag:8].isEnabled,
-               name(@"Symbols tags 8 and 9 are \\cdots and \\vdots"));
+        Expect([[m cellWithTag:50].accessibilityLabel isEqual:@"\\cdots"] && [[m cellWithTag:51].accessibilityLabel isEqual:@"\\vdots"] && [m cellWithTag:50].isEnabled,
+               name(@"Symbols tags 50 and 51 are \\cdots and \\vdots"));
     }
     // Every page leaves its empty places out of what VoiceOver reads, and only them.
     {
@@ -1237,10 +1237,10 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
         [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
         NSMatrix *symbols = [panel valueForKey:@"symbolsbuttonmatrix"];
-        NSButtonCell *cell = [symbols cellWithTag:52];
+        NSButtonCell *cell = [symbols cellWithTag:42];
         NSString *own = @"\\emptyset ";
-        NSString *(^kept)(void) = ^NSString *{ return [defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Buttons"][@"Symbols.52"][@"Chosen"]; };
-        void (^click)(void) = ^{ [listener.posted removeAllObjects]; [symbols selectCellWithTag:52]; [panel putsymbols:symbols]; };
+        NSString *(^kept)(void) = ^NSString *{ return [defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Buttons"][@"Symbols.42"][@"Chosen"]; };
+        void (^click)(void) = ^{ [listener.posted removeAllObjects]; [symbols selectCellWithTag:42]; [panel putsymbols:symbols]; };
         Expect([NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"] && ShapeActions(cell).count == 2
                && [ShapeActions(cell)[0].name isEqual:@"\\emptyset"] && [ShapeActions(cell)[1].name isEqual:@"\\varnothing"],
                name(@"the empty set button offers \\emptyset and \\varnothing"));
@@ -1249,16 +1249,16 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         [listener.posted removeAllObjects];
         ShapeActions(cell)[1].handler();
         Expect([listener.posted.lastObject isEqual:@"\\varnothing "] && [cell.image.name isEqual:@"m7v2"] && cell.image != nil
-               && [cell.accessibilityLabel isEqual:@"\\varnothing"] && [kept() isEqual:@"Symbols.52/varnothing"],
+               && [cell.accessibilityLabel isEqual:@"\\varnothing"] && [kept() isEqual:@"Symbols.42/varnothing"],
                name(@"choosing \\varnothing inserts it, shows it and keeps it"));
         click();
         Expect([listener.posted.lastObject isEqual:@"\\varnothing "], name(@"the empty set button then inserts \\varnothing"));
         [listener.posted removeAllObjects];
         ShapeActions(cell)[0].handler();
         Expect([listener.posted.lastObject isEqual:own] && [cell.image.name isEqual:@"m7"] && [cell.accessibilityLabel isEqual:@"\\emptyset"]
-               && [kept() isEqual:@"Symbols.52/emptyset"], name(@"choosing \\emptyset again keeps that choice"));
-        for (id saved in @[@"Symbols.52/nothing", @5]) {
-            [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Chosen": saved}}} forKey:TSLaTeXPanelButtonsKey];
+               && [kept() isEqual:@"Symbols.42/emptyset"], name(@"choosing \\emptyset again keeps that choice"));
+        for (id saved in @[@"Symbols.42/nothing", @5]) {
+            [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.42": @{@"Chosen": saved}}} forKey:TSLaTeXPanelButtonsKey];
             click();
             Expect([listener.posted.lastObject isEqual:own] && [cell.image.name isEqual:@"m7"], name([NSString stringWithFormat:@"a kept choice %@ shows and inserts \\emptyset", saved]));
         }
@@ -1495,19 +1495,19 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     TSLaTeXPanelController *panel = Load(TSLaTeXPanelController.class, path, &w);
     NSMatrix *environments = [panel valueForKey:@"environbuttonmatrix"], *typeface = [panel valueForKey:@"typefacebuttonmatrix"];
     NSMatrix *custom = [panel valueForKey:@"custombuttonmatrix"], *functions = [panel valueForKey:@"functionsbuttonmatrix"];
-    NSString *compiledTable = [environments cellWithTag:8].title;
+    NSString *compiledTable = [environments cellWithTag:7].title;
     NSPoint corner = NSMakePoint(NSMinX(w.frame), NSMaxY(w.frame));
     NSSize functionsCell = functions.cellSize;
     NSMutableDictionary *buttons = [NSMutableDictionary dictionary];
     NSDictionary *changes = @{
         @"Environments.4": @"\\begin{wrapfigure}{r}{3cm}\n#SEL#\n\\end{wrapfigure}",
         @"Environments.5": @"\\centering #SEL#",
-        @"Environments.8": @"% a table\n#SEL#",
-        @"Environments.9": @"  \n\t\\begin{longtable}{ll}\n#SEL#\n\\end{longtable}",
+        @"Environments.7": @"% a table\n#SEL#",
+        @"Environments.8": @"  \n\t\\begin{longtable}{ll}\n#SEL#\n\\end{longtable}",
         @"Typeface.0": @"\\underline{#SEL##INS#}",
         @"Typeface.2": @"\\verb|\\begin{x}|",
         @"Typeface.4": @"\\section{Guide}\n\\begin{itemize}",
-        @"Typeface.11": @"\\my@macro*{x}"};
+        @"Typeface.15": @"\\my@macro*{x}"};
     for (NSString *identifier in changes) {
         TSLaTeXPanelButton *button = [TSLaTeXPanelStore.sharedStore buttonWithIdentifier:identifier];
         // An empty title: the title made from the content (a command alone changed keeps the title it came with).
@@ -1523,14 +1523,14 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     struct { NSMatrix *matrix; NSInteger tag; NSString *shown; const char *what; } titles[] = {
         {environments, 4, @"wrapfigure", "a changed environment button shows its new environment"},
         {environments, 5, @"\\centering", "an environment button whose text begins with a command shows the command"},
-        {environments, 8, @"% a table", "a text that begins with neither shows its first visible characters"},
-        {environments, 9, @"longtable", "an environment after spaces and new lines counts"},
+        {environments, 7, @"% a table", "a text that begins with neither shows its first visible characters"},
+        {environments, 8, @"longtable", "an environment after spaces and new lines counts"},
         {environments, 0, @"itemize", "the other environment buttons are unchanged"},
         {typeface, 0, @"\\underline", "a changed typeface button shows its new command"},
         {typeface, 2, @"\\verb", "a command at the beginning counts, not an environment quoted after it"},
         {typeface, 4, @"\\section", "the first command counts, not an environment on a later line"},
-        {typeface, 11, @"\\my@macro*", "a command with @ and a star shows all its name"},
-        {typeface, 10, @"\\mathbf", "the other typeface buttons are unchanged"},
+        {typeface, 15, @"\\my@macro*", "a command with @ and a star shows all its name"},
+        {typeface, 14, @"\\mathbf", "the other typeface buttons are unchanged"},
         {custom, 0, @"\\chapter", "a changed button of the Document page shows its new command"},
         {custom, 18, @"My title", "a button of the user's on the Document page shows the name given it"},
         {custom, 19, @"Plain text", "an empty name is no name"},
@@ -1599,15 +1599,15 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     // The VoiceOver actions of a button are made from the store as saved when asked for; used, an action has what is
     // typed in the settings saved first, and one whose command changed since inserts nothing and fails.
     {
-        NSButtonCell *cell = [((NSMatrix *)[panel valueForKey:@"symbolsbuttonmatrix"]) cellWithTag:52];
+        NSButtonCell *cell = [((NSMatrix *)[panel valueForKey:@"symbolsbuttonmatrix"]) cellWithTag:42];
         [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
         NSArray<NSAccessibilityCustomAction *> *actions = cell.accessibilityCustomActions;
-        [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/varnothing", @"\\varnothing{}")]}}} forKey:TSLaTeXPanelButtonsKey];
+        [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.42": @{@"Shapes": @[Shape(@"Symbols.42/varnothing", @"\\varnothing{}")]}}} forKey:TSLaTeXPanelButtonsKey];
         [listener.posted removeAllObjects];
         Expect(actions.count == 4 && !actions[2].handler() && listener.posted.count == 0, @"an action whose command changed inserts nothing and fails");
         Expect([cell.accessibilityCustomActions[1].name isEqual:@"\\varnothing"], @"the actions are made again from the store, a shape changed named by the name of what it inserts (rule iii)");
         id observer = [NSNotificationCenter.defaultCenter addObserverForName:TSLaTeXPanelWillMakeMenuNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
-            [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"\\pending")]}}} forKey:TSLaTeXPanelButtonsKey];
+            [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.42": @{@"Shapes": @[Shape(@"Symbols.42/emptyset", @"\\pending")]}}} forKey:TSLaTeXPanelButtonsKey];
         }];
         actions = cell.accessibilityCustomActions;
         Expect([actions[1].name isEqual:@"\\varnothing"], @"asking for the actions saves nothing typed");
@@ -1616,7 +1616,7 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         [NSNotificationCenter.defaultCenter removeObserver:observer];
         // A shape left alone, but the button with one shape now: the action fails and nothing is kept.
         actions = cell.accessibilityCustomActions;
-        NSDictionary *one = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"\\pending")], @"Removed": @[@"Symbols.52/varnothing"]}}};
+        NSDictionary *one = @{@"Version": @1, @"Buttons": @{@"Symbols.42": @{@"Shapes": @[Shape(@"Symbols.42/emptyset", @"\\pending")], @"Removed": @[@"Symbols.42/varnothing"]}}};
         observer = [NSNotificationCenter.defaultCenter addObserverForName:TSLaTeXPanelWillMakeMenuNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
             [defaults setObject:one forKey:TSLaTeXPanelButtonsKey];
         }];
@@ -1624,7 +1624,7 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         Expect(!actions[1].handler() && listener.posted.count == 0 && [[defaults objectForKey:TSLaTeXPanelButtonsKey] isEqual:one],
                @"an action of a button left with one shape inserts nothing and keeps nothing");
         [NSNotificationCenter.defaultCenter removeObserver:observer];
-        [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[Shape(@"Symbols.52/emptyset", @"\\pending")]}}} forKey:TSLaTeXPanelButtonsKey];
+        [defaults setObject:@{@"Version": @1, @"Buttons": @{@"Symbols.42": @{@"Shapes": @[Shape(@"Symbols.42/emptyset", @"\\pending")]}}} forKey:TSLaTeXPanelButtonsKey];
         actions = cell.accessibilityCustomActions;
         // The varnothing shape is not removed now, so the button has its two shapes again: Insert, two shapes, Edit Button….
         Expect(actions.count == 4 && [actions[0].name containsString:@"\\pending"] && actions[0].handler() && [listener.posted.lastObject isEqual:@"\\pending"],
