@@ -466,17 +466,17 @@ int main(int argc,char **argv){@autoreleasepool{
   }
   [shell setSettingsSearchQuery:@""];
  }
- // Settings › LaTeX Panel over the catalog where TeXShop has it (Contents/Resources/LaTeXPanel): Symbols.52 chosen with its
+ // Settings › LaTeX Panel over the catalog where TeXShop has it (Contents/Resources/LaTeXPanel): Symbols.42 chosen with its
  // two shapes, and the settings search finding it by a command it came with.
  {
   // What the pane remembers of its choice is put back after, as it was.
   NSDictionary *remembered=[TSIsolatedAppKitDefaults.values copy];
   TSLaTeXPanelPaneController *latex=owner.latexPanelPane;
   Check(TSLaTeXPanelCatalog.sharedCatalog!=nil && latex.store.catalog!=nil,@"LaTeX Panel has the catalog of the application");
-  Check([latex showGroup:@"Symbols" button:@"Symbols.52"] && [latex.grid cellOfButton:@"Symbols.52"]!=nil && latex.grid.cells.count==55 && latex.shapeTable.numberOfRows==2,@"LaTeX Panel chooses Symbols.52 of its 55 places and shows its two shapes");
-  // The picture of a shape TeXShop comes with is drawn, not its command: Symbols.52 as the asset catalog has \\emptyset.
+  Check([latex showGroup:@"Symbols" button:@"Symbols.42"] && [latex.grid cellOfButton:@"Symbols.42"]!=nil && latex.grid.cells.count==55 && latex.shapeTable.numberOfRows==2,@"LaTeX Panel chooses Symbols.42 of its 55 places and shows its two shapes");
+  // The picture of a shape TeXShop comes with is drawn, not its command: Symbols.42 as the asset catalog has \\emptyset.
   {
-   TSLaTeXPanelGridCell *cell=[latex.grid cellOfButton:@"Symbols.52"];
+   TSLaTeXPanelGridCell *cell=[latex.grid cellOfButton:@"Symbols.42"];
    TSLaTeXPanelGridItem *item=cell.item;
    NSImage *picture=item.pictureName.length?[NSImage imageNamed:item.pictureName]:nil;
    NSData *(^draw)(void)=^NSData *{NSBitmapImageRep *rep=[cell bitmapImageRepForCachingDisplayInRect:cell.bounds];[cell cacheDisplayInRect:cell.bounds toBitmapImageRep:rep];return rep.TIFFRepresentation;};
@@ -484,17 +484,17 @@ int main(int argc,char **argv){@autoreleasepool{
    [cell setValue:[[TSLaTeXPanelGridItem alloc] initWithIdentifier:item.identifier title:item.title pictureName:nil accessibilityLabel:item.accessibilityLabel changed:item.changed shapeCount:item.shapeCount listedShapeCount:item.listedShapeCount enabled:item.enabled] forKey:@"item"];
    NSData *asText=draw();
    [cell setValue:item forKey:@"item"];
-   Check(picture!=nil && drawn.length && ![drawn isEqual:asText],[NSString stringWithFormat:@"LaTeX Panel draws the picture %@ of Symbols.52, not its command %@",item.pictureName,item.title]);
+   Check(picture!=nil && drawn.length && ![drawn isEqual:asText],[NSString stringWithFormat:@"LaTeX Panel draws the picture %@ of Symbols.42, not its command %@",item.pictureName,item.title]);
   }
   Check([shell setSettingsSearchQuery:@"varnothing"],@"A search for a command of LaTeX Panel is accepted");
-  BOOL found=NO;for(TSSettingsSearchResult *result in shell.searchResults)found|=[result.category isEqual:TSSettingsCategoryLaTeXPanel] && [result.targetIdentifier isEqual:@"latexpanel.button.Symbols.52"];
-  Check(found,@"The settings search finds Symbols.52 of LaTeX Panel by \\varnothing");
+  BOOL found=NO;for(TSSettingsSearchResult *result in shell.searchResults)found|=[result.category isEqual:TSSettingsCategoryLaTeXPanel] && [result.targetIdentifier isEqual:@"latexpanel.button.Symbols.42"];
+  Check(found,@"The settings search finds Symbols.42 of LaTeX Panel by \\varnothing");
   // A command two buttons have: two results, each with the name of its group under its title, in the row and in its
   // height alike.
   Check([shell setSettingsSearchQuery:@"circ"],@"A search for \\circ is accepted");
   NSString *latexTitle=[(NSDictionary<NSString *,NSViewController *> *)[shell valueForKey:@"panes"] objectForKey:TSSettingsCategoryLaTeXPanel].title?:@"";
   Check(latexTitle.length>0,@"LaTeX Panel has a name in the sidebar");
-  NSDictionary<NSString *,NSString *> *groupsOfButtons=@{@"latexpanel.button.Math.29":@"Math",@"latexpanel.button.Symbols.38":@"Symbols"};
+  NSDictionary<NSString *,NSString *> *groupsOfButtons=@{@"latexpanel.button.Math.16":@"Math",@"latexpanel.button.Symbols.13":@"Symbols"};
   NSMutableSet<NSString *> *labelled=[NSMutableSet set];
   for(NSUInteger row=0;row<shell.searchResults.count;row++){
    TSSettingsSearchResult *result=shell.searchResults[row];
@@ -508,7 +508,7 @@ int main(int argc,char **argv){@autoreleasepool{
    Check(shown && height==expected && [result.context isEqual:[latex.store.catalog titleOfGroup:group language:latex.store.catalog.currentLanguage]],[NSString stringWithFormat:@"The result %@ shows %@ (row %d, height %.1f of %.1f)",result.targetIdentifier,label,shown,height,expected]);
    [labelled addObject:result.targetIdentifier];
   }
-  Check(labelled.count==2,[NSString stringWithFormat:@"\\circ finds Math.29 and Symbols.38 as two results %@",labelled]);
+  Check(labelled.count==2,[NSString stringWithFormat:@"\\circ finds Math.16 and Symbols.13 as two results %@",labelled]);
   [shell setSettingsSearchQuery:@""];
   // Pictures of the pane as it is used (with an output folder only): a button TeXShop comes with, a custom button with
   // its tokens, the search, the sheet of icons (both kinds) and the test document after Test, in both appearances.
@@ -530,7 +530,7 @@ int main(int argc,char **argv){@autoreleasepool{
     }
     what.appearance=nil;
    };
-   [latex showGroup:@"Symbols" button:@"Symbols.52"];
+   [latex showGroup:@"Symbols" button:@"Symbols.42"];
    save(view,@"1-builtin");
    [latex showGroup:@"Customized" button:nil];
    [latex addButtonAtTag:20];

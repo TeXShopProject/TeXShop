@@ -137,12 +137,12 @@ static void CheckGroups(void)
 static void CheckShapes(void)
 {
 	// Commands, pictures and modes of the layout file's examples.
-	Check([[Button(@"Symbols.52").shapes valueForKey:@"identifier"] isEqual:(@[@"Symbols.52/emptyset", @"Symbols.52/varnothing"])]
-		  && [Shape(@"Symbols.52/emptyset").command isEqual:@"\\emptyset "] && [Shape(@"Symbols.12/leq").command isEqual:@"\\leq "],
-		  @"shapes: Symbols.52 is ∅ with \\emptyset and \\varnothing; Symbols.12 ≤");
+	Check([[Button(@"Symbols.42").shapes valueForKey:@"identifier"] isEqual:(@[@"Symbols.42/emptyset", @"Symbols.42/varnothing"])]
+		  && [Shape(@"Symbols.42/emptyset").command isEqual:@"\\emptyset "] && [Shape(@"Symbols.20/leq").command isEqual:@"\\leq "],
+		  @"shapes: Symbols.42 is ∅ with \\emptyset and \\varnothing; Symbols.20 ≤");
 	Check([Shape(@"Environments.4/shape").command hasPrefix:@"\\["] && [Shape(@"Math.3/frac").command isEqual:@"\\frac{#SEL##INS#}{\u2022}"],
 		  @"shapes: Environments.4 is \\[ \\], Math.3/frac has its mark");
-	Check([Shape(@"Symbols.45/perp").pictureName isEqual:@"m16"] && Shape(@"Functions.0/sin").pictureName == nil && Shape(@"International.0/shape").pictureName == nil
+	Check([Shape(@"Symbols.44/perp").pictureName isEqual:@"m16"] && Shape(@"Functions.0/sin").pictureName == nil && Shape(@"International.0/shape").pictureName == nil
 		  && [Shape(@"Math.3/frac").pictureName isEqual:@"mn3"], @"shapes: the picture of a shape, the one it shares, none for words");
 	Check([[Catalog modeOfButton:@"Environments.12"] isEqual:@"md"] && [[Catalog modeOfButton:@"Symbols.53"] isEqual:@"mt"] && [[Catalog modeOfButton:@"Math.0"] isEqual:@"m"],
 		  @"shapes: the Mode of a button");
@@ -160,21 +160,21 @@ static void CheckShapes(void)
 			}
 	Check([needing isEqual:Expected[@"NeedsSelection"]], [NSString stringWithFormat:@"NeedsSelection: only %@, not %@", Describe(Expected[@"NeedsSelection"]), Describe(needing)]);
 	Check([aliased count] == [Expected[@"Aliased"] unsignedIntegerValue] && [[Catalog aliasesOfShapeIdentifier:@"ArrowsLogic.0/to"] isEqual:@[@"\\rightarrow"]]
-		  && [[Catalog aliasesOfShapeIdentifier:@"ArrowsLogic.26/land"] isEqual:@[@"\\wedge"]],
+		  && [[Catalog aliasesOfShapeIdentifier:@"ArrowsLogic.28/land"] isEqual:@[@"\\wedge"]],
 		  [NSString stringWithFormat:@"aliases: %@ shapes, not %lu; \\to found by \\rightarrow", Expected[@"Aliased"], (unsigned long)[aliased count]]);
-	Check([[Catalog legacyIdentifierOfShapeIdentifier:@"International.44/shape"] isEqual:@"International.35"] && [Catalog legacyIdentifierOfShapeIdentifier:@"Math.3/dfrac"] == nil,
+	Check([[Catalog legacyIdentifierOfShapeIdentifier:@"International.42/shape"] isEqual:@"International.35"] && [Catalog legacyIdentifierOfShapeIdentifier:@"Math.3/dfrac"] == nil,
 		  @"shapes: the button of the former catalog with the same command");
 	// The former versions: the twelve custom buttons, and the 23 keys of LaTeXPanelShapes by their numbers.
 	Check([[Catalog legacyKeyOfGroup:@"Customized"] isEqual:@"Customized"] && [Catalog legacyKeyOfGroup:@"Math"] == nil, @"former versions: only the custom buttons are taken from completion.plist");
 	Check([Catalog.legacyCustomTitles count] == 12 && [Catalog.legacyCustomCommands count] == 12
 		  && [Catalog.legacyCustomTitles[6] isEqual:@"Href"] && [Catalog.legacyCustomCommands[6] isEqual:@"\\href{#SEL#}{#INS#}"]
-		  && [Catalog.legacyCustomCommands[11] isEqual:@"\\maketitle"] && [Shape(@"Customized.17/maketitle").command isEqual:@"\\maketitle "],
+		  && [Catalog.legacyCustomCommands[11] isEqual:@"\\maketitle"] && [Shape(@"Customized.15/maketitle").command isEqual:@"\\maketitle "],
 		  @"former versions: the titles and commands of the twelve custom buttons they came with, in their order");
 	Check([Catalog.legacyShapesKeys count] == [Expected[@"LegacyKeys"] unsignedIntegerValue], [NSString stringWithFormat:@"former versions: %@ keys of LaTeXPanelShapes, not %lu", Expected[@"LegacyKeys"], (unsigned long)[Catalog.legacyShapesKeys count]]);
-	Check([[Catalog legacyShapeOfKey:@"leqslant" number:0] isEqual:@"Symbols.12/leqslant"] && [[Catalog legacyShapeOfKey:@"leqslant" number:1] isEqual:@"Symbols.12/leq"]
-		  && [[Catalog legacyShapeOfKey:@"leqslant" number:2] isEqual:@"Symbols.12/leqq"] && [Catalog legacyShapeOfKey:@"leqslant" number:3] == nil
+	Check([[Catalog legacyShapeOfKey:@"leqslant" number:0] isEqual:@"Symbols.20/leqslant"] && [[Catalog legacyShapeOfKey:@"leqslant" number:1] isEqual:@"Symbols.20/leq"]
+		  && [[Catalog legacyShapeOfKey:@"leqslant" number:2] isEqual:@"Symbols.20/leqq"] && [Catalog legacyShapeOfKey:@"leqslant" number:3] == nil
 		  && [Catalog legacyShapeOfKey:@"leqslant" number:-1] == nil, @"former versions: ≤ 0, 1, 2 are the third, first and second shapes; nothing out of range");
-	Check([[Catalog legacyShapeOfKey:@"hbar" number:1] isEqual:@"Greek.45/hslash"] && [[Catalog legacyShapeOfKey:@"emptyset" number:1] isEqual:@"Symbols.52/varnothing"]
+	Check([[Catalog legacyShapeOfKey:@"hbar" number:1] isEqual:@"Greek.45/hslash"] && [[Catalog legacyShapeOfKey:@"emptyset" number:1] isEqual:@"Symbols.42/varnothing"]
 		  && [[Catalog legacyShapeOfKey:@"nleqslant" number:0] isEqual:@"ArrowsLogic.40/nleqslant"] && [[Catalog legacyButtonOfKey:@"hbar"] isEqual:@"Math.0"],
 		  @"former versions: keys whose buttons moved to another page");
 	Check([Catalog legacyShapeOfKey:@"triangle" number:0] == nil && [Catalog legacyShapeOfKey:@"triangle" number:1] == nil
@@ -219,17 +219,17 @@ static void CheckTitleRules(void)
 	for (NSString *language in @[@"Base", @"ja", @"de", @"fr", @"ko"]) {
 		NSString *lang = [language isEqual:@"Base"] ? nil : language;
 		Check([[Catalog faceOfButton:Button(@"Functions.0") language:lang].title isEqual:@"sin"] && [[Catalog faceOfButton:Button(@"Functions.1") language:lang].title isEqual:@"cos"]
-			  && [[Catalog faceOfButton:Button(@"Functions.19") language:lang].title isEqual:@"lim sup"] && [[Catalog faceOfButton:Button(@"Functions.32") language:lang].title isEqual:@"(mod)"]
-			  && [[Catalog faceOfButton:Button(@"Environments.4") language:lang].title isEqual:@"\\[ \\]"] && [[Catalog faceOfButton:Button(@"Environments.8") language:lang].title isEqual:@"equation"]
+			  && [[Catalog faceOfButton:Button(@"Functions.18") language:lang].title isEqual:@"lim sup"] && [[Catalog faceOfButton:Button(@"Functions.32") language:lang].title isEqual:@"(mod)"]
+			  && [[Catalog faceOfButton:Button(@"Environments.4") language:lang].title isEqual:@"\\[ \\]"] && [[Catalog faceOfButton:Button(@"Environments.7") language:lang].title isEqual:@"equation"]
 			  && [[Catalog faceOfButton:Button(@"Environments.25") language:lang].title isEqual:@"begin…end"]
 			  && [[Catalog faceOfButton:Button(@"Typeface.3") language:lang].title isEqual:@"\\textsc"] && [[Catalog faceOfButton:Button(@"Typeface.1") language:lang].title isEqual:@"\\textbf"]
-			  && [[Catalog faceOfButton:Button(@"International.44") language:lang].title isEqual:@"ó"] && [[Catalog faceOfButton:Button(@"International.53") language:lang].title isEqual:@"ő"]
-			  && [[Catalog faceOfButton:Button(@"International.21") language:lang].title isEqual:@"æ"]
-			  && [[Catalog faceOfButton:Button(@"Customized.4") language:lang].title isEqual:@"\\subsubsection"] && [[Catalog faceOfButton:Button(@"Customized.12") language:lang].title isEqual:@"\\href"],
+			  && [[Catalog faceOfButton:Button(@"International.42") language:lang].title isEqual:@"ó"] && [[Catalog faceOfButton:Button(@"International.51") language:lang].title isEqual:@"ő"]
+			  && [[Catalog faceOfButton:Button(@"International.29") language:lang].title isEqual:@"æ"]
+			  && [[Catalog faceOfButton:Button(@"Customized.4") language:lang].title isEqual:@"\\subsubsection"] && [[Catalog faceOfButton:Button(@"Customized.17") language:lang].title isEqual:@"\\href"],
 			  [@"main titles: the short titles, the former titles of International and the names of the buttons of the Document page in " stringByAppendingString:language]);
 	}
-	Check([[Catalog faceOfButton:Button(@"Symbols.52") language:nil].pictureName isEqual:@"m7"] && [[Catalog faceOfButton:Button(@"Symbols.52") language:nil].title isEqual:@""]
-		  && [[Catalog faceOfButton:[Button(@"Symbols.52") buttonWithChosenShapeIdentifier:@"Symbols.52/varnothing"] language:nil].pictureName isEqual:Shape(@"Symbols.52/varnothing").pictureName],
+	Check([[Catalog faceOfButton:Button(@"Symbols.42") language:nil].pictureName isEqual:@"m7"] && [[Catalog faceOfButton:Button(@"Symbols.42") language:nil].title isEqual:@""]
+		  && [[Catalog faceOfButton:[Button(@"Symbols.42") buttonWithChosenShapeIdentifier:@"Symbols.42/varnothing"] language:nil].pictureName isEqual:Shape(@"Symbols.42/varnothing").pictureName],
 		  @"main titles: a symbol shows the picture of the shape chosen");
 	// A shape whose command changed keeps the title, the name and the picture it came with (a title or an icon of the
 	// user's is what changes them).
@@ -239,7 +239,7 @@ static void CheckTitleRules(void)
 		  [NSString stringWithFormat:@"titles: \\textsc changed to \\textsl keeps its title and name (%@, %@)", [Catalog faceOfButton:textsl language:@"ja"].title, [Catalog nameOfShape:textsl.shapes[0] language:@"ja"]]);
 	TSLaTeXPanelButton *sin = [Button(@"Functions.0") buttonWithCommand:@"\\arcsin " ofShape:@"Functions.0/sin"];
 	Check([[Catalog faceOfButton:sin language:nil].title isEqual:[Catalog faceOfButton:Button(@"Functions.0") language:nil].title], @"titles: sin changed to \\arcsin keeps the title sin");
-	TSLaTeXPanelButton *empty = [Button(@"Symbols.52") buttonWithCommand:@"\\varnothing{}" ofShape:@"Symbols.52/emptyset"];
+	TSLaTeXPanelButton *empty = [Button(@"Symbols.42") buttonWithCommand:@"\\varnothing{}" ofShape:@"Symbols.42/emptyset"];
 	Check([[Catalog faceOfButton:empty language:nil].pictureName isEqual:@"m7"], @"titles: a symbol whose command changed keeps its picture");
 	TSLaTeXPanelButton *titled = [empty buttonWithShapes:@[[[empty.shapes.firstObject shapeWithTitle:@"\\vn"] shapeWithIconName:nil prefersTitle:YES], empty.shapes[1]]];
 	Check([Catalog faceOfButton:titled language:nil].pictureName == nil && [[Catalog faceOfButton:titled language:nil].title isEqual:@"\\vn"], @"titles: a title of the user's shows instead of the picture");
@@ -248,7 +248,7 @@ static void CheckTitleRules(void)
 	// else rules iii and iv.
 	Check([[Catalog nameOfShape:Shape(@"Typeface.3/textsc") language:@"ja"] isEqual:@"スモールキャピタル"] && [[Catalog nameOfShape:Shape(@"Typeface.3/textsc") language:nil] isEqual:@"Small Caps"]
 		  && [[Catalog nameOfShape:Shape(@"Typeface.3/textsc") language:@"xx"] isEqual:@"Small Caps"], @"names: \\textsc is スモールキャピタル in Japanese, Small Caps in Base and others");
-	Check([[Catalog nameOfShape:Shape(@"Environments.8/equation") language:@"ja"] isEqual:@"equation"] && [[Catalog nameOfShape:Shape(@"Symbols.52/varnothing") language:@"ja"] isEqual:@"\\varnothing"]
+	Check([[Catalog nameOfShape:Shape(@"Environments.7/equation") language:@"ja"] isEqual:@"equation"] && [[Catalog nameOfShape:Shape(@"Symbols.42/varnothing") language:@"ja"] isEqual:@"\\varnothing"]
 		  && [[Catalog nameOfShape:Shape(@"Math.3/frac") language:nil] isEqual:@"\\frac"] && [[Catalog nameOfShape:Shape(@"Symbols.0/paren") language:nil] isEqual:@"()"],
 		  @"names: the short title, else rules iii and iv (never a mark)");
 	Check([[Catalog nameOfButton:Button(@"Typeface.3") language:@"ja"] isEqual:@"スモールキャピタル"] && [[Catalog faceOfButton:Button(@"Typeface.3") language:@"ja"].accessibilityLabel isEqual:@"スモールキャピタル"],
@@ -276,8 +276,8 @@ static void CheckTitleRules(void)
 		  && [[Catalog usageOfShapeIdentifier:@"Environments.26/hspace" language:@"ja"] isEqual:@"水平の空き"]
 		  && [[Catalog usageOfShapeIdentifier:@"Environments.26/hspace*" language:@"ja"] isEqual:@"水平の空き（行頭でも残す）"]
 		  && [[Catalog usageOfShapeIdentifier:@"Environments.26/hspace*" language:nil] isEqual:@"Horizontal space (kept at line start)"]
-		  && [[Catalog usageOfShapeIdentifier:@"Environments.9/flalign" language:@"ja"] isEqual:@"番号つき（行幅いっぱい）"]
-		  && [Catalog usageOfShapeIdentifier:@"Symbols.16/dashcolon" language:@"ja"] == nil,
+		  && [[Catalog usageOfShapeIdentifier:@"Environments.8/flalign" language:@"ja"] isEqual:@"番号つき（行幅いっぱい）"]
+		  && [Catalog usageOfShapeIdentifier:@"Symbols.24/dashcolon" language:@"ja"] == nil,
 		  [@"descriptions: short names (cases is 場合分け, \\hspace* 水平の空き（行頭でも残す）, \\dashcolon none), not " stringByAppendingString:Describe([Catalog usageOfShapeIdentifier:@"Environments.12/cases" language:@"ja"])]);
 	// A shape of math (cases, Mode md), one with marks (array) and one without a description (\frac, with marks too).
 	for (NSString *language in @[@"ja", @"Base"]) {
@@ -286,7 +286,7 @@ static void CheckTitleRules(void)
 			NSString *usage = [Catalog usageOfShape:Shape(identifier) language:asked], *own = [Catalog usageOfShapeIdentifier:identifier language:asked];
 			Check(own.length && [usage isEqual:own], [NSString stringWithFormat:@"descriptions: %@ in %@ is its own description alone (%@, not %@)", identifier, language, own, usage]);
 		}
-		Check([Catalog usageOfShape:Shape(@"Math.3/frac") language:asked] == nil && [Catalog usageOfShape:Shape(@"Customized.12/href") language:asked] == nil,
+		Check([Catalog usageOfShape:Shape(@"Math.3/frac") language:asked] == nil && [Catalog usageOfShape:Shape(@"Customized.17/href") language:asked] == nil,
 			  [NSString stringWithFormat:@"descriptions: none for a shape with marks and no description of its own, in %@", language]);
 	}
 	Check([[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"] isEqual:@"場合分け"] && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:nil] isEqual:@"Definition by cases"]
@@ -298,7 +298,7 @@ static void CheckTitleRules(void)
 		  @"descriptions: in French and Chinese; Base for a language without them");
 	NSString *dag = [Catalog usageOfShape:Shape(@"Symbols.53/dag") language:@"ja"];
 	Check([dag isEqual:@"ダガー（本文用）"] && [[Catalog usageOfShape:Shape(@"ArrowsLogic.51/dagger") language:@"ja"] isEqual:@"ダガー（二項演算）"], @"descriptions: \\dag and \\dagger told apart");
-	Check([Catalog usageOfShape:Shape(@"Math.0/shape") language:@"ja"] == nil && [Catalog usageOfShape:Shape(@"Symbols.52/emptyset") language:nil] == nil && [Catalog usageOfShape:Shape(@"Functions.0/sin") language:@"ja"] == nil, @"descriptions: none for a shape without any");
+	Check([Catalog usageOfShape:Shape(@"Math.0/shape") language:@"ja"] == nil && [Catalog usageOfShape:Shape(@"Symbols.42/emptyset") language:nil] == nil && [Catalog usageOfShape:Shape(@"Functions.0/sin") language:@"ja"] == nil, @"descriptions: none for a shape without any");
 	TSLaTeXPanelButton *cases = [Button(@"Environments.12") buttonWithCommand:@"\\begin{cases} #SEL##INS# \\end{cases}" ofShape:@"Environments.12/cases"];
 	NSString *casesUsage = [Catalog usageOfShape:cases.shapes[0] language:@"ja"];
 	NSString *userUsage = [Catalog usageOfShape:UserButton(TSLaTeXPanelGroupCustomized, nil, @"\\frac{#SEL##INS#}{\u2022}").shapes[0] language:@"ja"];
