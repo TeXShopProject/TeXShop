@@ -164,13 +164,13 @@ int main(int argc,char **argv){@autoreleasepool{
     // A button chosen whose shape shows its picture: the sample of the icon stays inside the fields' right edge, and the
     // titles of the columns of shapes are whole (audit 1-9).
     TSLaTeXPanelPaneController *latex=Required([owner valueForKey:@"latexPanelPane"]);Check([latex.view isDescendantOf:v],@"The pane of LaTeX Panel is the one measured");
-    [latex showGroup:@"Symbols" button:@"Symbols.52"];[latex selectShape:@"Symbols.52/emptyset"];[w.contentView layoutSubtreeIfNeeded];
+    [latex showGroup:@"Symbols" button:@"Symbols.42"];[latex selectShape:@"Symbols.42/emptyset"];[w.contentView layoutSubtreeIfNeeded];
     NSRect icon=[latex.iconButton convertRect:latex.iconButton.bounds toView:v],field=[latex.usageField convertRect:latex.usageField.bounds toView:v];
     Check(!latex.iconButton.hidden && NSMaxX(icon)<=NSMaxX(field)+0.5,[NSString stringWithFormat:@"The icon sample stays inside the fields at %@: %@ %@",size,NSStringFromRect(icon),NSStringFromRect(field)]);
     for(NSTableColumn *column in latex.shapeTable.tableColumns)Check(column.width>=ceil(column.headerCell.cellSize.width)+4,[NSString stringWithFormat:@"The column title %@ is whole at %@ (%.0f < %.0f)",column.title,size,column.width,column.headerCell.cellSize.width]);
     // The same shape chosen at a wider pane and kept while the pane is made narrower, then wider again (audit 2-4).
     [latex showGroup:@"Symbols" button:nil];width.constant=1100;[w.contentView layoutSubtreeIfNeeded];
-    [latex showGroup:@"Symbols" button:@"Symbols.52"];[latex selectShape:@"Symbols.52/emptyset"];[w.contentView layoutSubtreeIfNeeded];
+    [latex showGroup:@"Symbols" button:@"Symbols.42"];[latex selectShape:@"Symbols.42/emptyset"];[w.contentView layoutSubtreeIfNeeded];
     for(NSNumber *kept in @[size,@1100,size]){
      width.constant=kept.doubleValue;[w.contentView layoutSubtreeIfNeeded];
      NSRect keptIcon=[latex.iconButton convertRect:latex.iconButton.bounds toView:v],keptField=[latex.usageField convertRect:latex.usageField.bounds toView:v];

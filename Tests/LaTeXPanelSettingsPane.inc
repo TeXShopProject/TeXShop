@@ -122,10 +122,10 @@ static void CheckSettingsPaneGrid(void)
 	Check([[store placedButtonOfTag:21 inGroup:@"Customized"].identifier isEqual:a] && [[store placedButtonOfTag:25 inGroup:@"Customized"].identifier isEqual:b],
 		  @"a custom button dragged onto another swaps them");
 	// Built-in buttons stay where they are, dragged or dragged onto.
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
-	TSLaTeXPanelGridCell *builtIn = [pane.grid cellOfButton:@"Symbols.52"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
+	TSLaTeXPanelGridCell *builtIn = [pane.grid cellOfButton:@"Symbols.42"];
 	id before = store.storedValue;
-	[pane.grid dragCell:builtIn onto:[pane.grid cellOfButton:@"Symbols.12"]];
+	[pane.grid dragCell:builtIn onto:[pane.grid cellOfButton:@"Symbols.20"]];
 	Check(builtIn != nil && !builtIn.item.userButton && (store.storedValue == before || [store.storedValue isEqual:before]),
 		  @"a built-in button does not move");
 
@@ -134,16 +134,16 @@ static void CheckSettingsPaneGrid(void)
 	NSUInteger moves = 0;
 	for (NSString *name in actionNames)
 		moves += [name hasPrefix:@"Move to Row "];
-	Check([actionNames.firstObject isEqual:@"Delete Button…"] && moves > 2 && [pane accessibilityActionsOfButton:@"Symbols.12"].count == 0,
+	Check([actionNames.firstObject isEqual:@"Delete Button…"] && moves > 2 && [pane accessibilityActionsOfButton:@"Symbols.20"].count == 0,
 		  [NSString stringWithFormat:@"VoiceOver's actions of a custom button (%@)", actionNames]);
 	// The dot of a built-in button goes by its content, not by the shape it shows; the help of a cell is told.
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
-	[pane chooseShape:@"Symbols.52/varnothing"];
-	BOOL chosenOnly = [pane.grid cellOfButton:@"Symbols.52"].item.changed;
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
+	[pane chooseShape:@"Symbols.42/varnothing"];
+	BOOL chosenOnly = [pane.grid cellOfButton:@"Symbols.42"].item.changed;
 	[pane typeCommand:@"\\varnothing changed"];
-	BOOL contentChanged = [pane.grid cellOfButton:@"Symbols.52"].item.changed;
+	BOOL contentChanged = [pane.grid cellOfButton:@"Symbols.42"].item.changed;
 	Check(!chosenOnly && contentChanged, [NSString stringWithFormat:@"the dot of a built-in button: a shape chosen %d, its content changed %d", chosenOnly, contentChanged]);
-	Check([pane.grid cellOfButton:@"Symbols.52"].accessibilityHelp.length > 0, @"a cell tells its help");
+	Check([pane.grid cellOfButton:@"Symbols.42"].accessibilityHelp.length > 0, @"a cell tells its help");
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
 	[store addButtonAtTag:25 inGroup:@"Customized" button:NULL];
@@ -174,20 +174,20 @@ static void CheckSettingsPaneGrid(void)
 	Check(AlertsShown == 1 && [store buttonWithIdentifier:a] == nil, @"Delete deletes it");
 
 	// A built-in button: Restore Default…, asked.
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
-	[pane selectShape:@"Symbols.52/emptyset"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
+	[pane selectShape:@"Symbols.42/emptyset"];
 	[pane typeCommand:@"\\changed"];
-	Check([pane.bottomButton.title isEqual:@"Restore Default…"] && [CommandOf(store, @"Symbols.52", @"Symbols.52/emptyset") isEqual:@"\\changed"],
+	Check([pane.bottomButton.title isEqual:@"Restore Default…"] && [CommandOf(store, @"Symbols.42", @"Symbols.42/emptyset") isEqual:@"\\changed"],
 		  [NSString stringWithFormat:@"the bottom button of a built-in button (%@)", pane.bottomButton.title]);
 	AlertsShown = 0;
 	[pane resetOrDeleteButton:nil];
 	Check(AlertsShown == 1 && [LastAlertText hasPrefix:@"Restore the button “"] && [LastAlertText containsString:@"Restore Default"]
-		  && ![store isButtonContentChanged:@"Symbols.52"],
+		  && ![store isButtonContentChanged:@"Symbols.42"],
 		  [NSString stringWithFormat:@"Restore Default… asks and puts the button back (%@)", LastAlertText]);
 
 	// The search dims what does not match, by content or by title, and counts per page.
 	[pane setSearchText:@"varnothing"];
-	Check([pane.grid.matchingIdentifiers containsObject:@"Symbols.52"] && ![pane.grid.matchingIdentifiers containsObject:@"Symbols.12"],
+	Check([pane.grid.matchingIdentifiers containsObject:@"Symbols.42"] && ![pane.grid.matchingIdentifiers containsObject:@"Symbols.20"],
 		  [NSString stringWithFormat:@"the search keeps the buttons whose content matches (%@)", pane.grid.matchingIdentifiers]);
 	BOOL counted = NO;
 	for (NSSegmentedControl *chooser in pane.groupChoosers)
@@ -218,20 +218,20 @@ static void CheckSettingsPaneShapes(void)
 	TSLaTeXPanelPaneController *pane = MakeCountingPane(store, defaults, NSAlertFirstButtonReturn, &window);
 
 	// Removed default shapes: offered in the menu of +, one by one, and put back where they were.
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
-	NSArray<NSString *> *original = [[store buttonWithIdentifier:@"Symbols.52"].shapes valueForKey:@"identifier"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
+	NSArray<NSString *> *original = [[store buttonWithIdentifier:@"Symbols.42"].shapes valueForKey:@"identifier"];
 	Check(pane.removedDefaultShapes.count == 0 && [[pane addShapeMenu].itemArray.lastObject.title isEqual:@"No Removed Default Shapes"],
 		  @"nothing removed: the menu of + says so");
 	[pane selectShape:original.firstObject];
 	[pane removeShape:nil];
 	NSArray<NSString *> *removed = [pane.removedDefaultShapes valueForKey:@"identifier"];
 	NSMenu *menu = [pane addShapeMenu];
-	Check([removed isEqual:@[original.firstObject]] && [store buttonWithIdentifier:@"Symbols.52"].shapes.count == original.count - 1
+	Check([removed isEqual:@[original.firstObject]] && [store buttonWithIdentifier:@"Symbols.42"].shapes.count == original.count - 1
 		  && [[menu itemAtIndex:0].title isEqual:@"New Shape"] && [[menu itemAtIndex:2].title isEqual:@"Restore Removed Default Shape"]
 		  && [[menu itemAtIndex:3].representedObject isEqual:original.firstObject],
 		  [NSString stringWithFormat:@"a removed shape is offered back in the menu of + (%@)", [menu.itemArray valueForKey:@"title"]]);
 	[pane restoreShape:original.firstObject];
-	Check([[[store buttonWithIdentifier:@"Symbols.52"].shapes valueForKey:@"identifier"] isEqual:original] && pane.removedDefaultShapes.count == 0,
+	Check([[[store buttonWithIdentifier:@"Symbols.42"].shapes valueForKey:@"identifier"] isEqual:original] && pane.removedDefaultShapes.count == 0,
 		  @"put back, the shape is where it was");
 	// A shape in the middle of three goes back to the middle, not last.
 	TSLaTeXPanelButton *three = nil;
@@ -305,8 +305,8 @@ static void CheckSettingsPaneShapes(void)
 	[pane testShape:nil];
 	Check(![pane.testDocument.textView.string isEqual:text] && [pane.testDocument.textView.string containsString:@"\\alpha "],
 		  @"Test inserts into the test document, at its selection");
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
-	[pane selectShape:@"Symbols.52/varnothing"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
+	[pane selectShape:@"Symbols.42/varnothing"];
 	[pane.testDocument resetText];
 	[pane testShape:nil];
 	Check([pane.testDocument.textView.string containsString:@"\\varnothing"] && pane.testButton.enabled, @"Test inserts the shape chosen in the list");
@@ -399,14 +399,14 @@ static void CheckSettingsPaneKeeping(void)
 
 	// Restore Default… of a button whose stored value has a repeat the panel does not show: kept in the backups.
 	NSString *mine = @"u:00000000-0000-0000-0002-0000000000b1";
-	values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": @"Symbols.52/emptyset"}, Shape(mine, @"\\u"),
+	values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.42": @{@"Shapes": @[@{@"ID": @"Symbols.42/emptyset"}, Shape(mine, @"\\u"),
 		@{@"ID": mine, @"Command": @"backup literal", @"FutureStyle": @"keep"}]}}};
 	[store takeInStoredValue];
 	NSString *backups = store.backupFolder.path;
 	NSUInteger backupsBefore = [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count];
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
 	[pane resetOrDeleteButton:nil];
-	Check(![store hasStoredEntryForButton:@"Symbols.52"] && [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count] == backupsBefore + 1,
+	Check(![store hasStoredEntryForButton:@"Symbols.42"] && [[NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:NULL] count] == backupsBefore + 1,
 		  @"Restore Default… of a button with a repeat not shown keeps the stored value in the backups");
 
 	// A custom button stored twice: deleted, both go.
@@ -443,21 +443,21 @@ static void CheckSettingsPaneKeeping(void)
 	Check(foundOld && foundNew && [named.item.title isEqual:@"NEWNAME"] && values[TSLaTeXPanelButtonsKey][@"Placed"][@"Greek.30"][@"Title"] == nil,
 		  [NSString stringWithFormat:@"a former name is found, and the title given later shows instead (%d %d %@)", foundOld, foundNew, named.item.title]);
 	// A shape removed takes its repeats the panel does not show with it.
-	values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.52": @{@"Shapes": @[@{@"ID": @"Symbols.52/emptyset"}, @{@"ID": @"Symbols.52/emptyset", @"Command": @42}, Shape(@"Symbols.52/varnothing", @"\\vn")]}}};
+	values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @{@"Symbols.42": @{@"Shapes": @[@{@"ID": @"Symbols.42/emptyset"}, @{@"ID": @"Symbols.42/emptyset", @"Command": @42}, Shape(@"Symbols.42/varnothing", @"\\vn")]}}};
 	[store takeInStoredValue];
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
-	[pane selectShape:@"Symbols.52/emptyset"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
+	[pane selectShape:@"Symbols.42/emptyset"];
 	[pane removeShape:nil];
-	NSArray *left = [values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Symbols.52"][@"Shapes"] valueForKey:@"ID"];
-	Check(left.count > 0 && ![left containsObject:@"Symbols.52/emptyset"], [NSString stringWithFormat:@"a shape removed takes its repeat with it (%@)", left]);
+	NSArray *left = [values[TSLaTeXPanelButtonsKey][@"Buttons"][@"Symbols.42"][@"Shapes"] valueForKey:@"ID"];
+	Check(left.count > 0 && ![left containsObject:@"Symbols.42/emptyset"], [NSString stringWithFormat:@"a shape removed takes its repeat with it (%@)", left]);
 
 	// Buttons that is not a dictionary: nothing written into it.
 	values[TSLaTeXPanelButtonsKey] = @{@"Version": @1, @"Buttons": @42};
 	[store takeInStoredValue];
-	[pane showGroup:@"Symbols" button:@"Symbols.52"];
+	[pane showGroup:@"Symbols" button:@"Symbols.42"];
 	[pane typeCommand:@"\\notwritten"];
 	Check([values[TSLaTeXPanelButtonsKey][@"Buttons"] isEqual:@42], @"nothing is written into a Buttons that is not a dictionary");
-	Check(![store modifyButton:@"Symbols.52" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) { return [b buttonWithChosenShapeIdentifier:@"Symbols.52/varnothing"]; }]
+	Check(![store modifyButton:@"Symbols.42" using:^TSLaTeXPanelButton *(TSLaTeXPanelButton *b) { return [b buttonWithChosenShapeIdentifier:@"Symbols.42/varnothing"]; }]
 		  && [values[TSLaTeXPanelButtonsKey][@"Buttons"] isEqual:@42], @"the store writes nothing into a Buttons that is not a dictionary");
 
 	// The settings search: never what the user wrote; a page found is shown.
