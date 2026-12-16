@@ -33,7 +33,8 @@ NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsFromPropertyList(id _N
 /// The value to save for `rows`.
 NSArray<NSDictionary<NSString *, NSString *> *> *TSDroppedFileInsertionsPropertyList(NSArray<TSDroppedFileInsertion *> *rows);
 
-/// The rows in `defaults`.
+/// The rows in `defaults`. A saved value of which no row can be read gives the registered rows, and one without the
+/// row of other files takes the registered row of other files.
 NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsInDefaults(NSUserDefaults *defaults);
 /// Saves `rows` in `defaults`; rows equal to the registered default remove the saved value.
 void TSSaveDroppedFileInsertions(NSArray<TSDroppedFileInsertion *> *rows, NSUserDefaults *defaults);

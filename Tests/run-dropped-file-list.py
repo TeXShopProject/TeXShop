@@ -14,10 +14,15 @@ model = root / 'Sources/Editor/TSDroppedFileInsertions.m'
 tokens = root / 'Sources/Editor/TSPlaceholderToken.m'
 mutations = {
     'dropped-below-other-row': (controller, '    NSInteger above = MIN(MAX(row, 0), [self otherRow]);', '    NSInteger above = MAX(row, 0);', 'goes above the row of other files'),
-    'other-row-first': (model, '    [rows addObject:other ?: [TSDroppedFileInsertion otherWithInsertion:TSDroppedFileFallbackOtherInsertion()]];', '    [rows insertObject:other ?: [TSDroppedFileInsertion otherWithInsertion:TSDroppedFileFallbackOtherInsertion()] atIndex:0];', 'row of other files last'),
+    'other-row-first': (model, '    [rows addObject:other ?: [TSDroppedFileInsertion otherWithInsertion:otherInsertion]];', '    [rows insertObject:other ?: [TSDroppedFileInsertion otherWithInsertion:otherInsertion] atIndex:0];', 'row of other files last'),
     'default-saved': (model, '        [defaults removeObjectForKey:TSDroppedFileInsertionsKey];', '        [defaults setObject:TSDroppedFileInsertionsPropertyList(rows) forKey:TSDroppedFileInsertionsKey];', 'leave nothing saved'),
     'extensions-in-two-rows': (model, 'if (![named containsObject:extension]) { [own addObject:extension]; [named addObject:extension]; }', '{ [own addObject:extension]; [named addObject:extension]; }', 'an extension in its first row only'),
-    'slots-after-key-bindings': (tokens, '    TSAddPlaceholderInsertItems(menu, target, action);\n}', '}', 'Insert lists the slots'),
+    'slots-without-key-bindings': (tokens, '    TSAddPlaceholderInsertItems(menu, target, action);\n    for (NSMenuItem', '    for (NSMenuItem', 'Insert lists the slots'),
+    'selection-offered': (tokens, "        if ([item.representedObject isEqual:@\"#SEL#\"]) [menu removeItem:item];", '        (void)item;', 'Insert lists the slots'),
+    'changed-while-asking': (controller, '    [table.window makeFirstResponder:table];\n    if (self.asking) return;\n    NSIndexSet *rows', '    [table.window makeFirstResponder:table];\n    NSIndexSet *rows', 'change nothing else'),
+    'escape-keeps-new-row': (controller, '    [control abortEditing];\n    [self reloadRow:row];\n    [self.tableView.window makeFirstResponder:self.tableView];\n    [self dropUnfinishedRowLater];', '    [control abortEditing];\n    [self reloadRow:row];\n    [self.tableView.window makeFirstResponder:self.tableView];', 'Escape'),
+    'pending-edit-lost': (controller, '        if ([insertion isEqualToString:old.insertion]) return;\n        [self changeWithActionName', '        if (YES) return;\n        [self changeWithActionName', 'still being edited'),
+    'broken-value-gives-international': (model, '    return TSDroppedFileInsertionsReadFrom([defaults objectForKey:TSDroppedFileInsertionsKey], TSDroppedFileOtherInsertion(registered)) ?: registered;', '    return TSDroppedFileInsertionsFromPropertyList([defaults objectForKey:TSDroppedFileInsertionsKey]);', 'registered rows'),
     'rows-not-striped': (controller, '    table.usesAlternatingRowBackgroundColors = YES;', '    table.usesAlternatingRowBackgroundColors = NO;', 'Neighboring rows'),
     'moved-without-asking': (controller, '    if (taken.count == 0) { apply(); return; }', '    apply(); return;', 'Cancel keeps'),
 }
@@ -40,6 +45,11 @@ def run(replace=None):
         env = {'HOME': str(tmp), 'CFFIXED_USER_HOME': str(tmp), 'TMPDIR': str(tmp) + '/', 'PATH': '/usr/bin:/bin'}
         return subprocess.run([str(binary), str(root / 'Resources/Defaults/FactoryDefaults.plist')], capture_output=True, text=True, timeout=120, env=env)
 
+# The rows are registered only: the first launch does not write them (TSPreferences.m, registerFactoryDefaults).
+preferences = (root / 'Sources/Settings/TSPreferences.m').read_text(encoding='utf-8')
+first = preferences.split('- (void)registerFactoryDefaults', 1)[1].split('\n}\n', 1)[0]
+assert '[firstSettings removeObjectForKey:@"DroppedFileInsertions"];' in first and 'TSDroppedFileInsertionsKey = @"DroppedFileInsertions";' in (root / 'Sources/Editor/TSDroppedFileInsertions.m').read_text(encoding='utf-8') and 'setPersistentDomain:firstSettings' in first, 'first launch writes the rows of dropped files'
+print('PASS: the first launch registers the rows of dropped files and does not save them')
 result = run(); print(result.stdout, end=''); print(result.stderr, end='', file=sys.stderr)
 assert result.returncode == 0, 'dropped file list test failed'
 if '--mutations' in sys.argv:

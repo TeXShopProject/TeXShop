@@ -26,10 +26,16 @@ static void Check(BOOL ok, NSString *what)
 // Answers the question about moving extensions as told, and remembers what it was asked.
 @interface TestList : TSDroppedFileListController
 @property BOOL answer;
+@property BOOL answerLater;
+@property (copy, nullable) void (^pendingAnswer)(BOOL);
 @property (copy, nullable) NSArray<NSString *> *asked;
 @end
 @implementation TestList
-- (void)askToMoveExtensions:(NSArray<NSString *> *)extensions completion:(void (^)(BOOL))completion { self.asked = extensions; completion(self.answer); }
+- (void)askToMoveExtensions:(NSArray<NSString *> *)extensions completion:(void (^)(BOOL))completion
+{
+    self.asked = extensions;
+    if (self.answerLater) self.pendingAnswer = completion; else completion(self.answer);
+}
 @end
 
 @interface TestDrop : NSObject
@@ -74,6 +80,16 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check([ExtensionsOf(odd) isEqual:@"png pdf|*"] && [TSDroppedFileOtherInsertion(odd) isEqual:@"A"], @"Odd values: broken rows left out, an extension in its first row only, one row of other files, last");
     Check([TSDroppedFileOtherInsertion(TSDroppedFileInsertionsFromPropertyList(nil)) isEqual:@"\\input{%r}\n"] && TSDroppedFileInsertionForExtension(TSDroppedFileInsertionsFromPropertyList(@"x"), @"pdf") == nil, @"Without a value, other files give \\input");
     Check(TSDroppedFileInsertionForExtension(factoryRows, @"") == nil, @"A file without an extension takes the row of other files");
+    {
+        TSMemoryDefaults *company = [TSMemoryDefaults new];
+        [company registerDefaults:@{TSDroppedFileInsertionsKey: @[@{@"Extensions": @"pdf png", @"Insertion": @"\\img*[c]{%r}\n"}, @{@"Extensions": @"*", @"Insertion": @"%!TEX root = %r\n"}]}];
+        [company setObject:@"broken" forKey:TSDroppedFileInsertionsKey];
+        NSArray *rows = TSDroppedFileInsertionsInDefaults(company);
+        Check([TSDroppedFileInsertionForExtension(rows, @"png") isEqual:@"\\img*[c]{%r}\n"] && [TSDroppedFileOtherInsertion(rows) isEqual:@"%!TEX root = %r\n"], @"A saved value that cannot be read gives the registered rows");
+        [company setObject:@[@{@"Extensions": @"tex", @"Insertion": @"T"}] forKey:TSDroppedFileInsertionsKey];
+        rows = TSDroppedFileInsertionsInDefaults(company);
+        Check([ExtensionsOf(rows) isEqual:@"tex|*"] && [TSDroppedFileOtherInsertion(rows) isEqual:@"%!TEX root = %r\n"], @"A saved value without the row of other files takes the registered one, and no deleted row comes back");
+    }
 
     // The list: the rows of FactoryDefaults, tokens, the row of other files.
     TestList *list = [[TestList alloc] initWithDefaults:defaults];
@@ -107,11 +123,11 @@ int main(int argc, char **argv) { @autoreleasepool {
         if (item.isSeparatorItem) [inserted addObject:@"-"];
         else if (item.representedObject) { [inserted addObject:item.representedObject]; [titles addObject:item.title]; }
     }
-    Check([inserted isEqual:(@[@"%r", @"%F", @"%f", @"%n", @"%e", @"-", @"#SEL#", @"#INS#", @"#PASTE#", @"-", @"\n", @"\t", @"-", @"•", @"•‹›"])], @"Insert lists the slots of the dropped file, a separator, then the items of the key bindings");
+    Check([inserted isEqual:(@[@"%r", @"%F", @"%f", @"%n", @"%e", @"-", @"#INS#", @"#PASTE#", @"-", @"\n", @"\t", @"-", @"•", @"•‹›"])], @"Insert lists the slots of the dropped file, a separator, then the items of the key bindings but Selection, which a drop never has");
     Check([[titles subarrayWithRange:NSMakeRange(0, 5)] isEqual:(@[@"Relative Path", @"Full Path", @"File Name", @"Name Without Extension", @"Extension"])], @"The slots are named Relative Path, Full Path, File Name, Name Without Extension and Extension");
     NSStackView *symbols = (NSStackView *)[list makeSymbolListView];
     NSGridView *grid = (NSGridView *)symbols.arrangedSubviews.firstObject;
-    Check([grid isKindOfClass:NSGridView.class] && grid.numberOfRows == 1 + 5 + 6 + 1 && [((NSTextField *)[grid cellAtColumnIndex:1 rowIndex:1].contentView).stringValue isEqual:@"%r"], @"The help button lists the slots first, how each is shown and typed");
+    Check([grid isKindOfClass:NSGridView.class] && grid.numberOfRows == 1 + 5 + 5 + 1 && [((NSTextField *)[grid cellAtColumnIndex:1 rowIndex:1].contentView).stringValue isEqual:@"%r"], @"The help button lists the slots first, how each is shown and typed");
 
     // Editing a text saves it at once and can be undone.
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
@@ -197,6 +213,42 @@ int main(int argc, char **argv) { @autoreleasepool {
     [editor insertText:@" . " replacementRange:editor.selectedRange];
     EndEditing(window, table);
     Check(beeps == 1 && [Text(table, 0, 1) isEqual:@"cls"], @"Emptying the extensions beeps and keeps them");
+
+    // Escape: a new row goes; a changed cell gets back what it had.
+    [list add:nil];
+    editor = (NSTextView *)window.firstResponder;
+    [editor insertText:@"zz" replacementRange:editor.selectedRange];
+    [editor doCommandBySelector:@selector(cancelOperation:)];
+    Spin();
+    Check(table.numberOfRows == 7 && [ExtensionsOf(list.rows) isEqual:ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults))], @"Escape on a new row takes the row away");
+
+    // A text still being edited is saved when Settings asks (leaving the window, closing, quitting).
+    [table editColumn:1 row:1 withEvent:nil select:YES];
+    editor = (NSTextView *)window.firstResponder;
+    [editor insertText:@"EDIT-%r" replacementRange:editor.selectedRange];
+    [list commitPendingEdit];
+    Check([TSDroppedFileInsertionForExtension(TSDroppedFileInsertionsInDefaults(defaults), @"cls") isEqual:@"EDIT-%r"] && [list.tableView.window.firstResponder isKindOfClass:NSTextView.class], @"A text still being edited is saved when Settings asks, and stays in editing");
+    [list abortEditing];
+    Spin();
+    [window.undoManager undo];
+    Check([TSDroppedFileInsertionForExtension(TSDroppedFileInsertionsInDefaults(defaults), @"cls") isEqual:@"\\documentclass{%n}\n"], @"Undo takes it back");
+
+    // While the question about moving extensions waits, nothing else changes the rows; the answer goes to the row edited.
+    list.answerLater = YES; list.asked = nil;
+    NSString *before = ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults));
+    [table editColumn:0 row:4 withEvent:nil select:YES];
+    editor = (NSTextView *)window.firstResponder;
+    [editor insertText:@"bst cls" replacementRange:editor.selectedRange];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:4] byExtendingSelection:NO];
+    [list delete:nil];
+    [list add:nil];
+    Check(list.pendingAnswer != nil && [ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:before] && table.numberOfRows == 7 && !list.addButton.isEnabled && !list.removeButton.isEnabled, @"While the question waits, Delete and Add change nothing else");
+    list.pendingAnswer(YES); list.pendingAnswer = nil; list.answerLater = NO;
+    Spin();
+    rows = TSDroppedFileInsertionsInDefaults(defaults);
+    Check([ExtensionsOf(rows) isEqual:@"pdf jpg jpeg tif tiff eps ps|sty|bib|bst cls|tex png|*"] && [TSDroppedFileOtherInsertion(rows) isEqual:@"\\input{%r}\n"] && list.addButton.isEnabled, @"Move then changes only the row edited, and the row of other files stays");
+    [window.undoManager undo];
+    Check([ExtensionsOf(TSDroppedFileInsertionsInDefaults(defaults)) isEqual:before], @"One Undo puts the rows back");
 
     // Deleting: the selected rows, never the row of other files.
     [table selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(4, 3)] byExtendingSelection:NO];

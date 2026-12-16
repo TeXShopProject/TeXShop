@@ -35,8 +35,11 @@ NSString *TSPlaceholderMarkWithNote(void);
 /// represented object. Nothing without a menu.
 void TSAddPlaceholderInsertItems(NSMenu *_Nullable menu, id _Nullable target, SEL _Nullable action);
 
+/// The symbols of TSPlaceholderInsertSymbols that a dropped file can use: all but #SEL#, since a drop puts the
+/// insertion point where the file is dropped and leaves nothing selected.
+NSArray<NSString *> *TSDroppedFilePlaceholderSymbols(void);
 /// Adds the items of Insert for what a dropped file inserts: the slots of TSDroppedFileSlotSymbols first, a separator,
-/// then the items of TSAddPlaceholderInsertItems.
+/// then the items of TSAddPlaceholderInsertItems but Selection (TSDroppedFilePlaceholderSymbols).
 void TSAddDroppedFileInsertItems(NSMenu *_Nullable menu, id _Nullable target, SEL _Nullable action);
 
 NS_ASSUME_NONNULL_END

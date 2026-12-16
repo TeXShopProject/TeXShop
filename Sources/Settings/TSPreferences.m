@@ -26,6 +26,7 @@
 #import "TSShortcutPaneController.h"
 #import "TSFontSupport.h"
 #import "TSPreferences+Panes.h"
+#import "TSDroppedFileListController.h"
 #import "TSSettingsQuitWindows.h"
 #import "TSSettingsNothingOpen.h"
 
@@ -2997,7 +2998,11 @@ A tag of 0 means "no", a tag of 1 means "yes".
 	NSParameterAssert(fileName != nil);
 	factoryDefaults = [[NSString stringWithContentsOfFile:fileName usedEncoding: &theEncoding error: NULL] propertyList];
 
-	[SUD setPersistentDomain:factoryDefaults forName:TSPreferencesDomainName()];
+	// The rows of dropped files (TSDroppedFileInsertionsKey) are only registered: they follow the defaults of a later
+	// TeXShop until they are changed.
+	NSMutableDictionary *firstSettings = [factoryDefaults mutableCopy];
+	[firstSettings removeObjectForKey:@"DroppedFileInsertions"];
+	[SUD setPersistentDomain:firstSettings forName:TSPreferencesDomainName()];
 	[SUD synchronize]; /* added by Koch Feb 19, 2001 to fix pref bug when no defaults present */
 
 	// also register the default font. documentFont was set in -init, dump it here to
@@ -3150,8 +3155,9 @@ A tag of 0 means "no", a tag of 1 means "yes".
 - (BOOL)finishPreferenceEditing:(BOOL)showError
 {
     if (showError && _prefsWindow.attachedSheet != nil) return NO;
-    // What is typed in LaTeX Panel is saved, not checked.
+    // What is typed in LaTeX Panel and in the list of dropped files is saved, not checked.
     [self.latexPanelPane commitPendingEdit];
+    [self.droppedFiles commitPendingEdit];
     BOOL valid = YES;
     for (NSControl *field in self.inputRules) {
         if (field.currentEditor != nil && ![self commitPreferenceField:field showError:showError reflect:showError]) {
@@ -3178,6 +3184,7 @@ A tag of 0 means "no", a tag of 1 means "yes".
 - (void)windowDidResignKey:(NSNotification *)notification
 {
     if (notification.object != _prefsWindow || self.endingPreferences || self.inputErrorPresented) return;
+    [self.droppedFiles commitPendingEdit];
     for (NSControl *field in self.inputRules) {
         NSText *editor = field.currentEditor;
         if (editor == nil) continue;
@@ -3236,6 +3243,7 @@ A tag of 0 means "no", a tag of 1 means "yes".
     [self finishPreferenceEditing:NO];
     // Do not invoke formatter delegates or actions that could display a sheet.
     for (NSControl *field in self.inputRules) [field abortEditing];
+    [self.droppedFiles abortEditing];
     [self tearDownPreferenceEditing];
 }
 

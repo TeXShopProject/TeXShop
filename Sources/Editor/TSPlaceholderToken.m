@@ -84,6 +84,13 @@ NSArray<NSString *> *TSDroppedFileSlotSymbols(void)
     return @[@"%r", @"%F", @"%f", @"%n", @"%e"];
 }
 
+NSArray<NSString *> *TSDroppedFilePlaceholderSymbols(void)
+{
+    NSMutableArray<NSString *> *symbols = [TSPlaceholderInsertSymbols() mutableCopy];
+    [symbols removeObject:@"#SEL#"];
+    return symbols;
+}
+
 NSString *TSPlaceholderMarkWithNote(void)
 {
     return @"\u2022\u2039\u203A";
@@ -119,4 +126,6 @@ void TSAddDroppedFileInsertItems(NSMenu *menu, id target, SEL action)
     }
     [menu addItem:[NSMenuItem separatorItem]];
     TSAddPlaceholderInsertItems(menu, target, action);
+    for (NSMenuItem *item in [menu.itemArray copy])
+        if ([item.representedObject isEqual:@"#SEL#"]) [menu removeItem:item];
 }

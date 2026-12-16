@@ -23,6 +23,8 @@ static const NSInteger TSDroppedFileVisibleRows = 7;
 @property (strong, readwrite) NSButton *symbolsButton;
 @property (strong) TSListBottomBar *listBar;
 @property (strong, nullable) NSPopover *symbolsPopover;
+// While the question about moving extensions waits for an answer, nothing else changes the rows.
+@property BOOL asking;
 @end
 
 @implementation TSDroppedFileTableView
@@ -51,7 +53,7 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
 
 + (NSArray<NSString *> *)symbols
 {
-    return [TSDroppedFileSlotSymbols() arrayByAddingObjectsFromArray:TSPlaceholderInsertSymbols()];
+    return [TSDroppedFileSlotSymbols() arrayByAddingObjectsFromArray:TSDroppedFilePlaceholderSymbols()];
 }
 
 - (instancetype)initWithDefaults:(NSUserDefaults *)defaults
@@ -247,6 +249,7 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
 {
     NSTableView *table = self.tableView;
     [table.window makeFirstResponder:table];
+    if (self.asking) return;
     NSUInteger pending = NSNotFound;
     for (NSUInteger i = 0; i < self.mutableRows.count; i++)
         if (!self.mutableRows[i].isOther && self.mutableRows[i].extensions.count == 0) { pending = i; break; }
@@ -273,6 +276,7 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
 {
     NSTableView *table = self.tableView;
     [table.window makeFirstResponder:table];
+    if (self.asking) return;
     NSIndexSet *rows = [self deletableSelection];
     if (rows.count == 0) { NSBeep(); return; }
     NSUInteger next = rows.firstIndex;
@@ -317,6 +321,7 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
     NSString *symbol = [sender respondsToSelector:@selector(representedObject)] ? [sender representedObject] : nil;
     if (![symbol isKindOfClass:NSString.class]) symbol = [sender isKindOfClass:NSString.class] ? sender : nil;
     NSInteger row = [self rowForInsertion];
+    if (self.asking) return;
     if (symbol == nil || row < 0) { NSBeep(); return; }
     NSInteger column = [self.tableView columnWithIdentifier:TSDroppedFileInsertionColumn];
     NSTextField *field = [self editedField];
@@ -358,19 +363,71 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
 
 - (void)updateControls
 {
-    self.listBar.removeButton.enabled = [self deletableSelection].count > 0;
-    self.insertButton.enabled = [self rowForInsertion] >= 0;
+    self.listBar.addButton.enabled = !self.asking;
+    self.listBar.removeButton.enabled = !self.asking && [self deletableSelection].count > 0;
+    self.insertButton.enabled = !self.asking && [self rowForInsertion] >= 0;
 }
 
 #pragma mark Editing
 
 - (void)controlTextDidBeginEditing:(NSNotification *)notification { [self updateControls]; }
 
+// Escape puts back what the cell had; a new row left without an extension goes.
+- (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)command
+{
+    if (command != @selector(cancelOperation:)) return NO;
+    NSInteger row = [self.tableView rowForView:control];
+    [control abortEditing];
+    [self reloadRow:row];
+    [self.tableView.window makeFirstResponder:self.tableView];
+    [self dropUnfinishedRowLater];
+    [self updateControls];
+    return YES;
+}
+
+- (void)abortEditing
+{
+    NSTextField *field = [self editedField];
+    if (field == nil) return;
+    NSInteger row = [self.tableView rowForView:field];
+    [field abortEditing];
+    [self reloadRow:row];
+}
+
+- (void)commitPendingEdit
+{
+    // What is typed is saved as it is, without the question about moving extensions: a cell whose extensions another
+    // row has stays as typed until its editing ends.
+    NSTextField *field = [self editedField];
+    if (field == nil || self.asking) return;
+    NSInteger row = [self.tableView rowForView:field];
+    if (row < 0 || (NSUInteger)row >= self.mutableRows.count) return;
+    TSDroppedFileInsertion *old = self.mutableRows[(NSUInteger)row];
+    if ([self.tableView columnForView:field] == [self.tableView columnWithIdentifier:TSDroppedFileInsertionColumn]) {
+        NSString *insertion = [TSKeyBindingsController outputForDisplayString:field.attributedStringValue];
+        if (old.extensions.count == 0 && !old.isOther) return;
+        if ([insertion isEqualToString:old.insertion]) return;
+        [self changeWithActionName:NSLocalizedString(@"Change Row", @"Undo action name: a row of the dropped file list changed") change:^{
+            self.mutableRows[(NSUInteger)row] = old.isOther ? [TSDroppedFileInsertion otherWithInsertion:insertion] : [[TSDroppedFileInsertion alloc] initWithExtensions:old.extensions insertion:insertion];
+        }];
+        return;
+    }
+    if (old.isOther) return;
+    NSArray<NSString *> *extensions = TSDroppedFileExtensionsFromText(field.stringValue);
+    if (extensions.count == 0 || [extensions isEqualToArray:old.extensions]) return;
+    for (TSDroppedFileInsertion *other in self.mutableRows)
+        if (other != old && [other.extensions firstObjectCommonWithArray:extensions] != nil) return;
+    [self changeWithActionName:old.extensions.count ? NSLocalizedString(@"Change Row", @"Undo action name: a row of the dropped file list changed") : NSLocalizedString(@"Add Row", @"Undo action name: a row added to the dropped file list") change:^{
+        self.mutableRows[(NSUInteger)row] = [[TSDroppedFileInsertion alloc] initWithExtensions:extensions insertion:old.insertion];
+    }];
+}
+
 - (void)controlTextDidEndEditing:(NSNotification *)notification
 {
     NSTextField *field = notification.object;
     NSInteger row = [self.tableView rowForView:field];
     if (row < 0 || (NSUInteger)row >= self.mutableRows.count) return;
+    if (self.asking) { [self reloadRow:row]; return; }
     if ([self.tableView columnForView:field] == [self.tableView columnWithIdentifier:TSDroppedFileExtensionsColumn])
         [self commitExtensions:field.stringValue row:row];
     else
@@ -419,13 +476,15 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
     }
     NSString *name = old.extensions.count ? NSLocalizedString(@"Change Row", @"Undo action name: a row of the dropped file list changed") : NSLocalizedString(@"Add Row", @"Undo action name: a row added to the dropped file list");
     void (^apply)(void) = ^{
+        // The row is found again by itself: the rows may have moved since the question was asked.
+        NSUInteger place = [self.mutableRows indexOfObjectIdenticalTo:old];
+        if (place == NSNotFound) return;
         [self changeWithActionName:name change:^{
-            TSDroppedFileInsertion *edited = self.mutableRows[(NSUInteger)row];
-            self.mutableRows[(NSUInteger)row] = [[TSDroppedFileInsertion alloc] initWithExtensions:extensions insertion:edited.insertion];
+            self.mutableRows[place] = [[TSDroppedFileInsertion alloc] initWithExtensions:extensions insertion:old.insertion];
             // Extensions moved here leave their rows; a row left without one goes.
             for (NSInteger i = (NSInteger)self.mutableRows.count - 1; i >= 0; i--) {
                 TSDroppedFileInsertion *other = self.mutableRows[(NSUInteger)i];
-                if (i == row || other.isOther) continue;
+                if (i == (NSInteger)place || other.isOther) continue;
                 NSMutableArray *kept = [other.extensions mutableCopy];
                 [kept removeObjectsInArray:taken];
                 if (kept.count == other.extensions.count) continue;
@@ -440,10 +499,16 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
         if (index != NSNotFound) [self.tableView selectRowIndexes:[NSIndexSet indexSetWithIndex:index] byExtendingSelection:NO];
     };
     if (taken.count == 0) { apply(); return; }
+    self.asking = YES;
+    [self updateControls];
     [self askToMoveExtensions:taken completion:^(BOOL move) {
-        if (move) { apply(); return; }
-        if (old.extensions.count == 0) [self dropUnfinishedRowLater];
-        [self reloadRow:row];
+        self.asking = NO;
+        if (move) apply();
+        else {
+            if (old.extensions.count == 0) [self dropUnfinishedRowLater];
+            [self reloadRow:(NSInteger)[self.mutableRows indexOfObjectIdenticalTo:old]];
+        }
+        [self updateControls];
     }];
 }
 
@@ -537,6 +602,7 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
 
 - (id<NSPasteboardWriting>)tableView:(NSTableView *)tableView pasteboardWriterForRow:(NSInteger)row
 {
+    if (self.asking) return nil;
     TSDroppedFileInsertion *model = self.mutableRows[(NSUInteger)row];
     // The row of other files stays the last.
     if (model.isOther || model.extensions.count == 0) return nil;
@@ -554,6 +620,7 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
 
 - (BOOL)tableView:(NSTableView *)tableView acceptDrop:(id<NSDraggingInfo>)info row:(NSInteger)row dropOperation:(NSTableViewDropOperation)operation
 {
+    if (self.asking) return NO;
     NSMutableIndexSet *moved = [NSMutableIndexSet indexSet];
     for (NSPasteboardItem *item in info.draggingPasteboard.pasteboardItems) {
         NSString *string = [item stringForType:TSDroppedFileRowType];

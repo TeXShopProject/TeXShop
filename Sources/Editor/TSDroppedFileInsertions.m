@@ -58,15 +58,19 @@ NSArray<NSString *> *TSDroppedFileExtensionsFromText(NSString *text)
 
 static NSString *TSDroppedFileFallbackOtherInsertion(void) { return @"\\input{%r}\n"; }
 
-NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsFromPropertyList(id propertyList)
+// The rows of a value, or nil when not one row of it can be read; otherInsertion is for a value without the row of
+// other files.
+static NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsReadFrom(id propertyList, NSString *otherInsertion)
 {
     NSMutableArray<TSDroppedFileInsertion *> *rows = [NSMutableArray array];
+    BOOL readable = NO;
     NSMutableSet<NSString *> *named = [NSMutableSet set];
     TSDroppedFileInsertion *other = nil;
     for (id item in [propertyList isKindOfClass:NSArray.class] ? propertyList : @[]) {
         if (![item isKindOfClass:NSDictionary.class]) continue;
         id extensions = item[TSDroppedFileExtensionsField], insertion = item[TSDroppedFileInsertionField];
         if (![extensions isKindOfClass:NSString.class] || ![insertion isKindOfClass:NSString.class]) continue;
+        readable = YES;
         if ([[extensions stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] isEqualToString:TSDroppedFileOtherExtensions]) {
             if (other == nil) other = [TSDroppedFileInsertion otherWithInsertion:insertion];
             continue;
@@ -76,8 +80,14 @@ NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsFromPropertyList(id pr
             if (![named containsObject:extension]) { [own addObject:extension]; [named addObject:extension]; }
         if (own.count) [rows addObject:[[TSDroppedFileInsertion alloc] initWithExtensions:own insertion:insertion]];
     }
-    [rows addObject:other ?: [TSDroppedFileInsertion otherWithInsertion:TSDroppedFileFallbackOtherInsertion()]];
+    if (!readable) return nil;
+    [rows addObject:other ?: [TSDroppedFileInsertion otherWithInsertion:otherInsertion]];
     return rows;
+}
+
+NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsFromPropertyList(id propertyList)
+{
+    return TSDroppedFileInsertionsReadFrom(propertyList, TSDroppedFileFallbackOtherInsertion()) ?: @[[TSDroppedFileInsertion otherWithInsertion:TSDroppedFileFallbackOtherInsertion()]];
 }
 
 NSArray<NSDictionary<NSString *, NSString *> *> *TSDroppedFileInsertionsPropertyList(NSArray<TSDroppedFileInsertion *> *rows)
@@ -91,7 +101,10 @@ NSArray<NSDictionary<NSString *, NSString *> *> *TSDroppedFileInsertionsProperty
 
 NSArray<TSDroppedFileInsertion *> *TSDroppedFileInsertionsInDefaults(NSUserDefaults *defaults)
 {
-    return TSDroppedFileInsertionsFromPropertyList([defaults objectForKey:TSDroppedFileInsertionsKey]);
+    // A value that cannot be read gives the registered rows (the defaults of this TeXShop); a value without the row of
+    // other files takes the registered one.
+    NSArray<TSDroppedFileInsertion *> *registered = TSDroppedFileInsertionsFromPropertyList([defaults volatileDomainForName:NSRegistrationDomain][TSDroppedFileInsertionsKey]);
+    return TSDroppedFileInsertionsReadFrom([defaults objectForKey:TSDroppedFileInsertionsKey], TSDroppedFileOtherInsertion(registered)) ?: registered;
 }
 
 void TSSaveDroppedFileInsertions(NSArray<TSDroppedFileInsertion *> *rows, NSUserDefaults *defaults)
