@@ -75,19 +75,19 @@ EXPECTED = {
                          'Typeface': [21, 22, 23], 'Customized': list(range(18, 30))}},
     # The descriptions as short names of what each shape is for (fewer shapes described: those their title or picture
     # names were left without).
-    '第24版': {'Buttons': 364, 'Shapes': 713, 'LegacyKeys': 23, 'MarkedShapes': 23, 'Marks': 35, 'Aliased': 33,
+    '第24版': {'Buttons': 364, 'Shapes': 718, 'LegacyKeys': 23, 'MarkedShapes': 23, 'Marks': 35, 'Aliased': 33,
                'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
                'Matrices': dict(MATRICES, Typeface=[4, 6]),
                'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
                          'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
                          'Typeface': [21, 22, 23], 'Customized': list(range(18, 30))},
-               'Usage': 115},
+               'Usage': 121},
 }
 if layout.get('Version') not in EXPECTED:
     sys.exit('FAIL: the layout file is %s: add what it has to EXPECTED in %s' % (layout.get('Version'), Path(__file__).name))
 EXPECT = EXPECTED[layout['Version']]
 EMPTY = EXPECT['Empty']
-UPPER = ['Math', 'Greek', 'Symbols', 'ArrowsLogic', 'International']
+UPPER = ['Math', 'Symbols', 'ArrowsLogic', 'Greek', 'International']
 LOWER = ['Functions', 'Environments', 'Typeface', 'Customized']
 TOKEN = re.compile(r'#(?:SEL|INS|PASTE)#|•')
 MARK = '•'

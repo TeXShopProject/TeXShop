@@ -1495,6 +1495,84 @@
    "pt-PT": "Barra vertical (conjuntos, divide)",
    "ro": "Bară verticală (mulțimi, divide)",
    "zh_CN": "竖线（集合分隔、整除）"
+  },
+  "Math.27/dydx": {
+   "Base": "Derivative",
+   "de": "Ableitung",
+   "es": "Derivada",
+   "fr": "Dérivée",
+   "it": "Derivata",
+   "ko": "도함수",
+   "nl": "Afgeleide",
+   "pt": "Derivada",
+   "pt-PT": "Derivada",
+   "ro": "Derivată",
+   "zh_CN": "导数"
+  },
+  "Math.27/ddx": {
+   "Base": "Derivative operator",
+   "de": "Ableitungsoperator",
+   "es": "Operador derivada",
+   "fr": "Opérateur de dérivation",
+   "it": "Operatore di derivata",
+   "ko": "미분 연산자",
+   "nl": "Differentiaaloperator",
+   "pt": "Operador derivada",
+   "pt-PT": "Operador derivada",
+   "ro": "Operator de derivare",
+   "zh_CN": "求导算子"
+  },
+  "Math.27/pypx": {
+   "Base": "Partial derivative",
+   "de": "Partielle Ableitung",
+   "es": "Derivada parcial",
+   "fr": "Dérivée partielle",
+   "it": "Derivata parziale",
+   "ko": "편도함수",
+   "nl": "Partiële afgeleide",
+   "pt": "Derivada parcial",
+   "pt-PT": "Derivada parcial",
+   "ro": "Derivată parțială",
+   "zh_CN": "偏导数"
+  },
+  "Math.27/ppx": {
+   "Base": "Partial derivative operator",
+   "de": "Partieller Ableitungsoperator",
+   "es": "Operador derivada parcial",
+   "fr": "Opérateur de dérivée partielle",
+   "it": "Operatore di derivata parziale",
+   "ko": "편미분 연산자",
+   "nl": "Partiële differentiaaloperator",
+   "pt": "Operador derivada parcial",
+   "pt-PT": "Operador derivada parcial",
+   "ro": "Operator de derivată parțială",
+   "zh_CN": "偏导算子"
+  },
+  "Math.27/d2ydx2": {
+   "Base": "Second derivative",
+   "de": "Zweite Ableitung",
+   "es": "Segunda derivada",
+   "fr": "Dérivée seconde",
+   "it": "Derivata seconda",
+   "ko": "2계 도함수",
+   "nl": "Tweede afgeleide",
+   "pt": "Segunda derivada",
+   "pt-PT": "Segunda derivada",
+   "ro": "Derivata a doua",
+   "zh_CN": "二阶导数"
+  },
+  "Math.27/partial": {
+   "Base": "Partial sign",
+   "de": "Partielles Differentialzeichen",
+   "es": "Signo de derivada parcial",
+   "fr": "Symbole de dérivée partielle",
+   "it": "Simbolo di derivata parziale",
+   "ko": "편미분 기호",
+   "nl": "Partieel-teken",
+   "pt": "Sinal de derivada parcial",
+   "pt-PT": "Sinal de derivada parcial",
+   "ro": "Simbolul derivatei parțiale",
+   "zh_CN": "偏微分符号"
   }
  }
 }

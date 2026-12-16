@@ -71,11 +71,11 @@ static NSString *Describe(id value)
 
 static void CheckGroups(void)
 {
-	NSArray *upper = @[@"Math", @"Greek", @"Symbols", @"ArrowsLogic", @"International"];
+	NSArray *upper = @[@"Math", @"Symbols", @"ArrowsLogic", @"Greek", @"International"];
 	NSArray *lower = @[@"Functions", @"Environments", @"Typeface", @"Customized"];
 	Check([Catalog.groups isEqual:[upper arrayByAddingObjectsFromArray:lower]], [@"groups: in the order of the pages: " stringByAppendingString:Describe(Catalog.groups)]);
 	Check([[Catalog groupsOfTier:TSLaTeXPanelTierUpper] isEqual:upper] && [[Catalog groupsOfTier:TSLaTeXPanelTierLower] isEqual:lower],
-		  @"groups: Math, Greek, Symbols, Arrows & Logic and International above; Functions, Environments, Typeface and Customized below");
+		  @"groups: Formulas, Relations & Operators, Arrows & Logic, Greek and International above; Functions, Environments, Typeface and Customized below");
 	Check([Catalog tierOfGroup:TSLaTeXPanelGroupArrowsLogic] == TSLaTeXPanelTierUpper && [Catalog tierOfGroup:TSLaTeXPanelGroupFunctions] == TSLaTeXPanelTierLower,
 		  @"groups: the row of a group");
 	NSDictionary<NSString *, NSArray<NSNumber *> *> *matrices = Expected[@"Matrices"];
