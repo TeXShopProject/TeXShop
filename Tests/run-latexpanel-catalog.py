@@ -75,12 +75,13 @@ EXPECTED = {
                          'Typeface': [21, 22, 23], 'Customized': list(range(18, 30))}},
     # The descriptions as short names of what each shape is for (fewer shapes described: those their title or picture
     # names were left without).
+    # The pages of the lower row as many rows as fit in the tallest of them (the user's, 2026-12-17).
     '第24版': {'Buttons': 364, 'Shapes': 726, 'LegacyKeys': 23, 'MarkedShapes': 27, 'Marks': 39, 'Aliased': 33,
                'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
-               'Matrices': dict(MATRICES, Typeface=[4, 6]),
+               'Matrices': dict(MATRICES, Typeface=[4, 7], Customized=[6, 6]),
                'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
                          'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
-                         'Typeface': [21, 22, 23], 'Customized': list(range(18, 30))},
+                         'Typeface': list(range(21, 28)), 'Customized': list(range(18, 36))},
                'Usage': 131},
 }
 if layout.get('Version') not in EXPECTED:
@@ -216,6 +217,17 @@ def sel_argument(command, at):
     return command[before + 1:min(after) if after else len(command)]
 
 
+def lower_pages_not_full(catalog):
+    """The pages of the lower row with fewer rows than fit in the tallest of them, in some language (the panel is as tall
+    as its tallest page, so the others have room for more empty places)."""
+    lower = [g for g in catalog['Groups'] if g['Tier'] == 'Lower']
+    short = []
+    for language, sizes in catalog['CellSizes'].items():
+        tall = max(g['Rows'] * sizes[g['Name']][1] + (g['Rows'] - 1) * 4 for g in lower)
+        short += ['%s (%s)' % (g['Name'], language) for g in lower if (g['Rows'] + 1) * sizes[g['Name']][1] + g['Rows'] * 4 <= tall]
+    return short
+
+
 def check_plist(catalog):
     """The catalog against the layout file. A list of failures."""
     failures = []
@@ -223,6 +235,8 @@ def check_plist(catalog):
     def check(ok, what):
         if not ok:
             failures.append(what)
+    short = lower_pages_not_full(catalog)
+    check(not short, 'the pages of the lower row as many rows as fit in the tallest: ' + ', '.join(short))
 
     groups = catalog['Groups']
     check([g['Name'] for g in groups] == UPPER + LOWER, 'groups: in the order of the pages')
