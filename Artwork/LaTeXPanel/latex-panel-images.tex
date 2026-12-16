@@ -70,7 +70,7 @@
 % The mark of a shape: \marked{mark}{math}, the math as \sym draws it but above the bottom 11 pt,
 % and the mark (D or T, nothing for the shape TeX sizes itself) in the bottom-left corner.
 \newcommand\shapemark[1]{\put(2,2.5){\color{ink}\fontsize{8bp}{8bp}\sffamily\bfseries\selectfont#1}}
-\newcommand\marked[2]{\canvas{\shapemark{#1}\centerat(15,24){\adjustbox{max width=26bp,max totalheight=22bp}{\inkmath{#2}}}}}
+\newcommand\marked[2]{\canvas{\shapemark{#1}\fitted{10}{10}{20}{\inkmath{#2}}}}
 % The sizes of math (\displaystyle, \textstyle, \scriptstyle, \scriptscriptstyle): one sum at the
 % size of each, all at the same scale (\displaystyle 22 pt tall), with D, T, S or SS.
 \newcommand\mathsize[2]{\canvas{\shapemark{#1}\centerat(15,23.5){\fontsize{12bp}{14bp}\selectfont\color{ink}%
@@ -108,9 +108,25 @@
   \sidemarks{3.333bp}{#1}{2bp}}}}
 \newcommand\binop[1]{\canvas{\centerat(15,18.5){\fontsize{20bp}{24bp}\selectfont
   \sidemarks{4.444bp}{#1}{3bp}}}}
-% \symabove{math}: math as \sym draws it, but all above the bottom 11 pt (at most 26 pt tall, centered on y = 24), for
-% math tall enough that \sym, centering it on the page, would take the corner of the menu arrow.
-\newcommand\symabove[1]{\canvas{\centerat(15,24){\adjustbox{max width=26bp,max totalheight=26bp}{\inkmath{#1}}}}}
+% \fitted{left}{bottom}{right}{math}: the math as large as the page allows (26 pt wide, 31 pt tall at most), centered
+% on the page. When its box would reach below y = bottom right of x = right (the menu arrow in the bottom-right corner),
+% it moves left until its right edge is on x = right, if it stays right of x = left and of the margin; when it cannot,
+% or when it would reach left of x = left below y = bottom (the mark in the bottom-left corner), it stands on
+% y = bottom instead, at most 35 - bottom pt tall. So a picture leaves no empty band under it unless it must.
+\newsavebox\latexpanel@fit
+\newcommand\fitted[4]{\sbox\latexpanel@fit{\adjustbox{max width=26bp,max totalheight=31bp}{#4}}%
+  \ifdim\dimexpr18.5bp-(\ht\latexpanel@fit+\dp\latexpanel@fit)/2\relax<#2bp
+    \ifdim\dimexpr15bp+\wd\latexpanel@fit/2\relax>#3bp
+      \ifdim\dimexpr#3bp-\wd\latexpanel@fit\relax<\ifdim#1bp<2bp 2bp\else#1bp\fi \latexpanel@raised{#2}{#4}%
+      \else\put(0,18.5){\kern\dimexpr#3bp-\wd\latexpanel@fit\relax
+        \raise\dimexpr(\dp\latexpanel@fit-\ht\latexpanel@fit)/2\relax\copy\latexpanel@fit}\fi
+    \else\ifdim\dimexpr15bp-\wd\latexpanel@fit/2\relax<#1bp \latexpanel@raised{#2}{#4}%
+    \else\centerat(15,18.5){\usebox\latexpanel@fit}\fi\fi
+  \else\centerat(15,18.5){\usebox\latexpanel@fit}\fi}
+\newcommand\latexpanel@raised[2]{\bottomat(15,#1){\adjustbox{max width=26bp,max totalheight=\dimexpr35bp-#1bp\relax}{#2}}}
+% \symabove{math}: math as \sym draws it, as large as the page allows, clear of the menu arrow in the bottom-right
+% corner (its glyph is right of x = 21 and below y = 7).
+\newcommand\symabove[1]{\canvas{\fitted{0}{7}{21}{\inkmath{#1}}}}
 % \sizedmath{step}{scale}{math}: one of the five sizes of something with brackets or a bar (as it is, \big, \Big,
 % \bigg, \Bigg), with the steps of a bracket key: at one scale for the five, on one bottom 11 pt from the bottom of the
 % image, centered on x = 15.
