@@ -99,7 +99,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSDictionary *(^macros)(NSArray *) = ^NSDictionary *(NSArray *items) {
             return @{@"submenu": @[@{@"name": @"Other", @"submenu": @[@{@"name": @".png", @"content": @"no"}]}, @{@"name": @"Drag & Drop", @"submenu": items}, @{@"name": @"Drag & Drop", @"submenu": @[@{@"name": @".pdf", @"content": @"late"}, @{@"name": @".bib", @"content": @"B"}]}]};
         };
-        Check(TSDroppedFileInsertionsTakingMacros(factoryRows, nil) == factoryRows && TSDroppedFileInsertionsTakingMacros(factoryRows, @{@"submenu": @[@{@"name": @"Drag & Drop", @"submenu": @[@{@"name": @"pdf", @"content": @"x"}, @{@"name": @".PDF", @"content": @"x"}, @{@"name": @".tar.gz", @"content": @"x"}, @{@"name": @".a b", @"content": @"x"}, @{@"name": @".", @"content": @"x"}, @{@"name": @".png", @"submenu": @[]}]}]}) == factoryRows,
+        Check(TSDroppedFileInsertionsTakingMacros(factoryRows, nil) == factoryRows && TSDroppedFileInsertionsTakingMacros(factoryRows, @{@"submenu": @[@{@"name": @"Drag & Drop", @"submenu": @[@{@"name": @"pdf", @"content": @"x"}, @{@"name": @".PDF", @"content": @"x"}, @{@"name": @".tar.gz", @"content": @"x"}, @{@"name": @".a b", @"content": @"x"}, @{@"name": @".foo、bar", @"content": @"x"}, @{@"name": @".foo\u3000bar", @"content": @"x"}, @{@"name": @".a,b", @"content": @"x"}, @{@"name": @"..pdf", @"content": @"x"}, @{@"name": @".", @"content": @"x"}, @{@"name": @".png", @"submenu": @[]}]}]}) == factoryRows,
               @"Without an item a drop could use, the rows stay as they are");
         NSArray *moved = TSDroppedFileInsertionsTakingMacros(factoryRows, macros(@[@{@"name": @".pdf", @"content": @"\\includegraphics[#INS#]{%r}\n"}, @{@"name": @".sty", @"content": @"S"}, @{@"name": @".pdf", @"content": @"second"}, @{@"name": @".txt", @"content": @"S"}, @{@"name": @".*", @"content": @"%f"}, @{@"name": @".*", @"content": @"second"}]));
         Check([ExtensionsOf(moved) isEqual:@"png jpg jpeg tif tiff eps ps|cls|bst|pdf|sty txt|bib|*"] && [TSDroppedFileInsertionForExtension(moved, @"pdf") isEqual:@"\\includegraphics[#INS#]{%r}\n"] && [TSDroppedFileInsertionForExtension(moved, @"txt") isEqual:@"S"] && [TSDroppedFileInsertionForExtension(moved, @"bib") isEqual:@"B"] && [TSDroppedFileInsertionForExtension(moved, @"png") isEqual:@"\\includegraphics[]{%r}\n"] && [TSDroppedFileOtherInsertion(moved) isEqual:@"%f"],
@@ -110,13 +110,39 @@ int main(int argc, char **argv) { @autoreleasepool {
         [mover registerDefaults:factory];
         TSMoveDragAndDropMacros(mover, nil);
         Check(![mover boolForKey:TSDragAndDropMacrosMovedKey], @"Macros that could not be read are moved at a later launch");
-        TSMoveDragAndDropMacros(mover, @{@"submenu": @[]});
+        TSMoveDragAndDropMacros(mover, @[@{@"submenu": @[]}]);
         Check([mover boolForKey:TSDragAndDropMacrosMovedKey] && mover.values[TSDroppedFileInsertionsKey] == nil, @"Without a Drag & Drop submenu nothing is saved, and it is done");
         [mover removeObjectForKey:TSDragAndDropMacrosMovedKey];
-        TSMoveDragAndDropMacros(mover, macros(@[@{@"name": @".tex", @"content": @"T"}]));
+        TSMoveDragAndDropMacros(mover, @[macros(@[@{@"name": @".tex", @"content": @"T"}])]);
         Check([mover boolForKey:TSDragAndDropMacrosMovedKey] && [ExtensionsOf(TSDroppedFileInsertionsInDefaults(mover)) isEqual:@"png jpg jpeg tif tiff eps ps|cls|sty|bst|tex|pdf|bib|*"], @"The items are saved in the rows, those of a later Drag & Drop submenu after");
-        TSMoveDragAndDropMacros(mover, macros(@[@{@"name": @".log", @"content": @"L"}]));
+        TSMoveDragAndDropMacros(mover, @[macros(@[@{@"name": @".log", @"content": @"L"}])]);
         Check(TSDroppedFileInsertionForExtension(TSDroppedFileInsertionsInDefaults(mover), @"log") == nil, @"They are moved once only");
+
+        // The macros of every engine: LaTeX first, then plain TeX and the others; the first text of an extension counts.
+        TSMemoryDefaults *engines = [TSMemoryDefaults new];
+        [engines registerDefaults:factory];
+        NSDictionary *(^dragAndDrop)(NSArray *) = ^NSDictionary *(NSArray *items) { return @{@"submenu": @[@{@"name": @"Drag & Drop", @"submenu": items}]}; };
+        TSMoveDragAndDropMacros(engines, @[dragAndDrop(@[@{@"name": @".pdf", @"content": @"L"}]), @{@"submenu": @[]}, dragAndDrop(@[@{@"name": @".pdf", @"content": @"T"}, @{@"name": @".xyz", @"content": @"TeX=%f"}, @{@"name": @".*", @"content": @"O"}])]);
+        NSArray *engineRows = TSDroppedFileInsertionsInDefaults(engines);
+        Check([TSDroppedFileInsertionForExtension(engineRows, @"pdf") isEqual:@"L"] && [TSDroppedFileInsertionForExtension(engineRows, @"xyz") isEqual:@"TeX=%f"] && [TSDroppedFileOtherInsertion(engineRows) isEqual:@"O"],
+              [@"The items of every engine are moved, those of LaTeX first: " stringByAppendingString:ExtensionsOf(engineRows)]);
+
+        // The files: missing ones are left out, and one that cannot be read now leaves the move to a later launch.
+        NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID UUID].UUIDString];
+        [NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL];
+        BOOL (^readable)(NSData *) = ^BOOL(NSData *data) { return [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL] != nil; };
+        NSArray *noSets = TSDragAndDropMacroSets(folder, readable);
+        Check(noSets != nil && noSets.count == 0, @"Without macro files there is nothing to move, and it is done");
+        [dragAndDrop(@[@{@"name": @".tex", @"content": @"LaTeX"}]) writeToFile:[folder stringByAppendingPathComponent:@"Macros_Latex.plist"] atomically:YES];
+        [dragAndDrop(@[@{@"name": @".tex", @"content": @"plain"}]) writeToFile:[folder stringByAppendingPathComponent:@"Macros_Tex.plist"] atomically:YES];
+        [dragAndDrop(@[@{@"name": @".mp", @"content": @"MP"}]) writeToFile:[folder stringByAppendingPathComponent:@"Macros_Metapost.plist"] atomically:YES];
+        NSArray *sets = TSDragAndDropMacroSets(folder, readable);
+        Check(sets.count == 3 && [[sets[0][@"submenu"][0][@"submenu"][0] objectForKey:@"content"] isEqual:@"LaTeX"] && [[sets[1][@"submenu"][0][@"submenu"][0] objectForKey:@"content"] isEqual:@"plain"] && [[sets[2][@"submenu"][0][@"submenu"][0] objectForKey:@"content"] isEqual:@"MP"],
+              @"The macros of every engine are read, those of LaTeX first");
+        [@"<?xml version=\"1.0\"?><plist><dict><key>submenu</key>" writeToFile:[folder stringByAppendingPathComponent:@"Macros_Bibtex.plist"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        Check(TSDragAndDropMacroSets(folder, readable) == nil, @"A macro file being saved leaves the move to a later launch");
+        Check(TSDragAndDropMacroSets(folder, ^BOOL(NSData *data) { return NO; }) == nil, @"Macros that do not pass the check are not moved");
+        [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
     }
 
     // The list: the rows of FactoryDefaults, tokens, the row of other files.
