@@ -148,12 +148,12 @@ static void CheckCatalog(void)
 	for (TSLaTeXPanelButton *button in [Catalog defaultButtonsOfGroup:@"Customized"])
 		[document addObject:button.displayedShape.command];
 	Check([document count] == 18 && [[Catalog buttonIdentifierOfTag:17 inGroup:@"Customized"] isEqual:@"Customized.17"] && [Catalog buttonIdentifierOfTag:18 inGroup:@"Customized"] == nil
-		  && [[Catalog emptyTagsOfGroup:@"Customized"] isEqual:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(18, 12)]]
+		  && [[Catalog emptyTagsOfGroup:@"Customized"] isEqual:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(18, 18)]]
 		  && [document[0] hasPrefix:@"\\part{"] && [document[6] hasPrefix:@"\\part*{"] && [document[15] hasPrefix:@"\\maketitle"]
 		  && [ShapeIDs([Catalog defaultButtonWithIdentifier:@"Customized.5"]) isEqual:(@[@"Customized.5/paragraph", @"Customized.5/subparagraph"])],
-		  [NSString stringWithFormat:@"catalog: the Document page has its 18 buttons and 12 empty places %@", document]);
+		  [NSString stringWithFormat:@"catalog: the Document page has its 18 buttons and 18 empty places %@", document]);
 	Check([[Catalog legacyShapeOfKey:@"Omega" number:1] isEqual:@"Greek.43/varOmega"] && [Catalog legacyKeyOfGroup:@"Functions"] == nil, @"catalog: LaTeXPanelShapes keys and completion.plist keys");
-	Check([Catalog rowsOfGroup:@"Customized"] == 5 && [Catalog columnsOfGroup:@"Customized"] == 6, @"catalog: the Document page has 5 rows of 6");
+	Check([Catalog rowsOfGroup:@"Customized"] == 6 && [Catalog columnsOfGroup:@"Customized"] == 6, @"catalog: the Document page has 6 rows of 6");
 }
 
 static void CheckTitles(void)
@@ -566,9 +566,9 @@ static void CheckMigration(void)
 	for (NSString *group in Catalog.groups)
 		if (![group isEqual:@"Customized"])
 			elsewhere += [store placedButtonsOfGroup:group].count;
-	Check([value[@"Placed"] count] == 16 && document.count == 12 && elsewhere == 4 && [NameOf(document[@18]) isEqual:@"T0"] && [NameOf(document[@29]) isEqual:@"T11"]
+	Check([value[@"Placed"] count] == 16 && document.count == 16 && elsewhere == 0 && [NameOf(document[@18]) isEqual:@"T0"] && [NameOf(document[@33]) isEqual:@"T15"]
 		  && [document[@18].displayedShape.command isEqual:@"\\c0"] && TSLaTeXPanelIsUserIdentifier(document[@18].identifier),
-		  [NSString stringWithFormat:@"migration: 17 usable pairs: the first 16, in the empty places of the Document page and then of the other pages %@", value[@"Placed"]]);
+		  [NSString stringWithFormat:@"migration: 17 usable pairs: the first 16, in the empty places of the Document page %@", value[@"Placed"]]);
 	NSMutableArray *last = [NSMutableArray array];
 	for (int i = 0; i < 16; i++) [last addObjectsFromArray:@[@1, @2]];
 	[last addObjectsFromArray:@[@"T16", @"\\c16"]];
@@ -1412,7 +1412,7 @@ static void CheckThirteenthAudit(void)
 	NSString *repeated = @"u:00000000-0000-0000-0000-000000000003";
 	NSDictionary *value = V(@{@"Buttons": @{
 		@"Symbols.42": @{@"Removed": @[@"Symbols.42/emptyset", @"Symbols.42/varnothing"], @"Shapes": @[@{@"ID": repeated, @"Command": @"custom-one"}, @{@"ID": repeated, @"Command": @42}]},
-		@"Symbols.50": @{@"Shapes": @[@{@"ID": @"Symbols.50/cdots", @"Command": @"\\cdotp"}]}}});
+		@"Symbols.51": @{@"Shapes": @[@{@"ID": @"Symbols.51/cdots", @"Command": @"\\cdotp"}]}}});
 	defaults = [TSMemoryDefaults new];
 	defaults.values[TSLaTeXPanelButtonsKey] = value;
 	TSLaTeXPanelStore *store = MakeStore(defaults, &home);
@@ -1428,8 +1428,8 @@ static void CheckThirteenthAudit(void)
 	NSData *data = [store exportedDataWithProblems:&problems];
 	NSDictionary *exported = data != nil ? [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL] : nil;
 	Check(exported != nil && exported[@"Buttons"][@"Symbols.42"] == nil
-		  && TSLaTeXPanelPropertyListsEqual(exported[@"Buttons"][@"Symbols.50"], value[@"Buttons"][@"Symbols.50"]),
-		  [NSString stringWithFormat:@"thirteenth 01: then the buttons are exported with the change of Symbols.50 %@ %@", problems, exported]);
+		  && TSLaTeXPanelPropertyListsEqual(exported[@"Buttons"][@"Symbols.51"], value[@"Buttons"][@"Symbols.51"]),
+		  [NSString stringWithFormat:@"thirteenth 01: then the buttons are exported with the change of Symbols.51 %@ %@", problems, exported]);
 	// A later element of a shape the button came with stays after Reset Button: still Reset All (as advice 04 ①).
 	store = StoreWith(V(@{@"Buttons": @{@"Symbols.42": @{@"Removed": @[@"Symbols.42/emptyset", @"Symbols.42/varnothing"],
 		@"Shapes": @[@{@"ID": repeated, @"Command": @"custom-one"}, @{@"ID": @"Symbols.42/emptyset", @"Command": @"x"}, @{@"ID": @"Symbols.42/emptyset", @"Command": @42}]}}}), NULL);
@@ -1480,9 +1480,9 @@ static void CheckBracketKeys(void)
 	Check([[ShapeIDs([Catalog defaultButtonWithIdentifier:@"Symbols.0"]) componentsJoinedByString:@" "] isEqual:@"Symbols.0/paren Symbols.0/bigl Symbols.0/Bigl Symbols.0/biggl Symbols.0/Biggl Symbols.0/left"]
 		  && [TSLaTeXPanelShapeName(@"\\bigl(#SEL##INS#\\bigr)") isEqual:@"\\bigl(\\bigr)"] && [TSLaTeXPanelShapeName(@"(#SEL##INS#)") isEqual:@"()"],
 		  @"brackets: the identifiers of the shapes, and names such as () and \\bigl(\\bigr)");
-	Check([[Catalog buttonIdentifierOfTag:50 inGroup:@"Symbols"] isEqual:@"Symbols.50"] && [[Catalog buttonIdentifierOfTag:51 inGroup:@"Symbols"] isEqual:@"Symbols.51"]
-		  && [ShapeIDs([Catalog defaultButtonWithIdentifier:@"Symbols.50"]) isEqual:(@[@"Symbols.50/cdots", @"Symbols.50/dotsi"])] && [Catalog defaultButtonWithIdentifier:@"Symbols.55"] == nil,
-		  @"brackets: tags 50 and 51 are \\cdots and \\vdots; no tag beyond the page");
+	Check([[Catalog buttonIdentifierOfTag:51 inGroup:@"Symbols"] isEqual:@"Symbols.51"] && [[Catalog buttonIdentifierOfTag:52 inGroup:@"Symbols"] isEqual:@"Symbols.52"]
+		  && [ShapeIDs([Catalog defaultButtonWithIdentifier:@"Symbols.51"]) isEqual:(@[@"Symbols.51/cdots", @"Symbols.51/dotsi"])] && [Catalog defaultButtonWithIdentifier:@"Symbols.55"] == nil,
+		  @"brackets: tags 51 and 52 are \\cdots and \\vdots; no tag beyond the page");
 	TSLaTeXPanelStore *store = StoreWith(nil, NULL);
 	Check([[store buttonOfTag:1 inGroup:@"Symbols"].identifier isEqual:@"Symbols.1"] && [store buttonOfTag:30 inGroup:@"Greek"] == nil,
 		  @"brackets: the store has the keys at their tags and nothing in an empty place");

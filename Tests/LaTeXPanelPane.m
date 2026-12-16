@@ -1965,10 +1965,10 @@ static void CheckStageThree(NSString *nib)
 		[gear performClick:nil];
 		return settings.asked.lastObject;
 	};
-	NSInteger symbol = TagOfButton(@"Symbols.52", @"Symbols"), function = TagOfButton(@"Functions.0", @"Functions");
+	NSInteger symbol = TagOfButton(@"Symbols.53", @"Symbols"), function = TagOfButton(@"Functions.0", @"Functions");
 	NSInteger shaped = TagOfButton(@"Functions.32", @"Functions");
 	Check(symbol != NSNotFound && function != NSNotFound && shaped != NSNotFound && [store buttonWithIdentifier:@"Functions.32"].usableShapes.count >= 2,
-		  @"stage 3: Symbols.52, Functions.0 and Functions.32 (with other shapes) are on the panel");
+		  @"stage 3: Symbols.53, Functions.0 and Functions.32 (with other shapes) are on the panel");
 	// Every button offers its VoiceOver actions as the panel is loaded, those of the cells the nib has as plain
 	// buttons too (Functions, Symbols), before anything changes the store.
 	NSMutableArray<NSString *> *silent = [NSMutableArray array];
