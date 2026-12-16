@@ -76,10 +76,11 @@ EXPECTED = {
     # The descriptions as short names of what each shape is for (fewer shapes described: those their title or picture
     # names were left without).
     # The pages of the lower row as many rows as fit in the tallest of them (the user's, 2026-12-17).
-    '第24版': {'Buttons': 364, 'Shapes': 726, 'LegacyKeys': 23, 'MarkedShapes': 27, 'Marks': 39, 'Aliased': 33,
+    # \\ldots beside \\cdots, \\ddag a shape of \\dag (the user's, 2026-12-17).
+    '第24版': {'Buttons': 363, 'Shapes': 726, 'LegacyKeys': 23, 'MarkedShapes': 27, 'Marks': 39, 'Aliased': 33,
                'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
                'Matrices': dict(MATRICES, Typeface=[4, 7], Customized=[6, 6]),
-               'Empty': {'Math': [], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
+               'Empty': {'Math': [54], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
                          'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
                          'Typeface': list(range(21, 28)), 'Customized': list(range(18, 36))},
                'Usage': 131},

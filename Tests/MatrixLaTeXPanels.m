@@ -1033,17 +1033,17 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         Expect([listener.posted.lastObject isEqual:expected] && [[catalog defaultButtonWithIdentifier:identifier].displayedShape.command isEqual:expected],
                name([NSString stringWithFormat:@"%s posts %@", buttons[i].action, expected]));
     }
-    // Six columns of five rows on the Document page: the eighteen buttons TeXShop comes with are outlined and the
-    // twelve empty places stay empty. They show the command they insert.
+    // Six columns of six rows on the Document page: the eighteen buttons TeXShop comes with are outlined and the
+    // eighteen empty places stay empty. They show the command they insert.
     NSMatrix *custom = [panel valueForKey:@"custombuttonmatrix"];
     NSArray *customized = completion[@"Customized"];
     NSArray<NSString *> *customNames = @[@"\\part", @"\\chapter", @"\\section", @"\\subsection", @"\\subsubsection", @"\\paragraph",
                                          @"\\part*", @"\\chapter*", @"\\section*", @"\\subsection*", @"\\subsubsection*", @"\\paragraph*",
                                          @"\\title", @"\\author", @"\\date", @"\\maketitle", @"\\footnote", @"\\href"];
     Expect(customized.count == 24, name(@"completion.plist has the 12 custom commands it came with"));
-    Expect(custom.numberOfRows == 5 && custom.numberOfColumns == 6 && NSEqualSizes(custom.cellSize, ((NSMatrix *)[panel valueForKey:@"functionsbuttonmatrix"]).cellSize),
-           name([NSString stringWithFormat:@"5 rows of 6 custom buttons as large as the Functions buttons (%ldx%ld)", (long)custom.numberOfRows, (long)custom.numberOfColumns]));
-    for (NSInteger tag = 0; tag < 30; tag++) {
+    Expect(custom.numberOfRows == 6 && custom.numberOfColumns == 6 && NSEqualSizes(custom.cellSize, ((NSMatrix *)[panel valueForKey:@"functionsbuttonmatrix"]).cellSize),
+           name([NSString stringWithFormat:@"6 rows of 6 custom buttons as large as the Functions buttons (%ldx%ld)", (long)custom.numberOfRows, (long)custom.numberOfColumns]));
+    for (NSInteger tag = 0; tag < 36; tag++) {
         NSButtonCell *cell = [custom cellWithTag:tag];
         BOOL used = tag < (NSInteger)customNames.count;
         NSString *shown = used && tag < (NSInteger)customNames.count ? customNames[tag] : @"";
@@ -1197,8 +1197,8 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
                    && [cell.accessibilityLabel isEqual:reads[(NSUInteger)tag]] && [NSStringFromClass(cell.class) isEqual:@"TSLaTeXPanelVariantButtonCell"] && ShapeActions(cell).count == 6,
                    name([NSString stringWithFormat:@"bracket key %ld shows %@, is read as %@ and offers six shapes (%@)", (long)tag, picture, reads[(NSUInteger)tag], cell.accessibilityLabel]));
         }
-        Expect([[m cellWithTag:50].accessibilityLabel isEqual:@"\\cdots"] && [[m cellWithTag:51].accessibilityLabel isEqual:@"\\vdots"] && [m cellWithTag:50].isEnabled,
-               name(@"Symbols tags 50 and 51 are \\cdots and \\vdots"));
+        Expect([[m cellWithTag:50].accessibilityLabel isEqual:@"\\ldots"] && [[m cellWithTag:51].accessibilityLabel isEqual:@"\\cdots"] && [[m cellWithTag:52].accessibilityLabel isEqual:@"\\vdots"] && [m cellWithTag:51].isEnabled,
+               name(@"Symbols tags 50, 51 and 52 are \\ldots, \\cdots and \\vdots"));
     }
     // Every page leaves its empty places out of what VoiceOver reads, and only them.
     {
