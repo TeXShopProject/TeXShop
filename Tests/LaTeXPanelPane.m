@@ -435,6 +435,26 @@ static void CheckPanel(NSString *nib)
 	TSLaTeXPanelStore *store = TSLaTeXPanelStore.sharedStore;
 	NSWindow *paneWindow = nil;
 	TSLaTeXPanelPaneController *pane = MakePane(store, defaults, &paneWindow);
+	// The test document starts below the fields of the editor on every page, in the first size of Settings and in a
+	// larger one, however tall the grid of the tallest page is.
+	for (NSValue *size in @[[NSValue valueWithSize:NSMakeSize(1040, 780)], [NSValue valueWithSize:NSMakeSize(1400, 1000)], [NSValue valueWithSize:NSMakeSize(880, 770)]]) {
+		[paneWindow setContentSize:size.sizeValue];
+		[paneWindow layoutIfNeeded];
+		NSString *overlapping = nil;
+		for (NSString *group in store.catalog.groups) {
+			[pane selectGroup:group];
+			[pane.view layoutSubtreeIfNeeded];
+			CGFloat top = NSMinY([pane.view convertRect:pane.testDocument.bounds fromView:pane.testDocument]);
+			CGFloat fields = MAX(NSMaxY([pane.view convertRect:pane.usageField.bounds fromView:pane.usageField]),
+				NSMaxY([pane.view convertRect:pane.bottomButton.bounds fromView:pane.bottomButton]));
+			CGFloat label = NSMinY([pane.view convertRect:pane.testButton.bounds fromView:pane.testButton]);
+			if (top < fields || label < fields)
+				overlapping = [NSString stringWithFormat:@"%@ in %@: fields to %.0f, test document from %.0f", group, NSStringFromSize(size.sizeValue), fields, MIN(top, label)];
+		}
+		Check(overlapping == nil, [NSString stringWithFormat:@"The test document starts below the fields of the editor (%@)", overlapping ?: @"every page"]);
+	}
+	[paneWindow setContentSize:NSMakeSize(880, 770)];
+	[paneWindow layoutIfNeeded];
 	SettingsStandIn *settings = [SettingsStandIn new];
 	settings.pane = pane;
 	settings.asked = [NSMutableArray array];
