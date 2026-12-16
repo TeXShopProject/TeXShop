@@ -78,7 +78,7 @@
 	<array>
 		<dict>
 			<key>Extensions</key>
-			<string>pdf png jpg jpeg tif tiff eps ps</string>
+			<string>pdf ai png jpg jpeg tif tiff eps ps</string>
 			<key>Insertion</key>
 			<string>\includegraphics[]{%r}
 </string>
