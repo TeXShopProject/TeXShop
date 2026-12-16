@@ -63,7 +63,7 @@
 
 <h2>Largar ficheiros no código-fonte</h2>
 
-<p>Arraste um ficheiro do Finder para o código-fonte para inserir um comando para ele:</p>
+<p>Arraste ficheiros do Finder para o código-fonte para inserir um comando para cada um. O que é inserido para cada extensão define-se em Definições › Editor › «Largar ficheiros»; por omissão:</p>
 
 <table>
 <tr><th>Ficheiro</th><th>Comando inserido</th></tr>
@@ -75,9 +75,9 @@
 <tr><td>outros ficheiros, como .tex</td><td><code>\input{<var>caminho</var>}</code></td></tr>
 </table>
 
-<p>Aqui, <var>caminho</var> é o caminho do ficheiro a partir da pasta do ficheiro do código-fonte, e <var>nome</var> é o nome do ficheiro sem a extensão. Um alias largado é substituído pelo ficheiro que representa, que o TeX não conseguiria encontrar sozinho. Um ficheiro cujo caminho contém um espaço não é inserido; em vez disso, o TeXShop mostra um aviso.</p>
+<p>Aqui, <var>caminho</var> é o caminho do ficheiro a partir da pasta do ficheiro do código-fonte, e <var>nome</var> é o nome do ficheiro sem a extensão. Um alias largado é substituído pelo ficheiro que representa, que o TeX não conseguiria encontrar sozinho. Quando se largam vários ficheiros de uma vez, o texto de cada um é inserido por ordem, cada um na sua própria linha.</p>
 
-<p>Para inserir outra coisa para um tipo de ficheiro, abra o editor de macros (Macros › Abrir editor de macros...) e acrescente um submenu chamado <code>Drag &amp; Drop</code>. Nele, acrescente um item com o nome da extensão, como <code>.pdf</code>, cujo conteúdo seja o texto a inserir, por exemplo <code>\includegraphics[#INS#]{%r}</code>; um item chamado <code>.*</code> é usado para todas as outras extensões, isto é, as que não têm item próprio nem constam da tabela acima. O conteúdo pode usar estas abreviaturas:</p>
+<p>Cada linha da lista de «Largar ficheiros» tem uma ou mais extensões, separadas por espaços, e o texto que insere; faça duplo clique numa célula para a alterar e clique em + para acrescentar uma linha. A última linha, «Outros ficheiros», é usada para qualquer ficheiro cuja extensão nenhuma linha refira. No texto, <code>#INS#</code> coloca o ponto de inserção, e estas abreviaturas representam os nomes do ficheiro largado:</p>
 
 <dl>
 <dt><code>%F</code></dt><dd>o caminho completo do ficheiro largado</dd>

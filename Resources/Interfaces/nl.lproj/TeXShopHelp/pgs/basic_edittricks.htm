@@ -63,7 +63,7 @@
 
 <h2>Bestanden op de bron neerzetten</h2>
 
-<p>Sleep een bestand vanuit de Finder naar de bron om er een commando voor in te voegen:</p>
+<p>Sleep bestanden vanuit de Finder naar de bron om voor elk een commando in te voegen. Wat er voor elke extensie wordt ingevoegd, stelt u in bij Instellingen › Editor › Bestanden neerzetten; standaard:</p>
 
 <table>
 <tr><th>Bestand</th><th>Ingevoegd commando</th></tr>
@@ -75,9 +75,9 @@
 <tr><td>andere bestanden, zoals .tex</td><td><code>\input{<var>pad</var>}</code></td></tr>
 </table>
 
-<p>Hier is <var>pad</var> het pad van het bestand vanaf de map van het bronbestand, en <var>naam</var> de bestandsnaam zonder extensie. Een neergezette alias wordt vervangen door het bestand waarvoor die staat, dat TeX zelf niet zou kunnen vinden. Een bestand met een spatie in het pad wordt niet ingevoegd; TeXShop toont dan een waarschuwing.</p>
+<p>Hier is <var>pad</var> het pad van het bestand vanaf de map van het bronbestand, en <var>naam</var> de bestandsnaam zonder extensie. Een neergezette alias wordt vervangen door het bestand waarvoor die staat, dat TeX zelf niet zou kunnen vinden. Als u meerdere bestanden tegelijk neerzet, wordt de tekst van elk bestand op volgorde ingevoegd, elk op een eigen regel.</p>
 
-<p>Om voor een soort bestand iets anders in te voegen, opent u de macro-editor (Macro’s › Open macro-editor...) en voegt u een submenu met de naam <code>Drag &amp; Drop</code> toe. Voeg daarin een onderdeel toe dat naar de extensie is genoemd, zoals <code>.pdf</code>, met als inhoud de tekst die moet worden ingevoegd, bijvoorbeeld <code>\includegraphics[#INS#]{%r}</code>; een onderdeel met de naam <code>.*</code> wordt gebruikt voor elke andere extensie, die geen eigen onderdeel heeft en niet in de tabel hierboven staat. De inhoud kan deze afkortingen gebruiken:</p>
+<p>Elke rij van de lijst bij Bestanden neerzetten heeft een of meer extensies, gescheiden door spaties, en de tekst die ze invoegt; dubbelklik op een cel om die te wijzigen en klik op + om een rij toe te voegen. De laatste rij, Andere bestanden, wordt gebruikt voor elk bestand waarvan geen rij de extensie noemt. In de tekst plaatst <code>#INS#</code> het invoegpunt, en deze afkortingen staan voor de namen van het neergezette bestand:</p>
 
 <dl>
 <dt><code>%F</code></dt><dd>het volledige pad van het neergezette bestand</dd>

@@ -63,7 +63,7 @@
 
 <h2>Dateien auf dem Quelltext ablegen</h2>
 
-<p>Ziehen Sie eine Datei aus dem Finder auf den Quelltext, um einen Befehl für sie einzufügen:</p>
+<p>Ziehen Sie Dateien aus dem Finder auf den Quelltext, um für jede einen Befehl einzufügen. Was für jede Endung eingefügt wird, legen Sie unter Einstellungen › Editor › Dateien ablegen fest; standardmäßig:</p>
 
 <table>
 <tr><th>Datei</th><th>Eingefügter Befehl</th></tr>
@@ -75,9 +75,9 @@
 <tr><td>andere Dateien, etwa .tex</td><td><code>\input{<var>Pfad</var>}</code></td></tr>
 </table>
 
-<p>Dabei ist <var>Pfad</var> der Pfad der Datei vom Ordner der Quelltextdatei aus und <var>Name</var> der Dateiname ohne Endung. Ein abgelegtes Alias wird durch die Datei ersetzt, für die es steht, da TeX sie selbst nicht finden könnte. Eine Datei, deren Pfad ein Leerzeichen enthält, wird nicht eingefügt; TeXShop zeigt stattdessen eine Warnung.</p>
+<p>Dabei ist <var>Pfad</var> der Pfad der Datei vom Ordner der Quelltextdatei aus und <var>Name</var> der Dateiname ohne Endung. Ein abgelegtes Alias wird durch die Datei ersetzt, für die es steht, da TeX sie selbst nicht finden könnte. Werden mehrere Dateien auf einmal abgelegt, wird der Text jeder Datei nacheinander eingefügt, jeder in einer eigenen Zeile.</p>
 
-<p>Um für eine Dateiart etwas anderes einzufügen, öffnen Sie den Makro-Editor (Makros › Makro-Editor öffnen …) und fügen ein Untermenü namens <code>Drag &amp; Drop</code> hinzu. Fügen Sie darin einen Eintrag hinzu, der nach der Endung benannt ist, etwa <code>.pdf</code>, und dessen Inhalt der einzufügende Text ist, zum Beispiel <code>\includegraphics[#INS#]{%r}</code>; ein Eintrag namens <code>.*</code> gilt für jede andere Endung, also eine, die keinen eigenen Eintrag hat und nicht in der Tabelle oben steht. Im Inhalt können Sie diese Abkürzungen verwenden:</p>
+<p>Jede Zeile der Liste unter Dateien ablegen enthält eine oder mehrere durch Leerzeichen getrennte Endungen und den Text, den sie einfügt; doppelklicken Sie auf eine Zelle, um sie zu ändern, und klicken Sie auf +, um eine Zeile hinzuzufügen. Die letzte Zeile, Andere Dateien, gilt für jede Datei, deren Endung keine Zeile nennt. Im Text setzt <code>#INS#</code> die Einfügemarke, und diese Abkürzungen stehen für die Namen der abgelegten Datei:</p>
 
 <dl>
 <dt><code>%F</code></dt><dd>der vollständige Pfad der abgelegten Datei</dd>
