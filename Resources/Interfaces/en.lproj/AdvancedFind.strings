@@ -13,6 +13,7 @@
 "AdvancedFind.Cheat.Between" = "n to m times";
 "AdvancedFind.Cheat.CaseFlag" = "ignore case from here on";
 "AdvancedFind.Cheat.Characters" = "Characters";
+"AdvancedFind.Cheat.Conforms" = "The syntax is that of ICU regular expressions.";
 "AdvancedFind.Cheat.Differences" = "Differences from OgreKit";
 "AdvancedFind.Cheat.Digit" = "a digit, also full-width digits";
 "AdvancedFind.Cheat.Dollar" = "a $ (in TeX math, write \\$…\\$)";
@@ -24,7 +25,7 @@
 "AdvancedFind.Cheat.GroupOne" = "group 1";
 "AdvancedFind.Cheat.Groups" = "Groups";
 "AdvancedFind.Cheat.Han" = "a kanji (\\p{Hiragana}, \\p{Katakana} likewise)";
-"AdvancedFind.Cheat.ICUGuide" = "Full syntax";
+"AdvancedFind.Cheat.ICUGuide" = "ICU User Guide";
 "AdvancedFind.Cheat.ICUStyle" = "$1 style: choose it in More Options";
 "AdvancedFind.Cheat.Lazy" = "as few times as possible";
 "AdvancedFind.Cheat.LineBreak" = "a line break (LF, CR LF, CR …)";

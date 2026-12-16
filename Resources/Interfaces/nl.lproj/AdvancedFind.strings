@@ -13,6 +13,7 @@
 "AdvancedFind.Cheat.Between" = "n tot en met m keer";
 "AdvancedFind.Cheat.CaseFlag" = "negeer hoofdletters vanaf hier";
 "AdvancedFind.Cheat.Characters" = "Tekens";
+"AdvancedFind.Cheat.Conforms" = "De syntaxis is die van reguliere expressies in ICU.";
 "AdvancedFind.Cheat.Differences" = "Verschillen met OgreKit";
 "AdvancedFind.Cheat.Digit" = "een cijfer, ook in volle breedte";
 "AdvancedFind.Cheat.Dollar" = "een $ (schrijf TeX-wiskunde als \\$…\\$)";
@@ -24,7 +25,7 @@
 "AdvancedFind.Cheat.GroupOne" = "groep 1";
 "AdvancedFind.Cheat.Groups" = "Groepen";
 "AdvancedFind.Cheat.Han" = "een kanji (evenzo \\p{Hiragana}, \\p{Katakana})";
-"AdvancedFind.Cheat.ICUGuide" = "Volledige syntaxis";
+"AdvancedFind.Cheat.ICUGuide" = "ICU-gebruikershandleiding";
 "AdvancedFind.Cheat.ICUStyle" = "$1-syntaxis: kies in ‘Meer opties’";
 "AdvancedFind.Cheat.Lazy" = "zo min mogelijk keer";
 "AdvancedFind.Cheat.LineBreak" = "een regeleinde (LF, CR LF, CR …)";

@@ -13,6 +13,7 @@
 "AdvancedFind.Cheat.Between" = "de la n la m ori";
 "AdvancedFind.Cheat.CaseFlag" = "ignorare majuscule/minuscule de aici înainte";
 "AdvancedFind.Cheat.Characters" = "Caractere";
+"AdvancedFind.Cheat.Conforms" = "Sintaxa este cea a expresiilor regulate ICU.";
 "AdvancedFind.Cheat.Differences" = "Diferențe față de OgreKit";
 "AdvancedFind.Cheat.Digit" = "o cifră, inclusiv cele de lățime completă";
 "AdvancedFind.Cheat.Dollar" = "un $ (în formulele TeX, scrieți \\$…\\$)";
@@ -24,7 +25,7 @@
 "AdvancedFind.Cheat.GroupOne" = "grupul 1";
 "AdvancedFind.Cheat.Groups" = "Grupuri";
 "AdvancedFind.Cheat.Han" = "un kanji (la fel \\p{Hiragana}, \\p{Katakana})";
-"AdvancedFind.Cheat.ICUGuide" = "Sintaxa completă";
+"AdvancedFind.Cheat.ICUGuide" = "Ghidul utilizatorului ICU";
 "AdvancedFind.Cheat.ICUStyle" = "sintaxa $1: alegeți-o în „Alte opțiuni”";
 "AdvancedFind.Cheat.Lazy" = "de cât mai puține ori";
 "AdvancedFind.Cheat.LineBreak" = "o întrerupere de linie (LF, CR LF, CR …)";

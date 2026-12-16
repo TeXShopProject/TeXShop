@@ -13,6 +13,7 @@
 "AdvancedFind.Cheat.Between" = "n到m次";
 "AdvancedFind.Cheat.CaseFlag" = "从此处起忽略大小写";
 "AdvancedFind.Cheat.Characters" = "字符";
+"AdvancedFind.Cheat.Conforms" = "语法遵循ICU正则表达式。";
 "AdvancedFind.Cheat.Differences" = "与OgreKit的差异";
 "AdvancedFind.Cheat.Digit" = "数字（含全角数字）";
 "AdvancedFind.Cheat.Dollar" = "字符 $（TeX数学公式写成 \\$…\\$）";
@@ -24,7 +25,7 @@
 "AdvancedFind.Cheat.GroupOne" = "分组1";
 "AdvancedFind.Cheat.Groups" = "分组";
 "AdvancedFind.Cheat.Han" = "汉字（\\p{Hiragana}、\\p{Katakana} 同理）";
-"AdvancedFind.Cheat.ICUGuide" = "完整语法";
+"AdvancedFind.Cheat.ICUGuide" = "ICU用户指南";
 "AdvancedFind.Cheat.ICUStyle" = "$1 语法：在“更多选项”中选择";
 "AdvancedFind.Cheat.Lazy" = "尽可能少";
 "AdvancedFind.Cheat.LineBreak" = "换行符（LF、CR LF、CR …）";

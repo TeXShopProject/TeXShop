@@ -13,6 +13,7 @@
 "AdvancedFind.Cheat.Between" = "de n a m veces";
 "AdvancedFind.Cheat.CaseFlag" = "ignorar mayúsculas/minúsculas desde aquí";
 "AdvancedFind.Cheat.Characters" = "Caracteres";
+"AdvancedFind.Cheat.Conforms" = "La sintaxis es la de las expresiones regulares de ICU.";
 "AdvancedFind.Cheat.Differences" = "Diferencias con OgreKit";
 "AdvancedFind.Cheat.Digit" = "un dígito, también los de ancho completo";
 "AdvancedFind.Cheat.Dollar" = "un $ (en fórmulas TeX, escriba \\$…\\$)";
@@ -24,7 +25,7 @@
 "AdvancedFind.Cheat.GroupOne" = "grupo 1";
 "AdvancedFind.Cheat.Groups" = "Grupos";
 "AdvancedFind.Cheat.Han" = "un kanji (igual con \\p{Hiragana}, \\p{Katakana})";
-"AdvancedFind.Cheat.ICUGuide" = "Sintaxis completa";
+"AdvancedFind.Cheat.ICUGuide" = "Guía del usuario de ICU";
 "AdvancedFind.Cheat.ICUStyle" = "sintaxis $1: elíjala en «Más opciones»";
 "AdvancedFind.Cheat.Lazy" = "el menor número de veces posible";
 "AdvancedFind.Cheat.LineBreak" = "un salto de línea (LF, CR LF, CR …)";

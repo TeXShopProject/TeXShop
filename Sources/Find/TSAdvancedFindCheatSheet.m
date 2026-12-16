@@ -259,13 +259,19 @@ static const CGFloat TSDescriptionWidth = 170;
     self.pageArea = [NSView new];
     for (NSView *page in self.pages)
         [self addPage:page];
+    NSTextField *conforms = [NSTextField labelWithString:TSLocalized(@"AdvancedFind.Cheat.Conforms", @"The syntax is that of ICU regular expressions.")];
+    conforms.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    conforms.textColor = NSColor.secondaryLabelColor;
     NSButton *link = [NSButton buttonWithTitle:@"" target:self action:@selector(openICUGuide:)];
     link.bordered = NO;
-    link.attributedTitle = [[NSAttributedString alloc] initWithString:TSLocalized(@"AdvancedFind.Cheat.ICUGuide", @"Full syntax")
+    link.attributedTitle = [[NSAttributedString alloc] initWithString:TSLocalized(@"AdvancedFind.Cheat.ICUGuide", @"ICU User Guide")
         attributes:@{NSFontAttributeName: [NSFont systemFontOfSize:NSFont.smallSystemFontSize], NSForegroundColorAttributeName: NSColor.linkColor,
                      NSUnderlineStyleAttributeName: @(NSUnderlineStyleSingle)}];
     link.toolTip = TSAdvancedFindCheatSheet.icuGuideURL.absoluteString;
-    NSStackView *footer = [NSStackView stackViewWithViews:@[link]]; // keeps the link as wide as its title
+    NSStackView *footer = [NSStackView stackViewWithViews:@[conforms, link]];
+    footer.spacing = 4;
+    footer.alignment = NSLayoutAttributeFirstBaseline;
+
     NSStackView *content = [NSStackView stackViewWithViews:@[self.tabs, self.pageArea, footer]];
     content.orientation = NSUserInterfaceLayoutOrientationVertical;
     content.alignment = NSLayoutAttributeCenterX;

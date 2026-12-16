@@ -13,6 +13,7 @@
 "AdvancedFind.Cheat.Between" = "n- bis m-mal";
 "AdvancedFind.Cheat.CaseFlag" = "ab hier Groß-/Kleinschreibung ignorieren";
 "AdvancedFind.Cheat.Characters" = "Zeichen";
+"AdvancedFind.Cheat.Conforms" = "Die Syntax folgt den regulären Ausdrücken von ICU.";
 "AdvancedFind.Cheat.Differences" = "Unterschiede zu OgreKit";
 "AdvancedFind.Cheat.Digit" = "eine Ziffer, auch in voller Breite";
 "AdvancedFind.Cheat.Dollar" = "ein $ (TeX-Mathematik als \\$…\\$ schreiben)";
@@ -24,7 +25,7 @@
 "AdvancedFind.Cheat.GroupOne" = "Gruppe 1";
 "AdvancedFind.Cheat.Groups" = "Gruppen";
 "AdvancedFind.Cheat.Han" = "ein Kanji (ebenso \\p{Hiragana}, \\p{Katakana})";
-"AdvancedFind.Cheat.ICUGuide" = "Vollständige Syntax";
+"AdvancedFind.Cheat.ICUGuide" = "ICU-Benutzerhandbuch";
 "AdvancedFind.Cheat.ICUStyle" = "$1-Syntax: in „Weitere Optionen“ wählen";
 "AdvancedFind.Cheat.Lazy" = "so selten wie möglich";
 "AdvancedFind.Cheat.LineBreak" = "ein Zeilenumbruch (LF, CR LF, CR …)";

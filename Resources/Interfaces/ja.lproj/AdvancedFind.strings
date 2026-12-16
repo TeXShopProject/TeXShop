@@ -13,6 +13,7 @@
 "AdvancedFind.Cheat.Between" = "n回以上m回以下";
 "AdvancedFind.Cheat.CaseFlag" = "ここから大文字と小文字を区別しない";
 "AdvancedFind.Cheat.Characters" = "文字";
+"AdvancedFind.Cheat.Conforms" = "書き方はICUの正規表現に従います。";
 "AdvancedFind.Cheat.Differences" = "OgreKitとの違い";
 "AdvancedFind.Cheat.Digit" = "数字（全角数字も）";
 "AdvancedFind.Cheat.Dollar" = "文字の $（TeXの数式は \\$…\\$ と書く）";
@@ -24,7 +25,7 @@
 "AdvancedFind.Cheat.GroupOne" = "グループ1";
 "AdvancedFind.Cheat.Groups" = "グループ";
 "AdvancedFind.Cheat.Han" = "漢字（\\p{Hiragana}、\\p{Katakana} も同様）";
-"AdvancedFind.Cheat.ICUGuide" = "詳しい書き方";
+"AdvancedFind.Cheat.ICUGuide" = "ICUのユーザーガイド";
 "AdvancedFind.Cheat.ICUStyle" = "$1 形式（「その他のオプション」で選ぶ）";
 "AdvancedFind.Cheat.Lazy" = "できるだけ少なく";
 "AdvancedFind.Cheat.LineBreak" = "改行（LF、CR LF、CRなど）";
