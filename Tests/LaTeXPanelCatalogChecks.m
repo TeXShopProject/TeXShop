@@ -142,8 +142,8 @@ static void CheckShapes(void)
 		  @"shapes: Symbols.42 is ∅ with \\emptyset and \\varnothing; Symbols.20 ≤");
 	Check([Shape(@"Environments.4/shape").command hasPrefix:@"\\["] && [Shape(@"Math.3/frac").command isEqual:@"\\frac{#SEL##INS#}{\u2022}"],
 		  @"shapes: Environments.4 is \\[ \\], Math.3/frac has its mark");
-	Check([Shape(@"Symbols.44/perp").pictureName isEqual:@"m16"] && Shape(@"Functions.0/sin").pictureName == nil && Shape(@"International.0/shape").pictureName == nil
-		  && [Shape(@"Math.3/frac").pictureName isEqual:@"mn3"], @"shapes: the picture of a shape, the one it shares, none for words");
+	Check([Shape(@"Symbols.44/perp").pictureName isEqual:@"m16"] && Shape(@"Functions.0/sin").pictureName == nil && [Shape(@"International.0/shape").pictureName isEqual:@"it0"]
+		  && [Shape(@"Math.3/frac").pictureName isEqual:@"mn3"], @"shapes: the picture of a shape, the one it shares, none for words, one for a letter of International");
 	Check([[Catalog modeOfButton:@"Environments.12"] isEqual:@"md"] && [[Catalog modeOfButton:@"Symbols.54"] isEqual:@"mt"] && [[Catalog modeOfButton:@"Math.0"] isEqual:@"m"],
 		  @"shapes: the Mode of a button");
 	// NeedsSelection only for the shapes that cannot be typeset without a selection (the environment of any name, and the
@@ -223,10 +223,11 @@ static void CheckTitleRules(void)
 			  && [[Catalog faceOfButton:Button(@"Environments.4") language:lang].title isEqual:@"\\[ \\]"] && [[Catalog faceOfButton:Button(@"Environments.7") language:lang].title isEqual:@"equation"]
 			  && [[Catalog faceOfButton:Button(@"Environments.25") language:lang].title isEqual:@"begin…end"]
 			  && [[Catalog faceOfButton:Button(@"Typeface.3") language:lang].title isEqual:@"\\textsc"] && [[Catalog faceOfButton:Button(@"Typeface.1") language:lang].title isEqual:@"\\textbf"]
-			  && [[Catalog faceOfButton:Button(@"International.42") language:lang].title isEqual:@"ó"] && [[Catalog faceOfButton:Button(@"International.51") language:lang].title isEqual:@"ő"]
-			  && [[Catalog faceOfButton:Button(@"International.29") language:lang].title isEqual:@"æ"]
+			  && [[Catalog faceOfButton:Button(@"International.42") language:lang].pictureName isEqual:@"it42"] && [[Catalog faceOfButton:Button(@"International.51") language:lang].pictureName isEqual:@"it51"]
+			  && [[Catalog faceOfButton:Button(@"International.29") language:lang].pictureName isEqual:@"it29"]
+			  && [[Catalog titleOfShape:Shape(@"International.42/shape") group:TSLaTeXPanelGroupInternational language:lang] isEqual:@"ó"]
 			  && [[Catalog faceOfButton:Button(@"Customized.4") language:lang].title isEqual:@"\\subsubsection"] && [[Catalog faceOfButton:Button(@"Customized.17") language:lang].title isEqual:@"\\href"],
-			  [@"main titles: the short titles, the former titles of International and the names of the buttons of the Document page in " stringByAppendingString:language]);
+			  [@"main titles: the short titles, the pictures of International (their former titles in the menus) and the names of the buttons of the Document page in " stringByAppendingString:language]);
 	}
 	Check([[Catalog faceOfButton:Button(@"Symbols.42") language:nil].pictureName isEqual:@"m7"] && [[Catalog faceOfButton:Button(@"Symbols.42") language:nil].title isEqual:@""]
 		  && [[Catalog faceOfButton:[Button(@"Symbols.42") buttonWithChosenShapeIdentifier:@"Symbols.42/varnothing"] language:nil].pictureName isEqual:Shape(@"Symbols.42/varnothing").pictureName],

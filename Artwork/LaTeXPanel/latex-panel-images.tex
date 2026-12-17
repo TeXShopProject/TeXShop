@@ -43,6 +43,9 @@
 % wider than 26 pt or taller than 31 pt.
 \newcommand\sym[1]{\centered{\adjustbox{max width=26bp,max height=31bp}{\fontsize{20bp}{24bp}\selectfont
   \color{ink}$\textstyle#1$}}}
+% A letter of International: text, as \sym sets math.
+\newcommand\txt[1]{\centered{\adjustbox{max width=26bp,max height=31bp}{\fontsize{20bp}{24bp}\selectfont
+  \color{ink}#1}}}
 % The \left ... \right shape of a bracket key, whose size is not fixed: the two words in small
 % typewriter type, each followed by its bracket as TeX sets it.
 \newcommand\leftright[2]{\centered{\color{ink}\fontsize{6.5bp}{8bp}\selectfont\vbox{%
@@ -173,9 +176,9 @@
 \img{m25}{\sym{\biguplus}}\img{m26}{\sym{\bigoplus}}\img{m27}{\sym{\bigotimes}}
 \img{m28}{\sym{\bigodot}}\img{m29}{\sym{\mathbf{R}}}\img{m30}{\sym{\mathcal{R}}}
 \img{m31}{\sym{\mathbb{R}}}\img{m32}{\sym{\mathrm{R}}}\img{m33}{\script{5bp}{sup}}
-\img{m34}{\sym{\widetilde{abc}}}\img{m35}{\sym{\underbrace{abc}}}\img{m36}{\sym{\widehat{abc}}}
-\img{m37}{\sym{\underline{abc}}}\img{m38}{\sym{\overrightarrow{abc}}}\img{m39}{\symfill{\sqrt{x}}}
-\img{m41}{\sym{\overline{abc}}}\img{m42}{\sym{\overbrace{abc}}}\img{m44}{\script{19bp}{sub}}
+\img{m34}{\sym{\widetilde{ab}}}\img{m35}{\sym{\underbrace{ab}}}\img{m36}{\sym{\widehat{ab}}}
+\img{m37}{\sym{\underline{ab}}}\img{m38}{\sym{\overrightarrow{ab}}}\img{m39}{\symfill{\sqrt{x}}}
+\img{m41}{\sym{\overline{ab}}}\img{m42}{\sym{\overbrace{ab}}}\img{m44}{\script{19bp}{sub}}
 \img{m45}{\sym{\hat{a}}}\img{m46}{\sym{\check{a}}}\img{m47}{\sym{\breve{a}}}
 \img{m48}{\sym{\acute{a}}}\img{m49}{\sym{\grave{a}}}\img{m50}{\sym{\tilde{a}}}
 \img{m51}{\sym{\bar{a}}}\img{m52}{\sym{\vec{a}}}\img{m53}{\sym{\dot{a}}}
@@ -231,7 +234,7 @@
 
 % --- Redrawn for the layout file ---
 % \dfrac with the mark D (\frac and \tfrac below have the same fraction).
-\img{m43}{\marked{D}{\dfrac{abc}{xyz}}}
+\img{m43}{\marked{D}{\dfrac{\slot}{\slot}}}
 % \sqrt[]{}: the degree, which the user types, as an empty frame.
 \img{m40}{\symfill{\sqrt[\slot]{x}}}
 % \dagger, a binary operation: the spaces on its sides (\dag in m17 is the same sign without them).
@@ -245,9 +248,9 @@
 
 % --- New for the layout file ---
 % Math
-\img{mn3}{\marked{}{\dfrac{abc}{xyz}}}\img{mn3v3}{\marked{T}{\dfrac{abc}{xyz}}}
+\img{mn3}{\marked{}{\dfrac{\slot}{\slot}}}\img{mn3v3}{\marked{T}{\dfrac{\slot}{\slot}}}
 \img{mn6}{\marked{}{\dbinom{n}{k}}}\img{mn6v2}{\marked{D}{\dbinom{n}{k}}}\img{mn6v3}{\marked{T}{\dbinom{n}{k}}}\img{mn6v4}{\marked{}{\genfrac{[}{]}{0pt}{0}{n}{k}}}\img{mn6v5}{\marked{}{\genfrac\{\}{0pt}{0}{n}{k}}}\img{mn6v6}{\marked{}{\left(\!\dbinom{n}{k}\!\right)}}\img{mn6v7}{\marked{}{\genfrac{\langle}{\rangle}{0pt}{0}{n}{k}}}
-\img{mn7}{\sym{\overset{\slot}{abc}}}\img{mn8}{\sym{\underset{\slot}{abc}}}
+\img{mn7}{\sym{\overset{\slot}{ab}}}\img{mn8}{\sym{\underset{\slot}{ab}}}
 \img{mn9}{\guides{12.35}{16.85}}\img{mn9v2}{\guides{11.6}{17.6}}\img{mn9v3}{\guides{10.85}{18.35}}
 \img{mn49}{\canvas{\guide{12.35}\guide{16.85}\put(13.5,20.6){\color{ink}\rule{3bp}{.8bp}}}}
 \img{mn52}{\guides{9.1}{20.1}}\img{mn52v2}{\guides{3.6}{25.6}}
@@ -276,7 +279,7 @@
 \img{an5}{\arrow{\Leftrightarrow}}\img{an5v2}{\arrow{\Longleftrightarrow}}
 \img{an6}{\arrow{\mapsto}}\img{an6v2}{\arrow{\longmapsto}}
 \img{an7}{\sym{\rightleftarrows}}\img{an8}{\sym{\rightleftharpoons}}
-\img{an9}{\sym{\xrightarrow{abc}}}\img{an10}{\sym{\xleftarrow{abc}}}
+\img{an9}{\sym{\xrightarrow{ab}}}\img{an10}{\sym{\xleftarrow{ab}}}
 \img{an11}{\sym{\uparrow}}\img{an12}{\sym{\downarrow}}\img{an13}{\sym{\nearrow}}\img{an14}{\sym{\searrow}}
 \img{an15}{\sym{\nwarrow}}\img{an16}{\sym{\swarrow}}\img{an17}{\sym{\updownarrow}}
 \img{an18}{\sym{\Uparrow}}\img{an19}{\sym{\Downarrow}}\img{an20}{\sym{\Updownarrow}}
@@ -300,12 +303,12 @@
 \img{mn27}{\symabove{\dfrac{dy}{dx}}}\img{mn27v2}{\symabove{\dfrac{d}{dx}}}
 \img{mn27v3}{\symabove{\dfrac{\partial y}{\partial x}}}\img{mn27v4}{\symabove{\dfrac{\partial}{\partial x}}}
 \img{mn27v5}{\symabove{\dfrac{d^2y}{dx^2}}}
-\img{mn16v2}{\sym{\overleftarrow{abc}}}\img{mn16v3}{\sym{\overleftrightarrow{abc}}}
+\img{mn16v2}{\sym{\overleftarrow{ab}}}\img{mn16v3}{\sym{\overleftrightarrow{ab}}}
 % The arrows and brackets below: above the corner of the menu arrow.
-\img{mn16v4}{\symabove{\underrightarrow{abc}}}\img{mn16v5}{\symabove{\underleftarrow{abc}}}\img{mn16v6}{\symabove{\underleftrightarrow{abc}}}
+\img{mn16v4}{\symabove{\underrightarrow{ab}}}\img{mn16v5}{\symabove{\underleftarrow{ab}}}\img{mn16v6}{\symabove{\underleftrightarrow{ab}}}
 \img{mn17v2}{\sym{\mathring{a}}}
 \img{mn18v2}{\sym{\dddot{a}}}\img{mn18v3}{\sym{\ddddot{a}}}
-\img{mn24v2}{\symabove{\overbracket{abc}}}\img{mn25v2}{\symabove{\underbracket{abc}}}
+\img{mn24v2}{\symabove{\overbracket{ab}}}\img{mn25v2}{\symabove{\underbracket{ab}}}
 \img{mn30v2}{\leftright{.}{\}}}
 \img{mn32v2}{\sym{\pmb{\alpha}}}
 \img{mn37v2}{\sym{\iiiint}}\img{mn37v3}{\sym{\idotsint}}
@@ -370,16 +373,16 @@
 \img{an7v2}{\sym{\leftrightarrows}}\img{an7v3}{\sym{\rightrightarrows}}\img{an7v4}{\sym{\leftleftarrows}}
 \img{an7v5}{\sym{\upuparrows}}\img{an7v6}{\sym{\downdownarrows}}
 \img{an8v2}{\sym{\leftrightharpoons}}
-\img{an9v2}{\sym{\xRightarrow{abc}}}\img{an9v3}{\sym{\xhookrightarrow{abc}}}\img{an9v4}{\sym{\xmapsto{abc}}}
-\img{an9v5}{\sym{\xrightharpoonup{abc}}}\img{an9v6}{\sym{\xrightharpoondown{abc}}}\img{an9v7}{\sym{\xrightleftharpoons{abc}}}
-\img{an9v8}{\sym{\xleftrightarrow{abc}}}\img{an9v9}{\sym{\xLeftrightarrow{abc}}}
-\img{an9v10}{\sym{\xlongrightarrow{abc}}}\img{an9v11}{\sym{\xLongrightarrow{abc}}}
-\img{an10v2}{\sym{\xLeftarrow{abc}}}\img{an10v3}{\sym{\xhookleftarrow{abc}}}\img{an10v4}{\sym{\xleftharpoonup{abc}}}
-\img{an10v5}{\sym{\xleftharpoondown{abc}}}\img{an10v6}{\sym{\xleftrightharpoons{abc}}}
-\img{an10v7}{\sym{\xlongleftarrow{abc}}}\img{an10v8}{\sym{\xLongleftarrow{abc}}}
+\img{an9v2}{\sym{\xRightarrow{ab}}}\img{an9v3}{\sym{\xhookrightarrow{ab}}}\img{an9v4}{\sym{\xmapsto{ab}}}
+\img{an9v5}{\sym{\xrightharpoonup{ab}}}\img{an9v6}{\sym{\xrightharpoondown{ab}}}\img{an9v7}{\sym{\xrightleftharpoons{ab}}}
+\img{an9v8}{\sym{\xleftrightarrow{ab}}}\img{an9v9}{\sym{\xLeftrightarrow{ab}}}
+\img{an9v10}{\sym{\xlongrightarrow{ab}}}\img{an9v11}{\sym{\xLongrightarrow{ab}}}
+\img{an10v2}{\sym{\xLeftarrow{ab}}}\img{an10v3}{\sym{\xhookleftarrow{ab}}}\img{an10v4}{\sym{\xleftharpoonup{ab}}}
+\img{an10v5}{\sym{\xleftharpoondown{ab}}}\img{an10v6}{\sym{\xleftrightharpoons{ab}}}
+\img{an10v7}{\sym{\xlongleftarrow{ab}}}\img{an10v8}{\sym{\xLongleftarrow{ab}}}
 % The labels of \xrightarrow and \xleftarrow: below only, and above and below, clear of the menu arrow.
-\img{an9v12}{\symabove{\xrightarrow[abc]{}}}\img{an9v13}{\symabove{\xrightarrow[xyz]{abc}}}
-\img{an10v9}{\symabove{\xleftarrow[abc]{}}}\img{an10v10}{\symabove{\xleftarrow[xyz]{abc}}}
+\img{an9v12}{\symabove{\xrightarrow[ab]{}}}\img{an9v13}{\symabove{\xrightarrow[xy]{ab}}}
+\img{an10v9}{\symabove{\xleftarrow[ab]{}}}\img{an10v10}{\symabove{\xleftarrow[xy]{ab}}}
 \img{an11v2}{\sym{\upharpoonright}}\img{an11v3}{\sym{\upharpoonleft}}
 \img{an12v2}{\sym{\downharpoonright}}\img{an12v3}{\sym{\downharpoonleft}}
 \img{an21v2}{\sym{\hookleftarrow}}
@@ -393,6 +396,63 @@
 \img{an50v2}{\sym{\vartriangleleft}}\img{an50v3}{\sym{\vartriangleright}}\img{an50v4}{\sym{\trianglelefteq}}\img{an50v5}{\sym{\trianglerighteq}}
 \img{an50v6}{\sym{\blacktriangleleft}}\img{an50v7}{\sym{\blacktriangleright}}
 \img{an50v8}{\sym{\ntriangleleft}}\img{an50v9}{\sym{\ntriangleright}}\img{an50v10}{\sym{\ntrianglelefteq}}\img{an50v11}{\sym{\ntrianglerighteq}}
+
+% International: each letter as its title shows it, the command typeset with the letters of the title.
+\img{it0}{\txt{\'a}}
+\img{it1}{\txt{\`a}}
+\img{it2}{\txt{\'e}}
+\img{it3}{\txt{\`e}}
+\img{it4}{\txt{\'{\i}}}
+\img{it5}{\txt{\`{\i}}}
+\img{it6}{\txt{\'o}}
+\img{it7}{\txt{\`o}}
+\img{it8}{\txt{\'u}}
+\img{it9}{\txt{\`u}}
+\img{it10}{\txt{\^a}}
+\img{it11}{\txt{\"a}}
+\img{it12}{\txt{\^e}}
+\img{it13}{\txt{\"e}}
+\img{it14}{\txt{\^{\i}}}
+\img{it15}{\txt{\"{\i}}}
+\img{it16}{\txt{\^o}}
+\img{it17}{\txt{\"o}}
+\img{it18}{\txt{\^u}}
+\img{it19}{\txt{\"u}}
+\img{it20}{\txt{\~a}}
+\img{it21}{\txt{\~o}}
+\img{it22}{\txt{\~{n}}}
+\img{it23}{\txt{\c{c}}}
+\img{it24}{\txt{{\ss}}}
+\img{it25}{\txt{\aa{}}}
+\img{it26}{\txt{\AA{}}}
+\img{it27}{\txt{\o{}}}
+\img{it28}{\txt{\O{}}}
+\img{it29}{\txt{\ae{}}}
+\img{it30}{\txt{\AE{}}}
+\img{it31}{\txt{\oe{}}}
+\img{it32}{\txt{\OE{}}}
+\img{it33}{\txt{\l{}}}
+\img{it34}{\txt{\L{}}}
+\img{it35}{\txt{\i{}}}
+\img{it36}{\txt{\j{}}}
+\img{it37}{\txt{!`}}
+\img{it38}{\txt{?`}}
+\img{it42}{\txt{\'{o}}}
+\img{it43}{\txt{\`{o}}}
+\img{it44}{\txt{\^{o}}}
+\img{it45}{\txt{\"{o}}}
+\img{it46}{\txt{\~{o}}}
+\img{it47}{\txt{\={o}}}
+\img{it47v2}{\txt{\b{o}}}
+\img{it48}{\txt{\.{z}}}
+\img{it48v2}{\txt{\d{o}}}
+\img{it49}{\txt{\v{z}}}
+\img{it50}{\txt{\u{a}}}
+\img{it51}{\txt{\H{o}}}
+\img{it52}{\txt{\c{c}}}
+\img{it52v2}{\txt{\k{a}}}
+\img{it53}{\txt{\r{u}}}
+\img{it54}{\txt{\t{oo}}}
 
 \begin{document}
 \allstems

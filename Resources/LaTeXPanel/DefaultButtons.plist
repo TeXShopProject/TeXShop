@@ -11331,6 +11331,8 @@
 								<key>Tag</key>
 								<integer>0</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it0</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -11384,6 +11386,8 @@
 								<key>Tag</key>
 								<integer>1</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it1</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -11437,6 +11441,8 @@
 								<key>Tag</key>
 								<integer>2</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it2</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -11490,6 +11496,8 @@
 								<key>Tag</key>
 								<integer>3</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it3</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -11543,6 +11551,8 @@
 								<key>Tag</key>
 								<integer>4</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it4</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -11596,6 +11606,8 @@
 								<key>Tag</key>
 								<integer>5</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it5</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -11649,6 +11661,8 @@
 								<key>Tag</key>
 								<integer>6</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it6</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -11702,6 +11716,8 @@
 								<key>Tag</key>
 								<integer>7</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it7</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -11755,6 +11771,8 @@
 								<key>Tag</key>
 								<integer>8</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it8</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -11808,6 +11826,8 @@
 								<key>Tag</key>
 								<integer>9</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it9</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -11861,6 +11881,8 @@
 								<key>Tag</key>
 								<integer>11</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it10</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -11914,6 +11936,8 @@
 								<key>Tag</key>
 								<integer>12</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it11</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -11967,6 +11991,8 @@
 								<key>Tag</key>
 								<integer>13</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it12</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12020,6 +12046,8 @@
 								<key>Tag</key>
 								<integer>14</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it13</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12073,6 +12101,8 @@
 								<key>Tag</key>
 								<integer>15</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it14</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12126,6 +12156,8 @@
 								<key>Tag</key>
 								<integer>16</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it15</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12179,6 +12211,8 @@
 								<key>Tag</key>
 								<integer>17</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it16</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12232,6 +12266,8 @@
 								<key>Tag</key>
 								<integer>18</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it17</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12285,6 +12321,8 @@
 								<key>Tag</key>
 								<integer>19</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it18</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12338,6 +12376,8 @@
 								<key>Tag</key>
 								<integer>20</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it19</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12391,6 +12431,8 @@
 								<key>Tag</key>
 								<integer>22</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it20</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12444,6 +12486,8 @@
 								<key>Tag</key>
 								<integer>23</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it21</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12497,6 +12541,8 @@
 								<key>Tag</key>
 								<integer>24</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it22</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12550,6 +12596,8 @@
 								<key>Tag</key>
 								<integer>25</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it23</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12603,6 +12651,8 @@
 								<key>Tag</key>
 								<integer>26</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it24</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12656,6 +12706,8 @@
 								<key>Tag</key>
 								<integer>27</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it25</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12709,6 +12761,8 @@
 								<key>Tag</key>
 								<integer>28</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it26</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12762,6 +12816,8 @@
 								<key>Tag</key>
 								<integer>29</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it27</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12815,6 +12871,8 @@
 								<key>Tag</key>
 								<integer>30</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it28</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12868,6 +12926,8 @@
 								<key>Tag</key>
 								<integer>21</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it29</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12921,6 +12981,8 @@
 								<key>Tag</key>
 								<integer>31</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it30</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -12974,6 +13036,8 @@
 								<key>Tag</key>
 								<integer>10</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it31</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13027,6 +13091,8 @@
 								<key>Tag</key>
 								<integer>32</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it32</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13073,6 +13139,8 @@
 							<string>\l{}</string>
 							<key>ID</key>
 							<string>International.33/l</string>
+							<key>Picture</key>
+							<string>it33</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13119,6 +13187,8 @@
 							<string>\L{}</string>
 							<key>ID</key>
 							<string>International.34/L</string>
+							<key>Picture</key>
+							<string>it34</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13165,6 +13235,8 @@
 							<string>\i{}</string>
 							<key>ID</key>
 							<string>International.35/i</string>
+							<key>Picture</key>
+							<string>it35</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13211,6 +13283,8 @@
 							<string>\j{}</string>
 							<key>ID</key>
 							<string>International.36/j</string>
+							<key>Picture</key>
+							<string>it36</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13264,6 +13338,8 @@
 								<key>Tag</key>
 								<integer>33</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it37</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13317,6 +13393,8 @@
 								<key>Tag</key>
 								<integer>34</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it38</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13370,6 +13448,8 @@
 								<key>Tag</key>
 								<integer>44</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it42</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13423,6 +13503,8 @@
 								<key>Tag</key>
 								<integer>45</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it43</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13476,6 +13558,8 @@
 								<key>Tag</key>
 								<integer>46</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it44</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13529,6 +13613,8 @@
 								<key>Tag</key>
 								<integer>47</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it45</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13582,6 +13668,8 @@
 								<key>Tag</key>
 								<integer>48</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it46</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13635,6 +13723,8 @@
 								<key>Tag</key>
 								<integer>49</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it47</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13668,6 +13758,8 @@
 							<string>\b{#SEL##INS#}</string>
 							<key>ID</key>
 							<string>International.47/b</string>
+							<key>Picture</key>
+							<string>it47v2</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13721,6 +13813,8 @@
 								<key>Tag</key>
 								<integer>50</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it48</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13754,6 +13848,8 @@
 							<string>\d{#SEL##INS#}</string>
 							<key>ID</key>
 							<string>International.48/d</string>
+							<key>Picture</key>
+							<string>it48v2</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13807,6 +13903,8 @@
 								<key>Tag</key>
 								<integer>51</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it49</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13860,6 +13958,8 @@
 								<key>Tag</key>
 								<integer>52</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it50</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13913,6 +14013,8 @@
 								<key>Tag</key>
 								<integer>53</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it51</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13966,6 +14068,8 @@
 								<key>Tag</key>
 								<integer>54</integer>
 							</dict>
+							<key>Picture</key>
+							<string>it52</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -13999,6 +14103,8 @@
 							<string>\k{#SEL##INS#}</string>
 							<key>ID</key>
 							<string>International.52/k</string>
+							<key>Picture</key>
+							<string>it52v2</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -14072,6 +14178,8 @@
 							<string>\r{#SEL##INS#}</string>
 							<key>ID</key>
 							<string>International.53/r</string>
+							<key>Picture</key>
+							<string>it53</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -14118,6 +14226,8 @@
 							<string>\t{#SEL##INS#}</string>
 							<key>ID</key>
 							<string>International.54/t</string>
+							<key>Picture</key>
+							<string>it54</string>
 							<key>Titles</key>
 							<dict>
 								<key>Base</key>
@@ -20530,7 +20640,7 @@
 		<key>BaseCommit</key>
 		<string>cc3d59308</string>
 		<key>Layout</key>
-		<string>第24版</string>
+		<string>第25版</string>
 	</dict>
 	<key>Survey</key>
 	<array>

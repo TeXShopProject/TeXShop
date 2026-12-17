@@ -84,6 +84,14 @@ EXPECTED = {
                          'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
                          'Typeface': list(range(21, 28)), 'Customized': list(range(18, 36))},
                'Usage': 131},
+    # Every letter of International a picture (the user's, 2026-12-17).
+    '第25版': {'Buttons': 363, 'Shapes': 726, 'LegacyKeys': 23, 'MarkedShapes': 27, 'Marks': 39, 'Aliased': 33,
+               'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
+               'Matrices': dict(MATRICES, Typeface=[4, 7], Customized=[6, 6]),
+               'Empty': {'Math': [54], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
+                         'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
+                         'Typeface': list(range(21, 28)), 'Customized': list(range(18, 36))},
+               'Usage': 131},
 }
 if layout.get('Version') not in EXPECTED:
     sys.exit('FAIL: the layout file is %s: add what it has to EXPECTED in %s' % (layout.get('Version'), Path(__file__).name))
@@ -462,6 +470,8 @@ def checks_of(catalog_path, catalog_source=None, button_source=None):
 
 
 INHOUSE_LAYOUT_NAME = 'LaTeXパネル社内版配置-字形一覧-第24版.json'
+# The pages of pictures of that layout file: International was a page of titles then.
+INHOUSE_PICTURE_PAGES = tuple(p for p in make_catalog.SYMBOL_PAGES if p != 'International')
 
 
 def inhouse_layout():
@@ -488,7 +498,7 @@ def faces_expected(source, languages):
     button has the chevron (two shapes or more), from the layout file and §3.4 alone."""
     expected = []
     for group in source['Groups']:
-        if group['Name'] not in make_catalog.SYMBOL_PAGES:
+        if group['Name'] not in INHOUSE_PICTURE_PAGES:
             continue
         for button in (b for b in group['Buttons'] if b):
             for shape in button['Shapes']:
@@ -623,7 +633,7 @@ def check_editions(generator=make_catalog, catalog_source=None, button_source=No
             theirs = next(g for g in inhouse['Groups'] if g['Name'] == name)['Titles']
             check(titles.get(name) == theirs.get(language, theirs['Base']), '%s: the title of %s in %s' % (name, name, language))
             check(made['CellSizes'][language][name] == made['CellSizes'][language]['Functions'], '%s: the cells of %s are those of Functions' % (language, name))
-    pictureless = [s for g in made['Groups'] if g['Name'] in make_catalog.SYMBOL_PAGES for b in g['Buttons'] for s in b['Shapes'] if 'Picture' not in s]
+    pictureless = [s for g in made['Groups'] if g['Name'] in INHOUSE_PICTURE_PAGES for b in g['Buttons'] for s in b['Shapes'] if 'Picture' not in s]
     check(len(pictureless) == 124, 'the in-house catalog: 124 shapes without a picture on the pages of pictures, not %d' % len(pictureless))
     check(all(shapes[i].get('Picture') == p for i, p in (('Math.0/bun', 'mn3'), ('Math.10/Deg', 'mn29'), ('Math.23/bs', 'mn32'))),
           'reuse: Math.0/bun, Math.10/Deg and Math.23/bs show mn3, mn29 and mn32')

@@ -45,7 +45,7 @@ from pypdf.generic import RectangleObject
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 ASSETS = os.path.join(ROOT, "Resources", "Images.xcassets")
-DEFAULT_LAYOUT = os.path.join(os.path.dirname(ROOT), "TeXShop-audit", "LaTeXパネル理想配置-字形一覧-第24版.json")
+DEFAULT_LAYOUT = os.path.join(os.path.dirname(ROOT), "TeXShop-audit", "LaTeXパネル理想配置-字形一覧-第25版.json")
 
 # The cells of the pages, in points, as the panel lays them out (the narrowest and lowest of the languages): the pages
 # of symbols, and the pages of words that have pictures.
@@ -59,7 +59,7 @@ MOST = 3.5
 SHARE = 0.85
 # The kinds of symbols, by the command of the shape (the first that matches), and the pages whose pictures are all of
 # one kind (letters, numbers).
-PAGE_KINDS = {"Greek": "letter", "International": "letter", "Numbering": "number"}
+PAGE_KINDS = {"Greek": "letter", "International": "international", "Numbering": "number"}
 KINDS = [
     ("delimiter", r"^\s*(?:\(|\[|\\\{|\\langle|\\lvert|\\lVert|\\lfloor|\\lceil)"),
     ("bigop", r"\\[dt]?(?:sum|prod|coprod|int|iint|iiint|iiiint|oint|idotsint)(?![A-Za-z])|\\big(?:cup|cap|oplus|otimes|odot|uplus|sqcup|vee|wedge)(?![A-Za-z])"),
@@ -81,6 +81,10 @@ KEPT = re.compile(r"\\img\{([A-Za-z0-9]+)\}\{\\(?:sizedpair|sizedmath|leftright|
 # The corner a button with a menu of shapes keeps for its chevron (TSLaTeXPanelVariantCorner is 11 points; the
 # chevron is drawn in the middle of it): what is drawn stays left of x = width - CHEVRON[0] or above y = CHEVRON[1].
 CHEVRON = (10.0, 9.0)
+# The kinds whose height above or below the baseline means something (\\ldots low, \\cdots on the axis, the descender
+# of a letter): they stand on one baseline. The others (accents over a letter, wide accents, big operators, figures)
+# are centered, each as a whole.
+BASELINE_KINDS = {"letter", "international", "number", "dots", "binop", "relation", "logic", "delimiter", "arrow", "longarrow"}
 BRACKET_CORNER = (11.0, 11.0)
 # The commands of shapes told apart by their size: a d or t form (\\dfrac, \\tint) or a math style, which makes the shapes
 # of its button share one factor.
@@ -180,8 +184,15 @@ def measured_baselines(stems):
     return found
 
 
+# The shapes that stand alone, apart from their kind: the IPA of International (a word, not a letter), and a big
+# operator with its limits (boxes above and below), which is not drawn as large as the operator alone.
+ALONE = re.compile(r"\\textipa(?![A-Za-z])|\\[dt]?(?:sum|prod|coprod|int|iint|iiint|oint|bigcup|bigcap)\s*_")
+
+
 def kind_of(page, command):
     """The kind of a shape, or none for a symbol that stands alone."""
+    if ALONE.search(command):
+        return None
     if page in PAGE_KINDS:
         return PAGE_KINDS[page]
     for name, pattern in KINDS:
@@ -327,7 +338,7 @@ def main():
 
     lines = {}
     for kind, stems in kinds.items():
-        if not all(stem in baselines for stem in stems):
+        if kind not in BASELINE_KINDS or not all(stem in baselines for stem in stems):
             continue
         usual = [stem for stem in stems if scales[stem] >= factors[stem] * ratio[stem] - 1e-9]
         if not usual:
