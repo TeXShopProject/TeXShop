@@ -88,7 +88,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-system-shortcuts-') as td:
             ('help-unshifted-only', "            ![TSRestorationCharacters(layout, code, NSEventModifierFlagShift, keyboardType) isEqual:character]) continue;", "            YES) continue;", 'On a French layout Show Help menu is ⇧⌘:'),
             ('help-shifted-only', "        if (![plain isEqual:character] &&", "        if (YES &&", 'On a US layout Show Help menu is ⇧⌘/'),
             ('help-any-key', "            ![TSRestorationCharacters(layout, code, NSEventModifierFlagShift, keyboardType) isEqual:character]) continue;", "            NO) continue;", 'On a French layout Show Help menu is not ⇧⌘='),
-            ('help-control-key-counted', '        if (first <= 0x20 || first == 0x7f) continue;', '', 'On a US layout ⌘/ without Shift is not Show Help menu'),
+            ('help-control-key-counted', '        if (first < 0x20 || first == 0x7f) continue;', '', 'On a US layout ⌘/ without Shift is not Show Help menu'),
+            ('help-dead-key-dropped', "        unichar first = plain.length == 1 ? [plain characterAtIndex:0] : 0x20;", "        unichar first = plain.length == 1 ? [plain characterAtIndex:0] : 0;", 'A dead key that types the character of Show Help menu with Shift is its key'),
             ('macro-misses-taken', '        if (item.submenu || item.action == TSMacroAction() || (!item.keyEquivalent.length && !taken)) return;', '        if (item.submenu || item.action == TSMacroAction() || !item.keyEquivalent.length) return;', 'A macro meets the key macOS takes as the command\'s'),
         ]:
             assert production.count(old) == 1, (name, production.count(old))

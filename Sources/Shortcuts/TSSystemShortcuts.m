@@ -66,10 +66,11 @@ NSArray<TSShortcutBinding *> *TSSystemShortcutCharacterBindings(NSString *charac
     for (UInt16 code = 0; code < 128; code++) {
         if (TSFunctionKeyForCode(code)) continue;
         // A key that types a control character by itself is left out, though one of them types / with Shift on a
-        // US layout: its spellings, such as ⌘/ without Shift, would take keys of other commands.
+        // US layout: its spellings, such as ⌘/ without Shift, would take keys of other commands. A dead key, or one
+        // that types a character outside the BMP, still counts by what it types with Shift.
         NSString *plain = TSRestorationCharacters(layout, code, 0, keyboardType);
-        unichar first = plain.length == 1 ? [plain characterAtIndex:0] : 0;
-        if (first <= 0x20 || first == 0x7f) continue;
+        unichar first = plain.length == 1 ? [plain characterAtIndex:0] : 0x20;
+        if (first < 0x20 || first == 0x7f) continue;
         if (![plain isEqual:character] &&
             ![TSRestorationCharacters(layout, code, NSEventModifierFlagShift, keyboardType) isEqual:character]) continue;
         [bindings addObjectsFromArray:TSSystemShortcutBindings(code, carbonModifiers, layout, keyboardType)];

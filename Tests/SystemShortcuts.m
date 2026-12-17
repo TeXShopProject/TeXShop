@@ -193,6 +193,19 @@ int main(void) { @autoreleasepool {
               "On a US layout Show Help menu is ⇧⌘/, also spelled ⌘?");
         CHECK([[NSSet setWithArray:TSSystemShortcutBindings(44, helpModifiers, us, ansi)] isSubsetOfSet:[NSSet setWithArray:usHelp]],
               "On a US layout Show Help menu keeps the key it had by its place");
+        // A key given to Show Help menu is looked for in the same way: a dead key, or a key that types a character
+        // outside the BMP, counts by what it types with Shift (! at the place of = on a US keyboard, Swiss German, and
+        // at the place of 2, Adlam QWERTY).
+        CFDataRef swissGerman = Layout(@"com.apple.keylayout.SwissGerman"), adlam = Layout(@"com.apple.keylayout.Adlam-QWERTY");
+        CHECK(swissGerman != NULL && adlam != NULL, "The Swiss German and Adlam QWERTY layouts are at hand");
+        CHECK([[NSSet setWithArray:TSSystemShortcutBindings(30, helpModifiers, swissGerman, ansi)] isSubsetOfSet:
+               [NSSet setWithArray:TSSystemShortcutCharacterBindings(@"!", helpModifiers, swissGerman, ansi)]] &&
+              TSSystemShortcutBindings(30, helpModifiers, swissGerman, ansi).count > 0,
+              "A dead key that types the character of Show Help menu with Shift is its key");
+        CHECK([[NSSet setWithArray:TSSystemShortcutBindings(18, helpModifiers, adlam, ansi)] isSubsetOfSet:
+               [NSSet setWithArray:TSSystemShortcutCharacterBindings(@"!", helpModifiers, adlam, ansi)]] &&
+              TSSystemShortcutBindings(18, helpModifiers, adlam, ansi).count > 0,
+              "A key that types a character outside the BMP and the character of Show Help menu with Shift is its key");
         UInt32 iso = KeyboardType(kKeyboardISO);
         for (NSNumber *type in @[@(ansi), @(iso), @(jis)]) {
             NSArray *typed = TSSystemShortcutCharacterBindings(@"/", helpModifiers, us, type.unsignedIntValue);
