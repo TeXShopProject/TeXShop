@@ -719,7 +719,7 @@
 "Move to Row %ld, Column %ld" = "%ld行%ld列に移動";
 "Shapes" = "字形";
 "Show LaTeX Panel" = "LaTeXパネルを表示";
-"Always Show Button Outlines" = "ボタンの枠を常に表示";
+"Show Button Outlines" = "ボタンの枠を表示";
 "Keep the LaTeX Panel and the Matrix Panel on top" = "LaTeX パネルと Matrix パネルを常に手前に表示";
 "%@ (%lu)" = "%@（%lu）";
 "Choose" = "選ぶ";

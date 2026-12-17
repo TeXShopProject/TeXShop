@@ -72,7 +72,7 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 }
 @end
 
-// The defaults key of Always Show Button Outlines, stored the other way round (NO shows them).
+// The defaults key of Show Button Outlines, stored the other way round (NO shows them).
 static NSString *const TSOutlinesKey = @"LPanelOutlines";
 // The defaults key of Keep the LaTeX Panel and the Matrix Panel on top (globals PanelsFloatKey).
 static NSString *const TSPanelsFloatKey = @"PanelsFloat";
@@ -94,7 +94,7 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 @property (readwrite) NSTableView *shapeTable;
 @property (readwrite) NSTextField *commandField, *titleField, *usageField;
 @property (readwrite) NSButton *titleRadio, *iconRadio, *iconButton, *bottomButton, *testButton, *panelButton, *helpButton;
-// Always Show Button Outlines: LPanelOutlines the other way round (NO shows them), a setting of its own, apart from the
+// Show Button Outlines: LPanelOutlines the other way round (NO shows them), a setting of its own, apart from the
 // buttons (not restored with them) and usable while they are read only.
 @property (readwrite) NSSwitch *outlinesButton;
 @property (readwrite, nullable) NSSwitch *floatingSwitch;
@@ -308,7 +308,7 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 }
 
 // The two settings of the panels themselves, in a card at the top where they are seen without scrolling, drawn as the
-// cards of the other panes: Keep the LaTeX Panel and the Matrix Panel on top (PanelsFloat), then Always Show Button
+// cards of the other panes: Keep the LaTeX Panel and the Matrix Panel on top (PanelsFloat), then Show Button
 // Outlines (LPanelOutlines the other way round), each a row with a switch at its right end, a line between them.
 - (void)makeSwitchCardIn:(NSView *)view
 {
@@ -327,7 +327,7 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 	NSView *content = card.contentView;
 	content.autoresizesSubviews = YES;
 	self.floatingSwitch = [self switchRow:0 title:[self floatingTitle] identifier:@"latexpanel.panels-float" action:@selector(toggleFloating:) in:content];
-	self.outlinesButton = [self switchRow:1 title:NSLocalizedString(@"Always Show Button Outlines", @"Settings › LaTeX Panel: LPanelOutlines")
+	self.outlinesButton = [self switchRow:1 title:NSLocalizedString(@"Show Button Outlines", @"Settings › LaTeX Panel: LPanelOutlines")
 							   identifier:@"latexpanel.outlines" action:@selector(toggleOutlines:) in:content];
 	NSBox *line = [[NSBox alloc] initWithFrame:NSMakeRect(12, TSSwitchRowHeight, NSWidth(card.frame) - 24, 1)];
 	line.boxType = NSBoxCustom;
@@ -907,7 +907,7 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 	[entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryLaTeXPanel target:@"latexpanel.panels-float"
 																  text:[self floatingTitle] weight:TSSettingsSearchWeightLabel command:NO]];
 	[entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryLaTeXPanel target:@"latexpanel.outlines"
-																  text:NSLocalizedString(@"Always Show Button Outlines", @"Settings › LaTeX Panel: LPanelOutlines")
+																  text:NSLocalizedString(@"Show Button Outlines", @"Settings › LaTeX Panel: LPanelOutlines")
 																weight:TSSettingsSearchWeightLabel command:NO]];
 	TSLaTeXPanelCatalog *catalog = self.store.catalog;
 	for (NSString *group in catalog.groups) {
