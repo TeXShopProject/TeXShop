@@ -700,6 +700,7 @@
 "Shapes" = "Formes";
 "Show LaTeX Panel" = "Afficher la palette LaTeX";
 "Always Show Button Outlines" = "Toujours afficher le contour des boutons";
+"Keep the LaTeX Panel and the Matrix Panel on top" = "Garder la palette LaTeX et la palette Matrice au premier plan";
 "%@ (%lu)" = "%@ (%lu)";
 "Choose" = "Choisir";
 "Content" = "Contenu";

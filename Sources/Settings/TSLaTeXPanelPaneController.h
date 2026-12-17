@@ -85,6 +85,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)testShape:(nullable id)sender;
 /// Show LaTeX Panel or Hide LaTeX Panel.
 - (IBAction)togglePanel:(nullable id)sender;
+/// Keep the LaTeX Panel and the Matrix Panel on top: sets PanelsFloat as the switch says.
+- (IBAction)toggleFloating:(nullable id)sender;
 - (IBAction)showHelp:(nullable id)sender;
 - (void)setSearchText:(NSString *)text;
 
@@ -101,6 +103,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (readonly) NSTableView *shapeTable;
 @property (readonly) NSTextField *commandField, *titleField, *usageField;
 @property (readonly) NSButton *titleRadio, *iconRadio, *iconButton, *bottomButton, *testButton, *panelButton, *helpButton;
+/// The switch of Keep the LaTeX Panel and the Matrix Panel on top.
+@property (readonly, nullable) NSSwitch *floatingSwitch;
 @property (readonly) NSSegmentedControl *addRemoveControl;
 @property (readonly) NSPopUpButton *insertButton;
 @property (readonly) NSSearchField *searchField;

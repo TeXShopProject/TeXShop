@@ -43,6 +43,9 @@ NSString *EncodingAutoDetectionKey = @"EncodingAutoDetection";
 NSString *LineBreakModeKey = @"LineBreakMode";
 NSString *TagSectionsKey = @"TagSections";
 NSString *LPanelOutlinesKey = @"LPanelOutlines";
+// Whether the LaTeX Panel and the Matrix Panel float over the other windows and hide while TeXShop is inactive (YES), or
+// are ordinary windows (NO).
+NSString *PanelsFloatKey = @"PanelsFloat";
 NSString *PanelOriginXKey = @"PanelOriginX";
 NSString *PanelOriginYKey = @"PanelOriginY";
 NSString *MPanelOriginXKey = @"MPanelOriginX"; //  MatrixPanel Addition by Jonas 1.32 Nov 28 03
