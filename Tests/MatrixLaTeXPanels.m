@@ -1773,6 +1773,32 @@ static void CheckFloating(NSString *matrixPath, NSString *latexPath) {
     [latex setValue:@NO forKey:@"panelOpen"];
     method_setImplementation(onSpace, realOnSpace);
     [defaults removeObjectForKey:@"PanelsFloat"];
+
+    // A panel made while Settings is the key window is an ordinary window until Settings stops being it, whatever
+    // order the notices came in.
+    Class settingsClass = NSClassFromString(@"TSSettingsWindow");
+    if (settingsClass == Nil) {
+        settingsClass = objc_allocateClassPair(NSWindow.class, "TSSettingsWindow", 0);
+        objc_registerClassPair(settingsClass);
+    }
+    NSWindow *settings = [[settingsClass alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    settings.releasedWhenClosed = NO;
+    Method keyWindow = class_getInstanceMethod(NSApplication.class, @selector(keyWindow));
+    IMP realKeyWindow = method_setImplementation(keyWindow, imp_implementationWithBlock(^NSWindow *(id app) { return settings; }));
+    NSWindow *later = nil;
+    TSLaTeXPanelController *madeLater = Load(TSLaTeXPanelController.class, latexPath, &later);
+    NSPanel *laterPanel = (NSPanel *)later;
+    Expect(madeLater && !laterPanel.isFloatingPanel && laterPanel.level == NSNormalWindowLevel, @"PanelsFloat on: a LaTeX Panel made while Settings is the key window does not float over it");
+    [defaults setBool:NO forKey:@"PanelsFloat"];
+    settle();
+    [defaults setBool:YES forKey:@"PanelsFloat"];
+    settle();
+    Expect(!laterPanel.isFloatingPanel, @"PanelsFloat off and on again while Settings is the key window: the panel still does not float over it");
+    method_setImplementation(keyWindow, realKeyWindow);
+    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidResignKeyNotification object:settings];
+    settle();
+    Expect(laterPanel.isFloatingPanel && laterPanel.level == NSFloatingWindowLevel, @"Settings no longer the key window: the panel floats again");
+    [defaults removeObjectForKey:@"PanelsFloat"];
 }
 
 int main(int argc, char **argv) { @autoreleasepool {

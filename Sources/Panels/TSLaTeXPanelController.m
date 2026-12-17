@@ -744,6 +744,9 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	aPoint.x = [[NSUserDefaults standardUserDefaults] floatForKey:PanelOriginXKey];
 	aPoint.y = [[NSUserDefaults standardUserDefaults] floatForKey:PanelOriginYKey];
 	[[self window] setFrameOrigin: aPoint];
+	// Settings may be the key window already, its notice gone before the panel was made.
+	Class settings = NSClassFromString(@"TSSettingsWindow");
+	self.settingsKey = settings != Nil && [[NSApp keyWindow] isKindOfClass:settings];
 	[self applyFloating];
 	// [self window] is actually an NSPanel, so it responds to the message below
 	[(NSPanel *)[self window] setBecomesKeyOnlyIfNeeded: YES];
