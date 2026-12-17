@@ -60,6 +60,40 @@ NSArray<TSShortcutBinding *> *TSSystemShortcutBindings(UInt16 code, UInt32 carbo
     return TSEventBindings(event, plain);
 }
 
+NSArray<TSShortcutBinding *> *TSSystemShortcutCharacterBindings(NSString *character, UInt32 carbonModifiers, CFDataRef layout, UInt32 keyboardType) {
+    NSMutableOrderedSet<TSShortcutBinding *> *bindings = [NSMutableOrderedSet orderedSet];
+    if (character.length != 1 || !layout) return @[];
+    for (UInt16 code = 0; code < 128; code++) {
+        if (TSFunctionKeyForCode(code)) continue;
+        if (![TSRestorationCharacters(layout, code, 0, keyboardType) isEqual:character] &&
+            ![TSRestorationCharacters(layout, code, NSEventModifierFlagShift, keyboardType) isEqual:character]) continue;
+        [bindings addObjectsFromArray:TSSystemShortcutBindings(code, carbonModifiers, layout, keyboardType)];
+    }
+    return bindings.array;
+}
+
+// Show Help menu (⇧⌘/ by default) is the one shortcut of macOS that AppKit matches in the application, as the key of
+// the Help menu: by the character of its key, on any key that types it with or without Shift (/ on a US layout, 7 on
+// a German one, : on a French one, / of the keypad), and not by the key's place on the keyboard, where a French
+// layout has = and a German one -. macOS takes its other shortcuts by the key's place.
+static const NSInteger TSShowHelpMenuShortcut = 98;
+// The character System Settings saves with the key (its first parameter), or for the default key, the character
+// of that key on a US layout, where System Settings' tables place it. nil for a key without a character.
+static NSString *TSShowHelpMenuCharacter(UInt16 code, NSDictionary *saved) {
+    id value = saved[@(TSShowHelpMenuShortcut).stringValue];
+    NSDictionary *entry = [value isKindOfClass:NSDictionary.class] ? value : nil;
+    NSArray *parameters = entry[@"value"][@"parameters"];
+    if ([entry[@"enabled"] boolValue] && [parameters isKindOfClass:NSArray.class] && parameters.count >= 3 &&
+        [parameters[1] unsignedShortValue] == code) {
+        unichar c = [parameters[0] unsignedShortValue];
+        return c > 0x20 && c < 0x7f ? [NSString stringWithCharacters:&c length:1].lowercaseString : nil;
+    }
+    NSArray *list = CFBridgingRelease(TISCreateInputSourceList((__bridge CFDictionaryRef)@{(__bridge NSString *)kTISPropertyInputSourceID: @"com.apple.keylayout.US"}, true));
+    CFDataRef us = list.count ? TISGetInputSourceProperty((__bridge TISInputSourceRef)list.firstObject, kTISPropertyUnicodeKeyLayoutData) : NULL;
+    NSString *character = TSRestorationCharacters(us, code, 0, LMGetKbdType());
+    return character.length == 1 && [character characterAtIndex:0] > 0x20 && [character characterAtIndex:0] < 0x7f ? character : nil;
+}
+
 // System Settings' tables: an item has its number (sybmolichotkey, as the tables spell it), its English name and
 // default key; Mission Control's desktops come from a table of their own.
 static void TSVisitTable(id node, NSString *category, void (^visit)(NSDictionary *, NSString *)) {
@@ -147,7 +181,8 @@ NSArray<NSDictionary *> *TSSystemShortcutEntriesFrom(NSArray *hotKeys, NSDiction
         UInt16 code = [hotKey[(__bridge NSString *)kHISymbolicHotKeyCode] unsignedShortValue];
         UInt32 modifiers = [hotKey[(__bridge NSString *)kHISymbolicHotKeyModifiers] unsignedIntValue];
         if (code >= 128) continue;
-        NSArray<NSString *> *english = names[TSSystemShortcutNumber(code, modifiers, saved, tables) ?: @(-1)];
+        NSNumber *number = TSSystemShortcutNumber(code, modifiers, saved, tables);
+        NSArray<NSString *> *english = names[number ?: @(-1)];
         if (named && !english) continue;
         // Window management (Minimize, Fill, tiles) works on the window in front as the application's own Window
         // menu does, ⌘M being the key of both: it takes no key from TeXShop.
@@ -156,6 +191,10 @@ NSArray<NSDictionary *> *TSSystemShortcutEntriesFrom(NSArray *hotKeys, NSDiction
         if (english) {
             entry[@"name"] = localize(english[0]);
             if (english[1].length) entry[@"category"] = localize(english[1]);
+        }
+        if ([number isEqual:@(TSShowHelpMenuShortcut)]) {
+            NSString *character = TSShowHelpMenuCharacter(code, saved);
+            if (character.length) entry[@"character"] = character;
         }
         [entries addObject:entry];
     }
@@ -205,7 +244,10 @@ static TSSystemShortcuts *TSCurrentSystemShortcuts;
     [self currentLayout:&layout data:&data type:&type];
     NSMutableArray *shortcuts = [NSMutableArray array];
     for (NSDictionary *entry in entries) {
-        NSArray *bindings = TSSystemShortcutBindings([entry[@"code"] unsignedShortValue], [entry[@"modifiers"] unsignedIntValue], data, type);
+        UInt32 modifiers = [entry[@"modifiers"] unsignedIntValue];
+        NSString *character = [entry[@"character"] isKindOfClass:NSString.class] ? entry[@"character"] : nil;
+        NSArray *bindings = character.length && !(modifiers & TSCarbonGlobe) ? TSSystemShortcutCharacterBindings(character, modifiers, data, type)
+            : TSSystemShortcutBindings([entry[@"code"] unsignedShortValue], modifiers, data, type);
         if (bindings.count) [shortcuts addObject:[[TSSystemShortcut alloc] initWithName:entry[@"name"] category:entry[@"category"] bindings:bindings]];
     }
     TSSystemShortcuts *made = [TSSystemShortcuts new];
