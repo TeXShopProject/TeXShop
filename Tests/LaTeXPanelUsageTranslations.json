@@ -1703,6 +1703,45 @@
    "pt-PT": "Número euleriano",
    "ro": "Număr eulerian",
    "zh_CN": "欧拉数"
+  },
+  "Environments.8/eqnarray": {
+   "Base": "Numbered (older form)",
+   "de": "Mit Nummer (alte Schreibweise)",
+   "es": "Con número (forma antigua)",
+   "fr": "Avec numéro (ancienne forme)",
+   "it": "Con numero (forma vecchia)",
+   "ko": "번호 있음(옛 형식)",
+   "nl": "Met nummer (oude vorm)",
+   "pt": "Com número (forma antiga)",
+   "pt-PT": "Com número (forma antiga)",
+   "ro": "Cu număr (formă veche)",
+   "zh_CN": "有编号（旧写法）"
+  },
+  "Environments.5/eqnarray*": {
+   "Base": "Unnumbered (older form)",
+   "de": "Ohne Nummer (alte Schreibweise)",
+   "es": "Sin número (forma antigua)",
+   "fr": "Sans numéro (ancienne forme)",
+   "it": "Senza numero (forma vecchia)",
+   "ko": "번호 없음(옛 형식)",
+   "nl": "Zonder nummer (oude vorm)",
+   "pt": "Sem número (forma antiga)",
+   "pt-PT": "Sem número (forma antiga)",
+   "ro": "Fără număr (formă veche)",
+   "zh_CN": "无编号（旧写法）"
+  },
+  "Environments.4/displaymath": {
+   "Base": "Unnumbered (environment form)",
+   "de": "Ohne Nummer (als Umgebung)",
+   "es": "Sin número (como entorno)",
+   "fr": "Sans numéro (sous forme d’environnement)",
+   "it": "Senza numero (come ambiente)",
+   "ko": "번호 없음(환경 형식)",
+   "nl": "Zonder nummer (als omgeving)",
+   "pt": "Sem número (como ambiente)",
+   "pt-PT": "Sem número (como ambiente)",
+   "ro": "Fără număr (ca mediu)",
+   "zh_CN": "无编号（环境形式）"
   }
  }
 }
