@@ -780,8 +780,8 @@ static void CheckPanel(NSString *nib)
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
 
-	// Blank shapes of one button are named by the word for blank and their places in the VoiceOver actions, the
-	// right-click menu and the chevron's menu (ninth audit 01).
+	// Blank shapes of one button are named by the word for blank and their places in the VoiceOver actions, by the word
+	// alone in the right-click menu and the chevron's menu (ninth audit 01; the menus show no places).
 	{
 		NSString *custom = @"u:00000000-0000-0000-0000-0000000000F1";
 		[defaults setObject:@{@"Version": @1, @"Placed": @{@"Customized.18": @{@"ID": custom, @"Shapes": @[
@@ -803,8 +803,8 @@ static void CheckPanel(NSString *nib)
 		NSMenu *chevron = LastPoppedMenu;
 		NSString *insert = [NSString stringWithFormat:NSLocalizedString(@"Insert “%@”", @""), blank];
 		Check(named.count == 4 && [named[0].name isEqual:insert] && [named[1].name isEqual:first] && [named[2].name isEqual:second]
-			  && blanks.menu.numberOfItems == 6 && [ShapeItemName([blanks.menu itemAtIndex:2]) isEqual:first] && [ShapeItemName([blanks.menu itemAtIndex:3]) isEqual:second]
-			  && chevron.numberOfItems == 2 && [ShapeItemName([chevron itemAtIndex:0]) isEqual:first] && [ShapeItemName([chevron itemAtIndex:1]) isEqual:second],
+			  && blanks.menu.numberOfItems == 6 && [ShapeItemName([blanks.menu itemAtIndex:2]) isEqual:blank] && [ShapeItemName([blanks.menu itemAtIndex:3]) isEqual:blank]
+			  && chevron.numberOfItems == 2 && [ShapeItemName([chevron itemAtIndex:0]) isEqual:blank] && [ShapeItemName([chevron itemAtIndex:1]) isEqual:blank],
 			  [NSString stringWithFormat:@"ninth 01: a space and a tab are blank, apart: actions %@, menu %@, chevron %@",
 			   [named valueForKey:@"name"], [blanks.menu.itemArray valueForKey:@"title"], ShapeItemNames(chevron)]);
 		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
@@ -812,7 +812,7 @@ static void CheckPanel(NSString *nib)
 	}
 
 	// Long and many-line shapes are named by their titles (rule iv) in the VoiceOver actions, the right-click menu and the
-	// chevron's menu; names the same once cut are told apart by their places (ninth audit 01).
+	// chevron's menu; names the same once cut are told apart by their places in the actions (ninth audit 01).
 	{
 		NSString *custom = @"u:00000000-0000-0000-0000-0000000000F5";
 		[defaults setObject:@{@"Version": @1, @"Placed": @{@"Customized.18": @{@"ID": custom, @"Shapes": @[
@@ -833,18 +833,18 @@ static void CheckPanel(NSString *nib)
 		CurrentFake = nil;
 		NSMenu *chevron = LastPoppedMenu;
 		NSString *insert = [NSString stringWithFormat:NSLocalizedString(@"Insert “%@”", @""), cut];
-		NSArray *expected = @[first, second, @"first line"];
+		NSArray *expected = @[first, second, @"first line"], *shown = @[cut, cut, @"first line"];
 		Check(named.count == 5 && [named[0].name isEqual:insert] && [[[named valueForKey:@"name"] subarrayWithRange:NSMakeRange(1, 3)] isEqual:expected]
-			  && longs.menu.numberOfItems == 7 && [[ShapeItemNames(longs.menu) subarrayWithRange:NSMakeRange(2, 3)] isEqual:expected]
-			  && chevron.numberOfItems == 3 && [ShapeItemNames(chevron) isEqual:expected],
+			  && longs.menu.numberOfItems == 7 && [[ShapeItemNames(longs.menu) subarrayWithRange:NSMakeRange(2, 3)] isEqual:shown]
+			  && chevron.numberOfItems == 3 && [ShapeItemNames(chevron) isEqual:shown],
 			  [NSString stringWithFormat:@"ninth 01: long and many-line shapes are named by their titles: actions %@, menu %@, chevron %@",
 			   [named valueForKey:@"name"], [longs.menu.itemArray valueForKey:@"title"], ShapeItemNames(chevron)]);
 		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 		[store takeInStoredValue];
 	}
 
-	// A name with a place added that is the name of another shape is told apart again in the VoiceOver actions, the
-	// right-click menu and the chevron's menu (tenth audit 01).
+	// A name with a place added that is the name of another shape is told apart again in the VoiceOver actions; the
+	// menus show the names alone (tenth audit 01).
 	{
 		NSString *custom = @"u:00000000-0000-0000-0000-0000000000F9";
 		NSString *format = NSLocalizedString(@"%@, shape %lu", @"");
@@ -864,11 +864,44 @@ static void CheckPanel(NSString *nib)
 		CurrentFake = nil;
 		NSMenu *chevron = LastPoppedMenu;
 		NSArray *expected = @[numbered, [NSString stringWithFormat:format, @"x", 2UL], [NSString stringWithFormat:format, numbered, 3UL]];
+		NSArray *shown = @[@"x", @"x", numbered];
 		Check(named.count == 5 && [[[named valueForKey:@"name"] subarrayWithRange:NSMakeRange(1, 3)] isEqual:expected]
-			  && xs.menu.numberOfItems == 7 && [[ShapeItemNames(xs.menu) subarrayWithRange:NSMakeRange(2, 3)] isEqual:expected]
-			  && chevron.numberOfItems == 3 && [ShapeItemNames(chevron) isEqual:expected] && [[NSSet setWithArray:expected] count] == 3,
+			  && xs.menu.numberOfItems == 7 && [[ShapeItemNames(xs.menu) subarrayWithRange:NSMakeRange(2, 3)] isEqual:shown]
+			  && chevron.numberOfItems == 3 && [ShapeItemNames(chevron) isEqual:shown] && [[NSSet setWithArray:expected] count] == 3,
 			  [NSString stringWithFormat:@"tenth 01: x, x#INS# and %@ are named apart: actions %@, menu %@, chevron %@", numbered,
 			   [named valueForKey:@"name"], [xs.menu.itemArray valueForKey:@"title"], ShapeItemNames(chevron)]);
+		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+	}
+
+	// Shapes of the same name are told apart in the VoiceOver actions by what they are for, and those with nothing to
+	// tell them apart by their places; the menus show the name alone, what each is for below it.
+	{
+		NSString *custom = @"u:00000000-0000-0000-0000-0000000000E1";
+		NSDictionary *(^used)(NSString *, NSString *, NSString *) = ^NSDictionary *(NSString *identifier, NSString *command, NSString *usage) {
+			return @{@"ID": identifier, @"Command": command, @"Usage": usage};
+		};
+		[defaults setObject:@{@"Version": @1, @"Placed": @{@"Customized.18": @{@"ID": custom, @"Shapes": @[
+			used(@"u:00000000-0000-0000-0000-0000000000E2", @"x", @"one"), used(@"u:00000000-0000-0000-0000-0000000000E3", @"x#INS#", @"two"),
+			Shape(@"u:00000000-0000-0000-0000-0000000000E4", @"x#SEL#"), Shape(@"u:00000000-0000-0000-0000-0000000000E5", @"x#PASTE#")]}}} forKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+		NSMatrix *xs = [panel valueForKey:@"custombuttonmatrix"];
+		NSArray<NSAccessibilityCustomAction *> *named = [xs cellWithTag:18].accessibilityCustomActions;
+		LastPoppedMenu = nil;
+		ClickAt(xs, 18, YES, NSEventTypeLeftMouseUp);
+		[panel putcustomized:xs];
+		CurrentFake = nil;
+		NSMenu *chevron = LastPoppedMenu;
+		NSString *format = NSLocalizedString(@"%@, shape %lu", @""), *withUsage = NSLocalizedString(@"%@ (%@)", @"");
+		NSArray *expected = @[[NSString stringWithFormat:withUsage, @"x", @"one"], [NSString stringWithFormat:withUsage, @"x", @"two"],
+							  [NSString stringWithFormat:format, @"x", 3UL], [NSString stringWithFormat:format, @"x", 4UL]];
+		NSMutableArray<NSString *> *subtitles = [NSMutableArray array];
+		for (NSMenuItem *item in chevron.itemArray)
+			[subtitles addObject:item.subtitle ?: @""];
+		Check(named.count == 6 && [[[named valueForKey:@"name"] subarrayWithRange:NSMakeRange(1, 4)] isEqual:expected]
+			  && [ShapeItemNames(chevron) isEqual:(@[@"x", @"x", @"x", @"x"])] && [subtitles isEqual:(@[@"one", @"two", @"", @""])],
+			  [NSString stringWithFormat:@"shapes of one name: told apart by what they are for, else their places, in the actions %@; the name alone in the menu %@ %@",
+			   [named valueForKey:@"name"], ShapeItemNames(chevron), subtitles]);
 		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 		[store takeInStoredValue];
 	}

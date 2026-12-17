@@ -2067,7 +2067,7 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 		item.representedObject = shape.identifier;
 		item.state = [shape.identifier isEqualToString:button.displayedShape.identifier ?: @""] ? NSControlStateValueOn : NSControlStateValueOff;
 		// As the panel's menu shows it.
-		[TSLaTeXPanelPictures setTitle:[self.store.catalog nameOfShape:shape inButton:button language:[self language]] picture:shape.shownPictureName
+		[TSLaTeXPanelPictures setTitle:[self.store.catalog nameOfShape:shape language:[self language]] picture:shape.shownPictureName
 								 usage:[self.store.catalog usageOfShape:shape language:[self language]] ofMenuItem:item];
 	}
 	[menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(NSMinX(cellFrame), NSMaxY(cellFrame) + 2) inView:grid];
