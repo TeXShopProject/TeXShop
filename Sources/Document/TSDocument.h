@@ -853,6 +853,7 @@ enum RootCommand
 - (void) fixTypesetMenu;
 - (void) fixSyntaxColorMenu;
 - (void) doError: sender;
+- (IBAction)showLogFileInFinder:(id)sender;
 - (NSInteger) errorLineFor: (NSInteger)theError;
 - (NSString *) errorLinePathFor: (NSInteger)theError;
 - (NSString *) errorTextFor: (NSInteger)theError;

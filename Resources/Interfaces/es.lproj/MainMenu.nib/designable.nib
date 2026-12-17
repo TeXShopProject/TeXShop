@@ -203,12 +203,6 @@
                                     <action selector="convertTiff:" target="-1" id="1024"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Abortar composición" keyEquivalent="a" id="853" identifier="TSShortcut.abort:.0">
-                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
-                                <connections>
-                                    <action selector="abort:" target="-1" id="855"/>
-                                </connections>
-                            </menuItem>
                             <menuItem title="Borrar archivos aux" keyEquivalent="a" id="620" identifier="TSShortcut.trashAUXFiles:.0">
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
                                 <connections>
@@ -931,6 +925,12 @@
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="doAlternateTypeset:" target="-1" id="yHY-53-7i2"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Abortar composición" keyEquivalent="a" id="853" identifier="TSShortcut.abort:.0">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
+                                <connections>
+                                    <action selector="abort:" target="-1" id="855"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="463">

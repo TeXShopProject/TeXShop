@@ -628,7 +628,7 @@
 "Reinterpret: Discard Changes" = "Annuler les modifications";
 "There is no file to read again." = "Il n’y a aucun fichier à relire.";
 "The file could not be read in “%@”." = "Le fichier n’a pas pu être lu en « %@ ».";
-"Trash Aux Files could not finish." = "« Fichiers AUX à la corbeille » n’a pas pu se terminer.";
+"Trash Aux Files could not finish." = "« Fichiers auxiliaires à la corbeille » n’a pas pu se terminer.";
 "%@: could not look inside. %@" = "%@ : impossible d’en examiner le contenu. %@";
 "And %ld more." = "Et %ld de plus.";
 "The reason is not known." = "La raison n’est pas connue.";
@@ -750,3 +750,6 @@
 "Change Row" = "Modifier la ligne";
 "Delete Rows" = "Supprimer les lignes";
 "Move Rows" = "Déplacer les lignes";
+
+/* Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder */
+"Show Log File in Finder" = "Afficher le fichier journal dans le Finder";

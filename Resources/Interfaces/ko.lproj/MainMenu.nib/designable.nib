@@ -206,12 +206,6 @@
                                     <action selector="convertTiff:" target="-1" id="336"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="조판 중단" keyEquivalent="a" id="43" identifier="TSShortcut.abort:.0">
-                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
-                                <connections>
-                                    <action selector="abort:" target="-1" id="432"/>
-                                </connections>
-                            </menuItem>
                             <menuItem title="부수 파일 삭제" keyEquivalent="a" id="44" identifier="TSShortcut.trashAUXFiles:.0">
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
                                 <connections>
@@ -934,6 +928,12 @@
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="doAlternateTypeset:" target="-1" id="Ql9-TV-Q6o"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="조판 중단" keyEquivalent="a" id="43" identifier="TSShortcut.abort:.0">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
+                                <connections>
+                                    <action selector="abort:" target="-1" id="432"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="148">

@@ -1600,6 +1600,7 @@ static void TSDocumentLetGo(void *context)
     }
     
     [self setTabBehavior: outputWindow];
+    [self addConsoleFinderButton];
 	
 /*
 	minWindowSize = [outputWindow minSize];
@@ -1620,6 +1621,60 @@ static void TSDocumentLetGo(void *context)
  
     
 */
+}
+
+// The console: the icon of the Finder right of Goto Error, without a border, clicked anywhere
+// in a rectangle as tall as the bars of the nib, which selects the log file in the Finder.
+- (void)addConsoleFinderButton
+{
+    NSView *host = outputWindow.contentView;
+    NSButton *gotoError = nil;
+    for (NSView *view in host.subviews) {
+        if (![view isKindOfClass:NSButton.class]) continue;
+        NSButton *button = (NSButton *)view;
+        if (button.action == @selector(showLogFileInFinder:)) return;
+        if (button.action == @selector(doError:)) gotoError = button;
+    }
+    if (gotoError == nil) return;
+    NSImage *icon = [[[NSWorkspace sharedWorkspace] iconForFile:@"/System/Library/CoreServices/Finder.app"] copy];
+    icon.size = NSMakeSize(20, 20);
+    NSString *title = NSLocalizedString(@"Show Log File in Finder", @"Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder");
+    NSButton *finder = [NSButton buttonWithImage:icon target:self action:@selector(showLogFileInFinder:)];
+    finder.buttonType = NSButtonTypeMomentaryPushIn;
+    finder.bordered = NO;
+    finder.title = @"";
+    finder.imagePosition = NSImageOnly;
+    finder.imageScaling = NSImageScaleNone;
+    finder.toolTip = title;
+    finder.accessibilityLabel = title;
+    CGFloat width = NSHeight(gotoError.frame) + 8;
+    finder.frame = NSMakeRect(NSMaxX(gotoError.frame), NSMinY(gotoError.frame), width, NSHeight(gotoError.frame));
+    finder.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
+    [host addSubview:finder positioned:NSWindowAbove relativeTo:gotoError];
+    NSSize minimum = outputWindow.minSize;
+    minimum.width += width;
+    outputWindow.minSize = minimum;
+    if (NSWidth(outputWindow.frame) < minimum.width) {
+        NSRect frame = outputWindow.frame;
+        frame.size.width = minimum.width;
+        [outputWindow setFrame:frame display:NO];
+    }
+}
+
+// Selects the log file of the document in the Finder, or the document while it has no log file (a folder of
+// that name is not one).
+- (IBAction)showLogFileInFinder:(id)sender
+{
+    NSURL *source = self.fileURL;
+    if (source == nil) {
+        NSBeep();
+        return;
+    }
+    NSURL *log = [[source URLByDeletingPathExtension] URLByAppendingPathExtension:@"log"];
+    BOOL folder = NO;
+    BOOL exists = [[NSFileManager defaultManager] fileExistsAtPath:log.path isDirectory:&folder];
+    NSURL *target = exists && !folder ? log : source;
+    [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[target]];
 }
 
 - (void)setupLogWindow

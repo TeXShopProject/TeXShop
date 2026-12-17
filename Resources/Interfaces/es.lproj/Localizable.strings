@@ -750,3 +750,6 @@
 "Change Row" = "Cambiar fila";
 "Delete Rows" = "Eliminar filas";
 "Move Rows" = "Mover filas";
+
+/* Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder */
+"Show Log File in Finder" = "Mostrar archivo log en el Finder";
