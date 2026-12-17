@@ -86,8 +86,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-system-shortcuts-') as td:
             ('help-saved-character-ignored', '        return c > 0x20 && c < 0x7f ? [NSString stringWithCharacters:&c length:1].lowercaseString : nil;', '        return c > 0x20 && c < 0x7f ? @"/" : nil;', 'Show Help menu given another key has that key'),
             ('help-function-key-character', '        return c > 0x20 && c < 0x7f ? [NSString stringWithCharacters:&c length:1].lowercaseString : nil;', '        return [NSString stringWithCharacters:&c length:1];', 'Show Help menu on a key without a character'),
             ('help-unshifted-only', "            ![TSRestorationCharacters(layout, code, NSEventModifierFlagShift, keyboardType) isEqual:character]) continue;", "            YES) continue;", 'On a French layout Show Help menu is ⇧⌘:'),
-            ('help-shifted-only', "        if (![TSRestorationCharacters(layout, code, 0, keyboardType) isEqual:character] &&", "        if (YES &&", 'On a US layout Show Help menu is ⇧⌘/'),
+            ('help-shifted-only', "        if (![plain isEqual:character] &&", "        if (YES &&", 'On a US layout Show Help menu is ⇧⌘/'),
             ('help-any-key', "            ![TSRestorationCharacters(layout, code, NSEventModifierFlagShift, keyboardType) isEqual:character]) continue;", "            NO) continue;", 'On a French layout Show Help menu is not ⇧⌘='),
+            ('help-control-key-counted', '        if (first <= 0x20 || first == 0x7f) continue;', '', 'On a US layout ⌘/ without Shift is not Show Help menu'),
             ('macro-misses-taken', '        if (item.submenu || item.action == TSMacroAction() || (!item.keyEquivalent.length && !taken)) return;', '        if (item.submenu || item.action == TSMacroAction() || !item.keyEquivalent.length) return;', 'A macro meets the key macOS takes as the command\'s'),
         ]:
             assert production.count(old) == 1, (name, production.count(old))

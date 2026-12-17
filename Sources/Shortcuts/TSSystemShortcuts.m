@@ -65,7 +65,12 @@ NSArray<TSShortcutBinding *> *TSSystemShortcutCharacterBindings(NSString *charac
     if (character.length != 1 || !layout) return @[];
     for (UInt16 code = 0; code < 128; code++) {
         if (TSFunctionKeyForCode(code)) continue;
-        if (![TSRestorationCharacters(layout, code, 0, keyboardType) isEqual:character] &&
+        // A key that types a control character by itself is left out, though one of them types / with Shift on a
+        // US layout: its spellings, such as ⌘/ without Shift, would take keys of other commands.
+        NSString *plain = TSRestorationCharacters(layout, code, 0, keyboardType);
+        unichar first = plain.length == 1 ? [plain characterAtIndex:0] : 0;
+        if (first <= 0x20 || first == 0x7f) continue;
+        if (![plain isEqual:character] &&
             ![TSRestorationCharacters(layout, code, NSEventModifierFlagShift, keyboardType) isEqual:character]) continue;
         [bindings addObjectsFromArray:TSSystemShortcutBindings(code, carbonModifiers, layout, keyboardType)];
     }
@@ -84,7 +89,8 @@ static NSString *TSShowHelpMenuCharacter(UInt16 code, NSDictionary *saved) {
     NSDictionary *entry = [value isKindOfClass:NSDictionary.class] ? value : nil;
     NSArray *parameters = entry[@"value"][@"parameters"];
     if ([entry[@"enabled"] boolValue] && [parameters isKindOfClass:NSArray.class] && parameters.count >= 3 &&
-        [parameters[1] unsignedShortValue] == code) {
+        [parameters[1] isKindOfClass:NSNumber.class] && [parameters[1] unsignedShortValue] == code) {
+        if (![parameters[0] isKindOfClass:NSNumber.class]) return nil;
         unichar c = [parameters[0] unsignedShortValue];
         return c > 0x20 && c < 0x7f ? [NSString stringWithCharacters:&c length:1].lowercaseString : nil;
     }

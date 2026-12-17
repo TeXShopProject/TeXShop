@@ -193,6 +193,11 @@ int main(void) { @autoreleasepool {
               "On a US layout Show Help menu is ⇧⌘/, also spelled ⌘?");
         CHECK([[NSSet setWithArray:TSSystemShortcutBindings(44, helpModifiers, us, ansi)] isSubsetOfSet:[NSSet setWithArray:usHelp]],
               "On a US layout Show Help menu keeps the key it had by its place");
+        UInt32 iso = KeyboardType(kKeyboardISO);
+        for (NSNumber *type in @[@(ansi), @(iso), @(jis)]) {
+            NSArray *typed = TSSystemShortcutCharacterBindings(@"/", helpModifiers, us, type.unsignedIntValue);
+            CHECK(![typed containsObject:TSBinding(@"/", cmd)], "On a US layout ⌘/ without Shift is not Show Help menu, on ANSI, ISO and JIS keyboards");
+        }
         NSArray *frenchHelp = TSSystemShortcutCharacterBindings(@"/", helpModifiers, french, ansi);
         CHECK([frenchHelp containsObject:TSBinding(@":", cmd | shift)], "On a French layout Show Help menu is ⇧⌘:, the key that types /");
         CHECK(![frenchHelp containsObject:TSBinding(@"=", cmd | shift)] && ![frenchHelp containsObject:TSBinding(@"+", cmd)],
@@ -216,6 +221,9 @@ int main(void) { @autoreleasepool {
         NSDictionary *function = @{@"98": @{@"enabled": @YES, @"value": @{@"parameters": @[@65535, @122, @(1048576)]}}};
         help = TSSystemShortcutEntriesFrom(@[hot(122, cmdKey, YES)], function, helpTables, localize);
         CHECK(help.count == 1 && help.firstObject[@"character"] == nil, "Show Help menu on a key without a character goes by the key's place");
+        NSDictionary *malformed = @{@"98": @{@"enabled": @YES, @"value": @{@"parameters": @[@"47", @44, @1179648]}}};
+        help = TSSystemShortcutEntriesFrom(@[hot(44, cmdKey | shiftKey, YES)], malformed, helpTables, localize);
+        CHECK(help.count == 1 && help.firstObject[@"character"] == nil, "A saved key of Show Help menu that is not a number gives no character");
         NSArray *others = TSSystemShortcutEntriesFrom(@[hot(19, controlKey, YES)], @{}, tables, localize);
         CHECK(others.count == 1 && others.firstObject[@"character"] == nil, "Other shortcuts of macOS go by the key's place");
 
@@ -275,6 +283,10 @@ int main(void) { @autoreleasepool {
         [TSSystemShortcuts reload]; [helpStore refreshMenu];
         CHECK([zoomIn.keyEquivalent isEqual:@"="] && [colon.keyEquivalent isEqual:@":"], "On a US layout ⇧⌘= and ⇧⌘: reach TeXShop");
         CHECK(slash.keyEquivalent.length == 0 && question.keyEquivalent.length == 0, "On a US layout Show Help menu takes ⇧⌘/, also spelled ⌘?");
+        CHECK([helpStore setKey:@"/" modifiers:cmd forCommand:zoomInCommand] == nil && [zoomIn.keyEquivalent isEqual:@"/"] &&
+              zoomIn.keyEquivalentModifierMask == cmd && [helpStore systemShortcutTakingCommand:zoomInCommand] == nil,
+              "On a US layout ⌘/ recorded without Shift is in the menu, with no warning");
+        [helpStore restoreCommand:zoomInCommand];
         system = @[];
         [TSSystemShortcuts reload]; [TSSystemShortcuts setLayoutProvider:nil];
     }
