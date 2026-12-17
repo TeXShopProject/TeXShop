@@ -16470,7 +16470,6 @@
 							<key>Aliases</key>
 							<array>
 								<string>equation*</string>
-								<string>displaymath</string>
 							</array>
 							<key>Command</key>
 							<string>\[ #SEL##INS# %
@@ -16541,6 +16540,42 @@
 								<string>Fără număr (ecuație lungă împărțită)</string>
 								<key>zh_CN</key>
 								<string>无编号（长公式换行）</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{displaymath} #SEL##INS# %
+\end{displaymath}</string>
+							<key>ID</key>
+							<string>Environments.4/displaymath</string>
+							<key>TitleBase</key>
+							<string>displaymath</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Unnumbered (environment form)</string>
+								<key>de</key>
+								<string>Ohne Nummer (als Umgebung)</string>
+								<key>es</key>
+								<string>Sin número (como entorno)</string>
+								<key>fr</key>
+								<string>Sans numéro (sous forme d’environnement)</string>
+								<key>it</key>
+								<string>Senza numero (come ambiente)</string>
+								<key>ja</key>
+								<string>番号なし（環境の形）</string>
+								<key>ko</key>
+								<string>번호 없음(환경 형식)</string>
+								<key>nl</key>
+								<string>Zonder nummer (als omgeving)</string>
+								<key>pt</key>
+								<string>Sem número (como ambiente)</string>
+								<key>pt-PT</key>
+								<string>Sem número (como ambiente)</string>
+								<key>ro</key>
+								<string>Fără număr (ca mediu)</string>
+								<key>zh_CN</key>
+								<string>无编号（环境形式）</string>
 							</dict>
 						</dict>
 					</array>
@@ -16626,6 +16661,42 @@
 								<string>Fără număr (lățime completă)</string>
 								<key>zh_CN</key>
 								<string>无编号（占满行宽）</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{eqnarray*} #SEL##INS# %
+\end{eqnarray*}</string>
+							<key>ID</key>
+							<string>Environments.5/eqnarray*</string>
+							<key>TitleBase</key>
+							<string>eqnarray*</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Unnumbered (older form)</string>
+								<key>de</key>
+								<string>Ohne Nummer (alte Schreibweise)</string>
+								<key>es</key>
+								<string>Sin número (forma antigua)</string>
+								<key>fr</key>
+								<string>Sans numéro (ancienne forme)</string>
+								<key>it</key>
+								<string>Senza numero (forma vecchia)</string>
+								<key>ja</key>
+								<string>番号なし（古い書き方）</string>
+								<key>ko</key>
+								<string>번호 없음(옛 형식)</string>
+								<key>nl</key>
+								<string>Zonder nummer (oude vorm)</string>
+								<key>pt</key>
+								<string>Sem número (forma antiga)</string>
+								<key>pt-PT</key>
+								<string>Sem número (forma antiga)</string>
+								<key>ro</key>
+								<string>Fără număr (formă veche)</string>
+								<key>zh_CN</key>
+								<string>无编号（旧写法）</string>
 							</dict>
 						</dict>
 					</array>
@@ -16845,6 +16916,42 @@
 								<string>Cu număr (lățime completă)</string>
 								<key>zh_CN</key>
 								<string>有编号（占满行宽）</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
+							<string>\begin{eqnarray} #SEL##INS# %
+\end{eqnarray}</string>
+							<key>ID</key>
+							<string>Environments.8/eqnarray</string>
+							<key>TitleBase</key>
+							<string>eqnarray</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Numbered (older form)</string>
+								<key>de</key>
+								<string>Mit Nummer (alte Schreibweise)</string>
+								<key>es</key>
+								<string>Con número (forma antigua)</string>
+								<key>fr</key>
+								<string>Avec numéro (ancienne forme)</string>
+								<key>it</key>
+								<string>Con numero (forma vecchia)</string>
+								<key>ja</key>
+								<string>番号つき（古い書き方）</string>
+								<key>ko</key>
+								<string>번호 있음(옛 형식)</string>
+								<key>nl</key>
+								<string>Met nummer (oude vorm)</string>
+								<key>pt</key>
+								<string>Com número (forma antiga)</string>
+								<key>pt-PT</key>
+								<string>Com número (forma antiga)</string>
+								<key>ro</key>
+								<string>Cu număr (formă veche)</string>
+								<key>zh_CN</key>
+								<string>有编号（旧写法）</string>
 							</dict>
 						</dict>
 					</array>
@@ -20640,7 +20747,7 @@
 		<key>BaseCommit</key>
 		<string>cc3d59308</string>
 		<key>Layout</key>
-		<string>第25版</string>
+		<string>第26版</string>
 	</dict>
 	<key>Survey</key>
 	<array>
