@@ -123,9 +123,10 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
 /// The title a shape shows: the one given, else (none given) its default title, else the name of what it inserts or a
 /// few of its characters (TSLaTeXPanelDerivedTitle).
 - (NSString *)titleOfShape:(TSLaTeXPanelShape *)shape group:(NSString *)group language:(nullable NSString *)language;
-/// The name of a usable shape of a button in the chevron's and the right-click menus and the VoiceOver actions: its
-/// name (nameOfShape:language:), told apart from the names of the button's other usable shapes by
-/// TSLaTeXPanelDistinctNames with their places among them. A shape the button cannot use has its name alone.
+/// The name of a usable shape of a button in the VoiceOver actions: its name (nameOfShape:language:), told apart from
+/// the names of the button's other usable shapes by what it is for, and those still the same by TSLaTeXPanelDistinctNames
+/// with their places among them. A shape the button cannot use has its name alone. The menus show the name alone, with
+/// what the shape is for below it.
 - (NSString *)nameOfShape:(TSLaTeXPanelShape *)shape inButton:(TSLaTeXPanelButton *)button language:(nullable NSString *)language;
 /// What a shape is for, a short name: the description given it (nil for an empty one); else, with none given, for a
 /// shape TeXShop comes with its own description in the language (Base when the language has none); nil without one.

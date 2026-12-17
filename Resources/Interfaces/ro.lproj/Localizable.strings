@@ -682,6 +682,7 @@
 
 /* Settings › LaTeX Panel, and the LaTeX Panel */
 "%@, shape %lu" = "%@, forma nr. %lu";
+"%@ (%@)" = "%@ (%@)";
 "%lu shapes" = "%lu forme";
 "1 shape" = "1 formă";
 "(Blank)" = "(Spații)";
