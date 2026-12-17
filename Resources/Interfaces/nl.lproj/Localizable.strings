@@ -699,7 +699,7 @@
 "Move to Row %ld, Column %ld" = "Verplaats naar rij %ld, kolom %ld";
 "Shapes" = "Vormen";
 "Show LaTeX Panel" = "Toon LaTeX-venster";
-"Always Show Button Outlines" = "Knopranden altijd tonen";
+"Show Button Outlines" = "Knopranden tonen";
 "Keep the LaTeX Panel and the Matrix Panel on top" = "Houd het LaTeX-venster en het Matrix-venster op de voorgrond";
 "%@ (%lu)" = "%@ (%lu)";
 "Choose" = "Kies";

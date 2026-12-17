@@ -2178,7 +2178,7 @@ static void CheckStageThree(NSString *nib)
 }
 
 // The card at the top of the pane, above the pages and the search field, in sight without scrolling and as wide as them
-// at every size: Keep the LaTeX Panel and the Matrix Panel on top (PanelsFloat), then Always Show Button Outlines
+// at every size: Keep the LaTeX Panel and the Matrix Panel on top (PanelsFloat), then Show Button Outlines
 // (LPanelOutlines the other way round), each title whole at the left of its row and its switch at the right end. Each
 // switch shows its setting, sets it and follows a change made elsewhere; the search of the whole settings finds both.
 static void CheckSwitchCard(void)
@@ -2206,9 +2206,9 @@ static void CheckSwitchCard(void)
 	for (NSView *view in pane.view.subviews)
 		if ([view.identifier isEqualToString:@"latexpanel.outlines"])
 			bottomRowGone = NO;
-	Check(bottomRowGone, @"Always Show Button Outlines is no longer beside Show LaTeX Panel at the bottom");
+	Check(bottomRowGone, @"Show Button Outlines is no longer beside Show LaTeX Panel at the bottom");
 	Check([floatingLabel.stringValue isEqualToString:@"Keep the LaTeX Panel and the Matrix Panel on top"] && [floating.accessibilityLabel isEqualToString:floatingLabel.stringValue]
-		  && [outlinesLabel.stringValue isEqualToString:@"Always Show Button Outlines"] && [outlines.accessibilityLabel isEqualToString:outlinesLabel.stringValue],
+		  && [outlinesLabel.stringValue isEqualToString:@"Show Button Outlines"] && [outlines.accessibilityLabel isEqualToString:outlinesLabel.stringValue],
 		  @"Each row names its setting, and so does its switch for VoiceOver");
 	NSView *card = floating.superview;
 	while (card != nil && ![card.identifier isEqualToString:@"latexpanel.switches"])
@@ -2233,10 +2233,10 @@ static void CheckSwitchCard(void)
 				&& [row[1] attributedStringValue].size.width <= NSWidth(label);
 		}
 		Check(top && wide && order && rows && NSMinY(in(pane.testDocument)) > NSMaxY(cardFrame),
-			  [NSString stringWithFormat:@"At %@ the card is at the top, above the pages and the search field, as wide as them; Keep … on top first, then Always Show Button Outlines, each title whole and its switch at the right end", NSStringFromSize(size.sizeValue)]);
+			  [NSString stringWithFormat:@"At %@ the card is at the top, above the pages and the search field, as wide as them; Keep … on top first, then Show Button Outlines, each title whole and its switch at the right end", NSStringFromSize(size.sizeValue)]);
 	}
 	Check([defaults boolForKey:@"PanelsFloat"] && floating.state == NSControlStateValueOn, @"Keep … on top is on by default, as the panels float");
-	Check(![defaults boolForKey:@"LPanelOutlines"] == (outlines.state == NSControlStateValueOn), @"Always Show Button Outlines shows LPanelOutlines the other way round");
+	Check(![defaults boolForKey:@"LPanelOutlines"] == (outlines.state == NSControlStateValueOn), @"Show Button Outlines shows LPanelOutlines the other way round");
 	for (NSArray *pair in @[@[floating, @"PanelsFloat", @NO], @[outlines, @"LPanelOutlines", @YES]]) {
 		NSSwitch *toggle = pair[0];
 		NSString *key = pair[1];
