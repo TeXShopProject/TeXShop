@@ -1162,8 +1162,9 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	if ([button.usableShapes count] >= 2) {
 		[menu addItem:[NSMenuItem separatorItem]];
 		for (TSLaTeXPanelShape *shape in button.usableShapes) {
-			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:[catalog nameOfShape:shape inButton:button language:language] action:@selector(chooseShapeFromMenu:) keyEquivalent:@""];
-			[item setSubtitle:[catalog usageOfShape:shape language:language]];
+			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(chooseShapeFromMenu:) keyEquivalent:@""];
+			[TSLaTeXPanelPictures setTitle:[catalog nameOfShape:shape inButton:button language:language] picture:shape.shownPictureName
+									 usage:[catalog usageOfShape:shape language:language] ofMenuItem:item];
 			[item setTarget:self];
 			[item setRepresentedObject:choice(shape)];
 			[item setState:[shape.identifier isEqualToString:displayed.identifier ?: @""] ? NSControlStateValueOn : NSControlStateValueOff];
@@ -1263,10 +1264,10 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	TSLaTeXPanelShape *displayed = button.displayedShape;
 	NSString *group = [self groupOfMatrix:matrix] ?: button.group;
 	for (TSLaTeXPanelShape *shape in button.usableShapes) {
-		NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:[catalog nameOfShape:shape inButton:button language:language]
-													  action:@selector(chooseShapeFromMenu:) keyEquivalent:@""];
-		// What the shape is for, below its name (§3.4).
-		[item setSubtitle:[catalog usageOfShape:shape language:language]];
+		NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(chooseShapeFromMenu:) keyEquivalent:@""];
+		// Its picture or name, and what the shape is for below (§3.4).
+		[TSLaTeXPanelPictures setTitle:[catalog nameOfShape:shape inButton:button language:language] picture:shape.shownPictureName
+								 usage:[catalog usageOfShape:shape language:language] ofMenuItem:item];
 		TSLaTeXPanelShapeChoice *choice = [[TSLaTeXPanelShapeChoice alloc] init];
 		choice.button = button.identifier;
 		choice.shape = shape.identifier;
@@ -1274,20 +1275,6 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 		[item setTarget:self];
 		[item setRepresentedObject:choice];
 		[item setState:[shape.identifier isEqualToString:displayed.identifier] ? NSControlStateValueOn : NSControlStateValueOff];
-		// The picture of the shape before its command, in the title: the menu draws no image of an item here.
-		NSString *pictureName = shape.shownPictureName;
-		NSImage *picture = [[TSLaTeXPanelPictures pictureNamed:pictureName] copy];
-		if (picture != nil) {
-			NSFont *font = [NSFont menuFontOfSize:0];
-			[picture setSize:NSMakeSize(20, 24.7)];
-			NSTextAttachment *attachment = [[NSTextAttachment alloc] init];
-			[attachment setImage:picture];
-			[attachment setBounds:NSMakeRect(0, round(([font capHeight] - 24.7) / 2), 20, 24.7)];
-			NSMutableAttributedString *title = [[NSAttributedString attributedStringWithAttachment:attachment] mutableCopy];
-			[title appendAttributedString:[[NSAttributedString alloc] initWithString:[@"  " stringByAppendingString:[item title]]
-				attributes:@{NSFontAttributeName: font}]];
-			[item setAttributedTitle:title];
-		}
 		[menu addItem:item];
 	}
 	NSPoint below = NSMakePoint(NSMinX(frame), [matrix isFlipped] ? NSMaxY(frame) + 2 : NSMinY(frame) - 2);

@@ -359,6 +359,30 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *TSGenericIconList(NSStri
 
 @implementation TSLaTeXPanelPictures
 
++ (void)setTitle:(NSString *)title picture:(NSString *)name usage:(NSString *)usage ofMenuItem:(NSMenuItem *)item
+{
+	[item setTitle:title];
+	if ([usage length])
+		if (@available(macOS 14.4, *))
+			[item setSubtitle:usage];
+	NSImage *picture = [[self pictureNamed:name] copy];
+	if (picture == nil)
+		return;
+	NSFont *font = [NSFont menuFontOfSize:0];
+	CGFloat height = 24.7, width = 20;
+	[picture setSize:NSMakeSize(width, height)];
+	// The title VoiceOver reads for the picture.
+	[picture setAccessibilityDescription:title];
+	NSTextAttachment *attachment = [[NSTextAttachment alloc] init];
+	[attachment setImage:picture];
+	[attachment setBounds:NSMakeRect(0, round(([font capHeight] - height) / 2), width, height)];
+	NSMutableAttributedString *shown = [[NSAttributedString attributedStringWithAttachment:attachment] mutableCopy];
+	if (![usage length])
+		[shown appendAttributedString:[[NSAttributedString alloc] initWithString:[@"  " stringByAppendingString:title]
+			attributes:@{NSFontAttributeName: font}]];
+	[item setAttributedTitle:shown];
+}
+
 + (NSURL *)genericIconsFolder
 {
 	return TSGenericIconsFolder ?: [[[NSBundle mainBundle] resourceURL] URLByAppendingPathComponent:@"LaTeXPanel/GenericIcons" isDirectory:YES];

@@ -278,6 +278,29 @@ static id MakeStandIn(Class class)
 static NSUInteger BroughtForward;
 static void CountBringForward(id window, SEL selector, id sender) { BroughtForward++; }
 static NSMenu *LastPoppedMenu;
+
+// The name of a shape in a menu, as VoiceOver reads it: the name its picture is described by, else its title.
+static NSString *ShapeItemName(NSMenuItem *item)
+{
+	__block NSString *name = nil;
+	NSAttributedString *shown = item.attributedTitle;
+	if (shown.length)
+		[shown enumerateAttribute:NSAttachmentAttributeName inRange:NSMakeRange(0, shown.length) options:0 usingBlock:^(id value, NSRange range, BOOL *stop) {
+			if ([value isKindOfClass:[NSTextAttachment class]] && [((NSTextAttachment *)value).image.accessibilityDescription length]) {
+				name = ((NSTextAttachment *)value).image.accessibilityDescription;
+				*stop = YES;
+			}
+		}];
+	return name ?: item.title;
+}
+
+static NSArray<NSString *> *ShapeItemNames(NSMenu *menu)
+{
+	NSMutableArray<NSString *> *names = [NSMutableArray array];
+	for (NSMenuItem *item in menu.itemArray)
+		[names addObject:ShapeItemName(item)];
+	return names;
+}
 static BOOL CountPopUp(id menu, SEL selector, NSMenuItem *item, NSPoint location, NSView *view)
 {
 	PoppedMenus++;
@@ -749,10 +772,10 @@ static void CheckPanel(NSString *nib)
 		CurrentFake = nil;
 		NSMenu *chevron = LastPoppedMenu;
 		Check(named.count == 4 && [named[0].name isEqual:insert] && [named[1].name isEqual:mark]
-			  && math.menu.numberOfItems == 6 && [[math.menu itemAtIndex:0].title isEqual:insert] && [[math.menu itemAtIndex:2].title isEqual:mark]
-			  && chevron.numberOfItems == 2 && [[chevron itemAtIndex:0].title hasSuffix:[@"  " stringByAppendingString:mark]],
+			  && math.menu.numberOfItems == 6 && [[math.menu itemAtIndex:0].title isEqual:insert] && [ShapeItemName([math.menu itemAtIndex:2]) isEqual:mark]
+			  && chevron.numberOfItems == 2 && [ShapeItemName([chevron itemAtIndex:0]) isEqual:mark],
 			  [NSString stringWithFormat:@"fourth 04: %@ alone is named by itself: actions %@, menu %@, chevron %@", mark,
-			   [named valueForKey:@"name"], [math.menu.itemArray valueForKey:@"title"], [chevron.itemArray valueForKey:@"title"]]);
+			   [named valueForKey:@"name"], ShapeItemNames(math.menu), ShapeItemNames(chevron)]);
 	}
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
@@ -780,10 +803,10 @@ static void CheckPanel(NSString *nib)
 		NSMenu *chevron = LastPoppedMenu;
 		NSString *insert = [NSString stringWithFormat:NSLocalizedString(@"Insert “%@”", @""), blank];
 		Check(named.count == 4 && [named[0].name isEqual:insert] && [named[1].name isEqual:first] && [named[2].name isEqual:second]
-			  && blanks.menu.numberOfItems == 6 && [[blanks.menu itemAtIndex:2].title isEqual:first] && [[blanks.menu itemAtIndex:3].title isEqual:second]
-			  && chevron.numberOfItems == 2 && [[chevron itemAtIndex:0].title isEqual:first] && [[chevron itemAtIndex:1].title isEqual:second],
+			  && blanks.menu.numberOfItems == 6 && [ShapeItemName([blanks.menu itemAtIndex:2]) isEqual:first] && [ShapeItemName([blanks.menu itemAtIndex:3]) isEqual:second]
+			  && chevron.numberOfItems == 2 && [ShapeItemName([chevron itemAtIndex:0]) isEqual:first] && [ShapeItemName([chevron itemAtIndex:1]) isEqual:second],
 			  [NSString stringWithFormat:@"ninth 01: a space and a tab are blank, apart: actions %@, menu %@, chevron %@",
-			   [named valueForKey:@"name"], [blanks.menu.itemArray valueForKey:@"title"], [chevron.itemArray valueForKey:@"title"]]);
+			   [named valueForKey:@"name"], [blanks.menu.itemArray valueForKey:@"title"], ShapeItemNames(chevron)]);
 		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 		[store takeInStoredValue];
 	}
@@ -812,10 +835,10 @@ static void CheckPanel(NSString *nib)
 		NSString *insert = [NSString stringWithFormat:NSLocalizedString(@"Insert “%@”", @""), cut];
 		NSArray *expected = @[first, second, @"first line"];
 		Check(named.count == 5 && [named[0].name isEqual:insert] && [[[named valueForKey:@"name"] subarrayWithRange:NSMakeRange(1, 3)] isEqual:expected]
-			  && longs.menu.numberOfItems == 7 && [[[longs.menu.itemArray valueForKey:@"title"] subarrayWithRange:NSMakeRange(2, 3)] isEqual:expected]
-			  && chevron.numberOfItems == 3 && [[chevron.itemArray valueForKey:@"title"] isEqual:expected],
+			  && longs.menu.numberOfItems == 7 && [[ShapeItemNames(longs.menu) subarrayWithRange:NSMakeRange(2, 3)] isEqual:expected]
+			  && chevron.numberOfItems == 3 && [ShapeItemNames(chevron) isEqual:expected],
 			  [NSString stringWithFormat:@"ninth 01: long and many-line shapes are named by their titles: actions %@, menu %@, chevron %@",
-			   [named valueForKey:@"name"], [longs.menu.itemArray valueForKey:@"title"], [chevron.itemArray valueForKey:@"title"]]);
+			   [named valueForKey:@"name"], [longs.menu.itemArray valueForKey:@"title"], ShapeItemNames(chevron)]);
 		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 		[store takeInStoredValue];
 	}
@@ -842,10 +865,10 @@ static void CheckPanel(NSString *nib)
 		NSMenu *chevron = LastPoppedMenu;
 		NSArray *expected = @[numbered, [NSString stringWithFormat:format, @"x", 2UL], [NSString stringWithFormat:format, numbered, 3UL]];
 		Check(named.count == 5 && [[[named valueForKey:@"name"] subarrayWithRange:NSMakeRange(1, 3)] isEqual:expected]
-			  && xs.menu.numberOfItems == 7 && [[[xs.menu.itemArray valueForKey:@"title"] subarrayWithRange:NSMakeRange(2, 3)] isEqual:expected]
-			  && chevron.numberOfItems == 3 && [[chevron.itemArray valueForKey:@"title"] isEqual:expected] && [[NSSet setWithArray:expected] count] == 3,
+			  && xs.menu.numberOfItems == 7 && [[ShapeItemNames(xs.menu) subarrayWithRange:NSMakeRange(2, 3)] isEqual:expected]
+			  && chevron.numberOfItems == 3 && [ShapeItemNames(chevron) isEqual:expected] && [[NSSet setWithArray:expected] count] == 3,
 			  [NSString stringWithFormat:@"tenth 01: x, x#INS# and %@ are named apart: actions %@, menu %@, chevron %@", numbered,
-			   [named valueForKey:@"name"], [xs.menu.itemArray valueForKey:@"title"], [chevron.itemArray valueForKey:@"title"]]);
+			   [named valueForKey:@"name"], [xs.menu.itemArray valueForKey:@"title"], ShapeItemNames(chevron)]);
 		[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 		[store takeInStoredValue];
 	}
@@ -1877,7 +1900,7 @@ static void CheckInsertionOutcome(NSString *nib)
 	NSMutableArray<NSString *> *names = [NSMutableArray array], *subtitles = [NSMutableArray array];
 	for (NSMenuItem *item in math.menu.itemArray)
 		if (item.action == NSSelectorFromString(@"chooseShapeFromMenu:")) {
-			[names addObject:item.title];
+			[names addObject:ShapeItemName(item)];
 			[subtitles addObject:item.subtitle ?: @""];
 		}
 	NSArray<NSAccessibilityCustomAction *> *named = fraction.accessibilityCustomActions;
