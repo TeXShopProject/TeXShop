@@ -698,6 +698,7 @@
 "Move to Row %ld, Column %ld" = "Mover para a linha %ld, coluna %ld";
 "Shapes" = "Formas";
 "Show LaTeX Panel" = "Mostrar Painel LaTeX";
+"Always Show Button Outlines" = "Mostrar sempre o contorno dos botões";
 "%@ (%lu)" = "%@ (%lu)";
 "Choose" = "Escolher";
 "Content" = "Conteúdo";

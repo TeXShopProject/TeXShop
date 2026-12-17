@@ -698,6 +698,7 @@
 "Move to Row %ld, Column %ld" = "In Zeile %ld, Spalte %ld bewegen";
 "Shapes" = "Formen";
 "Show LaTeX Panel" = "LaTeX-Palette anzeigen";
+"Always Show Button Outlines" = "Tastenrahmen immer anzeigen";
 "%@ (%lu)" = "%@ (%lu)";
 "Choose" = "Auswählen";
 "Content" = "Inhalt";

@@ -70,6 +70,9 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 }
 @end
 
+// The defaults key of Always Show Button Outlines, stored the other way round (NO shows them).
+static NSString *const TSOutlinesKey = @"LPanelOutlines";
+
 @interface TSLaTeXPanelPaneController () <NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate,
 	TSLaTeXPanelButtonGridDelegate, NSSearchFieldDelegate>
 @property (readwrite, nullable) TSLaTeXPanelStore *store;
@@ -87,6 +90,9 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 @property (readwrite) NSTableView *shapeTable;
 @property (readwrite) NSTextField *commandField, *titleField, *usageField;
 @property (readwrite) NSButton *titleRadio, *iconRadio, *iconButton, *bottomButton, *testButton, *panelButton, *helpButton;
+// Always Show Button Outlines: LPanelOutlines the other way round (NO shows them), a setting of its own, apart from the
+// buttons (not restored with them) and usable while they are read only.
+@property (readwrite) NSButton *outlinesButton;
 @property (readwrite) NSSegmentedControl *addRemoveControl;
 @property (readwrite) NSPopUpButton *insertButton;
 @property (readwrite) NSSearchField *searchField;
@@ -154,6 +160,27 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 - (void)dealloc
 {
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
+	if (_outlinesButton != nil)
+		[_defaults removeObserver:self forKeyPath:TSOutlinesKey context:(__bridge void *)TSOutlinesKey];
+}
+
+- (void)observeValueForKeyPath:(nullable NSString *)keyPath ofObject:(nullable id)object change:(nullable NSDictionary<NSKeyValueChangeKey, id> *)change context:(nullable void *)context
+{
+	if (context == (__bridge void *)TSOutlinesKey) {
+		__weak TSLaTeXPanelPaneController *weakSelf = self;
+		dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf updateOutlinesButton]; });
+	} else
+		[super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+}
+
+- (void)updateOutlinesButton
+{
+	self.outlinesButton.state = [self.defaults boolForKey:TSOutlinesKey] ? NSControlStateValueOff : NSControlStateValueOn;
+}
+
+- (IBAction)toggleOutlines:(id)sender
+{
+	[self.defaults setBool:self.outlinesButton.state != NSControlStateValueOn forKey:TSOutlinesKey];
 }
 
 #pragma mark View
@@ -250,6 +277,14 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 	panel.frame = NSOffsetRect(panel.frame, TSGridLeft - NSMinX([panel alignmentRectForFrame:panel.frame]), 0);
 	[view addSubview:panel];
 	self.panelButton = panel;
+	NSButton *outlines = [NSButton checkboxWithTitle:NSLocalizedString(@"Always Show Button Outlines", @"Settings › LaTeX Panel: LPanelOutlines")
+											  target:self action:@selector(toggleOutlines:)];
+	outlines.identifier = @"latexpanel.outlines";
+	[outlines sizeToFit];
+	[view addSubview:outlines];
+	self.outlinesButton = outlines;
+	[self updateOutlinesButton];
+	[self.defaults addObserver:self forKeyPath:TSOutlinesKey options:0 context:(__bridge void *)TSOutlinesKey];
 	NSButton *help = [[NSButton alloc] initWithFrame:NSMakeRect(W - 45, 692, 25, 25)];
 	help.bezelStyle = NSBezelStyleHelpButton;
 	help.title = @"";
@@ -324,6 +359,14 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 		NSRect frame = below.frame;
 		frame.origin.y = (below == self.panelButton ? 688 : 692) + dy;
 		below.frame = frame;
+	}
+	// Always Show Button Outlines on the row of Show LaTeX Panel, after it, centered on it.
+	if (self.outlinesButton != nil && self.panelButton != nil) {
+		NSRect panelBezel = [self.panelButton alignmentRectForFrame:self.panelButton.frame];
+		NSRect frame = self.outlinesButton.frame;
+		frame.origin.x = NSMaxX(panelBezel) + 20;
+		frame.origin.y = round(NSMidY(panelBezel) - NSHeight(frame) / 2);
+		self.outlinesButton.frame = frame;
 	}
 	if (gridChanged && self.store != nil && self.group != nil)
 		[self reloadGrid];

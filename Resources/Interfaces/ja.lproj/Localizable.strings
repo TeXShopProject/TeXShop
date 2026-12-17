@@ -718,6 +718,7 @@
 "Move to Row %ld, Column %ld" = "%ld行%ld列に移動";
 "Shapes" = "字形";
 "Show LaTeX Panel" = "LaTeXパネルを表示";
+"Always Show Button Outlines" = "ボタンの枠を常に表示";
 "%@ (%lu)" = "%@（%lu）";
 "Choose" = "選ぶ";
 "Content" = "内容";

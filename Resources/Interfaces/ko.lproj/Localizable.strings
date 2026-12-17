@@ -698,6 +698,7 @@
 "Move to Row %ld, Column %ld" = "%ld행 %ld열로 이동";
 "Shapes" = "글자 모양";
 "Show LaTeX Panel" = "LaTeX 패널 보기";
+"Always Show Button Outlines" = "버튼 테두리 항상 표시";
 "%@ (%lu)" = "%@(%lu)";
 "Choose" = "선택";
 "Content" = "내용";

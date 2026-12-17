@@ -698,6 +698,7 @@
 "Move to Row %ld, Column %ld" = "Mutați în rândul %ld, coloana %ld";
 "Shapes" = "Forme";
 "Show LaTeX Panel" = "Afișați panoul LaTeX";
+"Always Show Button Outlines" = "Afișați mereu conturul butoanelor";
 "%@ (%lu)" = "%@ (%lu)";
 "Choose" = "Alegeți";
 "Content" = "Conținut";
