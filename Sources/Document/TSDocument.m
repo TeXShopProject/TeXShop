@@ -1661,7 +1661,8 @@ static void TSDocumentLetGo(void *context)
     }
 }
 
-// Selects the log file of the document in the Finder, or the document while it has no log file.
+// Selects the log file of the document in the Finder, or the document while it has no log file (a folder of
+// that name is not one).
 - (IBAction)showLogFileInFinder:(id)sender
 {
     NSURL *source = self.fileURL;
@@ -1670,7 +1671,9 @@ static void TSDocumentLetGo(void *context)
         return;
     }
     NSURL *log = [[source URLByDeletingPathExtension] URLByAppendingPathExtension:@"log"];
-    NSURL *target = [log checkResourceIsReachableAndReturnError:nil] ? log : source;
+    BOOL folder = NO;
+    BOOL exists = [[NSFileManager defaultManager] fileExistsAtPath:log.path isDirectory:&folder];
+    NSURL *target = exists && !folder ? log : source;
     [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[target]];
 }
 
