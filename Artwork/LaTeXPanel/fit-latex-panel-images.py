@@ -15,6 +15,8 @@ drawn (its ink, measured by Ghostscript) is as large as fits in its button, leav
   than MOST times as large as it would be set at 20 bp, so that a dot does not become a disk;
 - on a button with a menu of shapes, it keeps clear of the chevron in the lower right corner (CHEVRON): it is
   as large as it can be either left of the chevron or above it, whichever is larger;
+- symbols of one kind stand on one baseline (measured by TeX: \\baseat), so that each keeps its height above or
+  below it, as \\ldots on the baseline and \\cdots on the axis; a symbol that stands alone is centered;
 - a superscript and a subscript stand on the top and the bottom of their buttons (SCRIPT);
 - pictures whose marks or guides have their places (KEPT: the steps of the sizes of brackets, the marks D and T, the
   guides of spaces) are left as they are set;
@@ -59,6 +61,7 @@ SHARE = 0.85
 # one kind (letters, numbers).
 PAGE_KINDS = {"Greek": "letter", "International": "letter", "Numbering": "number"}
 KINDS = [
+    ("delimiter", r"^\s*(?:\(|\[|\\\{|\\langle|\\lvert|\\lVert|\\lfloor|\\lceil)"),
     ("bigop", r"\\[dt]?(?:sum|prod|coprod|int|iint|iiint|iiiint|oint|idotsint)(?![A-Za-z])|\\big(?:cup|cap|oplus|otimes|odot|uplus|sqcup|vee|wedge)(?![A-Za-z])"),
     ("accent", r"\\(?:hat|tilde|bar|vec|dot|ddot|dddot|check|breve|acute|grave|mathring)\{"),
     ("wide", r"\\(?:widehat|widetilde|overline|underline|overbrace|underbrace|overrightarrow|overleftarrow|overleftrightarrow|overset|underset)\{"),
@@ -78,6 +81,7 @@ KEPT = re.compile(r"\\img\{([A-Za-z0-9]+)\}\{\\(?:sizedpair|sizedmath|leftright|
 # The corner a button with a menu of shapes keeps for its chevron (TSLaTeXPanelVariantCorner is 11 points; the
 # chevron is drawn in the middle of it): what is drawn stays left of x = width - CHEVRON[0] or above y = CHEVRON[1].
 CHEVRON = (10.0, 9.0)
+BRACKET_CORNER = (11.0, 11.0)
 # The commands of shapes told apart by their size: a d or t form (\\dfrac, \\tint) or a math style, which makes the shapes
 # of its button share one factor.
 SIZED = re.compile(r"\\[dt](?:sum|prod|coprod|int|iint|iiint|oint|frac|binom|bun|Bun)(?![A-Za-z])"
@@ -85,8 +89,8 @@ SIZED = re.compile(r"\\[dt](?:sum|prod|coprod|int|iint|iiint|oint|frac|binom|bun
 
 
 def kept_stems():
-    """The stems of the drawings left as they are set (KEPT), and of the bracket keys (\\sizedpairs: the pair as it is
-    stands below \\big, as the first of the sizes)."""
+    """The stems of the drawings left as they are set (KEPT), and of the sizes of the bracket keys (\\sizedpairs; the
+    pair as it is, shown on the key, is made as large as the other symbols)."""
     found = set()
     for name in ("latex-panel-images.tex", "latex-panel-images-inhouse.tex"):
         path = os.path.join(HERE, name)
@@ -97,7 +101,7 @@ def kept_stems():
         for match in KEPT.finditer(text):
             found.update(stem for stem in match.groups() if stem)
         for stem in re.findall(r"\\sizedpairs\{([A-Za-z0-9]+)\}", text):
-            found.update([stem] + [f"{stem}v{n}" for n in range(2, 7)])
+            found.update(f"{stem}v{n}" for n in range(2, 7))
     return found
 
 
@@ -133,6 +137,49 @@ def set_sizes():
             if macro in SET_SIZES}
 
 
+# How the drawings say where their baselines are (\\baseat of latex-panel-images.tex and the in-house file, with
+# \\measure defined): the TeX files typeset once more, with nothing written but the log.
+INHOUSE_KIND_OF_MACRO = {"stemimg": "base", "stemchemimg": "chem", "stemchemlowimg": "chem"}
+
+
+def measured_baselines(stems):
+    """How high above the bottom of its page as set the baseline of each picture is, in bp, where its drawing says."""
+    import tempfile
+    found = {}
+    runs = []
+    intl = os.path.join(HERE, "latex-panel-images.tex")
+    inhouse = os.path.join(HERE, "latex-panel-images-inhouse.tex")
+    with open(intl, encoding="utf-8") as file:
+        text = re.sub(r"(?<!\\)%.*", "", file.read())
+    drawn = set(re.findall(r"\\img\{([A-Za-z0-9]+)\}", text))
+    drawn |= {f"{stem}{suffix}" for stem in re.findall(r"\\sizedpairs\{([A-Za-z0-9]+)\}", text) for suffix in ("", "v2", "v3", "v4", "v5")}
+    mine = [stem for stem in stems if stem in drawn]
+    if mine:
+        runs.append(("lualatex", "latex-panel-images.tex", intl, "", mine))
+    if os.path.exists(inhouse):
+        with open(inhouse, encoding="utf-8") as file:
+            text = re.sub(r"(?<!\\)%.*", "", file.read())
+        macros = dict((stem, macro) for macro, stem in re.findall(r"\\(stem[a-z]*img)\{([A-Za-z0-9]+)\}", text))
+        for kind in ("base", "chem", "math"):
+            mine = [stem for stem in stems if stem in macros and stem not in drawn
+                    and INHOUSE_KIND_OF_MACRO.get(macros[stem], "math") == kind]
+            if mine:
+                runs.append(("uplatex", "latex-panel-images-inhouse.tex", inhouse, "\\def\\kind{" + kind + "}", mine))
+    for engine, name, path, prefix, mine in runs:
+        with tempfile.TemporaryDirectory() as folder, open(path, encoding="utf-8") as file:
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as out:
+                out.write(prefix + "\\def\\measure{}\\def\\stems{" + ",".join(mine) + "}\n" + file.read())
+            subprocess.run([engine, "-interaction=nonstopmode", "-halt-on-error", name], cwd=folder,
+                           capture_output=True, env=dict(os.environ, max_print_line="1000"))
+            log = os.path.join(folder, name[:-4] + ".log")
+            if not os.path.exists(log):
+                sys.exit(f"{engine} wrote no log for {name}")
+            with open(log, encoding="utf-8", errors="replace") as file:
+                for stem, points in re.findall(r"LATEXPANELBASE (\w+) (-?[\d.]+)pt", file.read()):
+                    found.setdefault(stem, float(points) * 72 / 72.27)
+    return found
+
+
 def kind_of(page, command):
     """The kind of a shape, or none for a symbol that stands alone."""
     if page in PAGE_KINDS:
@@ -161,7 +208,7 @@ def record(path):
     if not value:
         return None
     values = json.loads(value)
-    return tuple(values[:3]), tuple(values[3:7])
+    return tuple(values[:3]), tuple(values[3:7]), (values[7] if len(values) > 7 else None)
 
 
 def applied(path):
@@ -242,6 +289,15 @@ def main():
 
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         boxes = dict(zip(cells, pool.map(measure, cells)))
+    # The baseline of each picture as set: kept in its record, else measured by TeX.
+    baselines = {}
+    for stem in cells:
+        found = record(light(stem))
+        if found and found[2] is not None:
+            baselines[stem] = found[2]
+    unknown = [stem for stem in cells if stem not in baselines]
+    if unknown:
+        baselines.update(measured_baselines(unknown))
     fits = {stem: placement(boxes[stem], cells[stem], variant[stem])[0] for stem in cells}
     # The factor of each kind, as if every picture were set at 20 bp (so a factor of 20 bp is the factor of a picture
     # set at 12 bp times 12/20); a picture of two kinds takes the smaller, one of none its own.
@@ -255,6 +311,47 @@ def main():
             factors[stem] = min(factors.get(stem, factor), factor)
     scales = {stem: min(MOST * ratio[stem], factors[stem] * ratio[stem] if stem in factors else fits[stem], fits[stem])
               for stem in cells}
+    # Symbols of one kind stand on one baseline, where every picture of the kind says where its baseline is: the
+    # factor is made smaller where the kind, so placed, would be taller than the button, and the kind is centered
+    # as a whole. Each picture keeps its height above or below the baseline (\\ldots low, \\cdots on the axis).
+    # The lowest a picture may go: above the chevron where it reaches as far right as the chevron (the bracket keys keep
+    # clear of the whole 11 pt corner, where the steps of their sizes are drawn), else the inset.
+    def corner(stem):
+        return BRACKET_CORNER if stem in kinds.get("delimiter", ()) else CHEVRON
+
+    def lowest(stem, scale):
+        if not variant[stem]:
+            return INSET
+        right = (cells[stem][0] + (boxes[stem][2] - boxes[stem][0]) * scale) / 2
+        return corner(stem)[1] if right > cells[stem][0] - corner(stem)[0] else INSET
+
+    lines = {}
+    for kind, stems in kinds.items():
+        if not all(stem in baselines for stem in stems):
+            continue
+        usual = [stem for stem in stems if scales[stem] >= factors[stem] * ratio[stem] - 1e-9]
+        if not usual:
+            continue
+
+        def band(shrink):
+            """The lowest and the highest the baseline of the kind may be, at the scales times shrink."""
+            low = max(lowest(stem, scales[stem] * shrink) - (boxes[stem][1] - baselines[stem]) * scales[stem] * shrink
+                      for stem in usual)
+            high = min(cells[stem][1] - INSET - (boxes[stem][3] - baselines[stem]) * scales[stem] * shrink for stem in usual)
+            return low, high
+
+        shrink = 1.0
+        if band(1.0)[0] > band(1.0)[1]:
+            small, large = 0.0, 1.0
+            for _ in range(40):
+                middle = (small + large) / 2
+                small, large = (middle, large) if band(middle)[0] <= band(middle)[1] else (small, middle)
+            shrink = small
+            for stem in stems:
+                scales[stem] = min(scales[stem], factors[stem] * ratio[stem] * shrink)
+        low, high = band(shrink)
+        for stem in stems:
+            lines.setdefault(stem, (low + high) / 2)
     for family in families:
         common = min(scales[stem] for stem in family)
         for stem in family:
@@ -282,6 +379,10 @@ def main():
         if stem in scripts:
             # On the side it was set on (the pictures as set are 37 pt high).
             y = (top - height if (box[1] + box[3]) / 2 > 37 / 2 else bottom) - box[1] * scale
+        elif stem in lines:
+            # On the baseline of its kind, the kind centered in the button; moved only as far as it must to stay in.
+            y = lines[stem] - baselines[stem] * scale
+            y = min(max(y, lowest(stem, scale) - box[1] * scale), cell[1] - INSET - box[3] * scale)
         for appearance in ("", "-dark"):
             path = os.path.join(ASSETS, f"{stem}.imageset", f"{stem}{appearance}.pdf")
             old_scale, old_dx, old_dy = applied(path)
@@ -295,7 +396,8 @@ def main():
                                     .scale(scale).translate(x, y))
             page.mediabox = RectangleObject([0, 0, cell[0], cell[1]])
             page.cropbox = RectangleObject([0, 0, cell[0], cell[1]])
-            writer.add_metadata({"/LaTeXPanelFit": json.dumps([round(scale, 6), round(x, 4), round(y, 4)] + [round(v, 4) for v in box])})
+            writer.add_metadata({"/LaTeXPanelFit": json.dumps([round(scale, 6), round(x, 4), round(y, 4)] + [round(v, 4) for v in box]
+                                                                + [round(baselines[stem], 4) if stem in baselines else None])})
             with open(path, "wb") as file:
                 writer.write(file)
             changed += 1
