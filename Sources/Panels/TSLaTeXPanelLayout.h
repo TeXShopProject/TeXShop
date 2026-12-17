@@ -151,6 +151,11 @@ FOUNDATION_EXPORT NSString *const TSLaTeXPanelIconSectionKey;	// the heading of 
 /// The SF Symbols of the generic icons in the order of their list (sfsymbols.txt), each with its name (sf:<symbol>),
 /// label and section.
 @property (class, readonly, copy) NSArray<NSDictionary<NSString *, NSString *> *> *genericSymbolIcons;
+/// Gives a menu item of a shape (the panel's and the settings' menus of a button's shapes alike) its title and what the
+/// shape is for below it. A shape with a picture shows its picture there instead of its title, which VoiceOver still
+/// reads, unless nothing tells what it is for; a menu with subtitles draws no image of an item, so the picture is put
+/// in the title.
++ (void)setTitle:(NSString *)title picture:(nullable NSString *)name usage:(nullable NSString *)usage ofMenuItem:(NSMenuItem *)item;
 @end
 
 NS_ASSUME_NONNULL_END

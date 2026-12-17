@@ -2062,21 +2062,13 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 	NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
 	menu.autoenablesItems = NO;
 	for (TSLaTeXPanelShape *shape in button.usableShapes) {
-		NSMenuItem *item = [menu addItemWithTitle:[self titleOfShape:shape] action:@selector(chooseFromMenu:) keyEquivalent:@""];
+		NSMenuItem *item = [menu addItemWithTitle:@"" action:@selector(chooseFromMenu:) keyEquivalent:@""];
 		item.target = self;
 		item.representedObject = shape.identifier;
 		item.state = [shape.identifier isEqualToString:button.displayedShape.identifier ?: @""] ? NSControlStateValueOn : NSControlStateValueOff;
-		NSString *usage = [self.store.catalog usageOfShape:shape language:[self language]];
-		if ([usage length])
-			if (@available(macOS 14.4, *))
-				item.subtitle = usage;
-		NSImage *picture = [TSLaTeXPanelPictures pictureNamed:shape.shownPictureName];
-		if (picture != nil) {
-			NSImage *small = [picture copy];
-			CGFloat scale = MIN(1, 24 / MAX(picture.size.height, 1));
-			small.size = NSMakeSize(picture.size.width * scale, picture.size.height * scale);
-			item.image = small;
-		}
+		// As the panel's menu shows it.
+		[TSLaTeXPanelPictures setTitle:[self.store.catalog nameOfShape:shape inButton:button language:[self language]] picture:shape.shownPictureName
+								 usage:[self.store.catalog usageOfShape:shape language:[self language]] ofMenuItem:item];
 	}
 	[menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(NSMinX(cellFrame), NSMaxY(cellFrame) + 2) inView:grid];
 }
