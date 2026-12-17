@@ -224,6 +224,61 @@ int main(void) { @autoreleasepool {
         CHECK(TSSystemShortcutCharacterBindings(@"", helpModifiers, us, ansi).count == 0 && TSSystemShortcutCharacterBindings(@"/", helpModifiers, NULL, ansi).count == 0,
               "Without a character or a layout, Show Help menu has no key");
 
+        // Move focus to next window is matched by AppKit by its character too, pressed with the modifiers the character
+        // needs: @ (as macOS saves it for a JIS keyboard, at the place of [ on a US one) is ⇧⌘2 on a US layout and ⌥⌘L
+        // on a German one, not ⌘[ or ⌘ü at that place.
+        {
+            UInt32 nextModifiers = cmdKey;
+            NSArray *usNext = TSSystemShortcutCharacterBindings(@"@", nextModifiers, us, ansi);
+            CHECK([usNext containsObject:TSBinding(@"2", cmd | shift)] && [usNext containsObject:TSBinding(@"@", cmd)],
+                  "On a US layout Move focus to next window given @ is ⇧⌘2, also spelled ⌘@");
+            CHECK(![usNext containsObject:TSBinding(@"[", cmd)] && ![usNext containsObject:TSBinding(@"2", cmd)],
+                  "On a US layout Move focus to next window given @ is neither ⌘[ nor ⌘2");
+            NSArray *germanNext = TSSystemShortcutCharacterBindings(@"@", nextModifiers, german, ansi);
+            CHECK([[NSSet setWithArray:TSSystemShortcutBindings(37, cmdKey | optionKey, german, ansi)] isSubsetOfSet:[NSSet setWithArray:germanNext]] &&
+                  [germanNext containsObject:TSBinding(@"l", cmd | NSEventModifierFlagOption)],
+                  "On a German layout Move focus to next window given @ is ⌥⌘L");
+            CHECK(![germanNext containsObject:TSBinding(@"ü", cmd)] && ![germanNext containsObject:TSBinding(@"l", cmd)],
+                  "On a German layout Move focus to next window given @ is neither ⌘ü nor ⌘L");
+            const NSEventModifierFlags opt = NSEventModifierFlagOption;
+            NSArray *usDefault = TSSystemShortcutCharacterBindings(@"`", nextModifiers, us, ansi);
+            CHECK([usDefault containsObject:TSBinding(@"`", cmd)] && ![usDefault containsObject:TSBinding(@"`", cmd | opt)] &&
+                  ![usDefault containsObject:TSBinding(@"~", cmd | opt)] && ![usDefault containsObject:TSBinding(@"`", cmd | shift | opt)],
+                  "On a US layout Move focus to next window is ⌘` alone, not with modifiers ` does not need");
+            NSArray *keypadHelp = TSSystemShortcutCharacterBindings(@"/", cmdKey | shiftKey, us, ansi);
+            CHECK(![keypadHelp containsObject:TSBinding(@"/", cmd | shift | opt)] && ![keypadHelp containsObject:TSBinding(@"?", cmd | opt)],
+                  "On a US layout Show Help menu takes no key with Option, which / does not need");
+            NSArray *nextTables = @[@{@"items": @[@{@"name": @"DO_NOT_LOCALIZE: Keyboard", @"elements": @[
+                @{@"name": @"DO_NOT_LOCALIZE: Move focus to next window", @"key": @50, @"modifier": @1048576, @"sybmolichotkey": @27}]}]}];
+            NSArray *next = TSSystemShortcutEntriesFrom(@[hot(50, cmdKey, YES)], @{}, nextTables, localize);
+            CHECK(next.count == 1 && [next.firstObject[@"character"] isEqual:@"`"], "Move focus to next window has the character of its key, ` by default");
+            NSDictionary *jis = @{@"27": @{@"enabled": @YES, @"value": @{@"parameters": @[@64, @33, @1048576]}}};
+            next = TSSystemShortcutEntriesFrom(@[hot(33, cmdKey, YES)], jis, nextTables, localize);
+            CHECK(next.count == 1 && [next.firstObject[@"character"] isEqual:@"@"], "Move focus to next window has the character of its key, @ as saved for a JIS keyboard");
+
+            NSMenu *nextMenu = [[NSMenu alloc] initWithTitle:@"Main"];
+            NSMenuItem *edit = [[NSMenuItem alloc] initWithTitle:@"Edit" action:nil keyEquivalent:@""]; edit.submenu = [[NSMenu alloc] initWithTitle:@"Edit"]; [nextMenu addItem:edit];
+            NSMenuItem *uUmlaut = Item(@"uUmlaut", @"ü", cmd), *bracket = Item(@"bracket", @"[", cmd), *optionL = Item(@"optionL", @"l", cmd | NSEventModifierFlagOption), *two = Item(@"two", @"2", cmd | shift);
+            for (NSMenuItem *item in @[uUmlaut, bracket, optionL, two]) { item.allowsAutomaticKeyEquivalentLocalization = NO; [edit.submenu addItem:item]; }
+            system = @[@{@"code": @33, @"modifiers": @(cmdKey), @"name": @"Move focus to next window", @"category": @"Keyboard", @"character": @"@"}];
+            layoutName = @"German"; layoutData = german;
+            [TSSystemShortcuts setLayoutProvider:^(NSString **name, CFDataRef *data, UInt32 *type) { *name = layoutName; *data = layoutData; *type = ansi; }];
+            [TSSystemShortcuts reload];
+            TSShortcutStore *nextStore = [[TSShortcutStore alloc] initWithMenu:nextMenu defaults:(NSUserDefaults *)[SystemMemoryDefaults new]];
+            CHECK([uUmlaut.keyEquivalent isEqual:@"ü"] && [nextStore systemShortcutTakingCommand:Command(nextStore, @"uUmlaut")] == nil,
+                  "On a German layout ⌘ü reaches TeXShop");
+            CHECK(optionL.keyEquivalent.length == 0 && [[nextStore systemShortcutTakingCommand:Command(nextStore, @"optionL")].name isEqual:@"Move focus to next window"],
+                  "On a German layout Move focus to next window takes ⌥⌘L");
+            layoutName = @"US"; layoutData = us;
+            [TSSystemShortcuts reload]; [nextStore refreshMenu];
+            CHECK([bracket.keyEquivalent isEqual:@"["] && [uUmlaut.keyEquivalent isEqual:@"ü"] && [optionL.keyEquivalent isEqual:@"l"],
+                  "On a US layout ⌘[ reaches TeXShop");
+            CHECK(two.keyEquivalent.length == 0 && [[nextStore systemShortcutTakingCommand:Command(nextStore, @"two")].name isEqual:@"Move focus to next window"],
+                  "On a US layout Move focus to next window takes ⇧⌘2");
+            system = @[];
+            [TSSystemShortcuts reload]; [TSSystemShortcuts setLayoutProvider:nil];
+        }
+
         NSArray *helpTables = @[@{@"items": @[@{@"name": @"DO_NOT_LOCALIZE: Keyboard", @"elements": @[
             @{@"name": @"DO_NOT_LOCALIZE: Show Help menu", @"key": @44, @"modifier": @1179648, @"sybmolichotkey": @98}]}]}];
         NSArray *help = TSSystemShortcutEntriesFrom(@[hot(44, cmdKey | shiftKey, YES)], @{}, helpTables, localize);

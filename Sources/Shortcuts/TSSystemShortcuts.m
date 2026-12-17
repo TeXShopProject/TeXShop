@@ -63,30 +63,40 @@ NSArray<TSShortcutBinding *> *TSSystemShortcutBindings(UInt16 code, UInt32 carbo
 NSArray<TSShortcutBinding *> *TSSystemShortcutCharacterBindings(NSString *character, UInt32 carbonModifiers, CFDataRef layout, UInt32 keyboardType) {
     NSMutableOrderedSet<TSShortcutBinding *> *bindings = [NSMutableOrderedSet orderedSet];
     if (character.length != 1 || !layout) return @[];
+    const NSEventModifierFlags shift = NSEventModifierFlagShift, option = NSEventModifierFlagOption;
     for (UInt16 code = 0; code < 128; code++) {
         if (TSFunctionKeyForCode(code)) continue;
         // A key that types a control character by itself is left out, though one of them types / with Shift on a
         // US layout: its spellings, such as ⌘/ without Shift, would take keys of other commands. A dead key, or one
-        // that types a character outside the BMP, still counts by what it types with Shift.
+        // that types a character outside the BMP, still counts by what it types with Shift or Option.
         NSString *plain = TSRestorationCharacters(layout, code, 0, keyboardType);
         unichar first = plain.length == 1 ? [plain characterAtIndex:0] : 0x20;
         if (first < 0x20 || first == 0x7f) continue;
-        if (![plain isEqual:character] &&
-            ![TSRestorationCharacters(layout, code, NSEventModifierFlagShift, keyboardType) isEqual:character]) continue;
-        [bindings addObjectsFromArray:TSSystemShortcutBindings(code, carbonModifiers, layout, keyboardType)];
+        // The key is pressed with the shortcut's modifiers and those the character needs on this layout: a set of
+        // modifiers counts only when no smaller one types the character on the same key.
+        NSMutableArray<NSNumber *> *typing = [NSMutableArray array];
+        for (NSNumber *needed in @[@0, @(shift), @(option), @(shift | option)]) {
+            NSEventModifierFlags flags = needed.unsignedIntegerValue;
+            BOOL smaller = NO;
+            for (NSNumber *found in typing) if ((found.unsignedIntegerValue & flags) == found.unsignedIntegerValue) smaller = YES;
+            if (smaller || ![TSRestorationCharacters(layout, code, flags, keyboardType) isEqual:character]) continue;
+            [typing addObject:needed];
+            [bindings addObjectsFromArray:TSSystemShortcutBindings(code, carbonModifiers | TSCarbonFromFlags(flags), layout, keyboardType)];
+        }
     }
     return bindings.array;
 }
 
-// Show Help menu (⇧⌘/ by default) is the one shortcut of macOS that AppKit matches in the application, as the key of
-// the Help menu: by the character of its key, on any key that types it with or without Shift (/ on a US layout, 7 on
-// a German one, : on a French one, / of the keypad), and not by the key's place on the keyboard, where a French
-// layout has = and a German one -. macOS takes its other shortcuts by the key's place.
-static const NSInteger TSShowHelpMenuShortcut = 98;
+// Two shortcuts of macOS are matched by AppKit in the application, as keys of its own: Show Help menu (⇧⌘/ by
+// default) and Move focus to next window (⌘` by default). AppKit matches them by the character of their key, on any
+// key that types it, with the modifiers it needs on the layout (/ on a US layout and ⇧7 on a German one; @ given to
+// Move focus to next window is ⇧2 on a US layout and ⌥L on a German one), and not by the key's place on the
+// keyboard. macOS takes its other shortcuts by the key's place.
+static NSSet<NSNumber *> *TSCharacterShortcuts(void) { return [NSSet setWithObjects:@27, @98, nil]; }
 // The character System Settings saves with the key (its first parameter), or for the default key, the character
 // of that key on a US layout, where System Settings' tables place it. nil for a key without a character.
-static NSString *TSShowHelpMenuCharacter(UInt16 code, NSDictionary *saved) {
-    id value = saved[@(TSShowHelpMenuShortcut).stringValue];
+static NSString *TSShortcutCharacter(NSNumber *number, UInt16 code, NSDictionary *saved) {
+    id value = saved[number.stringValue];
     NSDictionary *entry = [value isKindOfClass:NSDictionary.class] ? value : nil;
     NSArray *parameters = entry[@"value"][@"parameters"];
     if ([entry[@"enabled"] boolValue] && [parameters isKindOfClass:NSArray.class] && parameters.count >= 3 &&
@@ -199,8 +209,8 @@ NSArray<NSDictionary *> *TSSystemShortcutEntriesFrom(NSArray *hotKeys, NSDiction
             entry[@"name"] = localize(english[0]);
             if (english[1].length) entry[@"category"] = localize(english[1]);
         }
-        if ([number isEqual:@(TSShowHelpMenuShortcut)]) {
-            NSString *character = TSShowHelpMenuCharacter(code, saved);
+        if (number != nil && [TSCharacterShortcuts() containsObject:number]) {
+            NSString *character = TSShortcutCharacter(number, code, saved);
             if (character.length) entry[@"character"] = character;
         }
         [entries addObject:entry];
