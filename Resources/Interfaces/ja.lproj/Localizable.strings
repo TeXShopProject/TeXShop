@@ -323,6 +323,7 @@
 "Run Script" = "スクリプトを実行";
 "Add" = "追加";
 "Delete" = "削除";
+"Letters" = "文字";
 "Symbols" = "記号";
 "Display" = "表示";
 "Typed As" = "書き方";
@@ -718,6 +719,7 @@
 "Move to Row %ld, Column %ld" = "%ld行%ld列に移動";
 "Shapes" = "字形";
 "Show LaTeX Panel" = "LaTeXパネルを表示";
+"Always Show Button Outlines" = "ボタンの枠を常に表示";
 "%@ (%lu)" = "%@（%lu）";
 "Choose" = "選ぶ";
 "Content" = "内容";

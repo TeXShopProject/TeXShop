@@ -894,11 +894,14 @@ static void CheckWidthRules(TSLaTeXPanelController *panel, NSWindow *w, NSString
     [defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
     // The rule alone (§6, the example of §4.6): a floor of 116 with a title of 100 without the chevron and one of 88
     // with it: 116 and 115, the cell 116.
-    Expect([TSLaTeXPanelLayout cellWidthForCandidates:@[@(100 + 16), @(88 + 16 + 11)] floorWidth:116 leastWidth:57 columns:6 maximumGroupWidth:CGFLOAT_MAX] == 116
-           && [TSLaTeXPanelLayout cellWidthForCandidates:@[@(100 + 16), @(88 + 16 + 11)] floorWidth:0 leastWidth:57 columns:6 maximumGroupWidth:CGFLOAT_MAX] == 116
-           && [TSLaTeXPanelLayout cellWidthForCandidates:@[@300] floorWidth:116 leastWidth:57 columns:6 maximumGroupWidth:CGFLOAT_MAX] == 180
-           && [TSLaTeXPanelLayout cellWidthForCandidates:@[] floorWidth:116 leastWidth:57 columns:6 maximumGroupWidth:CGFLOAT_MAX] == 116,
+    Expect([TSLaTeXPanelLayout cellWidthForCandidates:@[@(100 + 16), @(88 + 16 + 11)] floorWidth:116 leastWidth:57 columns:2 maximumGroupWidth:CGFLOAT_MAX] == 116
+           && [TSLaTeXPanelLayout cellWidthForCandidates:@[@(100 + 16), @(88 + 16 + 11)] floorWidth:0 leastWidth:57 columns:2 maximumGroupWidth:CGFLOAT_MAX] == 116
+           && [TSLaTeXPanelLayout cellWidthForCandidates:@[@300] floorWidth:116 leastWidth:57 columns:2 maximumGroupWidth:CGFLOAT_MAX] == 180
+           && [TSLaTeXPanelLayout cellWidthForCandidates:@[] floorWidth:116 leastWidth:57 columns:2 maximumGroupWidth:CGFLOAT_MAX] == 116,
            name(@"widths: max(floor, candidates), at most 180"));
+    // A page of words is no wider than 520 points: six cells of 116 are made (520 - 5 x 4) / 6 = 83 wide.
+    Expect([TSLaTeXPanelLayout cellWidthForCandidates:@[] floorWidth:116 leastWidth:57 columns:6 maximumGroupWidth:CGFLOAT_MAX] == 83,
+           name(@"widths: a page of words at most 520 points wide"));
     (void)w;
 }
 

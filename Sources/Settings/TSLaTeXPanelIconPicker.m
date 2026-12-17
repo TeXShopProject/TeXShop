@@ -179,7 +179,7 @@ static const NSSize TSIconCellSize = {63, 44};
 @interface TSLaTeXPanelIconPicker () <NSSearchFieldDelegate>
 @property (strong) TSLaTeXPanelCatalog *catalog;
 @property (copy, nullable) NSString *language;
-@property (readwrite, copy) NSArray<NSString *> *latexNames, *symbolNames;
+@property (readwrite, copy) NSArray<NSString *> *latexNames, *letterNames, *symbolNames;
 // The commands of the shapes with each picture of the panel; the name and command of each template and symbol.
 @property (copy) NSDictionary<NSString *, NSArray<NSString *> *> *filterTexts;
 @property (copy) NSDictionary<NSString *, NSString *> *toolTips;
@@ -207,6 +207,13 @@ static const NSSize TSIconCellSize = {63, 44};
 - (void)collectIcons
 {
 	NSMutableArray<NSString *> *latex = [NSMutableArray array], *symbols = [NSMutableArray array];
+	// The pictures of the letters: those a shape of Greek or International shows.
+	NSMutableSet<NSString *> *letters = [NSMutableSet set];
+	for (NSString *group in @[TSLaTeXPanelGroupGreek, TSLaTeXPanelGroupInternational])
+		for (TSLaTeXPanelButton *button in [self.catalog defaultButtonsOfGroup:group])
+			for (TSLaTeXPanelShape *shape in button.shapes)
+				if (shape.pictureName != nil)
+					[letters addObject:shape.pictureName];
 	NSMutableDictionary<NSString *, NSMutableArray<NSString *> *> *texts = [NSMutableDictionary dictionary];
 	NSMutableDictionary<NSString *, NSString *> *tips = [NSMutableDictionary dictionary];
 	NSCharacterSet *spaces = [NSCharacterSet whitespaceAndNewlineCharacterSet];
@@ -226,6 +233,11 @@ static const NSSize TSIconCellSize = {63, 44};
 			}
 	for (NSString *picture in latex)
 		tips[picture] = [texts[picture] componentsJoinedByString:@"\n"];
+	NSMutableArray<NSString *> *letterNames = [NSMutableArray array];
+	for (NSString *picture in latex)
+		if ([letters containsObject:picture])
+			[letterNames addObject:picture];
+	[latex removeObjectsInArray:letterNames];
 	// The names of the generic icons are in Japanese: the tooltips show them in Japanese only.
 	BOOL japanese = [self.language isEqualToString:@"ja"];
 	for (NSDictionary<NSString *, NSString *> *icon in TSLaTeXPanelPictures.genericTemplateIcons) {
@@ -254,6 +266,7 @@ static const NSSize TSIconCellSize = {63, 44};
 		tips[name] = japanese && [icon[TSLaTeXPanelIconLabelKey] length] ? [NSString stringWithFormat:@"%@\n%@", icon[TSLaTeXPanelIconLabelKey], symbol] : symbol;
 	}
 	self.latexNames = latex;
+	self.letterNames = letterNames;
 	self.symbolNames = symbols;
 	self.filterTexts = texts;
 	self.toolTips = tips;
@@ -269,7 +282,7 @@ static const NSSize TSIconCellSize = {63, 44};
 	NSString *wanted = [command stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 	if ([wanted length] == 0)
 		return nil;
-	for (NSString *name in self.latexNames)
+	for (NSString *name in [self.latexNames arrayByAddingObjectsFromArray:self.letterNames])
 		if (![name hasPrefix:@"tpl-"] && [self.filterTexts[name] containsObject:wanted])
 			return name;
 	return nil;
@@ -290,9 +303,10 @@ static const NSSize TSIconCellSize = {63, 44};
 
 	NSSegmentedControl *kind = [NSSegmentedControl segmentedControlWithLabels:@[
 		NSLocalizedString(@"LaTeX", @"Settings › LaTeX Panel, the sheet of icons: the pictures of the panel and the templates of formulas"),
+		NSLocalizedString(@"Letters", @"Settings › LaTeX Panel, the sheet of icons: the pictures of Greek and International"),
 		NSLocalizedString(@"Symbols", @"Settings › LaTeX Panel, the sheet of icons: the SF Symbols")]
 															  trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(kindChanged:)];
-	kind.frame = top(20, 16, 160, 24);
+	kind.frame = top(20, 16, 240, 24);
 	kind.selectedSegment = 0;
 	kind.identifier = @"latexpanel.icons.kind";
 	[content addSubview:kind];
@@ -335,12 +349,14 @@ static const NSSize TSIconCellSize = {63, 44};
 
 - (TSLaTeXPanelIconKind)kind
 {
-	return self.kindControl.selectedSegment == 1 ? TSLaTeXPanelIconKindSymbols : TSLaTeXPanelIconKindLaTeX;
+	NSInteger segment = self.kindControl.selectedSegment;
+	return segment == 2 ? TSLaTeXPanelIconKindSymbols : segment == 1 ? TSLaTeXPanelIconKindLetters : TSLaTeXPanelIconKindLaTeX;
 }
 
 - (void)showNamesOfKind
 {
-	self.grid.names = self.kind == TSLaTeXPanelIconKindSymbols ? self.symbolNames : self.latexNames;
+	TSLaTeXPanelIconKind kind = self.kind;
+	self.grid.names = kind == TSLaTeXPanelIconKindSymbols ? self.symbolNames : kind == TSLaTeXPanelIconKindLetters ? self.letterNames : self.latexNames;
 	[self.grid relayout];
 	[self.grid scrollToSelection];
 	[self updateChooseButton];
@@ -363,7 +379,8 @@ static const NSSize TSIconCellSize = {63, 44};
 	self.searchField.stringValue = @"";
 	self.grid.filter = @"";
 	NSString *chosen = current ?: [self pictureMatchingCommand:command];
-	self.kindControl.selectedSegment = [chosen hasPrefix:@"sf:"] ? 1 : 0;
+	self.kindControl.selectedSegment = [chosen hasPrefix:@"sf:"] ? TSLaTeXPanelIconKindSymbols
+		: chosen != nil && [self.letterNames containsObject:chosen] ? TSLaTeXPanelIconKindLetters : TSLaTeXPanelIconKindLaTeX;
 	self.grid.selectedName = chosen;
 	[self showNamesOfKind];
 }

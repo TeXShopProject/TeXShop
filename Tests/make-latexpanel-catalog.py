@@ -59,7 +59,7 @@ CATALOG = root / 'Resources/LaTeXPanel/DefaultButtons.plist'
 BUNDLED = root / 'Tests/Fixtures/LaTeXPanelBundledCompletion.plist'
 FORMER_DOCUMENT = root / 'Tests/Fixtures/LaTeXPanelFormerDocumentButtons.plist'
 SURVEY = ['TeXShop 3.92', 'TeXShop 4.25', 'TeXShop 4.41.1 (in-house)', 'TeXShop 5.58', 'TeXShop 6.00']
-LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第24版.json'
+LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第25版.json'
 DEFAULT_LAYOUT = root.parent / 'TeXShop-audit' / LAYOUT_NAME
 # The layout file the fixed numbers of the specification are of (the catalog checked against): not the one shipped.
 REFERENCE_LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第21版.json'
@@ -76,7 +76,7 @@ IMAGE_KINDS = ('existing', 'redraw', 'new', 'shared', 'reuse', 'none')
 # The pages of the lower row of the panel begin with this group; those before it are in the upper row.
 FIRST_LOWER = 'Functions'
 # The pages of symbols, shown by pictures; their cells keep their size.
-SYMBOL_PAGES = ('Math', 'Greek', 'Symbols', 'ArrowsLogic')
+SYMBOL_PAGES = ('Math', 'Greek', 'Symbols', 'ArrowsLogic', 'International')
 # The key of the custom buttons in completion.plist of the former versions: the only group migration takes.
 LEGACY_CUSTOM_KEY = 'Customized'
 # The custom buttons the former versions came with (completion.plist, up to 6.00).
