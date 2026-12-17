@@ -181,5 +181,127 @@ int main(void) { @autoreleasepool {
     [store refreshMenu];
     CHECK(other.item.keyEquivalent.length == 0 && [third.item.keyEquivalent isEqual:@"q"], "Back on the US layout without reading macOS again, the menu follows the layout");
     [TSSystemShortcuts setLayoutProvider:nil];
+
+    // Show Help menu is matched by AppKit by the character of its key, on any key that types it with or without Shift,
+    // not by the key's place: on a French layout the place of / is =, and ⇧⌘= (Zoom In) still reaches TeXShop.
+    {
+        CFDataRef german = Layout(@"com.apple.keylayout.German");
+        CHECK(german != NULL, "The German layout is at hand");
+        UInt32 helpModifiers = cmdKey | shiftKey;
+        NSArray *usHelp = TSSystemShortcutCharacterBindings(@"/", helpModifiers, us, ansi);
+        CHECK([usHelp containsObject:TSBinding(@"/", cmd | shift)] && [usHelp containsObject:TSBinding(@"?", cmd)],
+              "On a US layout Show Help menu is ⇧⌘/, also spelled ⌘?");
+        CHECK([[NSSet setWithArray:TSSystemShortcutBindings(44, helpModifiers, us, ansi)] isSubsetOfSet:[NSSet setWithArray:usHelp]],
+              "On a US layout Show Help menu keeps the key it had by its place");
+        // A key given to Show Help menu is looked for in the same way: a dead key, or a key that types a character
+        // outside the BMP, counts by what it types with Shift (! at the place of = on a US keyboard, Swiss German, and
+        // at the place of 2, Adlam QWERTY).
+        CFDataRef swissGerman = Layout(@"com.apple.keylayout.SwissGerman"), adlam = Layout(@"com.apple.keylayout.Adlam-QWERTY");
+        CHECK(swissGerman != NULL && adlam != NULL, "The Swiss German and Adlam QWERTY layouts are at hand");
+        CHECK([[NSSet setWithArray:TSSystemShortcutBindings(30, helpModifiers, swissGerman, ansi)] isSubsetOfSet:
+               [NSSet setWithArray:TSSystemShortcutCharacterBindings(@"!", helpModifiers, swissGerman, ansi)]] &&
+              TSSystemShortcutBindings(30, helpModifiers, swissGerman, ansi).count > 0,
+              "A dead key that types the character of Show Help menu with Shift is its key");
+        CHECK([[NSSet setWithArray:TSSystemShortcutBindings(18, helpModifiers, adlam, ansi)] isSubsetOfSet:
+               [NSSet setWithArray:TSSystemShortcutCharacterBindings(@"!", helpModifiers, adlam, ansi)]] &&
+              TSSystemShortcutBindings(18, helpModifiers, adlam, ansi).count > 0,
+              "A key that types a character outside the BMP and the character of Show Help menu with Shift is its key");
+        UInt32 iso = KeyboardType(kKeyboardISO);
+        for (NSNumber *type in @[@(ansi), @(iso), @(jis)]) {
+            NSArray *typed = TSSystemShortcutCharacterBindings(@"/", helpModifiers, us, type.unsignedIntValue);
+            CHECK(![typed containsObject:TSBinding(@"/", cmd)], "On a US layout ⌘/ without Shift is not Show Help menu, on ANSI, ISO and JIS keyboards");
+        }
+        NSArray *frenchHelp = TSSystemShortcutCharacterBindings(@"/", helpModifiers, french, ansi);
+        CHECK([frenchHelp containsObject:TSBinding(@":", cmd | shift)], "On a French layout Show Help menu is ⇧⌘:, the key that types /");
+        CHECK(![frenchHelp containsObject:TSBinding(@"=", cmd | shift)] && ![frenchHelp containsObject:TSBinding(@"+", cmd)],
+              "On a French layout Show Help menu is not ⇧⌘=, the place of / on a US layout");
+        CHECK(![frenchHelp containsObject:TSBinding(@"?", cmd)] && ![frenchHelp containsObject:TSBinding(@",", cmd | shift)],
+              "On a French layout Show Help menu is not ⌘?, the key that types ?");
+        NSArray *germanHelp = TSSystemShortcutCharacterBindings(@"/", helpModifiers, german, ansi);
+        CHECK([germanHelp containsObject:TSBinding(@"7", cmd | shift)], "On a German layout Show Help menu is ⇧⌘7, the key that types /");
+        CHECK(![germanHelp containsObject:TSBinding(@"-", cmd | shift)] && ![germanHelp containsObject:TSBinding(@"_", cmd)] &&
+              ![germanHelp containsObject:TSBinding(@"?", cmd)], "On a German layout Show Help menu is neither ⇧⌘- nor ⌘?");
+        CHECK(TSSystemShortcutCharacterBindings(@"", helpModifiers, us, ansi).count == 0 && TSSystemShortcutCharacterBindings(@"/", helpModifiers, NULL, ansi).count == 0,
+              "Without a character or a layout, Show Help menu has no key");
+
+        NSArray *helpTables = @[@{@"items": @[@{@"name": @"DO_NOT_LOCALIZE: Keyboard", @"elements": @[
+            @{@"name": @"DO_NOT_LOCALIZE: Show Help menu", @"key": @44, @"modifier": @1179648, @"sybmolichotkey": @98}]}]}];
+        NSArray *help = TSSystemShortcutEntriesFrom(@[hot(44, cmdKey | shiftKey, YES)], @{}, helpTables, localize);
+        CHECK(help.count == 1 && [help.firstObject[@"character"] isEqual:@"/"], "Show Help menu has the character of its default key, /");
+        NSDictionary *moved = @{@"98": @{@"enabled": @YES, @"value": @{@"parameters": @[@104, @4, @(1048576 | 524288)]}}};
+        help = TSSystemShortcutEntriesFrom(@[hot(4, cmdKey | optionKey, YES)], moved, helpTables, localize);
+        CHECK(help.count == 1 && [help.firstObject[@"character"] isEqual:@"h"], "Show Help menu given another key has that key's character");
+        NSDictionary *function = @{@"98": @{@"enabled": @YES, @"value": @{@"parameters": @[@65535, @122, @(1048576)]}}};
+        help = TSSystemShortcutEntriesFrom(@[hot(122, cmdKey, YES)], function, helpTables, localize);
+        CHECK(help.count == 1 && help.firstObject[@"character"] == nil, "Show Help menu on a key without a character goes by the key's place");
+        NSDictionary *malformed = @{@"98": @{@"enabled": @YES, @"value": @{@"parameters": @[@"47", @44, @1179648]}}};
+        help = TSSystemShortcutEntriesFrom(@[hot(44, cmdKey | shiftKey, YES)], malformed, helpTables, localize);
+        CHECK(help.count == 1 && help.firstObject[@"character"] == nil, "A saved key of Show Help menu that is not a number gives no character");
+        NSArray *others = TSSystemShortcutEntriesFrom(@[hot(19, controlKey, YES)], @{}, tables, localize);
+        CHECK(others.count == 1 && others.firstObject[@"character"] == nil, "Other shortcuts of macOS go by the key's place");
+
+        NSMenu *helpMenu = [[NSMenu alloc] initWithTitle:@"Main"];
+        NSMenuItem *view = [[NSMenuItem alloc] initWithTitle:@"View" action:nil keyEquivalent:@""]; view.submenu = [[NSMenu alloc] initWithTitle:@"View"]; [helpMenu addItem:view];
+        NSMenuItem *zoomIn = Item(@"zoomIn", @"=", cmd | shift), *colon = Item(@"colon", @":", cmd | shift), *slash = Item(@"slash", @"/", cmd | shift), *question = Item(@"question", @"?", cmd);
+        for (NSMenuItem *item in @[zoomIn, colon, slash, question]) { item.allowsAutomaticKeyEquivalentLocalization = NO; [view.submenu addItem:item]; }
+        system = @[@{@"code": @44, @"modifiers": @(cmdKey | shiftKey), @"name": @"Show Help menu", @"category": @"Keyboard", @"character": @"/"}];
+        layoutName = @"French"; layoutData = french;
+        [TSSystemShortcuts setLayoutProvider:^(NSString **name, CFDataRef *data, UInt32 *type) { *name = layoutName; *data = layoutData; *type = ansi; }];
+        [TSSystemShortcuts reload];
+        TSShortcutStore *helpStore = [[TSShortcutStore alloc] initWithMenu:helpMenu defaults:(NSUserDefaults *)[SystemMemoryDefaults new]];
+        CHECK([zoomIn.keyEquivalent isEqual:@"="] && [helpStore systemShortcutTakingCommand:Command(helpStore, @"zoomIn")] == nil,
+              "On a French layout Zoom In keeps ⇧⌘=, the place of / on a US layout");
+        CHECK(colon.keyEquivalent.length == 0 && [[helpStore systemShortcutTakingCommand:Command(helpStore, @"colon")].name isEqual:@"Show Help menu"],
+              "On a French layout Show Help menu takes ⇧⌘:");
+        CHECK([question.keyEquivalent isEqual:@"?"], "On a French layout ⌘? reaches TeXShop");
+        CHECK(slash.keyEquivalent.length == 0, "On a French layout ⇧⌘/ is the same key as ⇧⌘:, which Show Help menu takes");
+
+        // With shortcuts customized in Settings › Keyboard, on the French layout.
+        TSShortcutCommand *zoomInCommand = Command(helpStore, @"zoomIn"), *colonCommand = Command(helpStore, @"colon");
+        TSShortcutPaneController *helpPane = [[TSShortcutPaneController alloc] initWithShortcuts:[TSKeyboardShortcuts new]];
+        helpPane.store = helpStore;
+        CHECK([[helpPane systemReasonForCommand:colonCommand] containsString:@"Show Help menu"] && [helpPane systemReasonForCommand:zoomInCommand] == nil,
+              "Settings warns about the key Show Help menu takes, and not about Zoom In");
+        CHECK([[helpStore conflictForKey:@":" modifiers:cmd | shift except:zoomInCommand.item restoring:nil] length] > 0,
+              "Another command cannot take the key Show Help menu takes while a command keeps it");
+        CHECK([helpStore setKey:@"k" modifiers:cmd forCommand:colonCommand] == nil && [colon.keyEquivalent isEqual:@"k"] &&
+              [helpStore systemShortcutTakingCommand:colonCommand] == nil, "A command whose key Show Help menu takes can be given another key");
+        CHECK([helpStore setKey:@":" modifiers:cmd | shift forCommand:zoomInCommand] == nil && zoomIn.keyEquivalent.length == 0 &&
+              [[helpStore systemShortcutTakingCommand:zoomInCommand].name isEqual:@"Show Help menu"] &&
+              [helpStore.overrides[zoomInCommand.commandID] isEqual:TSBinding(@":", cmd | shift)] &&
+              [[helpStore displayKeyForCommand:zoomInCommand] isEqual:[TSShortcutStore displayKey:@":" modifiers:cmd | shift]],
+              "The key of Show Help menu recorded for Zoom In is saved, kept out of the menu and warned about");
+        NSArray *helpMacro = @[@{@"path": @"Macros › Colon", @"key": @":", @"modifiers": @(cmd | shift)}];
+        TSShortcutStore *sharedStore = [TSKeyboardShortcuts sharedController].store;
+        [[TSKeyboardShortcuts sharedController] setValue:helpStore forKey:@"store"];
+        CHECK([helpStore conflictsForMacroShortcuts:helpMacro].count > 0, "A macro meets the key of Show Help menu that Zoom In keeps");
+        [[TSKeyboardShortcuts sharedController] setValue:sharedStore forKey:@"store"];
+        CHECK([helpStore setKey:@"=" modifiers:cmd | shift forCommand:zoomInCommand] == nil && [zoomIn.keyEquivalent isEqual:@"="] &&
+              [helpStore systemShortcutTakingCommand:zoomInCommand] == nil, "⇧⌘= recorded for Zoom In is in the menu");
+        CHECK([helpStore setKey:@":" modifiers:cmd | shift forCommand:zoomInCommand] == nil && [helpStore restoreCommand:zoomInCommand] == nil &&
+              [zoomIn.keyEquivalent isEqual:@"="] && zoomIn.keyEquivalentModifierMask == (cmd | shift) && helpStore.overrides[zoomInCommand.commandID] == nil &&
+              [helpStore systemShortcutTakingCommand:zoomInCommand] == nil, "Restoring Zoom In brings ⇧⌘= back to the menu, with no warning");
+        CHECK([helpStore restoreCommand:colonCommand] == nil && colon.keyEquivalent.length == 0 &&
+              [[helpStore systemShortcutTakingCommand:colonCommand].name isEqual:@"Show Help menu"], "Restoring a default that Show Help menu takes keeps it out of the menu again");
+        [helpStore restoreAll];
+        CHECK([zoomIn.keyEquivalent isEqual:@"="] && colon.keyEquivalent.length == 0 && slash.keyEquivalent.length == 0 && [question.keyEquivalent isEqual:@"?"],
+              "Restore All gives the same keys as the defaults");
+
+        // The same menu on a German and on a US layout.
+        layoutName = @"German"; layoutData = german;
+        [TSSystemShortcuts reload]; [helpStore refreshMenu];
+        CHECK([zoomIn.keyEquivalent isEqual:@"="] && [colon.keyEquivalent isEqual:@":"] && [question.keyEquivalent isEqual:@"?"] && slash.keyEquivalent.length == 0,
+              "On a German layout Show Help menu takes ⇧⌘/ (⇧⌘7) and none of the other keys");
+        layoutName = @"US"; layoutData = us;
+        [TSSystemShortcuts reload]; [helpStore refreshMenu];
+        CHECK([zoomIn.keyEquivalent isEqual:@"="] && [colon.keyEquivalent isEqual:@":"], "On a US layout ⇧⌘= and ⇧⌘: reach TeXShop");
+        CHECK(slash.keyEquivalent.length == 0 && question.keyEquivalent.length == 0, "On a US layout Show Help menu takes ⇧⌘/, also spelled ⌘?");
+        CHECK([helpStore setKey:@"/" modifiers:cmd forCommand:zoomInCommand] == nil && [zoomIn.keyEquivalent isEqual:@"/"] &&
+              zoomIn.keyEquivalentModifierMask == cmd && [helpStore systemShortcutTakingCommand:zoomInCommand] == nil,
+              "On a US layout ⌘/ recorded without Shift is in the menu, with no warning");
+        [helpStore restoreCommand:zoomInCommand];
+        system = @[];
+        [TSSystemShortcuts reload]; [TSSystemShortcuts setLayoutProvider:nil];
+    }
     printf("system shortcuts: %d failures\n", failures);
 } return failures ? 1 : 0; }
