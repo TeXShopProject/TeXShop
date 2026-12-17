@@ -175,6 +175,8 @@
 	<array/>
 	<key>OtherTrashExtensions</key>
 	<array/>
+	<key>PanelsFloat</key>
+	<string>YES</string>
 	<key>ParensMatchingEnabled</key>
 	<string>1</string>
 	<key>PdfBack_A</key>

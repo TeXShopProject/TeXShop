@@ -18,7 +18,14 @@ root = Path(__file__).resolve().parents[1]
 interfaces = root / 'Resources/Interfaces'
 panel_source = source_file(root, 'TSLaTeXPanelController.m')
 layout_source = source_file(root, 'TSLaTeXPanelLayout.m')
+matrix_source = source_file(root, 'TSMatrixPanelController.m')
 MUTATIONS = {
+    # PanelsFloat: both panels float or are ordinary windows as it says, and follow it at once.
+    'the LaTeX Panel floats whatever PanelsFloat says': (panel_source, '	BOOL floats = setting && !self.settingsKey;', '	BOOL floats = !self.settingsKey;'),
+    'the LaTeX Panel hides while inactive whatever PanelsFloat says': (panel_source, '		[panel setHidesOnDeactivate:setting];', '		[panel setHidesOnDeactivate:YES];'),
+    'the ordinary LaTeX Panel counts as hidden while inactive': (panel_source, '(!self.applicationInactive || !self.hidesWhileInactive)', '!self.applicationInactive'),
+    'the Matrix Panel floats whatever PanelsFloat says': (matrix_source, '	BOOL floats = [[NSUserDefaults standardUserDefaults] boolForKey:PanelsFloatKey];', '	BOOL floats = YES;'),
+    'the Matrix Panel does not follow PanelsFloat': (matrix_source, '	[[NSUserDefaults standardUserDefaults] addObserver:self forKeyPath:PanelsFloatKey options:0 context:(void *)TSMatrixFloatingContext];\n	self.observesFloating = YES;\n', ''),
     # The pages as the catalog has them.
     'the pages stay as the nib has them': (panel_source, '	[self arrangePagesAsTheCatalog];\n', ''),
     'a row of pages in the wrong order': (panel_source, '		for (NSString *group in [catalog groupsOfTier:tier])\n',

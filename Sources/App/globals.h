@@ -310,6 +310,7 @@ extern NSString *EncodingAutoDetectionKey;
 extern NSString *LineBreakModeKey;
 extern NSString *TagSectionsKey;
 extern NSString *LPanelOutlinesKey;
+extern NSString *PanelsFloatKey;
 extern NSString *PanelOriginXKey;
 extern NSString *PanelOriginYKey;
 extern NSString *MPanelOriginXKey; //  MatrixPanel Addition by Jonas 1.32 Nov 28 03

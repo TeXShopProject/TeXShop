@@ -2177,6 +2177,90 @@ static void CheckStageThree(NSString *nib)
 	[NSNotificationCenter.defaultCenter removeObserver:panel];
 }
 
+// The card at the top of the pane, above the pages and the search field, in sight without scrolling and as wide as them
+// at every size: Keep the LaTeX Panel and the Matrix Panel on top (PanelsFloat), then Always Show Button Outlines
+// (LPanelOutlines the other way round), each title whole at the left of its row and its switch at the right end. Each
+// switch shows its setting, sets it and follows a change made elsewhere; the search of the whole settings finds both.
+static void CheckSwitchCard(void)
+{
+	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+	[defaults removeObjectForKey:@"PanelsFloat"];
+	[defaults removeObjectForKey:@"LPanelOutlines"];
+	NSWindow *window = nil;
+	TSLaTeXPanelPaneController *pane = MakePane(TSLaTeXPanelStore.sharedStore, defaults, &window);
+	NSSwitch *floating = pane.floatingSwitch;
+	NSSwitch *outlines = nil;
+	NSTextField *floatingLabel = nil, *outlinesLabel = nil;
+	for (NSView *view in floating.superview.subviews) {
+		if ([view.identifier isEqualToString:@"latexpanel.outlines"] && [view isKindOfClass:NSSwitch.class])
+			outlines = (NSSwitch *)view;
+		if ([view.identifier isEqualToString:@"latexpanel.panels-float.label"])
+			floatingLabel = (NSTextField *)view;
+		if ([view.identifier isEqualToString:@"latexpanel.outlines.label"])
+			outlinesLabel = (NSTextField *)view;
+	}
+	Check(floating != nil && outlines != nil && floatingLabel != nil && outlinesLabel != nil, @"The card has the two switches, each with its title");
+	if (floating == nil || outlines == nil || floatingLabel == nil || outlinesLabel == nil)
+		return;
+	BOOL bottomRowGone = YES;
+	for (NSView *view in pane.view.subviews)
+		if ([view.identifier isEqualToString:@"latexpanel.outlines"])
+			bottomRowGone = NO;
+	Check(bottomRowGone, @"Always Show Button Outlines is no longer beside Show LaTeX Panel at the bottom");
+	Check([floatingLabel.stringValue isEqualToString:@"Keep the LaTeX Panel and the Matrix Panel on top"] && [floating.accessibilityLabel isEqualToString:floatingLabel.stringValue]
+		  && [outlinesLabel.stringValue isEqualToString:@"Always Show Button Outlines"] && [outlines.accessibilityLabel isEqualToString:outlinesLabel.stringValue],
+		  @"Each row names its setting, and so does its switch for VoiceOver");
+	NSView *card = floating.superview;
+	while (card != nil && ![card.identifier isEqualToString:@"latexpanel.switches"])
+		card = card.superview;
+	NSView *upper = nil;
+	for (NSView *view in pane.view.subviews)
+		if ([view.identifier isEqualToString:@"latexpanel.groups.upper"])
+			upper = view;
+	for (NSValue *size in @[[NSValue valueWithSize:NSMakeSize(1040, 780)], [NSValue valueWithSize:NSMakeSize(1400, 1000)], [NSValue valueWithSize:NSMakeSize(880, 770)]]) {
+		[window setContentSize:size.sizeValue];
+		[window layoutIfNeeded];
+		NSRect (^in)(NSView *) = ^NSRect(NSView *view) { return [pane.view convertRect:view.bounds fromView:view]; };
+		NSRect cardFrame = card != nil ? in(card) : NSZeroRect, search = in(pane.searchField), pages = upper != nil ? upper.frame : NSZeroRect;
+		BOOL top = NSMinY(cardFrame) < 40 && NSMaxY(cardFrame) <= MIN(NSMinY(pages), NSMinY(search)) - 8;
+		BOOL wide = NSMinX(cardFrame) == NSMinX(pages) && fabs(NSMaxX(cardFrame) - NSMaxX(search)) < 1;
+		BOOL order = NSMaxY(in(floatingLabel)) <= NSMinY(in(outlinesLabel)) && NSMaxY(in(floating)) <= NSMinY(in(outlines));
+		BOOL rows = YES;
+		for (NSArray *row in @[@[floating, floatingLabel], @[outlines, outlinesLabel]]) {
+			NSRect toggle = in(row[0]), label = in(row[1]);
+			rows = rows && NSContainsRect(cardFrame, toggle) && NSContainsRect(cardFrame, label) && NSMaxX(label) <= NSMinX(toggle)
+				&& fabs(NSMaxX(toggle) + 12 - NSMaxX(cardFrame)) < 1 && fabs(NSMidY(toggle) - NSMidY(label)) < 1.5
+				&& [row[1] attributedStringValue].size.width <= NSWidth(label);
+		}
+		Check(top && wide && order && rows && NSMinY(in(pane.testDocument)) > NSMaxY(cardFrame),
+			  [NSString stringWithFormat:@"At %@ the card is at the top, above the pages and the search field, as wide as them; Keep … on top first, then Always Show Button Outlines, each title whole and its switch at the right end", NSStringFromSize(size.sizeValue)]);
+	}
+	Check([defaults boolForKey:@"PanelsFloat"] && floating.state == NSControlStateValueOn, @"Keep … on top is on by default, as the panels float");
+	Check(![defaults boolForKey:@"LPanelOutlines"] == (outlines.state == NSControlStateValueOn), @"Always Show Button Outlines shows LPanelOutlines the other way round");
+	for (NSArray *pair in @[@[floating, @"PanelsFloat", @NO], @[outlines, @"LPanelOutlines", @YES]]) {
+		NSSwitch *toggle = pair[0];
+		NSString *key = pair[1];
+		BOOL reversed = [pair[2] boolValue];
+		for (NSNumber *on in @[@NO, @YES]) {
+			toggle.state = on.boolValue ? NSControlStateValueOn : NSControlStateValueOff;
+			[toggle sendAction:toggle.action to:toggle.target];
+			Check([defaults boolForKey:key] == (on.boolValue != reversed), [NSString stringWithFormat:@"Turning the switch of %@ %@ sets it", key, on.boolValue ? @"on" : @"off"]);
+		}
+		[defaults setBool:!([defaults boolForKey:key]) forKey:key];
+		[NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+		Check((toggle.state == NSControlStateValueOn) == ([defaults boolForKey:key] != reversed), [NSString stringWithFormat:@"The switch follows %@ changed elsewhere", key]);
+		[defaults removeObjectForKey:key];
+	}
+	NSMutableSet<NSString *> *found = [NSMutableSet set];
+	for (TSSettingsSearchEntry *entry in [pane settingsSearchEntries])
+		if (([entry.targetIdentifier isEqualToString:@"latexpanel.panels-float"] && [entry.text isEqualToString:floatingLabel.stringValue])
+			|| ([entry.targetIdentifier isEqualToString:@"latexpanel.outlines"] && [entry.text isEqualToString:outlinesLabel.stringValue]))
+			[found addObject:entry.targetIdentifier];
+	Check(found.count == 2 && [pane showSearchTarget:@"latexpanel.panels-float"] && [pane showSearchTarget:@"latexpanel.outlines"],
+		  @"The search of the whole settings finds both switches by their titles and shows them");
+	[window close];
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
 	TSInstallAppKitIsolation();
 	[NSApplication sharedApplication];
@@ -2187,6 +2271,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 	DefaultOrder = @[MakeStandIn(TSTextEditorWindow.class)];
 	method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(orderedWindows)), (IMP)StandInOrderedWindows);
 	CheckSettingsPane();
+	CheckSwitchCard();
 	CheckPanel(@(argv[1]));
 	CheckInsertionOutcome(@(argv[1]));
 	CheckStageThree(@(argv[1]));
