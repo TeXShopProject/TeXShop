@@ -960,6 +960,16 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 		listedShapeCount:[button.shapes count] enabled:face.enabled];
 }
 
+// Whether `title` is one TeXShop gives a shape of `button`, not one the user has given.
+- (BOOL)isDefaultTitle:(NSString *)title ofButton:(TSLaTeXPanelButton *)button
+{
+	TSLaTeXPanelButton *original = [self.store.catalog defaultButtonWithIdentifier:button.identifier];
+	for (TSLaTeXPanelShape *shape in original.shapes)
+		if ([[self titleOf:[original buttonWithChosenShapeIdentifier:shape.identifier]] isEqual:title])
+			return YES;
+	return NO;
+}
+
 // The sizes of the cells as the panel makes them.
 - (NSSize)cellSizeOfGroup:(NSString *)group
 {
@@ -976,8 +986,15 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 		if ([one isEqualToString:TSLaTeXPanelGroupCustomized] || ![[TSLaTeXPanelLayout groupsOfWords] containsObject:one])
 			continue;
 		NSMutableArray<NSNumber *> *widths = [NSMutableArray array];
-		for (TSLaTeXPanelButton *button in [self.store buttonsOfGroup:one])
-			[widths addObject:@([TSLaTeXPanelLayout candidateWidthOfTitle:[self titleOf:button] font:font hasVariant:[button.usableShapes count] >= 2])];
+		CGFloat widestDefault = [TSLaTeXPanelLayout widestDefaultTitleWidthForColumns:[catalog columnsOfGroup:one]];
+		for (TSLaTeXPanelButton *button in [self.store buttonsOfGroup:one]) {
+			NSString *title = [self titleOf:button];
+			CGFloat candidate = [TSLaTeXPanelLayout candidateWidthOfTitle:title font:font hasVariant:[button.usableShapes count] >= 2];
+			// A title TeXShop comes with widens the page only so far; one the user has given, as before.
+			if (!TSLaTeXPanelIsUserIdentifier(button.identifier) && [self isDefaultTitle:title ofButton:button])
+				candidate = MIN(candidate, widestDefault);
+			[widths addObject:@(candidate)];
+		}
 		candidates[one] = widths;
 		floors[one] = @([TSLaTeXPanelLayout floorWidthOfGroup:one catalog:catalog]);
 	}

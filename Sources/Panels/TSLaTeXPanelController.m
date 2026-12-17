@@ -529,6 +529,29 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 
 // The button a cell shows: the one TeXShop comes with in its place, else (in an empty place of a page) one of the
 // user's put there (§2.3 Placed). Nil for an empty place with nothing in it.
+// Whether `title` is one TeXShop gives a shape of the button at `tag` (in this language), not one the user has given.
+- (BOOL)isDefaultTitle:(NSString *)title ofTag:(NSInteger)tag inMatrix:(NSMatrix *)matrix
+{
+	TSLaTeXPanelCatalog *catalog = [TSLaTeXPanelStore sharedStore].catalog;
+	TSLaTeXPanelButton *button = [self buttonOfTag:tag inGroup:[self groupOfMatrix:matrix]];
+	TSLaTeXPanelButton *original = button != nil ? [catalog defaultButtonWithIdentifier:button.identifier] : nil;
+	NSString *language = catalog.currentLanguage;
+	for (TSLaTeXPanelShape *shape in original.shapes) {
+		TSLaTeXPanelButton *one = [original buttonWithChosenShapeIdentifier:shape.identifier];
+		if ([[self titleOfButton:one face:[catalog faceOfButton:one language:language] language:language] isEqual:title])
+			return YES;
+	}
+	return NO;
+}
+
+// The title of a button without a picture.
+- (NSString *)titleOfButton:(TSLaTeXPanelButton *)button face:(TSLaTeXPanelFace *)face language:(NSString *)language
+{
+	TSLaTeXPanelCatalog *catalog = [TSLaTeXPanelStore sharedStore].catalog;
+	NSString *title = face.pictureName == nil && [face.title length] ? face.title : [catalog nameOfButton:button language:language];
+	return [title length] ? title : TSLaTeXPanelCommandName(button.displayedShape.command ?: @"");
+}
+
 - (nullable TSLaTeXPanelButton *)buttonOfTag:(NSInteger)tag inGroup:(NSString *)group
 {
 	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
@@ -621,8 +644,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 			} else {
 				[cell setImage:nil];
 				[cell setImagePosition:NSNoImage];
-				NSString *title = face.pictureName == nil && [face.title length] ? face.title : [catalog nameOfButton:button language:language];
-				[cell setTitle:[title length] ? title : TSLaTeXPanelCommandName(button.displayedShape.command ?: @"")];
+				[cell setTitle:[self titleOfButton:button face:face language:language]];
 			}
 			[cell setEnabled:face.enabled];
 			[cell setAccessibilityElement:YES];
@@ -1793,9 +1815,13 @@ static NSRect TSUnionOfSubviews(NSView *view)
 			// middle in the cell the others make.
 			if (TSIsPlacedButton(cell))
 				continue;
-			// Each title with the chevron's corner only when its own button has one.
-			[candidates addObject:@([TSLaTeXPanelLayout candidateWidthOfTitle:[cell title] font:wordFont
-				hasVariant:[cell isKindOfClass:[TSLaTeXPanelVariantButtonCell class]]])];
+			// Each title with the chevron's corner only when its own button has one. A title TeXShop comes with widens
+			// the page only so far; one the user has given, as before.
+			CGFloat candidate = [TSLaTeXPanelLayout candidateWidthOfTitle:[cell title] font:wordFont
+				hasVariant:[cell isKindOfClass:[TSLaTeXPanelVariantButtonCell class]]];
+			if (!TSIsUserButton(cell) && [self isDefaultTitle:[cell title] ofTag:[cell tag] inMatrix:matrix])
+				candidate = MIN(candidate, [TSLaTeXPanelLayout widestDefaultTitleWidthForColumns:[matrix numberOfColumns]]);
+			[candidates addObject:@(candidate)];
 		}
 		CGFloat width = [TSLaTeXPanelLayout cellWidthForCandidates:candidates
 			floorWidth:[TSLaTeXPanelLayout floorWidthOfGroup:[self groupOfMatrix:matrix] catalog:catalog]
