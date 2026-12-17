@@ -81,6 +81,15 @@ with tempfile.TemporaryDirectory(prefix='texshop-system-shortcuts-') as td:
             ('held-key-dead', '        if (held != nil && held.shortcut == nil && !item.keyEquivalent.length && [pressed containsObject:held.binding]) return item;', '', 'The alternate\'s key still finds it'),
             ('held-warns', 'initWithBinding:[self shownBindingForCommand:command] shortcut:nil]', 'initWithBinding:[self shownBindingForCommand:command] shortcut:[taken objectForKey:item].shortcut]', 'The alternate keeps its key in Settings, with no warning'),
             ('monitor-skips', '    return [NSApp sendAction:item.action to:item.target from:item];', '    return NO;', 'The alternate\'s key still does its command'),
+            ('help-by-place', '        NSArray *bindings = character.length && !(modifiers & TSCarbonGlobe) ? TSSystemShortcutCharacterBindings(character, modifiers, data, type)', '        NSArray *bindings = NO ? TSSystemShortcutCharacterBindings(character, modifiers, data, type)', 'On a French layout Zoom In keeps ⇧⌘='),
+            ('help-no-character', '            if (character.length) entry[@"character"] = character;', '', 'Show Help menu has the character of its default key'),
+            ('help-saved-character-ignored', '        return c > 0x20 && c < 0x7f ? [NSString stringWithCharacters:&c length:1].lowercaseString : nil;', '        return c > 0x20 && c < 0x7f ? @"/" : nil;', 'Show Help menu given another key has that key'),
+            ('help-function-key-character', '        return c > 0x20 && c < 0x7f ? [NSString stringWithCharacters:&c length:1].lowercaseString : nil;', '        return [NSString stringWithCharacters:&c length:1];', 'Show Help menu on a key without a character'),
+            ('help-unshifted-only', "            ![TSRestorationCharacters(layout, code, NSEventModifierFlagShift, keyboardType) isEqual:character]) continue;", "            YES) continue;", 'On a French layout Show Help menu is ⇧⌘:'),
+            ('help-shifted-only', "        if (![plain isEqual:character] &&", "        if (YES &&", 'On a US layout Show Help menu is ⇧⌘/'),
+            ('help-any-key', "            ![TSRestorationCharacters(layout, code, NSEventModifierFlagShift, keyboardType) isEqual:character]) continue;", "            NO) continue;", 'On a French layout Show Help menu is not ⇧⌘='),
+            ('help-control-key-counted', '        if (first < 0x20 || first == 0x7f) continue;', '', 'On a US layout ⌘/ without Shift is not Show Help menu'),
+            ('help-dead-key-dropped', "        unichar first = plain.length == 1 ? [plain characterAtIndex:0] : 0x20;", "        unichar first = plain.length == 1 ? [plain characterAtIndex:0] : 0;", 'A dead key that types the character of Show Help menu with Shift is its key'),
             ('macro-misses-taken', '        if (item.submenu || item.action == TSMacroAction() || (!item.keyEquivalent.length && !taken)) return;', '        if (item.submenu || item.action == TSMacroAction() || !item.keyEquivalent.length) return;', 'A macro meets the key macOS takes as the command\'s'),
         ]:
             assert production.count(old) == 1, (name, production.count(old))
