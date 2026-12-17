@@ -34,7 +34,14 @@ layout_source = source_file(root, 'TSLaTeXPanelLayout.m')
 catalog_source = source_file(root, 'TSLaTeXPanelCatalog.m')
 picker_source = source_file(root, 'TSLaTeXPanelIconPicker.m')
 MUTATIONS = {
-    'the test document overlaps the editor under a short grid': (pane_source, 'box.origin.y = MAX(488 + gridExtra, NSMaxY(self.editorView.frame) + 8);', 'box.origin.y = 488 + gridExtra;'),
+    # Keep the LaTeX Panel and the Matrix Panel on top: at the top, setting PanelsFloat, following it, found by the search.
+    'the card of the switches below the test document': (pane_source, 'NSMakeRect(TSGridLeft, TSSwitchCardTop,', 'NSMakeRect(TSGridLeft, TSTop + 700,'),
+    'the floating switch sets nothing': (pane_source, '	[self.defaults setBool:self.floatingSwitch.state == NSControlStateValueOn forKey:TSPanelsFloatKey];', '	(void)self.floatingSwitch;'),
+    'the floating switch does not follow the setting': (pane_source, 'dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf updateFloatingSwitch]; });', '(void)weakSelf;'),
+    'the two rows of the card in the other order': (pane_source, 'top = (1 - index) * TSSwitchRowHeight;', 'top = index * TSSwitchRowHeight;'),
+    'the outlines switch sets nothing': (pane_source, '	[self.defaults setBool:self.outlinesButton.state != NSControlStateValueOn forKey:TSOutlinesKey];', '	(void)self.outlinesButton;'),
+    'the floating row not found by the search': (pane_source, '	[entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryLaTeXPanel target:@"latexpanel.panels-float"', '	if (NO) [entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryLaTeXPanel target:@"latexpanel.panels-float"'),
+    'the test document overlaps the editor under a short grid': (pane_source, 'box.origin.y = MAX(TSTop + 488 + gridExtra, NSMaxY(self.editorView.frame) + 8);', 'box.origin.y = TSTop + 488 + gridExtra;'),
     'the panel inserts in the source behind a test document in front': (panel_source, '	if (testDocument != nil)\n		return [(id<TSLaTeXPanelTestDocument>)', '	if (NO && testDocument != nil)\n		return [(id<TSLaTeXPanelTestDocument>)'),
     'a panel in front hides the test document behind it': (panel_source, "if (![window isVisible] || [window isKindOfClass:[NSPanel class]])", 'if (![window isVisible])'),
     'the settings name their panel button by the panel to be shown': (panel_source, '	TSLaTeXPanelLayout.panelOpen = panelOpen;', '	TSLaTeXPanelLayout.panelOpen = panelOpen || shown;'),

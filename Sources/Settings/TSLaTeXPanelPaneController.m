@@ -17,7 +17,9 @@ static NSPasteboardType const TSShapeRowType = @"org.texshop.latexpanel-shape-ro
 // The buttons are drawn as large as the grid allows, up to TSGridMagnification times their size on the panel. A wider
 // pane widens the grid and the editor in the same proportion (layoutPaneParts), and a taller one shares the height
 // added between the grid and the test document.
-static const CGFloat TSPaneWidth = 1000, TSPaneHeight = 730, TSLeastPaneWidth = 860, TSGridWidth = 620;
+// The card of the two switches is at the top, and the rest below it by TSTop.
+static const CGFloat TSPaneWidth = 1000, TSPaneHeight = 822, TSLeastPaneWidth = 860, TSGridWidth = 620;
+static const CGFloat TSSwitchCardTop = 16, TSSwitchRowHeight = 38, TSTop = 92;
 static const CGFloat TSGridLeft = 20, TSGridEditorGap = 24, TSEditorRight = 20;
 static const CGFloat TSGridMagnification = 3, TSGridHeight = 370, TSLeastGridHeight = 200;
 static const CGFloat TSTestDocumentHeight = 192, TSLeastTestDocumentHeight = 150;
@@ -72,6 +74,8 @@ static NSString *const TSFrontColumn = @"front", *const TSDisplayColumn = @"disp
 
 // The defaults key of Always Show Button Outlines, stored the other way round (NO shows them).
 static NSString *const TSOutlinesKey = @"LPanelOutlines";
+// The defaults key of Keep the LaTeX Panel and the Matrix Panel on top (globals PanelsFloatKey).
+static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 
 @interface TSLaTeXPanelPaneController () <NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate,
 	TSLaTeXPanelButtonGridDelegate, NSSearchFieldDelegate>
@@ -92,7 +96,8 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 @property (readwrite) NSButton *titleRadio, *iconRadio, *iconButton, *bottomButton, *testButton, *panelButton, *helpButton;
 // Always Show Button Outlines: LPanelOutlines the other way round (NO shows them), a setting of its own, apart from the
 // buttons (not restored with them) and usable while they are read only.
-@property (readwrite) NSButton *outlinesButton;
+@property (readwrite) NSSwitch *outlinesButton;
+@property (readwrite, nullable) NSSwitch *floatingSwitch;
 @property (readwrite) NSSegmentedControl *addRemoveControl;
 @property (readwrite) NSPopUpButton *insertButton;
 @property (readwrite) NSSearchField *searchField;
@@ -162,6 +167,8 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
 	if (_outlinesButton != nil)
 		[_defaults removeObserver:self forKeyPath:TSOutlinesKey context:(__bridge void *)TSOutlinesKey];
+	if (_floatingSwitch != nil)
+		[_defaults removeObserver:self forKeyPath:TSPanelsFloatKey context:(__bridge void *)TSPanelsFloatKey];
 }
 
 - (void)observeValueForKeyPath:(nullable NSString *)keyPath ofObject:(nullable id)object change:(nullable NSDictionary<NSKeyValueChangeKey, id> *)change context:(nullable void *)context
@@ -169,6 +176,9 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 	if (context == (__bridge void *)TSOutlinesKey) {
 		__weak TSLaTeXPanelPaneController *weakSelf = self;
 		dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf updateOutlinesButton]; });
+	} else if (context == (__bridge void *)TSPanelsFloatKey) {
+		__weak TSLaTeXPanelPaneController *weakSelf = self;
+		dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf updateFloatingSwitch]; });
 	} else
 		[super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
 }
@@ -212,6 +222,7 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 	self.paneHeight = height;
 	view.autoresizesSubviews = YES;
 	TSLaTeXPanelCatalog *catalog = self.store.catalog;
+	[self makeSwitchCardIn:view];
 
 	// The pages, in the two rows of the panel, each row as wide as the grid, its pages of equal widths.
 	NSMutableArray<NSSegmentedControl *> *choosers = [NSMutableArray array];
@@ -226,13 +237,13 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 		chooser.identifier = [choosers count] == 0 ? @"latexpanel.groups.upper" : @"latexpanel.groups.lower";
 		chooser.hidden = [row count] == 0;
 		chooser.segmentDistribution = NSSegmentDistributionFillEqually;
-		chooser.frame = NSMakeRect(20, [choosers count] == 0 ? 16 : 46, TSGridWidth, 24);
+		chooser.frame = NSMakeRect(20, TSTop + ([choosers count] == 0 ? 16 : 46), TSGridWidth, 24);
 		[view addSubview:chooser];
 		[choosers addObject:chooser];
 	}
 	self.groupChoosers = choosers;
 
-	NSSearchField *search = [[NSSearchField alloc] initWithFrame:NSMakeRect(W - 308, 30, 288, 24)];
+	NSSearchField *search = [[NSSearchField alloc] initWithFrame:NSMakeRect(W - 308, TSTop + 30, 288, 24)];
 	search.placeholderString = NSLocalizedString(@"Filter by Content or Title", @"Settings › LaTeX Panel: the placeholder of the search field of the buttons");
 	search.accessibilityLabel = search.placeholderString;
 	search.identifier = @"latexpanel.search";
@@ -243,7 +254,7 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 	search.autoresizingMask = NSViewMinXMargin;
 	[view addSubview:search];
 	self.searchField = search;
-	NSBox *line = [[NSBox alloc] initWithFrame:NSMakeRect(20, 82, W - 40, 1)];
+	NSBox *line = [[NSBox alloc] initWithFrame:NSMakeRect(20, TSTop + 82, W - 40, 1)];
 	// A line of one point drawn in the color of separators (a separator box has no height to lay out).
 	line.boxType = NSBoxCustom;
 	line.borderWidth = 0;
@@ -259,7 +270,7 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 	grid.delegate = self;
 	grid.identifier = @"latexpanel.grid";
 	self.grid = grid;
-	NSScrollView *gridScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 100, TSGridWidth, TSGridHeight)];
+	NSScrollView *gridScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, TSTop + 100, TSGridWidth, TSGridHeight)];
 	gridScroll.drawsBackground = NO;
 	gridScroll.hasHorizontalScroller = YES;
 	gridScroll.hasVerticalScroller = YES;
@@ -272,20 +283,12 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 	[self makeTestDocumentIn:view];
 
 	NSButton *panel = [self pushButton:@"" action:@selector(togglePanel:) identifier:@"latexpanel.show-panel"];
-	panel.frame = NSMakeRect(0, 688, [self panelButtonWidth], 32);
+	panel.frame = NSMakeRect(0, TSTop + 688, [self panelButtonWidth], 32);
 	// The bezel's left edge, not the frame's, in line with the left edge of the test document above.
 	panel.frame = NSOffsetRect(panel.frame, TSGridLeft - NSMinX([panel alignmentRectForFrame:panel.frame]), 0);
 	[view addSubview:panel];
 	self.panelButton = panel;
-	NSButton *outlines = [NSButton checkboxWithTitle:NSLocalizedString(@"Always Show Button Outlines", @"Settings › LaTeX Panel: LPanelOutlines")
-											  target:self action:@selector(toggleOutlines:)];
-	outlines.identifier = @"latexpanel.outlines";
-	[outlines sizeToFit];
-	[view addSubview:outlines];
-	self.outlinesButton = outlines;
-	[self updateOutlinesButton];
-	[self.defaults addObserver:self forKeyPath:TSOutlinesKey options:0 context:(__bridge void *)TSOutlinesKey];
-	NSButton *help = [[NSButton alloc] initWithFrame:NSMakeRect(W - 45, 692, 25, 25)];
+	NSButton *help = [[NSButton alloc] initWithFrame:NSMakeRect(W - 45, TSTop + 692, 25, 25)];
 	help.bezelStyle = NSBezelStyleHelpButton;
 	help.title = @"";
 	help.target = self;
@@ -302,6 +305,88 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 	view.afterMove = ^{ [weakSelf followClipView]; };
 	[self layoutPaneParts];
 	[self showSavedChoice];
+}
+
+// The two settings of the panels themselves, in a card at the top where they are seen without scrolling, drawn as the
+// cards of the other panes: Keep the LaTeX Panel and the Matrix Panel on top (PanelsFloat), then Always Show Button
+// Outlines (LPanelOutlines the other way round), each a row with a switch at its right end, a line between them.
+- (void)makeSwitchCardIn:(NSView *)view
+{
+	NSBox *card = [[NSBox alloc] initWithFrame:NSMakeRect(TSGridLeft, TSSwitchCardTop, TSPaneWidth - TSGridLeft - TSEditorRight, 2 * TSSwitchRowHeight)];
+	card.boxType = NSBoxCustom;
+	card.borderWidth = 0;
+	card.titlePosition = NSNoTitle;
+	card.contentViewMargins = NSZeroSize;
+	card.cornerRadius = NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 ? 12 : 10;
+	card.fillColor = [NSColor colorWithName:@"LaTeXPanelPaneCardFill" dynamicProvider:^NSColor *(NSAppearance *appearance) {
+		BOOL dark = [[appearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqualToString:NSAppearanceNameDarkAqua];
+		return [NSColor colorWithWhite:dark ? 1 : 0 alpha:dark ? 0.055 : 0.04];
+	}];
+	card.identifier = @"latexpanel.switches";
+	card.autoresizingMask = NSViewWidthSizable;
+	NSView *content = card.contentView;
+	content.autoresizesSubviews = YES;
+	self.floatingSwitch = [self switchRow:0 title:[self floatingTitle] identifier:@"latexpanel.panels-float" action:@selector(toggleFloating:) in:content];
+	self.outlinesButton = [self switchRow:1 title:NSLocalizedString(@"Always Show Button Outlines", @"Settings › LaTeX Panel: LPanelOutlines")
+							   identifier:@"latexpanel.outlines" action:@selector(toggleOutlines:) in:content];
+	NSBox *line = [[NSBox alloc] initWithFrame:NSMakeRect(12, TSSwitchRowHeight, NSWidth(card.frame) - 24, 1)];
+	line.boxType = NSBoxCustom;
+	line.borderWidth = 0;
+	line.fillColor = [NSColor separatorColor];
+	line.titlePosition = NSNoTitle;
+	line.contentViewMargins = NSZeroSize;
+	line.identifier = @"latexpanel.switches.separator";
+	line.autoresizingMask = NSViewWidthSizable;
+	[content addSubview:line];
+	[view addSubview:card];
+	[self updateFloatingSwitch];
+	[self updateOutlinesButton];
+	[self.defaults addObserver:self forKeyPath:TSPanelsFloatKey options:0 context:(__bridge void *)TSPanelsFloatKey];
+	[self.defaults addObserver:self forKeyPath:TSOutlinesKey options:0 context:(__bridge void *)TSOutlinesKey];
+}
+
+// A row of the card, counted from its top (the box's content view is not flipped): its title at the left, its switch at
+// the right end, both centered on the row.
+- (NSSwitch *)switchRow:(NSInteger)index title:(NSString *)title identifier:(NSString *)identifier action:(SEL)action in:(NSView *)content
+{
+	const CGFloat width = TSPaneWidth - TSGridLeft - TSEditorRight, top = (1 - index) * TSSwitchRowHeight;
+	NSSwitch *toggle = [[NSSwitch alloc] initWithFrame:NSZeroRect];
+	toggle.controlSize = NSControlSizeSmall;
+	[toggle sizeToFit];
+	toggle.target = self;
+	toggle.action = action;
+	toggle.identifier = identifier;
+	toggle.accessibilityLabel = title;
+	NSRect frame = toggle.frame;
+	frame.origin = NSMakePoint(width - 12 - NSWidth(frame), top + round((TSSwitchRowHeight - NSHeight(frame)) / 2));
+	toggle.frame = frame;
+	toggle.autoresizingMask = NSViewMinXMargin;
+	NSTextField *label = [NSTextField labelWithString:title];
+	label.font = [NSFont systemFontOfSize:NSFont.systemFontSize];
+	label.lineBreakMode = NSLineBreakByTruncatingTail;
+	label.identifier = [identifier stringByAppendingString:@".label"];
+	[label sizeToFit];
+	CGFloat labelHeight = NSHeight(label.frame);
+	label.frame = NSMakeRect(12, top + round((TSSwitchRowHeight - labelHeight) / 2), NSMinX(frame) - 16 - 12, labelHeight);
+	label.autoresizingMask = NSViewWidthSizable;
+	[content addSubview:label];
+	[content addSubview:toggle];
+	return toggle;
+}
+
+- (NSString *)floatingTitle
+{
+	return NSLocalizedString(@"Keep the LaTeX Panel and the Matrix Panel on top", @"Settings › LaTeX Panel: PanelsFloat");
+}
+
+- (void)updateFloatingSwitch
+{
+	self.floatingSwitch.state = [self.defaults boolForKey:TSPanelsFloatKey] ? NSControlStateValueOn : NSControlStateValueOff;
+}
+
+- (IBAction)toggleFloating:(id)sender
+{
+	[self.defaults setBool:self.floatingSwitch.state == NSControlStateValueOn forKey:TSPanelsFloatKey];
 }
 
 // The pane's width beyond the least shared by the grid and the editor in the proportion of their least widths, and its
@@ -349,24 +434,16 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 	// Below the grid and below the editor beside it, whichever ends lower: a grid shorter than the editor leaves the
 	// test document under the editor's fields.
 	NSRect box = self.testDocumentBox.frame;
-	const CGFloat boxBottom = 488 + TSTestDocumentHeight + dy;
-	box.origin.y = MAX(488 + gridExtra, NSMaxY(self.editorView.frame) + 8);
+	const CGFloat boxBottom = TSTop + 488 + TSTestDocumentHeight + dy;
+	box.origin.y = MAX(TSTop + 488 + gridExtra, NSMaxY(self.editorView.frame) + 8);
 	box.size.height = boxBottom - NSMinY(box);
 	self.testDocumentBox.frame = box;
 	for (NSView *below in @[self.panelButton ?: view, self.helpButton ?: view]) {
 		if (below == view)
 			continue;
 		NSRect frame = below.frame;
-		frame.origin.y = (below == self.panelButton ? 688 : 692) + dy;
+		frame.origin.y = TSTop + (below == self.panelButton ? 688 : 692) + dy;
 		below.frame = frame;
-	}
-	// Always Show Button Outlines on the row of Show LaTeX Panel, after it, centered on it.
-	if (self.outlinesButton != nil && self.panelButton != nil) {
-		NSRect panelBezel = [self.panelButton alignmentRectForFrame:self.panelButton.frame];
-		NSRect frame = self.outlinesButton.frame;
-		frame.origin.x = NSMaxX(panelBezel) + 20;
-		frame.origin.y = round(NSMidY(panelBezel) - NSHeight(frame) / 2);
-		self.outlinesButton.frame = frame;
 	}
 	if (gridChanged && self.store != nil && self.group != nil)
 		[self reloadGrid];
@@ -440,7 +517,7 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 - (void)makeEditorIn:(NSView *)view
 {
 	const CGFloat x0 = TSGridWidth + 44, width = TSPaneWidth - x0 - 20;
-	TSLaTeXPanelPaneView *editor = [[TSLaTeXPanelPaneView alloc] initWithFrame:NSMakeRect(x0, 96, width, 384)];
+	TSLaTeXPanelPaneView *editor = [[TSLaTeXPanelPaneView alloc] initWithFrame:NSMakeRect(x0, TSTop + 96, width, 384)];
 	editor.identifier = @"latexpanel.editor";
 	editor.autoresizingMask = NSViewWidthSizable;
 	editor.autoresizesSubviews = YES;
@@ -450,7 +527,7 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 	empty.textColor = [NSColor secondaryLabelColor];
 	empty.font = [NSFont systemFontOfSize:15];
 	empty.alignment = NSTextAlignmentCenter;
-	empty.frame = NSMakeRect(x0, 250, width, 22);
+	empty.frame = NSMakeRect(x0, TSTop + 250, width, 22);
 	empty.autoresizingMask = NSViewWidthSizable;
 	empty.identifier = @"latexpanel.no-button";
 	[view addSubview:empty];
@@ -641,7 +718,7 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 - (void)makeTestDocumentIn:(NSView *)view
 {
 	// The text to try a shape in, with Test beside it, under a title of its own (no box around them).
-	TSLaTeXPanelPaneView *area = [[TSLaTeXPanelPaneView alloc] initWithFrame:NSMakeRect(20, 488, TSPaneWidth - 40, 192)];
+	TSLaTeXPanelPaneView *area = [[TSLaTeXPanelPaneView alloc] initWithFrame:NSMakeRect(20, TSTop + 488, TSPaneWidth - 40, 192)];
 	area.identifier = @"latexpanel.test-document";
 	area.autoresizingMask = NSViewWidthSizable;
 	area.autoresizesSubviews = YES;
@@ -811,6 +888,9 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 - (BOOL)showSearchTarget:(NSString *)target
 {
 	NSString *buttonPrefix = @"latexpanel.button.", *groupPrefix = @"latexpanel.group.";
+	// The card of the switches is always in sight at the top.
+	if ([target isEqualToString:@"latexpanel.panels-float"] || [target isEqualToString:@"latexpanel.outlines"])
+		return self.floatingSwitch != nil;
 	if ([target hasPrefix:groupPrefix])
 		return [self showGroup:[target substringFromIndex:[groupPrefix length]] button:nil];
 	if (![target hasPrefix:buttonPrefix])
@@ -819,11 +899,16 @@ static NSString *const TSOutlinesKey = @"LPanelOutlines";
 	return [self showGroup:[self.store.catalog groupOfButton:identifier] button:identifier];
 }
 
-// What the search of the whole settings finds: the names of the pages, and the buttons as TeXShop comes with them, by
-// their titles and the commands of their shapes; never what the user wrote.
+// What the search of the whole settings finds: the two switches at the top, the names of the pages, and the buttons
+// as TeXShop comes with them, by their titles and the commands of their shapes; never what the user wrote.
 - (NSArray<TSSettingsSearchEntry *> *)settingsSearchEntries
 {
 	NSMutableArray<TSSettingsSearchEntry *> *entries = [NSMutableArray array];
+	[entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryLaTeXPanel target:@"latexpanel.panels-float"
+																  text:[self floatingTitle] weight:TSSettingsSearchWeightLabel command:NO]];
+	[entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryLaTeXPanel target:@"latexpanel.outlines"
+																  text:NSLocalizedString(@"Always Show Button Outlines", @"Settings › LaTeX Panel: LPanelOutlines")
+																weight:TSSettingsSearchWeightLabel command:NO]];
 	TSLaTeXPanelCatalog *catalog = self.store.catalog;
 	for (NSString *group in catalog.groups) {
 		NSString *name = [catalog titleOfGroup:group language:[self language]];

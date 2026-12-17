@@ -62,6 +62,7 @@ static const void *TSActionMakerKey = &TSActionMakerKey;
 typedef NSArray<NSAccessibilityCustomAction *> *_Nullable (^TSActionMaker)(void);
 // Whether a button may show its frame only under the pointer, as LPanelOutlines asks (arrangeControls).
 static const void *TSOutlineCandidateKey = &TSOutlineCandidateKey;
+static const void *TSFloatingContext = &TSFloatingContext;
 // Whether a button is one of the user's (one put in an empty place): it has the
 // small triangle of the settings in its top left corner (§3.2). The dot of a changed button is not shown on the panel.
 static const void *TSUserButtonKey = &TSUserButtonKey;
@@ -252,13 +253,20 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 // Whether the panel is on the active Space: its window's, a panel not made yet taken as on it.
 @property (nonatomic, readonly) BOOL onActiveSpace;
 // Whether the panel is shown, as the screen it goes by and its place go (TSLaTeXPanelLayout panelShown): open, TeXShop
-// active and on the active Space. Covered by other windows, it is still shown.
+// active (or the panel an ordinary window, PanelsFloat NO) and on the active Space. Covered by other windows, it is
+// still shown.
 @property (nonatomic, readonly) BOOL referenceShown;
 // Whether the panel was shown as it last followed the screen (followScreenAfter:), to find it being shown again.
 @property BOOL followedShown;
 // Whether the panel fitted inside the screen it goes by as it was hidden: only then is it kept inside the screen it is
 // shown on next, never a panel moved partly off its screen before.
 @property BOOL fitWhenHidden;
+// Whether Settings is the key window (keyWindowDidChange:): the panel does not float over it.
+@property BOOL settingsKey;
+// Whether AppKit hides the panel while TeXShop is inactive (PanelsFloat).
+@property (nonatomic, readonly) BOOL hidesWhileInactive;
+// Whether the panel follows PanelsFloat (windowDidLoad until dealloc).
+@property BOOL observesFloating;
 @end
 
 @implementation TSLaTeXPanelController
@@ -304,6 +312,8 @@ static id _sharedInstance = nil;
 	[[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:self];
 	if (self.observesOutlines)
 		[[NSUserDefaults standardUserDefaults] removeObserver:self forKeyPath:LPanelOutlinesKey context:(void *)TSOutlineCandidateKey];
+	if (self.observesFloating)
+		[[NSUserDefaults standardUserDefaults] removeObserver:self forKeyPath:PanelsFloatKey context:(void *)TSFloatingContext];
 }
 
 // The matrix of a group's buttons; nil for one not made yet (Arrows & Logic before the nib is arranged).
@@ -688,10 +698,26 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	if (settings == nil || ![window isKindOfClass:settings] || ![panel isKindOfClass:[NSPanel class]])
 		return;
 	BOOL key = [[notification name] isEqualToString:NSWindowDidBecomeKeyNotification];
-	if ([panel isFloatingPanel] != !key)
-		[panel setFloatingPanel:!key];
+	self.settingsKey = key;
+	[self applyFloating];
 	if (key)
 		[window orderFront:nil];
+}
+
+// With PanelsFloat the panel floats over the documents (not over Settings while it is the key window) and AppKit hides it
+// while TeXShop is inactive; without, it is an ordinary window, in front only when clicked or shown, and stays in sight.
+- (void)applyFloating
+{
+	NSPanel *panel = (NSPanel *)[self window];
+	if (![panel isKindOfClass:[NSPanel class]])
+		return;
+	BOOL setting = [[NSUserDefaults standardUserDefaults] boolForKey:PanelsFloatKey];
+	BOOL floats = setting && !self.settingsKey;
+	if ([panel isFloatingPanel] != floats)
+		[panel setFloatingPanel:floats];
+	if ([panel hidesOnDeactivate] != setting)
+		[panel setHidesOnDeactivate:setting];
+	[self publishReferenceShown];
 }
 
 - (void)windowDidLoad
@@ -700,8 +726,8 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	NSPoint		aPoint;
 
 	[super windowDidLoad];
-	// The panel floats over documents, not over Settings: while Settings is the key window the panel is an ordinary
-	// window, and the one clicked last is in front.
+	// The panel floats over documents (PanelsFloat), not over Settings: while Settings is the key window the panel is an
+	// ordinary window, and the one clicked last is in front.
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyWindowDidChange:)
 												 name:NSWindowDidBecomeKeyNotification object:nil];
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyWindowDidChange:)
@@ -718,7 +744,10 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	aPoint.x = [[NSUserDefaults standardUserDefaults] floatForKey:PanelOriginXKey];
 	aPoint.y = [[NSUserDefaults standardUserDefaults] floatForKey:PanelOriginYKey];
 	[[self window] setFrameOrigin: aPoint];
-	[[self window] setHidesOnDeactivate: YES];
+	// Settings may be the key window already, its notice gone before the panel was made.
+	Class settings = NSClassFromString(@"TSSettingsWindow");
+	self.settingsKey = settings != Nil && [[NSApp keyWindow] isKindOfClass:settings];
+	[self applyFloating];
 	// [self window] is actually an NSPanel, so it responds to the message below
 	[(NSPanel *)[self window] setBecomesKeyOnlyIfNeeded: YES];
 
@@ -799,6 +828,9 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	// Always Show Button Outlines, from the settings, is followed at once.
 	[[NSUserDefaults standardUserDefaults] addObserver:self forKeyPath:LPanelOutlinesKey options:0 context:(void *)TSOutlineCandidateKey];
 	self.observesOutlines = YES;
+	// So is whether the panel floats.
+	[[NSUserDefaults standardUserDefaults] addObserver:self forKeyPath:PanelsFloatKey options:0 context:(void *)TSFloatingContext];
+	self.observesFloating = YES;
 	// The right-click menu of every button.
 	for (NSString *group in [TSLaTeXPanelStore sharedStore].catalog.groups) {
 		NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
@@ -809,6 +841,19 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
 {
+	if (context == TSFloatingContext) {
+		__weak TSLaTeXPanelController *weakSelf = self;
+		void (^follow)(void) = ^{
+			TSLaTeXPanelController *strongSelf = weakSelf;
+			if (strongSelf != nil && [strongSelf isWindowLoaded])
+				[strongSelf followScreenAfter:^{ [strongSelf applyFloating]; }];
+		};
+		if ([NSThread isMainThread])
+			follow();
+		else
+			dispatch_async(dispatch_get_main_queue(), follow);
+		return;
+	}
 	if (context != TSOutlineCandidateKey) {
 		[super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
 		return;
@@ -1346,10 +1391,13 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 {
     
 	// if latex panel is hidden, show it
+	// An ordinary window (PanelsFloat NO) in sight already stays where it is among the windows, behind the source
+	// clicked.
 	if (shown)
 		[self followScreenAfter:^{
 			self.panelOpen = YES;
-			[[self window] orderFront:self];
+			if ([[self window] isFloatingPanel] || ![[self window] isVisible])
+				[[self window] orderFront:self];
 		}];
 }
 
@@ -1418,11 +1466,17 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 }
 
 // Whether the panel is shown, as the screen it goes by and its place go (TSLaTeXPanelLayout panelShown): the one
-// state they follow, from the panel being open, TeXShop active and the panel on the active Space, never from its
-// window being visible.
+// state they follow, from the panel being open, TeXShop active or the panel not hidden while it is inactive, and the
+// panel on the active Space, never from its window being visible.
 - (BOOL)referenceShown
 {
-	return self.panelOpen && !self.applicationInactive && self.onActiveSpace;
+	return self.panelOpen && (!self.applicationInactive || !self.hidesWhileInactive) && self.onActiveSpace;
+}
+
+// Whether AppKit hides the panel while TeXShop is inactive: as PanelsFloat says until the nib is loaded.
+- (BOOL)hidesWhileInactive
+{
+	return [self isWindowLoaded] ? [[self window] hidesOnDeactivate] : [[NSUserDefaults standardUserDefaults] boolForKey:PanelsFloatKey];
 }
 
 - (BOOL)onActiveSpace
@@ -1451,7 +1505,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 		TSLaTeXPanelLayout.panelShown = self.referenceShown;
 }
 
-// TeXShop inactive, AppKit hides the panel, which stays open: by the screen of its place, neither kept on a screen nor
+// TeXShop inactive, AppKit hides the panel (PanelsFloat), which stays open: by the screen of its place, neither kept on a screen nor
 // its place kept. Active again, it is shown: by the screen it is on, kept inside it.
 - (void)applicationActiveDidChange:(NSNotification *)notification
 {

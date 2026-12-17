@@ -700,6 +700,7 @@
 "Shapes" = "Vormen";
 "Show LaTeX Panel" = "Toon LaTeX-venster";
 "Always Show Button Outlines" = "Knopranden altijd tonen";
+"Keep the LaTeX Panel and the Matrix Panel on top" = "Houd het LaTeX-venster en het Matrix-venster op de voorgrond";
 "%@ (%lu)" = "%@ (%lu)";
 "Choose" = "Kies";
 "Content" = "Inhoud";

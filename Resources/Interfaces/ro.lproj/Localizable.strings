@@ -700,6 +700,7 @@
 "Shapes" = "Forme";
 "Show LaTeX Panel" = "Afișați panoul LaTeX";
 "Always Show Button Outlines" = "Afișați mereu conturul butoanelor";
+"Keep the LaTeX Panel and the Matrix Panel on top" = "Păstrați panoul LaTeX și panoul de matrice deasupra";
 "%@ (%lu)" = "%@ (%lu)";
 "Choose" = "Alegeți";
 "Content" = "Conținut";

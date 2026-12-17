@@ -696,6 +696,7 @@
 "Shapes" = "Shapes";
 "Show LaTeX Panel" = "Show LaTeX Panel";
 "Always Show Button Outlines" = "Always Show Button Outlines";
+"Keep the LaTeX Panel and the Matrix Panel on top" = "Keep the LaTeX Panel and the Matrix Panel on top";
 "%@ (%lu)" = "%@ (%lu)";
 "Choose" = "Choose";
 "Content" = "Content";

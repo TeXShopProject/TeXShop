@@ -1735,6 +1735,72 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
     [w close];
 }
 
+// Keep the LaTeX Panel and the Matrix Panel on top (PanelsFloat, YES by default): on, both panels float over the
+// documents and hide while TeXShop is inactive; off, both are ordinary windows that stay in sight, and the LaTeX Panel
+// counts as shown while TeXShop is inactive. The change is followed at once, both ways.
+static void CheckFloating(NSString *matrixPath, NSString *latexPath) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults removeObjectForKey:@"PanelsFloat"];
+    NSWindow *mw = nil, *lw = nil;
+    TSMatrixPanelController *matrix = Load(TSMatrixPanelController.class, matrixPath, &mw);
+    TSLaTeXPanelController *latex = Load(TSLaTeXPanelController.class, latexPath, &lw);
+    if (!matrix || !latex) { Expect(NO, @"PanelsFloat: both panels load"); return; }
+    NSPanel *mp = (NSPanel *)mw, *lp = (NSPanel *)lw;
+    void (^settle)(void) = ^{ [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]]; };
+    BOOL (^floats)(NSPanel *) = ^BOOL(NSPanel *panel) { return panel.isFloatingPanel && panel.level == NSFloatingWindowLevel && panel.hidesOnDeactivate; };
+    BOOL (^ordinary)(NSPanel *) = ^BOOL(NSPanel *panel) { return !panel.isFloatingPanel && panel.level == NSNormalWindowLevel && !panel.hidesOnDeactivate; };
+    Expect([defaults boolForKey:@"PanelsFloat"], @"PanelsFloat: on by default");
+    Expect(floats(lp), @"PanelsFloat on: the LaTeX Panel floats and hides while TeXShop is inactive");
+    Expect(floats(mp), @"PanelsFloat on: the Matrix Panel floats and hides while TeXShop is inactive");
+    // The panel is never on screen here: it is taken as on the active Space.
+    Method onSpace = class_getInstanceMethod(NSWindow.class, @selector(isOnActiveSpace));
+    IMP realOnSpace = method_setImplementation(onSpace, imp_implementationWithBlock(^BOOL(id window) { return YES; }));
+    [latex setValue:@YES forKey:@"panelOpen"];
+    [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidResignActiveNotification object:NSApp];
+    settle();
+    Expect(!TSLaTeXPanelLayout.panelShown, @"PanelsFloat on: the open LaTeX Panel is not shown while TeXShop is inactive");
+    [defaults setBool:NO forKey:@"PanelsFloat"];
+    settle();
+    Expect(ordinary(lp), @"PanelsFloat off: the LaTeX Panel is an ordinary window that stays while TeXShop is inactive");
+    Expect(ordinary(mp), @"PanelsFloat off: the Matrix Panel is an ordinary window that stays while TeXShop is inactive");
+    Expect(TSLaTeXPanelLayout.panelShown, @"PanelsFloat off: the open LaTeX Panel is shown while TeXShop is inactive");
+    [defaults setBool:YES forKey:@"PanelsFloat"];
+    settle();
+    Expect(floats(lp) && floats(mp), @"PanelsFloat on again: both panels float again");
+    Expect(!TSLaTeXPanelLayout.panelShown, @"PanelsFloat on again: the LaTeX Panel is not shown while TeXShop is inactive");
+    [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidBecomeActiveNotification object:NSApp];
+    settle();
+    [latex setValue:@NO forKey:@"panelOpen"];
+    method_setImplementation(onSpace, realOnSpace);
+    [defaults removeObjectForKey:@"PanelsFloat"];
+
+    // A panel made while Settings is the key window is an ordinary window until Settings stops being it, whatever
+    // order the notices came in.
+    Class settingsClass = NSClassFromString(@"TSSettingsWindow");
+    if (settingsClass == Nil) {
+        settingsClass = objc_allocateClassPair(NSWindow.class, "TSSettingsWindow", 0);
+        objc_registerClassPair(settingsClass);
+    }
+    NSWindow *settings = [[settingsClass alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    settings.releasedWhenClosed = NO;
+    Method keyWindow = class_getInstanceMethod(NSApplication.class, @selector(keyWindow));
+    IMP realKeyWindow = method_setImplementation(keyWindow, imp_implementationWithBlock(^NSWindow *(id app) { return settings; }));
+    NSWindow *later = nil;
+    TSLaTeXPanelController *madeLater = Load(TSLaTeXPanelController.class, latexPath, &later);
+    NSPanel *laterPanel = (NSPanel *)later;
+    Expect(madeLater && !laterPanel.isFloatingPanel && laterPanel.level == NSNormalWindowLevel, @"PanelsFloat on: a LaTeX Panel made while Settings is the key window does not float over it");
+    [defaults setBool:NO forKey:@"PanelsFloat"];
+    settle();
+    [defaults setBool:YES forKey:@"PanelsFloat"];
+    settle();
+    Expect(!laterPanel.isFloatingPanel, @"PanelsFloat off and on again while Settings is the key window: the panel still does not float over it");
+    method_setImplementation(keyWindow, realKeyWindow);
+    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidResignKeyNotification object:settings];
+    settle();
+    Expect(laterPanel.isFloatingPanel && laterPanel.level == NSFloatingWindowLevel, @"Settings no longer the key window: the panel floats again");
+    [defaults removeObjectForKey:@"PanelsFloat"];
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     // The first document controller made is the application's.
     (void)[RecordingOpener new];
@@ -1755,6 +1821,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         for (NSNumber *hover in @[@YES, @NO]) CheckLaTeXPanel(parts[0], parts[2], listener, hover.boolValue);
         if ([parts[0] isEqual:@"Base"]) CheckStoredButtons(parts[2], listener);
         if ([parts[0] isEqual:@"Base"]) CheckFitTable();
+        if ([parts[0] isEqual:@"Base"]) CheckFloating(parts[1], parts[2]);
         else CheckLaTeXPanelFit(parts[0], parts[2]);
     }
     if (failures) { printf("FAIL: %d problems\n", failures); return 1; }

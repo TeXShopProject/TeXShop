@@ -38,11 +38,14 @@ static const NSInteger TSMatrixFirstGridSize = 12;
 // The order and widths of the columns, as [identifier, width] in the order shown. AppKit's own autosave of the
 // columns cannot restore columns that are added later, so the panel keeps them itself.
 static NSString *const TSMatrixColumnsKey = @"MatrixPanelColumns";
+static const void *TSMatrixFloatingContext = &TSMatrixFloatingContext;
 
 @interface TSMatrixPanelController () <NSWindowDelegate>
 @property (strong) NSUndoManager *matrixUndoManager;
 // The columns are saved only after the saved ones are put back: making the first columns resizes them.
 @property BOOL columnsRestored;
+// Whether the panel follows PanelsFloat (windowDidLoad until dealloc).
+@property BOOL observesFloating;
 @end
 
 @implementation TSMatrixPanelController
@@ -72,6 +75,8 @@ static id _sharedInstance = nil;
 //	myMatrix = nil;
 //	arrayMatrix = nil;
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
+	if (_observesFloating)
+		[[NSUserDefaults standardUserDefaults] removeObserver:self forKeyPath:PanelsFloatKey context:(void *)TSMatrixFloatingContext];
 
 //	[super dealloc];
 }
@@ -387,9 +392,12 @@ static id _sharedInstance = nil;
 	aPoint.x = [[NSUserDefaults standardUserDefaults] floatForKey:MPanelOriginXKey];
 	aPoint.y = [[NSUserDefaults standardUserDefaults] floatForKey:MPanelOriginYKey];
 	[[self window] setFrameOrigin: aPoint];
-	[[self window] setHidesOnDeactivate: YES];
+	[self applyFloating];
 	// [self window] is actually an NSPanel, so it responds to the message below
 	[(NSPanel *)[self window] setBecomesKeyOnlyIfNeeded: NO];
+	// Whether the panel floats is followed at once.
+	[[NSUserDefaults standardUserDefaults] addObserver:self forKeyPath:PanelsFloatKey options:0 context:(void *)TSMatrixFloatingContext];
+	self.observesFloating = YES;
 
 	self.arrayMatrix = [[NSArray alloc] initWithArray:[matrixDictionary objectForKey:@"Matrix" ]];
 
@@ -736,10 +744,39 @@ static id _sharedInstance = nil;
 
 
 
+// With PanelsFloat the panel floats over the documents and AppKit hides it while TeXShop is inactive; without, it is an
+// ordinary window, in front only when clicked or shown, and stays in sight.
+- (void)applyFloating
+{
+	NSPanel *panel = (NSPanel *)[self window];
+	if (![panel isKindOfClass:[NSPanel class]])
+		return;
+	BOOL floats = [[NSUserDefaults standardUserDefaults] boolForKey:PanelsFloatKey];
+	if ([panel isFloatingPanel] != floats)
+		[panel setFloatingPanel:floats];
+	if ([panel hidesOnDeactivate] != floats)
+		[panel setHidesOnDeactivate:floats];
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
+{
+	if (context != TSMatrixFloatingContext) {
+		[super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+		return;
+	}
+	// The defaults may tell on another thread; the window is changed on the main thread.
+	__weak TSMatrixPanelController *weakSelf = self;
+	if ([NSThread isMainThread])
+		[self applyFloating];
+	else
+		dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf applyFloating]; });
+}
+
 - (void)textWindowDidBecomeKey:(NSNotification *)note
 {
-	// if matrix panel is hidden, show it
-	if (shown)
+	// if matrix panel is hidden, show it; an ordinary window (PanelsFloat NO) in sight already stays where it is among
+	// the windows, behind the source clicked
+	if (shown && ([(NSPanel *)[self window] isFloatingPanel] || ![[self window] isVisible]))
 		[[self window] orderFront:self];
 }
 
