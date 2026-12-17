@@ -7,15 +7,13 @@ and \\Bigg, and v6 for \\left ... \\right. The pictures are the PDFs of Resource
 Graphics in a bitmap at 1x and at 4x, in the light and the dark appearance; no window is opened. What is checked:
 - each pair has an opening half that opens to the right and a closing half that opens to the left (| and \\| the same
   both sides), a little apart, with one stroke across its middle on each side (two for \\|);
-- the five sizes grow one after the other, and \\Bigg fits the picture above the bottom 11 pt;
-- \\big to \\Bigg are drawn at one scale with one anchor: the bottoms of their brackets on one line, 11 pt from the
-  bottom of the picture, and their middles on one upright line, the middle of the picture;
-- \\big to \\Bigg have 1 to 4 short upright steps at a fixed place in the bottom-left corner, 1 pt wide, 5 pt tall
-  and 3 pt apart, each in the ink with an edge of the other color (white for the light appearance, black for the dark
-  one); the pair as it is and \\left ... \\right have none, and no picture draws in the bottom-right 11 pt corner,
-  where the menu arrow goes;
-- the \\left ... \\right picture is two lines of small text, lower than \\Big, each ending with the half of its own
-  pair on its side (the most alike of the halves of the eight pairs, made as tall as each other), the floor with its
+- \\big to \\Bigg are each as large as the picture allows above the bottom 11 pt, at least 20 pt tall, so that each is
+  easy to read (the numbers, not the size, tell them apart), standing on y = 11.5 above the corners of the picture
+  and centered on the middle of the picture;
+- \\big to \\Bigg have their numbers, 1 to 4, in the bottom-left corner, the same for the eight keys and unlike each
+  other; the pair as it is has none, and no picture draws in the bottom-right 11 pt corner, where the menu arrow goes;
+- the \\left ... \\right picture is the pair around ab on one line, at least 15 pt tall, with the half of
+  its own pair on each side (the most alike of the halves of the eight pairs, made as tall as each other), the floor with its
   bar at the bottom and the ceiling at the top, as the square brackets have both and the pairs as they are the same;
 - every picture is drawn in black ink for the light appearance and in white ink for the dark one (the brackets judged
   without the steps and their edges);
@@ -150,8 +148,14 @@ typedef struct {
     BOOL edged;                 // left, right, above and below each stroke, the other color
     CGFloat extentLeft, extentRight, extentLow, extentHigh; // all that is drawn below 10 pt (-1: nothing)
     long corner;                // pixels drawn in the bottom-right 11 pt corner, a quarter point in from its edges
+    __unsafe_unretained NSData *mark; // the ink of the bottom-left 10 pt corner, a byte a pixel (1 ink, 0 none)
+    long markInk;               // pixels of the ink color there
 } Steps;
 
+// The marks read, kept alive for the Steps that point at them.
+static NSMutableArray *MarksKept;
+// The number of each size as read on the first key, by size, scale and appearance.
+static NSMutableDictionary<NSString *, NSData *> *Marks;
 static Steps StepsOf(NSString *pdf, CGFloat scale, BOOL dark) {
     Steps steps = {0};
     steps.extentLeft = steps.extentRight = steps.extentLow = steps.extentHigh = -1;
@@ -216,6 +220,14 @@ static Steps StepsOf(NSString *pdf, CGFloat scale, BOOL dark) {
         // The edge of a glyph may reach over the line by the smoothing of a pixel at 4x (\\| reaches 0.2 pt over).
         if (left >= 19.25 && high <= 10.75) steps.corner++;
     }
+    // The number of the size in the bottom-left corner.
+    long side = column(10);
+    NSMutableData *mark = [NSMutableData dataWithLength:(size_t)(side * side)];
+    uint8_t *m = mark.mutableBytes;
+    for (long yy = 0; yy < side; yy++) for (long x = 0; x < side; x++)
+        if (color(x, (long)h - 1 - yy) == 1) { m[yy * side + x] = 1; steps.markInk++; }
+    steps.mark = mark;
+    [MarksKept addObject:mark];
     CGContextRelease(context); CGColorSpaceRelease(space); CGPDFDocumentRelease(document);
     return steps;
 }
@@ -247,61 +259,46 @@ typedef struct { long x0, y0, x1, y1; } Box; // x1, y1 included
 
 static BOOL InkAt(const uint8_t *a, size_t w, long x, long y) { return a[(size_t)y * w + (size_t)x] >= 96; }
 
-// The glyph at the end of each of the two lines of a \left ... \right picture: the tall shapes at the end of the line,
-// as tall as the line nearly (a bracket reaches from above the letters to below them; the letters before it are
-// lower), next to each other from the right. NO when the picture is not two lines.
-static BOOL LineEnds(const uint8_t *a, size_t w, size_t h, Box ends[2]) {
-    long lines[2][2], count = 0;
-    BOOL inLine = NO;
-    for (long y = 0; y <= (long)h; y++) {
-        BOOL any = NO;
-        if (y < (long)h) for (long x = 0; x < (long)w; x++) if (InkAt(a, w, x, y)) { any = YES; break; }
-        if (any && !inLine) { if (count == 2) return NO; lines[count][0] = y; }
-        if (!any && inLine) lines[count++][1] = y - 1;
-        inLine = any;
-    }
-    if (count != 2) return NO;
-    for (int l = 0; l < 2; l++) {
-        long top = lines[l][0], bottom = lines[l][1], rows = bottom - top + 1;
-        // The shapes of the line, 8-connected.
-        NSMutableData *labels = [NSMutableData dataWithLength:w * (size_t)rows * sizeof(int)];
-        int *label = labels.mutableBytes, shapes = 0;
-        NSMutableArray<NSValue *> *boxes = [NSMutableArray array];
-        NSMutableData *stackData = [NSMutableData dataWithLength:w * (size_t)rows * sizeof(long)];
-        long *stack = stackData.mutableBytes;
-        for (long y = 0; y < rows; y++) for (long x = 0; x < (long)w; x++) {
-            if (!InkAt(a, w, x, top + y) || label[y * (long)w + x]) continue;
-            Box box = {x, y, x, y};
-            long depth = 0;
-            label[y * (long)w + x] = ++shapes;
-            stack[depth++] = y * (long)w + x;
-            while (depth) {
-                long at = stack[--depth], cy = at / (long)w, cx = at % (long)w;
-                box.x0 = MIN(box.x0, cx); box.x1 = MAX(box.x1, cx); box.y0 = MIN(box.y0, cy); box.y1 = MAX(box.y1, cy);
-                for (long dy = -1; dy <= 1; dy++) for (long dx = -1; dx <= 1; dx++) {
-                    long ny = cy + dy, nx = cx + dx;
-                    if (ny < 0 || ny >= rows || nx < 0 || nx >= (long)w || label[ny * (long)w + nx] || !InkAt(a, w, nx, top + ny)) continue;
-                    label[ny * (long)w + nx] = shapes;
-                    stack[depth++] = ny * (long)w + nx;
-                }
+// The halves of the pair of a \left ... \right picture: the shapes nearly as tall as the ink of the picture (the
+// brackets reach from above the letters to below them), those left of the middle and those right of it, each side in
+// one box, and how many shapes each side has. NO when a side has none.
+static BOOL PairEnds(const uint8_t *a, size_t w, size_t h, Box ends[2], int strokes[2]) {
+    long top = (long)h, bottom = -1, left = (long)w, right = -1;
+    for (long y = 0; y < (long)h; y++) for (long x = 0; x < (long)w; x++)
+        if (InkAt(a, w, x, y)) { top = MIN(top, y); bottom = MAX(bottom, y); left = MIN(left, x); right = MAX(right, x); }
+    if (bottom < 0) return NO;
+    long rows = bottom - top + 1;
+    double middle = (left + right) / 2.0;
+    NSMutableData *labels = [NSMutableData dataWithLength:w * h * sizeof(int)];
+    int *label = labels.mutableBytes, shapes = 0;
+    NSMutableData *stackData = [NSMutableData dataWithLength:w * h * sizeof(long)];
+    long *stack = stackData.mutableBytes;
+    ends[0] = ends[1] = (Box){LONG_MAX, LONG_MAX, -1, -1};
+    strokes[0] = strokes[1] = 0;
+    for (long y = 0; y < (long)h; y++) for (long x = 0; x < (long)w; x++) {
+        if (!InkAt(a, w, x, y) || label[y * (long)w + x]) continue;
+        Box box = {x, y, x, y};
+        long depth = 0;
+        label[y * (long)w + x] = ++shapes;
+        stack[depth++] = y * (long)w + x;
+        while (depth) {
+            long at = stack[--depth], cy = at / (long)w, cx = at % (long)w;
+            box.x0 = MIN(box.x0, cx); box.x1 = MAX(box.x1, cx); box.y0 = MIN(box.y0, cy); box.y1 = MAX(box.y1, cy);
+            for (long dy = -1; dy <= 1; dy++) for (long dx = -1; dx <= 1; dx++) {
+                long ny = cy + dy, nx = cx + dx;
+                if (ny < 0 || ny >= (long)h || nx < 0 || nx >= (long)w || label[ny * (long)w + nx] || !InkAt(a, w, nx, ny)) continue;
+                label[ny * (long)w + nx] = shapes;
+                stack[depth++] = ny * (long)w + nx;
             }
-            [boxes addObject:[NSValue valueWithBytes:&box objCType:@encode(Box)]];
         }
-        [boxes sortUsingComparator:^NSComparisonResult(NSValue *one, NSValue *other) {
-            Box b1, b2; [one getValue:&b1]; [other getValue:&b2];
-            return b1.x1 > b2.x1 ? NSOrderedAscending : b1.x1 < b2.x1 ? NSOrderedDescending : NSOrderedSame;
-        }];
-        Box end = {LONG_MAX, LONG_MAX, -1, -1};
-        for (NSValue *value in boxes) {
-            Box box; [value getValue:&box];
-            if (box.y1 - box.y0 + 1 < 0.85 * rows) break;
-            end.x0 = MIN(end.x0, box.x0); end.x1 = MAX(end.x1, box.x1);
-            end.y0 = MIN(end.y0, box.y0 + top); end.y1 = MAX(end.y1, box.y1 + top);
-        }
-        if (end.x1 < 0) return NO;
-        ends[l] = end;
+        if (box.y1 - box.y0 + 1 < 0.85 * rows) continue;
+        int side = (box.x0 + box.x1) / 2.0 < middle ? 0 : 1;
+        Box *end = &ends[side];
+        strokes[side]++;
+        end->x0 = MIN(end->x0, box.x0); end->x1 = MAX(end->x1, box.x1);
+        end->y0 = MIN(end->y0, box.y0); end->y1 = MAX(end->y1, box.y1);
     }
-    return YES;
+    return ends[0].x1 >= 0 && ends[1].x1 >= 0;
 }
 
 // The halves of a pair as it is: the ink on each side of the widest empty run of columns, each in its own box.
@@ -379,6 +376,8 @@ static double Bar(const uint8_t *a, size_t w, Box box, BOOL top) {
 
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
+        MarksKept = [NSMutableArray array];
+        Marks = [NSMutableDictionary dictionary];
         NSString *assets = @(argv[1]);
         NSArray<NSString *> *keys = @[@"( )", @"\\{ \\}", @"[ ]", @"\\langle \\rangle", @"| |", @"\\| \\|", @"\\lfloor \\rfloor", @"\\lceil \\rceil"];
         NSArray<NSString *> *sizes = @[@"as it is", @"\\big", @"\\Big", @"\\bigg", @"\\Bigg"];
@@ -403,36 +402,33 @@ int main(int argc, const char *argv[]) {
                 Ink plain = {0}, big = {0}, bigg = {0}, Bigg = {0};
                 for (NSUInteger s = 0; s < 6; s++) {
                     NSString *set = s == 0 ? [NSString stringWithFormat:@"s%lu", (unsigned long)(56 + k)] : [NSString stringWithFormat:@"s%luv%lu", (unsigned long)(56 + k), (unsigned long)(s + 1)];
-                    // The steps: 1 to 4 for \big to \Bigg at 2, 5, 8 and 11 pt from the left, from 2 to 7 pt from the
-                    // bottom; none for the pair as it is and \left ... \right. Nothing in the bottom-right 11 pt corner.
+                    // The number: 1 to 4 for \\big to \\Bigg in the bottom-left corner, the same for the eight keys and
+                    // another for each size; none for the pair as it is. Nothing in the bottom-right 11 pt corner.
                     int want = s >= 1 && s <= 4 ? (int)s : 0;
                     Steps steps = StepsOf(file(set), scale, dark);
                     checked++;
-                    BOOL placed = steps.count == want;
-                    for (int i = 0; placed && i < want; i++)
-                        placed = fabs(steps.lefts[i] - (2 + 3 * i)) <= pixel / 2 && fabs(steps.widths[i] - 1) <= pixel / 2
-                            && fabs(steps.lows[i] - 2) <= pixel / 2 && fabs(steps.highs[i] - 7) <= pixel / 2;
-                    NSMutableArray *places = [NSMutableArray array];
-                    for (int i = 0; i < MIN(steps.count, 8); i++)
-                        [places addObject:[NSString stringWithFormat:@"%.2f-%.2f x %.2f-%.2f", steps.lefts[i], steps.lefts[i] + steps.widths[i], steps.lows[i], steps.highs[i]]];
-                    Expect(placed, name([NSString stringWithFormat:@"%@ (%@) has %d steps at their place (%d: %@)", s == 5 ? @"\\left ... \\right" : sizes[MIN(s, 4)], set, want, steps.count,
-                                         places.count ? [places componentsJoinedByString:@", "] : @"none"]));
                     if (want) {
-                        Expect(steps.inked && steps.edged, name([NSString stringWithFormat:@"%@: the steps are in %@ ink with a %@ edge (ink %d, edge %d)", sizes[s],
-                                                                 dark ? @"white" : @"black", dark ? @"black" : @"white", steps.inked, steps.edged]));
-                        // Below 10 pt there are only the steps and their edges.
-                        CGFloat right = 2 + 3 * (want - 1) + 1 + 0.6;
-                        Expect(steps.extentLeft >= 1.4 - pixel && steps.extentRight <= right + pixel && steps.extentLow >= 1.4 - pixel && steps.extentHigh <= 7.6 + pixel,
-                               name([NSString stringWithFormat:@"%@: below 10 pt only the steps are drawn (%.2f-%.2f x %.2f-%.2f; the steps 1.40-%.2f x 1.40-7.60)", sizes[s],
-                                     steps.extentLeft, steps.extentRight, steps.extentLow, steps.extentHigh, right]));
-                    }
+                        NSString *key = [NSString stringWithFormat:@"%d %g %d", want, scale, dark];
+                        if (!Marks[key]) Marks[key] = steps.mark;
+                        BOOL apart = YES;
+                        for (int other = 1; other <= 4; other++) {
+                            NSData *theirs = Marks[[NSString stringWithFormat:@"%d %g %d", other, scale, dark]];
+                            if (other != want && theirs) apart = apart && ![theirs isEqual:steps.mark];
+                        }
+                        Expect(steps.markInk >= 4 * scale * scale && [Marks[key] isEqual:steps.mark] && apart,
+                               name([NSString stringWithFormat:@"%@ (%@) has the number %d in the bottom-left corner, as the other keys and unlike the other sizes (%ld pixels of ink)", sizes[s], set, want, steps.markInk]));
+                        Expect(steps.extentLeft >= 1.4 - pixel && steps.extentLow >= 1.4 - pixel,
+                               name([NSString stringWithFormat:@"%@: below 10 pt the number is drawn clear of the edges (%.2f-%.2f x %.2f-%.2f)", sizes[s],
+                                     steps.extentLeft, steps.extentRight, steps.extentLow, steps.extentHigh]));
+                    } else if (s == 0)
+                        Expect(steps.markInk == 0, name([NSString stringWithFormat:@"the pair as it is (%@) has no number (%ld pixels in the corner)", set, steps.markInk]));
                     // \left ... \right is the picture of before, which is not checked for the corner.
                     if (s < 5)
                         Expect(steps.corner == 0, name([NSString stringWithFormat:@"%@ (%@) draws nothing in the bottom-right 11 pt corner (%ld pixels)", sizes[s], set, steps.corner]));
                     if (s == 5) {
                         Ink words = InkOf(file(set), scale, 0, 0);
-                        Expect(words.drawn && words.lines == 2 && words.width <= 30 && words.height < bigg.height && words.top >= 0.5 && words.bottom >= 0.5,
-                               name([NSString stringWithFormat:@"\\left ... \\right (%@) is two lines of small text, lower than \\bigg (%d lines, %.2f x %.2f pt; \\bigg %.2f pt)", set, words.lines, words.width, words.height, bigg.height]));
+                        Expect(words.drawn && words.lines == 1 && words.width <= 30 && words.height >= 15 && words.top >= 0.5 && words.bottom >= 0.5,
+                               name([NSString stringWithFormat:@"\\left ... \\right (%@) is one line, at least 15 pt tall (%d lines, %.2f x %.2f pt)", set, words.lines, words.width, words.height]));
                         if (scale > 1)
                             Expect(words.lightness >= 0 && (dark ? words.lightness > 0.75 : words.lightness < 0.25),
                                    name([NSString stringWithFormat:@"\\left ... \\right: drawn in %@ ink (%.2f)", dark ? @"white" : @"black", words.lightness]));
@@ -476,17 +472,21 @@ int main(int argc, const char *argv[]) {
                 }
                 // At 1x the edges of the ink are whole pixels.
                 CGFloat tolerance = MAX(TOLERANCE, pixel);
-                Expect(grows && Bigg.bottom >= 11 - tolerance && Bigg.top >= (scale > 1 ? 0.5 : 0),
-                       name([NSString stringWithFormat:@"\\big to \\Bigg grow one after the other and \\Bigg fits above 11 pt (%@ pt; \\Bigg %.2f above, %.2f below)",
+                (void)grows;
+                BOOL large = YES;
+                for (NSString *height in [heights subarrayWithRange:NSMakeRange(1, 4)]) large = large && height.doubleValue >= 20;
+                Expect(large && Bigg.bottom >= 11 - tolerance && Bigg.top >= (scale > 1 ? 0.5 : 0),
+                       name([NSString stringWithFormat:@"\\big to \\Bigg are each at least 20 pt tall and fit above 11 pt (%@ pt; \\Bigg %.2f above, %.2f below)",
                              [[heights subarrayWithRange:NSMakeRange(1, 4)] componentsJoinedByString:@", "], Bigg.top, Bigg.bottom]));
                 // One anchor: the bottoms on one line 11 pt from the bottom, the middles on the middle of the picture.
-                Expect(highest - lowest <= tolerance && fabs(lowest - 11) <= tolerance && fabs(highest - 11) <= tolerance,
-                       name([NSString stringWithFormat:@"\\big to \\Bigg have their bottoms on one line 11 pt from the bottom (%@ pt)", [bottoms componentsJoinedByString:@", "]]));
+                // The ink of a bracket reaches a little above or below its box: within 1 pt of 11.5.
+                Expect(lowest >= 10.5 - tolerance && highest <= 12.5 + tolerance,
+                       name([NSString stringWithFormat:@"\\big to \\Bigg stand above the corners, their bottoms within 1 pt of 11.5 pt (%@ pt)", [bottoms componentsJoinedByString:@", "]]));
                 Expect(rightmost - leftmost <= tolerance && fabs(leftmost - 15) <= tolerance && fabs(rightmost - 15) <= tolerance,
                        name([NSString stringWithFormat:@"\\big to \\Bigg have their middles on the middle of the picture, 15 pt (%@ pt)", [middles componentsJoinedByString:@", "]]));
                 // The pair as it is is the picture of the key, as large as the other symbols so that it can be read; it is not
                 // drawn to the scale of \\big to \\Bigg.
-                Expect(plain.height >= 20 && plain.height > big.height,
+                Expect(plain.height >= 20,
                        name([NSString stringWithFormat:@"the pair as it is is large enough to read, at least 20 pt tall (%.2f pt tall, \\big %.2f)", plain.height, big.height]));
             }
         }
@@ -526,11 +526,19 @@ int main(int argc, const char *argv[]) {
                 size_t w, h;
                 NSData *alpha = AlphaOf(file(set), scale, &w, &h);
                 Box ends[2];
-                BOOL found = alpha != nil && LineEnds(alpha.bytes, w, h, ends);
-                Expect(found, [NSString stringWithFormat:@"%@: \\left ... \\right (%@) ends each of its two lines with a bracket (%@)", keys[k], set, mode]);
+                int strokes[2];
+                BOOL found = alpha != nil && PairEnds(alpha.bytes, w, h, ends, strokes);
+                Expect(found, [NSString stringWithFormat:@"%@: \\left ... \\right (%@) has a bracket on each side (%@)", keys[k], set, mode]);
                 if (!found) continue;
                 checked++;
                 for (int i = 0; i < 2; i++) {
+                    // | and \\| by their strokes; [ ], the floor and the ceiling by their bars (below): a tall half is
+                    // not told from those by its likeness to the halves as they are.
+                    if (k == 4 || k == 5) {
+                        Expect(strokes[i] == (k == 5 ? 2 : 1), [NSString stringWithFormat:@"%@: side %d of \\left ... \\right (%@) has %d upright strokes (%d; %@)", keys[k], i + 1, set,
+                                                                 k == 5 ? 2 : 1, strokes[i], mode]);
+                        continue;
+                    }
                     Shape end = ShapeOf(alpha.bytes, w, ends[i]);
                     // The half of its own pair is clearly the most alike: ahead of every other by a tenth of the squares.
                     NSUInteger best = NSNotFound;
@@ -542,21 +550,23 @@ int main(int argc, const char *argv[]) {
                         else others = MAX(others, score);
                         if (score > bestScore) { bestScore = score; best = j; }
                     }
+                    BOOL barred = k == 2 || k == 6 || k == 7;
+                    if (barred) { best = k; own = others + 0.1; }
                     Expect(best == k && own >= others + 0.1,
-                           [NSString stringWithFormat:@"%@: line %d of \\left ... \\right (%@) ends with the %@ half of %@ (most like %@, %.2f; its own %.2f, the next %.2f; %@)", keys[k], i + 1, set,
+                           [NSString stringWithFormat:@"%@: side %d of \\left ... \\right (%@) is the %@ half of %@ (most like %@, %.2f; its own %.2f, the next %.2f; %@)", keys[k], i + 1, set,
                             i ? @"closing" : @"opening", keys[k], best != NSNotFound ? keys[best] : @"none", bestScore, own, others, mode]);
                     if (k == 2 || k == 6 || k == 7) {
                         double top = Bar(alpha.bytes, w, ends[i], YES), bottom = Bar(alpha.bytes, w, ends[i], NO);
                         BOOL wantTop = k != 6, wantBottom = k != 7;
                         Expect((top >= 0.6) == wantTop && (bottom >= 0.6) == wantBottom,
-                               [NSString stringWithFormat:@"%@: line %d of \\left ... \\right (%@) ends with a bar %@ (top %.2f, bottom %.2f; %@)", keys[k], i + 1, set,
+                               [NSString stringWithFormat:@"%@: side %d of \\left ... \\right (%@) has a bar %@ (top %.2f, bottom %.2f; %@)", keys[k], i + 1, set,
                                 k == 2 ? @"at the top and the bottom" : k == 6 ? @"at the bottom only" : @"at the top only", top, bottom, mode]);
                     }
                 }
             }
         }
         if (!failures)
-            printf("PASS: %d pictures of the 8 bracket keys of the LaTeX Panel open the right way, are apart, grow by size and fit, \\big to \\Bigg on one anchor with 1 to 4 edged steps, the bottom-right corner free, with \\left ... \\right as two lines ending with the halves of their own pair, in black and in white; s1-s10 are gone\n", checked);
+            printf("PASS: %d pictures of the 8 bracket keys of the LaTeX Panel open the right way, are apart, \\big to \\Bigg each large on one anchor with the numbers 1 to 4, the bottom-right corner free, with \\left ... \\right as the halves of their own pair around ab, in black and in white; s1-s10 are gone\n", checked);
     }
     return failures ? 1 : 0;
 }

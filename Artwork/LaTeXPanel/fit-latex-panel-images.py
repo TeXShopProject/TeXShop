@@ -62,6 +62,8 @@ SHARE = 0.85
 PAGE_KINDS = {"Greek": "letter", "International": "international", "Numbering": "number"}
 KINDS = [
     ("delimiter", r"^\s*(?:\(|\[|\\\{|\\langle|\\lvert|\\lVert|\\lfloor|\\lceil)"),
+    # The brackets that grow with what they hold (\left ... \right of the bracket keys): one size, the same ab inside.
+    ("leftright", r"^\s*\\left\s*(?:\(|\[|\\\{|\\langle|\||\\\||\\lfloor|\\lceil)\s*#SEL##INS#\s*\\right(?![a-z.])"),
     ("bigop", r"\\[dt]?(?:sum|prod|coprod|int|iint|iiint|iiiint|oint|idotsint)(?![A-Za-z])|\\big(?:cup|cap|oplus|otimes|odot|uplus|sqcup|vee|wedge)(?![A-Za-z])"),
     ("accent", r"\\(?:hat|tilde|bar|vec|dot|ddot|dddot|check|breve|acute|grave|mathring)\{"),
     ("wide", r"\\(?:widehat|widetilde|overline|underline|overbrace|underbrace|overrightarrow|overleftarrow|overleftrightarrow|overset|underset)\{"),
@@ -76,7 +78,7 @@ KINDS = [
 KINDS = [(name, re.compile(pattern)) for name, pattern in KINDS]
 # The drawings whose marks or guides have their places, by the macro that draws them in latex-panel-images.tex
 # (\img{stem}{\macro...}) or latex-panel-images-inhouse.tex (\macro{stem}{mark}...): left as they are set.
-KEPT = re.compile(r"\\img\{([A-Za-z0-9]+)\}\{\\(?:sizedpair|sizedmath|leftright|mathsize|guides|marked\{[^}])"
+KEPT = re.compile(r"\\img\{([A-Za-z0-9]+)\}\{\\(?:sizedpair|sizedmath|mathsize|guides|marked\{[^}])"
                   r"|\\(?:stemmathmarkedimg\{([A-Za-z0-9]+)\}\{[^}]|stemmath(?:fill|guides|phantom)img\{([A-Za-z0-9]+)\})")
 # The corner a button with a menu of shapes keeps for its chevron (TSLaTeXPanelVariantCorner is 11 points; the
 # chevron is drawn in the middle of it): what is drawn stays left of x = width - CHEVRON[0] or above y = CHEVRON[1].
