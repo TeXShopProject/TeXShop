@@ -203,12 +203,6 @@
                                     <action selector="convertTiff:" target="-1" id="1003"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Interrompi compilazione" keyEquivalent="a" id="833" identifier="TSShortcut.abort:.0">
-                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
-                                <connections>
-                                    <action selector="abort:" target="-1" id="834"/>
-                                </connections>
-                            </menuItem>
                             <menuItem title="Cestina file ausiliari" keyEquivalent="a" id="620" identifier="TSShortcut.trashAUXFiles:.0">
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
                                 <connections>
@@ -931,6 +925,12 @@
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="doAlternateTypeset:" target="-1" id="z3M-QI-Q9p"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Interrompi compilazione" keyEquivalent="a" id="833" identifier="TSShortcut.abort:.0">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
+                                <connections>
+                                    <action selector="abort:" target="-1" id="834"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="463">

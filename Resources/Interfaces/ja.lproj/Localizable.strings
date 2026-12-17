@@ -770,3 +770,6 @@
 "Change Row" = "行の変更";
 "Delete Rows" = "行の削除";
 "Move Rows" = "行の移動";
+
+/* Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder */
+"Show Log File in Finder" = "ログファイルをFinderに表示";

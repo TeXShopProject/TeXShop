@@ -205,12 +205,6 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="1185"/>
-                            <menuItem title="Abort Typesetting" keyEquivalent="a" id="895" identifier="TSShortcut.abort:.0">
-                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
-                                <connections>
-                                    <action selector="abort:" target="-1" id="896"/>
-                                </connections>
-                            </menuItem>
                             <menuItem title="Trash Aux Files" keyEquivalent="a" id="653" identifier="TSShortcut.trashAUXFiles:.0">
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
                                 <connections>
@@ -929,6 +923,12 @@
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="doAlternateTypeset:" target="-1" id="i3M-Nq-4Lm"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Abort Typesetting" keyEquivalent="a" id="895" identifier="TSShortcut.abort:.0">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
+                                <connections>
+                                    <action selector="abort:" target="-1" id="896"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="463">

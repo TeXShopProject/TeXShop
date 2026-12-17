@@ -664,9 +664,7 @@
         
         anIndex = [fileMenu indexOfItemWithTarget:nil andAction:@selector(convertTiff:)];
        [[fileMenu itemAtIndex:anIndex] setEnabled:YES];
-   
-       anIndex = [fileMenu indexOfItemWithTarget:nil andAction:@selector(abort:)];
-       [[fileMenu itemAtIndex:anIndex] setEnabled:YES];
+
     
         anIndex = [fileMenu indexOfItemWithTarget:nil andAction:@selector(trashAUXFiles:)];
         [[fileMenu itemAtIndex:anIndex] setEnabled:YES];

@@ -389,7 +389,7 @@ and \cref{MagicCommentsChapter} for lines like this one.
 
 While \TeX\ runs, its messages appear in the console. When \TeX\ finds an error, it shows a message at the end of the
 console and waits for an answer: type it in the field at the bottom and press Return. Return alone goes on to the
-next error. To stop \TeX, click \mnu{Abort} in the console or choose \mnu{File}\To\mnu{Abort Typesetting}.
+next error. To stop \TeX, click \mnu{Abort} in the console or choose \mnu{Typeset}\To\mnu{Abort Typesetting}.
 
 \mnu{Edit}\To\mnu{Goto Error} (\ctlkey-\cmdkey-E), also a button in the console, shows the line of the first error in
 the source; choose it again for the next one. One error often causes several more, so fixing the first few and
@@ -1329,7 +1329,7 @@ Instead of separate windows, the root file and its chapter files can open as tab
 
 \section{Goto Error}\label{sec:goto-error}
 
-When \TeX\ finds an error, it prints a message at the end of the console and waits for an answer, and the console comes to the front. Type the answer in the field at the bottom of the console and press Return; Return alone continues to the next error, and pressing it several times often finishes the run, so that the Preview window shows new output. To stop \TeX, click \mnu{Abort} in the console or choose \mnu{File}\To\mnu{Abort Typesetting} (\ctlkey-\optkey-\cmdkey-A).
+When \TeX\ finds an error, it prints a message at the end of the console and waits for an answer, and the console comes to the front. Type the answer in the field at the bottom of the console and press Return; Return alone continues to the next error, and pressing it several times often finishes the run, so that the Preview window shows new output. To stop \TeX, click \mnu{Abort} in the console or choose \mnu{Typeset}\To\mnu{Abort Typesetting} (\ctlkey-\optkey-\cmdkey-A).
 
 \mnu{Edit}\To\mnu{Goto Error} (\ctlkey-\cmdkey-E), also a button in the console, brings the source window forward, scrolls to the line of the first error and highlights it. Choose it again to go to the next error; after the last error it starts again with the first. It is often quickest to fix a few errors and typeset again, since one error can cause several others.
 
@@ -3726,8 +3726,8 @@ to suit the paper, so the turned page prints complete on portrait paper, like th
 
 While \TeX\ runs, its messages appear in the console of the document. When \TeX\ stops at an error, type an answer in
 the field at the bottom of the console and press Return; Return alone goes on to the next error. The buttons of the
-console go to the error in the source (\mnu{Goto Error}), stop typesetting (\mnu{Abort}) and remove the auxiliary
-files (\mnu{Trash Aux Files}).
+console go to the error in the source (\mnu{Goto Error}), select the log file in the Finder (the button with the
+Finder icon), stop typesetting (\mnu{Abort}) and remove the auxiliary files (\mnu{Trash Aux Files}).
 
 The text of the console can be selected and copied at any time, also while \TeX\ is running or waiting for an
 answer, for instance to paste it into a message asking for help. The text cannot be edited, but

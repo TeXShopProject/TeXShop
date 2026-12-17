@@ -747,3 +747,6 @@
 "Change Row" = "更改行";
 "Delete Rows" = "删除行";
 "Move Rows" = "移动行";
+
+/* Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder */
+"Show Log File in Finder" = "在访达中显示日志文件";
