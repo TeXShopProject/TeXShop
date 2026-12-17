@@ -2,7 +2,7 @@
 """Check the pictures of the bracket keys on the Symbols page of the LaTeX Panel (#100).
 
 The first row of the Symbols page has eight bracket keys (s56 to s63: parentheses, braces, square brackets, angle
-brackets, |, \\|, floor and ceiling), each with six pictures: the pair as it is, then v2 to v5 for \\big, \\Big, \\bigg
+brackets, |, \\|, floor and ceiling), each with six pictures: the pair as it is (as large as the other symbols), then v2 to v5 for \\big, \\Big, \\bigg
 and \\Bigg, and v6 for \\left ... \\right. The pictures are the PDFs of Resources/Images.xcassets, drawn by Core
 Graphics in a bitmap at 1x and at 4x, in the light and the dark appearance; no window is opened. What is checked:
 - each pair has an opening half that opens to the right and a closing half that opens to the left (| and \\| the same
@@ -484,10 +484,10 @@ int main(int argc, const char *argv[]) {
                        name([NSString stringWithFormat:@"\\big to \\Bigg have their bottoms on one line 11 pt from the bottom (%@ pt)", [bottoms componentsJoinedByString:@", "]]));
                 Expect(rightmost - leftmost <= tolerance && fabs(leftmost - 15) <= tolerance && fabs(rightmost - 15) <= tolerance,
                        name([NSString stringWithFormat:@"\\big to \\Bigg have their middles on the middle of the picture, 15 pt (%@ pt)", [middles componentsJoinedByString:@", "]]));
-                // The pair as it is is the first of the five sizes: lower than \big, at the same anchor.
-                Expect(plain.height < big.height - (pixel > 0.5 ? 0 : pixel) && fabs(plain.bottom - (lowest + highest) / 2) <= tolerance && fabs(plain.middle - 15) <= tolerance,
-                       name([NSString stringWithFormat:@"the pair as it is is lower than \\big, at the anchor of \\big to \\Bigg (%.2f pt tall, \\big %.2f; bottom %.2f, middle %.2f)",
-                             plain.height, big.height, plain.bottom, plain.middle]));
+                // The pair as it is is the picture of the key, as large as the other symbols so that it can be read; it is not
+                // drawn to the scale of \\big to \\Bigg.
+                Expect(plain.height >= 20 && plain.height > big.height,
+                       name([NSString stringWithFormat:@"the pair as it is is large enough to read, at least 20 pt tall (%.2f pt tall, \\big %.2f)", plain.height, big.height]));
             }
         }
 

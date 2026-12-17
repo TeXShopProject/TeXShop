@@ -31,8 +31,14 @@
 
 % --- Drawing centered on the page ---
 
+% \baseat{dimen}: with \measure defined (fit-latex-panel-images.py), says in the log how high above the bottom of
+% the page the baseline of the picture of \stem is, so that symbols of one kind are placed on one baseline.
+\newsavebox\latexpanel@measure
+\newcommand\baseat[1]{\ifdefined\measure\typeout{LATEXPANELBASE \stem\space\the\dimexpr#1\relax}\fi}
 % A box centered on the page.
-\newcommand\centered[1]{\vbox to 37bp{\vss\hbox to 30bp{\hss #1\hss}\vss}\newpage}
+\newcommand\centered[1]{\ifdefined\measure\sbox\latexpanel@measure{#1}%
+  \baseat{(37bp-\ht\latexpanel@measure-\dp\latexpanel@measure)/2+\dp\latexpanel@measure}\fi
+  \vbox to 37bp{\vss\hbox to 30bp{\hss #1\hss}\vss}\newpage}
 % One symbol in text style: every symbol at the same size, made smaller only where it would be
 % wider than 26 pt or taller than 31 pt.
 \newcommand\sym[1]{\centered{\adjustbox{max width=26bp,max height=31bp}{\fontsize{20bp}{24bp}\selectfont
@@ -56,10 +62,13 @@
   \newpage}
 \newsavebox\latexpanel@box
 % \bottomat(x,y){box}: the box centered on x with its bottom (its depth included) on y.
-\def\bottomat(#1,#2)#3{\put(#1,#2){\sbox\latexpanel@box{#3}\hbox to 0pt{\hss\raise\dp\latexpanel@box
+\def\bottomat(#1,#2)#3{\ifdefined\measure\sbox\latexpanel@measure{#3}\baseat{#2bp+\dp\latexpanel@measure}\fi
+  \put(#1,#2){\sbox\latexpanel@box{#3}\hbox to 0pt{\hss\raise\dp\latexpanel@box
   \box\latexpanel@box\hss}}}
 % \centerat(x,y){box}: the box centered on x and on y.
-\def\centerat(#1,#2)#3{\put(#1,#2){\sbox\latexpanel@box{#3}\hbox to 0pt{\hss
+\def\centerat(#1,#2)#3{\ifdefined\measure\sbox\latexpanel@measure{#3}%
+  \baseat{#2bp+(\dp\latexpanel@measure-\ht\latexpanel@measure)/2}\fi
+  \put(#1,#2){\sbox\latexpanel@box{#3}\hbox to 0pt{\hss
   \raise\dimexpr(\dp\latexpanel@box-\ht\latexpanel@box)/2\relax\box\latexpanel@box\hss}}}
 % Math in text style at the size of \sym.
 \newcommand\inkmath[1]{\fontsize{20bp}{24bp}\selectfont\color{ink}$\textstyle#1$}
