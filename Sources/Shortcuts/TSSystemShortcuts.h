@@ -21,8 +21,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Reads the shortcuts of macOS from now on.
 + (void)useSystemShortcuts;
 /// Entries as +systemEntries makes them: @{@"code": virtual key code, @"modifiers": Carbon modifiers,
-/// @"name"/@"category": optional, @"character": for Show Help menu, the character of its key}. nil goes back to
-/// the default.
+/// @"name"/@"category": optional, @"character": for Show Help menu and Move focus to next window, the character of
+/// their key}. nil goes back to the default.
 + (void)setEntriesProvider:(NSArray<NSDictionary *> * (^ _Nullable)(void))provider;
 /// The keyboard layout whose keys the shortcuts are on: its identifier, key layout data and keyboard type. nil goes
 /// back to the current input source (for tests).
@@ -41,8 +41,9 @@ FOUNDATION_EXPORT NSArray<NSDictionary *> *TSSystemShortcutEntriesFrom(NSArray *
 /// The bindings of a key of macOS: its virtual key code and Carbon modifiers on a keyboard layout. A character key
 /// with the Globe key (fn) is a key no TeXShop command has: none.
 FOUNDATION_EXPORT NSArray<TSShortcutBinding *> *TSSystemShortcutBindings(UInt16 code, UInt32 carbonModifiers, CFDataRef _Nullable layout, UInt32 keyboardType);
-/// The bindings of Show Help menu, which AppKit matches by the character of its key and not by the key's place: the
-/// keys that type the character, with or without Shift, on a keyboard layout, with the shortcut's Carbon modifiers.
+/// The bindings of Show Help menu and Move focus to next window, which AppKit matches by the character of their key and
+/// not by the key's place: the keys that type the character on a keyboard layout, alone or with Shift or Option, with
+/// the shortcut's Carbon modifiers and those the character needs.
 FOUNDATION_EXPORT NSArray<TSShortcutBinding *> *TSSystemShortcutCharacterBindings(NSString *character, UInt32 carbonModifiers, CFDataRef _Nullable layout, UInt32 keyboardType);
 /// System Settings' names: each symbolic hot key number with its name and group (English), from its tables.
 FOUNDATION_EXPORT NSDictionary<NSNumber *, NSArray<NSString *> *> *TSSystemShortcutNamesInTables(NSArray *tables);
