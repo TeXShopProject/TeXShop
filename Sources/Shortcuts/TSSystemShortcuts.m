@@ -72,10 +72,17 @@ NSArray<TSShortcutBinding *> *TSSystemShortcutCharacterBindings(NSString *charac
         NSString *plain = TSRestorationCharacters(layout, code, 0, keyboardType);
         unichar first = plain.length == 1 ? [plain characterAtIndex:0] : 0x20;
         if (first < 0x20 || first == 0x7f) continue;
-        // The key is pressed with the shortcut's modifiers and those the character needs on this layout.
-        for (NSNumber *needed in @[@0, @(shift), @(option), @(shift | option)])
-            if ([TSRestorationCharacters(layout, code, needed.unsignedIntegerValue, keyboardType) isEqual:character])
-                [bindings addObjectsFromArray:TSSystemShortcutBindings(code, carbonModifiers | TSCarbonFromFlags(needed.unsignedIntegerValue), layout, keyboardType)];
+        // The key is pressed with the shortcut's modifiers and those the character needs on this layout: a set of
+        // modifiers counts only when no smaller one types the character on the same key.
+        NSMutableArray<NSNumber *> *typing = [NSMutableArray array];
+        for (NSNumber *needed in @[@0, @(shift), @(option), @(shift | option)]) {
+            NSEventModifierFlags flags = needed.unsignedIntegerValue;
+            BOOL smaller = NO;
+            for (NSNumber *found in typing) if ((found.unsignedIntegerValue & flags) == found.unsignedIntegerValue) smaller = YES;
+            if (smaller || ![TSRestorationCharacters(layout, code, flags, keyboardType) isEqual:character]) continue;
+            [typing addObject:needed];
+            [bindings addObjectsFromArray:TSSystemShortcutBindings(code, carbonModifiers | TSCarbonFromFlags(flags), layout, keyboardType)];
+        }
     }
     return bindings.array;
 }

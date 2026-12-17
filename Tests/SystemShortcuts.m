@@ -240,6 +240,14 @@ int main(void) { @autoreleasepool {
                   "On a German layout Move focus to next window given @ is ⌥⌘L");
             CHECK(![germanNext containsObject:TSBinding(@"ü", cmd)] && ![germanNext containsObject:TSBinding(@"l", cmd)],
                   "On a German layout Move focus to next window given @ is neither ⌘ü nor ⌘L");
+            const NSEventModifierFlags opt = NSEventModifierFlagOption;
+            NSArray *usDefault = TSSystemShortcutCharacterBindings(@"`", nextModifiers, us, ansi);
+            CHECK([usDefault containsObject:TSBinding(@"`", cmd)] && ![usDefault containsObject:TSBinding(@"`", cmd | opt)] &&
+                  ![usDefault containsObject:TSBinding(@"~", cmd | opt)] && ![usDefault containsObject:TSBinding(@"`", cmd | shift | opt)],
+                  "On a US layout Move focus to next window is ⌘` alone, not with modifiers ` does not need");
+            NSArray *keypadHelp = TSSystemShortcutCharacterBindings(@"/", cmdKey | shiftKey, us, ansi);
+            CHECK(![keypadHelp containsObject:TSBinding(@"/", cmd | shift | opt)] && ![keypadHelp containsObject:TSBinding(@"?", cmd | opt)],
+                  "On a US layout Show Help menu takes no key with Option, which / does not need");
             NSArray *nextTables = @[@{@"items": @[@{@"name": @"DO_NOT_LOCALIZE: Keyboard", @"elements": @[
                 @{@"name": @"DO_NOT_LOCALIZE: Move focus to next window", @"key": @50, @"modifier": @1048576, @"sybmolichotkey": @27}]}]}];
             NSArray *next = TSSystemShortcutEntriesFrom(@[hot(50, cmdKey, YES)], @{}, nextTables, localize);
