@@ -231,6 +231,32 @@ int main(int argc,char **argv){@autoreleasepool{
   reset();Apply(main,@{fileKey:@{@"Open Style File...":@[@"j",@NO,@NO],@"Save":@[@"s",@NO,@NO]}});
   Check([style.keyEquivalent isEqual:@"j"] && [save.keyEquivalent isEqual:@"s"],@"Names in the current File menu still apply");
  }
+ // Abort Typesetting moved from File (right before Trash Aux Files) to Typeset (after Typeset and its alternates), 6.01.
+ // Legacy entries name or number the items of both menus as they were before the move.
+ for(NSNumber *numericMenus in @[@NO,@YES]){
+  NSMenu *main=[NSMenu new];
+  NSMenuItem *fileTop=Item(main,@"File");fileTop.submenu=[NSMenu new];NSMenu *file=fileTop.submenu;
+  Item(file,@"New");NSMenuItem *tiff=Item(file,@"Convert TIFF");[file addItem:NSMenuItem.separatorItem];
+  NSMenuItem *trash=Item(file,@"Trash Aux Files");trash.identifier=@"TSShortcut.trashAUXFiles:.0";
+  NSMenuItem *typesetTop=Item(main,@"Typeset");typesetTop.submenu=[NSMenu new];NSMenu *typeset=typesetTop.submenu;
+  NSMenuItem *run=Item(typeset,@"Typeset");NSMenuItem *alternate=Item(typeset,@"Typeset with Alternate Engine");
+  NSMenuItem *abort=Item(typeset,@"Abort Typesetting");abort.identifier=@"TSShortcut.abort:.0";
+  NSMenuItem *typesetSeparator=NSMenuItem.separatorItem;[typeset addItem:typesetSeparator];NSMenuItem *plain=Item(typeset,@"plain TeX");
+  NSString *fileKey=numericMenus.boolValue?@"1":@"File",*typesetKey=numericMenus.boolValue?@"2":@"Typeset";
+  void (^reset)(void)=^{for(NSMenuItem *item in @[tiff,trash,run,alternate,abort,typesetSeparator,plain]){item.keyEquivalent=@"";}};
+  reset();Apply(main,@{fileKey:@{@"4":@[@"j",@YES,@YES]}});
+  Check([abort.keyEquivalent isEqual:@"j"] && [trash.keyEquivalent isEqual:@""],@"Former File position of Abort Typesetting reaches it, not Trash Aux Files");
+  reset();Apply(main,@{fileKey:@{@"5":@[@"k",@NO,@YES]}});
+  Check([trash.keyEquivalent isEqual:@"k"] && [abort.keyEquivalent isEqual:@""],@"Trash Aux Files keeps its former File position");
+  reset();Apply(main,@{typesetKey:@{@"2":@[@"m",@NO,@NO],@"4":@[@"p",@NO,@NO]}});
+  Check([alternate.keyEquivalent isEqual:@"m"] && [plain.keyEquivalent isEqual:@"p"] && [abort.keyEquivalent isEqual:@""],@"Typeset positions skip Abort Typesetting, as before the move");
+  for(NSString *title in @[@"Abort Typesetting",@"Interrompi Compilazione",@"Abandonează compilarea"]){
+   reset();Apply(main,@{fileKey:@{title:@[@"j",@YES,@YES]}});
+   Check([abort.keyEquivalent isEqual:@"j"] && [trash.keyEquivalent isEqual:@""],@"A former File path by name reaches the moved Abort Typesetting");
+  }
+  reset();Apply(main,@{typesetKey:@{@"Abort Typesetting":@[@"j",@YES,@YES]}});
+  Check([abort.keyEquivalent isEqual:@"j"],@"The current Typeset path by name reaches Abort Typesetting");
+ }
  // The typesetting methods in the Typeset menu were renamed Direct PDF and Via DVI.
  // Entries naming them by a former title in any language still reach them.
  NSDictionary *methods=fixture[@"typeset_methods"];
@@ -517,5 +543,5 @@ int main(int argc,char **argv){@autoreleasepool{
   printf("PASS: %lu former names and %lu positions of 5.58 in the Help menus, and %lu names and positions in Older Documents of 6.00b9.1, reach the item that opens the same document\n",(unsigned long)names,(unsigned long)positions,(unsigned long)olderChecks);
  }
  }
- puts("PASS: Show Status Bar and Highlight Index Entries skipped in positions; Find and Replace… skipped in positions of the menus that lacked it; 12 legacy title fixtures; CJK-Latin spacing; 18 former titles with a stray space; numeric/named migration, removed entries, bounds and sibling assignments; Open Style File moved from Help to File; former typesetting method titles in 12 languages; Command Completion submenu entries in 12 languages reach Add to Command Completion List");
+ puts("PASS: Show Status Bar and Highlight Index Entries skipped in positions; Find and Replace… skipped in positions of the menus that lacked it; 12 legacy title fixtures; CJK-Latin spacing; 18 former titles with a stray space; numeric/named migration, removed entries, bounds and sibling assignments; Open Style File moved from Help to File; Abort Typesetting moved from File to Typeset; former typesetting method titles in 12 languages; Command Completion submenu entries in 12 languages reach Add to Command Completion List");
 }return 0;}

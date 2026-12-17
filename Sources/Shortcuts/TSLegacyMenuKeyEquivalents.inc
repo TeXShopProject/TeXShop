@@ -146,6 +146,22 @@ static NSMutableArray<NSMenuItem *> *TSLegacyFormerFontItems(NSMenu *menu)
     }
     return items;
 }
+// Typeset › Abort Typesetting was in the File menu, right before Trash Aux Files, until 6.01 (#109). Positions are
+// counted in that order, so the move shifts neither menu.
+static NSString *const TSLegacyAbortItem = @"TSShortcut.abort:.0";
+static NSString *const TSLegacyAbortFormerNext = @"TSShortcut.trashAUXFiles:.0";
+static void TSLegacyKeepAbortInFileMenu(NSMenu *menu, NSMutableArray<NSMenuItem *> *items)
+{
+    NSMenu *root = menu;
+    while (root.supermenu != nil) root = root.supermenu;
+    NSMenuItem *abort = TSLegacyItemWithIdentifier(root, TSLegacyAbortItem);
+    if (abort == nil) return;
+    [items removeObjectIdenticalTo:abort];
+    NSUInteger next = [items indexOfObjectPassingTest:^BOOL(NSMenuItem *item, NSUInteger index, BOOL *stop) {
+        return [item.identifier isEqualToString:TSLegacyAbortFormerNext];
+    }];
+    if (next != NSNotFound) [items insertObject:abort atIndex:next];
+}
 static NSArray<NSMenuItem *> *TSLegacyItems(NSMenu *menu)
 {
     NSMutableArray<NSMenuItem *> *items = TSLegacyFormerHelpItems(menu) ?: TSLegacyFormerOlderItems(menu) ?: TSLegacyFormerFontItems(menu) ?: [menu.itemArray mutableCopy];
@@ -156,6 +172,7 @@ static NSArray<NSMenuItem *> *TSLegacyItems(NSMenu *menu)
                ![item.identifier isEqualToString:TSLegacyShowInFinderItem] &&
                !TSLegacyIsAddedSubmenu(item);
     }]];
+    TSLegacyKeepAbortInFileMenu(menu, items);
     TSLegacyKeepRemovedFullscreen(items);
     TSLegacyKeepRemovedSeparateWindows(items);
     if (TSLegacySkipsFindAndReplace()) {
@@ -264,6 +281,9 @@ static NSString *TSLegacyFormerTitleIdentifier(NSString *title)
         map[TSLegacyComparableTitle(@"Setzen mit Alternate Engine")] = @"TSShortcut.doAlternateTypeset:.-2";
         map[TSLegacyComparableTitle(@"Panel matrices...")] = @"TSShortcut.displayMatrixPanel:.0";
         map[TSLegacyComparableTitle(@"~/라이브러리/TeXshop 폴더열기")] = @"TSShortcut.GotoLibraryTeXShop:.0";
+        // Abort Typesetting (in the Typeset menu since 6.01) as Romanian named it in 5.59 and 6.00 RC2, and Italian before 6.00 RC5.
+        for (NSString *former in @[@"Abort Typesetting", @"Interrompi Compilazione", @"Abandonează compilarea"])
+            map[TSLegacyComparableTitle(former)] = TSLegacyAbortItem;
         // TeX Live Documentation in Japanese before 6.00, written without the space.
         map[TSLegacyComparableTitle(@"TeXLiveドキュメント（英語）")] = @"TSShortcut.displayTeXLiveDocumentation:.0";
         identifiers = map;
