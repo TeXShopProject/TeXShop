@@ -16,6 +16,9 @@ FOUNDATION_EXPORT const CGFloat TSLaTeXPanelVariantCorner;
 FOUNDATION_EXPORT const CGFloat TSLaTeXPanelCellSpacing;
 /// The widest a button of words is made for its title: \subsubsection* and the longest words of the compiled panels fit.
 FOUNDATION_EXPORT const CGFloat TSLaTeXPanelLongestWord;
+/// The widest the titles TeXShop comes with make a page of words: a longer one loses its middle, so that the panel is
+/// not wider than it need be. A title the user has given widens the page as before.
+FOUNDATION_EXPORT const CGFloat TSLaTeXPanelWidestWordGroup;
 /// The smallest size a title of a symbol or accent is set in before its middle is left out.
 FOUNDATION_EXPORT const CGFloat TSLaTeXPanelSmallestTitleSize;
 /// Posted (object nil) when the screen the panel and the settings measure by is found to be another one, or the same
@@ -49,6 +52,10 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelOpenDidChangeNotification
 /// The width of every cell of a group of words: the largest of `leastWidth`, `floorWidth` and the candidates (each
 /// what a title shown asks, candidateWidthOfTitle:font:hasVariant:), at most the larger of `leastWidth` and 180 points;
 /// then no wider than lets `columns` cells and their spacing fit in `maximumGroupWidth`, but never below `leastWidth`.
+/// The floor is taken at most widestDefaultTitleWidthForColumns:.
+/// The widest cell the titles TeXShop comes with ask for in a page of `columns` columns (TSLaTeXPanelWidestWordGroup):
+/// the candidate of a button whose content is not changed is taken at most this.
++ (CGFloat)widestDefaultTitleWidthForColumns:(NSInteger)columns;
 + (CGFloat)cellWidthForCandidates:(NSArray<NSNumber *> *)candidates floorWidth:(CGFloat)floorWidth leastWidth:(CGFloat)leastWidth
 						  columns:(NSInteger)columns maximumGroupWidth:(CGFloat)maximumGroupWidth;
 /// The floor of the width of the cells of a group of words: what the short title (TitleBase) of every shape its buttons

@@ -367,12 +367,15 @@ static void CheckSettingsPaneIconPicker(void)
 	NSUInteger templates = 0;
 	for (NSString *name in picker.latexNames)
 		templates += [name hasPrefix:@"tpl-"];
-	Check(templates == 49 && picker.symbolNames.count == 135 && picker.latexNames.count > 100,
-		  [NSString stringWithFormat:@"the sheet: panel pictures, 49 templates, 135 symbols (%lu, %lu, %lu)", (unsigned long)picker.latexNames.count, (unsigned long)templates, (unsigned long)picker.symbolNames.count]);
+	BOOL lettersApart = picker.letterNames.count > 40 && ![picker.latexNames firstObjectCommonWithArray:picker.letterNames];
+	Check(templates == 49 && picker.symbolNames.count == 135 && picker.latexNames.count > 100 && lettersApart,
+		  [NSString stringWithFormat:@"the sheet: panel pictures, 49 templates, the letters apart, 135 symbols (%lu, %lu, %lu, %lu)", (unsigned long)picker.latexNames.count, (unsigned long)templates,
+		   (unsigned long)picker.letterNames.count, (unsigned long)picker.symbolNames.count]);
 	NSString *alpha = [picker pictureMatchingCommand:@"\\alpha"];
 	[picker prepareWithIcon:nil command:@" \\alpha "];
-	Check(alpha != nil && [picker.grid.selectedName isEqual:alpha] && picker.kind == TSLaTeXPanelIconKindLaTeX && picker.searchField.stringValue.length == 0,
-		  [NSString stringWithFormat:@"opened for \\alpha, the picture of \\alpha is chosen (%@)", picker.grid.selectedName]);
+	Check(alpha != nil && [picker.grid.selectedName isEqual:alpha] && picker.kind == TSLaTeXPanelIconKindLetters && picker.searchField.stringValue.length == 0
+		  && [picker.grid.shownNames containsObject:alpha],
+		  [NSString stringWithFormat:@"opened for \\alpha, Letters shows the picture of \\alpha chosen (%@)", picker.grid.selectedName]);
 	[picker prepareWithIcon:@"sf:star" command:@"\\alpha"];
 	Check([picker.grid.selectedName isEqual:@"sf:star"] && picker.kind == TSLaTeXPanelIconKindSymbols, @"opened with a symbol, Symbols shows it chosen");
 	[picker setFilter:@"star"];

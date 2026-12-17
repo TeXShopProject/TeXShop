@@ -308,6 +308,7 @@
 "Run Script" = "Exécuter le script";
 "Add" = "Ajouter";
 "Delete" = "Supprimer";
+"Letters" = "Lettres";
 "Symbols" = "Symboles";
 "Display" = "Affichage";
 "Typed As" = "Saisie";
@@ -698,6 +699,7 @@
 "Move to Row %ld, Column %ld" = "Déplacer à la ligne %ld, colonne %ld";
 "Shapes" = "Formes";
 "Show LaTeX Panel" = "Afficher la palette LaTeX";
+"Always Show Button Outlines" = "Toujours afficher le contour des boutons";
 "%@ (%lu)" = "%@ (%lu)";
 "Choose" = "Choisir";
 "Content" = "Contenu";

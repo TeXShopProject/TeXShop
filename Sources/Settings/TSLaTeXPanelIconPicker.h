@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The sheet of Settings › LaTeX Panel that chooses the icon of a shape: LaTeX, the pictures of the panel's shapes and
-// the 49 templates of the generic icons, or Symbols, the SF Symbols of the generic icons; filtered by their names and
+// the 49 templates of the generic icons; Letters, the pictures of Greek and International; or Symbols, the SF Symbols of the generic icons; filtered by their names and
 // commands. It opens with the shape's icon chosen, or with none the picture of a shape of the panel that inserts the
 // same command.
 #import <Cocoa/Cocoa.h>
@@ -11,7 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 typedef NS_ENUM(NSInteger, TSLaTeXPanelIconKind) {
 	TSLaTeXPanelIconKindLaTeX = 0,
-	TSLaTeXPanelIconKindSymbols = 1,
+	TSLaTeXPanelIconKindLetters = 1,
+	TSLaTeXPanelIconKindSymbols = 2,
 };
 
 /// The icons of the sheet, drawn in a grid; a click chooses one, a double click chooses it and closes the sheet.
@@ -30,9 +31,9 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelIconKind) {
 - (instancetype)initWithCatalog:(TSLaTeXPanelCatalog *)catalog language:(nullable NSString *)language NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
-/// The pictures of the panel's shapes in the order of the catalog, then the templates (tpl-NN); and the SF Symbols
-/// (sf:<name>).
-@property (readonly, copy) NSArray<NSString *> *latexNames, *symbolNames;
+/// The pictures of the panel's shapes in the order of the catalog, then the templates (tpl-NN); the pictures of the
+/// letters (those of Greek and International); and the SF Symbols (sf:<name>).
+@property (readonly, copy) NSArray<NSString *> *latexNames, *letterNames, *symbolNames;
 /// The texts an icon is found by: the commands of the shapes with that picture, the name and command of a template, the
 /// name of a symbol.
 - (NSArray<NSString *> *)filterTextsOfName:(NSString *)name;

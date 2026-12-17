@@ -5,6 +5,7 @@
 const CGFloat TSLaTeXPanelVariantCorner = 11;
 const CGFloat TSLaTeXPanelCellSpacing = 4;
 const CGFloat TSLaTeXPanelLongestWord = 180;
+const CGFloat TSLaTeXPanelWidestWordGroup = 520;
 const CGFloat TSLaTeXPanelSmallestTitleSize = 9;
 NSNotificationName const TSLaTeXPanelReferenceScreenDidChangeNotification = @"TSLaTeXPanelReferenceScreenDidChangeNotification";
 NSNotificationName const TSLaTeXPanelOpenDidChangeNotification = @"TSLaTeXPanelOpenDidChangeNotification";
@@ -36,6 +37,9 @@ NSNotificationName const TSLaTeXPanelOpenDidChangeNotification = @"TSLaTeXPanelO
 + (CGFloat)cellWidthForCandidates:(NSArray<NSNumber *> *)candidates floorWidth:(CGFloat)floorWidth leastWidth:(CGFloat)leastWidth
 						  columns:(NSInteger)columns maximumGroupWidth:(CGFloat)maximumGroupWidth
 {
+	// The titles TeXShop comes with make a page no wider than TSLaTeXPanelWidestWordGroup (the floor is of those).
+	if (columns > 0)
+		floorWidth = MIN(floorWidth, [self widestDefaultTitleWidthForColumns:columns]);
 	CGFloat width = MAX(leastWidth, floorWidth);
 	for (NSNumber *candidate in candidates)
 		width = MAX(width, [candidate doubleValue]);
@@ -44,6 +48,11 @@ NSNotificationName const TSLaTeXPanelOpenDidChangeNotification = @"TSLaTeXPanelO
 	if (columns > 0 && [self groupWidthOfCellWidth:width columns:columns] > maximumGroupWidth)
 		width = MAX(leastWidth, floor((maximumGroupWidth - (columns - 1) * TSLaTeXPanelCellSpacing) / columns));
 	return width;
+}
+
++ (CGFloat)widestDefaultTitleWidthForColumns:(NSInteger)columns
+{
+	return floor((TSLaTeXPanelWidestWordGroup - MAX(0, columns - 1) * TSLaTeXPanelCellSpacing) / MAX(1, columns));
 }
 
 + (CGFloat)floorWidthOfGroup:(NSString *)group catalog:(TSLaTeXPanelCatalog *)catalog
