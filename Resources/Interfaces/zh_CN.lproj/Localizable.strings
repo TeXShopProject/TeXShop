@@ -696,7 +696,7 @@
 "Move to Row %ld, Column %ld" = "移到第%ld行第%ld列";
 "Shapes" = "字形";
 "Show LaTeX Panel" = "显示LaTeX面板";
-"Always Show Button Outlines" = "始终显示按钮边框";
+"Show Button Outlines" = "显示按钮边框";
 "Keep the LaTeX Panel and the Matrix Panel on top" = "LaTeX面板和矩阵面板始终显示在最前面";
 "%@ (%lu)" = "%@（%lu）";
 "Choose" = "选取";
