@@ -1623,8 +1623,8 @@ static void TSDocumentLetGo(void *context)
 */
 }
 
-// The console: a square bar with the icon of the Finder right of Goto Error, as tall as the
-// bars of the nib, which selects the log file in the Finder.
+// The console: the icon of the Finder right of Goto Error, without a border, clicked anywhere
+// in a rectangle as tall as the bars of the nib, which selects the log file in the Finder.
 - (void)addConsoleFinderButton
 {
     NSView *host = outputWindow.contentView;
@@ -1641,20 +1641,18 @@ static void TSDocumentLetGo(void *context)
     NSString *title = NSLocalizedString(@"Show Log File in Finder", @"Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder");
     NSButton *finder = [NSButton buttonWithImage:icon target:self action:@selector(showLogFileInFinder:)];
     finder.buttonType = NSButtonTypeMomentaryPushIn;
-    finder.bezelStyle = gotoError.bezelStyle;
-    finder.bordered = YES;
+    finder.bordered = NO;
     finder.title = @"";
     finder.imagePosition = NSImageOnly;
     finder.imageScaling = NSImageScaleNone;
     finder.toolTip = title;
     finder.accessibilityLabel = title;
-    // The bars of the nib overlap their neighbours by one point.
     CGFloat width = NSHeight(gotoError.frame) + 8;
-    finder.frame = NSMakeRect(NSMaxX(gotoError.frame) - 1, NSMinY(gotoError.frame), width, NSHeight(gotoError.frame));
+    finder.frame = NSMakeRect(NSMaxX(gotoError.frame), NSMinY(gotoError.frame), width, NSHeight(gotoError.frame));
     finder.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
     [host addSubview:finder positioned:NSWindowAbove relativeTo:gotoError];
     NSSize minimum = outputWindow.minSize;
-    minimum.width += width - 1;
+    minimum.width += width;
     outputWindow.minSize = minimum;
     if (NSWidth(outputWindow.frame) < minimum.width) {
         NSRect frame = outputWindow.frame;
