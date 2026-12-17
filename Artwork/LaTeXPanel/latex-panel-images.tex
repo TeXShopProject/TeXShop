@@ -20,7 +20,7 @@
 \setlength{\parindent}{0pt}
 \ifx\mode\undefined\def\mode{light}\fi
 \def\darkmode{dark}
-% ink draws; paper, the other color, is the edge around the steps of a bracket key.
+% ink draws; paper is the other color.
 \ifx\mode\darkmode \definecolor{ink}{gray}{1}\definecolor{paper}{gray}{0}%
 \else \definecolor{ink}{gray}{0}\definecolor{paper}{gray}{1}\fi
 \makeatletter
@@ -43,13 +43,12 @@
 % wider than 26 pt or taller than 31 pt.
 \newcommand\sym[1]{\centered{\adjustbox{max width=26bp,max height=31bp}{\fontsize{20bp}{24bp}\selectfont
   \color{ink}$\textstyle#1$}}}
+% Brackets that grow with what they hold (\left ... \right): all at one smaller size, never made smaller one by
+% one, so that the same ab inside is as large in each (fit-latex-panel-images.py enlarges them by one factor).
+\newcommand\symlr[1]{\centered{\fontsize{12bp}{14bp}\selectfont\color{ink}$\textstyle#1$}}
 % A letter of International: text, as \sym sets math.
 \newcommand\txt[1]{\centered{\adjustbox{max width=26bp,max height=31bp}{\fontsize{20bp}{24bp}\selectfont
   \color{ink}#1}}}
-% The \left ... \right shape of a bracket key, whose size is not fixed: the two words in small
-% typewriter type, each followed by its bracket as TeX sets it.
-\newcommand\leftright[2]{\centered{\color{ink}\fontsize{6.5bp}{8bp}\selectfont\vbox{%
-  \hbox{\ttfamily\string\left$#1$}\kern1bp\hbox{\ttfamily\string\right$#2$}}}}
 % A superscript or subscript where it goes: near the top or near the bottom of the image.
 \newcommand\script[2]{\vbox to 37bp{\vskip #1\hbox to 30bp{\hss
   \fontsize{13bp}{15bp}\selectfont\color{ink}$\mathit{#2}$\hss}\vss}\newpage}
@@ -57,7 +56,7 @@
 % --- Drawing at fixed places ---
 % The corners kept free: the menu arrow of a button with more than one shape takes the bottom-right
 % 11 pt corner, so nothing below 11 pt goes right of x = 19. The bottom-left corner holds the mark that
-% tells the shapes of a button apart (the steps of a bracket key, D, T, S, SS); what the mark goes with is
+% tells the shapes of a button apart (the number of the size of a bracket key, D, T, S, SS); what the mark goes with is
 % drawn above 11 pt.
 
 % \canvas{picture}: one page drawn in a picture of 30 x 37, in pt from the bottom-left corner.
@@ -89,21 +88,14 @@
 \newcommand\mathsize[2]{\canvas{\shapemark{#1}\centerat(15,23.5){\fontsize{12bp}{14bp}\selectfont\color{ink}%
   $#2\sum_{k}$}}}
 
-% The steps of a bracket key: 1 to 4 short upright strokes from the left of the bottom-left corner
-% (none for the brackets as they are), each with an edge of the other color so that it reads on any
-% ground. The strokes start on whole points, so that they are sharp at 1x and 2x.
-\def\edgedrule(#1,#2)#3#4{%
-  \put(#1,#2){\color{paper}\kern-.6bp\lower.6bp\hbox{\rule{\dimexpr#3bp+1.2bp}{\dimexpr#4bp+1.2bp}}}%
-  \put(#1,#2){\color{ink}\rule{#3bp}{#4bp}}}
-\newcommand\steps[1]{\ifnum#1>0 \edgedrule(2,2){1}{5}\fi\ifnum#1>1 \edgedrule(5,2){1}{5}\fi
-  \ifnum#1>2 \edgedrule(8,2){1}{5}\fi\ifnum#1>3 \edgedrule(11,2){1}{5}\fi}
+% The size of a bracket key: its number, 1 for \big to 4 for \Bigg (none for the brackets as they are), in the
+% bottom-left corner as the marks D and T.
+\newcommand\steps[1]{\ifnum#1>0 \shapemark{#1}\fi}
 % \sizedpair{step}{left}{right}: the pair of brackets as they are (0) or with \big (1), \Big (2), \bigg (3) or
-% \Bigg (4). The five sizes are drawn at one scale (the brackets at 11 bp made smaller, so that \Bigg is 25 pt
-% tall) with the same bottom, 11 pt from the bottom of the image, and the same middle, x = 15. The two halves are a little apart, as around what they enclose.
-\newcommand\pairscale{0.757}
-\newcommand\sizedpair[3]{\canvas{\steps{#1}\bottomat(15,11){\scalebox{\pairscale}{\fontsize{11bp}{13bp}%
-  \selectfont\color{ink}$#2\kern2bp#3$}}}}
-
+% \Bigg (4), each as large as the image allows above the corners (\sizedfill): what tells the sizes apart is the
+% number, not the size of the picture, so that each is as large and as easy to read as it can be. The two halves are a
+% little apart, as around what they enclose.
+\newcommand\sizedpair[3]{\sizedfill{#1}{#2\kern2bp#3}}
 % Spaces: two dashed upright lines as far apart as the space, at a scale of 1.5 pt to 1 mu for the
 % small spaces (\, \: \; and \!) and 11 pt to 1 em for \quad and \qquad. \guides{x1}{x2} draws them with
 % their left edges at x1 and x2. The negative space \! has the lines as far apart as \, and a short
@@ -154,10 +146,12 @@
 % size.
 \newcommand\symfill[1]{\begingroup\let\latexpanel@size\latexpanel@fill\symabove{#1}\endgroup}
 % \sizedmath{step}{scale}{math}: one of the five sizes of something with brackets or a bar (as it is, \big, \Big,
-% \bigg, \Bigg), with the steps of a bracket key: at one scale for the five, on one bottom 11 pt from the bottom of the
-% image, centered on x = 15.
-\newcommand\sizedmath[3]{\canvas{\steps{#1}\bottomat(15,11){\scalebox{#2}{\fontsize{11bp}{13bp}%
-  \selectfont\color{ink}$#3$}}}}
+% \bigg, \Bigg), with the number of a bracket key, as large as the image allows above the corners (the scale is no
+% longer used). \sizedfill{step}{math}: the math made as large as fits 26 pt wide and 23.5 pt tall, standing on
+% y = 11.5 (the ink of a bar reaches a little below its box) above the number and the menu arrow, centered on x = 15.
+\newcommand\sizedmath[3]{\sizedfill{#1}{#3}}
+\newcommand\sizedfill[2]{\canvas{\steps{#1}\bottomat(15,11.5){\latexpanel@fill{26bp}{23.5bp}{\fontsize{11bp}{13bp}%
+  \selectfont\color{ink}$#2$}}}}
 % Every picture the generator asks for, in its order.
 \newcommand\allstems{\ifdefined\stems \@for\stem:=\stems\do{\usestem\stem}\else
   \PackageError{latex-panel-images}{\string\stems is not defined}{generate-latex-panel-images.py defines it.}\fi}
@@ -225,12 +219,12 @@
 \img{g36v2}{\sym{\varPi}}\img{g37v2}{\sym{\varSigma}}\img{g38v2}{\sym{\varUpsilon}}
 \img{g39v2}{\sym{\varPhi}}\img{g40v2}{\sym{\varPsi}}\img{g41v2}{\sym{\varOmega}}
 % The bracket keys with \left and \right (v6)
-\img{s56v6}{\leftright{(}{)}}
-\img{s57v6}{\leftright{\{}{\}}}\img{s58v6}{\leftright{[}{]}}
-\img{s59v6}{\leftright{\langle}{\rangle}}
-\img{s60v6}{\leftright{|}{|}}\img{s61v6}{\leftright{\|}{\|}}
-\img{s62v6}{\leftright{\lfloor}{\rfloor}}
-\img{s63v6}{\leftright{\lceil}{\rceil}}
+\img{s56v6}{\symlr{\left(\vphantom{\dfrac{a}{b}}ab\right)}}
+\img{s57v6}{\symlr{\left\{\vphantom{\dfrac{a}{b}}ab\right\}}}\img{s58v6}{\symlr{\left[\vphantom{\dfrac{a}{b}}ab\right]}}
+\img{s59v6}{\symlr{\left\langle \vphantom{\dfrac{a}{b}}ab\right\rangle}}
+\img{s60v6}{\symlr{\left|\vphantom{\dfrac{a}{b}}ab\right|}}\img{s61v6}{\symlr{\left\|\vphantom{\dfrac{a}{b}}ab\right\|}}
+\img{s62v6}{\symlr{\left\lfloor \vphantom{\dfrac{a}{b}}ab\right\rfloor}}
+\img{s63v6}{\symlr{\left\lceil \vphantom{\dfrac{a}{b}}ab\right\rceil}}
 
 % --- Redrawn for the layout file ---
 % \dfrac with the mark D (\frac and \tfrac below have the same fraction).
@@ -239,8 +233,8 @@
 \img{m40}{\symfill{\sqrt[\slot]{x}}}
 % \dagger, a binary operation: the spaces on its sides (\dag in m17 is the same sign without them).
 \img{s43}{\binop{\dagger}}
-% The bracket keys as they are (s56 to s63, no steps) and with \big, \Big, \bigg and \Bigg (v2 to v5),
-% all five at one scale on one bottom.
+% The bracket keys as they are (s56 to s63, no number) and with \big, \Big, \bigg and \Bigg (v2 to v5,
+% numbered 1 to 4), each as large as it fits.
 \newcommand\sizedpairs[3]{\img{#1}{\sizedpair0{#2}{#3}}\img{#1v2}{\sizedpair1{\bigl#2}{\bigr#3}}\img{#1v3}{\sizedpair2{\Bigl#2}{\Bigr#3}}%
   \img{#1v4}{\sizedpair3{\biggl#2}{\biggr#3}}\img{#1v5}{\sizedpair4{\Biggl#2}{\Biggr#3}}}
 \sizedpairs{s56}{(}{)}\sizedpairs{s57}{\{}{\}}\sizedpairs{s58}{[}{]}\sizedpairs{s59}{\langle}{\rangle}
@@ -257,12 +251,12 @@
 \img{mn10}{\mathsize{D}{\displaystyle}}\img{mn10v2}{\mathsize{T}{\textstyle}}
 \img{mn10v3}{\mathsize{S}{\scriptstyle}}\img{mn10v4}{\mathsize{SS}{\scriptscriptstyle}}
 \img{mn29}{\sym{a^{\circ}}}
-\img{mn30}{\leftright{\{}{.}}
+\img{mn30}{\symlr{\left\{\begin{array}{l}\slot\\\slot\end{array}\right.}}
 \img{mn31}{\sym{\begin{aligned}a&=b\\&=c\end{aligned}}}
 \img{mn32}{\sym{\boldsymbol{\alpha}}}
 \img{mn36}{\sym{\iint}}\img{mn37}{\sym{\iiint}}
 \img{mn45}{\sym{\bigsqcup}}\img{mn46}{\sym{\bigvee}}\img{mn47}{\sym{\bigwedge}}\img{mn48}{\sym{\coprod}}
-\img{mn50}{\sym{\left\{a\,\middle|\,b\right\}}}
+\img{mn50}{\symlr{\left\{a\,\middle|\,b\right\}}}
 % Greek
 \img{gn50}{\sym{\aleph}}\img{gn51}{\sym{\wp}}
 % Symbols
@@ -309,13 +303,13 @@
 \img{mn17v2}{\sym{\mathring{a}}}
 \img{mn18v2}{\sym{\dddot{a}}}\img{mn18v3}{\sym{\ddddot{a}}}
 \img{mn24v2}{\symabove{\overbracket{ab}}}\img{mn25v2}{\symabove{\underbracket{ab}}}
-\img{mn30v2}{\leftright{.}{\}}}
+\img{mn30v2}{\symlr{\left.\begin{array}{l}\slot\\\slot\end{array}\right\}}}
 \img{mn32v2}{\sym{\pmb{\alpha}}}
 \img{mn37v2}{\sym{\iiiint}}\img{mn37v3}{\sym{\idotsint}}
 % \negmedspace and \negthickspace: as far apart as \: and \; (mn9v2, mn9v3), with the minus of \! (mn49).
 \img{mn49v2}{\canvas{\guide{11.6}\guide{17.6}\put(13.5,20.6){\color{ink}\rule{3bp}{.8bp}}}}
 \img{mn49v3}{\canvas{\guide{10.85}\guide{18.35}\put(13.5,20.6){\color{ink}\rule{3bp}{.8bp}}}}
-% The set with a condition in its five sizes, as the bracket keys: steps 0 to 4.
+% The set with a condition in its five sizes, as the bracket keys: numbered 1 to 4.
 \newcommand\setscale{0.62}
 \img{mn50v2}{\sizedmath0\setscale{\{a\mid b\}}}
 \img{mn50v3}{\sizedmath1\setscale{\bigl\{a\bigm|b\bigr\}}}
@@ -353,7 +347,7 @@
 \img{sn46v2}{\sym{\sphericalangle}}
 \img{sn48v2}{\sym{\blacktriangle}}\img{sn48v3}{\sym{\triangledown}}\img{sn48v4}{\sym{\blacktriangledown}}
 \img{sn49v2}{\sym{\blacksquare}}
-% \bigm| to \Biggm|: the bar in the four larger sizes, at the scale and on the bottom of the bracket keys, steps 1 to 4.
+% \bigm| to \Biggm|: the bar in the four larger sizes, as the bracket keys, numbered 1 to 4.
 \img{sn50v2}{\sizedmath1\pairscale{\bigm|}}\img{sn50v3}{\sizedmath2\pairscale{\Bigm|}}
 \img{sn50v4}{\sizedmath3\pairscale{\biggm|}}\img{sn50v5}{\sizedmath4\pairscale{\Biggm|}}
 \img{sn50v6}{\sym{\shortmid}}\img{sn50v7}{\sym{\nmid}}\img{sn50v8}{\sym{\nshortmid}}
