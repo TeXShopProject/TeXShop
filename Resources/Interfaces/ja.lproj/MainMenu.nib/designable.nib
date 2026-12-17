@@ -205,12 +205,6 @@
                                     <action selector="convertTiff:" target="-1" id="1027"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="タイプセットを中断" keyEquivalent="a" id="851" identifier="TSShortcut.abort:.0">
-                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
-                                <connections>
-                                    <action selector="abort:" target="-1" id="852"/>
-                                </connections>
-                            </menuItem>
                             <menuItem title="作業ファイルを削除" keyEquivalent="a" id="640" identifier="TSShortcut.trashAUXFiles:.0">
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
                                 <connections>
@@ -933,6 +927,12 @@
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="doAlternateTypeset:" target="-1" id="MDZ-vy-5nq"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="タイプセットを中断" keyEquivalent="a" id="851" identifier="TSShortcut.abort:.0">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
+                                <connections>
+                                    <action selector="abort:" target="-1" id="852"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="463">

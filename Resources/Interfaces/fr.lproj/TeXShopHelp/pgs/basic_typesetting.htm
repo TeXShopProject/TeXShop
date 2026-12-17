@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Composer des documents</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="composition; premier document; Composer; console; erreurs; Aller à l’erreur; Arrêter; Fichiers AUX à la corbeille; profil du moteur; % !TEX program; fichier racine; SyncTeX; Utiliser une seule fenêtre">
+<meta name="description" content="composition; premier document; Composer; console; erreurs; Aller à l’erreur; Arrêter; Fichiers auxiliaires à la corbeille; profil du moteur; % !TEX program; fichier racine; SyncTeX; Utiliser une seule fenêtre">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -55,13 +55,13 @@
 
 <p>Pendant que TeX s’exécute, ses messages s’affichent dans la console. Réglages › Console › « Afficher la console » choisit si la console passe au premier plan à chaque composition (« toujours ») ou seulement quand TeX signale une erreur (« en cas d'erreur »). Avec « afficher sans déplacer la cible », la console passe brièvement au premier plan au début de la composition, et le clavier reste dans la fenêtre où vous tapiez. Fichier › Afficher la console (<kbd>⌘0</kbd>) fait passer au premier plan la console du document actif, et <kbd>⌘0</kbd> dans la console revient à la fenêtre d’où vous veniez. Le texte de la console peut être sélectionné et copié à tout moment.</p>
 
-<p>Lorsque TeX trouve une erreur, il affiche un message à la fin de la console et attend une réponse. Saisissez-la dans le champ en bas de la console et appuyez sur Retour ; Retour seul passe à l’erreur suivante, et le champ énumère les autres réponses que TeX accepte. Pour arrêter TeX, cliquez sur « Arrêter » dans la console ou choisissez Fichier › Arrêter la composition (<kbd>⌃⌥⌘A</kbd>).</p>
+<p>Lorsque TeX trouve une erreur, il affiche un message à la fin de la console et attend une réponse. Saisissez-la dans le champ en bas de la console et appuyez sur Retour ; Retour seul passe à l’erreur suivante, et le champ énumère les autres réponses que TeX accepte. Pour arrêter TeX, cliquez sur « Arrêter » dans la console ou choisissez Composition › Arrêter la composition (<kbd>⌃⌥⌘A</kbd>).</p>
 
 <h2>Trouver les erreurs</h2>
 
 <p>« Aller à l’erreur » dans la console, ou Édition › Aller à l’erreur (<kbd>⌃⌘E</kbd>), fait défiler la source jusqu’à la ligne de la première erreur et la met en évidence ; choisissez-le de nouveau pour l’erreur suivante. Si l’erreur se trouve dans un autre fichier du projet, ce fichier est ouvert. Corriger quelques erreurs puis composer de nouveau est souvent le plus rapide, car une erreur peut en provoquer plusieurs autres. Cette fonction s’appuie sur les noms de fichiers et les numéros de ligne que TeX écrit avec <code>-file-line-error</code>, option qu’utilisent les commandes et les fichiers de moteur de TeXShop.</p>
 
-<p>LaTeX écrit des informations pour sa prochaine exécution, comme la table des matières et les renvois, dans un fichier .aux et d’autres fichiers auxiliaires ; un document peut donc nécessiter deux ou trois exécutions avant que toutes les références soient justes. Une erreur peut laisser ces fichiers endommagés, et le document peut alors ne plus se composer, même une fois l’erreur corrigée. Choisissez Composition › Fichiers AUX à la corbeille et composer (<kbd>⌥⌘T</kbd>) pour placer les fichiers auxiliaires dans la Corbeille et composer de nouveau, ou Fichier › Fichiers AUX à la corbeille (<kbd>⌃⌘A</kbd>), également présent sous forme de bouton dans la console. Voir <a href="advanced_removeaux.htm">Supprimer les fichiers AUX</a>.</p>
+<p>LaTeX écrit des informations pour sa prochaine exécution, comme la table des matières et les renvois, dans un fichier .aux et d’autres fichiers auxiliaires ; un document peut donc nécessiter deux ou trois exécutions avant que toutes les références soient justes. Une erreur peut laisser ces fichiers endommagés, et le document peut alors ne plus se composer, même une fois l’erreur corrigée. Choisissez Composition › Fichiers auxiliaires à la corbeille et composer (<kbd>⌥⌘T</kbd>) pour placer les fichiers auxiliaires dans la Corbeille et composer de nouveau, ou Fichier › Fichiers auxiliaires à la corbeille (<kbd>⌃⌘A</kbd>), également présent sous forme de bouton dans la console. Voir <a href="advanced_removeaux.htm">Supprimer les fichiers auxiliaires</a>.</p>
 
 <h2 id="engine">Choisir le moteur</h2>
 

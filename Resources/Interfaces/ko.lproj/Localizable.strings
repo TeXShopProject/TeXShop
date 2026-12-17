@@ -750,3 +750,6 @@
 "Change Row" = "행 변경";
 "Delete Rows" = "행 삭제";
 "Move Rows" = "행 이동";
+
+/* Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder */
+"Show Log File in Finder" = "로그 파일을 Finder에서 보기";

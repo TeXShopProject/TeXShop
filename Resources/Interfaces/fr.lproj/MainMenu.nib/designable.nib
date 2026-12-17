@@ -203,13 +203,7 @@
                                     <action selector="convertTiff:" target="-1" id="1026"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Arrêter la composition" keyEquivalent="a" id="856" identifier="TSShortcut.abort:.0">
-                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
-                                <connections>
-                                    <action selector="abort:" target="-1" id="857"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="Fichiers AUX à la corbeille" keyEquivalent="a" id="620" identifier="TSShortcut.trashAUXFiles:.0">
+                            <menuItem title="Fichiers auxiliaires à la corbeille" keyEquivalent="a" id="620" identifier="TSShortcut.trashAUXFiles:.0">
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
                                 <connections>
                                     <action selector="trashAUXFiles:" target="-1" id="621"/>
@@ -922,7 +916,7 @@
                                     <action selector="doTypeset:" target="-1" id="464"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Fichiers AUX à la corbeille et composer" tag="-2" alternate="YES" keyEquivalent="t" id="1031" identifier="TSShortcut.doTypeset:.-2">
+                            <menuItem title="Fichiers auxiliaires à la corbeille et composer" tag="-2" alternate="YES" keyEquivalent="t" id="1031" identifier="TSShortcut.doTypeset:.-2">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="doTypeset:" target="-1" id="1032"/>
@@ -932,6 +926,12 @@
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="doAlternateTypeset:" target="-1" id="Ghd-4z-34c"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Arrêter la composition" keyEquivalent="a" id="856" identifier="TSShortcut.abort:.0">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
+                                <connections>
+                                    <action selector="abort:" target="-1" id="857"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="463">
