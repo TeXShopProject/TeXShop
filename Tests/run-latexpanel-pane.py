@@ -91,10 +91,9 @@ MUTATIONS = {
     'a blank shape is named by its blanks': (button_source, '	return TSLaTeXPanelTextTitle(command) ?: TSLaTeXPanelBlankTitle();', '	return TSLaTeXPanelTextTitle(command) ?: TSLaTeXPanelPlainCommand(command);'),
     'an action of a shape is named without its place': (panel_source, '			NSString *shapeName = [catalog nameOfShape:shape inButton:button language:catalog.currentLanguage];',
                                                          '			NSString *shapeName = TSLaTeXPanelShapeName(command);'),
-    'the chevron names a shape without its place': (panel_source, '		NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:[catalog nameOfShape:shape inButton:button language:language]\n',
-                                                    '		NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSLaTeXPanelShapeName(shape.command)\n'),
-    'the right-click menu names a shape without its place': (panel_source, '			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:[catalog nameOfShape:shape inButton:button language:language] action:',
-                                                             '			NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSLaTeXPanelShapeName(shape.command) action:'),
+    'the chevron names a shape with its place': (panel_source, '\n		[TSLaTeXPanelPictures setTitle:[catalog nameOfShape:shape language:language] picture:shape.shownPictureName\n',
+                                                 '\n		[TSLaTeXPanelPictures setTitle:[catalog nameOfShape:shape inButton:button language:language] picture:shape.shownPictureName\n'),
+    'an action is not told apart by what it is for': (catalog_source, '		if ([counted countForObject:names[i]] > 1 && [usage length])', '		if (NO)'),
     # What is inserted and kept (§3.2).
     'the panel takes every insertion as done': (panel_source, '	return outcome.inserted;\n', '	return YES;\n'),
     'a shape is kept before it is inserted': (panel_source, '	if (![self insert:shape.command ofButton:buttonIdentifier])\n		return NO;\n	[store chooseShape:shapeIdentifier ofButton:buttonIdentifier];\n	return YES;',

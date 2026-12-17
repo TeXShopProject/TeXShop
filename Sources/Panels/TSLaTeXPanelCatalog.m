@@ -431,11 +431,19 @@ static NSString *_Nullable TSStringInLanguage(id _Nullable byLanguage, NSString 
 		index = [usable indexOfObject:shape];
 	if (index == NSNotFound)
 		return [self nameOfShape:shape language:language];
-	// The names of all the usable shapes of the button are told apart together, so that a name with a place added is
-	// not the name of another shape either.
+	// The names of all the usable shapes of the button are told apart together: a name another shape has too takes what
+	// its shape is for, and those still the same their places, so that a name with a place added is not the name of
+	// another shape either.
 	NSMutableArray<NSString *> *names = [NSMutableArray arrayWithCapacity:[usable count]];
 	for (TSLaTeXPanelShape *each in usable)
 		[names addObject:[self nameOfShape:each language:language]];
+	NSCountedSet<NSString *> *counted = [[NSCountedSet alloc] initWithArray:names];
+	NSString *withUsage = NSLocalizedString(@"%@ (%@)", @"LaTeX Panel: the name of a shape and what it is for, when another has the same name");
+	for (NSUInteger i = 0; i < [usable count]; i++) {
+		NSString *usage = [self usageOfShape:usable[i] language:language];
+		if ([counted countForObject:names[i]] > 1 && [usage length])
+			names[i] = [NSString stringWithFormat:withUsage, names[i], usage];
+	}
 	NSString *format = NSLocalizedString(@"%@, shape %lu", @"LaTeX Panel: the name of a shape and its place among the button's usable shapes, when another has the same name");
 	return TSLaTeXPanelDistinctNames(names, format)[index];
 }

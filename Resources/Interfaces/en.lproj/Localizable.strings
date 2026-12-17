@@ -678,6 +678,7 @@
 
 /* Settings › LaTeX Panel, and the LaTeX Panel */
 "%@, shape %lu" = "%@, shape %lu";
+"%@ (%@)" = "%@ (%@)";
 "%lu shapes" = "%lu shapes";
 "1 shape" = "1 shape";
 "(Blank)" = "(Blank)";

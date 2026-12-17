@@ -682,6 +682,7 @@
 
 /* Settings › LaTeX Panel, and the LaTeX Panel */
 "%@, shape %lu" = "%@, %lu번째";
+"%@ (%@)" = "%@ (%@)";
 "%lu shapes" = "글자 모양 %lu개";
 "1 shape" = "글자 모양 1개";
 "(Blank)" = "(공백)";
