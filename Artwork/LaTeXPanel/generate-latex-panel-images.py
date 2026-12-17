@@ -35,7 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from vector_images import ASSETS, ROOT, write_image_sets  # noqa: E402
 
-LAYOUT_NAME = "LaTeXパネル理想配置-字形一覧-第25版.json"
+LAYOUT_NAME = "LaTeXパネル理想配置-字形一覧-第26版.json"
 DEFAULT_LAYOUT = os.path.join(os.path.dirname(ROOT), "TeXShop-audit", LAYOUT_NAME)
 
 # The image sets of the LaTeX Panel's pictures, to list those the layout file no longer names.
