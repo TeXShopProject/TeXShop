@@ -700,7 +700,7 @@
 "Move to Row %ld, Column %ld" = "Déplacer à la ligne %ld, colonne %ld";
 "Shapes" = "Formes";
 "Show LaTeX Panel" = "Afficher la palette LaTeX";
-"Show Button Outlines" = "Afficher le contour des boutons";
+"Show LaTeX Panel Button Outlines" = "Afficher le contour des boutons de la palette LaTeX";
 "Keep the LaTeX Panel and the Matrix Panel on top" = "Garder la palette LaTeX et la palette Matrice au premier plan";
 "%@ (%lu)" = "%@ (%lu)";
 "Choose" = "Choisir";

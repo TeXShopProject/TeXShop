@@ -352,4 +352,4 @@
 "catalog.typesetting.9.0.former" = "otfパッケージ対応";
 "group.typesetting.9.former" = "pTeXサポート（日本用）";
 "latexpanel" = "LaTeXパネル";
-"latexpanel.summary" = "LaTeXパネルのボタンと、押したときに入る文字列を設定します。";
+"latexpanel.summary" = "LaTeXパネルのボタンの表示と入力内容を設定します。";

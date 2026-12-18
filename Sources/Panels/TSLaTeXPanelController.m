@@ -825,7 +825,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	// (after its first layout, which went by the screen found there).
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(referenceScreenDidChange:)
 												 name:TSLaTeXPanelReferenceScreenDidChangeNotification object:nil];
-	// Show Button Outlines, from the settings, is followed at once.
+	// Show LaTeX Panel Button Outlines, from the settings, is followed at once.
 	[[NSUserDefaults standardUserDefaults] addObserver:self forKeyPath:LPanelOutlinesKey options:0 context:(void *)TSOutlineCandidateKey];
 	self.observesOutlines = YES;
 	// So is whether the panel floats.
