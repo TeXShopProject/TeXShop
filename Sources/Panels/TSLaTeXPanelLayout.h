@@ -156,6 +156,10 @@ FOUNDATION_EXPORT NSString *const TSLaTeXPanelIconSectionKey;	// the heading of 
 /// reads, unless nothing tells what it is for; a menu with subtitles draws no image of an item, so the picture is put
 /// in the title.
 + (void)setTitle:(NSString *)title picture:(nullable NSString *)name usage:(nullable NSString *)usage ofMenuItem:(NSMenuItem *)item;
+/// The size a picture of the given size is shown at in those menus, its width to its height as in the picture: a
+/// picture 37 points high (the symbols' height) is shown 24.7 points high, any other picture at the same scale, made
+/// smaller still where it would be higher than that or wider than 80 points.
++ (NSSize)menuSizeOfPictureOfSize:(NSSize)size;
 @end
 
 NS_ASSUME_NONNULL_END

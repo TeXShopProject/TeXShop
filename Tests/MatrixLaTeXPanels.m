@@ -970,6 +970,46 @@ static void CheckFitTable(void) {
            @"fit table: the window is put on a screen only when it is larger than the frame (Vh 31 over Fh 30: yes; Vh = Fh: no)");
 }
 
+// The pictures of the menus of a button's shapes keep their width to their height: the symbols' (32 or 30 by 37) as
+// high as before, the in-house question numbers (57, 105 or 113 by 35) and a generic icon (54 by 37) at the same scale
+// as them, a picture higher than 37 made 24.7 high, one wider than 80 points made 80 wide.
+static void CheckMenuPictures(void) {
+    struct { const char *name; CGFloat width, height; } pictures[] = {
+        {"menu-picture-symbol", 32, 37}, {"menu-picture-narrow", 30, 37}, {"menu-picture-generic", 54, 37},
+        {"menu-picture-label", 57, 35}, {"menu-picture-number", 105, 35}, {"menu-picture-labelled", 113, 35},
+        {"menu-picture-tall", 20, 60}, {"menu-picture-widest", 400, 35}};
+    const CGFloat symbolScale = 24.7 / 37;
+    for (size_t i = 0; i < sizeof pictures / sizeof pictures[0]; i++) {
+        NSString *name = @(pictures[i].name);
+        NSSize size = NSMakeSize(pictures[i].width, pictures[i].height);
+        NSImage *picture = [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect rect) {
+            [[NSColor blackColor] setFill];
+            NSRectFill(NSInsetRect(rect, 2, 2));
+            return YES;
+        }];
+        [picture setName:name];
+        for (NSString *usage in @[@"what it is for", @""]) {
+            NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"" action:nil keyEquivalent:@""];
+            [TSLaTeXPanelPictures setTitle:name picture:name usage:usage ofMenuItem:item];
+            NSTextAttachment *attachment = item.attributedTitle.length
+                ? [item.attributedTitle attribute:NSAttachmentAttributeName atIndex:0 effectiveRange:NULL] : nil;
+            NSSize shown = attachment.bounds.size, drawn = attachment.image.size;
+            NSString *(^say)(NSString *) = ^NSString *(NSString *what) {
+                return [NSString stringWithFormat:@"menu picture %@ (%@%@): %@, shown %@", name, NSStringFromSize(size), usage.length ? @" with its use" : @"", what, NSStringFromSize(shown)];
+            };
+            Expect(attachment != nil && shown.height > 0, say(@"has its picture"));
+            if (attachment == nil || !(shown.height > 0))
+                continue;
+            Expect(fabs(shown.width / shown.height - size.width / size.height) < 0.001 && NSEqualSizes(shown, drawn), say(@"its width to its height as the picture's"));
+            Expect(shown.height <= 24.7 + 0.001 && shown.width <= 80 + 0.001, say(@"no higher than 24.7, no wider than 80"));
+            if (size.height <= 37 && size.width * symbolScale <= 80)
+                Expect(fabs(shown.height - size.height * symbolScale) < 0.001, say(@"at the symbols' scale (37 to 24.7)"));
+            Expect(NSEqualSizes([NSImage imageNamed:name].size, size), say(@"the picture itself left as it was"));
+        }
+        [picture setName:nil];
+    }
+}
+
 static NSArray<NSAccessibilityCustomAction *> *ShapeActions(NSCell *cell) {
     NSArray<NSAccessibilityCustomAction *> *all = cell.accessibilityCustomActions;
     return all.count >= 2 ? [all subarrayWithRange:NSMakeRange(1, all.count - 2)] : @[];
@@ -1822,6 +1862,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         for (NSNumber *hover in @[@YES, @NO]) CheckLaTeXPanel(parts[0], parts[2], listener, hover.boolValue);
         if ([parts[0] isEqual:@"Base"]) CheckStoredButtons(parts[2], listener);
         if ([parts[0] isEqual:@"Base"]) CheckFitTable();
+        if ([parts[0] isEqual:@"Base"]) CheckMenuPictures();
         if ([parts[0] isEqual:@"Base"]) CheckFloating(parts[1], parts[2]);
         else CheckLaTeXPanelFit(parts[0], parts[2]);
     }
