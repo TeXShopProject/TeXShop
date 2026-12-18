@@ -1904,15 +1904,17 @@ static void CheckInsertionOutcome(NSString *nib)
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
 
 	// The name and what it is for, apart (§3.4): the label is the name, the help what it is for (its short name alone,
-	// nothing of its marks); the tooltip the name, a new line, then what it is for. A shape without a description (the
-	// fraction, with a mark) has the name alone. A shape changed has a name made of what it inserts (rule iii), and
-	// nothing it is for.
+	// nothing of its marks); the tooltip the name, a new line, then what it is for (the fraction, with a mark). A shape
+	// changed has a name made of what it inserts (rule iii), and nothing it is for.
 	TSLaTeXPanelCatalog *catalog = store.catalog;
 	NSString *continued = [catalog usageOfShapeIdentifier:@"Math.3/cfrac" language:nil];
+	NSArray<NSString *> *fractions = @[[catalog usageOfShapeIdentifier:@"Math.3/frac" language:nil] ?: @"", [catalog usageOfShapeIdentifier:@"Math.3/dfrac" language:nil] ?: @"",
+		[catalog usageOfShapeIdentifier:@"Math.3/tfrac" language:nil] ?: @""];
 	fraction = [math cellWithTag:3];
 	NSString *label = fraction.accessibilityLabel, *help = fraction.accessibilityHelp, *tip = [math toolTipForCell:fraction];
-	Check(label.length && ![label containsString:@"•"] && help.length == 0 && [tip isEqual:label] && [continued isEqual:@"Continued fraction"],
-		  [NSString stringWithFormat:@"the fraction: its name (%@), nothing it is for (%@), the tooltip the name alone (%@)", label, help, tip]);
+	Check([label isEqual:@"\\frac"] && [help isEqual:fractions[0]] && [fractions[0] isEqual:@"Fraction (standard)"]
+		  && [tip isEqual:[NSString stringWithFormat:@"%@\n%@", label, help]] && [continued isEqual:@"Continued fraction"],
+		  [NSString stringWithFormat:@"the fraction: its name (%@), what it is for (%@), the tooltip the name and what it is for (%@)", label, help, tip]);
 	// A name that is the command itself: the tooltip is that one line, whatever is said of it.
 	Check([[TSLaTeXPanelController toolTipWithName:@"\\mine" command:@"\\mine" help:@"Custom"] isEqual:@"\\mine"]
 		  && [[TSLaTeXPanelController toolTipWithName:@"Mine" command:@"\\mine" help:@"Custom"] isEqual:@"Mine\nCustom"]
@@ -1938,7 +1940,7 @@ static void CheckInsertionOutcome(NSString *nib)
 		}
 	NSArray<NSAccessibilityCustomAction *> *named = fraction.accessibilityCustomActions;
 	Check(names.count == 4 && [names[0] isEqual:named[1].name] && [names[1] isEqual:named[2].name] && [names[2] isEqual:named[3].name] && [names[3] isEqual:named[4].name]
-		  && [subtitles[0] isEqual:@""] && [subtitles[1] isEqual:@""] && [subtitles[2] isEqual:@""] && [subtitles[3] isEqual:continued] && [NSSet setWithArray:names].count == 4,
+		  && [subtitles[0] isEqual:fractions[0]] && [subtitles[1] isEqual:fractions[1]] && [subtitles[2] isEqual:fractions[2]] && [subtitles[3] isEqual:continued] && [NSSet setWithArray:names].count == 4,
 		  [NSString stringWithFormat:@"the right-click menu: the four shapes named as VoiceOver names them, what each is for below (%@)", names]);
 	ClickAt(environments, 2, NO, NSEventTypeRightMouseDown);
 	[environments.menu.delegate menuNeedsUpdate:environments.menu];

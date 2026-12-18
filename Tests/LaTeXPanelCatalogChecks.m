@@ -200,6 +200,14 @@ static void CheckTitleRules(void)
 			  && [[Catalog nameOfButton:button language:nil] isEqual:names[command]] && [[Catalog nameOfShape:button.shapes[0] language:nil] isEqual:names[command]],
 			  [NSString stringWithFormat:@"rule iii: %@ is titled and read %@, not %@ / %@", command, names[command], face.title, face.accessibilityLabel]);
 	}
+	// A text of more commands than one is not named by the first (the user's, 2026-12-18): rule iv titles it whole.
+	for (NSString *command in @[@"\\bigl(#SEL##INS#\\bigr)", @"\\left\\{#SEL##INS#\\right."]) {
+		TSLaTeXPanelButton *button = UserButton(TSLaTeXPanelGroupCustomized, nil, command);
+		NSString *whole = TSLaTeXPanelTextTitle(command);
+		Check(TSLaTeXPanelInsertedName(command) == nil && [[Catalog faceOfButton:button language:nil].title isEqual:whole]
+			  && [[Catalog nameOfShape:button.shapes[0] language:nil] isEqual:whole],
+			  [NSString stringWithFormat:@"rule iii: %@ is not named by its first command (%@, not %@)", command, whole, [Catalog nameOfShape:button.shapes[0] language:nil]]);
+	}
 	// Rule iv takes the tokens and the marks out; with nothing else visible, the tokens and a • for each mark.
 	NSDictionary<NSString *, NSString *> *texts = @{
 		@"#IN#SEL#S#": @"#INS#", @"(#SEL##INS#)": @"()", @"a\u2022\u2039note\u203Ab": @"ab", @"x \u2022\u2039no end": @"x \u2039no end",
@@ -278,16 +286,16 @@ static void CheckTitleRules(void)
 		  && [[Catalog usageOfShapeIdentifier:@"Environments.26/hspace*" language:@"ja"] isEqual:@"水平の空き（行頭でも残す）"]
 		  && [[Catalog usageOfShapeIdentifier:@"Environments.26/hspace*" language:nil] isEqual:@"Horizontal space (kept at line start)"]
 		  && [[Catalog usageOfShapeIdentifier:@"Environments.8/flalign" language:@"ja"] isEqual:@"番号つき（行幅いっぱい）"]
-		  && [Catalog usageOfShapeIdentifier:@"Symbols.24/dashcolon" language:@"ja"] == nil,
-		  [@"descriptions: short names (cases is 場合分け, \\hspace* 水平の空き（行頭でも残す）, \\dashcolon none), not " stringByAppendingString:Describe([Catalog usageOfShapeIdentifier:@"Environments.12/cases" language:@"ja"])]);
-	// A shape of math (cases, Mode md), one with marks (array) and one without a description (\frac, with marks too).
+		  && [Catalog usageOfShapeIdentifier:@"Greek.0/alpha" language:@"ja"] == nil,
+		  [@"descriptions: short names (cases is 場合分け, \\hspace* 水平の空き（行頭でも残す）, \\alpha none), not " stringByAppendingString:Describe([Catalog usageOfShapeIdentifier:@"Environments.12/cases" language:@"ja"])]);
+	// A shape of math (cases, Mode md), one with marks (array) and one without a description (itemize, with marks too).
 	for (NSString *language in @[@"ja", @"Base"]) {
 		NSString *asked = [language isEqual:@"Base"] ? nil : language;
 		for (NSString *identifier in @[@"Environments.12/cases", @"Environments.16/array", @"Environments.2/description", @"Math.3/cfrac"]) {
 			NSString *usage = [Catalog usageOfShape:Shape(identifier) language:asked], *own = [Catalog usageOfShapeIdentifier:identifier language:asked];
 			Check(own.length && [usage isEqual:own], [NSString stringWithFormat:@"descriptions: %@ in %@ is its own description alone (%@, not %@)", identifier, language, own, usage]);
 		}
-		Check([Catalog usageOfShape:Shape(@"Math.3/frac") language:asked] == nil && [Catalog usageOfShape:Shape(@"Customized.17/href") language:asked] == nil,
+		Check([Catalog usageOfShape:Shape(@"Environments.0/itemize") language:asked] == nil && [Catalog usageOfShape:Shape(@"Customized.17/href") language:asked] == nil,
 			  [NSString stringWithFormat:@"descriptions: none for a shape with marks and no description of its own, in %@", language]);
 	}
 	Check([[Catalog usageOfShape:Shape(@"Environments.12/cases") language:@"ja"] isEqual:@"場合分け"] && [[Catalog usageOfShape:Shape(@"Environments.12/cases") language:nil] isEqual:@"Definition by cases"]

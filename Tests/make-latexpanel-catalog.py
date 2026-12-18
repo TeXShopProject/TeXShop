@@ -59,7 +59,7 @@ CATALOG = root / 'Resources/LaTeXPanel/DefaultButtons.plist'
 BUNDLED = root / 'Tests/Fixtures/LaTeXPanelBundledCompletion.plist'
 FORMER_DOCUMENT = root / 'Tests/Fixtures/LaTeXPanelFormerDocumentButtons.plist'
 SURVEY = ['TeXShop 3.92', 'TeXShop 4.25', 'TeXShop 4.41.1 (in-house)', 'TeXShop 5.58', 'TeXShop 6.00']
-LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第26版.json'
+LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第27版.json'
 DEFAULT_LAYOUT = root.parent / 'TeXShop-audit' / LAYOUT_NAME
 # The layout file the fixed numbers of the specification are of (the catalog checked against): not the one shipped.
 REFERENCE_LAYOUT_NAME = 'LaTeXパネル理想配置-字形一覧-第21版.json'

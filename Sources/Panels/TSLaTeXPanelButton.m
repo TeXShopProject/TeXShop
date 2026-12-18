@@ -32,6 +32,48 @@ NSString *TSLaTeXPanelNewUserIdentifier(void)
 	return [TSUserPrefix stringByAppendingString:[[NSUUID UUID] UUIDString]];
 }
 
+// Whether what follows the command a text begins with is only what that command takes: no other command outside its
+// arguments. A text of more commands than one, as \bigl(…\bigr) or \left\{…\right., is not named by the first: the
+// name would say the half of what it inserts. Arguments are the groups in braces and an optional argument in brackets
+// that a group in braces follows (\sqrt[•]{…}); the brackets of \bigl[…\bigr] are not one.
+static BOOL TSIsOneCommand(NSString *rest)
+{
+	NSUInteger length = [rest length], depth = 0;
+	for (NSUInteger i = 0; i < length; i++) {
+		unichar c = [rest characterAtIndex:i];
+		if (c == '\\') {
+			if (depth == 0)
+				return NO;
+			i++;
+		} else if (c == '{')
+			depth++;
+		else if (c == '}') {
+			if (depth > 0)
+				depth--;
+		} else if (c == '[' && depth == 0) {
+			// The brackets close at the same depth of braces; an argument in braces after them makes them an argument.
+			NSUInteger j = i + 1, inner = 0;
+			for (; j < length; j++) {
+				unichar d = [rest characterAtIndex:j];
+				if (d == '\\')
+					j++;
+				else if (d == '{')
+					inner++;
+				else if (d == '}' && inner > 0)
+					inner--;
+				else if (d == ']' && inner == 0)
+					break;
+			}
+			NSUInteger k = j + 1;
+			while (k < length && ([rest characterAtIndex:k] == ' ' || [rest characterAtIndex:k] == '\t'))
+				k++;
+			if (j < length && k < length && [rest characterAtIndex:k] == '{')
+				i = j;
+		}
+	}
+	return YES;
+}
+
 NSString *TSLaTeXPanelInsertedName(NSString *command)
 {
 	// Made once: a title is found for every button each time the buttons are shown again.
@@ -51,7 +93,13 @@ NSString *TSLaTeXPanelInsertedName(NSString *command)
 		return ([name length] == 0 || [name containsString:@"#"]) ? @"\\begin{…}" : name;
 	}
 	found = [macro firstMatchInString:text options:0 range:NSMakeRange(0, [text length])];
-	return found != nil ? [text substringWithRange:[found rangeAtIndex:1]] : nil;
+	if (found == nil)
+		return nil;
+	// \verb takes all up to its delimiter again as it is: no command in it counts.
+	NSString *name = [text substringWithRange:[found rangeAtIndex:1]];
+	if (![name isEqualToString:@"\\verb"] && ![name isEqualToString:@"\\verb*"] && !TSIsOneCommand([text substringFromIndex:NSMaxRange([found range])]))
+		return nil;
+	return name;
 }
 
 // The tokens #SEL#, #INS# and #PASTE# of a text, found once in the text as it is from the left: what joins around a
