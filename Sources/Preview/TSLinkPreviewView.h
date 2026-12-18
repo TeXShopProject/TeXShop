@@ -85,9 +85,11 @@ extern NSNotificationName const TSLinkPreviewViewPlaceDidChangeNotification;
 // is installed, a PDFView that implements -showsLinkPreviewForAnnotation: and returns YES
 // for the link under the pointer gets no such tool tip, since its popup shows the target and
 // its page label (#17). Without the private class or method it relies on, or when PDFKit
-// passes something other than that link, tool tips stay as they are.
+// passes something other than that link, tool tips stay as they are. A PDFView that implements
+// -toolTip:forLinkAnnotation: may also change the tool tip PDFKit gives for that link.
 @interface PDFView (TSLinkPreviewToolTips)
 - (BOOL)showsLinkPreviewForAnnotation:(PDFAnnotation *)annotation;
+- (NSString *)toolTip:(NSString *)toolTip forLinkAnnotation:(PDFAnnotation *)annotation;
 @end
 BOOL TSLinkPreviewInstallToolTipFilter(void);
 

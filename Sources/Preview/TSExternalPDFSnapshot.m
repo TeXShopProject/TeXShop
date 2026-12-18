@@ -165,6 +165,8 @@ NSNotificationName const TSLivePDFPagesChangedNotification = @"TSLivePDFPagesCha
 
 @interface TSExternalPDFDocument : TSLivePDFDocument
 @property (copy) NSString *snapshotDirectory;
+// The PDF the clone was made from, as the caller named it.
+@property (copy) NSString *originalPath;
 @end
 @implementation TSExternalPDFDocument
 - (void)dealloc
@@ -180,6 +182,46 @@ NSURL *TSExternalPDFCloneURL(PDFDocument *document)
     NSString *directory = ((TSExternalPDFDocument *)document).snapshotDirectory;
     if (!directory.length) return nil;
     return [NSURL fileURLWithPath:[directory stringByAppendingPathComponent:TSSnapshotName]];
+}
+
+// The rest of the path after the folder, or nil if the path is not in it.
+static NSString *TSPathInFolder(NSString *path, NSString *folder)
+{
+    NSArray<NSString *> *parts = path.pathComponents, *folderParts = folder.pathComponents;
+    if (folderParts.count < 2 || parts.count <= folderParts.count ||
+        ![[parts subarrayWithRange:NSMakeRange(0, folderParts.count)] isEqualToArray:folderParts]) return nil;
+    NSArray<NSString *> *rest = [parts subarrayWithRange:NSMakeRange(folderParts.count, parts.count - folderParts.count)];
+    return [NSString pathWithComponents:rest];
+}
+
+// The same folder written with and without /private in front (/tmp, /var).
+static NSArray<NSString *> *TSFolderSpellings(NSString *folder)
+{
+    if ([folder hasPrefix:@"/private/"]) return @[folder, [folder substringFromIndex:8]];
+    return @[folder, [@"/private" stringByAppendingString:folder]];
+}
+
+NSURL *TSExternalPDFLinkURL(PDFDocument *document, NSURL *url)
+{
+    if (!url.isFileURL || ![document isKindOfClass:[TSExternalPDFDocument class]]) return url;
+    TSExternalPDFDocument *clone = (TSExternalPDFDocument *)document;
+    NSString *directory = clone.snapshotDirectory, *original = clone.originalPath;
+    NSString *path = url.path, *rest = nil;
+    if (!directory.length || !original.length || !path.length) return url;
+    for (NSString *folder in TSFolderSpellings(directory))
+        if ((rest = TSPathInFolder(path, folder))) break;
+    if (!rest) return url;
+    // . and .. stay as written, so the file system resolves them beside the PDF as it would for the PDF itself.
+    return [NSURL fileURLWithPath:[original.stringByDeletingLastPathComponent stringByAppendingPathComponent:rest]];
+}
+
+NSString *TSExternalPDFLinkToolTip(PDFDocument *document, PDFAnnotation *annotation, NSString *toolTip)
+{
+    if (!toolTip.length || ![annotation.action isKindOfClass:[PDFActionURL class]]) return toolTip;
+    NSURL *url = ((PDFActionURL *)annotation.action).URL;
+    NSString *from = url.absoluteString, *to = TSExternalPDFLinkURL(document, url).absoluteString;
+    if (!from.length || !to || [to isEqualToString:from]) return toolTip;
+    return [toolTip stringByReplacingOccurrencesOfString:from withString:to];
 }
 
 static PDFDocument *TSPDFSnapshot(NSString *path, NSString *signature, BOOL allowLocked)
@@ -211,6 +253,7 @@ static PDFDocument *TSPDFSnapshot(NSString *path, NSString *signature, BOOL allo
         if (cloned) {
             TSExternalPDFDocument *clone = [[TSExternalPDFDocument alloc] initWithURL:[NSURL fileURLWithPath:snapshot]];
             clone.snapshotDirectory = directory;
+            clone.originalPath = path;
             document = clone;
         }
         if (!document) TSRemovePDFSnapshot(directory);
