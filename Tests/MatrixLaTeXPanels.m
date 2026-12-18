@@ -1189,11 +1189,12 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         }
         Expect(seen == some.count, name([NSString stringWithFormat:@"the pictures of the symbols are those of the layout (%lu of %lu)", (unsigned long)seen, (unsigned long)some.count]));
     }
-    // The bracket keys, tags 0-7 of Symbols: the picture of the pair as it is, with a menu of six shapes; tags 50
+    // The bracket keys, tags 0-7 of Symbols: the picture of the pair as it is, read as the pair (a text of two commands is
+    // not named by the first), with a menu of six shapes; tags 50
     // and 51 are \cdots and \vdots.
     {
         NSMatrix *m = [panel valueForKey:@"symbolsbuttonmatrix"];
-        NSArray<NSString *> *reads = @[@"()", @"\\{\\}", @"[]", @"\\langle", @"\\lvert", @"\\lVert", @"\\lfloor", @"\\lceil"];
+        NSArray<NSString *> *reads = @[@"()", @"\\{\\}", @"[]", @"\\langle \\rang…", @"\\lvert \\rvert", @"\\lVert \\rVert", @"\\lfloor \\rflo…", @"\\lceil \\rceil"];
         for (NSInteger tag = 0; tag < 8; tag++) {
             NSButtonCell *cell = [m cellWithTag:tag];
             NSString *picture = [NSString stringWithFormat:@"s%ld", (long)tag + 56];
@@ -1532,7 +1533,7 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         {environments, 0, @"itemize", "the other environment buttons are unchanged"},
         {typeface, 0, @"\\underline", "a changed typeface button shows its new command"},
         {typeface, 2, @"\\verb", "a command at the beginning counts, not an environment quoted after it"},
-        {typeface, 4, @"\\section", "the first command counts, not an environment on a later line"},
+        {typeface, 4, @"\\section{Gui…", "a text of more commands than one, an environment on a later line, shows its first visible characters, not the first command"},
         {typeface, 15, @"\\my@macro*", "a command with @ and a star shows all its name"},
         {typeface, 14, @"\\mathbf", "the other typeface buttons are unchanged"},
         {custom, 0, @"\\chapter", "a changed button of the Document page shows its new command"},

@@ -17,8 +17,9 @@ FOUNDATION_EXPORT NSString *TSLaTeXPanelNewUserIdentifier(void);
 
 /// The name of what a text inserts (rule iii), from the text without its tokens #SEL#, #INS#, #PASTE# and its marks (•,
 /// and •‹…› with its note): the environment it begins with, as figure for \begin{figure}, or \begin{…} when the name
-/// is empty or from the selection only; or the command it begins with, as \textbf or \section*. Nil for a text that
-/// begins with anything else.
+/// is empty or from the selection only; or the command it begins with, as \textbf or \section*, when the text is that
+/// command with its arguments alone. Nil for a text of more commands than one outside the arguments, as \bigl(…\bigr)
+/// or \left\{…\right. (the first would name half of it), and for a text that begins with anything else.
 FOUNDATION_EXPORT NSString *_Nullable TSLaTeXPanelInsertedName(NSString *command);
 /// The title of a text that names no command (rule iv): up to 12 visible characters of its first line with any, after
 /// the tokens #SEL#, #INS#, #PASTE# and the marks (•, and •‹…› with its note) are taken out, and … when more follow;

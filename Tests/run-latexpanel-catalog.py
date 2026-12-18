@@ -100,6 +100,14 @@ EXPECTED = {
                          'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
                          'Typeface': list(range(21, 28)), 'Customized': list(range(18, 36))},
                'Usage': 134},
+    # Every shape of more commands than one described, and the shapes of a button all described or none (the user's, 2026-12-18).
+    '第27版': {'Buttons': 363, 'Shapes': 729, 'LegacyKeys': 23, 'MarkedShapes': 27, 'Marks': 39, 'Aliased': 33,
+               'NeedsSelection': ['Environments.25/begin', 'Environments.26/hspace', 'Environments.26/hspace*'],
+               'Matrices': dict(MATRICES, Typeface=[4, 7], Customized=[6, 6]),
+               'Empty': {'Math': [54], 'Greek': [30, 31, 32, 52, 53, 54], 'Symbols': [], 'ArrowsLogic': [53, 54],
+                         'International': [39, 40, 41], 'Functions': [34, 35], 'Environments': [27],
+                         'Typeface': list(range(21, 28)), 'Customized': list(range(18, 36))},
+               'Usage': 274},
 }
 if layout.get('Version') not in EXPECTED:
     sys.exit('FAIL: the layout file is %s: add what it has to EXPECTED in %s' % (layout.get('Version'), Path(__file__).name))
@@ -158,6 +166,24 @@ def check_brevity(catalog):
             for word in USAGE_FORBIDDEN.get(language, []):
                 if word.lower() in text.lower():
                     failures.append(where + ' says %r: Settings shows the command' % word)
+    return failures
+
+
+def check_described(catalog):
+    """The descriptions given by button (the user's, 2026-12-18): a shape of more commands than one (\\bigl(…\\bigr),
+    \\left\\{…\\right.: title rule iii does not name it by its first) has one, and the shapes of a button all have one or
+    none have, so that a menu does not show some by their pictures and descriptions and others by their names. A list
+    of failures."""
+    failures = []
+    for b in (b for g in catalog['Groups'] for b in g['Buttons'] if b):
+        described = ['Usage' in s for s in b['Shapes']]
+        if any(described) and not all(described):
+            failures.append('descriptions: %s describes %s but not %s' % (b['ID'], [s['ID'] for s in b['Shapes'] if 'Usage' in s],
+                                                                         [s['ID'] for s in b['Shapes'] if 'Usage' not in s]))
+        for s in b['Shapes']:
+            text = re.sub('#(?:SEL|INS|PASTE)#|\u2022\u2039[^\u203a]*\u203a|\u2022', '', s['Command']).strip()
+            if 'Usage' not in s and re.match(r'\\[A-Za-z@]', text) and rule_iii(s['Command']) is None:
+                failures.append('descriptions: %s inserts more commands than one (%r) without a description' % (s['ID'], s['Command']))
     return failures
 
 
@@ -291,7 +317,7 @@ def check_plist(catalog):
     check(buttons == EXPECT['Buttons'] and shapes == EXPECT['Shapes'], 'catalog: %d buttons and %d shapes, not %d and %d' % (EXPECT['Buttons'], EXPECT['Shapes'], buttons, shapes))
     check('ModeUsage' not in catalog and 'MarkUsage' not in catalog, 'catalog: no ModeUsage and no MarkUsage (a description is the short name of its shape alone)')
     if SHIPPED:
-        failures += check_languages(catalog) + check_brevity(catalog)
+        failures += check_languages(catalog) + check_brevity(catalog) + check_described(catalog)
     # The numbers the specification fixes for the layout file checked against (§0, §3.4, §3.6, §6).
     every = [s for g in groups for b in g['Buttons'] for s in b['Shapes']]
     on_pictures = [s for g in groups if g['Name'] in make_catalog.SYMBOL_PAGES for b in g['Buttons'] for s in b['Shapes']]
@@ -496,7 +522,46 @@ def rule_iii(command):
     if found:
         return found.group(1) if found.group(1) and '#' not in found.group(1) else '\\begin{…}'
     found = re.match(r'(\\[A-Za-z@]+\*?)(?![\w:@*])', text)
-    return found.group(1) if found else None
+    return found.group(1) if found and (found.group(1) in ('\\verb', '\\verb*') or one_command(text[found.end():])) else None
+
+
+def one_command(rest):
+    """Whether what follows the command a text begins with is only its arguments (as TSIsOneCommand): no other command
+    outside the groups in braces and an optional argument in brackets that a group in braces follows."""
+    i, depth = 0, 0
+    while i < len(rest):
+        c = rest[i]
+        if c == '\\':
+            if depth == 0:
+                return False
+            i += 2
+            continue
+        if c == '{':
+            depth += 1
+        elif c == '}':
+            depth = max(0, depth - 1)
+        elif c == '[' and depth == 0:
+            j, inner = i + 1, 0
+            while j < len(rest):
+                d = rest[j]
+                if d == '\\':
+                    j += 2
+                    continue
+                if d == '{':
+                    inner += 1
+                elif d == '}' and inner:
+                    inner -= 1
+                elif d == ']' and not inner:
+                    break
+                j += 1
+            k = j + 1
+            while k < len(rest) and rest[k] in ' \t':
+                k += 1
+            if j < len(rest) and k < len(rest) and rest[k] == '{':
+                i = j + 1
+                continue
+        i += 1
+    return True
 
 
 def faces_expected(source, languages):
@@ -708,6 +773,10 @@ def _usage(catalog, identifier):
     return next(s for g in catalog['Groups'] for b in g['Buttons'] for s in b['Shapes'] if s['ID'] == identifier)['Usage']
 
 
+def _shape(catalog, identifier):
+    return next(s for g in catalog['Groups'] for b in g['Buttons'] if b for s in b['Shapes'] if s['ID'] == identifier)
+
+
 # Descriptions written as notes instead of short names, each made in a copy of the catalog (check_brevity).
 BREVITY_MUTATIONS = {
     'descriptions: a Japanese sentence': lambda c: _usage(c, 'Environments.26/hspace').__setitem__('ja', '水平の空き。'),
@@ -719,6 +788,11 @@ BREVITY_MUTATIONS = {
     'descriptions: a package named (Base)': lambda c: _usage(c, 'Symbols.24/coloneqq').__setitem__('Base', 'Defined as (needs Package mathtools)'),
     'descriptions: the cursor named (Base)': lambda c: _usage(c, 'Math.3/cfrac').__setitem__('Base', 'Cursor in the denominator'),
     'descriptions: two sentences in French': lambda c: _usage(c, 'Math.3/cfrac').__setitem__('fr', 'Fraction continue. Placez le suivant'),
+}
+# Descriptions taken away, each in a copy of the catalog (check_described).
+DESCRIBED_MUTATIONS = {
+    'descriptions: a pair of commands without one': lambda c: _shape(c, 'Symbols.0/bigl').pop('Usage'),
+    'descriptions: one shape of a button without one': lambda c: _shape(c, 'Typeface.1/textbf').pop('Usage'),
 }
 # The generator mutations of Default, checked by what Default needs (check_defaults); the others by the catalog made.
 DEFAULT_GENERATOR_MUTATIONS = {name for name in GENERATOR_MUTATIONS if name.startswith('Default:')}
@@ -743,6 +817,7 @@ CATALOG_MUTATIONS = {
                                                                     '		TSLaTeXPanelShape *first = [original.shapes firstObject];'),
 }
 BUTTON_MUTATIONS = {
+    'a text of more commands than one named by its first': ('![name isEqualToString:@"\\\\verb*"] && !TSIsOneCommand(', '![name isEqualToString:@"\\\\verb*"] && NO && !TSIsOneCommand('),
     'the note of a mark left in the title': ('#(?:SEL|INS|PASTE)#|\\\\x{2022}\\\\x{2039}[^\\\\x{203A}]*\\\\x{203A}|\\\\x{2022}', '#(?:SEL|INS|PASTE)#|\\\\x{2022}'),
     'the name taken with its marks': ('	NSString *text = [TSLaTeXPanelCommandWithoutMarks(command) stringByTrimmingCharactersInSet:',
                                       '	NSString *text = [command stringByTrimmingCharactersInSet:'),
@@ -829,6 +904,15 @@ if __name__ == '__main__':
                 mutate(probe)
                 assert probe != catalog, name
                 found = check_brevity(probe)
+                assert found, 'mutation went unnoticed: ' + name
+                detected += 1
+                print('DETECTED %s: %s' % (name, found[0]))
+            for name, mutate in DESCRIBED_MUTATIONS.items():
+                if not wanted(name):
+                    continue
+                probe = copy.deepcopy(catalog)
+                mutate(probe)
+                found = check_described(probe)
                 assert found, 'mutation went unnoticed: ' + name
                 detected += 1
                 print('DETECTED %s: %s' % (name, found[0]))
