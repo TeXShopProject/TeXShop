@@ -165,6 +165,8 @@ NSNotificationName const TSLivePDFPagesChangedNotification = @"TSLivePDFPagesCha
 
 @interface TSExternalPDFDocument : TSLivePDFDocument
 @property (copy) NSString *snapshotDirectory;
+// The PDF the clone was made from, as the caller named it.
+@property (copy) NSString *originalPath;
 @end
 @implementation TSExternalPDFDocument
 - (void)dealloc
@@ -180,6 +182,31 @@ NSURL *TSExternalPDFCloneURL(PDFDocument *document)
     NSString *directory = ((TSExternalPDFDocument *)document).snapshotDirectory;
     if (!directory.length) return nil;
     return [NSURL fileURLWithPath:[directory stringByAppendingPathComponent:TSSnapshotName]];
+}
+
+// The rest of the path after the folder, or nil if the path is not in it.
+static NSString *TSPathInFolder(NSString *path, NSString *folder)
+{
+    NSArray<NSString *> *parts = path.pathComponents, *folderParts = folder.pathComponents;
+    if (folderParts.count < 2 || parts.count <= folderParts.count ||
+        ![[parts subarrayWithRange:NSMakeRange(0, folderParts.count)] isEqualToArray:folderParts]) return nil;
+    NSArray<NSString *> *rest = [parts subarrayWithRange:NSMakeRange(folderParts.count, parts.count - folderParts.count)];
+    return [NSString pathWithComponents:rest];
+}
+
+NSURL *TSExternalPDFLinkURL(PDFDocument *document, NSURL *url)
+{
+    if (!url.isFileURL || ![document isKindOfClass:[TSExternalPDFDocument class]]) return url;
+    TSExternalPDFDocument *clone = (TSExternalPDFDocument *)document;
+    NSString *directory = clone.snapshotDirectory, *original = clone.originalPath;
+    NSString *path = url.path;
+    if (!directory.length || !original.length || !path.length) return url;
+    // PDFKit keeps the clone's folder as written; a path may also come with symbolic links resolved.
+    NSString *rest = TSPathInFolder(path, directory);
+    if (!rest) rest = TSPathInFolder(path.stringByResolvingSymlinksInPath, directory.stringByResolvingSymlinksInPath);
+    if (!rest) return url;
+    NSString *moved = [original.stringByDeletingLastPathComponent stringByAppendingPathComponent:rest];
+    return [NSURL fileURLWithPath:moved.stringByStandardizingPath];
 }
 
 static PDFDocument *TSPDFSnapshot(NSString *path, NSString *signature, BOOL allowLocked)
@@ -211,6 +238,7 @@ static PDFDocument *TSPDFSnapshot(NSString *path, NSString *signature, BOOL allo
         if (cloned) {
             TSExternalPDFDocument *clone = [[TSExternalPDFDocument alloc] initWithURL:[NSURL fileURLWithPath:snapshot]];
             clone.snapshotDirectory = directory;
+            clone.originalPath = path;
             document = clone;
         }
         if (!document) TSRemovePDFSnapshot(directory);

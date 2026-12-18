@@ -71,6 +71,10 @@
 #import "TSPreviewSplitDivider.h"
 #import "TSPreviewAutoscroll.h"
 
+// PDFView's own handling of a link click, which delegates may replace (see PDFView.h).
+@interface PDFView (TSLinkClick)
+- (void)PDFViewWillClickOnLink:(PDFView *)sender withURL:(NSURL *)url;
+@end
 
 
 #define NUMBER_OF_SOURCE_FILES	60
@@ -5568,6 +5572,16 @@ if (self.myDocument.useConTeXtSyncParser)
     }
 }
 
+
+// A link to a file relative to the PDF goes to the folder of the PDF, not of the clone read for it.
+- (void)PDFViewWillClickOnLink:(PDFView *)sender withURL:(NSURL *)url
+{
+    NSURL *target = TSExternalPDFLinkURL(self.document, url);
+    if ([PDFView instancesRespondToSelector:@selector(PDFViewWillClickOnLink:withURL:)])
+        [super PDFViewWillClickOnLink:sender withURL:target];
+    else if (target)
+        [[NSWorkspace sharedWorkspace] openURL:target];
+}
 
  - (void) mouseDown: (NSEvent *) theEvent
 {
