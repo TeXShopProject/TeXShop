@@ -32,10 +32,6 @@ def method(text, signature):
 view=source_file(root,'MyPDFKitView.m').read_text(encoding='utf-8')
 methods=method(view,'- (void)PDFViewWillClickOnLink:(PDFView *)sender withURL:(NSURL *)url')+\
         method(view,'- (NSString *)toolTip:(NSString *)toolTip forLinkAnnotation:(PDFAnnotation *)annotation')
-preview=source_file(root,'TSLinkPreviewView.m').read_text(encoding='utf-8')
-if 'toolTip:toolTip forLinkAnnotation:annotation' not in preview:
-    raise SystemExit('FAIL: the tool tip filter asks the PDFView for the tool tip of a link')
-print('PASS: the tool tip filter asks the PDFView for the tool tip of a link')
 
 with tempfile.TemporaryDirectory(prefix='texshop-pdf-relative-links-') as td:
     t=Path(td);folder=t/'papers';folder.mkdir()
@@ -56,5 +52,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-pdf-relative-links-') as td:
     os.symlink('../extra/sub',folder/'sym')
     (t/'ProductLinkMethods.inc').write_text(methods,encoding='utf-8')
     subprocess.run(['xcrun','clang','-fobjc-arc','-framework','Cocoa','-framework','PDFKit',*include_args(root),'-I',str(t),
-        str(root/'Tests/PDFSnapshotRelativeLinks.m'),str(root/'Sources/Preview/TSExternalPDFSnapshot.m'),'-o',str(t/'probe')],check=True)
-    subprocess.run([str(t/'probe'),str(pdf)],check=True)
+        str(root/'Tests/PDFSnapshotRelativeLinks.m'),str(root/'Sources/Preview/TSExternalPDFSnapshot.m'),
+        str(root/'Sources/Preview/TSLinkPreviewView.m'),str(root/'Sources/Windows/TSDocumentWindowGlass.m'),'-framework','Quartz','-o',str(t/'probe')],check=True)
+    home=t/'home';(home/'Library/Preferences').mkdir(parents=True)
+    env=dict(os.environ,HOME=str(home),CFFIXED_USER_HOME=str(home))
+    subprocess.run([str(t/'probe'),str(pdf)],check=True,env=env)

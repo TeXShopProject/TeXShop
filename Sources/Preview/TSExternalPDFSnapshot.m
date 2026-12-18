@@ -219,9 +219,9 @@ NSString *TSExternalPDFLinkToolTip(PDFDocument *document, PDFAnnotation *annotat
 {
     if (!toolTip.length || ![annotation.action isKindOfClass:[PDFActionURL class]]) return toolTip;
     NSURL *url = ((PDFActionURL *)annotation.action).URL;
-    NSURL *target = TSExternalPDFLinkURL(document, url);
-    if (!url.absoluteString.length || !target || [target isEqual:url]) return toolTip;
-    return [toolTip stringByReplacingOccurrencesOfString:url.absoluteString withString:target.absoluteString];
+    NSString *from = url.absoluteString, *to = TSExternalPDFLinkURL(document, url).absoluteString;
+    if (!from.length || !to || [to isEqualToString:from]) return toolTip;
+    return [toolTip stringByReplacingOccurrencesOfString:from withString:to];
 }
 
 static PDFDocument *TSPDFSnapshot(NSString *path, NSString *signature, BOOL allowLocked)

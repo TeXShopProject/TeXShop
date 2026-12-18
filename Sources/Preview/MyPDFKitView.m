@@ -5578,9 +5578,10 @@ if (self.myDocument.useConTeXtSyncParser)
 {
     NSURL *target = TSExternalPDFLinkURL(self.document, url);
     if (!target) return;
+    NSString *path = target.isFileURL ? target.path : nil;
     if ([PDFView instancesRespondToSelector:@selector(PDFViewWillClickOnLink:withURL:)])
         [super PDFViewWillClickOnLink:sender withURL:target];
-    else if (!target.isFileURL || [[NSFileManager defaultManager] fileExistsAtPath:target.path])
+    else if (!target.isFileURL || (path && [[NSFileManager defaultManager] fileExistsAtPath:path]))
         [[NSWorkspace sharedWorkspace] openURL:target];
     else
         NSBeep();

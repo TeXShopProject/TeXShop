@@ -1,6 +1,7 @@
 // A link to a file relative to a PDF read from its private clone opens the file next to the PDF.
 // The click and tool tip methods are MyPDFKitView's own, extracted into ProductLinkMethods.inc.
 #import "TSExternalPDFReload.h"
+#import "TSLinkPreviewView.h"
 #import <objc/runtime.h>
 #include <stdlib.h>
 
@@ -94,11 +95,29 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check(Click(view, @"through") == nil && alerts == 2, @"Without extra/decoy.pdf the decoy next to the PDF is not opened");
     Check(Click(view, @"nofolder") == nil && alerts == 3, @"nosuch/../decoy.pdf is not taken for decoy.pdf");
 
-    // The tool tip names the file a click opens.
-    PDFActionURL *action = (PDFActionURL *)Link(view, @"same").action;
-    NSString *tip = [view toolTip:action.URL.absoluteString forLinkAnnotation:Link(view, @"same")];
+    // The tool tip PDFKit gives for the link, through TeXShop's filter, names the file a click opens.
+    Check(TSLinkPreviewInstallToolTipFilter(), @"The tool tip filter is installed");
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(-5000, -5000, 600, 800) styleMask:NSWindowStyleMaskBorderless
+                                                     backing:NSBackingStoreBuffered defer:NO];
+    window.contentView = view;
+    [view layoutDocumentView];
+    NSView *pageView = nil;
+    NSMutableArray<NSView *> *queue = [NSMutableArray arrayWithObject:view];
+    while (queue.count && !pageView) {
+        NSView *next = queue.firstObject; [queue removeObjectAtIndex:0];
+        if ([next isKindOfClass:NSClassFromString(@"PDFPageView")]) pageView = next; else [queue addObjectsFromArray:next.subviews];
+    }
+    Check(pageView != nil, @"The page view is found");
+    NSString *(^tipOf)(NSString *) = ^NSString *(NSString *name) {
+        PDFAnnotation *link = Link(view, name);
+        NSPoint center = [view convertPoint:NSMakePoint(NSMidX(link.bounds), NSMidY(link.bounds)) fromPage:link.page];
+        return [(id<NSViewToolTipOwner>)pageView view:pageView stringForToolTip:0 point:[pageView convertPoint:center fromView:view]
+                                             userData:(__bridge void *)link];
+    };
+    NSString *tip = tipOf(@"same");
     Check([Real([NSURL URLWithString:tip].path) isEqual:Real([folder stringByAppendingPathComponent:@"target.pdf"])],
-          @"The tool tip of a relative link names the file next to the PDF");
+          [@"The tool tip of a relative link names the file next to the PDF: " stringByAppendingString:tip ?: @"(none)"]);
+    Check([tipOf(@"web") isEqual:@"https://texshop.app/"], @"The tool tip of a web link is unchanged");
     Check([[view toolTip:@"Go to page 2" forLinkAnnotation:Link(view, @"web")] isEqual:@"Go to page 2"], @"Other tool tips are unchanged");
 
     // The clone's folder written with or without /private matches.
