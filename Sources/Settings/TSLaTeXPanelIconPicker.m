@@ -306,13 +306,16 @@ static const NSSize TSIconCellSize = {63, 44};
 		NSLocalizedString(@"Letters", @"Settings › LaTeX Panel, the sheet of icons: the pictures of Greek and International"),
 		NSLocalizedString(@"Symbols", @"Settings › LaTeX Panel, the sheet of icons: the SF Symbols")]
 															  trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(kindChanged:)];
-	kind.frame = top(20, 16, 240, 24);
+	// As wide as its labels need in every language, at least 240; the search field takes the rest of the row.
+	[kind sizeToFit];
+	kind.frame = top(20, 16, MAX(240, NSWidth(kind.frame)), 24);
 	kind.selectedSegment = 0;
 	kind.identifier = @"latexpanel.icons.kind";
 	[content addSubview:kind];
 	self.kindControl = kind;
 
-	NSSearchField *search = [[NSSearchField alloc] initWithFrame:top(196, 16, 344, 24)];
+	const CGFloat searchX = NSMaxX(kind.frame) + 12;
+	NSSearchField *search = [[NSSearchField alloc] initWithFrame:top(searchX, 16, size.width - 20 - searchX, 24)];
 	search.placeholderString = NSLocalizedString(@"Filter by Content", @"Settings › LaTeX Panel, the sheet of icons: the placeholder of its search field");
 	search.delegate = self;
 	search.identifier = @"latexpanel.icons.search";

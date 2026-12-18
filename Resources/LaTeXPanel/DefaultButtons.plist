@@ -1156,6 +1156,33 @@
 							<string>Math.2/prime</string>
 							<key>Picture</key>
 							<string>m55</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Prime</string>
+								<key>de</key>
+								<string>Strich</string>
+								<key>es</key>
+								<string>Prima</string>
+								<key>fr</key>
+								<string>Prime</string>
+								<key>it</key>
+								<string>Primo</string>
+								<key>ja</key>
+								<string>プライム</string>
+								<key>ko</key>
+								<string>프라임</string>
+								<key>nl</key>
+								<string>Accent</string>
+								<key>pt</key>
+								<string>Linha</string>
+								<key>pt-PT</key>
+								<string>Linha</string>
+								<key>ro</key>
+								<string>Prim</string>
+								<key>zh_CN</key>
+								<string>撇号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -1164,6 +1191,33 @@
 							<string>Math.2/prime2</string>
 							<key>Picture</key>
 							<string>mn2v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Double prime</string>
+								<key>de</key>
+								<string>Doppelstrich</string>
+								<key>es</key>
+								<string>Doble prima</string>
+								<key>fr</key>
+								<string>Double prime</string>
+								<key>it</key>
+								<string>Doppio primo</string>
+								<key>ja</key>
+								<string>2重プライム</string>
+								<key>ko</key>
+								<string>이중 프라임</string>
+								<key>nl</key>
+								<string>Dubbel accent</string>
+								<key>pt</key>
+								<string>Duas linhas</string>
+								<key>pt-PT</key>
+								<string>Duas linhas</string>
+								<key>ro</key>
+								<string>Prim dublu</string>
+								<key>zh_CN</key>
+								<string>双撇号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -1172,6 +1226,33 @@
 							<string>Math.2/prime3</string>
 							<key>Picture</key>
 							<string>mn2v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Triple prime</string>
+								<key>de</key>
+								<string>Dreifachstrich</string>
+								<key>es</key>
+								<string>Triple prima</string>
+								<key>fr</key>
+								<string>Triple prime</string>
+								<key>it</key>
+								<string>Triplo primo</string>
+								<key>ja</key>
+								<string>3重プライム</string>
+								<key>ko</key>
+								<string>삼중 프라임</string>
+								<key>nl</key>
+								<string>Drievoudig accent</string>
+								<key>pt</key>
+								<string>Três linhas</string>
+								<key>pt-PT</key>
+								<string>Três linhas</string>
+								<key>ro</key>
+								<string>Prim triplu</string>
+								<key>zh_CN</key>
+								<string>三撇号</string>
+							</dict>
 						</dict>
 					</array>
 					<key>Tag</key>

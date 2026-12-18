@@ -510,6 +510,15 @@ int main(int argc,char **argv){@autoreleasepool{
   }
   Check(labelled.count==2,[NSString stringWithFormat:@"\\circ finds Math.16 and Symbols.13 as two results %@",labelled]);
   [shell setSettingsSearchQuery:@""];
+  // The tabs of the sheet show their labels whole and stay left of the search field, which is wide enough to use.
+  {
+   TSLaTeXPanelIconPicker *picker=latex.iconPicker;
+   [picker prepareWithIcon:nil command:@"\\alpha "];
+   NSSegmentedControl *kind=picker.kindControl; NSSearchField *search=picker.searchField;
+   CGFloat labels=0; for(NSInteger s=0;s<kind.segmentCount;s++)labels+=[[kind labelForSegment:s] sizeWithAttributes:@{NSFontAttributeName:kind.font}].width+16;
+   Check(NSMaxX(kind.frame)+8<=NSMinX(search.frame) && NSWidth(kind.frame)>=labels && NSWidth(search.frame)>=200 && NSMaxX(search.frame)<=NSWidth(picker.panel.contentView.bounds)-16,
+    [NSString stringWithFormat:@"The sheet of icons: tabs %@ and the search field %@ do not overlap, and the tabs fit their labels (%.0f)",NSStringFromRect(kind.frame),NSStringFromRect(search.frame),labels]);
+  }
   // Pictures of the pane as it is used (with an output folder only): a button TeXShop comes with, a custom button with
   // its tokens, the search, the sheet of icons (both kinds) and the test document after Test, in both appearances.
   if(argc>2){
