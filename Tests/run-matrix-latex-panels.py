@@ -52,6 +52,12 @@ MUTATIONS = {
     'the height not enough at its equality': (layout_source, 'content.height + frame.height <= visible.height', 'content.height + frame.height < visible.height'),
     'K0h as K1h with the scrollers': (layout_source, '	NSSize document = NSMakeSize(ceil(naturalWidth + 2 * margin), ceil(naturalHeight));', '	NSSize document = NSMakeSize(ceil(naturalWidth + 2 * margin), ceil(height));'),
     'the window put on a screen as large as its frame': (layout_source, '	return visible.width > frame.width && visible.height > frame.height;', '	return visible.width >= frame.width && visible.height >= frame.height;'),
+    # The pictures of the menus of a button's shapes.
+    'every menu picture as large as a symbol\'s': (layout_source, '	NSSize size = [self menuSizeOfPictureOfSize:[picture size]];', '	NSSize size = NSMakeSize(20, 24.7);'),
+    'a wide menu picture not made narrower': (layout_source, '	CGFloat scale = MIN(highest / 37, MIN(highest / size.height, widest / size.width));', '	CGFloat scale = MIN(highest / 37, highest / size.height);'),
+    'every menu picture made 24.7 high': (layout_source, '	CGFloat scale = MIN(highest / 37, MIN(highest / size.height, widest / size.width));', '	CGFloat scale = MIN(highest / size.height, widest / size.width);'),
+    'a high menu picture not made lower': (layout_source, '	CGFloat scale = MIN(highest / 37, MIN(highest / size.height, widest / size.width));', '	CGFloat scale = MIN(highest / 37, widest / size.width);'),
+    'the menu picture changed itself': (layout_source, '	NSImage *picture = [[self pictureNamed:name] copy];\n	if (picture == nil)\n		return;\n	NSFont *font', '	NSImage *picture = [self pictureNamed:name];\n	if (picture == nil)\n		return;\n	NSFont *font'),
     # Every button (§6).
     'a click inserts the first usable shape': (panel_source, '	TSLaTeXPanelShape *shape = button.displayedShape;\n	if ([shape isUsable])\n		[self insert:shape.command ofButton:identifier];',
                                                '	TSLaTeXPanelShape *shape = button.usableShapes.firstObject;\n	if ([shape isUsable])\n		[self insert:shape.command ofButton:identifier];'),
@@ -119,7 +125,8 @@ if '--mutations' not in sys.argv:
         print('FAIL: ' + ', '.join(failed))
         sys.exit(1)
     print(f'PASS: in {len(entries)} languages, one process each, the Matrix panel inserts what it did, numbers its rows without a ruler, '
-          'starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, and the LaTeX panel '
+          'starts its rows below the header, makes Insert the default button and its table works like a spreadsheet, the menus of a button\'s '
+          'shapes keep their pictures\' width to their height, and the LaTeX panel '
           'shows its groups with segmented controls, posts what it did, names its custom buttons, draws its buttons from LaTeXPanelButtons '
           'as it changes with 30 custom buttons in 5 rows, shows on each environment, typeface and bundled custom button the environment or '
           'command it inserts and shows the Math, Symbols and Greek buttons as pictures of what they insert, in the color of text')

@@ -369,8 +369,9 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *TSGenericIconList(NSStri
 	if (picture == nil)
 		return;
 	NSFont *font = [NSFont menuFontOfSize:0];
-	CGFloat height = 24.7, width = 20;
-	[picture setSize:NSMakeSize(width, height)];
+	NSSize size = [self menuSizeOfPictureOfSize:[picture size]];
+	CGFloat height = size.height, width = size.width;
+	[picture setSize:size];
 	// The title VoiceOver reads for the picture.
 	[picture setAccessibilityDescription:title];
 	NSTextAttachment *attachment = [[NSTextAttachment alloc] init];
@@ -381,6 +382,18 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *TSGenericIconList(NSStri
 		[shown appendAttributedString:[[NSAttributedString alloc] initWithString:[@"  " stringByAppendingString:title]
 			attributes:@{NSFontAttributeName: font}]];
 	[item setAttributedTitle:shown];
+}
+
++ (NSSize)menuSizeOfPictureOfSize:(NSSize)size
+{
+	// One scale for every picture, so that a sign is as large in the menu whatever the width of its picture: the
+	// symbols' 37 points to 24.7, a wider picture (a question number with its label) as much wider, the size of the
+	// panel's pictures kept between them.
+	const CGFloat highest = 24.7, widest = 80;
+	if (!(size.width > 0) || !(size.height > 0))
+		return NSMakeSize(20, highest);
+	CGFloat scale = MIN(highest / 37, MIN(highest / size.height, widest / size.width));
+	return NSMakeSize(size.width * scale, size.height * scale);
 }
 
 + (NSURL *)genericIconsFolder
