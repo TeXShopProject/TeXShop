@@ -696,7 +696,7 @@
 "Move to Row %ld, Column %ld" = "Move to Row %ld, Column %ld";
 "Shapes" = "Shapes";
 "Show LaTeX Panel" = "Show LaTeX Panel";
-"Show Button Outlines" = "Show Button Outlines";
+"Show LaTeX Panel Button Outlines" = "Show LaTeX Panel Button Outlines";
 "Keep the LaTeX Panel and the Matrix Panel on top" = "Keep the LaTeX Panel and the Matrix Panel on top";
 "%@ (%lu)" = "%@ (%lu)";
 "Choose" = "Choose";
