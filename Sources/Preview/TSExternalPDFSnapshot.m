@@ -194,19 +194,34 @@ static NSString *TSPathInFolder(NSString *path, NSString *folder)
     return [NSString pathWithComponents:rest];
 }
 
+// The same folder written with and without /private in front (/tmp, /var).
+static NSArray<NSString *> *TSFolderSpellings(NSString *folder)
+{
+    if ([folder hasPrefix:@"/private/"]) return @[folder, [folder substringFromIndex:8]];
+    return @[folder, [@"/private" stringByAppendingString:folder]];
+}
+
 NSURL *TSExternalPDFLinkURL(PDFDocument *document, NSURL *url)
 {
     if (!url.isFileURL || ![document isKindOfClass:[TSExternalPDFDocument class]]) return url;
     TSExternalPDFDocument *clone = (TSExternalPDFDocument *)document;
     NSString *directory = clone.snapshotDirectory, *original = clone.originalPath;
-    NSString *path = url.path;
+    NSString *path = url.path, *rest = nil;
     if (!directory.length || !original.length || !path.length) return url;
-    // PDFKit keeps the clone's folder as written; a path may also come with symbolic links resolved.
-    NSString *rest = TSPathInFolder(path, directory);
-    if (!rest) rest = TSPathInFolder(path.stringByResolvingSymlinksInPath, directory.stringByResolvingSymlinksInPath);
+    for (NSString *folder in TSFolderSpellings(directory))
+        if ((rest = TSPathInFolder(path, folder))) break;
     if (!rest) return url;
-    NSString *moved = [original.stringByDeletingLastPathComponent stringByAppendingPathComponent:rest];
-    return [NSURL fileURLWithPath:moved.stringByStandardizingPath];
+    // . and .. stay as written, so the file system resolves them beside the PDF as it would for the PDF itself.
+    return [NSURL fileURLWithPath:[original.stringByDeletingLastPathComponent stringByAppendingPathComponent:rest]];
+}
+
+NSString *TSExternalPDFLinkToolTip(PDFDocument *document, PDFAnnotation *annotation, NSString *toolTip)
+{
+    if (!toolTip.length || ![annotation.action isKindOfClass:[PDFActionURL class]]) return toolTip;
+    NSURL *url = ((PDFActionURL *)annotation.action).URL;
+    NSURL *target = TSExternalPDFLinkURL(document, url);
+    if (!url.absoluteString.length || !target || [target isEqual:url]) return toolTip;
+    return [toolTip stringByReplacingOccurrencesOfString:url.absoluteString withString:target.absoluteString];
 }
 
 static PDFDocument *TSPDFSnapshot(NSString *path, NSString *signature, BOOL allowLocked)

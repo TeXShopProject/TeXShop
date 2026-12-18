@@ -49,6 +49,8 @@ NSURL *TSExternalPDFCloneURL(PDFDocument *document);
 // PDFKit resolves a relative link against the clone's folder. This gives a file URL in that
 // folder in the folder of the PDF the clone was made from; other URLs are returned unchanged.
 NSURL *TSExternalPDFLinkURL(PDFDocument *document, NSURL *url);
+// PDFKit's tool tip of a link, naming the file TSExternalPDFLinkURL gives instead of one in the clone's folder.
+NSString *TSExternalPDFLinkToolTip(PDFDocument *document, PDFAnnotation *annotation, NSString *toolTip);
 void TSRemoveStalePDFSnapshots(NSString *parent);
 
 // The PDF content on display, identified by a SHA-256 digest so that an in-place

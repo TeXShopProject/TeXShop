@@ -5577,10 +5577,19 @@ if (self.myDocument.useConTeXtSyncParser)
 - (void)PDFViewWillClickOnLink:(PDFView *)sender withURL:(NSURL *)url
 {
     NSURL *target = TSExternalPDFLinkURL(self.document, url);
+    if (!target) return;
     if ([PDFView instancesRespondToSelector:@selector(PDFViewWillClickOnLink:withURL:)])
         [super PDFViewWillClickOnLink:sender withURL:target];
-    else if (target)
+    else if (!target.isFileURL || [[NSFileManager defaultManager] fileExistsAtPath:target.path])
         [[NSWorkspace sharedWorkspace] openURL:target];
+    else
+        NSBeep();
+}
+
+// The tool tip of such a link names the same file.
+- (NSString *)toolTip:(NSString *)toolTip forLinkAnnotation:(PDFAnnotation *)annotation
+{
+    return TSExternalPDFLinkToolTip(self.document, annotation, toolTip);
 }
 
  - (void) mouseDown: (NSEvent *) theEvent

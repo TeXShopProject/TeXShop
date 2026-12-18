@@ -1178,14 +1178,20 @@ static NSString *TSFilteredPageViewToolTip(NSView *self, SEL selector, NSView *v
     PDFView *pdfView = nil;
     for (NSView *ancestor = self.superview; ancestor && !pdfView; ancestor = ancestor.superview)
         if ([ancestor isKindOfClass:PDFView.class]) pdfView = (PDFView *)ancestor;
-    if (data && view && [pdfView respondsToSelector:@selector(showsLinkPreviewForAnnotation:)]) {
+    PDFAnnotation *annotation = nil;
+    if (data && view && pdfView) {
         NSPoint location = [pdfView convertPoint:point fromView:view];
         PDFPage *page = [pdfView pageForPoint:location nearest:NO];
-        PDFAnnotation *annotation = page ? [page annotationAtPoint:[pdfView convertPoint:location toPage:page]] : nil;
-        if (annotation && (__bridge void *)annotation == data && [pdfView showsLinkPreviewForAnnotation:annotation])
-            return nil;
+        PDFAnnotation *found = page ? [page annotationAtPoint:[pdfView convertPoint:location toPage:page]] : nil;
+        if (found && (__bridge void *)found == data) annotation = found;
     }
-    return TSPageViewToolTip(self, selector, view, tag, point, data);
+    if (annotation && [pdfView respondsToSelector:@selector(showsLinkPreviewForAnnotation:)] &&
+        [pdfView showsLinkPreviewForAnnotation:annotation])
+        return nil;
+    NSString *toolTip = TSPageViewToolTip(self, selector, view, tag, point, data);
+    if (annotation && [pdfView respondsToSelector:@selector(toolTip:forLinkAnnotation:)])
+        toolTip = [pdfView toolTip:toolTip forLinkAnnotation:annotation];
+    return toolTip;
 }
 
 BOOL TSLinkPreviewInstallToolTipFilter(void)

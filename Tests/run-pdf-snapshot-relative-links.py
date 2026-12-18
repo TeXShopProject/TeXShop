@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Relative file links of a PDF read from its private clone open next to the PDF, without app preferences."""
 from pathlib import Path
-import re,subprocess,tempfile
+import os,re,subprocess,tempfile
 from source_tree import include_args, source_file
 root=Path(__file__).resolve().parents[1]
 
@@ -23,11 +23,19 @@ def link_pdf(links):
     out+=f'trailer\n<< /Size {len(objects)+1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode()
     return out
 
+def method(text, signature):
+    """The whole method of MyPDFKitView.m that begins with the signature."""
+    found=re.search(re.escape(signature)+r'\n\{.*?\n\}\n',text,re.S)
+    if not found: raise SystemExit('FAIL: MyPDFKitView.m has '+signature)
+    return found.group(0)
+
 view=source_file(root,'MyPDFKitView.m').read_text(encoding='utf-8')
-body=re.search(r'- \(void\)PDFViewWillClickOnLink:\(PDFView \*\)sender withURL:\(NSURL \*\)url\n\{(.*?)\n\}',view,re.S)
-if not body or 'TSExternalPDFLinkURL(self.document, url)' not in body.group(1) or 'super PDFViewWillClickOnLink' not in body.group(1):
-    raise SystemExit('FAIL: MyPDFKitView passes link clicks to PDFView with TSExternalPDFLinkURL')
-print('PASS: MyPDFKitView moves link URLs out of the clone')
+methods=method(view,'- (void)PDFViewWillClickOnLink:(PDFView *)sender withURL:(NSURL *)url')+\
+        method(view,'- (NSString *)toolTip:(NSString *)toolTip forLinkAnnotation:(PDFAnnotation *)annotation')
+preview=source_file(root,'TSLinkPreviewView.m').read_text(encoding='utf-8')
+if 'toolTip:toolTip forLinkAnnotation:annotation' not in preview:
+    raise SystemExit('FAIL: the tool tip filter asks the PDFView for the tool tip of a link')
+print('PASS: the tool tip filter asks the PDFView for the tool tip of a link')
 
 with tempfile.TemporaryDirectory(prefix='texshop-pdf-relative-links-') as td:
     t=Path(td);folder=t/'papers';folder.mkdir()
@@ -37,12 +45,16 @@ with tempfile.TemporaryDirectory(prefix='texshop-pdf-relative-links-') as td:
         ('bare','<< /S /Launch /F (target.pdf) >>'),
         ('space','<< /S /Launch /F (sub dir/a b.pdf) >>'),
         ('up','<< /S /Launch /F (../other.pdf) >>'),
+        ('through','<< /S /Launch /F (sym/../decoy.pdf) >>'),
+        ('nofolder','<< /S /Launch /F (nosuch/../missing-decoy.pdf) >>'),
         ('missing','<< /S /Launch /F (./missing.pdf) >>'),
         ('web','<< /S /URI /URI (https://texshop.app/) >>'),
     ]))
-    (folder/'target.pdf').write_bytes(b'%PDF-1.4\n')
-    (folder/'sub dir').mkdir();(folder/'sub dir'/'a b.pdf').write_bytes(b'%PDF-1.4\n')
-    (t/'other.pdf').write_bytes(b'%PDF-1.4\n')
-    subprocess.run(['xcrun','clang','-fobjc-arc','-framework','Cocoa','-framework','PDFKit',*include_args(root),
+    for f in [folder/'target.pdf',folder/'decoy.pdf',folder/'missing-decoy.pdf',t/'other.pdf',t/'extra'/'decoy.pdf',folder/'sub dir'/'a b.pdf']:
+        f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(b'%PDF-1.4\n')
+    (t/'extra'/'sub').mkdir()
+    os.symlink('../extra/sub',folder/'sym')
+    (t/'ProductLinkMethods.inc').write_text(methods,encoding='utf-8')
+    subprocess.run(['xcrun','clang','-fobjc-arc','-framework','Cocoa','-framework','PDFKit',*include_args(root),'-I',str(t),
         str(root/'Tests/PDFSnapshotRelativeLinks.m'),str(root/'Sources/Preview/TSExternalPDFSnapshot.m'),'-o',str(t/'probe')],check=True)
     subprocess.run([str(t/'probe'),str(pdf)],check=True)
