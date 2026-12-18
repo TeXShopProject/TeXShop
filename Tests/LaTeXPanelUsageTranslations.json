@@ -3562,6 +3562,45 @@
    "pt-PT": "Itálico para palavras em fórmulas",
    "ro": "Italic pentru cuvinte în formule",
    "zh_CN": "公式中单词的斜体"
+  },
+  "Math.2/prime": {
+   "Base": "Prime",
+   "de": "Strich",
+   "es": "Prima",
+   "fr": "Prime",
+   "it": "Primo",
+   "ko": "프라임",
+   "nl": "Accent",
+   "pt": "Linha",
+   "pt-PT": "Linha",
+   "ro": "Prim",
+   "zh_CN": "撇号"
+  },
+  "Math.2/prime2": {
+   "Base": "Double prime",
+   "de": "Doppelstrich",
+   "es": "Doble prima",
+   "fr": "Double prime",
+   "it": "Doppio primo",
+   "ko": "이중 프라임",
+   "nl": "Dubbel accent",
+   "pt": "Duas linhas",
+   "pt-PT": "Duas linhas",
+   "ro": "Prim dublu",
+   "zh_CN": "双撇号"
+  },
+  "Math.2/prime3": {
+   "Base": "Triple prime",
+   "de": "Dreifachstrich",
+   "es": "Triple prima",
+   "fr": "Triple prime",
+   "it": "Triplo primo",
+   "ko": "삼중 프라임",
+   "nl": "Drievoudig accent",
+   "pt": "Três linhas",
+   "pt-PT": "Três linhas",
+   "ro": "Prim triplu",
+   "zh_CN": "三撇号"
   }
  }
 }
