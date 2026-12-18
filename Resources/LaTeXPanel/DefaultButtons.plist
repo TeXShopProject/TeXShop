@@ -1200,6 +1200,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>mn3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Fraction (standard)</string>
+								<key>de</key>
+								<string>Bruch (Standard)</string>
+								<key>es</key>
+								<string>Fracción (estándar)</string>
+								<key>fr</key>
+								<string>Fraction (standard)</string>
+								<key>it</key>
+								<string>Frazione (standard)</string>
+								<key>ja</key>
+								<string>分数（標準）</string>
+								<key>ko</key>
+								<string>분수(표준)</string>
+								<key>nl</key>
+								<string>Breuk (standaard)</string>
+								<key>pt</key>
+								<string>Fração (padrão)</string>
+								<key>pt-PT</key>
+								<string>Fração (padrão)</string>
+								<key>ro</key>
+								<string>Fracție (standard)</string>
+								<key>zh_CN</key>
+								<string>分数（标准）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -1208,6 +1235,33 @@
 							<string>Math.3/dfrac</string>
 							<key>Picture</key>
 							<string>m43</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Fraction (display size)</string>
+								<key>de</key>
+								<string>Bruch (Größe abgesetzter Formeln)</string>
+								<key>es</key>
+								<string>Fracción (tamaño destacado)</string>
+								<key>fr</key>
+								<string>Fraction (taille hors texte)</string>
+								<key>it</key>
+								<string>Frazione (dimensione in display)</string>
+								<key>ja</key>
+								<string>分数（別行の大きさ）</string>
+								<key>ko</key>
+								<string>분수(별행 크기)</string>
+								<key>nl</key>
+								<string>Breuk (grootte losse formule)</string>
+								<key>pt</key>
+								<string>Fração (tamanho de destaque)</string>
+								<key>pt-PT</key>
+								<string>Fração (tamanho de destaque)</string>
+								<key>ro</key>
+								<string>Fracție (mărimea formulelor separate)</string>
+								<key>zh_CN</key>
+								<string>分数（行间公式大小）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -1216,6 +1270,33 @@
 							<string>Math.3/tfrac</string>
 							<key>Picture</key>
 							<string>mn3v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Fraction (text size)</string>
+								<key>de</key>
+								<string>Bruch (Textgröße)</string>
+								<key>es</key>
+								<string>Fracción (tamaño de texto)</string>
+								<key>fr</key>
+								<string>Fraction (taille du texte)</string>
+								<key>it</key>
+								<string>Frazione (dimensione del testo)</string>
+								<key>ja</key>
+								<string>分数（本文の大きさ）</string>
+								<key>ko</key>
+								<string>분수(본문 크기)</string>
+								<key>nl</key>
+								<string>Breuk (tekstgrootte)</string>
+								<key>pt</key>
+								<string>Fração (tamanho do texto)</string>
+								<key>pt-PT</key>
+								<string>Fração (tamanho do texto)</string>
+								<key>ro</key>
+								<string>Fracție (mărimea textului)</string>
+								<key>zh_CN</key>
+								<string>分数（行内大小）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -1321,6 +1402,33 @@
 							<string>Math.6/binom</string>
 							<key>Picture</key>
 							<string>mn6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Binomial coefficient</string>
+								<key>de</key>
+								<string>Binomialkoeffizient</string>
+								<key>es</key>
+								<string>Coeficiente binomial</string>
+								<key>fr</key>
+								<string>Coefficient binomial</string>
+								<key>it</key>
+								<string>Coefficiente binomiale</string>
+								<key>ja</key>
+								<string>二項係数</string>
+								<key>ko</key>
+								<string>이항계수</string>
+								<key>nl</key>
+								<string>Binomiaalcoëfficiënt</string>
+								<key>pt</key>
+								<string>Coeficiente binomial</string>
+								<key>pt-PT</key>
+								<string>Coeficiente binomial</string>
+								<key>ro</key>
+								<string>Coeficient binomial</string>
+								<key>zh_CN</key>
+								<string>二项式系数</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -1329,6 +1437,33 @@
 							<string>Math.6/dbinom</string>
 							<key>Picture</key>
 							<string>mn6v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Binomial coefficient (display size)</string>
+								<key>de</key>
+								<string>Binomialkoeffizient (Größe abgesetzter Formeln)</string>
+								<key>es</key>
+								<string>Coeficiente binomial (tamaño destacado)</string>
+								<key>fr</key>
+								<string>Coefficient binomial (taille hors texte)</string>
+								<key>it</key>
+								<string>Coefficiente binomiale (dimensione in display)</string>
+								<key>ja</key>
+								<string>二項係数（別行の大きさ）</string>
+								<key>ko</key>
+								<string>이항계수(별행 크기)</string>
+								<key>nl</key>
+								<string>Binomiaalcoëfficiënt (grootte losse formule)</string>
+								<key>pt</key>
+								<string>Coeficiente binomial (tamanho de destaque)</string>
+								<key>pt-PT</key>
+								<string>Coeficiente binomial (tamanho de destaque)</string>
+								<key>ro</key>
+								<string>Coeficient binomial (mărimea formulelor separate)</string>
+								<key>zh_CN</key>
+								<string>二项式系数（行间公式大小）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -1337,6 +1472,33 @@
 							<string>Math.6/tbinom</string>
 							<key>Picture</key>
 							<string>mn6v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Binomial coefficient (text size)</string>
+								<key>de</key>
+								<string>Binomialkoeffizient (Textgröße)</string>
+								<key>es</key>
+								<string>Coeficiente binomial (tamaño de texto)</string>
+								<key>fr</key>
+								<string>Coefficient binomial (taille du texte)</string>
+								<key>it</key>
+								<string>Coefficiente binomiale (dimensione del testo)</string>
+								<key>ja</key>
+								<string>二項係数（本文の大きさ）</string>
+								<key>ko</key>
+								<string>이항계수(본문 크기)</string>
+								<key>nl</key>
+								<string>Binomiaalcoëfficiënt (tekstgrootte)</string>
+								<key>pt</key>
+								<string>Coeficiente binomial (tamanho do texto)</string>
+								<key>pt-PT</key>
+								<string>Coeficiente binomial (tamanho do texto)</string>
+								<key>ro</key>
+								<string>Coeficient binomial (mărimea textului)</string>
+								<key>zh_CN</key>
+								<string>二项式系数（行内大小）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -2183,6 +2345,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>m53</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Dot accent</string>
+								<key>de</key>
+								<string>Punktakzent</string>
+								<key>es</key>
+								<string>Acento de punto</string>
+								<key>fr</key>
+								<string>Point en chef</string>
+								<key>it</key>
+								<string>Accento a punto</string>
+								<key>ja</key>
+								<string>ドット</string>
+								<key>ko</key>
+								<string>점 악센트</string>
+								<key>nl</key>
+								<string>Puntaccent</string>
+								<key>pt</key>
+								<string>Acento de ponto</string>
+								<key>pt-PT</key>
+								<string>Acento de ponto</string>
+								<key>ro</key>
+								<string>Accent punct</string>
+								<key>zh_CN</key>
+								<string>点重音</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -2514,6 +2703,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>m42</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Brace above</string>
+								<key>de</key>
+								<string>Geschweifte Klammer oben</string>
+								<key>es</key>
+								<string>Llave encima</string>
+								<key>fr</key>
+								<string>Accolade au-dessus</string>
+								<key>it</key>
+								<string>Graffa sopra</string>
+								<key>ja</key>
+								<string>上の波括弧</string>
+								<key>ko</key>
+								<string>위쪽 중괄호</string>
+								<key>nl</key>
+								<string>Accolade erboven</string>
+								<key>pt</key>
+								<string>Chave acima</string>
+								<key>pt-PT</key>
+								<string>Chaveta acima</string>
+								<key>ro</key>
+								<string>Acoladă deasupra</string>
+								<key>zh_CN</key>
+								<string>上方花括号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -2577,6 +2793,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>m35</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Brace below</string>
+								<key>de</key>
+								<string>Geschweifte Klammer unten</string>
+								<key>es</key>
+								<string>Llave debajo</string>
+								<key>fr</key>
+								<string>Accolade au-dessous</string>
+								<key>it</key>
+								<string>Graffa sotto</string>
+								<key>ja</key>
+								<string>下の波括弧</string>
+								<key>ko</key>
+								<string>아래쪽 중괄호</string>
+								<key>nl</key>
+								<string>Accolade eronder</string>
+								<key>pt</key>
+								<string>Chave abaixo</string>
+								<key>pt-PT</key>
+								<string>Chaveta abaixo</string>
+								<key>ro</key>
+								<string>Acoladă dedesubt</string>
+								<key>zh_CN</key>
+								<string>下方花括号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -2675,6 +2918,33 @@
 							<string>Math.37/boldsymbol</string>
 							<key>Picture</key>
 							<string>mn32</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Bold symbol</string>
+								<key>de</key>
+								<string>Fettes Symbol</string>
+								<key>es</key>
+								<string>Símbolo en negrita</string>
+								<key>fr</key>
+								<string>Symbole en gras</string>
+								<key>it</key>
+								<string>Simbolo in grassetto</string>
+								<key>ja</key>
+								<string>太字の記号</string>
+								<key>ko</key>
+								<string>굵은 기호</string>
+								<key>nl</key>
+								<string>Vet symbool</string>
+								<key>pt</key>
+								<string>Símbolo em negrito</string>
+								<key>pt-PT</key>
+								<string>Símbolo em negrito</string>
+								<key>ro</key>
+								<string>Simbol aldin</string>
+								<key>zh_CN</key>
+								<string>粗体符号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -2731,6 +3001,33 @@
 							<string>Math.38/left</string>
 							<key>Picture</key>
 							<string>mn30</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Brace on the left only</string>
+								<key>de</key>
+								<string>Geschweifte Klammer nur links</string>
+								<key>es</key>
+								<string>Llave solo a la izquierda</string>
+								<key>fr</key>
+								<string>Accolade à gauche seulement</string>
+								<key>it</key>
+								<string>Graffa solo a sinistra</string>
+								<key>ja</key>
+								<string>左だけの波括弧</string>
+								<key>ko</key>
+								<string>왼쪽에만 중괄호</string>
+								<key>nl</key>
+								<string>Accolade alleen links</string>
+								<key>pt</key>
+								<string>Chave só à esquerda</string>
+								<key>pt-PT</key>
+								<string>Chaveta só à esquerda</string>
+								<key>ro</key>
+								<string>Acoladă doar la stânga</string>
+								<key>zh_CN</key>
+								<string>仅左侧花括号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -2835,7 +3132,7 @@
 								<key>it</key>
 								<string>Graffe di insieme (big)</string>
 								<key>ja</key>
-								<string>集合の括弧（big）</string>
+								<string>集合の括弧（大）</string>
 								<key>ko</key>
 								<string>집합 중괄호(big)</string>
 								<key>nl</key>
@@ -2870,7 +3167,7 @@
 								<key>it</key>
 								<string>Graffe di insieme (Big)</string>
 								<key>ja</key>
-								<string>集合の括弧（Big）</string>
+								<string>集合の括弧（特大）</string>
 								<key>ko</key>
 								<string>집합 중괄호(Big)</string>
 								<key>nl</key>
@@ -2895,29 +3192,29 @@
 							<key>Usage</key>
 							<dict>
 								<key>Base</key>
-								<string>Set braces (bigg)</string>
+								<string>Set braces (size 3)</string>
 								<key>de</key>
-								<string>Mengenklammern (bigg)</string>
+								<string>Mengenklammern (Größe 3)</string>
 								<key>es</key>
-								<string>Llaves de conjunto (bigg)</string>
+								<string>Llaves de conjunto (tamaño 3)</string>
 								<key>fr</key>
-								<string>Accolades d’ensemble (bigg)</string>
+								<string>Accolades d’ensemble (taille 3)</string>
 								<key>it</key>
-								<string>Graffe di insieme (bigg)</string>
+								<string>Graffe di insieme (dimensione 3)</string>
 								<key>ja</key>
-								<string>集合の括弧（bigg）</string>
+								<string>集合の括弧（大きさ 3）</string>
 								<key>ko</key>
-								<string>집합 중괄호(bigg)</string>
+								<string>집합 중괄호(크기 3)</string>
 								<key>nl</key>
-								<string>Verzamelingshaken (bigg)</string>
+								<string>Verzamelingshaken (grootte 3)</string>
 								<key>pt</key>
-								<string>Chaves de conjunto (bigg)</string>
+								<string>Chaves de conjunto (tamanho 3)</string>
 								<key>pt-PT</key>
-								<string>Chavetas de conjunto (bigg)</string>
+								<string>Chavetas de conjunto (tamanho 3)</string>
 								<key>ro</key>
-								<string>Acolade de mulțime (bigg)</string>
+								<string>Acolade de mulțime (mărimea 3)</string>
 								<key>zh_CN</key>
-								<string>集合花括号（bigg）</string>
+								<string>集合花括号（大小 3）</string>
 							</dict>
 						</dict>
 						<dict>
@@ -2930,29 +3227,29 @@
 							<key>Usage</key>
 							<dict>
 								<key>Base</key>
-								<string>Set braces (Bigg)</string>
+								<string>Set braces (size 4)</string>
 								<key>de</key>
-								<string>Mengenklammern (Bigg)</string>
+								<string>Mengenklammern (Größe 4)</string>
 								<key>es</key>
-								<string>Llaves de conjunto (Bigg)</string>
+								<string>Llaves de conjunto (tamaño 4)</string>
 								<key>fr</key>
-								<string>Accolades d’ensemble (Bigg)</string>
+								<string>Accolades d’ensemble (taille 4)</string>
 								<key>it</key>
-								<string>Graffe di insieme (Bigg)</string>
+								<string>Graffe di insieme (dimensione 4)</string>
 								<key>ja</key>
-								<string>集合の括弧（Bigg）</string>
+								<string>集合の括弧（大きさ 4）</string>
 								<key>ko</key>
-								<string>집합 중괄호(Bigg)</string>
+								<string>집합 중괄호(크기 4)</string>
 								<key>nl</key>
-								<string>Verzamelingshaken (Bigg)</string>
+								<string>Verzamelingshaken (grootte 4)</string>
 								<key>pt</key>
-								<string>Chaves de conjunto (Bigg)</string>
+								<string>Chaves de conjunto (tamanho 4)</string>
 								<key>pt-PT</key>
-								<string>Chavetas de conjunto (Bigg)</string>
+								<string>Chavetas de conjunto (tamanho 4)</string>
 								<key>ro</key>
-								<string>Acolade de mulțime (Bigg)</string>
+								<string>Acolade de mulțime (mărimea 4)</string>
 								<key>zh_CN</key>
-								<string>集合花括号（Bigg）</string>
+								<string>集合花括号（大小 4）</string>
 							</dict>
 						</dict>
 						<dict>
@@ -2962,6 +3259,33 @@
 							<string>Math.39/left</string>
 							<key>Picture</key>
 							<string>mn50</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Set braces (stretching)</string>
+								<key>de</key>
+								<string>Mengenklammern (dehnbar)</string>
+								<key>es</key>
+								<string>Llaves de conjunto (extensible)</string>
+								<key>fr</key>
+								<string>Accolades d’ensemble (extensible)</string>
+								<key>it</key>
+								<string>Graffe di insieme (estensibile)</string>
+								<key>ja</key>
+								<string>集合の括弧（伸びる）</string>
+								<key>ko</key>
+								<string>집합 중괄호(늘어남)</string>
+								<key>nl</key>
+								<string>Verzamelingshaken (rekbaar)</string>
+								<key>pt</key>
+								<string>Chaves de conjunto (extensível)</string>
+								<key>pt-PT</key>
+								<string>Chavetas de conjunto (extensível)</string>
+								<key>ro</key>
+								<string>Acolade de mulțime (extensibil)</string>
+								<key>zh_CN</key>
+								<string>集合花括号（可伸缩）</string>
+							</dict>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -3159,6 +3483,33 @@
 							<string>Math.43/quad</string>
 							<key>Picture</key>
 							<string>mn52</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>One-em space</string>
+								<key>de</key>
+								<string>Geviert-Abstand</string>
+								<key>es</key>
+								<string>Espacio de una eme</string>
+								<key>fr</key>
+								<string>Espace cadratin</string>
+								<key>it</key>
+								<string>Spazio di un em</string>
+								<key>ja</key>
+								<string>1 em の空き</string>
+								<key>ko</key>
+								<string>1 em 공백</string>
+								<key>nl</key>
+								<string>Em-spatie</string>
+								<key>pt</key>
+								<string>Espaço de um eme</string>
+								<key>pt-PT</key>
+								<string>Espaço de um eme</string>
+								<key>ro</key>
+								<string>Spațiu de un em</string>
+								<key>zh_CN</key>
+								<string>1 em 空白</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3167,6 +3518,33 @@
 							<string>Math.43/qquad</string>
 							<key>Picture</key>
 							<string>mn52v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Two-em space</string>
+								<key>de</key>
+								<string>Doppelter Geviert-Abstand</string>
+								<key>es</key>
+								<string>Espacio de dos emes</string>
+								<key>fr</key>
+								<string>Espace double cadratin</string>
+								<key>it</key>
+								<string>Spazio di due em</string>
+								<key>ja</key>
+								<string>2 em の空き</string>
+								<key>ko</key>
+								<string>2 em 공백</string>
+								<key>nl</key>
+								<string>Dubbele em-spatie</string>
+								<key>pt</key>
+								<string>Espaço de dois emes</string>
+								<key>pt-PT</key>
+								<string>Espaço de dois emes</string>
+								<key>ro</key>
+								<string>Spațiu de doi em</string>
+								<key>zh_CN</key>
+								<string>2 em 空白</string>
+							</dict>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -3476,6 +3854,48 @@
 					<array>
 						<dict>
 							<key>Command</key>
+							<string>\left(#SEL##INS#\right)</string>
+							<key>ID</key>
+							<string>Symbols.0/left</string>
+							<key>Legacy</key>
+							<dict>
+								<key>ID</key>
+								<string>Symbols.55</string>
+								<key>Tag</key>
+								<integer>0</integer>
+							</dict>
+							<key>Picture</key>
+							<string>s56v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Parentheses (stretching)</string>
+								<key>de</key>
+								<string>Runde Klammern (dehnbar)</string>
+								<key>es</key>
+								<string>Paréntesis (extensible)</string>
+								<key>fr</key>
+								<string>Parenthèses (extensible)</string>
+								<key>it</key>
+								<string>Parentesi tonde (estensibile)</string>
+								<key>ja</key>
+								<string>丸括弧（伸びる）</string>
+								<key>ko</key>
+								<string>소괄호(늘어남)</string>
+								<key>nl</key>
+								<string>Ronde haken (rekbaar)</string>
+								<key>pt</key>
+								<string>Parênteses (extensível)</string>
+								<key>pt-PT</key>
+								<string>Parênteses (extensível)</string>
+								<key>ro</key>
+								<string>Paranteze rotunde (extensibil)</string>
+								<key>zh_CN</key>
+								<string>圆括号（可伸缩）</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
 							<string>(#SEL##INS#)</string>
 							<key>ID</key>
 							<string>Symbols.0/paren</string>
@@ -3488,6 +3908,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s56</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Parentheses</string>
+								<key>de</key>
+								<string>Runde Klammern</string>
+								<key>es</key>
+								<string>Paréntesis</string>
+								<key>fr</key>
+								<string>Parenthèses</string>
+								<key>it</key>
+								<string>Parentesi tonde</string>
+								<key>ja</key>
+								<string>丸括弧</string>
+								<key>ko</key>
+								<string>소괄호</string>
+								<key>nl</key>
+								<string>Ronde haken</string>
+								<key>pt</key>
+								<string>Parênteses</string>
+								<key>pt-PT</key>
+								<string>Parênteses</string>
+								<key>ro</key>
+								<string>Paranteze rotunde</string>
+								<key>zh_CN</key>
+								<string>圆括号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3503,6 +3950,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s56v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Parentheses (big)</string>
+								<key>de</key>
+								<string>Runde Klammern (big)</string>
+								<key>es</key>
+								<string>Paréntesis (big)</string>
+								<key>fr</key>
+								<string>Parenthèses (big)</string>
+								<key>it</key>
+								<string>Parentesi tonde (big)</string>
+								<key>ja</key>
+								<string>丸括弧（大）</string>
+								<key>ko</key>
+								<string>소괄호(big)</string>
+								<key>nl</key>
+								<string>Ronde haken (big)</string>
+								<key>pt</key>
+								<string>Parênteses (big)</string>
+								<key>pt-PT</key>
+								<string>Parênteses (big)</string>
+								<key>ro</key>
+								<string>Paranteze rotunde (big)</string>
+								<key>zh_CN</key>
+								<string>圆括号（big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3518,6 +3992,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s56v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Parentheses (Big)</string>
+								<key>de</key>
+								<string>Runde Klammern (Big)</string>
+								<key>es</key>
+								<string>Paréntesis (Big)</string>
+								<key>fr</key>
+								<string>Parenthèses (Big)</string>
+								<key>it</key>
+								<string>Parentesi tonde (Big)</string>
+								<key>ja</key>
+								<string>丸括弧（特大）</string>
+								<key>ko</key>
+								<string>소괄호(Big)</string>
+								<key>nl</key>
+								<string>Ronde haken (Big)</string>
+								<key>pt</key>
+								<string>Parênteses (Big)</string>
+								<key>pt-PT</key>
+								<string>Parênteses (Big)</string>
+								<key>ro</key>
+								<string>Paranteze rotunde (Big)</string>
+								<key>zh_CN</key>
+								<string>圆括号（Big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3533,6 +4034,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s56v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Parentheses (size 3)</string>
+								<key>de</key>
+								<string>Runde Klammern (Größe 3)</string>
+								<key>es</key>
+								<string>Paréntesis (tamaño 3)</string>
+								<key>fr</key>
+								<string>Parenthèses (taille 3)</string>
+								<key>it</key>
+								<string>Parentesi tonde (dimensione 3)</string>
+								<key>ja</key>
+								<string>丸括弧（大きさ 3）</string>
+								<key>ko</key>
+								<string>소괄호(크기 3)</string>
+								<key>nl</key>
+								<string>Ronde haken (grootte 3)</string>
+								<key>pt</key>
+								<string>Parênteses (tamanho 3)</string>
+								<key>pt-PT</key>
+								<string>Parênteses (tamanho 3)</string>
+								<key>ro</key>
+								<string>Paranteze rotunde (mărimea 3)</string>
+								<key>zh_CN</key>
+								<string>圆括号（大小 3）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3548,21 +4076,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s56v5</string>
-						</dict>
-						<dict>
-							<key>Command</key>
-							<string>\left(#SEL##INS#\right)</string>
-							<key>ID</key>
-							<string>Symbols.0/left</string>
-							<key>Legacy</key>
+							<key>Usage</key>
 							<dict>
-								<key>ID</key>
-								<string>Symbols.55</string>
-								<key>Tag</key>
-								<integer>0</integer>
+								<key>Base</key>
+								<string>Parentheses (size 4)</string>
+								<key>de</key>
+								<string>Runde Klammern (Größe 4)</string>
+								<key>es</key>
+								<string>Paréntesis (tamaño 4)</string>
+								<key>fr</key>
+								<string>Parenthèses (taille 4)</string>
+								<key>it</key>
+								<string>Parentesi tonde (dimensione 4)</string>
+								<key>ja</key>
+								<string>丸括弧（大きさ 4）</string>
+								<key>ko</key>
+								<string>소괄호(크기 4)</string>
+								<key>nl</key>
+								<string>Ronde haken (grootte 4)</string>
+								<key>pt</key>
+								<string>Parênteses (tamanho 4)</string>
+								<key>pt-PT</key>
+								<string>Parênteses (tamanho 4)</string>
+								<key>ro</key>
+								<string>Paranteze rotunde (mărimea 4)</string>
+								<key>zh_CN</key>
+								<string>圆括号（大小 4）</string>
 							</dict>
-							<key>Picture</key>
-							<string>s56v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -3579,6 +4119,48 @@
 					<array>
 						<dict>
 							<key>Command</key>
+							<string>\left\{#SEL##INS#\right\}</string>
+							<key>ID</key>
+							<string>Symbols.1/left</string>
+							<key>Legacy</key>
+							<dict>
+								<key>ID</key>
+								<string>Symbols.56</string>
+								<key>Tag</key>
+								<integer>1</integer>
+							</dict>
+							<key>Picture</key>
+							<string>s57v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Braces (stretching)</string>
+								<key>de</key>
+								<string>Geschweifte Klammern (dehnbar)</string>
+								<key>es</key>
+								<string>Llaves (extensible)</string>
+								<key>fr</key>
+								<string>Accolades (extensible)</string>
+								<key>it</key>
+								<string>Parentesi graffe (estensibile)</string>
+								<key>ja</key>
+								<string>波括弧（伸びる）</string>
+								<key>ko</key>
+								<string>중괄호(늘어남)</string>
+								<key>nl</key>
+								<string>Accolades (rekbaar)</string>
+								<key>pt</key>
+								<string>Chaves (extensível)</string>
+								<key>pt-PT</key>
+								<string>Chavetas (extensível)</string>
+								<key>ro</key>
+								<string>Acolade (extensibil)</string>
+								<key>zh_CN</key>
+								<string>花括号（可伸缩）</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
 							<string>\{#SEL##INS#\}</string>
 							<key>ID</key>
 							<string>Symbols.1/shape</string>
@@ -3591,6 +4173,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s57</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Braces</string>
+								<key>de</key>
+								<string>Geschweifte Klammern</string>
+								<key>es</key>
+								<string>Llaves</string>
+								<key>fr</key>
+								<string>Accolades</string>
+								<key>it</key>
+								<string>Parentesi graffe</string>
+								<key>ja</key>
+								<string>波括弧</string>
+								<key>ko</key>
+								<string>중괄호</string>
+								<key>nl</key>
+								<string>Accolades</string>
+								<key>pt</key>
+								<string>Chaves</string>
+								<key>pt-PT</key>
+								<string>Chavetas</string>
+								<key>ro</key>
+								<string>Acolade</string>
+								<key>zh_CN</key>
+								<string>花括号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3606,6 +4215,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s57v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Braces (big)</string>
+								<key>de</key>
+								<string>Geschweifte Klammern (big)</string>
+								<key>es</key>
+								<string>Llaves (big)</string>
+								<key>fr</key>
+								<string>Accolades (big)</string>
+								<key>it</key>
+								<string>Parentesi graffe (big)</string>
+								<key>ja</key>
+								<string>波括弧（大）</string>
+								<key>ko</key>
+								<string>중괄호(big)</string>
+								<key>nl</key>
+								<string>Accolades (big)</string>
+								<key>pt</key>
+								<string>Chaves (big)</string>
+								<key>pt-PT</key>
+								<string>Chavetas (big)</string>
+								<key>ro</key>
+								<string>Acolade (big)</string>
+								<key>zh_CN</key>
+								<string>花括号（big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3621,6 +4257,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s57v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Braces (Big)</string>
+								<key>de</key>
+								<string>Geschweifte Klammern (Big)</string>
+								<key>es</key>
+								<string>Llaves (Big)</string>
+								<key>fr</key>
+								<string>Accolades (Big)</string>
+								<key>it</key>
+								<string>Parentesi graffe (Big)</string>
+								<key>ja</key>
+								<string>波括弧（特大）</string>
+								<key>ko</key>
+								<string>중괄호(Big)</string>
+								<key>nl</key>
+								<string>Accolades (Big)</string>
+								<key>pt</key>
+								<string>Chaves (Big)</string>
+								<key>pt-PT</key>
+								<string>Chavetas (Big)</string>
+								<key>ro</key>
+								<string>Acolade (Big)</string>
+								<key>zh_CN</key>
+								<string>花括号（Big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3636,6 +4299,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s57v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Braces (size 3)</string>
+								<key>de</key>
+								<string>Geschweifte Klammern (Größe 3)</string>
+								<key>es</key>
+								<string>Llaves (tamaño 3)</string>
+								<key>fr</key>
+								<string>Accolades (taille 3)</string>
+								<key>it</key>
+								<string>Parentesi graffe (dimensione 3)</string>
+								<key>ja</key>
+								<string>波括弧（大きさ 3）</string>
+								<key>ko</key>
+								<string>중괄호(크기 3)</string>
+								<key>nl</key>
+								<string>Accolades (grootte 3)</string>
+								<key>pt</key>
+								<string>Chaves (tamanho 3)</string>
+								<key>pt-PT</key>
+								<string>Chavetas (tamanho 3)</string>
+								<key>ro</key>
+								<string>Acolade (mărimea 3)</string>
+								<key>zh_CN</key>
+								<string>花括号（大小 3）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3651,21 +4341,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s57v5</string>
-						</dict>
-						<dict>
-							<key>Command</key>
-							<string>\left\{#SEL##INS#\right\}</string>
-							<key>ID</key>
-							<string>Symbols.1/left</string>
-							<key>Legacy</key>
+							<key>Usage</key>
 							<dict>
-								<key>ID</key>
-								<string>Symbols.56</string>
-								<key>Tag</key>
-								<integer>1</integer>
+								<key>Base</key>
+								<string>Braces (size 4)</string>
+								<key>de</key>
+								<string>Geschweifte Klammern (Größe 4)</string>
+								<key>es</key>
+								<string>Llaves (tamaño 4)</string>
+								<key>fr</key>
+								<string>Accolades (taille 4)</string>
+								<key>it</key>
+								<string>Parentesi graffe (dimensione 4)</string>
+								<key>ja</key>
+								<string>波括弧（大きさ 4）</string>
+								<key>ko</key>
+								<string>중괄호(크기 4)</string>
+								<key>nl</key>
+								<string>Accolades (grootte 4)</string>
+								<key>pt</key>
+								<string>Chaves (tamanho 4)</string>
+								<key>pt-PT</key>
+								<string>Chavetas (tamanho 4)</string>
+								<key>ro</key>
+								<string>Acolade (mărimea 4)</string>
+								<key>zh_CN</key>
+								<string>花括号（大小 4）</string>
 							</dict>
-							<key>Picture</key>
-							<string>s57v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -3682,6 +4384,48 @@
 					<array>
 						<dict>
 							<key>Command</key>
+							<string>\left[#SEL##INS#\right]</string>
+							<key>ID</key>
+							<string>Symbols.2/left</string>
+							<key>Legacy</key>
+							<dict>
+								<key>ID</key>
+								<string>Symbols.57</string>
+								<key>Tag</key>
+								<integer>2</integer>
+							</dict>
+							<key>Picture</key>
+							<string>s58v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Brackets (stretching)</string>
+								<key>de</key>
+								<string>Eckige Klammern (dehnbar)</string>
+								<key>es</key>
+								<string>Corchetes (extensible)</string>
+								<key>fr</key>
+								<string>Crochets (extensible)</string>
+								<key>it</key>
+								<string>Parentesi quadre (estensibile)</string>
+								<key>ja</key>
+								<string>角括弧（伸びる）</string>
+								<key>ko</key>
+								<string>대괄호(늘어남)</string>
+								<key>nl</key>
+								<string>Vierkante haken (rekbaar)</string>
+								<key>pt</key>
+								<string>Colchetes (extensível)</string>
+								<key>pt-PT</key>
+								<string>Parênteses retos (extensível)</string>
+								<key>ro</key>
+								<string>Paranteze drepte (extensibil)</string>
+								<key>zh_CN</key>
+								<string>方括号（可伸缩）</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
 							<string>[#SEL##INS#]</string>
 							<key>ID</key>
 							<string>Symbols.2/bracket</string>
@@ -3694,6 +4438,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s58</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Brackets</string>
+								<key>de</key>
+								<string>Eckige Klammern</string>
+								<key>es</key>
+								<string>Corchetes</string>
+								<key>fr</key>
+								<string>Crochets</string>
+								<key>it</key>
+								<string>Parentesi quadre</string>
+								<key>ja</key>
+								<string>角括弧</string>
+								<key>ko</key>
+								<string>대괄호</string>
+								<key>nl</key>
+								<string>Vierkante haken</string>
+								<key>pt</key>
+								<string>Colchetes</string>
+								<key>pt-PT</key>
+								<string>Parênteses retos</string>
+								<key>ro</key>
+								<string>Paranteze drepte</string>
+								<key>zh_CN</key>
+								<string>方括号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3709,6 +4480,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s58v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Brackets (big)</string>
+								<key>de</key>
+								<string>Eckige Klammern (big)</string>
+								<key>es</key>
+								<string>Corchetes (big)</string>
+								<key>fr</key>
+								<string>Crochets (big)</string>
+								<key>it</key>
+								<string>Parentesi quadre (big)</string>
+								<key>ja</key>
+								<string>角括弧（大）</string>
+								<key>ko</key>
+								<string>대괄호(big)</string>
+								<key>nl</key>
+								<string>Vierkante haken (big)</string>
+								<key>pt</key>
+								<string>Colchetes (big)</string>
+								<key>pt-PT</key>
+								<string>Parênteses retos (big)</string>
+								<key>ro</key>
+								<string>Paranteze drepte (big)</string>
+								<key>zh_CN</key>
+								<string>方括号（big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3724,6 +4522,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s58v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Brackets (Big)</string>
+								<key>de</key>
+								<string>Eckige Klammern (Big)</string>
+								<key>es</key>
+								<string>Corchetes (Big)</string>
+								<key>fr</key>
+								<string>Crochets (Big)</string>
+								<key>it</key>
+								<string>Parentesi quadre (Big)</string>
+								<key>ja</key>
+								<string>角括弧（特大）</string>
+								<key>ko</key>
+								<string>대괄호(Big)</string>
+								<key>nl</key>
+								<string>Vierkante haken (Big)</string>
+								<key>pt</key>
+								<string>Colchetes (Big)</string>
+								<key>pt-PT</key>
+								<string>Parênteses retos (Big)</string>
+								<key>ro</key>
+								<string>Paranteze drepte (Big)</string>
+								<key>zh_CN</key>
+								<string>方括号（Big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3739,6 +4564,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s58v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Brackets (size 3)</string>
+								<key>de</key>
+								<string>Eckige Klammern (Größe 3)</string>
+								<key>es</key>
+								<string>Corchetes (tamaño 3)</string>
+								<key>fr</key>
+								<string>Crochets (taille 3)</string>
+								<key>it</key>
+								<string>Parentesi quadre (dimensione 3)</string>
+								<key>ja</key>
+								<string>角括弧（大きさ 3）</string>
+								<key>ko</key>
+								<string>대괄호(크기 3)</string>
+								<key>nl</key>
+								<string>Vierkante haken (grootte 3)</string>
+								<key>pt</key>
+								<string>Colchetes (tamanho 3)</string>
+								<key>pt-PT</key>
+								<string>Parênteses retos (tamanho 3)</string>
+								<key>ro</key>
+								<string>Paranteze drepte (mărimea 3)</string>
+								<key>zh_CN</key>
+								<string>方括号（大小 3）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3754,21 +4606,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s58v5</string>
-						</dict>
-						<dict>
-							<key>Command</key>
-							<string>\left[#SEL##INS#\right]</string>
-							<key>ID</key>
-							<string>Symbols.2/left</string>
-							<key>Legacy</key>
+							<key>Usage</key>
 							<dict>
-								<key>ID</key>
-								<string>Symbols.57</string>
-								<key>Tag</key>
-								<integer>2</integer>
+								<key>Base</key>
+								<string>Brackets (size 4)</string>
+								<key>de</key>
+								<string>Eckige Klammern (Größe 4)</string>
+								<key>es</key>
+								<string>Corchetes (tamaño 4)</string>
+								<key>fr</key>
+								<string>Crochets (taille 4)</string>
+								<key>it</key>
+								<string>Parentesi quadre (dimensione 4)</string>
+								<key>ja</key>
+								<string>角括弧（大きさ 4）</string>
+								<key>ko</key>
+								<string>대괄호(크기 4)</string>
+								<key>nl</key>
+								<string>Vierkante haken (grootte 4)</string>
+								<key>pt</key>
+								<string>Colchetes (tamanho 4)</string>
+								<key>pt-PT</key>
+								<string>Parênteses retos (tamanho 4)</string>
+								<key>ro</key>
+								<string>Paranteze drepte (mărimea 4)</string>
+								<key>zh_CN</key>
+								<string>方括号（大小 4）</string>
 							</dict>
-							<key>Picture</key>
-							<string>s58v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -3785,6 +4649,48 @@
 					<array>
 						<dict>
 							<key>Command</key>
+							<string>\left\langle #SEL##INS#\right\rangle </string>
+							<key>ID</key>
+							<string>Symbols.3/left</string>
+							<key>Legacy</key>
+							<dict>
+								<key>ID</key>
+								<string>Symbols.58</string>
+								<key>Tag</key>
+								<integer>3</integer>
+							</dict>
+							<key>Picture</key>
+							<string>s59v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Angle brackets (stretching)</string>
+								<key>de</key>
+								<string>Spitze Klammern (dehnbar)</string>
+								<key>es</key>
+								<string>Paréntesis angulares (extensible)</string>
+								<key>fr</key>
+								<string>Chevrons (extensible)</string>
+								<key>it</key>
+								<string>Parentesi angolari (estensibile)</string>
+								<key>ja</key>
+								<string>山括弧（伸びる）</string>
+								<key>ko</key>
+								<string>꺾쇠괄호(늘어남)</string>
+								<key>nl</key>
+								<string>Punthaken (rekbaar)</string>
+								<key>pt</key>
+								<string>Parênteses angulares (extensível)</string>
+								<key>pt-PT</key>
+								<string>Parênteses angulares (extensível)</string>
+								<key>ro</key>
+								<string>Paranteze unghiulare (extensibil)</string>
+								<key>zh_CN</key>
+								<string>尖括号（可伸缩）</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
 							<string>\langle #SEL##INS#\rangle </string>
 							<key>ID</key>
 							<string>Symbols.3/langle</string>
@@ -3797,6 +4703,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s59</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Angle brackets</string>
+								<key>de</key>
+								<string>Spitze Klammern</string>
+								<key>es</key>
+								<string>Paréntesis angulares</string>
+								<key>fr</key>
+								<string>Chevrons</string>
+								<key>it</key>
+								<string>Parentesi angolari</string>
+								<key>ja</key>
+								<string>山括弧</string>
+								<key>ko</key>
+								<string>꺾쇠괄호</string>
+								<key>nl</key>
+								<string>Punthaken</string>
+								<key>pt</key>
+								<string>Parênteses angulares</string>
+								<key>pt-PT</key>
+								<string>Parênteses angulares</string>
+								<key>ro</key>
+								<string>Paranteze unghiulare</string>
+								<key>zh_CN</key>
+								<string>尖括号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3812,6 +4745,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s59v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Angle brackets (big)</string>
+								<key>de</key>
+								<string>Spitze Klammern (big)</string>
+								<key>es</key>
+								<string>Paréntesis angulares (big)</string>
+								<key>fr</key>
+								<string>Chevrons (big)</string>
+								<key>it</key>
+								<string>Parentesi angolari (big)</string>
+								<key>ja</key>
+								<string>山括弧（大）</string>
+								<key>ko</key>
+								<string>꺾쇠괄호(big)</string>
+								<key>nl</key>
+								<string>Punthaken (big)</string>
+								<key>pt</key>
+								<string>Parênteses angulares (big)</string>
+								<key>pt-PT</key>
+								<string>Parênteses angulares (big)</string>
+								<key>ro</key>
+								<string>Paranteze unghiulare (big)</string>
+								<key>zh_CN</key>
+								<string>尖括号（big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3827,6 +4787,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s59v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Angle brackets (Big)</string>
+								<key>de</key>
+								<string>Spitze Klammern (Big)</string>
+								<key>es</key>
+								<string>Paréntesis angulares (Big)</string>
+								<key>fr</key>
+								<string>Chevrons (Big)</string>
+								<key>it</key>
+								<string>Parentesi angolari (Big)</string>
+								<key>ja</key>
+								<string>山括弧（特大）</string>
+								<key>ko</key>
+								<string>꺾쇠괄호(Big)</string>
+								<key>nl</key>
+								<string>Punthaken (Big)</string>
+								<key>pt</key>
+								<string>Parênteses angulares (Big)</string>
+								<key>pt-PT</key>
+								<string>Parênteses angulares (Big)</string>
+								<key>ro</key>
+								<string>Paranteze unghiulare (Big)</string>
+								<key>zh_CN</key>
+								<string>尖括号（Big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3842,6 +4829,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s59v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Angle brackets (size 3)</string>
+								<key>de</key>
+								<string>Spitze Klammern (Größe 3)</string>
+								<key>es</key>
+								<string>Paréntesis angulares (tamaño 3)</string>
+								<key>fr</key>
+								<string>Chevrons (taille 3)</string>
+								<key>it</key>
+								<string>Parentesi angolari (dimensione 3)</string>
+								<key>ja</key>
+								<string>山括弧（大きさ 3）</string>
+								<key>ko</key>
+								<string>꺾쇠괄호(크기 3)</string>
+								<key>nl</key>
+								<string>Punthaken (grootte 3)</string>
+								<key>pt</key>
+								<string>Parênteses angulares (tamanho 3)</string>
+								<key>pt-PT</key>
+								<string>Parênteses angulares (tamanho 3)</string>
+								<key>ro</key>
+								<string>Paranteze unghiulare (mărimea 3)</string>
+								<key>zh_CN</key>
+								<string>尖括号（大小 3）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3857,21 +4871,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s59v5</string>
-						</dict>
-						<dict>
-							<key>Command</key>
-							<string>\left\langle #SEL##INS#\right\rangle </string>
-							<key>ID</key>
-							<string>Symbols.3/left</string>
-							<key>Legacy</key>
+							<key>Usage</key>
 							<dict>
-								<key>ID</key>
-								<string>Symbols.58</string>
-								<key>Tag</key>
-								<integer>3</integer>
+								<key>Base</key>
+								<string>Angle brackets (size 4)</string>
+								<key>de</key>
+								<string>Spitze Klammern (Größe 4)</string>
+								<key>es</key>
+								<string>Paréntesis angulares (tamaño 4)</string>
+								<key>fr</key>
+								<string>Chevrons (taille 4)</string>
+								<key>it</key>
+								<string>Parentesi angolari (dimensione 4)</string>
+								<key>ja</key>
+								<string>山括弧（大きさ 4）</string>
+								<key>ko</key>
+								<string>꺾쇠괄호(크기 4)</string>
+								<key>nl</key>
+								<string>Punthaken (grootte 4)</string>
+								<key>pt</key>
+								<string>Parênteses angulares (tamanho 4)</string>
+								<key>pt-PT</key>
+								<string>Parênteses angulares (tamanho 4)</string>
+								<key>ro</key>
+								<string>Paranteze unghiulare (mărimea 4)</string>
+								<key>zh_CN</key>
+								<string>尖括号（大小 4）</string>
 							</dict>
-							<key>Picture</key>
-							<string>s59v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -3888,11 +4914,80 @@
 					<array>
 						<dict>
 							<key>Command</key>
+							<string>\left|#SEL##INS#\right|</string>
+							<key>ID</key>
+							<string>Symbols.4/left</string>
+							<key>Legacy</key>
+							<dict>
+								<key>ID</key>
+								<string>Symbols.59</string>
+								<key>Tag</key>
+								<integer>4</integer>
+							</dict>
+							<key>Picture</key>
+							<string>s60v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Absolute value (stretching)</string>
+								<key>de</key>
+								<string>Betrag (dehnbar)</string>
+								<key>es</key>
+								<string>Valor absoluto (extensible)</string>
+								<key>fr</key>
+								<string>Valeur absolue (extensible)</string>
+								<key>it</key>
+								<string>Valore assoluto (estensibile)</string>
+								<key>ja</key>
+								<string>絶対値（伸びる）</string>
+								<key>ko</key>
+								<string>절댓값(늘어남)</string>
+								<key>nl</key>
+								<string>Absolute waarde (rekbaar)</string>
+								<key>pt</key>
+								<string>Valor absoluto (extensível)</string>
+								<key>pt-PT</key>
+								<string>Valor absoluto (extensível)</string>
+								<key>ro</key>
+								<string>Valoare absolută (extensibil)</string>
+								<key>zh_CN</key>
+								<string>绝对值（可伸缩）</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
 							<string>\lvert #SEL##INS#\rvert </string>
 							<key>ID</key>
 							<string>Symbols.4/lvert</string>
 							<key>Picture</key>
 							<string>s60</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Absolute value</string>
+								<key>de</key>
+								<string>Betrag</string>
+								<key>es</key>
+								<string>Valor absoluto</string>
+								<key>fr</key>
+								<string>Valeur absolue</string>
+								<key>it</key>
+								<string>Valore assoluto</string>
+								<key>ja</key>
+								<string>絶対値</string>
+								<key>ko</key>
+								<string>절댓값</string>
+								<key>nl</key>
+								<string>Absolute waarde</string>
+								<key>pt</key>
+								<string>Valor absoluto</string>
+								<key>pt-PT</key>
+								<string>Valor absoluto</string>
+								<key>ro</key>
+								<string>Valoare absolută</string>
+								<key>zh_CN</key>
+								<string>绝对值</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3908,6 +5003,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s60v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Absolute value (big)</string>
+								<key>de</key>
+								<string>Betrag (big)</string>
+								<key>es</key>
+								<string>Valor absoluto (big)</string>
+								<key>fr</key>
+								<string>Valeur absolue (big)</string>
+								<key>it</key>
+								<string>Valore assoluto (big)</string>
+								<key>ja</key>
+								<string>絶対値（大）</string>
+								<key>ko</key>
+								<string>절댓값(big)</string>
+								<key>nl</key>
+								<string>Absolute waarde (big)</string>
+								<key>pt</key>
+								<string>Valor absoluto (big)</string>
+								<key>pt-PT</key>
+								<string>Valor absoluto (big)</string>
+								<key>ro</key>
+								<string>Valoare absolută (big)</string>
+								<key>zh_CN</key>
+								<string>绝对值（big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3923,6 +5045,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s60v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Absolute value (Big)</string>
+								<key>de</key>
+								<string>Betrag (Big)</string>
+								<key>es</key>
+								<string>Valor absoluto (Big)</string>
+								<key>fr</key>
+								<string>Valeur absolue (Big)</string>
+								<key>it</key>
+								<string>Valore assoluto (Big)</string>
+								<key>ja</key>
+								<string>絶対値（特大）</string>
+								<key>ko</key>
+								<string>절댓값(Big)</string>
+								<key>nl</key>
+								<string>Absolute waarde (Big)</string>
+								<key>pt</key>
+								<string>Valor absoluto (Big)</string>
+								<key>pt-PT</key>
+								<string>Valor absoluto (Big)</string>
+								<key>ro</key>
+								<string>Valoare absolută (Big)</string>
+								<key>zh_CN</key>
+								<string>绝对值（Big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3938,6 +5087,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s60v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Absolute value (size 3)</string>
+								<key>de</key>
+								<string>Betrag (Größe 3)</string>
+								<key>es</key>
+								<string>Valor absoluto (tamaño 3)</string>
+								<key>fr</key>
+								<string>Valeur absolue (taille 3)</string>
+								<key>it</key>
+								<string>Valore assoluto (dimensione 3)</string>
+								<key>ja</key>
+								<string>絶対値（大きさ 3）</string>
+								<key>ko</key>
+								<string>절댓값(크기 3)</string>
+								<key>nl</key>
+								<string>Absolute waarde (grootte 3)</string>
+								<key>pt</key>
+								<string>Valor absoluto (tamanho 3)</string>
+								<key>pt-PT</key>
+								<string>Valor absoluto (tamanho 3)</string>
+								<key>ro</key>
+								<string>Valoare absolută (mărimea 3)</string>
+								<key>zh_CN</key>
+								<string>绝对值（大小 3）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -3953,21 +5129,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s60v5</string>
-						</dict>
-						<dict>
-							<key>Command</key>
-							<string>\left|#SEL##INS#\right|</string>
-							<key>ID</key>
-							<string>Symbols.4/left</string>
-							<key>Legacy</key>
+							<key>Usage</key>
 							<dict>
-								<key>ID</key>
-								<string>Symbols.59</string>
-								<key>Tag</key>
-								<integer>4</integer>
+								<key>Base</key>
+								<string>Absolute value (size 4)</string>
+								<key>de</key>
+								<string>Betrag (Größe 4)</string>
+								<key>es</key>
+								<string>Valor absoluto (tamaño 4)</string>
+								<key>fr</key>
+								<string>Valeur absolue (taille 4)</string>
+								<key>it</key>
+								<string>Valore assoluto (dimensione 4)</string>
+								<key>ja</key>
+								<string>絶対値（大きさ 4）</string>
+								<key>ko</key>
+								<string>절댓값(크기 4)</string>
+								<key>nl</key>
+								<string>Absolute waarde (grootte 4)</string>
+								<key>pt</key>
+								<string>Valor absoluto (tamanho 4)</string>
+								<key>pt-PT</key>
+								<string>Valor absoluto (tamanho 4)</string>
+								<key>ro</key>
+								<string>Valoare absolută (mărimea 4)</string>
+								<key>zh_CN</key>
+								<string>绝对值（大小 4）</string>
 							</dict>
-							<key>Picture</key>
-							<string>s60v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -3984,11 +5172,80 @@
 					<array>
 						<dict>
 							<key>Command</key>
+							<string>\left\|#SEL##INS#\right\|</string>
+							<key>ID</key>
+							<string>Symbols.5/left</string>
+							<key>Legacy</key>
+							<dict>
+								<key>ID</key>
+								<string>Symbols.60</string>
+								<key>Tag</key>
+								<integer>5</integer>
+							</dict>
+							<key>Picture</key>
+							<string>s61v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Norm (stretching)</string>
+								<key>de</key>
+								<string>Norm (dehnbar)</string>
+								<key>es</key>
+								<string>Norma (extensible)</string>
+								<key>fr</key>
+								<string>Norme (extensible)</string>
+								<key>it</key>
+								<string>Norma (estensibile)</string>
+								<key>ja</key>
+								<string>ノルム（伸びる）</string>
+								<key>ko</key>
+								<string>노름(늘어남)</string>
+								<key>nl</key>
+								<string>Norm (rekbaar)</string>
+								<key>pt</key>
+								<string>Norma (extensível)</string>
+								<key>pt-PT</key>
+								<string>Norma (extensível)</string>
+								<key>ro</key>
+								<string>Normă (extensibil)</string>
+								<key>zh_CN</key>
+								<string>范数（可伸缩）</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
 							<string>\lVert #SEL##INS#\rVert </string>
 							<key>ID</key>
 							<string>Symbols.5/lVert</string>
 							<key>Picture</key>
 							<string>s61</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Norm</string>
+								<key>de</key>
+								<string>Norm</string>
+								<key>es</key>
+								<string>Norma</string>
+								<key>fr</key>
+								<string>Norme</string>
+								<key>it</key>
+								<string>Norma</string>
+								<key>ja</key>
+								<string>ノルム</string>
+								<key>ko</key>
+								<string>노름</string>
+								<key>nl</key>
+								<string>Norm</string>
+								<key>pt</key>
+								<string>Norma</string>
+								<key>pt-PT</key>
+								<string>Norma</string>
+								<key>ro</key>
+								<string>Normă</string>
+								<key>zh_CN</key>
+								<string>范数</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4004,6 +5261,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s61v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Norm (big)</string>
+								<key>de</key>
+								<string>Norm (big)</string>
+								<key>es</key>
+								<string>Norma (big)</string>
+								<key>fr</key>
+								<string>Norme (big)</string>
+								<key>it</key>
+								<string>Norma (big)</string>
+								<key>ja</key>
+								<string>ノルム（大）</string>
+								<key>ko</key>
+								<string>노름(big)</string>
+								<key>nl</key>
+								<string>Norm (big)</string>
+								<key>pt</key>
+								<string>Norma (big)</string>
+								<key>pt-PT</key>
+								<string>Norma (big)</string>
+								<key>ro</key>
+								<string>Normă (big)</string>
+								<key>zh_CN</key>
+								<string>范数（big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4019,6 +5303,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s61v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Norm (Big)</string>
+								<key>de</key>
+								<string>Norm (Big)</string>
+								<key>es</key>
+								<string>Norma (Big)</string>
+								<key>fr</key>
+								<string>Norme (Big)</string>
+								<key>it</key>
+								<string>Norma (Big)</string>
+								<key>ja</key>
+								<string>ノルム（特大）</string>
+								<key>ko</key>
+								<string>노름(Big)</string>
+								<key>nl</key>
+								<string>Norm (Big)</string>
+								<key>pt</key>
+								<string>Norma (Big)</string>
+								<key>pt-PT</key>
+								<string>Norma (Big)</string>
+								<key>ro</key>
+								<string>Normă (Big)</string>
+								<key>zh_CN</key>
+								<string>范数（Big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4034,6 +5345,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s61v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Norm (size 3)</string>
+								<key>de</key>
+								<string>Norm (Größe 3)</string>
+								<key>es</key>
+								<string>Norma (tamaño 3)</string>
+								<key>fr</key>
+								<string>Norme (taille 3)</string>
+								<key>it</key>
+								<string>Norma (dimensione 3)</string>
+								<key>ja</key>
+								<string>ノルム（大きさ 3）</string>
+								<key>ko</key>
+								<string>노름(크기 3)</string>
+								<key>nl</key>
+								<string>Norm (grootte 3)</string>
+								<key>pt</key>
+								<string>Norma (tamanho 3)</string>
+								<key>pt-PT</key>
+								<string>Norma (tamanho 3)</string>
+								<key>ro</key>
+								<string>Normă (mărimea 3)</string>
+								<key>zh_CN</key>
+								<string>范数（大小 3）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4049,21 +5387,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s61v5</string>
-						</dict>
-						<dict>
-							<key>Command</key>
-							<string>\left\|#SEL##INS#\right\|</string>
-							<key>ID</key>
-							<string>Symbols.5/left</string>
-							<key>Legacy</key>
+							<key>Usage</key>
 							<dict>
-								<key>ID</key>
-								<string>Symbols.60</string>
-								<key>Tag</key>
-								<integer>5</integer>
+								<key>Base</key>
+								<string>Norm (size 4)</string>
+								<key>de</key>
+								<string>Norm (Größe 4)</string>
+								<key>es</key>
+								<string>Norma (tamaño 4)</string>
+								<key>fr</key>
+								<string>Norme (taille 4)</string>
+								<key>it</key>
+								<string>Norma (dimensione 4)</string>
+								<key>ja</key>
+								<string>ノルム（大きさ 4）</string>
+								<key>ko</key>
+								<string>노름(크기 4)</string>
+								<key>nl</key>
+								<string>Norm (grootte 4)</string>
+								<key>pt</key>
+								<string>Norma (tamanho 4)</string>
+								<key>pt-PT</key>
+								<string>Norma (tamanho 4)</string>
+								<key>ro</key>
+								<string>Normă (mărimea 4)</string>
+								<key>zh_CN</key>
+								<string>范数（大小 4）</string>
 							</dict>
-							<key>Picture</key>
-							<string>s61v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -4080,6 +5430,48 @@
 					<array>
 						<dict>
 							<key>Command</key>
+							<string>\left\lfloor #SEL##INS#\right\rfloor </string>
+							<key>ID</key>
+							<string>Symbols.6/left</string>
+							<key>Legacy</key>
+							<dict>
+								<key>ID</key>
+								<string>Symbols.61</string>
+								<key>Tag</key>
+								<integer>6</integer>
+							</dict>
+							<key>Picture</key>
+							<string>s62v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Floor (stretching)</string>
+								<key>de</key>
+								<string>Abrundungsklammern (dehnbar)</string>
+								<key>es</key>
+								<string>Función suelo (extensible)</string>
+								<key>fr</key>
+								<string>Partie entière inférieure (extensible)</string>
+								<key>it</key>
+								<string>Parte intera inferiore (estensibile)</string>
+								<key>ja</key>
+								<string>床関数（伸びる）</string>
+								<key>ko</key>
+								<string>바닥 함수(늘어남)</string>
+								<key>nl</key>
+								<string>Entier naar beneden (rekbaar)</string>
+								<key>pt</key>
+								<string>Função piso (extensível)</string>
+								<key>pt-PT</key>
+								<string>Função chão (extensível)</string>
+								<key>ro</key>
+								<string>Parte întreagă inferioară (extensibil)</string>
+								<key>zh_CN</key>
+								<string>向下取整（可伸缩）</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
 							<string>\lfloor #SEL##INS#\rfloor </string>
 							<key>ID</key>
 							<string>Symbols.6/lfloor</string>
@@ -4092,6 +5484,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s62</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Floor</string>
+								<key>de</key>
+								<string>Abrundungsklammern</string>
+								<key>es</key>
+								<string>Función suelo</string>
+								<key>fr</key>
+								<string>Partie entière inférieure</string>
+								<key>it</key>
+								<string>Parte intera inferiore</string>
+								<key>ja</key>
+								<string>床関数</string>
+								<key>ko</key>
+								<string>바닥 함수</string>
+								<key>nl</key>
+								<string>Entier naar beneden</string>
+								<key>pt</key>
+								<string>Função piso</string>
+								<key>pt-PT</key>
+								<string>Função chão</string>
+								<key>ro</key>
+								<string>Parte întreagă inferioară</string>
+								<key>zh_CN</key>
+								<string>向下取整</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4107,6 +5526,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s62v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Floor (big)</string>
+								<key>de</key>
+								<string>Abrundungsklammern (big)</string>
+								<key>es</key>
+								<string>Función suelo (big)</string>
+								<key>fr</key>
+								<string>Partie entière inférieure (big)</string>
+								<key>it</key>
+								<string>Parte intera inferiore (big)</string>
+								<key>ja</key>
+								<string>床関数（大）</string>
+								<key>ko</key>
+								<string>바닥 함수(big)</string>
+								<key>nl</key>
+								<string>Entier naar beneden (big)</string>
+								<key>pt</key>
+								<string>Função piso (big)</string>
+								<key>pt-PT</key>
+								<string>Função chão (big)</string>
+								<key>ro</key>
+								<string>Parte întreagă inferioară (big)</string>
+								<key>zh_CN</key>
+								<string>向下取整（big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4122,6 +5568,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s62v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Floor (Big)</string>
+								<key>de</key>
+								<string>Abrundungsklammern (Big)</string>
+								<key>es</key>
+								<string>Función suelo (Big)</string>
+								<key>fr</key>
+								<string>Partie entière inférieure (Big)</string>
+								<key>it</key>
+								<string>Parte intera inferiore (Big)</string>
+								<key>ja</key>
+								<string>床関数（特大）</string>
+								<key>ko</key>
+								<string>바닥 함수(Big)</string>
+								<key>nl</key>
+								<string>Entier naar beneden (Big)</string>
+								<key>pt</key>
+								<string>Função piso (Big)</string>
+								<key>pt-PT</key>
+								<string>Função chão (Big)</string>
+								<key>ro</key>
+								<string>Parte întreagă inferioară (Big)</string>
+								<key>zh_CN</key>
+								<string>向下取整（Big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4137,6 +5610,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s62v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Floor (size 3)</string>
+								<key>de</key>
+								<string>Abrundungsklammern (Größe 3)</string>
+								<key>es</key>
+								<string>Función suelo (tamaño 3)</string>
+								<key>fr</key>
+								<string>Partie entière inférieure (taille 3)</string>
+								<key>it</key>
+								<string>Parte intera inferiore (dimensione 3)</string>
+								<key>ja</key>
+								<string>床関数（大きさ 3）</string>
+								<key>ko</key>
+								<string>바닥 함수(크기 3)</string>
+								<key>nl</key>
+								<string>Entier naar beneden (grootte 3)</string>
+								<key>pt</key>
+								<string>Função piso (tamanho 3)</string>
+								<key>pt-PT</key>
+								<string>Função chão (tamanho 3)</string>
+								<key>ro</key>
+								<string>Parte întreagă inferioară (mărimea 3)</string>
+								<key>zh_CN</key>
+								<string>向下取整（大小 3）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4152,21 +5652,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s62v5</string>
-						</dict>
-						<dict>
-							<key>Command</key>
-							<string>\left\lfloor #SEL##INS#\right\rfloor </string>
-							<key>ID</key>
-							<string>Symbols.6/left</string>
-							<key>Legacy</key>
+							<key>Usage</key>
 							<dict>
-								<key>ID</key>
-								<string>Symbols.61</string>
-								<key>Tag</key>
-								<integer>6</integer>
+								<key>Base</key>
+								<string>Floor (size 4)</string>
+								<key>de</key>
+								<string>Abrundungsklammern (Größe 4)</string>
+								<key>es</key>
+								<string>Función suelo (tamaño 4)</string>
+								<key>fr</key>
+								<string>Partie entière inférieure (taille 4)</string>
+								<key>it</key>
+								<string>Parte intera inferiore (dimensione 4)</string>
+								<key>ja</key>
+								<string>床関数（大きさ 4）</string>
+								<key>ko</key>
+								<string>바닥 함수(크기 4)</string>
+								<key>nl</key>
+								<string>Entier naar beneden (grootte 4)</string>
+								<key>pt</key>
+								<string>Função piso (tamanho 4)</string>
+								<key>pt-PT</key>
+								<string>Função chão (tamanho 4)</string>
+								<key>ro</key>
+								<string>Parte întreagă inferioară (mărimea 4)</string>
+								<key>zh_CN</key>
+								<string>向下取整（大小 4）</string>
 							</dict>
-							<key>Picture</key>
-							<string>s62v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -4183,6 +5695,48 @@
 					<array>
 						<dict>
 							<key>Command</key>
+							<string>\left\lceil #SEL##INS#\right\rceil </string>
+							<key>ID</key>
+							<string>Symbols.7/left</string>
+							<key>Legacy</key>
+							<dict>
+								<key>ID</key>
+								<string>Symbols.62</string>
+								<key>Tag</key>
+								<integer>7</integer>
+							</dict>
+							<key>Picture</key>
+							<string>s63v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Ceiling (stretching)</string>
+								<key>de</key>
+								<string>Aufrundungsklammern (dehnbar)</string>
+								<key>es</key>
+								<string>Función techo (extensible)</string>
+								<key>fr</key>
+								<string>Partie entière supérieure (extensible)</string>
+								<key>it</key>
+								<string>Parte intera superiore (estensibile)</string>
+								<key>ja</key>
+								<string>天井関数（伸びる）</string>
+								<key>ko</key>
+								<string>천장 함수(늘어남)</string>
+								<key>nl</key>
+								<string>Entier naar boven (rekbaar)</string>
+								<key>pt</key>
+								<string>Função teto (extensível)</string>
+								<key>pt-PT</key>
+								<string>Função teto (extensível)</string>
+								<key>ro</key>
+								<string>Parte întreagă superioară (extensibil)</string>
+								<key>zh_CN</key>
+								<string>向上取整（可伸缩）</string>
+							</dict>
+						</dict>
+						<dict>
+							<key>Command</key>
 							<string>\lceil #SEL##INS#\rceil </string>
 							<key>ID</key>
 							<string>Symbols.7/lceil</string>
@@ -4195,6 +5749,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s63</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Ceiling</string>
+								<key>de</key>
+								<string>Aufrundungsklammern</string>
+								<key>es</key>
+								<string>Función techo</string>
+								<key>fr</key>
+								<string>Partie entière supérieure</string>
+								<key>it</key>
+								<string>Parte intera superiore</string>
+								<key>ja</key>
+								<string>天井関数</string>
+								<key>ko</key>
+								<string>천장 함수</string>
+								<key>nl</key>
+								<string>Entier naar boven</string>
+								<key>pt</key>
+								<string>Função teto</string>
+								<key>pt-PT</key>
+								<string>Função teto</string>
+								<key>ro</key>
+								<string>Parte întreagă superioară</string>
+								<key>zh_CN</key>
+								<string>向上取整</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4210,6 +5791,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s63v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Ceiling (big)</string>
+								<key>de</key>
+								<string>Aufrundungsklammern (big)</string>
+								<key>es</key>
+								<string>Función techo (big)</string>
+								<key>fr</key>
+								<string>Partie entière supérieure (big)</string>
+								<key>it</key>
+								<string>Parte intera superiore (big)</string>
+								<key>ja</key>
+								<string>天井関数（大）</string>
+								<key>ko</key>
+								<string>천장 함수(big)</string>
+								<key>nl</key>
+								<string>Entier naar boven (big)</string>
+								<key>pt</key>
+								<string>Função teto (big)</string>
+								<key>pt-PT</key>
+								<string>Função teto (big)</string>
+								<key>ro</key>
+								<string>Parte întreagă superioară (big)</string>
+								<key>zh_CN</key>
+								<string>向上取整（big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4225,6 +5833,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s63v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Ceiling (Big)</string>
+								<key>de</key>
+								<string>Aufrundungsklammern (Big)</string>
+								<key>es</key>
+								<string>Función techo (Big)</string>
+								<key>fr</key>
+								<string>Partie entière supérieure (Big)</string>
+								<key>it</key>
+								<string>Parte intera superiore (Big)</string>
+								<key>ja</key>
+								<string>天井関数（特大）</string>
+								<key>ko</key>
+								<string>천장 함수(Big)</string>
+								<key>nl</key>
+								<string>Entier naar boven (Big)</string>
+								<key>pt</key>
+								<string>Função teto (Big)</string>
+								<key>pt-PT</key>
+								<string>Função teto (Big)</string>
+								<key>ro</key>
+								<string>Parte întreagă superioară (Big)</string>
+								<key>zh_CN</key>
+								<string>向上取整（Big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4240,6 +5875,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s63v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Ceiling (size 3)</string>
+								<key>de</key>
+								<string>Aufrundungsklammern (Größe 3)</string>
+								<key>es</key>
+								<string>Función techo (tamaño 3)</string>
+								<key>fr</key>
+								<string>Partie entière supérieure (taille 3)</string>
+								<key>it</key>
+								<string>Parte intera superiore (dimensione 3)</string>
+								<key>ja</key>
+								<string>天井関数（大きさ 3）</string>
+								<key>ko</key>
+								<string>천장 함수(크기 3)</string>
+								<key>nl</key>
+								<string>Entier naar boven (grootte 3)</string>
+								<key>pt</key>
+								<string>Função teto (tamanho 3)</string>
+								<key>pt-PT</key>
+								<string>Função teto (tamanho 3)</string>
+								<key>ro</key>
+								<string>Parte întreagă superioară (mărimea 3)</string>
+								<key>zh_CN</key>
+								<string>向上取整（大小 3）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4255,21 +5917,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s63v5</string>
-						</dict>
-						<dict>
-							<key>Command</key>
-							<string>\left\lceil #SEL##INS#\right\rceil </string>
-							<key>ID</key>
-							<string>Symbols.7/left</string>
-							<key>Legacy</key>
+							<key>Usage</key>
 							<dict>
-								<key>ID</key>
-								<string>Symbols.62</string>
-								<key>Tag</key>
-								<integer>7</integer>
+								<key>Base</key>
+								<string>Ceiling (size 4)</string>
+								<key>de</key>
+								<string>Aufrundungsklammern (Größe 4)</string>
+								<key>es</key>
+								<string>Función techo (tamaño 4)</string>
+								<key>fr</key>
+								<string>Partie entière supérieure (taille 4)</string>
+								<key>it</key>
+								<string>Parte intera superiore (dimensione 4)</string>
+								<key>ja</key>
+								<string>天井関数（大きさ 4）</string>
+								<key>ko</key>
+								<string>천장 함수(크기 4)</string>
+								<key>nl</key>
+								<string>Entier naar boven (grootte 4)</string>
+								<key>pt</key>
+								<string>Função teto (tamanho 4)</string>
+								<key>pt-PT</key>
+								<string>Função teto (tamanho 4)</string>
+								<key>ro</key>
+								<string>Parte întreagă superioară (mărimea 4)</string>
+								<key>zh_CN</key>
+								<string>向上取整（大小 4）</string>
 							</dict>
-							<key>Picture</key>
-							<string>s63v6</string>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -4354,6 +6028,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s26</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Multiplication sign</string>
+								<key>de</key>
+								<string>Malzeichen</string>
+								<key>es</key>
+								<string>Signo de multiplicación</string>
+								<key>fr</key>
+								<string>Signe de multiplication</string>
+								<key>it</key>
+								<string>Segno di moltiplicazione</string>
+								<key>ja</key>
+								<string>掛け算の記号</string>
+								<key>ko</key>
+								<string>곱셈 기호</string>
+								<key>nl</key>
+								<string>Maalteken</string>
+								<key>pt</key>
+								<string>Sinal de multiplicação</string>
+								<key>pt-PT</key>
+								<string>Sinal de multiplicação</string>
+								<key>ro</key>
+								<string>Semnul înmulțirii</string>
+								<key>zh_CN</key>
+								<string>乘号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4432,6 +6133,33 @@
 							<string>Symbols.10/leftthreetimes</string>
 							<key>Picture</key>
 							<string>sn35v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Left semidirect product (⋋)</string>
+								<key>de</key>
+								<string>Linkes semidirektes Produkt (⋋)</string>
+								<key>es</key>
+								<string>Producto semidirecto izquierdo (⋋)</string>
+								<key>fr</key>
+								<string>Produit semi-direct à gauche (⋋)</string>
+								<key>it</key>
+								<string>Prodotto semidiretto sinistro (⋋)</string>
+								<key>ja</key>
+								<string>左の半直積（⋋）</string>
+								<key>ko</key>
+								<string>왼쪽 반직접곱(⋋)</string>
+								<key>nl</key>
+								<string>Links semidirect product (⋋)</string>
+								<key>pt</key>
+								<string>Produto semidireto à esquerda (⋋)</string>
+								<key>pt-PT</key>
+								<string>Produto semidirecto à esquerda (⋋)</string>
+								<key>ro</key>
+								<string>Produs semidirect la stânga (⋋)</string>
+								<key>zh_CN</key>
+								<string>左半直积（⋋）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4440,6 +6168,33 @@
 							<string>Symbols.10/rightthreetimes</string>
 							<key>Picture</key>
 							<string>sn35v5</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Right semidirect product (⋌)</string>
+								<key>de</key>
+								<string>Rechtes semidirektes Produkt (⋌)</string>
+								<key>es</key>
+								<string>Producto semidirecto derecho (⋌)</string>
+								<key>fr</key>
+								<string>Produit semi-direct à droite (⋌)</string>
+								<key>it</key>
+								<string>Prodotto semidiretto destro (⋌)</string>
+								<key>ja</key>
+								<string>右の半直積（⋌）</string>
+								<key>ko</key>
+								<string>오른쪽 반직접곱(⋌)</string>
+								<key>nl</key>
+								<string>Rechts semidirect product (⋌)</string>
+								<key>pt</key>
+								<string>Produto semidireto à direita (⋌)</string>
+								<key>pt-PT</key>
+								<string>Produto semidirecto à direita (⋌)</string>
+								<key>ro</key>
+								<string>Produs semidirect la dreapta (⋌)</string>
+								<key>zh_CN</key>
+								<string>右半直积（⋌）</string>
+							</dict>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -4816,6 +6571,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s45v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Less than or equal (≤)</string>
+								<key>de</key>
+								<string>Kleiner oder gleich (≤)</string>
+								<key>es</key>
+								<string>Menor o igual (≤)</string>
+								<key>fr</key>
+								<string>Inférieur ou égal (≤)</string>
+								<key>it</key>
+								<string>Minore o uguale (≤)</string>
+								<key>ja</key>
+								<string>小なりイコール（≤）</string>
+								<key>ko</key>
+								<string>작거나 같음(≤)</string>
+								<key>nl</key>
+								<string>Kleiner dan of gelijk aan (≤)</string>
+								<key>pt</key>
+								<string>Menor ou igual (≤)</string>
+								<key>pt-PT</key>
+								<string>Menor ou igual (≤)</string>
+								<key>ro</key>
+								<string>Mai mic sau egal (≤)</string>
+								<key>zh_CN</key>
+								<string>小于或等于（≤）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4831,6 +6613,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s45v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Less than or equal (≦)</string>
+								<key>de</key>
+								<string>Kleiner oder gleich (≦)</string>
+								<key>es</key>
+								<string>Menor o igual (≦)</string>
+								<key>fr</key>
+								<string>Inférieur ou égal (≦)</string>
+								<key>it</key>
+								<string>Minore o uguale (≦)</string>
+								<key>ja</key>
+								<string>小なりイコール（≦）</string>
+								<key>ko</key>
+								<string>작거나 같음(≦)</string>
+								<key>nl</key>
+								<string>Kleiner dan of gelijk aan (≦)</string>
+								<key>pt</key>
+								<string>Menor ou igual (≦)</string>
+								<key>pt-PT</key>
+								<string>Menor ou igual (≦)</string>
+								<key>ro</key>
+								<string>Mai mic sau egal (≦)</string>
+								<key>zh_CN</key>
+								<string>小于或等于（≦）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4846,6 +6655,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s45</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Less than or equal (⩽)</string>
+								<key>de</key>
+								<string>Kleiner oder gleich (⩽)</string>
+								<key>es</key>
+								<string>Menor o igual (⩽)</string>
+								<key>fr</key>
+								<string>Inférieur ou égal (⩽)</string>
+								<key>it</key>
+								<string>Minore o uguale (⩽)</string>
+								<key>ja</key>
+								<string>小なりイコール（⩽）</string>
+								<key>ko</key>
+								<string>작거나 같음(⩽)</string>
+								<key>nl</key>
+								<string>Kleiner dan of gelijk aan (⩽)</string>
+								<key>pt</key>
+								<string>Menor ou igual (⩽)</string>
+								<key>pt-PT</key>
+								<string>Menor ou igual (⩽)</string>
+								<key>ro</key>
+								<string>Mai mic sau egal (⩽)</string>
+								<key>zh_CN</key>
+								<string>小于或等于（⩽）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4854,6 +6690,33 @@
 							<string>Symbols.20/eqslantless</string>
 							<key>Picture</key>
 							<string>sn12v7</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Equal or less (⪕)</string>
+								<key>de</key>
+								<string>Gleich oder kleiner (⪕)</string>
+								<key>es</key>
+								<string>Igual o menor (⪕)</string>
+								<key>fr</key>
+								<string>Égal ou inférieur (⪕)</string>
+								<key>it</key>
+								<string>Uguale o minore (⪕)</string>
+								<key>ja</key>
+								<string>イコール小なり（⪕）</string>
+								<key>ko</key>
+								<string>같거나 작음(⪕)</string>
+								<key>nl</key>
+								<string>Gelijk aan of kleiner dan (⪕)</string>
+								<key>pt</key>
+								<string>Igual ou menor (⪕)</string>
+								<key>pt-PT</key>
+								<string>Igual ou menor (⪕)</string>
+								<key>ro</key>
+								<string>Egal sau mai mic (⪕)</string>
+								<key>zh_CN</key>
+								<string>等于或小于（⪕）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -4991,6 +6854,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s46v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Greater than or equal (≥)</string>
+								<key>de</key>
+								<string>Größer oder gleich (≥)</string>
+								<key>es</key>
+								<string>Mayor o igual (≥)</string>
+								<key>fr</key>
+								<string>Supérieur ou égal (≥)</string>
+								<key>it</key>
+								<string>Maggiore o uguale (≥)</string>
+								<key>ja</key>
+								<string>大なりイコール（≥）</string>
+								<key>ko</key>
+								<string>크거나 같음(≥)</string>
+								<key>nl</key>
+								<string>Groter dan of gelijk aan (≥)</string>
+								<key>pt</key>
+								<string>Maior ou igual (≥)</string>
+								<key>pt-PT</key>
+								<string>Maior ou igual (≥)</string>
+								<key>ro</key>
+								<string>Mai mare sau egal (≥)</string>
+								<key>zh_CN</key>
+								<string>大于或等于（≥）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -5006,6 +6896,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s46v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Greater than or equal (≧)</string>
+								<key>de</key>
+								<string>Größer oder gleich (≧)</string>
+								<key>es</key>
+								<string>Mayor o igual (≧)</string>
+								<key>fr</key>
+								<string>Supérieur ou égal (≧)</string>
+								<key>it</key>
+								<string>Maggiore o uguale (≧)</string>
+								<key>ja</key>
+								<string>大なりイコール（≧）</string>
+								<key>ko</key>
+								<string>크거나 같음(≧)</string>
+								<key>nl</key>
+								<string>Groter dan of gelijk aan (≧)</string>
+								<key>pt</key>
+								<string>Maior ou igual (≧)</string>
+								<key>pt-PT</key>
+								<string>Maior ou igual (≧)</string>
+								<key>ro</key>
+								<string>Mai mare sau egal (≧)</string>
+								<key>zh_CN</key>
+								<string>大于或等于（≧）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -5021,6 +6938,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s46</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Greater than or equal (⩾)</string>
+								<key>de</key>
+								<string>Größer oder gleich (⩾)</string>
+								<key>es</key>
+								<string>Mayor o igual (⩾)</string>
+								<key>fr</key>
+								<string>Supérieur ou égal (⩾)</string>
+								<key>it</key>
+								<string>Maggiore o uguale (⩾)</string>
+								<key>ja</key>
+								<string>大なりイコール（⩾）</string>
+								<key>ko</key>
+								<string>크거나 같음(⩾)</string>
+								<key>nl</key>
+								<string>Groter dan of gelijk aan (⩾)</string>
+								<key>pt</key>
+								<string>Maior ou igual (⩾)</string>
+								<key>pt-PT</key>
+								<string>Maior ou igual (⩾)</string>
+								<key>ro</key>
+								<string>Mai mare sau egal (⩾)</string>
+								<key>zh_CN</key>
+								<string>大于或等于（⩾）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -5029,6 +6973,33 @@
 							<string>Symbols.21/eqslantgtr</string>
 							<key>Picture</key>
 							<string>sn13v7</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Equal or greater (⪖)</string>
+								<key>de</key>
+								<string>Gleich oder größer (⪖)</string>
+								<key>es</key>
+								<string>Igual o mayor (⪖)</string>
+								<key>fr</key>
+								<string>Égal ou supérieur (⪖)</string>
+								<key>it</key>
+								<string>Uguale o maggiore (⪖)</string>
+								<key>ja</key>
+								<string>イコール大なり（⪖）</string>
+								<key>ko</key>
+								<string>같거나 큼(⪖)</string>
+								<key>nl</key>
+								<string>Gelijk aan of groter dan (⪖)</string>
+								<key>pt</key>
+								<string>Igual ou maior (⪖)</string>
+								<key>pt-PT</key>
+								<string>Igual ou maior (⪖)</string>
+								<key>ro</key>
+								<string>Egal sau mai mare (⪖)</string>
+								<key>zh_CN</key>
+								<string>等于或大于（⪖）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -5211,6 +7182,33 @@
 							<string>Symbols.24/equiv</string>
 							<key>Picture</key>
 							<string>sn16</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Identical or congruent (≡)</string>
+								<key>de</key>
+								<string>Identisch oder kongruent (≡)</string>
+								<key>es</key>
+								<string>Idéntico o congruente (≡)</string>
+								<key>fr</key>
+								<string>Identique ou congru (≡)</string>
+								<key>it</key>
+								<string>Identico o congruente (≡)</string>
+								<key>ja</key>
+								<string>恒等・合同（≡）</string>
+								<key>ko</key>
+								<string>항등 또는 합동(≡)</string>
+								<key>nl</key>
+								<string>Identiek of congruent (≡)</string>
+								<key>pt</key>
+								<string>Idêntico ou congruente (≡)</string>
+								<key>pt-PT</key>
+								<string>Idêntico ou congruente (≡)</string>
+								<key>ro</key>
+								<string>Identic sau congruent (≡)</string>
+								<key>zh_CN</key>
+								<string>恒等或同余（≡）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -5254,6 +7252,33 @@
 							<string>Symbols.24/circeq</string>
 							<key>Picture</key>
 							<string>sn16v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Equal with ring above (≗)</string>
+								<key>de</key>
+								<string>Gleich mit Ring (≗)</string>
+								<key>es</key>
+								<string>Igual con anillo (≗)</string>
+								<key>fr</key>
+								<string>Égal surmonté d’un rond (≗)</string>
+								<key>it</key>
+								<string>Uguale con anello (≗)</string>
+								<key>ja</key>
+								<string>丸の付いた等号（≗）</string>
+								<key>ko</key>
+								<string>고리 달린 등호(≗)</string>
+								<key>nl</key>
+								<string>Gelijk met ring (≗)</string>
+								<key>pt</key>
+								<string>Igual com anel (≗)</string>
+								<key>pt-PT</key>
+								<string>Igual com anel (≗)</string>
+								<key>ro</key>
+								<string>Egal cu inel (≗)</string>
+								<key>zh_CN</key>
+								<string>带圈等号（≗）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -5262,6 +7287,33 @@
 							<string>Symbols.24/eqcirc</string>
 							<key>Picture</key>
 							<string>sn16v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Ring in equal (≖)</string>
+								<key>de</key>
+								<string>Ring im Gleichheitszeichen (≖)</string>
+								<key>es</key>
+								<string>Anillo en el igual (≖)</string>
+								<key>fr</key>
+								<string>Rond dans le signe égal (≖)</string>
+								<key>it</key>
+								<string>Anello nell’uguale (≖)</string>
+								<key>ja</key>
+								<string>丸の入った等号（≖）</string>
+								<key>ko</key>
+								<string>등호 속 고리(≖)</string>
+								<key>nl</key>
+								<string>Ring in gelijkteken (≖)</string>
+								<key>pt</key>
+								<string>Anel no igual (≖)</string>
+								<key>pt-PT</key>
+								<string>Anel no igual (≖)</string>
+								<key>ro</key>
+								<string>Inel în egal (≖)</string>
+								<key>zh_CN</key>
+								<string>等号中圈（≖）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Aliases</key>
@@ -5313,6 +7365,33 @@
 							<string>Symbols.24/Coloneqq</string>
 							<key>Picture</key>
 							<string>sn16v7</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Defined as (::=)</string>
+								<key>de</key>
+								<string>Definiert als (::=)</string>
+								<key>es</key>
+								<string>Definido como (::=)</string>
+								<key>fr</key>
+								<string>Défini comme (::=)</string>
+								<key>it</key>
+								<string>Definito come (::=)</string>
+								<key>ja</key>
+								<string>定義（::=）</string>
+								<key>ko</key>
+								<string>정의(::=)</string>
+								<key>nl</key>
+								<string>Gedefinieerd als (::=)</string>
+								<key>pt</key>
+								<string>Definido como (::=)</string>
+								<key>pt-PT</key>
+								<string>Definido como (::=)</string>
+								<key>ro</key>
+								<string>Definit ca (::=)</string>
+								<key>zh_CN</key>
+								<string>定义（::=）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Aliases</key>
@@ -5364,6 +7443,33 @@
 							<string>Symbols.24/Eqqcolon</string>
 							<key>Picture</key>
 							<string>sn16v8</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Defined as (=::)</string>
+								<key>de</key>
+								<string>Definiert als (=::)</string>
+								<key>es</key>
+								<string>Definido como (=::)</string>
+								<key>fr</key>
+								<string>Défini comme (=::)</string>
+								<key>it</key>
+								<string>Definito come (=::)</string>
+								<key>ja</key>
+								<string>定義（=::）</string>
+								<key>ko</key>
+								<string>정의(=::)</string>
+								<key>nl</key>
+								<string>Gedefinieerd als (=::)</string>
+								<key>pt</key>
+								<string>Definido como (=::)</string>
+								<key>pt-PT</key>
+								<string>Definido como (=::)</string>
+								<key>ro</key>
+								<string>Definit ca (=::)</string>
+								<key>zh_CN</key>
+								<string>定义（=::）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -5372,6 +7478,33 @@
 							<string>Symbols.24/colondash</string>
 							<key>Picture</key>
 							<string>sn16v9</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Colon and minus (:−)</string>
+								<key>de</key>
+								<string>Doppelpunkt und Minus (:−)</string>
+								<key>es</key>
+								<string>Dos puntos y menos (:−)</string>
+								<key>fr</key>
+								<string>Deux-points et moins (:−)</string>
+								<key>it</key>
+								<string>Due punti e meno (:−)</string>
+								<key>ja</key>
+								<string>コロンとマイナス（:−）</string>
+								<key>ko</key>
+								<string>콜론과 빼기(:−)</string>
+								<key>nl</key>
+								<string>Dubbele punt en min (:−)</string>
+								<key>pt</key>
+								<string>Dois-pontos e menos (:−)</string>
+								<key>pt-PT</key>
+								<string>Dois pontos e menos (:−)</string>
+								<key>ro</key>
+								<string>Două puncte și minus (:−)</string>
+								<key>zh_CN</key>
+								<string>冒号与减号（:−）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -5380,6 +7513,33 @@
 							<string>Symbols.24/Colondash</string>
 							<key>Picture</key>
 							<string>sn16v10</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Colon and minus (::−)</string>
+								<key>de</key>
+								<string>Doppelpunkt und Minus (::−)</string>
+								<key>es</key>
+								<string>Dos puntos y menos (::−)</string>
+								<key>fr</key>
+								<string>Deux-points et moins (::−)</string>
+								<key>it</key>
+								<string>Due punti e meno (::−)</string>
+								<key>ja</key>
+								<string>コロンとマイナス（::−）</string>
+								<key>ko</key>
+								<string>콜론과 빼기(::−)</string>
+								<key>nl</key>
+								<string>Dubbele punt en min (::−)</string>
+								<key>pt</key>
+								<string>Dois-pontos e menos (::−)</string>
+								<key>pt-PT</key>
+								<string>Dois pontos e menos (::−)</string>
+								<key>ro</key>
+								<string>Două puncte și minus (::−)</string>
+								<key>zh_CN</key>
+								<string>冒号与减号（::−）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -5388,6 +7548,33 @@
 							<string>Symbols.24/dashcolon</string>
 							<key>Picture</key>
 							<string>sn16v11</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Colon and minus (−:)</string>
+								<key>de</key>
+								<string>Doppelpunkt und Minus (−:)</string>
+								<key>es</key>
+								<string>Dos puntos y menos (−:)</string>
+								<key>fr</key>
+								<string>Deux-points et moins (−:)</string>
+								<key>it</key>
+								<string>Due punti e meno (−:)</string>
+								<key>ja</key>
+								<string>コロンとマイナス（−:）</string>
+								<key>ko</key>
+								<string>콜론과 빼기(−:)</string>
+								<key>nl</key>
+								<string>Dubbele punt en min (−:)</string>
+								<key>pt</key>
+								<string>Dois-pontos e menos (−:)</string>
+								<key>pt-PT</key>
+								<string>Dois pontos e menos (−:)</string>
+								<key>ro</key>
+								<string>Două puncte și minus (−:)</string>
+								<key>zh_CN</key>
+								<string>冒号与减号（−:）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -5396,6 +7583,33 @@
 							<string>Symbols.24/Dashcolon</string>
 							<key>Picture</key>
 							<string>sn16v12</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Colon and minus (−::)</string>
+								<key>de</key>
+								<string>Doppelpunkt und Minus (−::)</string>
+								<key>es</key>
+								<string>Dos puntos y menos (−::)</string>
+								<key>fr</key>
+								<string>Deux-points et moins (−::)</string>
+								<key>it</key>
+								<string>Due punti e meno (−::)</string>
+								<key>ja</key>
+								<string>コロンとマイナス（−::）</string>
+								<key>ko</key>
+								<string>콜론과 빼기(−::)</string>
+								<key>nl</key>
+								<string>Dubbele punt en min (−::)</string>
+								<key>pt</key>
+								<string>Dois-pontos e menos (−::)</string>
+								<key>pt-PT</key>
+								<string>Dois pontos e menos (−::)</string>
+								<key>ro</key>
+								<string>Două puncte și minus (−::)</string>
+								<key>zh_CN</key>
+								<string>冒号与减号（−::）</string>
+							</dict>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -6104,6 +8318,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s34</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Intersection</string>
+								<key>de</key>
+								<string>Schnittmenge</string>
+								<key>es</key>
+								<string>Intersección</string>
+								<key>fr</key>
+								<string>Intersection</string>
+								<key>it</key>
+								<string>Intersezione</string>
+								<key>ja</key>
+								<string>共通部分</string>
+								<key>ko</key>
+								<string>교집합</string>
+								<key>nl</key>
+								<string>Doorsnede</string>
+								<key>pt</key>
+								<string>Interseção</string>
+								<key>pt-PT</key>
+								<string>Interseção</string>
+								<key>ro</key>
+								<string>Intersecție</string>
+								<key>zh_CN</key>
+								<string>交集</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Aliases</key>
@@ -6116,6 +8357,33 @@
 							<string>Symbols.39/Cap</string>
 							<key>Picture</key>
 							<string>sn31v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Double intersection (⋒)</string>
+								<key>de</key>
+								<string>Doppelte Schnittmenge (⋒)</string>
+								<key>es</key>
+								<string>Intersección doble (⋒)</string>
+								<key>fr</key>
+								<string>Intersection double (⋒)</string>
+								<key>it</key>
+								<string>Intersezione doppia (⋒)</string>
+								<key>ja</key>
+								<string>二重の共通部分（⋒）</string>
+								<key>ko</key>
+								<string>이중 교집합(⋒)</string>
+								<key>nl</key>
+								<string>Dubbele doorsnede (⋒)</string>
+								<key>pt</key>
+								<string>Interseção dupla (⋒)</string>
+								<key>pt-PT</key>
+								<string>Interseção dupla (⋒)</string>
+								<key>ro</key>
+								<string>Intersecție dublă (⋒)</string>
+								<key>zh_CN</key>
+								<string>双交集（⋒）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -6179,6 +8447,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s35</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Union</string>
+								<key>de</key>
+								<string>Vereinigung</string>
+								<key>es</key>
+								<string>Unión</string>
+								<key>fr</key>
+								<string>Union</string>
+								<key>it</key>
+								<string>Unione</string>
+								<key>ja</key>
+								<string>和集合</string>
+								<key>ko</key>
+								<string>합집합</string>
+								<key>nl</key>
+								<string>Vereniging</string>
+								<key>pt</key>
+								<string>União</string>
+								<key>pt-PT</key>
+								<string>União</string>
+								<key>ro</key>
+								<string>Reuniune</string>
+								<key>zh_CN</key>
+								<string>并集</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Aliases</key>
@@ -6191,6 +8486,33 @@
 							<string>Symbols.40/Cup</string>
 							<key>Picture</key>
 							<string>sn32v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Double union (⋓)</string>
+								<key>de</key>
+								<string>Doppelte Vereinigung (⋓)</string>
+								<key>es</key>
+								<string>Unión doble (⋓)</string>
+								<key>fr</key>
+								<string>Union double (⋓)</string>
+								<key>it</key>
+								<string>Unione doppia (⋓)</string>
+								<key>ja</key>
+								<string>二重の和集合（⋓）</string>
+								<key>ko</key>
+								<string>이중 합집합(⋓)</string>
+								<key>nl</key>
+								<string>Dubbele vereniging (⋓)</string>
+								<key>pt</key>
+								<string>União dupla (⋓)</string>
+								<key>pt-PT</key>
+								<string>União dupla (⋓)</string>
+								<key>ro</key>
+								<string>Reuniune dublă (⋓)</string>
+								<key>zh_CN</key>
+								<string>双并集（⋓）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -6354,6 +8676,33 @@
 							<string>Symbols.43/bigm</string>
 							<key>Picture</key>
 							<string>sn50v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Vertical bar (big)</string>
+								<key>de</key>
+								<string>Senkrechter Strich (big)</string>
+								<key>es</key>
+								<string>Barra vertical (big)</string>
+								<key>fr</key>
+								<string>Barre verticale (big)</string>
+								<key>it</key>
+								<string>Barra verticale (big)</string>
+								<key>ja</key>
+								<string>縦線（大）</string>
+								<key>ko</key>
+								<string>세로 막대(big)</string>
+								<key>nl</key>
+								<string>Verticale streep (big)</string>
+								<key>pt</key>
+								<string>Barra vertical (big)</string>
+								<key>pt-PT</key>
+								<string>Barra vertical (big)</string>
+								<key>ro</key>
+								<string>Bară verticală (big)</string>
+								<key>zh_CN</key>
+								<string>竖线（big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -6362,6 +8711,33 @@
 							<string>Symbols.43/Bigm</string>
 							<key>Picture</key>
 							<string>sn50v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Vertical bar (Big)</string>
+								<key>de</key>
+								<string>Senkrechter Strich (Big)</string>
+								<key>es</key>
+								<string>Barra vertical (Big)</string>
+								<key>fr</key>
+								<string>Barre verticale (Big)</string>
+								<key>it</key>
+								<string>Barra verticale (Big)</string>
+								<key>ja</key>
+								<string>縦線（特大）</string>
+								<key>ko</key>
+								<string>세로 막대(Big)</string>
+								<key>nl</key>
+								<string>Verticale streep (Big)</string>
+								<key>pt</key>
+								<string>Barra vertical (Big)</string>
+								<key>pt-PT</key>
+								<string>Barra vertical (Big)</string>
+								<key>ro</key>
+								<string>Bară verticală (Big)</string>
+								<key>zh_CN</key>
+								<string>竖线（Big）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -6370,6 +8746,33 @@
 							<string>Symbols.43/biggm</string>
 							<key>Picture</key>
 							<string>sn50v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Vertical bar (size 3)</string>
+								<key>de</key>
+								<string>Senkrechter Strich (Größe 3)</string>
+								<key>es</key>
+								<string>Barra vertical (tamaño 3)</string>
+								<key>fr</key>
+								<string>Barre verticale (taille 3)</string>
+								<key>it</key>
+								<string>Barra verticale (dimensione 3)</string>
+								<key>ja</key>
+								<string>縦線（大きさ 3）</string>
+								<key>ko</key>
+								<string>세로 막대(크기 3)</string>
+								<key>nl</key>
+								<string>Verticale streep (grootte 3)</string>
+								<key>pt</key>
+								<string>Barra vertical (tamanho 3)</string>
+								<key>pt-PT</key>
+								<string>Barra vertical (tamanho 3)</string>
+								<key>ro</key>
+								<string>Bară verticală (mărimea 3)</string>
+								<key>zh_CN</key>
+								<string>竖线（大小 3）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -6378,6 +8781,33 @@
 							<string>Symbols.43/Biggm</string>
 							<key>Picture</key>
 							<string>sn50v5</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Vertical bar (size 4)</string>
+								<key>de</key>
+								<string>Senkrechter Strich (Größe 4)</string>
+								<key>es</key>
+								<string>Barra vertical (tamaño 4)</string>
+								<key>fr</key>
+								<string>Barre verticale (taille 4)</string>
+								<key>it</key>
+								<string>Barra verticale (dimensione 4)</string>
+								<key>ja</key>
+								<string>縦線（大きさ 4）</string>
+								<key>ko</key>
+								<string>세로 막대(크기 4)</string>
+								<key>nl</key>
+								<string>Verticale streep (grootte 4)</string>
+								<key>pt</key>
+								<string>Barra vertical (tamanho 4)</string>
+								<key>pt-PT</key>
+								<string>Barra vertical (tamanho 4)</string>
+								<key>ro</key>
+								<string>Bară verticală (mărimea 4)</string>
+								<key>zh_CN</key>
+								<string>竖线（大小 4）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -6386,6 +8816,33 @@
 							<string>Symbols.43/shortmid</string>
 							<key>Picture</key>
 							<string>sn50v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Vertical bar (short)</string>
+								<key>de</key>
+								<string>Senkrechter Strich (kurz)</string>
+								<key>es</key>
+								<string>Barra vertical (corta)</string>
+								<key>fr</key>
+								<string>Barre verticale (courte)</string>
+								<key>it</key>
+								<string>Barra verticale (corta)</string>
+								<key>ja</key>
+								<string>縦線（短い）</string>
+								<key>ko</key>
+								<string>세로 막대(짧음)</string>
+								<key>nl</key>
+								<string>Verticale streep (kort)</string>
+								<key>pt</key>
+								<string>Barra vertical (curta)</string>
+								<key>pt-PT</key>
+								<string>Barra vertical (curta)</string>
+								<key>ro</key>
+								<string>Bară verticală (scurtă)</string>
+								<key>zh_CN</key>
+								<string>竖线（短）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -6394,6 +8851,33 @@
 							<string>Symbols.43/nmid</string>
 							<key>Picture</key>
 							<string>sn50v7</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Does not divide</string>
+								<key>de</key>
+								<string>Teilt nicht</string>
+								<key>es</key>
+								<string>No divide</string>
+								<key>fr</key>
+								<string>Ne divise pas</string>
+								<key>it</key>
+								<string>Non divide</string>
+								<key>ja</key>
+								<string>割り切れない</string>
+								<key>ko</key>
+								<string>나누지 않음</string>
+								<key>nl</key>
+								<string>Deelt niet</string>
+								<key>pt</key>
+								<string>Não divide</string>
+								<key>pt-PT</key>
+								<string>Não divide</string>
+								<key>ro</key>
+								<string>Nu divide</string>
+								<key>zh_CN</key>
+								<string>不整除</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -6402,6 +8886,33 @@
 							<string>Symbols.43/nshortmid</string>
 							<key>Picture</key>
 							<string>sn50v8</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Does not divide (short)</string>
+								<key>de</key>
+								<string>Teilt nicht (kurz)</string>
+								<key>es</key>
+								<string>No divide (corta)</string>
+								<key>fr</key>
+								<string>Ne divise pas (courte)</string>
+								<key>it</key>
+								<string>Non divide (corta)</string>
+								<key>ja</key>
+								<string>割り切れない（短い）</string>
+								<key>ko</key>
+								<string>나누지 않음(짧음)</string>
+								<key>nl</key>
+								<string>Deelt niet (kort)</string>
+								<key>pt</key>
+								<string>Não divide (curta)</string>
+								<key>pt-PT</key>
+								<string>Não divide (curta)</string>
+								<key>ro</key>
+								<string>Nu divide (scurtă)</string>
+								<key>zh_CN</key>
+								<string>不整除（短）</string>
+							</dict>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -7705,6 +10216,33 @@
 							<string>ArrowsLogic.8/xlongrightarrow</string>
 							<key>Picture</key>
 							<string>an9v10</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Long arrow, text above</string>
+								<key>de</key>
+								<string>Langer Pfeil, Text oben</string>
+								<key>es</key>
+								<string>Flecha larga, texto encima</string>
+								<key>fr</key>
+								<string>Flèche longue, texte au-dessus</string>
+								<key>it</key>
+								<string>Freccia lunga, testo sopra</string>
+								<key>ja</key>
+								<string>長い矢印・上に注記</string>
+								<key>ko</key>
+								<string>긴 화살표, 위에 주석</string>
+								<key>nl</key>
+								<string>Lange pijl, tekst erboven</string>
+								<key>pt</key>
+								<string>Seta longa, texto acima</string>
+								<key>pt-PT</key>
+								<string>Seta longa, texto acima</string>
+								<key>ro</key>
+								<string>Săgeată lungă, text deasupra</string>
+								<key>zh_CN</key>
+								<string>长箭头，上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7713,6 +10251,33 @@
 							<string>ArrowsLogic.8/xRightarrow</string>
 							<key>Picture</key>
 							<string>an9v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Double arrow, text above</string>
+								<key>de</key>
+								<string>Doppelpfeil, Text oben</string>
+								<key>es</key>
+								<string>Flecha doble, texto encima</string>
+								<key>fr</key>
+								<string>Flèche double, texte au-dessus</string>
+								<key>it</key>
+								<string>Freccia doppia, testo sopra</string>
+								<key>ja</key>
+								<string>二重矢印・上に注記</string>
+								<key>ko</key>
+								<string>이중 화살표, 위에 주석</string>
+								<key>nl</key>
+								<string>Dubbele pijl, tekst erboven</string>
+								<key>pt</key>
+								<string>Seta dupla, texto acima</string>
+								<key>pt-PT</key>
+								<string>Seta dupla, texto acima</string>
+								<key>ro</key>
+								<string>Săgeată dublă, text deasupra</string>
+								<key>zh_CN</key>
+								<string>双线箭头，上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7721,6 +10286,33 @@
 							<string>ArrowsLogic.8/xLongrightarrow</string>
 							<key>Picture</key>
 							<string>an9v11</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Long double arrow, text above</string>
+								<key>de</key>
+								<string>Langer Doppelpfeil, Text oben</string>
+								<key>es</key>
+								<string>Flecha doble larga, texto encima</string>
+								<key>fr</key>
+								<string>Flèche double longue, texte au-dessus</string>
+								<key>it</key>
+								<string>Freccia doppia lunga, testo sopra</string>
+								<key>ja</key>
+								<string>長い二重矢印・上に注記</string>
+								<key>ko</key>
+								<string>긴 이중 화살표, 위에 주석</string>
+								<key>nl</key>
+								<string>Lange dubbele pijl, tekst erboven</string>
+								<key>pt</key>
+								<string>Seta dupla longa, texto acima</string>
+								<key>pt-PT</key>
+								<string>Seta dupla longa, texto acima</string>
+								<key>ro</key>
+								<string>Săgeată dublă lungă, text deasupra</string>
+								<key>zh_CN</key>
+								<string>长双线箭头，上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7729,6 +10321,33 @@
 							<string>ArrowsLogic.8/xhookrightarrow</string>
 							<key>Picture</key>
 							<string>an9v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Hooked arrow, text above</string>
+								<key>de</key>
+								<string>Pfeil mit Haken, Text oben</string>
+								<key>es</key>
+								<string>Flecha con gancho, texto encima</string>
+								<key>fr</key>
+								<string>Flèche à crochet, texte au-dessus</string>
+								<key>it</key>
+								<string>Freccia con uncino, testo sopra</string>
+								<key>ja</key>
+								<string>鉤付きの矢印・上に注記</string>
+								<key>ko</key>
+								<string>갈고리 화살표, 위에 주석</string>
+								<key>nl</key>
+								<string>Pijl met haak, tekst erboven</string>
+								<key>pt</key>
+								<string>Seta com gancho, texto acima</string>
+								<key>pt-PT</key>
+								<string>Seta com gancho, texto acima</string>
+								<key>ro</key>
+								<string>Săgeată cu cârlig, text deasupra</string>
+								<key>zh_CN</key>
+								<string>带钩箭头，上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7737,6 +10356,33 @@
 							<string>ArrowsLogic.8/xrightharpoonup</string>
 							<key>Picture</key>
 							<string>an9v5</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Harpoon (barb up), text above</string>
+								<key>de</key>
+								<string>Harpune (Widerhaken oben), Text oben</string>
+								<key>es</key>
+								<string>Arpón (púa arriba), texto encima</string>
+								<key>fr</key>
+								<string>Harpon (barbe en haut), texte au-dessus</string>
+								<key>it</key>
+								<string>Arpione (punta in alto), testo sopra</string>
+								<key>ja</key>
+								<string>片矢じりの矢印（上）・上に注記</string>
+								<key>ko</key>
+								<string>작살 화살표(위), 위에 주석</string>
+								<key>nl</key>
+								<string>Harpoen (weerhaak boven), tekst erboven</string>
+								<key>pt</key>
+								<string>Arpão (farpa para cima), texto acima</string>
+								<key>pt-PT</key>
+								<string>Arpão (farpa para cima), texto acima</string>
+								<key>ro</key>
+								<string>Harpon (vârf în sus), text deasupra</string>
+								<key>zh_CN</key>
+								<string>鱼叉箭头（向上），上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7745,6 +10391,33 @@
 							<string>ArrowsLogic.8/xrightharpoondown</string>
 							<key>Picture</key>
 							<string>an9v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Harpoon (barb down), text above</string>
+								<key>de</key>
+								<string>Harpune (Widerhaken unten), Text oben</string>
+								<key>es</key>
+								<string>Arpón (púa abajo), texto encima</string>
+								<key>fr</key>
+								<string>Harpon (barbe en bas), texte au-dessus</string>
+								<key>it</key>
+								<string>Arpione (punta in basso), testo sopra</string>
+								<key>ja</key>
+								<string>片矢じりの矢印（下）・上に注記</string>
+								<key>ko</key>
+								<string>작살 화살표(아래), 위에 주석</string>
+								<key>nl</key>
+								<string>Harpoen (weerhaak onder), tekst erboven</string>
+								<key>pt</key>
+								<string>Arpão (farpa para baixo), texto acima</string>
+								<key>pt-PT</key>
+								<string>Arpão (farpa para baixo), texto acima</string>
+								<key>ro</key>
+								<string>Harpon (vârf în jos), text deasupra</string>
+								<key>zh_CN</key>
+								<string>鱼叉箭头（向下），上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7753,6 +10426,33 @@
 							<string>ArrowsLogic.8/xrightleftharpoons</string>
 							<key>Picture</key>
 							<string>an9v7</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Equilibrium harpoons, text above</string>
+								<key>de</key>
+								<string>Gleichgewichtspfeile, Text oben</string>
+								<key>es</key>
+								<string>Arpones de equilibrio, texto encima</string>
+								<key>fr</key>
+								<string>Harpons d’équilibre, texte au-dessus</string>
+								<key>it</key>
+								<string>Arpioni di equilibrio, testo sopra</string>
+								<key>ja</key>
+								<string>平衡の矢印・上に注記</string>
+								<key>ko</key>
+								<string>평형 화살표, 위에 주석</string>
+								<key>nl</key>
+								<string>Evenwichtspijlen, tekst erboven</string>
+								<key>pt</key>
+								<string>Arpões de equilíbrio, texto acima</string>
+								<key>pt-PT</key>
+								<string>Arpões de equilíbrio, texto acima</string>
+								<key>ro</key>
+								<string>Harpoane de echilibru, text deasupra</string>
+								<key>zh_CN</key>
+								<string>平衡箭头，上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7761,6 +10461,33 @@
 							<string>ArrowsLogic.8/xmapsto</string>
 							<key>Picture</key>
 							<string>an9v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Maps-to arrow, text above</string>
+								<key>de</key>
+								<string>Abbildungspfeil, Text oben</string>
+								<key>es</key>
+								<string>Flecha de aplicación, texto encima</string>
+								<key>fr</key>
+								<string>Flèche « associe à », texte au-dessus</string>
+								<key>it</key>
+								<string>Freccia di applicazione, testo sopra</string>
+								<key>ja</key>
+								<string>写像の矢印・上に注記</string>
+								<key>ko</key>
+								<string>사상 화살표, 위에 주석</string>
+								<key>nl</key>
+								<string>Afbeeldingspijl, tekst erboven</string>
+								<key>pt</key>
+								<string>Seta de aplicação, texto acima</string>
+								<key>pt-PT</key>
+								<string>Seta de aplicação, texto acima</string>
+								<key>ro</key>
+								<string>Săgeată de asociere, text deasupra</string>
+								<key>zh_CN</key>
+								<string>映射箭头，上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7769,6 +10496,33 @@
 							<string>ArrowsLogic.8/xleftrightarrow</string>
 							<key>Picture</key>
 							<string>an9v8</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Two-way arrow, text above</string>
+								<key>de</key>
+								<string>Doppelseitiger Pfeil, Text oben</string>
+								<key>es</key>
+								<string>Flecha doble sentido, texto encima</string>
+								<key>fr</key>
+								<string>Flèche bidirectionnelle, texte au-dessus</string>
+								<key>it</key>
+								<string>Freccia bidirezionale, testo sopra</string>
+								<key>ja</key>
+								<string>両向きの矢印・上に注記</string>
+								<key>ko</key>
+								<string>양방향 화살표, 위에 주석</string>
+								<key>nl</key>
+								<string>Tweerichtingspijl, tekst erboven</string>
+								<key>pt</key>
+								<string>Seta bidirecional, texto acima</string>
+								<key>pt-PT</key>
+								<string>Seta bidirecional, texto acima</string>
+								<key>ro</key>
+								<string>Săgeată bidirecțională, text deasupra</string>
+								<key>zh_CN</key>
+								<string>双向箭头，上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7777,6 +10531,33 @@
 							<string>ArrowsLogic.8/xLeftrightarrow</string>
 							<key>Picture</key>
 							<string>an9v9</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Two-way double arrow, text above</string>
+								<key>de</key>
+								<string>Doppelseitiger Doppelpfeil, Text oben</string>
+								<key>es</key>
+								<string>Flecha doble de doble sentido, texto encima</string>
+								<key>fr</key>
+								<string>Flèche double bidirectionnelle, texte au-dessus</string>
+								<key>it</key>
+								<string>Freccia doppia bidirezionale, testo sopra</string>
+								<key>ja</key>
+								<string>両向きの二重矢印・上に注記</string>
+								<key>ko</key>
+								<string>양방향 이중 화살표, 위에 주석</string>
+								<key>nl</key>
+								<string>Dubbele tweerichtingspijl, tekst erboven</string>
+								<key>pt</key>
+								<string>Seta dupla bidirecional, texto acima</string>
+								<key>pt-PT</key>
+								<string>Seta dupla bidirecional, texto acima</string>
+								<key>ro</key>
+								<string>Săgeată dublă bidirecțională, text deasupra</string>
+								<key>zh_CN</key>
+								<string>双向双线箭头，上方注记</string>
+							</dict>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -7903,6 +10684,33 @@
 							<string>ArrowsLogic.9/xlongleftarrow</string>
 							<key>Picture</key>
 							<string>an10v7</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Long arrow, text above</string>
+								<key>de</key>
+								<string>Langer Pfeil, Text oben</string>
+								<key>es</key>
+								<string>Flecha larga, texto encima</string>
+								<key>fr</key>
+								<string>Flèche longue, texte au-dessus</string>
+								<key>it</key>
+								<string>Freccia lunga, testo sopra</string>
+								<key>ja</key>
+								<string>長い矢印・上に注記</string>
+								<key>ko</key>
+								<string>긴 화살표, 위에 주석</string>
+								<key>nl</key>
+								<string>Lange pijl, tekst erboven</string>
+								<key>pt</key>
+								<string>Seta longa, texto acima</string>
+								<key>pt-PT</key>
+								<string>Seta longa, texto acima</string>
+								<key>ro</key>
+								<string>Săgeată lungă, text deasupra</string>
+								<key>zh_CN</key>
+								<string>长箭头，上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7911,6 +10719,33 @@
 							<string>ArrowsLogic.9/xLeftarrow</string>
 							<key>Picture</key>
 							<string>an10v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Double arrow, text above</string>
+								<key>de</key>
+								<string>Doppelpfeil, Text oben</string>
+								<key>es</key>
+								<string>Flecha doble, texto encima</string>
+								<key>fr</key>
+								<string>Flèche double, texte au-dessus</string>
+								<key>it</key>
+								<string>Freccia doppia, testo sopra</string>
+								<key>ja</key>
+								<string>二重矢印・上に注記</string>
+								<key>ko</key>
+								<string>이중 화살표, 위에 주석</string>
+								<key>nl</key>
+								<string>Dubbele pijl, tekst erboven</string>
+								<key>pt</key>
+								<string>Seta dupla, texto acima</string>
+								<key>pt-PT</key>
+								<string>Seta dupla, texto acima</string>
+								<key>ro</key>
+								<string>Săgeată dublă, text deasupra</string>
+								<key>zh_CN</key>
+								<string>双线箭头，上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7919,6 +10754,33 @@
 							<string>ArrowsLogic.9/xLongleftarrow</string>
 							<key>Picture</key>
 							<string>an10v8</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Long double arrow, text above</string>
+								<key>de</key>
+								<string>Langer Doppelpfeil, Text oben</string>
+								<key>es</key>
+								<string>Flecha doble larga, texto encima</string>
+								<key>fr</key>
+								<string>Flèche double longue, texte au-dessus</string>
+								<key>it</key>
+								<string>Freccia doppia lunga, testo sopra</string>
+								<key>ja</key>
+								<string>長い二重矢印・上に注記</string>
+								<key>ko</key>
+								<string>긴 이중 화살표, 위에 주석</string>
+								<key>nl</key>
+								<string>Lange dubbele pijl, tekst erboven</string>
+								<key>pt</key>
+								<string>Seta dupla longa, texto acima</string>
+								<key>pt-PT</key>
+								<string>Seta dupla longa, texto acima</string>
+								<key>ro</key>
+								<string>Săgeată dublă lungă, text deasupra</string>
+								<key>zh_CN</key>
+								<string>长双线箭头，上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7927,6 +10789,33 @@
 							<string>ArrowsLogic.9/xhookleftarrow</string>
 							<key>Picture</key>
 							<string>an10v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Hooked arrow, text above</string>
+								<key>de</key>
+								<string>Pfeil mit Haken, Text oben</string>
+								<key>es</key>
+								<string>Flecha con gancho, texto encima</string>
+								<key>fr</key>
+								<string>Flèche à crochet, texte au-dessus</string>
+								<key>it</key>
+								<string>Freccia con uncino, testo sopra</string>
+								<key>ja</key>
+								<string>鉤付きの矢印・上に注記</string>
+								<key>ko</key>
+								<string>갈고리 화살표, 위에 주석</string>
+								<key>nl</key>
+								<string>Pijl met haak, tekst erboven</string>
+								<key>pt</key>
+								<string>Seta com gancho, texto acima</string>
+								<key>pt-PT</key>
+								<string>Seta com gancho, texto acima</string>
+								<key>ro</key>
+								<string>Săgeată cu cârlig, text deasupra</string>
+								<key>zh_CN</key>
+								<string>带钩箭头，上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7935,6 +10824,33 @@
 							<string>ArrowsLogic.9/xleftharpoonup</string>
 							<key>Picture</key>
 							<string>an10v4</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Harpoon (barb up), text above</string>
+								<key>de</key>
+								<string>Harpune (Widerhaken oben), Text oben</string>
+								<key>es</key>
+								<string>Arpón (púa arriba), texto encima</string>
+								<key>fr</key>
+								<string>Harpon (barbe en haut), texte au-dessus</string>
+								<key>it</key>
+								<string>Arpione (punta in alto), testo sopra</string>
+								<key>ja</key>
+								<string>片矢じりの矢印（上）・上に注記</string>
+								<key>ko</key>
+								<string>작살 화살표(위), 위에 주석</string>
+								<key>nl</key>
+								<string>Harpoen (weerhaak boven), tekst erboven</string>
+								<key>pt</key>
+								<string>Arpão (farpa para cima), texto acima</string>
+								<key>pt-PT</key>
+								<string>Arpão (farpa para cima), texto acima</string>
+								<key>ro</key>
+								<string>Harpon (vârf în sus), text deasupra</string>
+								<key>zh_CN</key>
+								<string>鱼叉箭头（向上），上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7943,6 +10859,33 @@
 							<string>ArrowsLogic.9/xleftharpoondown</string>
 							<key>Picture</key>
 							<string>an10v5</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Harpoon (barb down), text above</string>
+								<key>de</key>
+								<string>Harpune (Widerhaken unten), Text oben</string>
+								<key>es</key>
+								<string>Arpón (púa abajo), texto encima</string>
+								<key>fr</key>
+								<string>Harpon (barbe en bas), texte au-dessus</string>
+								<key>it</key>
+								<string>Arpione (punta in basso), testo sopra</string>
+								<key>ja</key>
+								<string>片矢じりの矢印（下）・上に注記</string>
+								<key>ko</key>
+								<string>작살 화살표(아래), 위에 주석</string>
+								<key>nl</key>
+								<string>Harpoen (weerhaak onder), tekst erboven</string>
+								<key>pt</key>
+								<string>Arpão (farpa para baixo), texto acima</string>
+								<key>pt-PT</key>
+								<string>Arpão (farpa para baixo), texto acima</string>
+								<key>ro</key>
+								<string>Harpon (vârf în jos), text deasupra</string>
+								<key>zh_CN</key>
+								<string>鱼叉箭头（向下），上方注记</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -7951,6 +10894,33 @@
 							<string>ArrowsLogic.9/xleftrightharpoons</string>
 							<key>Picture</key>
 							<string>an10v6</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Equilibrium (reversed), text above</string>
+								<key>de</key>
+								<string>Gleichgewichtspfeile (umgekehrt), Text oben</string>
+								<key>es</key>
+								<string>Arpones de equilibrio (invertidos), texto encima</string>
+								<key>fr</key>
+								<string>Harpons d’équilibre (inversés), texte au-dessus</string>
+								<key>it</key>
+								<string>Arpioni di equilibrio (invertiti), testo sopra</string>
+								<key>ja</key>
+								<string>平衡の矢印（逆向き）・上に注記</string>
+								<key>ko</key>
+								<string>평형 화살표(반대), 위에 주석</string>
+								<key>nl</key>
+								<string>Evenwichtspijlen (omgekeerd), tekst erboven</string>
+								<key>pt</key>
+								<string>Arpões de equilíbrio (invertidos), texto acima</string>
+								<key>pt-PT</key>
+								<string>Arpões de equilíbrio (invertidos), texto acima</string>
+								<key>ro</key>
+								<string>Harpoane de echilibru (inversate), text deasupra</string>
+								<key>zh_CN</key>
+								<string>平衡箭头（反向），上方注记</string>
+							</dict>
 						</dict>
 					</array>
 					<key>Tag</key>
@@ -8837,6 +11807,33 @@
 							<string>ArrowsLogic.36/models</string>
 							<key>Picture</key>
 							<string>an36</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Models (⊨)</string>
+								<key>de</key>
+								<string>Modelliert (⊨)</string>
+								<key>es</key>
+								<string>Modela (⊨)</string>
+								<key>fr</key>
+								<string>Modélise (⊨)</string>
+								<key>it</key>
+								<string>Modella (⊨)</string>
+								<key>ja</key>
+								<string>モデル（⊨）</string>
+								<key>ko</key>
+								<string>모형(⊨)</string>
+								<key>nl</key>
+								<string>Modelleert (⊨)</string>
+								<key>pt</key>
+								<string>Modela (⊨)</string>
+								<key>pt-PT</key>
+								<string>Modela (⊨)</string>
+								<key>ro</key>
+								<string>Modelează (⊨)</string>
+								<key>zh_CN</key>
+								<string>模型（⊨）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -8845,6 +11842,33 @@
 							<string>ArrowsLogic.36/vDash</string>
 							<key>Picture</key>
 							<string>an36v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Double turnstile (⊨)</string>
+								<key>de</key>
+								<string>Doppeltes Drehkreuz (⊨)</string>
+								<key>es</key>
+								<string>Torniquete doble (⊨)</string>
+								<key>fr</key>
+								<string>Double taquet (⊨)</string>
+								<key>it</key>
+								<string>Tornello doppio (⊨)</string>
+								<key>ja</key>
+								<string>二重ターンスタイル（⊨）</string>
+								<key>ko</key>
+								<string>이중 턴스타일(⊨)</string>
+								<key>nl</key>
+								<string>Dubbel draaihek (⊨)</string>
+								<key>pt</key>
+								<string>Catraca dupla (⊨)</string>
+								<key>pt-PT</key>
+								<string>Catraca dupla (⊨)</string>
+								<key>ro</key>
+								<string>Turnichet dublu (⊨)</string>
+								<key>zh_CN</key>
+								<string>双十字转门（⊨）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -8853,6 +11877,33 @@
 							<string>ArrowsLogic.36/nvDash</string>
 							<key>Picture</key>
 							<string>an36v3</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Negation of ⊨</string>
+								<key>de</key>
+								<string>Negation von ⊨</string>
+								<key>es</key>
+								<string>Negación de ⊨</string>
+								<key>fr</key>
+								<string>Négation de ⊨</string>
+								<key>it</key>
+								<string>Negazione di ⊨</string>
+								<key>ja</key>
+								<string>⊨ の否定</string>
+								<key>ko</key>
+								<string>⊨의 부정</string>
+								<key>nl</key>
+								<string>Negatie van ⊨</string>
+								<key>pt</key>
+								<string>Negação de ⊨</string>
+								<key>pt-PT</key>
+								<string>Negação de ⊨</string>
+								<key>ro</key>
+								<string>Negația lui ⊨</string>
+								<key>zh_CN</key>
+								<string>⊨ 的否定</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -9109,6 +12160,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s51</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Less than or similar (≲)</string>
+								<key>de</key>
+								<string>Kleiner oder ähnlich (≲)</string>
+								<key>es</key>
+								<string>Menor o similar (≲)</string>
+								<key>fr</key>
+								<string>Inférieur ou semblable (≲)</string>
+								<key>it</key>
+								<string>Minore o simile (≲)</string>
+								<key>ja</key>
+								<string>小なりまたは相似（≲）</string>
+								<key>ko</key>
+								<string>작거나 비슷함(≲)</string>
+								<key>nl</key>
+								<string>Kleiner dan of gelijkend (≲)</string>
+								<key>pt</key>
+								<string>Menor ou semelhante (≲)</string>
+								<key>pt-PT</key>
+								<string>Menor ou semelhante (≲)</string>
+								<key>ro</key>
+								<string>Mai mic sau asemănător (≲)</string>
+								<key>zh_CN</key>
+								<string>小于或相似（≲）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -9117,6 +12195,33 @@
 							<string>ArrowsLogic.42/lessapprox</string>
 							<key>Picture</key>
 							<string>an42v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Less than or approximately (⪅)</string>
+								<key>de</key>
+								<string>Kleiner oder ungefähr (⪅)</string>
+								<key>es</key>
+								<string>Menor o aproximado (⪅)</string>
+								<key>fr</key>
+								<string>Inférieur ou approximativement (⪅)</string>
+								<key>it</key>
+								<string>Minore o circa (⪅)</string>
+								<key>ja</key>
+								<string>小なりまたは近似（⪅）</string>
+								<key>ko</key>
+								<string>작거나 근사(⪅)</string>
+								<key>nl</key>
+								<string>Kleiner dan of ongeveer (⪅)</string>
+								<key>pt</key>
+								<string>Menor ou aproximado (⪅)</string>
+								<key>pt-PT</key>
+								<string>Menor ou aproximado (⪅)</string>
+								<key>ro</key>
+								<string>Mai mic sau aproximativ (⪅)</string>
+								<key>zh_CN</key>
+								<string>小于或约等于（⪅）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -9215,6 +12320,33 @@
 							</dict>
 							<key>Picture</key>
 							<string>s52</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Greater than or similar (≳)</string>
+								<key>de</key>
+								<string>Größer oder ähnlich (≳)</string>
+								<key>es</key>
+								<string>Mayor o similar (≳)</string>
+								<key>fr</key>
+								<string>Supérieur ou semblable (≳)</string>
+								<key>it</key>
+								<string>Maggiore o simile (≳)</string>
+								<key>ja</key>
+								<string>大なりまたは相似（≳）</string>
+								<key>ko</key>
+								<string>크거나 비슷함(≳)</string>
+								<key>nl</key>
+								<string>Groter dan of gelijkend (≳)</string>
+								<key>pt</key>
+								<string>Maior ou semelhante (≳)</string>
+								<key>pt-PT</key>
+								<string>Maior ou semelhante (≳)</string>
+								<key>ro</key>
+								<string>Mai mare sau asemănător (≳)</string>
+								<key>zh_CN</key>
+								<string>大于或相似（≳）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -9223,6 +12355,33 @@
 							<string>ArrowsLogic.43/gtrapprox</string>
 							<key>Picture</key>
 							<string>an43v2</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Greater than or approximately (⪆)</string>
+								<key>de</key>
+								<string>Größer oder ungefähr (⪆)</string>
+								<key>es</key>
+								<string>Mayor o aproximado (⪆)</string>
+								<key>fr</key>
+								<string>Supérieur ou approximativement (⪆)</string>
+								<key>it</key>
+								<string>Maggiore o circa (⪆)</string>
+								<key>ja</key>
+								<string>大なりまたは近似（⪆）</string>
+								<key>ko</key>
+								<string>크거나 근사(⪆)</string>
+								<key>nl</key>
+								<string>Groter dan of ongeveer (⪆)</string>
+								<key>pt</key>
+								<string>Maior ou aproximado (⪆)</string>
+								<key>pt-PT</key>
+								<string>Maior ou aproximado (⪆)</string>
+								<key>ro</key>
+								<string>Mai mare sau aproximativ (⪆)</string>
+								<key>zh_CN</key>
+								<string>大于或约等于（⪆）</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -14097,6 +17256,33 @@
 								<key>zh_CN</key>
 								<string>ç</string>
 							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Cedilla</string>
+								<key>de</key>
+								<string>Cedille</string>
+								<key>es</key>
+								<string>Cedilla</string>
+								<key>fr</key>
+								<string>Cédille</string>
+								<key>it</key>
+								<string>Cediglia</string>
+								<key>ja</key>
+								<string>セディーユ</string>
+								<key>ko</key>
+								<string>세디유</string>
+								<key>nl</key>
+								<string>Cedille</string>
+								<key>pt</key>
+								<string>Cedilha</string>
+								<key>pt-PT</key>
+								<string>Cedilha</string>
+								<key>ro</key>
+								<string>Sedilă</string>
+								<key>zh_CN</key>
+								<string>下加符</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -15291,6 +18477,33 @@
 								<key>zh_CN</key>
 								<string>lim</string>
 							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Limit</string>
+								<key>de</key>
+								<string>Grenzwert</string>
+								<key>es</key>
+								<string>Límite</string>
+								<key>fr</key>
+								<string>Limite</string>
+								<key>it</key>
+								<string>Limite</string>
+								<key>ja</key>
+								<string>極限</string>
+								<key>ko</key>
+								<string>극한</string>
+								<key>nl</key>
+								<string>Limiet</string>
+								<key>pt</key>
+								<string>Limite</string>
+								<key>pt-PT</key>
+								<string>Limite</string>
+								<key>ro</key>
+								<string>Limită</string>
+								<key>zh_CN</key>
+								<string>极限</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -15486,6 +18699,33 @@
 								<key>zh_CN</key>
 								<string>lim sup</string>
 							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Limit superior</string>
+								<key>de</key>
+								<string>Limes superior</string>
+								<key>es</key>
+								<string>Límite superior</string>
+								<key>fr</key>
+								<string>Limite supérieure</string>
+								<key>it</key>
+								<string>Limite superiore</string>
+								<key>ja</key>
+								<string>上極限</string>
+								<key>ko</key>
+								<string>상극한</string>
+								<key>nl</key>
+								<string>Limes superior</string>
+								<key>pt</key>
+								<string>Limite superior</string>
+								<key>pt-PT</key>
+								<string>Limite superior</string>
+								<key>ro</key>
+								<string>Limită superioară</string>
+								<key>zh_CN</key>
+								<string>上极限</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -15575,6 +18815,33 @@
 								<string>lim inf</string>
 								<key>zh_CN</key>
 								<string>lim inf</string>
+							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Limit inferior</string>
+								<key>de</key>
+								<string>Limes inferior</string>
+								<key>es</key>
+								<string>Límite inferior</string>
+								<key>fr</key>
+								<string>Limite inférieure</string>
+								<key>it</key>
+								<string>Limite inferiore</string>
+								<key>ja</key>
+								<string>下極限</string>
+								<key>ko</key>
+								<string>하극한</string>
+								<key>nl</key>
+								<string>Limes inferior</string>
+								<key>pt</key>
+								<string>Limite inferior</string>
+								<key>pt-PT</key>
+								<string>Limite inferior</string>
+								<key>ro</key>
+								<string>Limită inferioară</string>
+								<key>zh_CN</key>
+								<string>下极限</string>
 							</dict>
 						</dict>
 						<dict>
@@ -16224,6 +19491,33 @@
 							<string>Functions.32/pmod</string>
 							<key>TitleBase</key>
 							<string>(mod)</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Parentheses with mod</string>
+								<key>de</key>
+								<string>Klammern mit mod</string>
+								<key>es</key>
+								<string>Paréntesis con mod</string>
+								<key>fr</key>
+								<string>Parenthèses avec mod</string>
+								<key>it</key>
+								<string>Parentesi con mod</string>
+								<key>ja</key>
+								<string>mod 付きの括弧</string>
+								<key>ko</key>
+								<string>mod 있는 괄호</string>
+								<key>nl</key>
+								<string>Haakjes met mod</string>
+								<key>pt</key>
+								<string>Parênteses com mod</string>
+								<key>pt-PT</key>
+								<string>Parênteses com mod</string>
+								<key>ro</key>
+								<string>Paranteze cu mod</string>
+								<key>zh_CN</key>
+								<string>带 mod 的括号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -16232,6 +19526,33 @@
 							<string>Functions.32/mod</string>
 							<key>TitleBase</key>
 							<string>mod</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>mod without parentheses</string>
+								<key>de</key>
+								<string>mod ohne Klammern</string>
+								<key>es</key>
+								<string>mod sin paréntesis</string>
+								<key>fr</key>
+								<string>mod sans parenthèses</string>
+								<key>it</key>
+								<string>mod senza parentesi</string>
+								<key>ja</key>
+								<string>括弧なしの mod</string>
+								<key>ko</key>
+								<string>괄호 없는 mod</string>
+								<key>nl</key>
+								<string>mod zonder haakjes</string>
+								<key>pt</key>
+								<string>mod sem parênteses</string>
+								<key>pt-PT</key>
+								<string>mod sem parênteses</string>
+								<key>ro</key>
+								<string>mod fără paranteze</string>
+								<key>zh_CN</key>
+								<string>不带括号的 mod</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -17044,6 +20365,33 @@
 							<string>Environments.11/eqref</string>
 							<key>TitleBase</key>
 							<string>\eqref</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Equation number in parentheses</string>
+								<key>de</key>
+								<string>Gleichungsnummer in Klammern</string>
+								<key>es</key>
+								<string>Número de ecuación entre paréntesis</string>
+								<key>fr</key>
+								<string>Numéro d’équation entre parenthèses</string>
+								<key>it</key>
+								<string>Numero di equazione tra parentesi</string>
+								<key>ja</key>
+								<string>式番号（括弧付き）</string>
+								<key>ko</key>
+								<string>괄호 속 수식 번호</string>
+								<key>nl</key>
+								<string>Vergelijkingsnummer tussen haakjes</string>
+								<key>pt</key>
+								<string>Número da equação entre parênteses</string>
+								<key>pt-PT</key>
+								<string>Número da equação entre parênteses</string>
+								<key>ro</key>
+								<string>Numărul ecuației în paranteze</string>
+								<key>zh_CN</key>
+								<string>带括号的公式编号</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Aliases</key>
@@ -17920,6 +21268,33 @@
 							<string>Environments.18/table</string>
 							<key>TitleBase</key>
 							<string>table</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Table</string>
+								<key>de</key>
+								<string>Tabelle</string>
+								<key>es</key>
+								<string>Tabla</string>
+								<key>fr</key>
+								<string>Tableau</string>
+								<key>it</key>
+								<string>Tabella</string>
+								<key>ja</key>
+								<string>表</string>
+								<key>ko</key>
+								<string>표</string>
+								<key>nl</key>
+								<string>Tabel</string>
+								<key>pt</key>
+								<string>Tabela</string>
+								<key>pt-PT</key>
+								<string>Tabela</string>
+								<key>ro</key>
+								<string>Tabel</string>
+								<key>zh_CN</key>
+								<string>表格</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -17984,6 +21359,33 @@
 							<string>Environments.19/figure</string>
 							<key>TitleBase</key>
 							<string>figure</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Figure</string>
+								<key>de</key>
+								<string>Abbildung</string>
+								<key>es</key>
+								<string>Figura</string>
+								<key>fr</key>
+								<string>Figure</string>
+								<key>it</key>
+								<string>Figura</string>
+								<key>ja</key>
+								<string>図</string>
+								<key>ko</key>
+								<string>그림</string>
+								<key>nl</key>
+								<string>Figuur</string>
+								<key>pt</key>
+								<string>Figura</string>
+								<key>pt-PT</key>
+								<string>Figura</string>
+								<key>ro</key>
+								<string>Figură</string>
+								<key>zh_CN</key>
+								<string>图</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -18092,6 +21494,33 @@
 							<string>Environments.22/quotation</string>
 							<key>TitleBase</key>
 							<string>quotation</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Quotation</string>
+								<key>de</key>
+								<string>Zitat</string>
+								<key>es</key>
+								<string>Cita</string>
+								<key>fr</key>
+								<string>Citation</string>
+								<key>it</key>
+								<string>Citazione</string>
+								<key>ja</key>
+								<string>引用文</string>
+								<key>ko</key>
+								<string>인용문</string>
+								<key>nl</key>
+								<string>Citaat</string>
+								<key>pt</key>
+								<string>Citação</string>
+								<key>pt-PT</key>
+								<string>Citação</string>
+								<key>ro</key>
+								<string>Citat</string>
+								<key>zh_CN</key>
+								<string>引文</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -18484,6 +21913,33 @@
 								<key>zh_CN</key>
 								<string>强调</string>
 							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Argument form</string>
+								<key>de</key>
+								<string>Argumentform</string>
+								<key>es</key>
+								<string>Forma de argumento</string>
+								<key>fr</key>
+								<string>Forme à argument</string>
+								<key>it</key>
+								<string>Forma con argomento</string>
+								<key>ja</key>
+								<string>引数の形</string>
+								<key>ko</key>
+								<string>인수형</string>
+								<key>nl</key>
+								<string>Argumentvorm</string>
+								<key>pt</key>
+								<string>Forma de argumento</string>
+								<key>pt-PT</key>
+								<string>Forma de argumento</string>
+								<key>ro</key>
+								<string>Formă cu argument</string>
+								<key>zh_CN</key>
+								<string>参数形式</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -18573,6 +22029,33 @@
 								<string>Aldin</string>
 								<key>zh_CN</key>
 								<string>粗体</string>
+							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Argument form</string>
+								<key>de</key>
+								<string>Argumentform</string>
+								<key>es</key>
+								<string>Forma de argumento</string>
+								<key>fr</key>
+								<string>Forme à argument</string>
+								<key>it</key>
+								<string>Forma con argomento</string>
+								<key>ja</key>
+								<string>引数の形</string>
+								<key>ko</key>
+								<string>인수형</string>
+								<key>nl</key>
+								<string>Argumentvorm</string>
+								<key>pt</key>
+								<string>Forma de argumento</string>
+								<key>pt-PT</key>
+								<string>Forma de argumento</string>
+								<key>ro</key>
+								<string>Formă cu argument</string>
+								<key>zh_CN</key>
+								<string>参数形式</string>
 							</dict>
 						</dict>
 						<dict>
@@ -18664,6 +22147,33 @@
 								<key>zh_CN</key>
 								<string>斜体</string>
 							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Argument form</string>
+								<key>de</key>
+								<string>Argumentform</string>
+								<key>es</key>
+								<string>Forma de argumento</string>
+								<key>fr</key>
+								<string>Forme à argument</string>
+								<key>it</key>
+								<string>Forma con argomento</string>
+								<key>ja</key>
+								<string>引数の形</string>
+								<key>ko</key>
+								<string>인수형</string>
+								<key>nl</key>
+								<string>Argumentvorm</string>
+								<key>pt</key>
+								<string>Forma de argumento</string>
+								<key>pt-PT</key>
+								<string>Forma de argumento</string>
+								<key>ro</key>
+								<string>Formă cu argument</string>
+								<key>zh_CN</key>
+								<string>参数形式</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -18705,6 +22215,33 @@
 								<string>Înclinat</string>
 								<key>zh_CN</key>
 								<string>倾斜体</string>
+							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Argument form</string>
+								<key>de</key>
+								<string>Argumentform</string>
+								<key>es</key>
+								<string>Forma de argumento</string>
+								<key>fr</key>
+								<string>Forme à argument</string>
+								<key>it</key>
+								<string>Forma con argomento</string>
+								<key>ja</key>
+								<string>引数の形</string>
+								<key>ko</key>
+								<string>인수형</string>
+								<key>nl</key>
+								<string>Argumentvorm</string>
+								<key>pt</key>
+								<string>Forma de argumento</string>
+								<key>pt-PT</key>
+								<string>Forma de argumento</string>
+								<key>ro</key>
+								<string>Formă cu argument</string>
+								<key>zh_CN</key>
+								<string>参数形式</string>
 							</dict>
 						</dict>
 						<dict>
@@ -18831,6 +22368,33 @@
 								<key>zh_CN</key>
 								<string>小型大写</string>
 							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Argument form</string>
+								<key>de</key>
+								<string>Argumentform</string>
+								<key>es</key>
+								<string>Forma de argumento</string>
+								<key>fr</key>
+								<string>Forme à argument</string>
+								<key>it</key>
+								<string>Forma con argomento</string>
+								<key>ja</key>
+								<string>引数の形</string>
+								<key>ko</key>
+								<string>인수형</string>
+								<key>nl</key>
+								<string>Argumentvorm</string>
+								<key>pt</key>
+								<string>Forma de argumento</string>
+								<key>pt-PT</key>
+								<string>Forma de argumento</string>
+								<key>ro</key>
+								<string>Formă cu argument</string>
+								<key>zh_CN</key>
+								<string>参数形式</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -18920,6 +22484,33 @@
 								<string>Roman</string>
 								<key>zh_CN</key>
 								<string>罗马体</string>
+							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Argument form</string>
+								<key>de</key>
+								<string>Argumentform</string>
+								<key>es</key>
+								<string>Forma de argumento</string>
+								<key>fr</key>
+								<string>Forme à argument</string>
+								<key>it</key>
+								<string>Forma con argomento</string>
+								<key>ja</key>
+								<string>引数の形</string>
+								<key>ko</key>
+								<string>인수형</string>
+								<key>nl</key>
+								<string>Argumentvorm</string>
+								<key>pt</key>
+								<string>Forma de argumento</string>
+								<key>pt-PT</key>
+								<string>Forma de argumento</string>
+								<key>ro</key>
+								<string>Formă cu argument</string>
+								<key>zh_CN</key>
+								<string>参数形式</string>
 							</dict>
 						</dict>
 						<dict>
@@ -19011,6 +22602,33 @@
 								<key>zh_CN</key>
 								<string>无衬线</string>
 							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Argument form</string>
+								<key>de</key>
+								<string>Argumentform</string>
+								<key>es</key>
+								<string>Forma de argumento</string>
+								<key>fr</key>
+								<string>Forme à argument</string>
+								<key>it</key>
+								<string>Forma con argomento</string>
+								<key>ja</key>
+								<string>引数の形</string>
+								<key>ko</key>
+								<string>인수형</string>
+								<key>nl</key>
+								<string>Argumentvorm</string>
+								<key>pt</key>
+								<string>Forma de argumento</string>
+								<key>pt-PT</key>
+								<string>Forma de argumento</string>
+								<key>ro</key>
+								<string>Formă cu argument</string>
+								<key>zh_CN</key>
+								<string>参数形式</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -19101,6 +22719,33 @@
 								<key>zh_CN</key>
 								<string>TT</string>
 							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Argument form</string>
+								<key>de</key>
+								<string>Argumentform</string>
+								<key>es</key>
+								<string>Forma de argumento</string>
+								<key>fr</key>
+								<string>Forme à argument</string>
+								<key>it</key>
+								<string>Forma con argomento</string>
+								<key>ja</key>
+								<string>引数の形</string>
+								<key>ko</key>
+								<string>인수형</string>
+								<key>nl</key>
+								<string>Argumentvorm</string>
+								<key>pt</key>
+								<string>Forma de argumento</string>
+								<key>pt-PT</key>
+								<string>Forma de argumento</string>
+								<key>ro</key>
+								<string>Formă cu argument</string>
+								<key>zh_CN</key>
+								<string>参数形式</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -19157,6 +22802,33 @@
 							<string>Typeface.7/textup</string>
 							<key>TitleBase</key>
 							<string>\textup</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Argument form</string>
+								<key>de</key>
+								<string>Argumentform</string>
+								<key>es</key>
+								<string>Forma de argumento</string>
+								<key>fr</key>
+								<string>Forme à argument</string>
+								<key>it</key>
+								<string>Forma con argomento</string>
+								<key>ja</key>
+								<string>引数の形</string>
+								<key>ko</key>
+								<string>인수형</string>
+								<key>nl</key>
+								<string>Argumentvorm</string>
+								<key>pt</key>
+								<string>Forma de argumento</string>
+								<key>pt-PT</key>
+								<string>Forma de argumento</string>
+								<key>ro</key>
+								<string>Formă cu argument</string>
+								<key>zh_CN</key>
+								<string>参数形式</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -19247,6 +22919,33 @@
 								<key>zh_CN</key>
 								<string>中等粗细</string>
 							</dict>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Argument form</string>
+								<key>de</key>
+								<string>Argumentform</string>
+								<key>es</key>
+								<string>Forma de argumento</string>
+								<key>fr</key>
+								<string>Forme à argument</string>
+								<key>it</key>
+								<string>Forma con argomento</string>
+								<key>ja</key>
+								<string>引数の形</string>
+								<key>ko</key>
+								<string>인수형</string>
+								<key>nl</key>
+								<string>Argumentvorm</string>
+								<key>pt</key>
+								<string>Forma de argumento</string>
+								<key>pt-PT</key>
+								<string>Forma de argumento</string>
+								<key>ro</key>
+								<string>Formă cu argument</string>
+								<key>zh_CN</key>
+								<string>参数形式</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -19303,6 +23002,33 @@
 							<string>Typeface.9/textnormal</string>
 							<key>TitleBase</key>
 							<string>\textnormal</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Argument form</string>
+								<key>de</key>
+								<string>Argumentform</string>
+								<key>es</key>
+								<string>Forma de argumento</string>
+								<key>fr</key>
+								<string>Forme à argument</string>
+								<key>it</key>
+								<string>Forma con argomento</string>
+								<key>ja</key>
+								<string>引数の形</string>
+								<key>ko</key>
+								<string>인수형</string>
+								<key>nl</key>
+								<string>Argumentvorm</string>
+								<key>pt</key>
+								<string>Forma de argumento</string>
+								<key>pt-PT</key>
+								<string>Forma de argumento</string>
+								<key>ro</key>
+								<string>Formă cu argument</string>
+								<key>zh_CN</key>
+								<string>参数形式</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -19535,6 +23261,33 @@
 							<string>Typeface.12/text</string>
 							<key>TitleBase</key>
 							<string>\text</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Text in math</string>
+								<key>de</key>
+								<string>Text in Formeln</string>
+								<key>es</key>
+								<string>Texto en fórmulas</string>
+								<key>fr</key>
+								<string>Texte dans les formules</string>
+								<key>it</key>
+								<string>Testo nelle formule</string>
+								<key>ja</key>
+								<string>数式の中の文字</string>
+								<key>ko</key>
+								<string>수식 속 텍스트</string>
+								<key>nl</key>
+								<string>Tekst in formules</string>
+								<key>pt</key>
+								<string>Texto em fórmulas</string>
+								<key>pt-PT</key>
+								<string>Texto em fórmulas</string>
+								<key>ro</key>
+								<string>Text în formule</string>
+								<key>zh_CN</key>
+								<string>公式中的文字</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -19674,6 +23427,33 @@
 							<string>Typeface.15/mathit</string>
 							<key>TitleBase</key>
 							<string>\mathit</string>
+							<key>Usage</key>
+							<dict>
+								<key>Base</key>
+								<string>Italic for words in math</string>
+								<key>de</key>
+								<string>Kursiv für Wörter in Formeln</string>
+								<key>es</key>
+								<string>Cursiva para palabras en fórmulas</string>
+								<key>fr</key>
+								<string>Italique pour les mots des formules</string>
+								<key>it</key>
+								<string>Corsivo per parole nelle formule</string>
+								<key>ja</key>
+								<string>数式の中の語のイタリック</string>
+								<key>ko</key>
+								<string>수식 속 단어의 이탤릭</string>
+								<key>nl</key>
+								<string>Cursief voor woorden in formules</string>
+								<key>pt</key>
+								<string>Itálico para palavras em fórmulas</string>
+								<key>pt-PT</key>
+								<string>Itálico para palavras em fórmulas</string>
+								<key>ro</key>
+								<string>Italic pentru cuvinte în formule</string>
+								<key>zh_CN</key>
+								<string>公式中单词的斜体</string>
+							</dict>
 						</dict>
 						<dict>
 							<key>Command</key>
@@ -20747,7 +24527,7 @@
 		<key>BaseCommit</key>
 		<string>cc3d59308</string>
 		<key>Layout</key>
-		<string>第26版</string>
+		<string>第27版</string>
 	</dict>
 	<key>Survey</key>
 	<array>

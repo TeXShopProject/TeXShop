@@ -160,6 +160,12 @@ static void CheckTitles(void)
 {
 	Check([TSLaTeXPanelInsertedName(@"\\begin{figure}x") isEqual:@"figure"] && [TSLaTeXPanelInsertedName(@"\\section*{#SEL#}") isEqual:@"\\section*"]
 		  && TSLaTeXPanelInsertedName(@"\\café") == nil && TSLaTeXPanelInsertedName(@"plain") == nil, @"titles: the name of what a text inserts");
+	// A text of more commands than one is not named by the first; the arguments of one command are its own.
+	Check(TSLaTeXPanelInsertedName(@"\\bigl(#SEL##INS#\\bigr)") == nil && TSLaTeXPanelInsertedName(@"\\left\\{#SEL#\\right.") == nil
+		  && TSLaTeXPanelInsertedName(@"\\bigl[#SEL#\\bigr]") == nil && TSLaTeXPanelInsertedName(@"\\langle #SEL#\\rangle ") == nil
+		  && [TSLaTeXPanelDerivedTitle(@"\\bigl(#SEL##INS#\\bigr)") isEqual:@"\\bigl(\\bigr)"]
+		  && [TSLaTeXPanelInsertedName(@"\\sqrt[\u2022]{#SEL#}") isEqual:@"\\sqrt"] && [TSLaTeXPanelInsertedName(@"\\frac{\\alpha}{\u2022}") isEqual:@"\\frac"]
+		  && [TSLaTeXPanelInsertedName(@"\\includegraphics[width=\\linewidth]{#SEL#}") isEqual:@"\\includegraphics"], @"titles: a text of more commands than one is not named by the first");
 	Check([TSLaTeXPanelTextTitle(@"abcdefghijklmnop") isEqual:@"abcdefghijkl…"] && [TSLaTeXPanelTextTitle(@"abcdefghijkl") isEqual:@"abcdefghijkl"], @"titles: 12 visible characters, … only when more follow");
 	Check([TSLaTeXPanelTextTitle(@"  \n​\t\n  ab c  \nlater") isEqual:@"ab c"], @"titles: the first line with visible characters, without invisible ones at its ends");
 	Check([TSLaTeXPanelTextTitle(@"#SEL##INS#") isEqual:@"#SEL##INS#"] && TSLaTeXPanelTextTitle(@" \n ") == nil, @"titles: tokens alone, or blank");
@@ -1438,7 +1444,8 @@ static void CheckThirteenthAudit(void)
 }
 
 // The bracket keys of the first row of the Symbols page (tags 0-7): six shapes each that put the selection or the
-// insertion point between the halves, their pictures and names; tags 8 and 9 \cdots and \vdots.
+// insertion point between the halves, \left … \right first in the menu (as the in-house version), their pictures and
+// names; tags 8 and 9 \cdots and \vdots.
 static void CheckBracketKeys(void)
 {
 	NSArray<NSArray<NSString *> *> *halves = @[@[@"(", @")"], @[@"\\{", @"\\}"], @[@"[", @"]"], @[@"\\langle", @"\\rangle"],
@@ -1449,6 +1456,8 @@ static void CheckBracketKeys(void)
 	NSArray<NSString *> *firstNames = @[@"paren", @"shape", @"bracket", @"langle", @"lvert", @"lVert", @"lfloor", @"lceil"];
 	NSArray<NSArray<NSString *> *> *sizes = @[@[@"", @"", @""], @[@"bigl", @"\\bigl", @"\\bigr"], @[@"Bigl", @"\\Bigl", @"\\Bigr"],
 		@[@"biggl", @"\\biggl", @"\\biggr"], @[@"Biggl", @"\\Biggl", @"\\Biggr"], @[@"left", @"\\left", @"\\right"]];
+	// The place of each shape in the menu: \left … \right, the plain one, then \big to \Bigg.
+	NSArray<NSNumber *> *order = @[@5, @0, @1, @2, @3, @4];
 	BOOL (^letterEnd)(NSString *) = ^BOOL(NSString *text) { return [[NSCharacterSet letterCharacterSet] characterIsMember:[text characterAtIndex:[text length] - 1]]; };
 	for (NSUInteger tag = 0; tag < 8; tag++) {
 		NSString *identifier = [NSString stringWithFormat:@"Symbols.%lu", (unsigned long)tag];
@@ -1456,8 +1465,9 @@ static void CheckBracketKeys(void)
 		BOOL ok = [[Catalog buttonIdentifierOfTag:(NSInteger)tag inGroup:@"Symbols"] isEqual:identifier] && [Catalog tagOfButton:identifier] == (NSInteger)tag
 			&& button.shapes.count == 6;
 		NSMutableArray<NSString *> *names = [NSMutableArray array];
-		for (NSUInteger i = 0; ok && i < 6; i++) {
-			TSLaTeXPanelShape *shape = button.shapes[i];
+		for (NSUInteger place = 0; ok && place < 6; place++) {
+			TSLaTeXPanelShape *shape = button.shapes[place];
+			NSUInteger i = [order[place] unsignedIntegerValue];
 			NSArray<NSString *> *pair = i == 0 ? plain[tag] : halves[tag];
 			// A space after a half that ends in a letter, so that a selected word does not join its name.
 			NSString *open = letterEnd(pair[0]) ? [pair[0] stringByAppendingString:@" "] : pair[0], *close = letterEnd(pair[1]) ? [pair[1] stringByAppendingString:@" "] : pair[1];
@@ -1472,12 +1482,14 @@ static void CheckBracketKeys(void)
 		ok = ok && [[NSSet setWithArray:names] count] == 6;
 		for (NSUInteger i = 0; ok && i < 6; i++)
 			ok = [names[i] isEqual:TSLaTeXPanelShapeName(button.shapes[i].command)] && ![names[i] containsString:@"#"];
+		// The face is the plain shape still, the default.
 		TSLaTeXPanelFace *face = [Catalog faceOfButton:button language:nil];
-		ok = ok && [face.pictureName isEqual:button.shapes[0].pictureName] && face.enabled
-			&& [face.accessibilityLabel isEqual:[Catalog nameOfShape:button.shapes[0] language:nil]];
+		ok = ok && [button.defaultShape.identifier isEqual:[NSString stringWithFormat:@"%@/%@", identifier, firstNames[tag]]]
+			&& [face.pictureName isEqual:button.defaultShape.pictureName] && face.enabled
+			&& [face.accessibilityLabel isEqual:[Catalog nameOfShape:button.defaultShape language:nil]];
 		Check(ok, [NSString stringWithFormat:@"brackets: %@ at tag %lu has the six shapes of %@ %@, their pictures and names %@", identifier, (unsigned long)tag, halves[tag][0], halves[tag][1], names]);
 	}
-	Check([[ShapeIDs([Catalog defaultButtonWithIdentifier:@"Symbols.0"]) componentsJoinedByString:@" "] isEqual:@"Symbols.0/paren Symbols.0/bigl Symbols.0/Bigl Symbols.0/biggl Symbols.0/Biggl Symbols.0/left"]
+	Check([[ShapeIDs([Catalog defaultButtonWithIdentifier:@"Symbols.0"]) componentsJoinedByString:@" "] isEqual:@"Symbols.0/left Symbols.0/paren Symbols.0/bigl Symbols.0/Bigl Symbols.0/biggl Symbols.0/Biggl"]
 		  && [TSLaTeXPanelShapeName(@"\\bigl(#SEL##INS#\\bigr)") isEqual:@"\\bigl(\\bigr)"] && [TSLaTeXPanelShapeName(@"(#SEL##INS#)") isEqual:@"()"],
 		  @"brackets: the identifiers of the shapes, and names such as () and \\bigl(\\bigr)");
 	Check([[Catalog buttonIdentifierOfTag:51 inGroup:@"Symbols"] isEqual:@"Symbols.51"] && [[Catalog buttonIdentifierOfTag:52 inGroup:@"Symbols"] isEqual:@"Symbols.52"]
