@@ -7,12 +7,12 @@
 <main class="archive-content whats-new">
 <h1>TeXShop 6の新機能</h1>
 <p class="whats-new-download"><a class="download" href="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.00/TeXShop-6.00.zip">TeXShop 6.00 をダウンロード</a></p>
-<p class="lead">新しいTeXShop 6では、設定画面をmacOSの「システム設定」風に再設計しました。あらゆるキーバインドがカスタマイズできるようになったほか、LaTeXの構文を考慮するスペルチェッカを搭載。また、新設計の検索パネルは、複数置換機能や、同じルートファイルを持つファイル群をまとめて検索・置換する機能も搭載しました。TeXのパスの自動設定機能およびプロファイルによるエンジン設定機能により、初期セットアップも容易になりました。文字数などを常時表示できるステータスバーも搭載。PDFのダークプレビューにも対応。多数の新テーマが同梱されるとともに、アプリのアイコンも、macOS 26 Tahoe以降の新しいデザインコードに対応した新デザインになりました。</p>
+<p class="lead">新しいTeXShop 6では、設定画面をmacOSの<code>システム設定</code>風に再設計しました。あらゆるキーバインドがカスタマイズできるようになったほか、LaTeXの構文を考慮するスペルチェッカを搭載。また、新設計の検索パネルは、複数置換機能や、同じルートファイルを持つファイル群をまとめて検索・置換する機能も搭載しました。TeXのパスの自動設定機能およびプロファイルによるエンジン設定機能により、初期セットアップも容易になりました。文字数などを常時表示できるステータスバーも搭載。PDFのダークプレビューにも対応。多数の新テーマが同梱されるとともに、アプリのアイコンも、macOS 26 Tahoe以降の新しいデザインコードに対応した新デザインになりました。</p>
 <nav class="whats-new-contents" aria-label="目次"><ul><li><a href="#settings">新しく設計し直された設定画面</a></li><li><a href="#shortcuts">あらゆるキーバインドをカスタマイズ</a></li><li><a href="#latex-panel">LaTeXパネルを大幅に刷新</a></li><li><a href="#spell-checking">LaTeXの構文を考慮するスペルチェック</a></li><li><a href="#find-panel">新しい検索パネル</a></li><li><a href="#multiple-replace">複数置換</a></li><li><a href="#texroot-search">同じルートファイルを持つファイル群の一括検索・置換</a></li><li><a href="#status-bar">ステータスバーを新設</a></li><li><a href="#detect-paths">TeXとGhostscriptのパスを自動で設定</a></li><li><a href="#engine-profiles">エンジンのプロファイル機能</a></li><li><a href="#line-numbers">行番号で行を選択</a></li><li><a href="#toolbar-buttons">表示形式を容易に変えられる新しいボタン</a></li><li><a href="#dark-preview">PDFのダークプレビューに対応</a></li><li><a href="#themes">多数の新テーマを同梱</a></li><li><a href="#theme-button">テーマ切り替えボタンを設置</a></li><li><a href="#look">新しいアイコン</a></li><li><a href="#other-changes">そのほかの変更</a></li><li><a href="#changes-in-behavior">以前の版からの動作の変更</a></li></ul></nav>
 <section class="feature-list" aria-label="主な変更">
 <article class="feature" id="settings"><div class="feature-text"><h2>新しく設計し直された設定画面</h2><p>サイドバーと検索欄を備えた、新しい設定画面になりました。</p></div><figure><img class="shot-light" src="assets/whats-new/ja/settings.png" width="600" height="450" alt="分類のサイドバーと「一般」を示す設定画面"><img loading="lazy" class="shot-dark" src="assets/whats-new/ja/settings-dark.png" width="600" height="450" alt="分類のサイドバーと「一般」を示す設定画面"></figure></article>
 <article class="feature" id="shortcuts"><div class="feature-text"><h2>あらゆるキーバインドをカスタマイズ</h2><p>メニューとマクロのショートカット、キーバインドを自由にカスタマイズできます。</p></div><figure><img class="shot-light" src="assets/whats-new/ja/menu-shortcuts.png" width="600" height="450" alt="「タイプセット」で検索したメニューのショートカットの一覧" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/menu-shortcuts-dark.png" width="600" height="450" alt="「タイプセット」で検索したメニューのショートカットの一覧" loading="lazy"><figcaption>メニューのショートカット</figcaption></figure><figure><img class="shot-light" src="assets/whats-new/ja/key-bindings.png" width="600" height="450" alt="選択中の文字列や出力後のカーソル位置を入力したキーバインドの一覧と、ペーストした文字列にも適用する行の「ペースト」のチェック" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/key-bindings-dark.png" width="600" height="450" alt="選択中の文字列や出力後のカーソル位置を入力したキーバインドの一覧と、ペーストした文字列にも適用する行の「ペースト」のチェック" loading="lazy"><figcaption>キーバインド</figcaption></figure><figure><img class="shot-light" src="assets/release-notes/ja/macro-editor.png" width="585" height="452" alt="マクロの一覧をサイドバーに表示し、プレースホルダをタグで示すTeXのマクロと、Commandなしのショートカットを示すマクロエディタ" loading="lazy"><img class="shot-dark" src="assets/release-notes/ja/macro-editor-dark.png" width="585" height="452" alt="マクロの一覧をサイドバーに表示し、プレースホルダをタグで示すTeXのマクロと、Commandなしのショートカットを示すマクロエディタ" loading="lazy"><figcaption>マクロエディタ</figcaption></figure></article>
-<article class="feature" id="latex-panel"><div class="feature-text"><h2>LaTeXパネルを大幅に刷新</h2><p>よく使うコマンドをワンクリックで入力できるLaTeXパネル。内容を自由にカスタマイズできるようになりました。</p></div><figure><img class="shot-light" src="assets/whats-new/ja/latex-panel.png" width="486" height="605" alt="数学記号と関数のページを示すLaTeXパネル" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/latex-panel-dark.png" width="486" height="605" alt="数学記号と関数のページを示すLaTeXパネル" loading="lazy"><figcaption>LaTeXパネル</figcaption></figure><figure><img class="shot-light" src="assets/whats-new/ja/latex-panel-settings.png" width="600" height="530" alt="分数のボタンを選択し、その字形と挿入される文字列、「試し書き」の欄を示す設定の「LaTeXパネル」" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/latex-panel-settings-dark.png" width="600" height="530" alt="分数のボタンを選択し、その字形と挿入される文字列、「試し書き」の欄を示す設定の「LaTeXパネル」" loading="lazy"><figcaption>設定の「LaTeXパネル」</figcaption></figure></article>
+<article class="feature" id="latex-panel"><div class="feature-text"><h2>LaTeXパネルを大幅に刷新</h2><p>よく使うコマンドをワンクリックで入力できるLaTeXパネル。内容を自由にカスタマイズできるようになりました。</p></div><figure><img class="shot-light" src="assets/whats-new/ja/latex-panel.png" width="486" height="605" alt="数学記号と関数のページを示すLaTeXパネル" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/latex-panel-dark.png" width="486" height="605" alt="数学記号と関数のページを示すLaTeXパネル" loading="lazy"><figcaption>LaTeXパネル</figcaption></figure><figure><img class="shot-light" src="assets/whats-new/ja/latex-panel-settings.png" width="600" height="530" alt="分数のボタンを選択し、その字形と挿入される文字列、「試し書き」の欄を示す設定の「LaTeXパネル」" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/latex-panel-settings-dark.png" width="600" height="530" alt="分数のボタンを選択し、その字形と挿入される文字列、「試し書き」の欄を示す設定の「LaTeXパネル」" loading="lazy"><figcaption>設定の<code>LaTeXパネル</code></figcaption></figure></article>
 <article class="feature" id="spell-checking"><div class="feature-text"><h2>LaTeXの構文を考慮するスペルチェック</h2><p>TeXの命令や数式、コメントを除外して、本文だけをスペルチェックできます。</p></div><figure><img class="shot-light" src="assets/whats-new/ja/spell.png" width="902" height="430" alt="LaTeXのソースの本文でマークされた2つの綴りの誤りと、「すべて変更」の欄に候補が入力されたスペルのパネル" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/spell-dark.png" width="902" height="430" alt="LaTeXのソースの本文でマークされた2つの綴りの誤りと、「すべて変更」の欄に候補が入力されたスペルのパネル" loading="lazy"></figure></article>
 <article class="feature" id="find-panel"><div class="feature-text"><h2>新しい検索パネル</h2><p>正規表現を使える新しい検索パネルで、すべての一致を一覧にしたり、ハイライトしたりできます。</p></div><figure><img class="shot-light" src="assets/whats-new/ja/advanced-find.png" width="600" height="449" alt="正規表現を入力した新しい検索パネルと、すべての一致の一覧、ソースで強調された一致" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/advanced-find-dark.png" width="600" height="449" alt="正規表現を入力した新しい検索パネルと、すべての一致の一覧、ソースで強調された一致" loading="lazy"></figure></article>
 <article class="feature" id="multiple-replace"><div class="feature-text"><h2>複数置換</h2><p>検索と置換の組をいくつも登録して、まとめて置換できます。</p></div><figure><img class="shot-light" src="assets/release-notes/ja/multiple-replace.png" width="600" height="264" alt="検索と置換の組を4つ並べた複数置換のウインドウ" loading="lazy"><img class="shot-dark" src="assets/release-notes/ja/multiple-replace-dark.png" width="600" height="264" alt="検索と置換の組を4つ並べた複数置換のウインドウ" loading="lazy"></figure></article>
@@ -25,7 +25,7 @@
 <article class="feature" id="dark-preview"><div class="feature-text"><h2>PDFのダークプレビューに対応</h2><p>プレビューのツールバーから、PDFのページを暗い色で表示するダークプレビューに切り替えられます。</p></div><figure><img class="shot-light" src="assets/whats-new/ja/dark-preview.png" width="760" height="656" alt="プレビューのツールバーで開いた「外観」のメニュー。システム、ライト、ダークのうち、ダークにポインタがあり、PDFのページが暗い色で表示されている" loading="lazy"><img loading="lazy" class="shot-dark" src="assets/whats-new/ja/dark-preview-dark.png" width="760" height="656" alt="プレビューのツールバーで開いた「外観」のメニュー。システム、ライト、ダークのうち、ダークにポインタがあり、PDFのページが暗い色で表示されている"></figure></article>
 <article class="feature" id="themes"><div class="feature-text"><h2>多数の新テーマを同梱</h2><p>25種類の新しいテーマを同梱しました。適用前にプレビューできます。</p></div><figure><img class="shot-light" src="assets/whats-new/ja/themes.png" width="832" height="321" alt="設定の「テーマ」に並ぶ新しいテーマの一覧と、選択したHandbill (Light)の見本" loading="lazy"><img loading="lazy" class="shot-dark" src="assets/whats-new/ja/themes-dark.png" width="832" height="321" alt="設定の「テーマ」に並ぶ新しいテーマの一覧と、選択したGrove (Dark)の見本"></figure></article>
 <article class="feature" id="theme-button"><div class="feature-text"><h2>テーマ切り替えボタンを設置</h2><p>ライト・ダークそれぞれでのデフォルトテーマ設定に加え、そのウインドウ内だけでの一時的なテーマ変更も可能になりました。多数の書類を同時に開いているとき、それらを見た目で区別するのに役立ちます。</p></div><figure><img class="shot-light" src="assets/whats-new/ja/theme-button.png" width="820" height="505" alt="ソースのツールバーで開いた「テーマ」のメニュー。Chalkboardにポインタがあり、ソースが一時的にChalkboardで表示されている" loading="lazy"><img loading="lazy" class="shot-dark" src="assets/whats-new/ja/theme-button-dark.png" width="820" height="505" alt="ソースのツールバーで開いた「テーマ」のメニュー。Chalkboardにポインタがあり、ソースが一時的にChalkboardで表示されている"></figure></article>
-<article class="feature" id="look"><div class="feature-text"><h2>新しいアイコン</h2><p>macOS 26 Tahoe以降のデザインに合わせた、新しいアイコンを搭載しました。さらに、起動中のDockのアイコンは、「設定」→「一般」で懐かしのデザインに戻せます。</p></div><figure><img class="shot-light" src="assets/whats-new/ja/dock-icons.png" width="600" height="450" alt="設定の「一般」の「起動中のDockアイコン」。2000年から使われてきた4つのデザインと、新しいアイコン" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/dock-icons-dark.png" width="600" height="450" alt="設定の「一般」の「起動中のDockアイコン」。2000年から使われてきた4つのデザインと、新しいアイコン" loading="lazy"></figure></article>
+<article class="feature" id="look"><div class="feature-text"><h2>新しいアイコン</h2><p>macOS 26 Tahoe以降のデザインに合わせた、新しいアイコンを搭載しました。さらに、起動中のDockのアイコンは、<code>設定 › 一般</code>で懐かしのデザインに戻せます。</p></div><figure><img class="shot-light" src="assets/whats-new/ja/dock-icons.png" width="600" height="450" alt="設定の「一般」の「起動中のDockアイコン」。2000年から使われてきた4つのデザインと、新しいアイコン" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/dock-icons-dark.png" width="600" height="450" alt="設定の「一般」の「起動中のDockアイコン」。2000年から使われてきた4つのデザインと、新しいアイコン" loading="lazy"></figure></article>
 </section>
 <h2 id="other-changes">そのほかの変更</h2>
 <ul>
@@ -33,30 +33,30 @@
 <li>分割したプレビューウインドウで、リンク先をもう一方に表示できるようになりました。</li>
 <li>プレビューの倍率を、ページの内容の幅に合わせ続けられるようになりました。</li>
 <li>Command＋0で、書類のコンソールと元のウインドウを切り替えられます。</li>
-<li>編集メニューに「文字種一括変換」「Unicode正規化」「クリップボードと交換」を追加しました。</li>
+<li>編集メニューに<code>文字種一括変換</code>・<code>Unicode正規化</code>・<code>クリップボードと交換</code>を追加しました。</li>
 <li>ソースコードをシンタックスハイライトを含んだリッチテキストとしてコピーする機能が追加されました。</li>
 <li>ソースコードの文字コード自動判定機能を搭載しました。</li>
 <li>高度な文字カウントが可能な統計パネルを搭載しました。</li>
 <li>ヘルプをフランス語・イタリア語・オランダ語・ポルトガル語・ルーマニア語・簡体字中国語でも閲覧できるようにしました。</li>
-<li>「実験」機能で、同フォルダ内の画像の使用や、書類内の相互参照が可能となりました。</li>
-<li>「プレビュー」→「ページボックス」で、ページのMediaBoxやCropBoxなどを表示・プリントできるようになりました。</li>
-<li>「ファイル」→「Finderに表示」で、ウインドウのファイルをFinderで選択できるようになりました。</li>
+<li><code>実験</code>機能で、同フォルダ内の画像の使用や、書類内の相互参照が可能となりました。</li>
+<li><code>プレビュー › ページボックス</code>で、ページのMediaBoxやCropBoxなどを表示・プリントできるようになりました。</li>
+<li><code>ファイル › Finderに表示</code>で、ウインドウのファイルをFinderで選択できるようになりました。</li>
 <li>コンソールに、ログファイルをFinderで選択するボタンを追加しました。</li>
-<li>ソースにファイルをドロップしたときに挿入する文字列を、「設定」→「エディタ」で拡張子ごとに設定できるようになりました。</li>
+<li>ソースにファイルをドロップしたときに挿入する文字列を、<code>設定 › エディタ</code>で拡張子ごとに設定できるようになりました。</li>
 </ul>
 <h2 id="changes-in-behavior">以前の版からの動作の変更</h2>
 <ul>
-<li>LaTeXの構文を考慮するスペルチェックが初めから有効です。「設定」→「スペルチェック」で従来の方式に切り替えられます。</li>
-<li>検索パネルは新しい検索パネルになります。「設定」→「エディタ」で元に戻せます。</li>
-<li>「設定プロファイル」は、「設定」→「タイプセット」の「エンジンのプロファイル」に置き換わりました。</li>
-<li>「デフォルトのコマンド」は「新しい書類のタイプセット」に、「利用するコマンド」は「エンジンファイル」になりました。</li>
+<li>LaTeXの構文を考慮するスペルチェックが初めから有効です。<code>設定 › スペルチェック</code>で従来の方式に切り替えられます。</li>
+<li>検索パネルは新しい検索パネルになります。<code>設定 › エディタ</code>で元に戻せます。</li>
+<li><code>設定プロファイル</code>は、<code>設定 › タイプセット</code>の<code>エンジンのプロファイル</code>に置き換わりました。</li>
+<li><code>デフォルトのコマンド</code>は<code>新しい書類のタイプセット</code>に、<code>利用するコマンド</code>は<code>エンジンファイル</code>になりました。</li>
 <li>単ページ・見開き表示では、上下矢印キーでページを移動せず、ページの中をスクロールします。</li>
-<li>macOSの「システム設定」で登録したTeXShopのショートカットは、「設定」→「キーボード」で設定し直してください。</li>
-<li>マークの操作は「編集」→「マーク」に、「スタイルファイルを開く」は「ファイル」メニューに移動しました。</li>
-<li>ソースウインドウのツールバーの「索引の色づけ」は、「ソース」メニューの「索引をハイライト」に移動しました。</li>
-<li>注釈パネルは、プレビューウインドウの注釈ツールバーになりました。「プレビュー」→「注釈ツールバーを表示」で表示します。</li>
-<li>「タイプセットを中断」は「タイプセット」メニューに移動しました。</li>
-<li>「拡大」「縮小」は、100、110、125、150、200 %のような切りのよい倍率で段階的に変化します。</li>
+<li>macOSの<code>システム設定</code>で登録したTeXShopのショートカットは、<code>設定 › キーボード</code>で設定し直してください。</li>
+<li>マークの操作は<code>編集 › マーク</code>に、<code>スタイルファイルを開く</code>は<code>ファイル</code>メニューに移動しました。</li>
+<li>ソースウインドウのツールバーの<code>索引の色づけ</code>は、<code>ソース</code>メニューの<code>索引をハイライト</code>に移動しました。</li>
+<li>注釈パネルは、プレビューウインドウの注釈ツールバーになりました。<code>プレビュー › 注釈ツールバーを表示</code>で表示します。</li>
+<li><code>タイプセットを中断</code>は<code>タイプセット</code>メニューに移動しました。</li>
+<li><code>拡大</code>・<code>縮小</code>は、100、110、125、150、200 %のような切りのよい倍率で段階的に変化します。</li>
 </ul>
 <p class="all-changes"><a href="release-notes-ja.html#v6.00">すべての変更点と、以前の動作に戻す方法は、変更履歴にあります</a></p>
 </main>
