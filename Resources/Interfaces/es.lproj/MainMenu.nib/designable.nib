@@ -203,7 +203,7 @@
                                     <action selector="convertTiff:" target="-1" id="1024"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Borrar archivos aux" keyEquivalent="a" id="620" identifier="TSShortcut.trashAUXFiles:.0">
+                            <menuItem title="Borrar archivos auxiliares" keyEquivalent="a" id="620" identifier="TSShortcut.trashAUXFiles:.0">
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
                                 <connections>
                                     <action selector="trashAUXFiles:" target="-1" id="621"/>
@@ -915,7 +915,7 @@
                                     <action selector="doTypeset:" target="-1" id="464"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Borrar archivos aux y componer" tag="-2" alternate="YES" keyEquivalent="t" id="1029" identifier="TSShortcut.doTypeset:.-2">
+                            <menuItem title="Borrar archivos auxiliaresiliares y componer" tag="-2" alternate="YES" keyEquivalent="t" id="1029" identifier="TSShortcut.doTypeset:.-2">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="doTypeset:" target="-1" id="1030"/>

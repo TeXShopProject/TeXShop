@@ -155,7 +155,7 @@ for wrapper in wrappers:
         if wrapper.parts[-2:] == ('nl.lproj', 'MainMenu.nib'):
             nl_main_compiled = True
             if mutation == 'compiled':
-                texts.append(' Wis Aux-bestanden & Zet')
+                texts.append(' Wis hulpbestanden & Zet')
         compiled += 1
         for text in texts:
             if stray(text) and normal(text) in menu_titles and text not in written:
