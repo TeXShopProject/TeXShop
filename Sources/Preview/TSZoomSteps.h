@@ -62,4 +62,10 @@ static inline NSInteger TSZoomStepperDirection(id _Nullable stepper)
     return value > 1 ? 1 : value < 1 ? -1 : 0;
 }
 
+// The magnification field of the Preview and image window toolbars: a magnification typed in it
+// is applied also when the field is left with Tab or a click elsewhere, as Return applies it, so
+// that the field never shows a magnification that is not the one in use. Leaving the field
+// without typing in it changes nothing. Defined in MyPDFKitView.m; a field is prepared once.
+void TSApplyMagnificationFieldWhenLeft(NSTextField * _Nullable field);
+
 NS_ASSUME_NONNULL_END

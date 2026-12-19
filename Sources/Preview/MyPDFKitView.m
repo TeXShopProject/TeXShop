@@ -70,6 +70,7 @@
 #import "TSPreviewWindowFocus.h"
 #import "TSPreviewSplitDivider.h"
 #import "TSPreviewAutoscroll.h"
+#import "TSMagnificationFieldWatcher.h"
 
 // PDFView's own handling of a link click, which delegates may replace (see PDFView.h).
 @interface PDFView (TSLinkClick)
@@ -389,6 +390,8 @@ static PDFSelection *TSSelectionInDocument(PDFSelection *selection, PDFDocument 
     TSPrepareZoomStepper(myStepper);
     TSPrepareZoomStepper(smyStepper);
     TSPrepareZoomStepper(myStepper1);
+    TSApplyMagnificationFieldWhenLeft(myScale);
+    TSApplyMagnificationFieldWhenLeft(smyScale);
 }
 
 /*

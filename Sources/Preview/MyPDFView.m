@@ -29,6 +29,7 @@
 #import "TSDocument.h"
 #import "globals.h"
 #import "TSImagePageNavigation.h"
+#import "TSZoomSteps.h"
 #import <Carbon/Carbon.h>
 
 
@@ -110,6 +111,8 @@ NSData *draggedData;
 	// The field takes magnifications up to PDF_MAX_SCALE; the arrows go as far, as in the Preview window.
 	[myStepper setMaxValue: PDF_MAX_SCALE];
 	[myStepper1 setMaxValue: PDF_MAX_SCALE];
+	// A magnification typed in the field is applied also when the field is left (TSZoomSteps.h).
+	TSApplyMagnificationFieldWhenLeft(myScale);
 	// The image follows the Appearance of the Preview (Settings, or the document's own, #84).
 	[[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(imageAppearanceDefaultsChanged:)
 		name: NSUserDefaultsDidChangeNotification object: SUD];
