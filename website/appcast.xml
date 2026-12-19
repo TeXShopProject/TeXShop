@@ -18,7 +18,7 @@ If you use TeXShop 6.00 or a 6.01 prerelease with `Settings › Updates › Upda
 ## Changes since 6.01 RC1
 
 - On macOS 26 and later, the buttons of the console are now rounded Liquid Glass buttons. Suggested by [quark67](https://github.com/quark67) ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
-- The console button that reveals the log file in the Finder is now labeled `.log` with the Finder icon. Suggested by [quark67](https://github.com/quark67) ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
+- The console button that reveals the log file in the Finder is now labeled `.log`. Suggested by [quark67](https://github.com/quark67) ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
 - `File › Show Log File`, which opens the log file in TeXShop, is now labeled `File › Open Log File`. Suggested by [quark67](https://github.com/quark67) ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
 - In German, the Trash Aux Files button of the console is now labeled `Aux-Dateien entfernen` instead of `Aux-Dateien in den Papierkorb legen`.
 - The LaTeX Panel can now be made wider by dragging its sides; the buttons of the lower row widen with it. Suggested by [quark67](https://github.com/quark67) ([#100](https://github.com/TeXShopProject/TeXShop/issues/100)).
