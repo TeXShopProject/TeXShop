@@ -72,6 +72,10 @@ MUTATIONS = {
     'program-list-missing': ('"\\"personallatex\\", \\"metapost\\", \\"metafont\\", \\"context\\"} & engines"', '"\\"personallatex\\", \\"metapost\\"} & engines"'),
     # Encoding without DOSKorean is not recognized.
     'encoding-list-missing': ('@[@"\\"MacKorean\\", \\"DOSKorean\\", \\"UTF-8 Unicode\\"", @"\\"MacKorean\\", \\"UTF-8 Unicode\\""]', '@[@"x", @"y"]'),
+    # Show files of 5.59 and 6.00 RC, whose comment called the PDF a .dvi file, is not recognized.
+    'pdf-comment-missing': ('@[@"the paths of .dvi, .ps, .pdf files.", @"the paths of .dvi, .ps, .dvi files."]', '@[@"x", @"y"]'),
+    # The corrected comment goes to copies under the current name instead of those named Show files.
+    'pdf-comment-wrong-name': ('@{@"name": @"Show Source and PDF in Finder",\n          @"changes"', '@{@"name": @"Show Source and PDF in Finder", @"formerName": @"Show Source and PDF in Finder",\n          @"changes"'),
     # A copy the user renamed is updated too.
     'renamed-copy-updated': ('target[@"formerNames"] == nil || [target[@"formerNames"] containsObject:node[@"name"]]', 'YES'),
     # The macro of 6.00 RC that ran latexinteractive and latex keeps its name and text.
@@ -177,6 +181,33 @@ def check_renamed(tmp, update, former):
         user.write_bytes(plistlib.dumps(all_earlier))
         if update(user, bundled) != len(renamed) or plistlib.loads(user.read_bytes()) != current:
             return '%s: not every unedited renamed macro of 5.59 takes its new name' % kind
+    return None
+
+
+def check_pdf_comment(tmp, update):
+    """The comment of Show Source and PDF in Finder names the .pdf file. A copy under its earlier name Show files,
+    as 5.59 and 6.00 RC bundled it, takes the corrected text with the new name; an unedited copy of 6.00 and 6.01 RC 1,
+    with the earlier comment under the current name, stays as it is."""
+    name = 'Show Source and PDF in Finder'
+    for kind in ('Latex', 'Context'):
+        bundled = root / 'Resources/TeXShop/Macros' / ('Macros_%s.plist' % kind)
+        current = plistlib.loads(bundled.read_bytes())
+        macro = macro_in(current, 'Applescript', name)
+        if macro is None or 'the paths of .dvi, .ps, .pdf files.' not in macro['content']:
+            return '%s: the comment of %s does not name the .pdf file' % (kind, name)
+        earlier_text = macro['content'].replace('the paths of .dvi, .ps, .pdf files.', 'the paths of .dvi, .ps, .dvi files.')
+        for earlier_name, count in (('Show files', 1), (name, 0)):
+            earlier = copy.deepcopy(current)
+            macro_in(earlier, 'Applescript', name).update({'name': earlier_name, 'content': earlier_text})
+            user = tmp / ('%s-pdf-comment.plist' % kind)
+            user.write_bytes(plistlib.dumps(earlier))
+            before = user.read_bytes()
+            if update(user, bundled) != count:
+                return '%s: the copy of %s with the earlier comment was handled wrongly' % (kind, earlier_name)
+            if count == 1 and plistlib.loads(user.read_bytes()) != current:
+                return '%s: Show files with the earlier comment does not become the current %s' % (kind, name)
+            if count == 0 and user.read_bytes() != before:
+                return '%s: the 6.00 copy of %s was written' % (kind, name)
     return None
 
 
@@ -391,7 +422,7 @@ def run(mutation=None):
                 if expected == 1 and find(after, 'My TeX page')['content'] != macro['content']:
                     return 'Latex: a renamed unedited %s did not take the current text' % earlier_name
         problem = (check_renamed(tmp, update, former) or check_typeset_macro(tmp, update, former)
-                   or check_rewritten(tmp, update, former))
+                   or check_rewritten(tmp, update, former) or check_pdf_comment(tmp, update))
         if problem:
             return problem
     return None
@@ -412,7 +443,7 @@ def main():
         sys.exit('FAIL: ' + problem)
     print('PASS: unedited bundled macros of earlier versions open texshop.app or take the reworded TeX Live, Program and Encoding texts after an update (3 earlier addresses, '
           'LaTeX and ConTeXt); the %d renamed macros of 5.59 and 6.00 RC take their new names and keep their keys; '
-          'Close Begin/End of 2009 takes the current text; '
+          'Close Begin/End of 2009 takes the current text; Show files takes the corrected comment of the .pdf file, while copies of 6.00 under the current name stay; '
           'edited and user-renamed macros, other macros, links, binary and broken files are kept' % sum(map(len, RENAMED.values())))
 
 

@@ -2469,7 +2469,7 @@ end tell
 					<key>content</key>
 					<string>--AppleScript direct
 -- #FILEPATH# in the text will be replaced by the path of the document
--- #DVIPATH#, #PSPATH#, #PDFPATH# are also replaced by the paths of .dvi, .ps, .dvi files.  
+-- #DVIPATH#, #PSPATH#, #PDFPATH# are also replaced by the paths of .dvi, .ps, .pdf files.  
 -- to use the path in Finder, use (alias POSIX file filepath)
 -- example: show tex and pdf files in Finder
 

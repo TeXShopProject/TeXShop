@@ -84,7 +84,9 @@ static NSArray<NSArray<NSString *> *> *TSRootFileChanges(void)
 // metafont and context, which typesetting does not know without an engine file of that name, and
 // Encoding offers DOSKorean, as the encoding menus do. Up to 6.00 beta 8, the macros that run the
 // scripts in ~/Library/TeXShop/bin passed file names to the shell unquoted, and the line ending
-// macros ran flip through tcsh. Set Root File… no longer runs Perl (above).
+// macros ran flip through tcsh. Set Root File… no longer runs Perl (above). Up to 6.01 RC 1, a comment of
+// Show Source and PDF in Finder called the PDF a .dvi file; only copies under its earlier name take the
+// corrected text, with the new name.
 // All of these but View TeX Live file were renamed too (below).
 static NSArray<NSDictionary *> *TSRewordedMacros(void)
 {
@@ -104,6 +106,8 @@ static NSArray<NSDictionary *> *TSRewordedMacros(void)
         // as Typeset does (renamed below).
         @{@"name": @"Run Typeset, BibTeX, Then Typeset Twice",
           @"changes": @[@[@"\n\ttypesetinteractive\n", @"\n\tlatexinteractive\n"], @[@"\n\ttypeset\n", @"\n\tlatex\n"]]},
+        @{@"name": @"Show Source and PDF in Finder",
+          @"changes": @[@[@"the paths of .dvi, .ps, .pdf files.", @"the paths of .dvi, .ps, .dvi files."]]},
     ] mutableCopy];
     NSArray *unquoted = @[@[@" & quoted form of baseName", @" & baseName"], @[@" & quoted form of texName", @" & texName"]];
     for (NSString *name in @[@"Run BibTeX, Then pdfLaTeX Twice", @"Run pdfLaTeX, BibTeX, Then pdfLaTeX Twice",
