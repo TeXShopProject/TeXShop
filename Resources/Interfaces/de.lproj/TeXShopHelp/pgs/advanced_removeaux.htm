@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aux-Dateien entfernen</title>
+<title>Hilfsdateien entfernen</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch und Martin Kerz unter der GNU FDL">
-<meta name="description" content="Aux-Dateien in den Papierkorb legen; Aux-Dateien in den Papierkorb legen und setzen; aux; log; Hilfsdateien; OtherTrashExtensions; AggressiveTrashAUX">
+<meta name="description" content="Hilfsdateien in den Papierkorb legen; Hilfsdateien in den Papierkorb legen und setzen; aux; log; Hilfsdateien; OtherTrashExtensions; AggressiveTrashAUX">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -23,7 +23,7 @@
 <li><a href="advanced_Japan.htm">Japanischer Schriftsatz</a></li>
 <li><a href="advanced_root.htm">Die Hauptdatei eines Projekts festlegen</a></li>
 <li><a href="advanced_pdfsync.htm">Quelltext und Vorschau synchronisieren</a></li>
-<li><a href="advanced_removeaux.htm" class="current">Aux-Dateien entfernen</a></li>
+<li><a href="advanced_removeaux.htm" class="current">Hilfsdateien entfernen</a></li>
 <li><a href="advanced_bibtex.htm">BibTeX</a></li>
 <li><a href="advanced_makeindex.htm">MakeIndex</a></li>
 <li><a href="advanced_shellescape.htm">Schutz vor Shell Escape</a></li>
@@ -38,13 +38,13 @@
 </ul>
 </nav>
 <main id="content">
-<h1>Aux-Dateien entfernen</h1>
+<h1>Hilfsdateien entfernen</h1>
 <p>Wenn LaTeX <code>Galois.tex</code> setzt, schreibt es Hilfsdateien wie <code>Galois.aux</code>, <code>Galois.toc</code> und <code>Galois.log</code>, die der nächste Lauf für Querverweise, das Inhaltsverzeichnis und Ähnliches liest. Wird das Setzen mittendrin abgebrochen, etwa nach einem Fehler, können diese Dateien beschädigt zurückbleiben, und der nächste Lauf meldet Fehler, die nicht im Quelltext stehen, oft kurz vor <code>\begin{document}</code>. Die Hilfsdateien in den Papierkorb zu bewegen und erneut zu setzen, behebt das.</p>
 
 <h2>Die Dateien in den Papierkorb bewegen</h2>
 <ul>
-<li>Ablage › Aux-Dateien in den Papierkorb legen (<kbd>⌃⌘A</kbd>) oder die Taste „Aux-Dateien in den Papierkorb legen“ in der Konsole bewegt die Hilfsdateien des Dokuments in den Papierkorb.</li>
-<li>Setzen › Aux-Dateien in den Papierkorb legen und setzen (<kbd>⌥⌘T</kbd>) tut dies und setzt danach. Im Menü „Setzen“ erscheint der Eintrag anstelle von „Setzen“, solange Sie die Wahltaste gedrückt halten.</li>
+<li>Ablage › Hilfsdateien in den Papierkorb legen (<kbd>⌃⌘A</kbd>) oder die Taste „Hilfsdateien entfernen“ in der Konsole bewegt die Hilfsdateien des Dokuments in den Papierkorb.</li>
+<li>Setzen › Hilfsdateien in den Papierkorb legen und setzen (<kbd>⌥⌘T</kbd>) tut dies und setzt danach. Im Menü „Setzen“ erscheint der Eintrag anstelle von „Setzen“, solange Sie die Wahltaste gedrückt halten.</li>
 </ul>
 <p>In den Papierkorb kommen die Dateien im Ordner der Quelltextdatei, die deren Namen und eine der folgenden Endungen haben:</p>
 <pre>4ct  4tc  aux  bcf  blg  brf  css  ent  fdb_latexmk  fff  fls
@@ -56,14 +56,14 @@ ttt  wrm  xref</pre>
 
 <h2>Varianten</h2>
 <ul>
-<li>Halten Sie beim Wählen von „Aux-Dateien in den Papierkorb legen“ oder beim Klicken auf die Taste die Umschalttaste gedrückt, um auch die PDF-Datei des Dokuments in den Papierkorb zu bewegen. Gewöhnlich bleibt das alte PDF erhalten, damit das Vorschaufenster etwas anzeigen kann, wenn das Setzen scheitert.</li>
-<li>Halten Sie beim Wählen von „Aux-Dateien in den Papierkorb legen“ oder beim Klicken auf die Taste die Wahltaste gedrückt, um ein ganzes Projekt aufzuräumen: Jede Datei mit einer der obigen Endungen im Ordner der Hauptdatei und in allen Ordnern darunter kommt in den Papierkorb, gleich wie sie heißt. Damit werden auch die <code>.aux</code>-Dateien entfernt, die <code>\include</code> für Kapitel in Unterordnern schreibt.</li>
+<li>Halten Sie beim Wählen von „Hilfsdateien in den Papierkorb legen“ oder beim Klicken auf die Taste die Umschalttaste gedrückt, um auch die PDF-Datei des Dokuments in den Papierkorb zu bewegen. Gewöhnlich bleibt das alte PDF erhalten, damit das Vorschaufenster etwas anzeigen kann, wenn das Setzen scheitert.</li>
+<li>Halten Sie beim Wählen von „Hilfsdateien in den Papierkorb legen“ oder beim Klicken auf die Taste die Wahltaste gedrückt, um ein ganzes Projekt aufzuräumen: Jede Datei mit einer der obigen Endungen im Ordner der Hauptdatei und in allen Ordnern darunter kommt in den Papierkorb, gleich wie sie heißt. Damit werden auch die <code>.aux</code>-Dateien entfernt, die <code>\include</code> für Kapitel in Unterordnern schreibt.</li>
 </ul>
 <p>Zwei versteckte Einstellungen ändern das Verhalten. Um der Liste Endungen hinzuzufügen, etwa <code>dvi</code>, geben Sie im Terminal ein:</p>
 <pre>defaults write TeXShop OtherTrashExtensions -array-add "dvi"</pre>
 <p>und um zur Standardliste zurückzukehren:</p>
 <pre>defaults write TeXShop OtherTrashExtensions -array</pre>
-<p>Um das Verhalten mit der Wahltaste zum Standardverhalten von „Aux-Dateien in den Papierkorb legen“ zu machen:</p>
+<p>Um das Verhalten mit der Wahltaste zum Standardverhalten von „Hilfsdateien in den Papierkorb legen“ zu machen:</p>
 <pre>defaults write TeXShop AggressiveTrashAUX YES</pre>
 </main>
 </body>

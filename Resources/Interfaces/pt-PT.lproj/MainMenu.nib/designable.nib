@@ -915,7 +915,7 @@
                                     <action selector="doTypeset:" target="-1" id="464"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Apagar aux. e compor" tag="-2" alternate="YES" keyEquivalent="t" id="1006" identifier="TSShortcut.doTypeset:.-2">
+                            <menuItem title="Apagar auxiliares e compor" tag="-2" alternate="YES" keyEquivalent="t" id="1006" identifier="TSShortcut.doTypeset:.-2">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="doTypeset:" target="-1" id="1007"/>

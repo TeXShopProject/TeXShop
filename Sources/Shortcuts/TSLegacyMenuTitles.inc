@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Written by Scripts/update-legacy-menu-titles.py from the MainMenu of every language in v.5.59 and v.6.00-rc.2 and v.6.00-rc.5 and v.6.01-rc.1.
+// Written by Scripts/update-legacy-menu-titles.py from the MainMenu of every language in v.5.59 and v.6.00-rc.2 and v.6.00-rc.5 and v.6.01-rc.1 and v.6.01-rc.2.
 // Do not edit; run the script after a menu title changes.
 // Each entry: a former title (as TSLegacyComparableTitle compares it), then the items it named.
 // Item titles name the item with that identifier; menu titles name the menu that holds an item with that identifier.
@@ -42,6 +42,7 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"Anmerkungen erstellen…", @"TSShortcut.displayChoicesPanel:.0"],
         @[@"Annotation Panel…", @"TSShortcut.displayChoicesPanel:.0"],
         @[@"Anulează", @"TSShortcut.undo:.0"],
+        @[@"Apagar aux. e compor", @"TSShortcut.doTypeset:.-2"],
         @[@"Apri Editor delle Macro…", @"TSShortcut.openMacroEditor:.0"],
         @[@"Apri per Anteprima…", @"TSShortcut.openForPreview:.110"],
         @[@"Arată Fonturile", @"TSShortcut.orderFrontFontPanel:.0"],
@@ -52,6 +53,8 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"Aumenta Rientranza", @"TSShortcut.doCommentOrIndent:.3"],
         @[@"Aumentar", @"TSShortcut.modifyFont:.3", @"TSShortcut.zoomIn:.0"],
         @[@"Aumentar Zoom", @"TSShortcut.zoomIn:.0"],
+        @[@"Aux-Dateien in den Papierkorb legen", @"TSShortcut.trashAUXFiles:.0"],
+        @[@"Aux-Dateien in den Papierkorb legen und setzen", @"TSShortcut.doTypeset:.-2"],
         @[@"Aux-Dateien löschen", @"TSShortcut.trashAUXFiles:.0"],
         @[@"Aux-Dateien löschen & Setzen", @"TSShortcut.doTypeset:.-2"],
         @[@"Avancer", @"TSShortcut.goForward:.0"],
@@ -62,7 +65,9 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"Bigger", @"TSShortcut.modifyFont:.3"],
         @[@"Block Cursor zum Einfügen verwenden", @"TSShortcut.toggleBlockCursor:.0"],
         @[@"Borrar", @"TSShortcut.delete:.0"],
+        @[@"Borrar archivos aux", @"TSShortcut.trashAUXFiles:.0"],
         @[@"Borrar archivos aux & Componer", @"TSShortcut.doTypeset:.-2"],
+        @[@"Borrar archivos aux y componer", @"TSShortcut.doTypeset:.-2"],
         @[@"Borrar menú", @"TSShortcut.clearRecentDocuments:.0"],
         @[@"Bron ⇔ Voorvertoning", @"TSShortcut.associatedWindow:.0"],
         @[@"Buscar anterior", @"TSShortcut.performFindPanelAction:.3"],
@@ -575,6 +580,8 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"Ware grootte", @"TSShortcut.changePDFViewSize:.1"],
         @[@"Wiederrufen", @"TSShortcut.undo:.0"],
         @[@"Wis", @"TSShortcut.delete:.0"],
+        @[@"Wis Aux-bestanden", @"TSShortcut.trashAUXFiles:.0"],
+        @[@"Wis Aux-bestanden & Zet", @"TSShortcut.doTypeset:.-2"],
         @[@"Wis Menu", @"TSShortcut.clearRecentDocuments:.0"],
         @[@"Wissel weergaven", @"TSShortcut.switchSplitViews:.0"],
         @[@"Wisselen met klembord", @"TSShortcut.exchangePaste:.0"],
@@ -601,6 +608,8 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"Über TeXShop…", @"TSShortcut.orderFrontStandardAboutPanel:.0"],
         @[@"Über diese Version (englisch)", @"TSShortcut.displayThisRelease:.0"],
         @[@"Șterge fișierele aux", @"TSShortcut.trashAUXFiles:.0"],
+        @[@"Ștergeți fișierele aux", @"TSShortcut.trashAUXFiles:.0"],
+        @[@"Ștergeți fișierele aux și compilați", @"TSShortcut.doTypeset:.-2"],
         @[@"ほかを隠す", @"TSShortcut.hideOtherApplications:.0"],
         @[@"やり直し", @"TSShortcut.redo:.0"],
         @[@"エンコーティングを変換", @"TSShortcut.changeEncoding:.0"],
@@ -623,6 +632,8 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"全角引用符 → 半角引用符", @"TSShortcut.convertCharacterType:.11"],
         @[@"减小", @"TSShortcut.modifyFont:.4"],
         @[@"切换视图", @"TSShortcut.switchSplitViews:.0"],
+        @[@"删除Aux文件", @"TSShortcut.trashAUXFiles:.0"],
+        @[@"删除Aux文件 & 开始排版", @"TSShortcut.doTypeset:.-2"],
         @[@"反時計回りに回転", @"TSShortcut.rotateCounterclockwise:.0"],
         @[@"取り消し", @"TSShortcut.undo:.0"],
         @[@"后退", @"TSShortcut.goBack:.0"],
