@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>排版文稿</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch under the GNU FDL">
-<meta name="description" content="排版; 第一份文稿; 开始排版; 控制台; 错误; 转到错误; 中断; 删除Aux文件; 引擎配置; % !TEX program; 根文件; SyncTeX; 使用单一窗口">
+<meta name="description" content="排版; 第一份文稿; 开始排版; 控制台; 错误; 转到错误; 中断; 删除辅助文件; 引擎配置; % !TEX program; 根文件; SyncTeX; 使用单一窗口">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -61,7 +61,7 @@
 
 <p>控制台中的“转到错误”或“编辑”>“转到错误”（<kbd>⌃⌘E</kbd>）会将源代码滚动到第一个错误所在的行并高亮显示；再次选取则转到下一个错误。如果错误位于项目的其他文件中，会打开该文件。由于一个错误可能引发其他多个错误，修正几个错误后重新排版往往最快。“转到错误”依赖 TeX 在使用 <code>-file-line-error</code> 时写出的文件名和行号，TeXShop 的命令和引擎文件都使用了此选项。</p>
 
-<p>LaTeX 会将下次运行所需的信息（例如目录和交叉引用）写入 .aux 文件和其他辅助文件，因此一份文稿可能需要运行两三次，所有引用才会正确。错误可能会损坏这些文件，即使修正了错误，文稿也可能仍无法排版。此时请选取“排版”>“删除 Aux 文件 & 开始排版”（<kbd>⌥⌘T</kbd>），将辅助文件移到废纸篓并重新排版；或者选取“文件”>“删除 Aux 文件”（<kbd>⌃⌘A</kbd>），控制台中也有此按钮。请参阅“<a href="advanced_removeaux.htm">删除辅助文件</a>”。</p>
+<p>LaTeX 会将下次运行所需的信息（例如目录和交叉引用）写入 .aux 文件和其他辅助文件，因此一份文稿可能需要运行两三次，所有引用才会正确。错误可能会损坏这些文件，即使修正了错误，文稿也可能仍无法排版。此时请选取“排版”>“删除辅助文件 & 开始排版”（<kbd>⌥⌘T</kbd>），将辅助文件移到废纸篓并重新排版；或者选取“文件”>“删除辅助文件”（<kbd>⌃⌘A</kbd>），控制台中也有此按钮。请参阅“<a href="advanced_removeaux.htm">删除辅助文件</a>”。</p>
 
 <h2 id="engine">选择引擎</h2>
 

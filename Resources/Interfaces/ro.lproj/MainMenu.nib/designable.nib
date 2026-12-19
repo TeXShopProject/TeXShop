@@ -203,7 +203,7 @@
                                     <action selector="convertTiff:" target="-1" id="1021"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Ștergeți fișierele aux" keyEquivalent="a" id="640" identifier="TSShortcut.trashAUXFiles:.0">
+                            <menuItem title="Ștergeți fișierele auxiliare" keyEquivalent="a" id="640" identifier="TSShortcut.trashAUXFiles:.0">
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
                                 <connections>
                                     <action selector="trashAUXFiles:" target="-1" id="641"/>
@@ -915,7 +915,7 @@
                                     <action selector="doTypeset:" target="-1" id="464"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Ștergeți fișierele aux și compilați" tag="-2" alternate="YES" keyEquivalent="t" id="1026" identifier="TSShortcut.doTypeset:.-2">
+                            <menuItem title="Ștergeți fișierele auxiliareiliare și compilați" tag="-2" alternate="YES" keyEquivalent="t" id="1026" identifier="TSShortcut.doTypeset:.-2">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
                                 <connections>
                                     <action selector="doTypeset:" target="-1" id="1027"/>

@@ -21,8 +21,9 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 # 5.59, the last version before Settings › Keyboard, 6.00 RC2, the last release before the
 # menus took Apple's terms in every language, and 6.00 RC5, the last release before the rotation
-# items were renamed (#81), and 6.01 RC1, the last release before Show Log File became Open Log File (#109).
-REVISIONS = ['v.5.59', 'v.6.00-rc.2', 'v.6.00-rc.5', 'v.6.01-rc.1']
+# items were renamed (#81), 6.01 RC1, the last release before Show Log File became Open Log File (#109), and
+# 6.01 RC2, the last release before Trash Aux Files said auxiliary files in words in every language.
+REVISIONS = ['v.5.59', 'v.6.00-rc.2', 'v.6.00-rc.5', 'v.6.01-rc.1', 'v.6.01-rc.2']
 TABLE = ROOT / 'Sources/Shortcuts/TSLegacyMenuTitles.inc'
 HAND = ROOT / 'Sources/Shortcuts/TSLegacyMenuKeyEquivalents.inc'
 

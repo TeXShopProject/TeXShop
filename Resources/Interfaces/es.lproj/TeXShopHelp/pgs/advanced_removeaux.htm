@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Borrar archivos AUX</title>
 <meta name="copyright" content="Copyright (c) 2003 Richard Koch bajo licencia FDL de GNU">
-<meta name="description" content="Borrar archivos aux; Borrar archivos aux y componer; aux; log; archivos auxiliares; OtherTrashExtensions; AggressiveTrashAUX">
+<meta name="description" content="Borrar archivos auxiliares; Borrar archivos auxiliaresiliares y componer; aux; log; archivos auxiliares; OtherTrashExtensions; AggressiveTrashAUX">
 <link href="../sty/screen.css" rel="stylesheet">
 </head>
 <body>
@@ -43,8 +43,8 @@
 
 <h2>Mover los archivos a la Papelera</h2>
 <ul>
-<li>Archivo › Borrar archivos aux (<kbd>⌃⌘A</kbd>), o el botón «Borrar archivos aux» de la consola, mueve a la Papelera los archivos auxiliares del documento.</li>
-<li>Componer › Borrar archivos aux y componer (<kbd>⌥⌘T</kbd>) hace lo mismo y después compone. En el menú Componer, esta opción aparece en lugar de «Componer» mientras se mantiene pulsada la tecla Opción.</li>
+<li>Archivo › Borrar archivos auxiliares (<kbd>⌃⌘A</kbd>), o el botón «Borrar auxiliares» de la consola, mueve a la Papelera los archivos auxiliares del documento.</li>
+<li>Componer › Borrar archivos auxiliaresiliares y componer (<kbd>⌥⌘T</kbd>) hace lo mismo y después compone. En el menú Componer, esta opción aparece en lugar de «Componer» mientras se mantiene pulsada la tecla Opción.</li>
 </ul>
 <p>Se mueven a la Papelera los archivos de la carpeta del archivo fuente que tienen su nombre y una de estas extensiones:</p>
 <pre>4ct  4tc  aux  bcf  blg  brf  css  ent  fdb_latexmk  fff  fls
@@ -56,14 +56,14 @@ ttt  wrm  xref</pre>
 
 <h2>Variantes</h2>
 <ul>
-<li>Mantenga pulsada la tecla Mayúsculas al elegir «Borrar archivos aux» o al hacer clic en el botón para mover también a la Papelera el archivo PDF del documento. Normalmente se conserva el PDF antiguo, para que la ventana de vista previa tenga algo que mostrar si la composición falla.</li>
-<li>Mantenga pulsada la tecla Opción al elegir «Borrar archivos aux» o al hacer clic en el botón para limpiar un proyecto entero: se mueven a la Papelera todos los archivos con una de las extensiones anteriores que haya en la carpeta del archivo raíz y en todas sus subcarpetas, sea cual sea su nombre. Esto elimina también los archivos <code>.aux</code> que <code>\include</code> escribe para los capítulos situados en subcarpetas.</li>
+<li>Mantenga pulsada la tecla Mayúsculas al elegir «Borrar archivos auxiliares» o al hacer clic en el botón para mover también a la Papelera el archivo PDF del documento. Normalmente se conserva el PDF antiguo, para que la ventana de vista previa tenga algo que mostrar si la composición falla.</li>
+<li>Mantenga pulsada la tecla Opción al elegir «Borrar archivos auxiliares» o al hacer clic en el botón para limpiar un proyecto entero: se mueven a la Papelera todos los archivos con una de las extensiones anteriores que haya en la carpeta del archivo raíz y en todas sus subcarpetas, sea cual sea su nombre. Esto elimina también los archivos <code>.aux</code> que <code>\include</code> escribe para los capítulos situados en subcarpetas.</li>
 </ul>
 <p>Dos ajustes ocultos cambian este comportamiento. Para añadir extensiones a la lista, por ejemplo <code>dvi</code>, escriba en Terminal</p>
 <pre>defaults write TeXShop OtherTrashExtensions -array-add "dvi"</pre>
 <p>y para volver a la lista estándar</p>
 <pre>defaults write TeXShop OtherTrashExtensions -array</pre>
-<p>Para que el comportamiento con Opción sea el comportamiento normal de «Borrar archivos aux»:</p>
+<p>Para que el comportamiento con Opción sea el comportamiento normal de «Borrar archivos auxiliares»:</p>
 <pre>defaults write TeXShop AggressiveTrashAUX YES</pre>
 </main>
 </body>
