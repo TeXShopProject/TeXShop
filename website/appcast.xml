@@ -3,40 +3,36 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <item>
-      <title>TeXShop 6.01 RC1</title>
-      <pubDate>Fri, 18 Dec 2026 23:36:52 +0000</pubDate>
-      <sparkle:version>4506</sparkle:version>
-      <sparkle:shortVersionString>6.01 RC1</sparkle:shortVersionString>
+      <title>TeXShop 6.01 RC2</title>
+      <pubDate>Sat, 19 Dec 2026 16:42:35 +0000</pubDate>
+      <sparkle:version>4598</sparkle:version>
+      <sparkle:shortVersionString>6.01 RC2</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <sparkle:channel>prerelease</sparkle:channel>
-      <description xml:lang="en" sparkle:format="markdown">This is the first **release candidate** of TeXShop 6.01, for testing before the release. TeXShop 6.00 remains the current release. Please keep a copy of 6.00 if you depend on TeXShop for daily work. See [What's New in TeXShop 6](https://texshop.app/whats-new.html) for an overview.
+      <description xml:lang="en" sparkle:format="markdown">This is the second **release candidate** of TeXShop 6.01, for testing before the release. TeXShop 6.00 remains the current release. Please keep a copy of 6.00 if you depend on TeXShop for daily work. See [What's New in TeXShop 6](https://texshop.app/whats-new.html) for an overview.
 
 ## Installation
 
-If you use TeXShop 6.00 or a 6.01 beta with Settings → Updates → “Update to prereleases when available” on, TeXShop offers this release candidate through its automatic updates. Otherwise download `TeXShop-6.01-rc.1.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
+If you use TeXShop 6.00 or a 6.01 prerelease with `Settings › Updates › Update to prereleases when available` on, TeXShop offers this release candidate through its automatic updates. Otherwise download `TeXShop-6.01-rc.2.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
 
-## Changes since 6.01 beta 3
+## Changes since 6.01 RC1
 
-- The LaTeX Panel is greatly renewed. It has a new page, Arrows &amp; Logic; Functions moves to the lower row; and the Custom page becomes the Document page, with the sectioning commands, `\href`, `\footnote`, `\title` and more. The pictures of the buttons are as large as the buttons allow. Suggested by [quark67](https://github.com/quark67) ([#100](https://github.com/TeXShopProject/TeXShop/issues/100)).
-- Many buttons of the LaTeX Panel offer other shapes, chosen with the chevron in their lower right corner, and the Symbols page has a key for each kind of bracket, whose chevron chooses the size. Suggested by [quark67](https://github.com/quark67) ([#100](https://github.com/TeXShopProject/TeXShop/issues/100)).
-- `Settings › LaTeX Panel` changes the buttons of the LaTeX Panel: the content, title or icon and description of each shape, and buttons of your own in the empty places of any page. `Test` tries a shape in the Try It field. Custom buttons changed in `completion.plist` of an earlier version are taken in once.
-- The Macro Editor has a Try It field, where Test tries a macro without changing a document.
-- The toolbar of the source window and of the single window can have LaTeX Panel, Matrix Panel and Show in Finder buttons. File › Show in Finder selects the file of the window in the Finder.
-- The text inserted when a file is dropped on the source can be set for each extension in Settings › Editor › Dropping Files. When several files are dropped at once, the text of each is inserted. Suggested by [Seiji Zenitani](https://github.com/zenitani) ([#108](https://github.com/TeXShopProject/TeXShop/issues/108)).
-- Typeset › Abort Typesetting is in the Typeset menu. A button with the Finder icon in the console selects the log file in the Finder, and the field of the console shows the answers TeX accepts as keys. Suggested by [quark67](https://github.com/quark67) ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
-- Preview › Drawer is checked while the drawer is open, and the Drawer button shows the side the drawer opens on. Suggested by [quark67](https://github.com/quark67) ([#102](https://github.com/TeXShopProject/TeXShop/issues/102)).
-- The item of the Window menu that goes from the source to its Preview and back (⌘1) is named Switch Between Source and Preview. Suggested by [quark67](https://github.com/quark67) ([#103](https://github.com/TeXShopProject/TeXShop/issues/103)).
-- In the single window, the Magnification field shows and sets the part of a split Preview that is in use. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#101](https://github.com/TeXShopProject/TeXShop/issues/101)).
-- File › Trash Aux Files tells which files it could not move to the Trash, and why. Reported by [gianlucagorni-stack](https://github.com/gianlucagorni-stack) ([#105](https://github.com/TeXShopProject/TeXShop/issues/105)).
-- TeXShop no longer quits unexpectedly at times when a document in the single window is closed. Reported by [vjalby](https://github.com/vjalby) ([#107](https://github.com/TeXShopProject/TeXShop/issues/107)).
-- The shortcut of Zoom In works again with a French keyboard layout, and that of Zoom Out with a German one. Reported by Bruno Voisin and Peter Dyballa.
-- The shortcut of Check Document Now is in the menu again with a German keyboard layout.
-- In the Preview, a `\href{run:…}` link of hyperref to a file relative to the PDF opens the file again. Reported by Manfred Braun and [herbs](https://github.com/herbs) ([#111](https://github.com/TeXShopProject/TeXShop/issues/111)).
-- LaTeX-aware spell checking no longer marks Ancient Greek as misspelled. Reported by [gianlucagorni-stack](https://github.com/gianlucagorni-stack) ([#104](https://github.com/TeXShopProject/TeXShop/issues/104)).
+- On macOS 26 and later, the buttons of the console are now rounded Liquid Glass buttons. Suggested by [quark67](https://github.com/quark67) ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
+- The console button that reveals the log file in the Finder is now labeled `.log` with the Finder icon. Suggested by [quark67](https://github.com/quark67) ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
+- `File › Show Log File`, which opens the log file in TeXShop, is now labeled `File › Open Log File`. Suggested by [quark67](https://github.com/quark67) ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
+- In German, the Trash Aux Files button of the console is now labeled `Aux-Dateien entfernen` instead of `Aux-Dateien in den Papierkorb legen`.
+- The LaTeX Panel can now be made wider by dragging its sides; the buttons of the lower row widen with it. Suggested by [quark67](https://github.com/quark67) ([#100](https://github.com/TeXShopProject/TeXShop/issues/100)).
+- The titles of `\varlimsup` and `\varliminf` on the Functions page of the LaTeX Panel now display one line over or under the whole of “lim”. Suggested by [quark67](https://github.com/quark67) ([#100](https://github.com/TeXShopProject/TeXShop/issues/100)).
+- The rotation items of the `Preview` menu now display icons on macOS 26 and later. Suggested by [quark67](https://github.com/quark67) ([#102](https://github.com/TeXShopProject/TeXShop/issues/102)).
+- Some button images that were displayed at low resolution are now rendered sharply. Suggested by [quark67](https://github.com/quark67) ([#113](https://github.com/TeXShopProject/TeXShop/issues/113)).
+- Fixed an issue where long titles on the LaTeX Panel, such as `\subsection*`, were cut off at the end instead of being shortened in the middle. Reported by [quark67](https://github.com/quark67) ([#100](https://github.com/TeXShopProject/TeXShop/issues/100)).
+- Fixed an issue where the `+` menu of `Settings › LaTeX Panel` did not display the pictures of the removed default shapes on macOS 27.
+- Fixed an issue where the top edge of the Return key in the placeholder of the console's input field was cut off.
+- Fixed an issue where the comment of the bundled macro `Show Source and PDF in Finder` referred to a `.dvi` file instead of the `.pdf` file. Reported by [quark67](https://github.com/quark67) ([#106](https://github.com/TeXShopProject/TeXShop/issues/106)).
 
 See the [release notes](https://texshop.app/release-notes.html#v6.01) for all changes since 6.00.</description>
-      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-rc.1</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.01-rc.1/TeXShop-6.01-rc.1.zip" length="80901969" type="application/octet-stream" sparkle:edSignature="+1YsZIpVFFPM9651e5LJHoPFVu3umFyBkrT774/w3YI2xiK4XmqjgBvSBXlG88Bu9LpcAoOoDntBlpJbc+pgCw=="></enclosure>
+      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-rc.2</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.01-rc.2/TeXShop-6.01-rc.2.zip" length="80915617" type="application/octet-stream" sparkle:edSignature="u/jkSE676n9nG+u2Fz8IM6ZDeno41huCqeFdaa3RxHm19vOHQQuaEM+U+w3pX6Em6Ojmug57OI6dc6o3KKmnCg=="></enclosure>
     </item>
     <item>
       <title>TeXShop 6.00</title>
@@ -443,6 +439,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい設定画面、LaTeX
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 23G0nNvStmgwubxV5nS363cUVcsV306125JL7+5fOQUGbi7t+bW5c+kFtBJ9XMGHzbXB7UWGULc49q+NlltoBQ==
-length: 63091
+edSignature: zJwCFmDTJm0paPUoa7W0WvR/fGO31W7dPQU+URNBSR0Kkju3Z1y+B8Bgadt2kCDoLTvaQBWZdemQWjhlHHW+Aw==
+length: 61746
 -->
