@@ -134,7 +134,7 @@
                             <menuItem isSeparatorItem="YES" id="79">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="Mostra console" id="791" keyEquivalent="0" identifier="TSShortcut.displayConsole:.0">
+                            <menuItem title="Alterna tra documento e console" id="791" keyEquivalent="0" identifier="TSShortcut.displayConsole:.0">
                                 <connections>
                                     <action selector="displayConsole:" target="-1" id="793"/>
                                 </connections>
