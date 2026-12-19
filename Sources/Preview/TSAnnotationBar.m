@@ -157,7 +157,8 @@ static NSImage *TSAnnotationToolImage(NSUInteger index, NSString *name)
                 [path lineToPoint:NSMakePoint(4, 1)]; [path lineToPoint:NSMakePoint(4, 5)];
                 [path lineToPoint:NSMakePoint(2, 5)]; [path closePath];
                 [greenFill setFill]; [path fill];
-                [NSColor.blackColor setStroke]; path.lineWidth = 1; [path stroke];
+                // A round join, so that the sharp end of the tail does not reach past the edge.
+                [NSColor.blackColor setStroke]; path.lineWidth = 1; path.lineJoinStyle = NSLineJoinStyleRound; [path stroke];
                 path = [NSBezierPath bezierPath];
                 [path moveToPoint:NSMakePoint(5, 11)]; [path lineToPoint:NSMakePoint(15, 11)];
                 [path moveToPoint:NSMakePoint(5, 8)]; [path lineToPoint:NSMakePoint(15, 8)];

@@ -29,6 +29,7 @@
 #import "TSDocument.h"
 #import "globals.h"
 #import "TSImagePageNavigation.h"
+#import "TSZoomSteps.h"
 #import <Carbon/Carbon.h>
 
 
@@ -110,6 +111,8 @@ NSData *draggedData;
 	// The field takes magnifications up to PDF_MAX_SCALE; the arrows go as far, as in the Preview window.
 	[myStepper setMaxValue: PDF_MAX_SCALE];
 	[myStepper1 setMaxValue: PDF_MAX_SCALE];
+	// A magnification typed in the field is applied also when the field is left (TSZoomSteps.h).
+	TSApplyMagnificationFieldWhenLeft(myScale);
 	// The image follows the Appearance of the Preview (Settings, or the document's own, #84).
 	[[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(imageAppearanceDefaultsChanged:)
 		name: NSUserDefaultsDidChangeNotification object: SUD];
@@ -792,6 +795,10 @@ failed. If you change the code below, be sure to test carefully!
 	NSInteger		scale;
 	double	magSize;
 
+	// Return in the toolbar field without typing in it leaves the magnification as it is (TSZoomSteps.h).
+	if (!TSMagnificationFieldActionWasTyped(sender))
+		return;
+
 	if (sender == myScale1)
 		[myScale setIntegerValue:[myScale1 integerValue]];
 	scale = [myScale integerValue];
@@ -810,7 +817,8 @@ failed. If you change the code below, be sure to test carefully!
 	[[self window] makeFirstResponder: myScale];
 	[myStepper setIntegerValue:scale];
 	[myStepper1 setIntegerValue:scale];
-	magSize = [self magnification];
+	// From the number checked above, not read back from the field, whose text may be "2,000".
+	magSize = scale / 100.0;
 	[self setMagnification: magSize];
 	[self checkMagnificationItemFor: magSize];
 }
@@ -853,8 +861,9 @@ failed. If you change the code below, be sure to test carefully!
 	// this method will be called when the field was modified and
 	// the field is about to quit FirstResponder.
 	// if the event is not keyDown or it is keyDown with tab,
-	// revert the field.  (i.e. the values in the fields take effect only on
-	// return/enter.)  MyPDFView should be the delegate of the text fields.
+	// revert the page number field (its value takes effect only on return/enter).
+	// The magnification field is not reverted: a magnification typed in it is applied
+	// when it is left, as with Return (TSZoomSteps.h).  MyPDFView should be the delegate of the text fields.
 	// if we use [currentPage setIntValue: ...], it sometimes fails.
 	// set the string directly to the field editor.
 
@@ -876,11 +885,6 @@ failed. If you change the code below, be sure to test carefully!
 							visRect.origin.y+visRect.size.height/2)] + 1;
 			}
 			[fieldEditor setString:[NSString stringWithFormat:@"%ld", (long)pagenumber]];
-		}
-		else if (control == myScale)
-		{
-			NSInteger magPercent = round(theMagSize * 100.0);
-			[fieldEditor setString: [NSString stringWithFormat: @"%ld", (long)magPercent]];
 		}
 	}
 	return YES;

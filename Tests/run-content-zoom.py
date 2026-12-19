@@ -147,6 +147,7 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
 #import "TestAppKitIsolation.h"
+#import "TSZoomSteps.h"
 #import "TSPreviewScrollerKeeper.h"
 #import "TSPreviewAppearance.h"
 ZOOMHEADER
