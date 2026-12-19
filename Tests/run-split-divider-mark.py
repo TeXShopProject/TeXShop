@@ -10,7 +10,9 @@ its colors changed. The split views are real NSSplitViews with TSPreviewSplitDiv
 are never ordered on screen. The mark follows the divider when it moves, when the split turns side by
 side, when the window changes its size and when the split view moves to another view; it hides while
 a part is hidden and takes no clicks. In a window whose content runs under the toolbar, the divider
-of parts side by side starts below the toolbar, so that none of it shows through the title bar. The single window's hookup, and where the source and the
+of parts side by side starts below the toolbar, so that none of it shows through the title bar. Every divider in a window is of one gray (#114): the band of a split inside a
+split, as the source's in the single window, is set apart from the colors of every part of the outer split,
+and from its own parts again once the other side is folded away. The single window's hookup, and where the source and the
 Preview tell their colors, are checked in the sources.
 """
 import argparse, os, re, subprocess, sys, tempfile
@@ -29,8 +31,12 @@ MUTATIONS = {
     'lighter-first': ('TSPreviewSplitDivider.m', '    if (low / t >= 0.05)\n        return TSGrayOfLuminance(low / t - 0.05);\n', ''),
     'no-between': ('TSPreviewSplitDivider.m', '    if (darkest / 0.05 >= MAX(lightest, sqrt(best)))\n', '    if (darkest / 0.05 >= MAX(lightest, 0))\n'),
     'band-too-dark': ('TSPreviewSplitDivider.m', 'static const double TSSplitBandContrast = 1.5;', 'static const double TSSplitBandContrast = 3;'),
-    'first-color-only': ('TSPreviewSplitDivider.m', '            for (NSColor *color in TSPartColors(part)) {\n', '            for (NSColor *color in [TSPartColors(part) subarrayWithRange:NSMakeRange(0, MIN(1, TSPartColors(part).count))]) {\n'),
+    'first-color-only': ('TSPreviewSplitDivider.m', '        for (NSColor *color in TSPartColors(part)) {\n', '        for (NSColor *color in [TSPartColors(part) subarrayWithRange:NSMakeRange(0, MIN(1, TSPartColors(part).count))]) {\n'),
+    'own-parts-only': ('TSPreviewSplitDivider.m', '    for (NSView *part in TSBandPartsOfSplitView(splitView))\n', '    for (NSView *part in splitView.subviews)\n'),
+    'outermost-split-missed': ('TSPreviewSplitDivider.m', '            outer = (NSSplitView *)view; // Swift: view as? NSSplitView\n', '            break;\n'),
+    'fold-unposted': ('TSFullSplitDivider.m', '    [NSNotificationCenter.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:self.splitView];\n', ''),
     'no-text-view': ('TSPreviewSplitDivider.m', '                return @[textView.backgroundColor];\n', '                return @[];\n'),
+    'dark-grip-on-dark-band': ('TSPreviewSplitDivider.m', 'l * TSSplitGripContrast <= 1.05 ? l * TSSplitGripContrast - 0.05 : l / TSSplitGripContrast - 0.05', 'l / TSSplitGripContrast >= 0.05 ? l / TSSplitGripContrast - 0.05 : MIN(1.05, l * TSSplitGripContrast) - 0.05'),
     'faint-grip': ('TSPreviewSplitDivider.m', 'static const double TSSplitGripContrast = 3;', 'static const double TSSplitGripContrast = 1.3;'),
     'small-grip': ('TSPreviewSplitDivider.m', 'static const CGFloat TSSplitDividerMarkGripLength = 44;', 'static const CGFloat TSSplitDividerMarkGripLength = 30;'),
     'no-corners': ('TSPreviewSplitDivider.m', '        [path fill];\n', ''),
@@ -75,6 +81,9 @@ def check(ok, message):
 
 # The single window's divider has the mark too, and takes it away with itself.
 full = text['TSFullSplitDivider.m']
+# A side folded away or back changes the colors beside the source's divider: the marks are told (#114).
+check(re.search(r'self\.lastFold = fold;\s*(?://[^\n]*\n\s*)*\[NSNotificationCenter\.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:self\.splitView\];', full),
+      'the single window says when a side folds away or back')
 check(re.search(r'_lastFold = \[self fold\];\s*_mark = \[\[TSSplitDividerMark alloc\] initWithSplitView:splitView\];', full),
       'the divider of the single window has the mark')
 check('    TSSplitDividerMark *mark = _mark;\n' in full and '        [mark takeAway];\n' in full,
@@ -252,6 +261,15 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(darker == sets, [NSString stringWithFormat:@"the band is darker than every color where a gray can be (%d of %d)", darker, sets]);
         Check(subtle == sets, [NSString stringWithFormat:@"the band is no darker than it needs to be (%d of %d)", subtle, sets]);
         Check(grip == 256, [NSString stringWithFormat:@"the grip stands 3:1 from a band of any gray (%d of 256)", grip]);
+        // Lighter than the band where a gray 3:1 lighter exists, as on the dark band of Split View; else darker (#114).
+        int way = 0;
+        for (NSColor *g in grays) {
+            BOOL room = (Lum(g) + 0.05) * 3 <= 1.05 - 0.002;
+            if (room ? Lum([TSSplitDividerMark gripColorOnBand:g]) > Lum(g) : Lum([TSSplitDividerMark gripColorOnBand:g]) < Lum(g)) way++;
+        }
+        Check(way == 256, [NSString stringWithFormat:@"the grip is lighter than a dark band and darker than a light one (%d of 256)", way]);
+        Check(Lum([TSSplitDividerMark gripColorOnBand:Gray(120)]) > Lum(Gray(120)) && Lum([TSSplitDividerMark gripColorOnBand:Gray(210)]) < Lum(Gray(210)),
+              @"the grip is light on the band beside a Preview and dark on the band of a source alone");
     }
     // The Preview tells its paper and the backdrop between its pages as they are drawn, in light and dark
     // windows with the pages shown light, dark or as the system: the backdrop as its pixels when the pages
@@ -637,6 +655,64 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(gone != nil && gone.superview == nil && MarkOf(keptSplit) == nil,
               @"a mark taken away with its divider is not put back after the toolbar changes");
         [keptWindow close];
+    }
+    // Every divider in a window is of one gray (#114): a source split inside the single window, beside a
+    // Preview of a darker backdrop, has the band of the vertical divider between them.
+    for (NSNumber *nested in @[@NO, @YES]) {
+        NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 800, 600) styleMask:NSWindowStyleMaskTitled
+                                                         backing:NSBackingStoreBuffered defer:NO];
+        window.releasedWhenClosed = NO;
+        window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+        NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)];
+        window.contentView = container;
+        NSSplitView *sides = [[NSSplitView alloc] initWithFrame:container.bounds];
+        sides.vertical = YES;
+        sides.dividerStyle = NSSplitViewDividerStyleThick;
+        NSView *sourceSide = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 400, 600)];
+        Part *preview = [[Part alloc] initWithFrame:NSMakeRect(0, 0, 400, 600)];
+        preview.color = NSColor.whiteColor; preview.more = @[Gray(170)];
+        NSSplitView *source = [[NSSplitView alloc] initWithFrame:sourceSide.bounds];
+        source.dividerStyle = NSSplitViewDividerStyleThick;
+        Part *top = [[Part alloc] initWithFrame:NSMakeRect(0, 0, 400, 300)], *bottom = [[Part alloc] initWithFrame:NSMakeRect(0, 0, 400, 300)];
+        top.color = bottom.color = NSColor.whiteColor;
+        [source addSubview:top]; [source addSubview:bottom];
+        [sourceSide addSubview:source];
+        if (nested.boolValue) {
+            [sides addSubview:sourceSide]; [sides addSubview:preview];
+            [container addSubview:sides];
+            [sides adjustSubviews];
+        } else
+            [container addSubview:sourceSide];
+        [source adjustSubviews];
+        TSPreviewSplitDivider *divider = [[TSPreviewSplitDivider alloc] initWithSplitView:source];
+        TSPreviewSplitDivider *outer = nested.boolValue ? [[TSPreviewSplitDivider alloc] initWithSplitView:sides] : nil;
+        [source setPosition:300 ofDividerAtIndex:0];
+        NSColor *window1 = [TSSplitDividerMark bandColorBesideColors:@[NSColor.whiteColor, NSColor.whiteColor, Gray(170)]];
+        NSColor *own = [TSSplitDividerMark bandColorBesideColors:@[NSColor.whiteColor, NSColor.whiteColor]];
+        NSRect b = [container convertRect:Band(source) fromView:source.superview];
+        NSPoint at = NSMakePoint(NSMinX(b) + NSWidth(b) / 5, NSMidY(b));
+        NSBitmapImageRep *bitmap = Snapshot(container);
+        if (nested.boolValue) {
+            NSRect v = Band(sides);
+            Check(Same(Pixel(bitmap, container, at), window1) && !Same(window1, own),
+                  @"in the single window the band of the split source is set apart from the Preview's colors too");
+            Check(Same(Pixel(bitmap, container, NSMakePoint(NSMidX(v), NSMinY(v) + NSHeight(v) / 5)), Pixel(bitmap, container, at)),
+                  @"in the single window the split source and the divider beside the Preview are of one gray");
+            // The Preview folded away, as the single window's divider does and tells: the band of the source
+            // is its own again.
+            int before = redisplays;
+            preview.hidden = YES;
+            [sides adjustSubviews];
+            [NSNotificationCenter.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:sides];
+            Check(redisplays > before, @"the mark of a split inside a split is drawn again when a side folds");
+            bitmap = Snapshot(container);
+            b = [container convertRect:Band(source) fromView:source.superview];
+            at = NSMakePoint(NSMinX(b) + NSWidth(b) / 5, NSMidY(b));
+            Check(Same(Pixel(bitmap, container, at), own), @"with the Preview folded away the band of the source is set apart from the source only");
+        } else
+            Check(Same(Pixel(bitmap, container, at), own), @"a split source in a window of its own has the band of its own colors");
+        divider = nil; outer = nil;
+        [window close];
     }
     if (failures) return 1;
     printf("PASS: %d checks\n", checks);

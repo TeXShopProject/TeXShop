@@ -757,6 +757,8 @@ static NSLayoutConstraint *TSFullSplitLowPriority(NSLayoutConstraint *constraint
     if (fold == self.lastFold)
         return;
     self.lastFold = fold;
+    // The bands of the source's divider take the colors of the side that is shown (#114).
+    [NSNotificationCenter.defaultCenter postNotificationName:TSSplitDividerColorsDidChangeNotification object:self.splitView];
     if (fold != TSFullSplitFoldNone) {
         NSWindow *window = self.splitView.window;
         NSResponder *responder = window.firstResponder;
