@@ -78,6 +78,7 @@ static inline NSMenuItem * _Nullable TSMenuItemWithIdentifier(NSMenu *menu, NSSt
 }
 
 // macOS 26 is the first system whose menus show icons; the menus of earlier systems stay as they were.
+// macOS 27 hides the images of menu items unless they ask to be shown, as Preview of macOS does for its rotation items.
 static inline void TSInstallRotationMenuIcons(NSMenu * _Nullable mainMenu)
 {
     if (@available(macOS 26.0, *)) {
@@ -87,8 +88,11 @@ static inline void TSInstallRotationMenuIcons(NSMenu * _Nullable mainMenu)
                                              @"TSShortcut.rotateClockwise:.0", @"TSShortcut.rotateCounterclockwise:.0"];
         [identifiers enumerateObjectsUsingBlock:^(NSString *identifier, NSUInteger index, BOOL *stop) {
             NSMenuItem *item = TSMenuItemWithIdentifier(mainMenu, identifier);
-            if (item)
-                item.image = TSRotationMenuImage(index >= 2, index % 2 == 1, item.title);
+            if (item == nil)
+                return;
+            item.image = TSRotationMenuImage(index >= 2, index % 2 == 1, item.title);
+            if (@available(macOS 27.0, *))
+                item.preferredImageVisibility = NSMenuItemImageVisibilityVisible;
         }];
     }
 }
