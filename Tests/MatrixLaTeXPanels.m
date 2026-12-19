@@ -1621,38 +1621,59 @@ static void CheckWidening(NSString *language, NSString *path, TSLaTeXPanelContro
                name([NSString stringWithFormat:@"made again, it is %.0f wide with the lower row grown (%.0f)", wider, NSWidth(again.contentView.bounds)]));
         [again close];
     }
+    // The screens as the panel learns of them: the screen it goes by, found again, has another size.
+    void (^screenIs)(NSValue *) = ^(NSValue *frame) {
+        TSLaTeXPanelLayout.visibleFrameForChecks = frame;
+        [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+    };
+    CGFloat (^kept)(void) = ^CGFloat { return [defaults doubleForKey:@"LPanelWidth"]; };
+    CGFloat (^given)(void) = ^CGFloat { return [[panel valueForKey:@"chosenContentWidth"] doubleValue]; };
     // A screen narrower than the width given: the panel is as wide as the screen leaves, the width given kept.
     NSSize chrome = NSMakeSize(NSWidth(w.frame) - NSWidth(w.contentView.bounds), NSHeight(w.frame) - NSHeight(w.contentView.bounds));
-    NSRect screen = NSMakeRect(0, 0, natural.width + 100 + chrome.width, 3000);
-    TSLaTeXPanelLayout.visibleFrameForChecks = [NSValue valueWithRect:screen];
-    layOut();
-    Expect(NSWidth(w.frame) <= NSWidth(screen) && NSWidth(w.contentView.bounds) >= natural.width + 99 && [[panel valueForKey:@"chosenContentWidth"] doubleValue] == wider,
-           name([NSString stringWithFormat:@"on a narrower screen as wide as it leaves (%.0f in %.0f)", NSWidth(w.frame), NSWidth(screen)]));
-    // Its height changed from outside on that screen: the width given is still kept.
+    NSValue *narrow = [NSValue valueWithRect:NSMakeRect(0, 0, natural.width + 100 + chrome.width, 3000)];
+    NSValue *wide = [NSValue valueWithRect:NSMakeRect(0, 0, wider + 400 + chrome.width, 3000)];
+    screenIs(wide);
+    Expect(NSWidth(w.contentView.bounds) == wider, name(@"on a wide screen, as wide as given"));
+    screenIs(narrow);
+    CGFloat most = natural.width + 100;
+    Expect(NSWidth(w.frame) <= NSWidth(narrow.rectValue) && NSWidth(w.contentView.bounds) >= most - 1 && given() == wider,
+           name([NSString stringWithFormat:@"on a narrower screen as wide as it leaves (%.0f in %.0f)", NSWidth(w.frame), NSWidth(narrow.rectValue)]));
+    // On that screen: its height changed from outside, then its width made less than the screen leaves (as AppKit
+    // or a tool may): followed for now, never kept; back on the wide screen, as wide as given.
     [w setContentSize:NSMakeSize(NSWidth(w.contentView.bounds), natural.height - 20)];
-    Expect([[panel valueForKey:@"chosenContentWidth"] doubleValue] == wider && [defaults doubleForKey:@"LPanelWidth"] == wider,
-           name(@"on a narrower screen, its height changed from outside: the width given kept"));
-    TSLaTeXPanelLayout.visibleFrameForChecks = nil;
-    layOut();
-    Expect(NSWidth(w.contentView.bounds) == wider, name(@"back on a wide screen, as wide as given"));
+    Expect(NSHeight(w.contentView.bounds) == natural.height && given() == wider && kept() == wider,
+           name(@"on a narrower screen, its height changed from outside: as it was, the width given kept"));
+    [w setContentSize:NSMakeSize(most - 20, natural.height)];
+    Expect(NSWidth(w.contentView.bounds) == most - 20 && given() == wider && kept() == wider,
+           name([NSString stringWithFormat:@"on a narrower screen, made %.0f wide from outside: followed, the width given kept (%.0f)", most - 20, NSWidth(w.contentView.bounds)]));
+    screenIs(wide);
+    Expect(NSWidth(w.contentView.bounds) == wider && kept() == wider, name(@"back on the wide screen, as wide as given"));
+    // Made as narrow as the next screen leaves before the panel learns that the screen changed: the same.
+    [w setContentSize:NSMakeSize(most, natural.height)];
+    screenIs(narrow);
+    screenIs(wide);
+    Expect(NSWidth(w.contentView.bounds) == wider && given() == wider && kept() == wider,
+           name([NSString stringWithFormat:@"made narrower just before the screen changed: back on the wide screen, as wide as given (%.0f)", NSWidth(w.contentView.bounds)]));
+    screenIs(nil);
     // Back to the least: as it was, and nothing kept.
     choose(natural.width);
     ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@"panelDidEndLiveResize:"), nil);
     BOOL same = NSEqualSizes(w.contentView.bounds.size, natural);
     for (NSString *outlet in lower)
         same = same && ((NSMatrix *)[panel valueForKey:outlet]).cellSize.width == before[outlet].doubleValue;
-    Expect(same && [defaults objectForKey:@"LPanelWidth"] == nil && [[panel valueForKey:@"chosenContentWidth"] doubleValue] == 0,
+    Expect(same && [defaults objectForKey:@"LPanelWidth"] == nil && given() == 0,
            name(@"brought back to its own width, it is as it was and no width is kept"));
-    // Sized by something else than a side dragged (a tool that sizes windows): followed and kept as well.
+    // Sized by something else than a side dragged (a tool that sizes windows): followed for now, not kept, and
+    // given up when the screen changes.
     [w setContentSize:NSMakeSize(natural.width + 120, natural.height)];
     NSMatrix *functions = [panel valueForKey:@"functionsbuttonmatrix"];
     Expect(NSWidth(w.contentView.bounds) == natural.width + 120 && functions.cellSize.width > before[@"functionsbuttonmatrix"].doubleValue
-           && [defaults doubleForKey:@"LPanelWidth"] == natural.width + 120,
-           name([NSString stringWithFormat:@"sized to %.0f by a tool, the lower row grows and the width is kept (%.0f, kept %.0f)",
-                 natural.width + 120, NSWidth(w.contentView.bounds), [defaults doubleForKey:@"LPanelWidth"]]));
-    [w setContentSize:natural];
-    Expect(functions.cellSize.width == before[@"functionsbuttonmatrix"].doubleValue && [defaults objectForKey:@"LPanelWidth"] == nil,
-           name(@"sized back by a tool, as it was and no width kept"));
+           && [defaults objectForKey:@"LPanelWidth"] == nil && given() == 0,
+           name([NSString stringWithFormat:@"sized to %.0f by a tool, the lower row grows, no width kept (%.0f)", natural.width + 120, NSWidth(w.contentView.bounds)]));
+    screenIs(wide);
+    screenIs(nil);
+    Expect(NSEqualSizes(w.contentView.bounds.size, natural) && functions.cellSize.width == before[@"functionsbuttonmatrix"].doubleValue,
+           name(@"the screen changed after a tool sized it: as wide as the width dragged (its own)"));
 }
 
 static void CheckLaTeXPanelFit(NSString *language, NSString *path) {

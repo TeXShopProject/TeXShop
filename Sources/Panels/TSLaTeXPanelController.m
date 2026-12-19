@@ -248,6 +248,8 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 @property CGFloat naturalContentWidth;
 // The width of the content as the panel was last laid out.
 @property CGFloat laidOutContentWidth;
+// A width the panel was given otherwise than by a side dragged, followed until the screen changes (panelDidResize:).
+@property CGFloat transientContentWidth;
 @property BOOL observesOutlines;
 // While the panel is laid out, or is shown or hidden, and follows the screen it goes by after (followScreenAfter:):
 // a notice that the screen may have changed then only marks the screen to be asked, and the notice that it has
@@ -1565,6 +1567,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 {
 	if (![self isWindowLoaded])
 		return;
+	self.transientContentWidth = 0;
 	self.toBeLaidOutAgain = YES;
 	if (!self.laysOutPages)
 		[self followScreenAfter:nil];
@@ -1701,31 +1704,23 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	[self askScreen];
 }
 
-// The panel's width changed by the user (a side dragged, or a tool that sizes windows), not by its own layout: the
-// lower row is laid out again for the width given, while a side is dragged too. A change that leaves the width as it
-// was laid out (its height alone), one below the least the user can give it, and one that only pulls it inside its
-// screen (narrower, to what the screen leaves) are not a width given: the panel is laid out again as it was, the
-// width given kept.
+// The panel's width changed, not by its own layout. A side dragged gives the width the panel keeps (chosenContentWidth,
+// kept for the next time as the drag ends). Any other change of its width (a tool that sizes windows, AppKit pulling
+// it inside a screen) is followed only for now (transientContentWidth): not kept, and given up when the screen the
+// panel goes by changes, so that a width the panel was pushed to for a while never takes the place of the one dragged.
+// A change of its height alone, or to less than the least, is not followed: it is laid out again as it was.
 - (void)panelDidResize:(NSNotification *)notification
 {
 	NSWindow *window = [self window];
 	if (self.laysOutPages)
 		return;
 	CGFloat width = NSWidth([[window contentView] bounds]);
-	BOOL given = [window inLiveResize];
-	if (!given) {
-		NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-		NSScreen *screen = [TSLaTeXPanelLayout referenceScreenWithKeptOrigin:NSMakePoint([defaults floatForKey:PanelOriginXKey], [defaults floatForKey:PanelOriginYKey])];
-		NSRect visible = [TSLaTeXPanelLayout visibleFrameOfScreen:screen];
-		CGFloat most = NSWidth(visible) > 0 ? NSWidth(visible) - (NSWidth([window frame]) - width) : CGFLOAT_MAX;
-		BOOL pulledInside = width < self.laidOutContentWidth - 0.5 && width >= floor(most) - 0.5;
-		given = fabs(width - self.laidOutContentWidth) >= 0.5 && width >= self.naturalContentWidth - 0.5 && !pulledInside;
-	}
-	if (given)
+	if ([window inLiveResize]) {
 		self.chosenContentWidth = width;
+		self.transientContentWidth = 0;
+	} else if (fabs(width - self.laidOutContentWidth) >= 0.5 && width >= self.naturalContentWidth - 0.5)
+		self.transientContentWidth = width;
 	[self layoutPagesKeepingTop:YES];
-	if (given && ![window inLiveResize])
-		[self keepChosenWidth];
 }
 
 - (void)panelDidEndLiveResize:(NSNotification *)notification
@@ -2002,7 +1997,8 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	self.naturalContentWidth = fit.contentSize.width;
 	// The most the content may be: what the screen leaves; a panel that does not fit is as the screen makes it.
 	CGFloat mostWidth = NSWidth(visible) > 0 ? MAX(fit.contentSize.width, floor(NSWidth(visible) - frameSize.width)) : CGFLOAT_MAX;
-	CGFloat chosen = fits ? MIN(self.chosenContentWidth, mostWidth) : 0;
+	CGFloat wanted = self.transientContentWidth > 0 ? self.transientContentWidth : self.chosenContentWidth;
+	CGFloat chosen = fits ? MIN(wanted, mostWidth) : 0;
 	if (chosen > fit.contentSize.width) {
 		// Wider than it needs, by the user: the widest page of the lower row grows by as much as the panel, and every
 		// page of it in the same proportion, each group of its buttons too, its spacing as it is (from its own width:
