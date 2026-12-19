@@ -85,16 +85,16 @@
 <li>R. Vijay Krishna氏の報告により、macOS 27で、プレビューのウインドウのタイトルを右クリックしたとき、ファイルを含むフォルダのメニューが表示されるようになりました。</li>
 <li>「実験」で、「プレビュー」メニューの項目が、パネルの背後にある書類のウインドウに作用しないようにしました。</li>
 <li><a href="https://github.com/vjalby">vjalby</a>氏の報告により、ソースとプレビューを一つにしたウインドウで書類を閉じたとき、TeXShopが異常終了することがある問題を修正しました（<a href="https://github.com/TeXShopProject/TeXShop/issues/107">#107</a>）。</li>
-<li>Manfred Braun氏と<a href="https://github.com/herbs">herbs</a>氏の報告により、プレビューで、hyperref の <code>\href{run:…}</code> でPDFからの相対パスを指定したリンクが、再びそのファイルを開くようになりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/111">#111</a>）。</li>
+<li>Manfred Braun氏と<a href="https://github.com/herbs">herbs</a>氏の報告により、プレビューで、hyperref の <code>\href{run:…}</code> でPDFからの相対パスを指定したリンクがファイルを開けなかった問題を修正しました（<a href="https://github.com/TeXShopProject/TeXShop/issues/111">#111</a>）。</li>
 </ul>
 <h3 id="v6.01-fixes-keyboard-shortcuts">不具合の修正：キーボードショートカット</h3>
 <ul>
-<li>Bruno Voisin氏とPeter Dyballa氏の報告により、フランス語のキーボード配列で「拡大」の、ドイツ語の配列で「縮小」のショートカットが、再び使用できるようになりました。</li>
-<li>ドイツ語のキーボード配列で、「書類を今すぐチェック」のショートカットが再びメニューに表示されるようになりました。</li>
+<li>Bruno Voisin氏とPeter Dyballa氏の報告により、フランス語のキーボード配列で「拡大」の、ドイツ語の配列で「縮小」のショートカットが使用できなかった問題を修正しました。</li>
+<li>ドイツ語のキーボード配列で、「書類を今すぐチェック」のショートカットがメニューに表示されなかった問題を修正しました。</li>
 </ul>
 <h3 id="v6.01-fixes-macros">不具合の修正：マクロ</h3>
 <ul>
-<li>Ramón Figueroa-Centeno氏の提供により、「マクロ」→「Close Begin/End」が再び使用できるようになりました（<a href="https://github.com/TeXShopProject/TeXShop/pull/99">#99</a>）。</li>
+<li>Ramón Figueroa-Centeno氏の提供により、「マクロ」→「Close Begin/End」が使用できなかった問題を修正しました（<a href="https://github.com/TeXShopProject/TeXShop/pull/99">#99</a>）。</li>
 <li>マクロやLaTeXパネルなどで、選択したテキストやクリップボードに含まれる<code>#SEL#</code>・<code>#INS#</code>・<code>#PASTE#</code>が、文字どおりに挿入されるようになりました。</li>
 </ul>
 <h3 id="v6.01-fixes-programs">不具合の修正：タイプセットとほかのプログラム</h3>
@@ -230,7 +230,7 @@
 </ul>
 <h3 id="v6.00-fixes-preview">不具合の修正：プレビュー</h3>
 <ul>
-<li><a href="https://github.com/svb-bit">svb-bit</a>氏、<a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏、<a href="https://github.com/ethanphil4-a11y">ethanphil4-a11y</a>氏の報告により、プレビューの位置と表示の不具合を修正しました。再読み込みやページ送り、分割で表示位置がずれる問題を解消し、ページには再びテーマの色が適用され、パスワード付きのPDFも分割したプレビューウインドウに表示されます（<a href="https://github.com/TeXShopProject/TeXShop/issues/5">#5</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/9">#9</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/21">#21</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/23">#23</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/24">#24</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/39">#39</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/55">#55</a>）。</li>
+<li><a href="https://github.com/svb-bit">svb-bit</a>氏、<a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏、<a href="https://github.com/ethanphil4-a11y">ethanphil4-a11y</a>氏の報告により、プレビューの位置と表示の不具合を修正しました。再読み込みやページ送り、分割で表示位置がずれる問題を解消し、ページにテーマの色が適用されない問題と、パスワード付きのPDFが分割したプレビューウインドウに表示されない問題も修正しました（<a href="https://github.com/TeXShopProject/TeXShop/issues/5">#5</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/9">#9</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/21">#21</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/23">#23</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/24">#24</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/39">#39</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/55">#55</a>）。</li>
 <li>SyncTeXで違う場所へ移る問題、再読み込みで異常終了する問題、大きなページでスペースキーのスクロールが正しく動作しない問題を修正しました。</li>
 <li><a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の報告により、プレビューのウインドウを閉じて開き直したあとも、ドロワーのアウトラインの項目をクリックするとそのページへ移動するようにしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/59">#59</a>）。</li>
 <li><a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の報告により、閉じたプレビューの窓を開き直すと、閉じる前と同じ位置で表示されるようにしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/70">#70</a>）。</li>
