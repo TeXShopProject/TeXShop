@@ -220,6 +220,7 @@ program = r'''
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewSplitDivider.h"
 #import "TSZoomSteps.h"
+#import "TSMagnificationFieldWatcher.h"
 #import "TSContentZoom.h"
 #import "TSPreviewHorizontalPosition.h"
 #import "TSAnnotationGuard.h"

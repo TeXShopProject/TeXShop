@@ -3207,6 +3207,10 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 {
 	NSInteger		scale;
 	double	magSize;
+
+	// Return in the toolbar field without typing in it leaves the magnification as it is (TSZoomSteps.h).
+	if (!TSMagnificationFieldActionWasTyped(sender))
+		return;
 	
 	// The magnification of the single window toolbar is connected to the first view; it sets
 	// the part used last, as the arrows beside it do (#101).
@@ -3248,9 +3252,8 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 		}
 	if ((sender == myScale) || (sender == myScale1))
 		[[self window] makeFirstResponder: myScale];
-// changed by Terada (from this line)
-	magSize = [myScale doubleValue] / 100.0;
-// changed by Terada (until this line)
+	// From the number checked above, not read back from the field, whose text may be "2,000".
+	magSize = scale / 100.0;
 	// PDFKit keeps fitting the window when the magnification set is the one it has.
 	[self setAutoScales: NO];
 	[self setScaleFactor: magSize];

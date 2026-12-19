@@ -9,8 +9,12 @@ Checks, in a window that is never shown:
 - typed, then another view takes the keyboard (a click elsewhere): once;
 - no typing, the field only taken and left: never;
 - a field prepared twice (split parts share the single window field): still once;
-- in every language's TSDocument nib, the toolbar fields myScale and smyScale send their action on
-  Return only (sendsActionOnEndEditing off), so that leaving them never sends it twice.
+- Return without typing applies nothing (the magnification, fixed or fitted, stays);
+- in every language's TSDocument nib there are three toolbar fields (image window myScale, Preview
+  myScale, single window smyScale), each sending its action on Return only (sendsActionOnEndEditing
+  off), so that leaving them never sends it twice; the code prepares all three, MyPDFKitView and
+  MyPDFView check the typing before changing the magnification and use the number they checked,
+  and MyPDFView's delegate no longer puts the old magnification back in the field when it is left.
 
 --mutations runs the same checks against broken copies of the watcher, each of which must fail.
 """
@@ -26,11 +30,13 @@ TEST = r'''
 
 @interface Target : NSObject
 @property NSInteger count;
+@property NSInteger arrivals;
 @property NSInteger lastValue;
 @property (weak) id lastSender;
 @end
 @implementation Target
-- (void)changeScale:(id)sender { self.count++; self.lastValue = [sender integerValue]; self.lastSender = sender; }
+// As MyPDFKitView and MyPDFView: Return without typing changes nothing.
+- (void)changeScale:(id)sender { self.arrivals++; if (!TSMagnificationFieldActionWasTyped(sender)) return; self.count++; self.lastValue = [sender integerValue]; self.lastSender = sender; }
 @end
 
 static int failures = 0;
@@ -78,19 +84,31 @@ int main(void) { @autoreleasepool {
     [window makeFirstResponder:other];
     check(target.count == 1 && target.lastValue == 80, @"typed, then another view takes the keyboard: applied once");
 
-    target.count = 0;
+    target.count = 0; target.arrivals = 0;
     [window makeFirstResponder:field];
     [window makeFirstResponder:other];
-    check(target.count == 0, @"taken and left without typing: nothing applied");
+    check(target.count == 0 && target.arrivals == 0, @"taken and left without typing: nothing sent");
+
+    target.count = 0;
+    [window makeFirstResponder:field];
+    [[window fieldEditor:YES forObject:field] insertNewline:nil];
+    check(target.count == 0, @"Return without typing: nothing applied");
+    type(window, field, @"90");
+    [[window fieldEditor:YES forObject:field] insertNewline:nil];
+    check(target.count == 1 && target.lastValue == 90, @"typing after that, then Return: applied once");
+    [[window fieldEditor:YES forObject:field] insertNewline:nil];
+    check(target.count == 1, @"Return again without typing: nothing more");
+    check(TSMagnificationFieldActionWasTyped(other) && TSMagnificationFieldActionWasTyped(nil), @"other senders go through as before");
 
     return failures ? 1 : 0;
 }}
 '''
 
 MUTATIONS = {
-    'no watching': ('[NSApp sendAction:leftField.action to:leftField.target from:leftField];', ';'),
+    'no watching': ('[NSApp sendAction:action to:leftField.target from:leftField];', ';'),
     'Return sent twice': ('movement.integerValue == NSReturnTextMovement', 'NO'),
-    'applied without typing': ('if (strongWatcher == nil || leftField == nil || !strongWatcher.typed)', 'if (strongWatcher == nil || leftField == nil)'),
+    'applied without typing': ('if (!typed || maybeLeft == nil || action == NULL)', 'if (maybeLeft == nil || action == NULL)'),
+    'Return without typing applied': ('if (!typed && maybeLeft != nil) {', 'if (NO) {'),
 }
 
 
@@ -109,9 +127,24 @@ def run(watcher_text, tmp):
 
 def nib_fields_send_on_return_only():
     import xml.etree.ElementTree as ET
-    problems, seen = [], 0
+    problems, seen, fields = [], 0, {}
+    kit = (ROOT / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='utf-8')
+    image = (ROOT / 'Sources/Preview/MyPDFView.m').read_text(encoding='utf-8')
+    for name, text, needles in [
+            ('MyPDFKitView.m', kit, ['TSApplyMagnificationFieldWhenLeft(myScale);', 'TSApplyMagnificationFieldWhenLeft(smyScale);',
+                                     'if (!TSMagnificationFieldActionWasTyped(sender))', 'magSize = scale / 100.0;']),
+            ('MyPDFView.m', image, ['TSApplyMagnificationFieldWhenLeft(myScale);', 'if (!TSMagnificationFieldActionWasTyped(sender))',
+                                    'magSize = scale / 100.0;'])]:
+        for needle in needles:
+            if text.count(needle) != 1:
+                problems.append(f'{name}: {needle} not found once')
+    delegate = image[image.index('textShouldEndEditing'):]
+    delegate = delegate[:delegate.index('\n}\n')]
+    if 'myScale' in delegate:
+        problems.append('MyPDFView.m: the delegate puts a magnification back in the field when it is left')
     for nib in sorted((ROOT / 'Resources/Interfaces').glob('*.lproj/TSDocument.nib/designable.nib')):
         tree = ET.parse(nib)
+        fields.setdefault(nib.parent.parent.name, set())
         ids = {e.get('id'): e for e in tree.iter() if e.get('id')}
         for outlet in tree.iter('outlet'):
             if outlet.get('property') not in ('myScale', 'smyScale'):
@@ -121,9 +154,13 @@ def nib_fields_send_on_return_only():
             if cell is None:
                 problems.append(f'{nib.parent.parent.name}: {outlet.get("property")} has no text field cell')
                 continue
-            seen += 1
+            fields.setdefault(nib.parent.parent.name, set()).add(outlet.get('destination'))
             if cell.get('sendsActionOnEndEditing') == 'YES':
                 problems.append(f'{nib.parent.parent.name}: {outlet.get("property")} {outlet.get("destination")} sends its action on leaving')
+    for language, ids in sorted(fields.items()):
+        if len(ids) != 3:
+            problems.append(f'{language}: {len(ids)} toolbar magnification fields, not 3')
+    seen = sum(len(ids) for ids in fields.values())
     return seen, problems
 
 
@@ -132,7 +169,7 @@ def main():
     for problem in problems:
         print('FAIL:', problem)
     print(f'{seen} toolbar magnification fields in the nibs send their action on Return only')
-    if problems or seen < 12:
+    if problems or seen < 36:
         print('FAIL: toolbar magnification fields in the nibs')
         return 1
     text = WATCHER.read_text()

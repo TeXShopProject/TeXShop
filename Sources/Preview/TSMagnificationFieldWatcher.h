@@ -22,10 +22,14 @@ NS_ASSUME_NONNULL_BEGIN
 }
 @end
 
-void TSApplyMagnificationFieldWhenLeft(NSTextField * _Nullable field)
+static char TSMagnificationFieldWatcherKey;
+
+void TSApplyMagnificationFieldWhenLeft(NSTextField * _Nullable maybeField)
 {
-    static char TSMagnificationFieldWatcherKey;
-    if (field == nil || objc_getAssociatedObject(field, &TSMagnificationFieldWatcherKey) != nil)
+    if (maybeField == nil)
+        return;
+    NSTextField *field = (NSTextField * _Nonnull)maybeField;
+    if (objc_getAssociatedObject(field, &TSMagnificationFieldWatcherKey) != nil)
         return;
     TSMagnificationFieldWatcher *watcher = [[TSMagnificationFieldWatcher alloc] init];
     watcher.field = field;
@@ -36,16 +40,35 @@ void TSApplyMagnificationFieldWhenLeft(NSTextField * _Nullable field)
     }];
     id end = [center addObserverForName:NSControlTextDidEndEditingNotification object:field queue:nil usingBlock:^(NSNotification *note) {
         TSMagnificationFieldWatcher *strongWatcher = weakWatcher;
-        NSTextField *leftField = strongWatcher.field;
-        if (strongWatcher == nil || leftField == nil || !strongWatcher.typed)
+        if (strongWatcher == nil)
             return;
+        BOOL typed = strongWatcher.typed;
         strongWatcher.typed = NO;
-        // Return has sent the action already.
+        NSTextField *maybeLeft = strongWatcher.field;
+        if (maybeLeft != nil)
+            objc_setAssociatedObject((NSTextField * _Nonnull)maybeLeft, TSMagnificationFieldUntypedReturnKey(), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        // Return sends the action itself, right after this. Without typing it is marked, so that
+        // TSMagnificationFieldActionWasTyped (TSZoomSteps.h) lets it change nothing; the mark goes
+        // once the action has arrived.
         NSNumber *movement = note.userInfo[@"NSTextMovement"];
-        if ([movement isKindOfClass:NSNumber.class] && movement.integerValue == NSReturnTextMovement)
+        if ([movement isKindOfClass:NSNumber.class] && movement.integerValue == NSReturnTextMovement) {
+            if (!typed && maybeLeft != nil) {
+                NSTextField *marked = (NSTextField * _Nonnull)maybeLeft;
+                objc_setAssociatedObject(marked, TSMagnificationFieldUntypedReturnKey(), @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                __weak NSTextField *weakMarked = marked;
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    NSTextField *stillMarked = weakMarked;
+                    if (stillMarked != nil)
+                        objc_setAssociatedObject((NSTextField * _Nonnull)stillMarked, TSMagnificationFieldUntypedReturnKey(), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                });
+            }
             return;
-        if (leftField.action != NULL)
-            [NSApp sendAction:leftField.action to:leftField.target from:leftField];
+        }
+        SEL action = maybeLeft.action;
+        if (!typed || maybeLeft == nil || action == NULL)
+            return;
+        NSTextField *leftField = (NSTextField * _Nonnull)maybeLeft;
+        [NSApp sendAction:action to:leftField.target from:leftField];
     }];
     watcher.observers = @[begin, end];
     objc_setAssociatedObject(field, &TSMagnificationFieldWatcherKey, watcher, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

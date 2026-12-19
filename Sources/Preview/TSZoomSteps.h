@@ -1,5 +1,6 @@
 #pragma once
 #import <Cocoa/Cocoa.h>
+#import <objc/runtime.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -67,5 +68,23 @@ static inline NSInteger TSZoomStepperDirection(id _Nullable stepper)
 // that the field never shows a magnification that is not the one in use. Leaving the field
 // without typing in it changes nothing. Defined in MyPDFKitView.m; a field is prepared once.
 void TSApplyMagnificationFieldWhenLeft(NSTextField * _Nullable field);
+
+// NO for the action that Return sends from such a field when nothing was typed in it: the
+// magnification, fixed or fitted, then stays as it is. The field carries the mark from the end of
+// that editing until the action has arrived (TSMagnificationFieldWatcher.h sets and clears it);
+// YES for any other action, and for any other sender.
+static inline const void * _Nonnull TSMagnificationFieldUntypedReturnKey(void)
+{
+    // A selector is the same in every file, unlike a static variable of this header.
+    SEL key = sel_registerName("TSMagnificationFieldUntypedReturn");
+    return (const void *)key;
+}
+
+static inline BOOL TSMagnificationFieldActionWasTyped(id _Nullable sender)
+{
+    if (sender == nil)
+        return YES;
+    return objc_getAssociatedObject((id _Nonnull)sender, TSMagnificationFieldUntypedReturnKey()) == nil;
+}
 
 NS_ASSUME_NONNULL_END
