@@ -118,8 +118,13 @@ static const CGFloat TSMarkInset = 3, TSMarkSide = 6;
 - (void)drawRect:(NSRect)dirtyRect
 {
 	NSRect bounds = NSInsetRect([self bounds], 0.5, 0.5);
-	NSBezierPath *frame = [NSBezierPath bezierPathWithRoundedRect:bounds xRadius:6 yRadius:6];
 	TSLaTeXPanelGridItem *item = self.item;
+	// The frame lies wholly inside the cell whatever its width (2 when selected, 1.5 for a custom
+	// button, else 1), with the same outer corner.
+	CGFloat frameWidth = item == nil ? 1 : (self.selected ? 2 : (item.userButton ? 1.5 : 1));
+	CGFloat frameRadius = 6.5 - frameWidth / 2;
+	NSBezierPath *frame = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect([self bounds], frameWidth / 2, frameWidth / 2)
+														  xRadius:frameRadius yRadius:frameRadius];
 	if (item == nil) {
 		// An empty place: dashed, with a plus; tinted while a custom button is dragged over it.
 		CGFloat dashes[] = {3, 3};
