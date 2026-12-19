@@ -18814,7 +18814,7 @@
 							<key>ID</key>
 							<string>Functions.18/varlimsup</string>
 							<key>TitleBase</key>
-							<string>l̅i̅m̅</string>
+							<string>li͞ṁ͞</string>
 							<key>Usage</key>
 							<dict>
 								<key>Base</key>
@@ -18931,7 +18931,7 @@
 							<key>ID</key>
 							<string>Functions.19/varliminf</string>
 							<key>TitleBase</key>
-							<string>l̲i̲m̲</string>
+							<string>li͟m͟</string>
 							<key>Usage</key>
 							<dict>
 								<key>Base</key>
@@ -24608,7 +24608,7 @@
 		<key>BaseCommit</key>
 		<string>cc3d59308</string>
 		<key>Layout</key>
-		<string>第27版</string>
+		<string>第28版</string>
 	</dict>
 	<key>Survey</key>
 	<array>
