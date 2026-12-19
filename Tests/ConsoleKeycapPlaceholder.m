@@ -39,7 +39,7 @@ static NSInteger TopBandDifference(NSBitmapImageRep *a, NSBitmapImageRep *b, NSR
     return worst;
 }
 
-static void CheckField(NSString *language, CGFloat width, NSString *placeholder, NSAppearanceName appearance, CGFloat scale)
+static void CheckField(NSString *language, CGFloat width, NSString *placeholder, NSAppearanceName appearance)
 {
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, width + 40, 46) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     window.appearance = [NSAppearance appearanceNamed:appearance];
@@ -51,7 +51,9 @@ static void CheckField(NSString *language, CGFloat width, NSString *placeholder,
     field.placeholderString = placeholder;
     [window.contentView addSubview:field];
     TSConfigureConsoleInput(field);
-    NSString *name = [NSString stringWithFormat:@"%@ %.0f %@ %.0fx", language, width, appearance, scale];
+    NSString *name = [NSString stringWithFormat:@"%@ %.0f %@", language, width, appearance];
+    // The field still wraps a long placeholder onto a second line, as the nib sets it.
+    Require([name stringByAppendingString:@": wraps"], cell.wraps && !cell.usesSingleLineMode && !cell.isScrollable);
 
     NSAttributedString *shown = field.placeholderAttributedString;
     Require([name stringByAppendingString:@": placeholder text kept"], [shown.string isEqualToString:placeholder]);
@@ -75,6 +77,7 @@ static void CheckField(NSString *language, CGFloat width, NSString *placeholder,
     NSBitmapImageRep *before = Snapshot(host);
     [window makeFirstResponder:field];
     NSBitmapImageRep *after = Snapshot(host);
+    name = [name stringByAppendingFormat:@" %.0fx", after.pixelsHigh / NSHeight(host.bounds)];
     NSInteger difference = TopBandDifference(before, after, field.frame, host.bounds);
     Require([NSString stringWithFormat:@"%@: top of the keys kept while editing (difference %ld)", name, (long)difference], difference <= 15);
 
@@ -97,7 +100,7 @@ int main(int argc, const char *argv[])
             if (parts.count != 3) continue;
             for (NSNumber *width in @[@(parts[1].doubleValue), @320])
                 for (NSAppearanceName appearance in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
-                    CheckField(parts[0], width.doubleValue, parts[2], appearance, 2);
+                    CheckField(parts[0], width.doubleValue, parts[2], appearance);
         }
         // A field without keys keeps its plain placeholder.
         NSTextField *plain = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 200, 36)];
