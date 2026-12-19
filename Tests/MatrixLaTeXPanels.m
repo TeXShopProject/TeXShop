@@ -1543,6 +1543,9 @@ static void CheckFit(NSString *language, TSLaTeXPanelController *panel, NSWindow
 // screen leaves, its height staying; the pages of the lower row grow in one proportion, the widest as wide as the row,
 // while the symbols of the upper row keep their cells. The width given is kept for the next time, and none is kept
 // once it is brought back to the least.
+// Whether the window of the checks is being sized by a side dragged (inLiveResize), as AppKit says while it is.
+static BOOL TSChecksLiveResize = NO;
+
 static void CheckWidening(NSString *language, NSString *path, TSLaTeXPanelController *panel, NSWindow *w) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     // The frames shown under the pointer, so that the pointer is followed over the matrices.
@@ -1553,6 +1556,25 @@ static void CheckWidening(NSString *language, NSString *path, TSLaTeXPanelContro
     void (^choose)(CGFloat) = ^(CGFloat width) {
         [panel setValue:@(width) forKey:@"chosenContentWidth"];
         layOut();
+    };
+    // A side dragged to a width: the window sized while it says it is in a live resize, then the end of it, as AppKit
+    // tells them; the panel follows the notices of its window.
+    {
+        static IMP original = NULL;
+        if (original == NULL) {
+            Method method = class_getInstanceMethod(NSWindow.class, @selector(inLiveResize));
+            original = method_getImplementation(method);
+            method_setImplementation(method, imp_implementationWithBlock(^BOOL(NSWindow *window) {
+                return TSChecksLiveResize || ((BOOL (*)(id, SEL))original)(window, @selector(inLiveResize));
+            }));
+        }
+    }
+    void (^drag)(CGFloat) = ^(CGFloat width) {
+        TSChecksLiveResize = YES;
+        [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillStartLiveResizeNotification object:w];
+        [w setContentSize:NSMakeSize(width, NSHeight(w.contentView.bounds))];
+        TSChecksLiveResize = NO;
+        [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidEndLiveResizeNotification object:w];
     };
     NSString *(^name)(NSString *) = ^(NSString *what) { return [NSString stringWithFormat:@"%@ LaTeX panel widened: %@", language, what]; };
     NSArray<NSString *> *lower = @[@"functionsbuttonmatrix", @"environbuttonmatrix", @"typefacebuttonmatrix", @"custombuttonmatrix"];
@@ -1572,7 +1594,7 @@ static void CheckWidening(NSString *language, NSString *path, TSLaTeXPanelContro
            name([NSString stringWithFormat:@"its sides can be dragged, from its own width %.0f, its height %.0f fixed (min %@, max %@)",
                  natural.width, natural.height, NSStringFromSize(w.contentMinSize), NSStringFromSize(w.contentMaxSize)]));
     CGFloat wider = natural.width + 240;
-    choose(wider);
+    drag(wider);
     // The widest page of the lower row grows by as much as the panel (not at once into room the upper row left).
     CGFloat row = wider - 2 * [TSLaTeXPanelLayout panelMargin], target = widestLower + (wider - natural.width), scale = target / widestLower, widest = 0;
     BOOL proportional = YES;
@@ -1611,7 +1633,6 @@ static void CheckWidening(NSString *language, NSString *path, TSLaTeXPanelContro
             if (cell.title.length)
                 styled = styled && ((NSParagraphStyle *)[cell.attributedTitle attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL]).lineBreakMode == NSLineBreakByTruncatingMiddle;
     Expect(styled, name(@"a title longer than its wider cell still loses its middle"));
-    ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@"panelDidEndLiveResize:"), nil);
     Expect([defaults doubleForKey:@"LPanelWidth"] == wider, name(@"the width given is kept in LPanelWidth"));
     {   // Made again (the next launch): the width given and the lower row grown.
         NSWindow *again = nil;
@@ -1656,8 +1677,7 @@ static void CheckWidening(NSString *language, NSString *path, TSLaTeXPanelContro
            name([NSString stringWithFormat:@"made narrower just before the screen changed: back on the wide screen, as wide as given (%.0f)", NSWidth(w.contentView.bounds)]));
     screenIs(nil);
     // Back to the least: as it was, and nothing kept.
-    choose(natural.width);
-    ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@"panelDidEndLiveResize:"), nil);
+    drag(natural.width);
     BOOL same = NSEqualSizes(w.contentView.bounds.size, natural);
     for (NSString *outlet in lower)
         same = same && ((NSMatrix *)[panel valueForKey:outlet]).cellSize.width == before[outlet].doubleValue;
