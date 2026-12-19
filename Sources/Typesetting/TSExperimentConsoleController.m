@@ -6,6 +6,7 @@
 #import "TSColorSupport.h"
 #import "TSExperimentTheme.h"
 #import "TSAdvancedFindTextView.h"
+#import "TSConsoleButtonRow.h"
 #import "TSConsoleWaitDetector.h"
 
 @interface TSExperimentConsoleController (Colors)
@@ -188,6 +189,10 @@ static NSRegularExpression *TSExperimentFileLineError(void)
     stop.frame = NSMakeRect(504 - width, 398, width, 33);
     stop.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [content addSubview:stop];
+    // On macOS 26 and later a Liquid Glass button in the row of the bar, as in the console of a document.
+    if (@available(macOS 26.0, *)) {
+        TSLayoutConsoleGlassButtons(content, @[], @[stop], 33);
+    }
     self.stopButton = stop;
     stop.enabled = NO;
     self.window = window;

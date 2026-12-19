@@ -139,7 +139,7 @@
                                     <action selector="displayConsole:" target="-1" id="810"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Afișați fișierul jurnal" id="807" identifier="TSShortcut.displayLog:.0">
+                            <menuItem title="Deschideți fișierul jurnal" id="807" identifier="TSShortcut.displayLog:.0">
                                 <connections>
                                     <action selector="displayLog:" target="-1" id="811"/>
                                 </connections>

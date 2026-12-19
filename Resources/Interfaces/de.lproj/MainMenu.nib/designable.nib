@@ -139,7 +139,7 @@
                                     <action selector="displayConsole:" target="-1" id="797"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Protokolldatei einblenden" id="795" identifier="TSShortcut.displayLog:.0">
+                            <menuItem title="Protokolldatei öffnen" id="795" identifier="TSShortcut.displayLog:.0">
                                 <connections>
                                     <action selector="displayLog:" target="-1" id="798"/>
                                 </connections>

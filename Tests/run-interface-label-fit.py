@@ -43,7 +43,7 @@ the panels read from ~/Library/TeXShop in an isolated home.
 Problems in windows that are not fixed yet are listed in
 Fixtures/InterfaceLayoutKnownProblems.json: they are printed but do not fail
 the check. A new problem fails it, and so does a listed one that is no longer
-found.
+found. A group marked "before_macos" counts only on earlier systems.
 
 Both compiled variants of a nib are checked where both exist; the application
 loads keyedobjects-101300.nib. Placeholder titles replaced at run time
@@ -54,7 +54,7 @@ labels and is checked by run-settings-product-shell.py.
   --focus-rings  draw the focus ring of each input field in those images
   --only NAME    check only the interfaces whose file name contains NAME"""
 from pathlib import Path
-import argparse, json, re, subprocess, sys, tempfile
+import argparse, json, platform, re, subprocess, sys, tempfile
 from macro_editor_sources import write_sources
 from source_tree import include_args
 from panel_sources import DEFINE, panel_controller_sources, panel_environment
@@ -125,6 +125,10 @@ def normalized(line):
     line = re.sub(r'keyedobjects(-101300|-110000)?\.nib', '*', line.strip())
     return re.sub(r' at its smallest size \d+x\d+', ' (smallest size)', line)
 groups = json.loads((root / 'Tests/Fixtures/InterfaceLayoutKnownProblems.json').read_text())['known']
+# A group with "before_macos" is known only on earlier systems, where the application lays the window out
+# differently (the console keeps its square bars before macOS 26).
+macos = int(platform.mac_ver()[0].split('.')[0] or 0)
+groups = [group for group in groups if macos < group.get('before_macos', 1000)]
 known = {line for group in groups for line in group['problems']}
 intermittent = {line for group in groups if group.get('intermittent') for line in group['problems']}
 found, summary = set(), ''

@@ -4,6 +4,7 @@
 #import "TSDialogButtonLayout.h"
 #import "TSMarkMenu.h"
 #import "TSOlderPanelLayout.h"
+#import "TSConsoleButtonRow.h"
 // The Matrix and LaTeX panels are loaded by their own controllers, which lay them out after loading. A check
 // that defines TS_PANEL_CONTROLLERS compiles their sources (panel_controller_sources in panel_sources.py).
 #ifdef TS_PANEL_CONTROLLERS
@@ -31,6 +32,10 @@
 - (IBAction)didTapDoneButton:(id)sender {}
 - (IBAction)didTapCancelButton:(id)sender {}
 - (IBAction)itemChosen:(id)sender {}
+// The console's buttons, which TSConsoleButtonRow.h tells apart by their actions.
+- (IBAction)doError:(id)sender {}
+- (IBAction)abort:(id)sender {}
+- (IBAction)trashAUXFiles:(id)sender {}
 @end
 // The owner the application gives each nib.
 static id ProductionOwner(NSString *name) {
@@ -48,6 +53,10 @@ static void ApplyProductionLayout(NSString *name, id owner, NSArray *objects) {
         SpacingOwner *document = owner;
         if (!document->linePanel || !document->projectPanel || !document->extensionPanel) { printf("ERROR TSDocument.nib panels are not connected\n"); exit(2); }
         for (NSWindow *panel in @[document->linePanel, document->projectPanel, document->extensionPanel]) TSLayoutDialogButtonRow(panel);
+        // TSDocument -setupConsole: the Finder button right of Goto Error and, on macOS 26 and later, the
+        // row of Liquid Glass buttons.
+        if (![document->outputWindow isKindOfClass:NSWindow.class]) { printf("ERROR TSDocument.nib console is not connected\n"); exit(2); }
+        TSAddConsoleFinderButton(document->outputWindow, nil, NSSelectorFromString(@"showLogFileInFinder:"), NSSelectorFromString(@"doError:"), @"Show Log File in Finder");
         // TSToolbarController: the Tags and Labels pull-downs, titled as the document titles them.
         if (!document->tags || !document->stags || !document->labels || !document->slabels) { printf("ERROR TSDocument.nib toolbar pull-downs are not connected\n"); exit(2); }
         for (NSPopUpButton *tag in @[document->tags, document->stags]) TSFitToolbarPullDown(tag, NSLocalizedString(@"Tags", @"Tags"));
