@@ -99,8 +99,9 @@ NSImage *TSPageBoxIcon(void)
         sheet.lineWidth = 1.2;
         sheet.lineJoinStyle = NSLineJoinStyleRound;
         [sheet stroke];
-        // Crop marks: an L at each corner, outside the page, in line with its edges. The vertical
-        // marks end 0.55 above and below the page box with their round caps (0.45) inside the icon.
+        // Crop marks: an L at each corner, outside the page, in line with its edges. Each mark ends
+        // 3.95 from the edge of the page, so that the vertical ones end 0.55 from the top and bottom
+        // of the icon and their round caps (0.45) stay inside it.
         CGFloat gap = 1.2, length = 2.75;
         NSBezierPath *marks = [NSBezierPath bezierPath];
         for (int i = 0; i < 4; i++) {
