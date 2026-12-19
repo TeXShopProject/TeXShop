@@ -57,8 +57,8 @@
    "intermittent": true
   },
   {
-   "reason": "Console window (TSDocument.nib) before macOS 26: the square bars of 5.59, and the Finder button (.log) beside Goto Error, overlap their neighbours by 1 point so that the borders are shared; by design since 2026-11-26. On macOS 26 and later the console has rounded Liquid Glass buttons apart from each other (#109), so these are not found there.",
-   "intermittent": true,
+   "reason": "Console window (TSDocument.nib) before macOS 26: the square bars of 5.59, and the Finder button (.log) beside Goto Error, overlap their neighbours by 1 point so that the borders are shared; by design since 2026-11-26. On macOS 26 and later the console has rounded Liquid Glass buttons apart from each other (#109), so these are known only before macOS 26.",
+   "before_macos": 26,
    "problems": [
     "TOUCH Base.lproj/TSDocument.nib/* [Console] (smallest size) NSButton \"Abort\" and NSButton \"Trash Aux Files\" are -1.0 points apart (need 4)",
     "TOUCH Base.lproj/TSDocument.nib/* [Console] (smallest size) NSButton \"Goto Error\" and NSButton \".log\" are -1.0 points apart (need 4)",

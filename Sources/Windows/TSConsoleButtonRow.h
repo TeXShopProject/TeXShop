@@ -62,12 +62,17 @@ static inline CGFloat TSConsoleBarWidth(NSButton *button)
 // The row of a console's content view, kept on the view: "leading" and "trailing" (from right
 // to left), "least" and "wanted" (the widths of their titles and of their bars, leading then
 // trailing) and "height".
-static char TSConsoleGlassRowKey;
+// The keys under which a view keeps its row and its observer, and the observer its view. This header is
+// included by more than one source file, and a static variable would be a different key in each: a
+// selector is the same in the whole process, so the row laid out from one file is found from another.
+#define TSConsoleGlassRowKey ((const void *)sel_registerName("TSConsoleGlassRow"))
+#define TSConsoleGlassHostKey ((const void *)sel_registerName("TSConsoleGlassHost"))
+#define TSConsoleGlassObserverKey ((const void *)sel_registerName("TSConsoleGlassObserver"))
 
 // Places the buttons of the row of host for its width now.
 static inline void TSPlaceConsoleGlassRow(NSView *host)
 {
-    NSDictionary *row = objc_getAssociatedObject(host, &TSConsoleGlassRowKey);
+    NSDictionary *row = objc_getAssociatedObject(host, TSConsoleGlassRowKey);
     if (row == nil) return;
     NSArray<NSButton *> *rowLeading = row[@"leading"], *rowTrailing = row[@"trailing"];
     NSArray<NSNumber *> *rowLeast = row[@"least"], *rowWanted = row[@"wanted"];
@@ -104,8 +109,6 @@ static inline void TSPlaceConsoleGlassRow(NSView *host)
     }
 }
 
-static char TSConsoleGlassHostKey, TSConsoleGlassObserverKey;
-
 // The class of the object that places the row again when its view changes size: made once at run time,
 // so that this header needs no source file of its own.
 static inline Class TSConsoleGlassObserverClass(void)
@@ -118,7 +121,7 @@ static inline Class TSConsoleGlassObserverClass(void)
         if (observerClass) return;
         observerClass = objc_allocateClassPair(NSObject.class, name, 0);
         IMP place = imp_implementationWithBlock(^(id observer, NSNotification *note) {
-            NSView *host = objc_getAssociatedObject(observer, &TSConsoleGlassHostKey);
+            NSView *host = objc_getAssociatedObject(observer, TSConsoleGlassHostKey);
             if (host) TSPlaceConsoleGlassRow(host);
         });
         class_addMethod(observerClass, sel_registerName("placeConsoleRow:"), place, "v@:@");
@@ -149,15 +152,15 @@ static inline void TSLayoutConsoleGlassButtons(NSView *host, NSArray<NSButton *>
     if (leading.count > 1) needed += (leading.count - 1) * TSConsoleGlassSpacing;
     if (trailingRightToLeft.count > 1) needed += (trailingRightToLeft.count - 1) * TSConsoleGlassSpacing;
     if (leading.count && trailingRightToLeft.count) needed += TSConsoleGlassGroupGap;
-    BOOL first = objc_getAssociatedObject(host, &TSConsoleGlassRowKey) == nil;
-    objc_setAssociatedObject(host, &TSConsoleGlassRowKey, @{@"leading": leading, @"trailing": trailingRightToLeft, @"least": least, @"wanted": wanted,
+    BOOL first = objc_getAssociatedObject(host, TSConsoleGlassRowKey) == nil;
+    objc_setAssociatedObject(host, TSConsoleGlassRowKey, @{@"leading": leading, @"trailing": trailingRightToLeft, @"least": least, @"wanted": wanted,
                                                            @"height": @(rowHeight - TSConsoleGlassInset * 2)}, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (first) {
         // The view keeps the observer, and the observer is registered by selector, which the notification
         // center lets go of by itself when the observer is freed: so the registration ends with the view.
         id observer = [TSConsoleGlassObserverClass() new];
-        objc_setAssociatedObject(observer, &TSConsoleGlassHostKey, host, OBJC_ASSOCIATION_ASSIGN);
-        objc_setAssociatedObject(host, &TSConsoleGlassObserverKey, observer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(observer, TSConsoleGlassHostKey, host, OBJC_ASSOCIATION_ASSIGN);
+        objc_setAssociatedObject(host, TSConsoleGlassObserverKey, observer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         host.postsFrameChangedNotifications = YES;
         [NSNotificationCenter.defaultCenter addObserver:observer selector:sel_registerName("placeConsoleRow:") name:NSViewFrameDidChangeNotification object:host];
     }

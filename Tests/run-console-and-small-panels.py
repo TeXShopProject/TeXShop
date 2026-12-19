@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-console-small-panels-') as tmp:
     tmp = Path(tmp)
     binary = tmp / 'ConsoleAndSmallPanels'
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'AVKit', '-framework', 'WebKit',
-                    '-I', str(root / 'Tests'), *include_args(root), str(root / 'Tests/ConsoleAndSmallPanels.m'),
+                    '-I', str(root / 'Tests'), *include_args(root), str(root / 'Tests/ConsoleAndSmallPanels.m'), str(root / 'Tests/ConsoleRowOtherUnit.m'),
                     str(root / 'Sources/Windows/TSDialogButtonLayout.m'), str(root / 'Sources/Windows/TSOlderPanelLayout.m'),
                     str(root / 'Sources/Editor/TSMarkMenu.m'), str(root / 'Sources/Utilities/TSHelpAnchor.m'), '-o', str(binary)], check=True)
     home = tmp / 'home'

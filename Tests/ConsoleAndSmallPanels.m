@@ -87,10 +87,20 @@ static void CheckConsole(NSWindow *console, NSString *lang, NSString *size, CGFl
     }
 }
 
+NSView *ConsoleRowLaidOutInAnotherFile(void);   // ConsoleRowOtherUnit.m
+
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
     NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    // As when the Experiment console opens first: its row is laid out from another source file. That
+    // row too is placed again when its view narrows.
+    NSView *otherHost = ConsoleRowLaidOutInAnotherFile();
+    if (otherHost) {
+        NSButton *stop = otherHost.subviews.firstObject;
+        [otherHost setFrameSize:NSMakeSize(300, 100)];
+        Check(fabs(NSMaxX(stop.frame) - (300 - RowInset)) < 0.5, @"a row laid out from another source file is placed again when its view narrows");
+    }
     for (int i = 1; i < argc; i++) {
         NSString *arg = @(argv[i]); NSRange eq = [arg rangeOfString:@"="];
         NSString *lang = [arg substringToIndex:eq.location];
@@ -175,7 +185,7 @@ int main(int argc, char **argv) { @autoreleasepool {
                 NSButton *right = [NSButton buttonWithTitle:@"Trash Aux Files" target:nil action:NSSelectorFromString(@"trashAUXFiles:")];
                 [host addSubview:left]; [host addSubview:right];
                 TSLayoutConsoleGlassButtons(host, @[left], @[right], 32);
-                weakObserver = objc_getAssociatedObject(host, &TSConsoleGlassObserverKey); weakHost = host;
+                weakObserver = objc_getAssociatedObject(host, TSConsoleGlassObserverKey); weakHost = host;
                 Check(weakObserver != nil, @"the console row keeps an observer on its view");
                 CGFloat wide = NSWidth(right.frame);
                 [host setFrameSize:NSMakeSize(250, 100)];
