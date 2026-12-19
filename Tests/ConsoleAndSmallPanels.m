@@ -1,12 +1,14 @@
 // The console and the small panels of each localized TSDocument.nib, loaded
 // without ordering a window and laid out as the application lays them out
 // (ProductionLayout.inc):
-//   * the console's buttons are the square bars of the nib, as in 5.59: they fill
-//     the top edge of the console from the left edge to the right edge, also
-//     at its smallest size;
-//   * the left, center and right choices of the Text panel are as wide as their
-//     titles, at least 12 points apart, and at least 12 points from OK at the
-//     panel's usual and smallest widths;
+//   * the console's row: Goto Error, the Finder button (".log" and the Finder),
+//     Abort and Trash Aux Files. On macOS 26 and later they are rounded Liquid
+//     Glass buttons in the row of the nib's bars, 1 point inside it and 4 points
+//     apart, the left group from the left edge and the right group from the right
+//     edge, at least 12 points apart, each as wide as its title, the output under
+//     them as tall as under the bars, as it opens and at its smallest; the
+//     smallest width is the nib's unless the buttons need more. On earlier systems
+//     they are the square bars of the nib that fill the top edge;
 //   * the former Statistics panel is no longer in the nib;
 //   * the label of each Magnification panel shows its whole word on one line;
 //   * the labels of the page number panels stand at least PageLabelGap from the
@@ -18,6 +20,7 @@
 
 @interface PanelOwner : SpacingOwner {
 @public id stringWindow, statisticsPanel, magnificationPanel, magnificationKitPanel, pagenumberPanel, pagenumberKitPanel;
+@public CGFloat nibConsoleMinimum, nibOutputTop, nibRowBottom;
 }
 @end
 @implementation PanelOwner @end
@@ -41,20 +44,45 @@ static NSRect Ink(NSView *view) {
     return NSMakeRect(minX / scale, minY / scale, (maxX - minX + 1) / scale, (maxY - minY + 1) / scale);
 }
 
-static void CheckConsole(NSWindow *console, NSString *lang, NSString *size) {
+static void CheckConsole(NSWindow *console, NSString *lang, NSString *size, CGFloat nibMinimum, CGFloat rowBottom) {
     NSView *host = console.contentView;
     NSMutableArray<NSButton *> *buttons = [NSMutableArray array];
     for (NSView *v in host.subviews) if ([v isKindOfClass:NSButton.class] && !v.hidden) [buttons addObject:(NSButton *)v];
+    [buttons sortUsingComparator:^NSComparisonResult(NSButton *a, NSButton *b) { return NSMinX(a.frame) < NSMinX(b.frame) ? NSOrderedAscending : NSOrderedDescending; }];
     NSString *where = [NSString stringWithFormat:@"%@ console (%@)", lang, size];
-    Check(buttons.count >= 2, [where stringByAppendingString:@": buttons"]);
-    CGFloat leftmost = CGFLOAT_MAX, rightmost = 0, width = NSWidth(host.bounds), height = NSHeight(host.bounds);
-    for (NSButton *b in buttons) {
-        leftmost = MIN(leftmost, NSMinX(b.frame)); rightmost = MAX(rightmost, NSMaxX(b.frame));
-        Check(b.bezelStyle == NSBezelStyleShadowlessSquare && fabs(NSMaxY(b.frame) - height) < 1.5,
-              [NSString stringWithFormat:@"%@: \"%@\" is a square bar at the top edge", where, b.title]);
+    Check(buttons.count == 4, [NSString stringWithFormat:@"%@: four buttons (%lu)", where, (unsigned long)buttons.count]);
+    if (buttons.count != 4) return;
+    NSButton *finder = buttons[1];
+    Check([finder.title isEqual:@".log"] && finder.image != nil && finder.imagePosition == NSImageTrailing && finder.action == NSSelectorFromString(@"showLogFileInFinder:"),
+          [NSString stringWithFormat:@"%@: the second button is \".log\" and then the Finder", where]);
+    Check([finder.toolTip isEqual:@"Show Log File in Finder"] && [finder.accessibilityLabel isEqual:@"Show Log File in Finder"], [where stringByAppendingString:@": the Finder button's help tag and VoiceOver name"]);
+    CGFloat width = NSWidth(host.bounds), height = NSHeight(host.bounds);
+    for (NSButton *b in buttons)
+        Check(ceil(b.fittingSize.width) <= NSWidth(b.frame) + 0.5, [NSString stringWithFormat:@"%@: \"%@\" is as wide as its title (%.1f of %.1f)", where, b.title, NSWidth(b.frame), ceil(b.fittingSize.width)]);
+    if (TSConsoleUsesGlassButtons()) {
+        if (@available(macOS 26.0, *)) {
+            for (NSButton *b in buttons)
+                Check(b.bezelStyle == NSBezelStyleGlass && b.borderShape == NSControlBorderShapeRoundedRectangle && fabs(NSMaxY(b.frame) - (height - TSConsoleGlassInset)) < 0.5
+                      && fabs(NSMinY(b.frame) - (rowBottom + TSConsoleGlassInset)) < 0.5,
+                      [NSString stringWithFormat:@"%@: \"%@\" is a rounded Liquid Glass button 1 point inside the row of the bars (%.1f–%.1f of %.1f–%.1f)", where, b.title, NSMinY(b.frame), NSMaxY(b.frame), rowBottom, height]);
+        }
+        Check(fabs(NSMinX(buttons[0].frame) - TSConsoleGlassInset) < 0.5 && fabs(NSMaxX(buttons[3].frame) - (width - TSConsoleGlassInset)) < 0.5,
+              [NSString stringWithFormat:@"%@: the groups start 1 point from the edges (%.1f, %.1f)", where, NSMinX(buttons[0].frame), width - NSMaxX(buttons[3].frame)]);
+        Check(fabs(NSMinX(buttons[1].frame) - NSMaxX(buttons[0].frame) - TSConsoleGlassSpacing) < 0.5 && fabs(NSMinX(buttons[3].frame) - NSMaxX(buttons[2].frame) - TSConsoleGlassSpacing) < 0.5,
+              [where stringByAppendingString:@": the buttons of a group stand 4 points apart"]);
+        CGFloat gap = NSMinX(buttons[2].frame) - NSMaxX(buttons[1].frame);
+        Check(gap >= TSConsoleGlassGroupGap - 0.5, [NSString stringWithFormat:@"%@: the groups stand %.1f points apart (need %.0f)", where, gap, TSConsoleGlassGroupGap]);
+        printf("%s %s: width %.0f, smallest %.0f (nib %.0f), gap %.0f, Abort %.0fx%.0f, Finder %.0f\n", lang.UTF8String, size.UTF8String, width, console.contentMinSize.width, nibMinimum,
+               gap, NSWidth(buttons[2].frame), NSHeight(buttons[2].frame), NSWidth(finder.frame));
+    } else {
+        for (NSButton *b in buttons)
+            Check(b.bezelStyle == NSBezelStyleShadowlessSquare && fabs(NSMaxY(b.frame) - height) < 1.5,
+                  [NSString stringWithFormat:@"%@: \"%@\" is a square bar at the top edge", where, b.title]);
+        Check(NSMinX(buttons[0].frame) <= 1.5 && NSMaxX(buttons[3].frame) >= width - 1.5,
+              [NSString stringWithFormat:@"%@: the bars reach both edges", where]);
+        for (NSUInteger i = 1; i < buttons.count; i++)
+            Check(NSMinX(buttons[i].frame) <= NSMaxX(buttons[i - 1].frame) + 0.5 || i == 2, [NSString stringWithFormat:@"%@: \"%@\" meets the bar before it", where, buttons[i].title]);
     }
-    Check(leftmost <= 1.5 && rightmost >= width - 1.5,
-          [NSString stringWithFormat:@"%@: the bars reach both edges (%.1f, %.1f)", where, leftmost, width - rightmost]);
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
@@ -68,15 +96,33 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSArray *objects = nil;
         NSData *nibData = [NSData dataWithContentsOfFile:[arg substringFromIndex:NSMaxRange(eq)]];
         if (![[[NSNib alloc] initWithNibData:nibData bundle:nil] instantiateWithOwner:owner topLevelObjects:&objects]) { printf("ERROR %s cannot load\n", lang.UTF8String); return 2; }
+        // The console as the nib gives it: its smallest width and the top of the output under the bars.
+        owner->nibConsoleMinimum = ((NSWindow *)owner->outputWindow).contentMinSize.width;
+        owner->nibRowBottom = CGFLOAT_MAX;
+        for (NSView *v in ((NSWindow *)owner->outputWindow).contentView.subviews) {
+            if ([v isKindOfClass:NSScrollView.class]) owner->nibOutputTop = NSMaxY(v.frame);
+            if ([v isKindOfClass:NSButton.class]) owner->nibRowBottom = MIN(owner->nibRowBottom, NSMinY(v.frame));
+        }
         ApplyProductionLayout(@"TSDocument.nib", owner, objects);
 
         // The console, as it opens and at its smallest.
         NSWindow *console = owner->outputWindow;
         NSSize normal = console.contentView.frame.size;
-        CheckConsole(console, lang, @"as it opens");
+        CGFloat nibMinimum = owner->nibConsoleMinimum, outputTop = owner->nibOutputTop, rowBottom = owner->nibRowBottom;
+        CheckConsole(console, lang, @"as it opens", nibMinimum, rowBottom);
         Check(console.contentMinSize.width <= normal.width, [NSString stringWithFormat:@"%@ console: opens at least as wide as its smallest", lang]);
+        for (NSView *v in console.contentView.subviews)
+            if ([v isKindOfClass:NSScrollView.class]) Check(fabs(NSMaxY(v.frame) - outputTop) < 0.5, [NSString stringWithFormat:@"%@ console: the output is as tall as under the bars", lang]);
         [console setContentSize:console.contentMinSize];
-        CheckConsole(console, lang, @"smallest");
+        CheckConsole(console, lang, @"smallest", nibMinimum, rowBottom - (normal.height - NSHeight(console.contentView.bounds)));
+        if (TSConsoleUsesGlassButtons() && console.contentMinSize.width > nibMinimum + 0.5) {
+            // Wider than the nib only as far as the buttons need: the groups then stand 12 points apart.
+            NSMutableArray<NSButton *> *row = [NSMutableArray array];
+            for (NSView *v in console.contentView.subviews) if ([v isKindOfClass:NSButton.class]) [row addObject:(NSButton *)v];
+            [row sortUsingComparator:^NSComparisonResult(NSButton *a, NSButton *b) { return NSMinX(a.frame) < NSMinX(b.frame) ? NSOrderedAscending : NSOrderedDescending; }];
+            Check(row.count == 4 && fabs(NSMinX(row[2].frame) - NSMaxX(row[1].frame) - TSConsoleGlassGroupGap) < 0.5,
+                  [NSString stringWithFormat:@"%@ console: the smallest width (%.0f, nib %.0f) is what the buttons need", lang, console.contentMinSize.width, nibMinimum]);
+        }
         [console setContentSize:normal];
 
         // The text of a text annotation is edited in a popover of the annotation toolbar
@@ -118,5 +164,5 @@ int main(int argc, char **argv) { @autoreleasepool {
         }
     }
     if (failures) { printf("FAIL: %d of %d checks\n", failures, checks); return 1; }
-    printf("PASS: the console's push buttons and the Magnification labels in %d languages, without the former Text and Statistics panels (%d checks)\n", argc - 1, checks);
+    printf("PASS: the console's row of buttons and the Magnification labels in %d languages, without the former Text and Statistics panels (%d checks)\n", argc - 1, checks);
 } return 0; }
