@@ -136,7 +136,7 @@
                             <menuItem isSeparatorItem="YES" id="79">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="コンソールを表示" id="807" keyEquivalent="0" identifier="TSShortcut.displayConsole:.0">
+                            <menuItem title="書類／コンソールを切り替え" id="807" keyEquivalent="0" identifier="TSShortcut.displayConsole:.0">
                                 <connections>
                                     <action selector="displayConsole:" target="-1" id="810"/>
                                 </connections>
