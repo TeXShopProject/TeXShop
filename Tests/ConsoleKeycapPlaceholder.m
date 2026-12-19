@@ -1,0 +1,114 @@
+// The keys in the placeholder of the console's input field (↩⃣ s⃣ x⃣ i⃣) are drawn
+// smaller than its text, so that the top edge of ↩⃣ is not cut off once the empty
+// field has the keyboard. No window is shown.
+// Usage: ConsoleKeycapPlaceholder <file of lines "language<TAB>width<TAB>placeholder">
+#import <Cocoa/Cocoa.h>
+#import "TestAppKitIsolation.h"
+#import "TSConsoleOutput.h"
+
+static int failures, checked;
+static void Require(NSString *name, BOOL condition)
+{
+    if (!condition) { printf("FAIL %s\n", name.UTF8String); failures++; }
+}
+
+static NSBitmapImageRep *Snapshot(NSView *view)
+{
+    [view displayIfNeeded];
+    NSBitmapImageRep *rep = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
+    [view cacheDisplayInRect:view.bounds toBitmapImageRep:rep];
+    return rep;
+}
+
+// The largest difference of a colour channel, out of 255, between the two pictures
+// in the band of the field from its top edge down 4 points.
+static NSInteger TopBandDifference(NSBitmapImageRep *a, NSBitmapImageRep *b, NSRect field, NSRect bounds)
+{
+    CGFloat scale = a.pixelsHigh / NSHeight(bounds);
+    NSInteger top = (NSInteger)floor((NSHeight(bounds) - NSMaxY(field)) * scale);
+    NSInteger bottom = (NSInteger)ceil((NSHeight(bounds) - NSMaxY(field) + 4) * scale);
+    NSInteger left = (NSInteger)floor(NSMinX(field) * scale), right = (NSInteger)ceil(NSMaxX(field) * scale);
+    NSInteger worst = 0;
+    for (NSInteger y = MAX(top, 0); y < MIN(bottom, a.pixelsHigh); y++)
+        for (NSInteger x = MAX(left, 0); x < MIN(right, a.pixelsWide); x++) {
+            NSColor *p = [[a colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            NSColor *q = [[b colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            NSInteger d = (NSInteger)lround(255 * MAX(MAX(fabs(p.redComponent - q.redComponent), fabs(p.greenComponent - q.greenComponent)), fabs(p.blueComponent - q.blueComponent)));
+            worst = MAX(worst, d);
+        }
+    return worst;
+}
+
+static void CheckField(NSString *language, CGFloat width, NSString *placeholder, NSAppearanceName appearance)
+{
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, width + 40, 46) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    window.appearance = [NSAppearance appearanceNamed:appearance];
+    NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(20, 5, width, 36)];
+    NSTextFieldCell *cell = field.cell;
+    cell.controlSize = NSControlSizeSmall; cell.wraps = YES; cell.lineBreakMode = NSLineBreakByWordWrapping;
+    cell.bezeled = YES; cell.bezelStyle = NSTextFieldRoundedBezel; cell.editable = YES; cell.selectable = YES;
+    field.font = [NSFont messageFontOfSize:11];
+    field.placeholderString = placeholder;
+    [window.contentView addSubview:field];
+    TSConfigureConsoleInput(field);
+    NSString *name = [NSString stringWithFormat:@"%@ %.0f %@", language, width, appearance];
+    // The field still wraps a long placeholder onto a second line, as the nib sets it.
+    Require([name stringByAppendingString:@": wraps"], cell.wraps && !cell.usesSingleLineMode && !cell.isScrollable);
+
+    NSAttributedString *shown = field.placeholderAttributedString;
+    Require([name stringByAppendingString:@": placeholder text kept"], [shown.string isEqualToString:placeholder]);
+    __block NSUInteger keys = 0;
+    [placeholder enumerateSubstringsInRange:NSMakeRange(0, placeholder.length) options:NSStringEnumerationByComposedCharacterSequences
+        usingBlock:^(NSString *character, NSRange range, NSRange enclosing, BOOL *stop) {
+            CGFloat size = [[shown attribute:NSFontAttributeName atIndex:range.location effectiveRange:NULL] pointSize];
+            BOOL key = [character rangeOfString:@"\u20E3"].location != NSNotFound;
+            if (key) keys++;
+            if (fabs(size - (key ? 10 : 11)) > 0.01) {
+                Require([NSString stringWithFormat:@"%@: %@ at %.1f pt", name, character, size], NO);
+                *stop = YES;
+            }
+        }];
+    Require([name stringByAppendingString:@": four keys"], keys == 4);
+    Require([name stringByAppendingString:@": placeholder colour"],
+        [[shown attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:NSColor.placeholderTextColor]);
+
+    // Drawn before and after the empty field takes the keyboard: the band at its top must not change.
+    NSView *host = window.contentView;
+    NSBitmapImageRep *before = Snapshot(host);
+    [window makeFirstResponder:field];
+    NSBitmapImageRep *after = Snapshot(host);
+    name = [name stringByAppendingFormat:@" %.0fx", after.pixelsHigh / NSHeight(host.bounds)];
+    NSInteger difference = TopBandDifference(before, after, field.frame, host.bounds);
+    Require([NSString stringWithFormat:@"%@: top of the keys kept while editing (difference %ld)", name, (long)difference], difference <= 15);
+
+    // Typing replaces the placeholder as before.
+    NSText *editor = [window fieldEditor:NO forObject:field];
+    [editor insertText:@"iabc"];
+    Require([name stringByAppendingString:@": typed text"], [field.currentEditor.string isEqualToString:@"iabc"]);
+    [window makeFirstResponder:nil];
+    checked++;
+}
+
+int main(int argc, const char *argv[])
+{
+    @autoreleasepool {
+        TSInstallAppKitIsolation();
+        [NSApplication sharedApplication];
+        NSString *list = [NSString stringWithContentsOfFile:@(argv[1]) encoding:NSUTF8StringEncoding error:NULL];
+        for (NSString *line in [list componentsSeparatedByString:@"\n"]) {
+            NSArray<NSString *> *parts = [line componentsSeparatedByString:@"\t"];
+            if (parts.count != 3) continue;
+            for (NSNumber *width in @[@(parts[1].doubleValue), @320])
+                for (NSAppearanceName appearance in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
+                    CheckField(parts[0], width.doubleValue, parts[2], appearance);
+        }
+        // A field without keys keeps its plain placeholder.
+        NSTextField *plain = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 200, 36)];
+        plain.placeholderString = @"Input to Experiment";
+        TSConfigureConsoleInput(plain);
+        Require(@"no keys: no attributed placeholder", plain.placeholderAttributedString == nil);
+        if (failures) { printf("FAIL: %d problems\n", failures); return 1; }
+        printf("PASS: in %d cases the keys of the console placeholder are 10 pt in 11 pt text and the top of ↩⃣ is kept while the empty field has the keyboard\n", checked);
+    }
+    return 0;
+}
