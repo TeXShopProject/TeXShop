@@ -864,6 +864,18 @@ static NSArray<NSColor *> *TSPartColors(NSView *part)
     return @[];
 }
 
+// The parts of a window's split whose colors set the band of every divider in it, so that all of them are
+// of one gray (#114): those of the outermost split view around the split, as the source and the Preview
+// of the single window, or else the split's own. A side folded away is hidden, and TSPartColors passes it over.
+static NSArray<NSView *> *TSBandPartsOfSplitView(NSSplitView *splitView)
+{
+    NSSplitView *outer = splitView;
+    for (NSView *view = splitView.superview; view != nil; view = view.superview)
+        if ([view isKindOfClass:[NSSplitView class]])
+            outer = (NSSplitView *)view; // Swift: view as? NSSplitView
+    return outer.subviews;
+}
+
 // The relative luminance of a color, as in WCAG.
 static double TSLuminance(NSColor *color)
 {
@@ -922,10 +934,12 @@ static const double TSSplitGripContrast = 3;
     return TSGrayOfLuminance(between - 0.05);
 }
 
+// Lighter than the band where a gray far enough exists, as the light grip on the dark band of Split View
+// (#114); else darker.
 + (NSColor *)gripColorOnBand:(NSColor *)band
 {
     double l = TSLuminance(band) + 0.05;
-    return TSGrayOfLuminance(l / TSSplitGripContrast >= 0.05 ? l / TSSplitGripContrast - 0.05 : MIN(1.05, l * TSSplitGripContrast) - 0.05);
+    return TSGrayOfLuminance(l * TSSplitGripContrast <= 1.05 ? l * TSSplitGripContrast - 0.05 : l / TSSplitGripContrast - 0.05);
 }
 
 - (instancetype)initWithSplitView:(NSSplitView *)splitView
@@ -1053,6 +1067,18 @@ static const double TSSplitGripContrast = 3;
     self.needsDisplay = YES;
 }
 
++ (NSArray<NSColor *> *)bandColorsBesideSplitView:(NSSplitView *)splitView
+{
+    NSMutableArray<NSColor *> *colors = [NSMutableArray array];
+    for (NSView *part in TSBandPartsOfSplitView(splitView))
+        for (NSColor *color in TSPartColors(part)) {
+            NSColor *resolved = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            if (resolved)
+                [colors addObject:resolved];
+        }
+    return colors;
+}
+
 - (void)viewDidChangeEffectiveAppearance
 {
     [super viewDidChangeEffectiveAppearance];
@@ -1160,16 +1186,10 @@ static NSRect TSSplitDividerMarkRect(BOOL vertical, CGFloat a, CGFloat c, CGFloa
     CGFloat thickness = across - 2 * r;
     if (thickness <= 0)
         return;
-    // The band, apart from every color the two parts show.
-    __block NSMutableArray<NSColor *> *colors = [NSMutableArray array];
-    NSArray<NSView *> *parts = self.splitView.subviews;
+    // The band, apart from every color the parts of the window's split show: one gray for every divider in it.
+    __block NSArray<NSColor *> *colors = @[];
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
-        for (NSView *part in parts)
-            for (NSColor *color in TSPartColors(part)) {
-                NSColor *resolved = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-                if (resolved)
-                    [colors addObject:resolved];
-            }
+        colors = [TSSplitDividerMark bandColorsBesideSplitView:self.splitView];
     }];
     NSColor *bandColor = [TSSplitDividerMark bandColorBesideColors:colors];
     // The mark is a sibling of the split view: while a part is folded away and thinner than the

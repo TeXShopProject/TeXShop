@@ -83,7 +83,7 @@ static NSString * const TSSplitDividerColorsDidChangeNotification = @"TSSplitDiv
 @end
 
 // Drawn over the divider of a split view with two parts, so that it can be seen as on iPadOS and
-// macOS: a band of a gray set apart from what the parts show (the background of the source, the
+// macOS: a band of a gray set apart from what the parts of the window show (the background of the source, the
 // paper and the backdrop of the Preview, as the theme and the Appearance menu make them), the corners
 // of the parts rounded off at its ends, and a grip in the middle.
 // It takes no clicks: the split view under it still tracks the divider. Hidden while a part is
@@ -99,6 +99,10 @@ static NSString * const TSSplitDividerColorsDidChangeNotification = @"TSSplitDiv
 // The gray of the band beside parts that show these colors, and that of the grip on it.
 + (NSColor *)bandColorBesideColors:(NSArray<NSColor *> *)colors;
 + (NSColor *)gripColorOnBand:(NSColor *)band;
+// The colors the band of a split view's divider is set apart from: those of every part of the window's
+// split around it, so that every divider in a window is of one gray (#114). Resolved in the current
+// drawing appearance.
++ (NSArray<NSColor *> *)bandColorsBesideSplitView:(NSSplitView *)splitView;
 @end
 
 // Runs work with its context on the main thread: at once on it, or later from another thread. The context is
