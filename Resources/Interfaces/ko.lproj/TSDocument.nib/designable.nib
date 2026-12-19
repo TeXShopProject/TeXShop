@@ -581,7 +581,7 @@ DQ
                 <imageView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="86">
                     <rect key="frame" x="773" y="49" width="39" height="32"/>
                     <autoresizingMask key="autoresizingMask"/>
-                    <imageCell key="cell" refusesFirstResponder="YES" alignment="left" imageScaling="proportionallyDown" image="DrawerToggleToolbarImage" id="87"/>
+                    <imageCell key="cell" refusesFirstResponder="YES" alignment="left" imageScaling="proportionallyDown" id="87"/>
                 </imageView>
                 <segmentedControl verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="88">
                     <rect key="frame" x="711" y="52" width="61" height="25"/>
@@ -589,8 +589,8 @@ DQ
                     <segmentedCell key="cell" borderStyle="border" alignment="left" style="rounded" trackingMode="momentary" id="89">
                         <font key="font" metaFont="system"/>
                         <segments>
-                            <segment image="BackAdorn" imageScaling="none" width="27"/>
-                            <segment image="ForwardAdorn" imageScaling="none" width="27"/>
+                            <segment imageScaling="none" width="27"/>
+                            <segment imageScaling="none" width="27"/>
                         </segments>
                     </segmentedCell>
                     <connections>
@@ -609,31 +609,31 @@ DQ
                     </buttonCell>
                     <cells>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="OpenHandCursor" imagePosition="overlaps" alignment="center" state="on" borderStyle="border" toolTip="스크롤" tag="1" inset="2" id="92">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" state="on" borderStyle="border" toolTip="스크롤" tag="1" inset="2" id="92">
                                 <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="TextTool" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="텍스트 선택" tag="2" inset="2" id="93">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="텍스트 선택" tag="2" inset="2" id="93">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="MagGlass" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경" tag="3" inset="2" id="94">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경" tag="3" inset="2" id="94">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="MagGlassL" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경 (크게)" tag="4" inset="2" id="95">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경 (크게)" tag="4" inset="2" id="95">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="Select" imagePosition="overlaps" alignment="left" borderStyle="border" toolTip="직사각형 선택" tag="5" inset="2" id="96">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="left" borderStyle="border" toolTip="직사각형 선택" tag="5" inset="2" id="96">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
@@ -769,25 +769,25 @@ DQ
                     </buttonCell>
                     <cells>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="OpenHandCursor" imagePosition="overlaps" alignment="center" state="on" borderStyle="border" toolTip="스크롤" tag="1" inset="2" id="121">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" state="on" borderStyle="border" toolTip="스크롤" tag="1" inset="2" id="121">
                                 <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="MagGlass" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경" tag="2" inset="2" id="122">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경" tag="2" inset="2" id="122">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="MagGlassL" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경 (크게)" tag="3" inset="2" id="123">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경 (크게)" tag="3" inset="2" id="123">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="Select" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="직사각형 선택" tag="4" inset="2" id="124">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="직사각형 선택" tag="4" inset="2" id="124">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
@@ -1241,8 +1241,8 @@ DQ
                     <segmentedCell key="cell" borderStyle="border" alignment="left" style="rounded" trackingMode="momentary" id="skN-eu-x5j">
                         <font key="font" metaFont="system"/>
                         <segments>
-                            <segment image="BackAdorn" imageScaling="none" width="27"/>
-                            <segment image="ForwardAdorn" imageScaling="none" width="27"/>
+                            <segment imageScaling="none" width="27"/>
+                            <segment imageScaling="none" width="27"/>
                         </segments>
                     </segmentedCell>
                     <connections>
@@ -2433,31 +2433,31 @@ Gw
                     </buttonCell>
                     <cells>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="OpenHandCursor" imagePosition="overlaps" alignment="center" state="on" borderStyle="border" toolTip="스크롤" tag="1" inset="2" id="TMj-fz-Im3">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" state="on" borderStyle="border" toolTip="스크롤" tag="1" inset="2" id="TMj-fz-Im3">
                                 <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="TextTool" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="텍스트 선택" tag="2" inset="2" id="Evj-iU-nVB">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="텍스트 선택" tag="2" inset="2" id="Evj-iU-nVB">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="MagGlass" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경" tag="3" inset="2" id="tGp-4B-7Nj">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경" tag="3" inset="2" id="tGp-4B-7Nj">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="MagGlassL" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경 (크게)" tag="4" inset="2" id="0tT-8R-2f1">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경 (크게)" tag="4" inset="2" id="0tT-8R-2f1">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="Select" imagePosition="overlaps" alignment="left" borderStyle="border" toolTip="직사각형 선택" tag="5" inset="2" id="mAj-1y-QcU">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="left" borderStyle="border" toolTip="직사각형 선택" tag="5" inset="2" id="mAj-1y-QcU">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
@@ -2479,31 +2479,31 @@ Gw
                     </buttonCell>
                     <cells>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="OpenHandCursor" imagePosition="overlaps" alignment="center" state="on" borderStyle="border" toolTip="스크롤" tag="1" inset="2" id="QuT-DH-ikm">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" state="on" borderStyle="border" toolTip="스크롤" tag="1" inset="2" id="QuT-DH-ikm">
                                 <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="TextTool" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="텍스트 선택" tag="2" inset="2" id="E8x-05-KKi">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="텍스트 선택" tag="2" inset="2" id="E8x-05-KKi">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="MagGlass" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경" tag="3" inset="2" id="ycC-qr-n7F">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경" tag="3" inset="2" id="ycC-qr-n7F">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="MagGlassL" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경 (크게)" tag="4" inset="2" id="0Pm-tO-LPe">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" borderStyle="border" toolTip="확대경 (크게)" tag="4" inset="2" id="0Pm-tO-LPe">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
                         </column>
                         <column>
-                            <buttonCell type="square" bezelStyle="shadowlessSquare" image="Select" imagePosition="overlaps" alignment="left" borderStyle="border" toolTip="직사각형 선택" tag="5" inset="2" id="Qt1-Sg-OxD">
+                            <buttonCell type="square" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="left" borderStyle="border" toolTip="직사각형 선택" tag="5" inset="2" id="Qt1-Sg-OxD">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                 <font key="font" metaFont="miniSystem"/>
                             </buttonCell>
@@ -2578,14 +2578,6 @@ Gw
         </box>
     </objects>
     <resources>
-        <image name="BackAdorn" width="11" height="13"/>
-        <image name="DrawerToggleToolbarImage" width="32" height="32"/>
-        <image name="ForwardAdorn" width="11" height="13"/>
-        <image name="MagGlass" width="16" height="16"/>
-        <image name="MagGlassL" width="16" height="16"/>
         <image name="NSShareTemplate" width="19" height="23"/>
-        <image name="OpenHandCursor" width="16" height="16"/>
-        <image name="Select" width="16" height="16"/>
-        <image name="TextTool" width="11" height="13"/>
     </resources>
 </document>
