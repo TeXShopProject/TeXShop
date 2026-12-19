@@ -139,7 +139,7 @@
                                     <action selector="displayConsole:" target="-1" id="847"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="显示日志文件" id="845" identifier="TSShortcut.displayLog:.0">
+                            <menuItem title="打开日志文件" id="845" identifier="TSShortcut.displayLog:.0">
                                 <connections>
                                     <action selector="displayLog:" target="-1" id="848"/>
                                 </connections>

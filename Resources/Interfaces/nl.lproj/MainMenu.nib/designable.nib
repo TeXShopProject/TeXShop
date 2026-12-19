@@ -139,7 +139,7 @@
                                     <action selector="displayConsole:" target="-1" id="851"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Toon logbestand" id="849" identifier="TSShortcut.displayLog:.0">
+                            <menuItem title="Open logbestand" id="849" identifier="TSShortcut.displayLog:.0">
                                 <connections>
                                     <action selector="displayLog:" target="-1" id="852"/>
                                 </connections>

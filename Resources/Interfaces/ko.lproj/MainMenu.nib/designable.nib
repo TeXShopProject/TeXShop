@@ -142,7 +142,7 @@
                                     <action selector="displayConsole:" target="-1" id="419"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="로그 보기" id="30" identifier="TSShortcut.displayLog:.0">
+                            <menuItem title="로그 파일 열기" id="30" identifier="TSShortcut.displayLog:.0">
                                 <connections>
                                     <action selector="displayLog:" target="-1" id="420"/>
                                 </connections>
