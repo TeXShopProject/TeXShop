@@ -45,7 +45,7 @@ from pypdf.generic import RectangleObject
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 ASSETS = os.path.join(ROOT, "Resources", "Images.xcassets")
-DEFAULT_LAYOUT = os.path.join(os.path.dirname(ROOT), "TeXShop-audit", "LaTeXパネル理想配置-字形一覧-第27版.json")
+DEFAULT_LAYOUT = os.path.join(os.path.dirname(ROOT), "TeXShop-audit", "LaTeXパネル理想配置-字形一覧-第28版.json")
 
 # The cells of the pages, in points, as the panel lays them out (the narrowest and lowest of the languages): the pages
 # of symbols, and the pages of words that have pictures.

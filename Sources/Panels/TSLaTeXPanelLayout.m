@@ -220,6 +220,12 @@ static NSValue *TSVisibleFrameForChecks;
 + (TSLaTeXPanelFit *)fitGroups:(NSArray<NSValue *> *)groups controls:(NSArray<NSValue *> *)controls spacing:(CGFloat)spacing
 						margin:(CGFloat)margin frame:(NSSize)frame visible:(NSSize)visible
 {
+	return [self fitGroups:groups controls:controls spacing:spacing margin:margin frame:frame visible:visible leastContentWidth:0];
+}
+
++ (TSLaTeXPanelFit *)fitGroups:(NSArray<NSValue *> *)groups controls:(NSArray<NSValue *> *)controls spacing:(CGFloat)spacing
+						margin:(CGFloat)margin frame:(NSSize)frame visible:(NSSize)visible leastContentWidth:(CGFloat)leastContentWidth
+{
 	BOOL limited = visible.width > 0 && visible.height > 0;
 	// The widest a group is shown: what the screen leaves of the window's inside.
 	CGFloat widest = limited ? MAX(0, visible.width - frame.width - 2 * margin) : CGFLOAT_MAX;
@@ -237,7 +243,7 @@ static NSValue *TSVisibleFrameForChecks;
 		naturalHeight += control.height + spacing + group.height + margin;
 	}
 	TSLaTeXPanelFit *fit = [[TSLaTeXPanelFit alloc] initPrivately];
-	NSSize content = NSMakeSize(ceil(width + 2 * margin), ceil(height));
+	NSSize content = NSMakeSize(MAX(ceil(width + 2 * margin), ceil(leastContentWidth)), ceil(height));
 	if (!limited || (content.width + frame.width <= visible.width && content.height + frame.height <= visible.height)) {
 		fit.contentSize = content;
 		fit.documentSize = content;

@@ -117,6 +117,10 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelOpenDidChangeNotification
 /// still is not inside `visible`, everything scrolls instead, in a window as large as `visible` holds.
 + (TSLaTeXPanelFit *)fitGroups:(NSArray<NSValue *> *)groups controls:(NSArray<NSValue *> *)controls spacing:(CGFloat)spacing
 						margin:(CGFloat)margin frame:(NSSize)frame visible:(NSSize)visible;
+/// The same, the content at least `leastContentWidth` wide when it is not larger than the screen (the width the user
+/// has given the panel; the rows are as wide as the content less the margins).
++ (TSLaTeXPanelFit *)fitGroups:(NSArray<NSValue *> *)groups controls:(NSArray<NSValue *> *)controls spacing:(CGFloat)spacing
+						margin:(CGFloat)margin frame:(NSSize)frame visible:(NSSize)visible leastContentWidth:(CGFloat)leastContentWidth;
 /// Whether the panel's window is put inside the visible part of a screen: only when the screen is larger than the
 /// window's frame alone in both directions (`frame`, what the frame adds to the content). Otherwise only its size follows
 /// the screen.
