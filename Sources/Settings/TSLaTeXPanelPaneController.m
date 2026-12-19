@@ -1624,6 +1624,11 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 			NSImage *small = [picture copy];
 			small.size = NSMakeSize(size.width * scale, size.height * scale);
 			item.image = small;
+			// From macOS 27 AppKit usually hides the images of menu items; the picture is the shape to restore.
+#if defined(MAC_OS_VERSION_27_0)   // SDKs before 27 do not have the setting
+			if (@available(macOS 27.0, *))
+				item.preferredImageVisibility = NSMenuItemImageVisibilityVisible;
+#endif
 		}
 	}
 	return menu;
