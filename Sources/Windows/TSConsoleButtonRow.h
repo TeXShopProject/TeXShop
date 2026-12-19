@@ -50,7 +50,9 @@ static inline void TSConfigureConsoleFinderButton(NSButton *finder)
 // TSDocument.nib), which its Liquid Glass button keeps when there is room.
 static inline CGFloat TSConsoleBarWidth(NSButton *button)
 {
-    NSString *action = button.action ? NSStringFromSelector(button.action) : @"";
+    SEL selector = button.action;
+    if (selector == NULL) return 0;
+    NSString *action = NSStringFromSelector(selector);
     if ([action isEqual:@"doError:"]) return 123;
     if ([action isEqual:@"abort:"]) return 78;
     if ([action isEqual:@"trashAUXFiles:"]) return 142;
@@ -102,6 +104,29 @@ static inline void TSPlaceConsoleGlassRow(NSView *host)
     }
 }
 
+static char TSConsoleGlassHostKey, TSConsoleGlassObserverKey;
+
+// The class of the object that places the row again when its view changes size: made once at run time,
+// so that this header needs no source file of its own.
+static inline Class TSConsoleGlassObserverClass(void)
+{
+    static Class observerClass;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        const char *name = "TSConsoleGlassRowObserver";
+        observerClass = objc_getClass(name);
+        if (observerClass) return;
+        observerClass = objc_allocateClassPair(NSObject.class, name, 0);
+        IMP place = imp_implementationWithBlock(^(id observer, NSNotification *note) {
+            NSView *host = objc_getAssociatedObject(observer, &TSConsoleGlassHostKey);
+            if (host) TSPlaceConsoleGlassRow(host);
+        });
+        class_addMethod(observerClass, sel_registerName("placeConsoleRow:"), place, "v@:@");
+        objc_registerClassPair(observerClass);
+    });
+    return observerClass;
+}
+
 // Lays out leading (left to right) and trailingRightToLeft as Liquid Glass buttons in the
 // top rowHeight points of host and places them again whenever host changes its size. The
 // window cannot be made narrower than the titles of the two groups with
@@ -128,15 +153,13 @@ static inline void TSLayoutConsoleGlassButtons(NSView *host, NSArray<NSButton *>
     objc_setAssociatedObject(host, &TSConsoleGlassRowKey, @{@"leading": leading, @"trailing": trailingRightToLeft, @"least": least, @"wanted": wanted,
                                                            @"height": @(rowHeight - TSConsoleGlassInset * 2)}, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (first) {
-        // The observer lives as long as the view: it is kept on the view and lets go of it weakly.
-        static char observerKey;
+        // The view keeps the observer, and the observer is registered by selector, which the notification
+        // center lets go of by itself when the observer is freed: so the registration ends with the view.
+        id observer = [TSConsoleGlassObserverClass() new];
+        objc_setAssociatedObject(observer, &TSConsoleGlassHostKey, host, OBJC_ASSOCIATION_ASSIGN);
+        objc_setAssociatedObject(host, &TSConsoleGlassObserverKey, observer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         host.postsFrameChangedNotifications = YES;
-        __weak NSView *weakHost = host;
-        id observer = [NSNotificationCenter.defaultCenter addObserverForName:NSViewFrameDidChangeNotification object:host queue:nil usingBlock:^(NSNotification *note) {
-            NSView *strongHost = weakHost;
-            if (strongHost) TSPlaceConsoleGlassRow(strongHost);
-        }];
-        objc_setAssociatedObject(host, &observerKey, observer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [NSNotificationCenter.defaultCenter addObserver:observer selector:sel_registerName("placeConsoleRow:") name:NSViewFrameDidChangeNotification object:host];
     }
     NSWindow *window = host.window;
     if (window && host == window.contentView) {

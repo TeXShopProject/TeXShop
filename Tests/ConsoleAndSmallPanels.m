@@ -27,6 +27,8 @@
 
 static int failures, checks;
 static const CGFloat PageLabelGap = 4;   // as the TOUCH check of the layout checks
+// The console row as decided for #109, fixed here apart from the product's constants.
+static const CGFloat RowInset = 1, ButtonSpacing = 4, GroupGap = 12;
 static void Check(BOOL ok, NSString *what) { checks++; if (!ok) { failures++; printf("FAIL %s\n", what.UTF8String); } }
 static void All(NSView *v, NSMutableArray *out) { [out addObject:v]; for (NSView *s in v.subviews) All(s, out); }
 
@@ -62,16 +64,16 @@ static void CheckConsole(NSWindow *console, NSString *lang, NSString *size, CGFl
     if (TSConsoleUsesGlassButtons()) {
         if (@available(macOS 26.0, *)) {
             for (NSButton *b in buttons)
-                Check(b.bezelStyle == NSBezelStyleGlass && b.borderShape == NSControlBorderShapeRoundedRectangle && fabs(NSMaxY(b.frame) - (height - TSConsoleGlassInset)) < 0.5
-                      && fabs(NSMinY(b.frame) - (rowBottom + TSConsoleGlassInset)) < 0.5,
+                Check(b.bezelStyle == NSBezelStyleGlass && b.borderShape == NSControlBorderShapeRoundedRectangle && fabs(NSMaxY(b.frame) - (height - RowInset)) < 0.5
+                      && fabs(NSMinY(b.frame) - (rowBottom + RowInset)) < 0.5,
                       [NSString stringWithFormat:@"%@: \"%@\" is a rounded Liquid Glass button 1 point inside the row of the bars (%.1f–%.1f of %.1f–%.1f)", where, b.title, NSMinY(b.frame), NSMaxY(b.frame), rowBottom, height]);
         }
-        Check(fabs(NSMinX(buttons[0].frame) - TSConsoleGlassInset) < 0.5 && fabs(NSMaxX(buttons[3].frame) - (width - TSConsoleGlassInset)) < 0.5,
+        Check(fabs(NSMinX(buttons[0].frame) - RowInset) < 0.5 && fabs(NSMaxX(buttons[3].frame) - (width - RowInset)) < 0.5,
               [NSString stringWithFormat:@"%@: the groups start 1 point from the edges (%.1f, %.1f)", where, NSMinX(buttons[0].frame), width - NSMaxX(buttons[3].frame)]);
-        Check(fabs(NSMinX(buttons[1].frame) - NSMaxX(buttons[0].frame) - TSConsoleGlassSpacing) < 0.5 && fabs(NSMinX(buttons[3].frame) - NSMaxX(buttons[2].frame) - TSConsoleGlassSpacing) < 0.5,
+        Check(fabs(NSMinX(buttons[1].frame) - NSMaxX(buttons[0].frame) - ButtonSpacing) < 0.5 && fabs(NSMinX(buttons[3].frame) - NSMaxX(buttons[2].frame) - ButtonSpacing) < 0.5,
               [where stringByAppendingString:@": the buttons of a group stand 4 points apart"]);
         CGFloat gap = NSMinX(buttons[2].frame) - NSMaxX(buttons[1].frame);
-        Check(gap >= TSConsoleGlassGroupGap - 0.5, [NSString stringWithFormat:@"%@: the groups stand %.1f points apart (need %.0f)", where, gap, TSConsoleGlassGroupGap]);
+        Check(gap >= GroupGap - 0.5, [NSString stringWithFormat:@"%@: the groups stand %.1f points apart (need %.0f)", where, gap, GroupGap]);
         printf("%s %s: width %.0f, smallest %.0f (nib %.0f), gap %.0f, Abort %.0fx%.0f, Finder %.0f\n", lang.UTF8String, size.UTF8String, width, console.contentMinSize.width, nibMinimum,
                gap, NSWidth(buttons[2].frame), NSHeight(buttons[2].frame), NSWidth(finder.frame));
     } else {
@@ -120,7 +122,7 @@ int main(int argc, char **argv) { @autoreleasepool {
             NSMutableArray<NSButton *> *row = [NSMutableArray array];
             for (NSView *v in console.contentView.subviews) if ([v isKindOfClass:NSButton.class]) [row addObject:(NSButton *)v];
             [row sortUsingComparator:^NSComparisonResult(NSButton *a, NSButton *b) { return NSMinX(a.frame) < NSMinX(b.frame) ? NSOrderedAscending : NSOrderedDescending; }];
-            Check(row.count == 4 && fabs(NSMinX(row[2].frame) - NSMaxX(row[1].frame) - TSConsoleGlassGroupGap) < 0.5,
+            Check(row.count == 4 && fabs(NSMinX(row[2].frame) - NSMaxX(row[1].frame) - GroupGap) < 0.5,
                   [NSString stringWithFormat:@"%@ console: the smallest width (%.0f, nib %.0f) is what the buttons need", lang, console.contentMinSize.width, nibMinimum]);
         }
         [console setContentSize:normal];
@@ -161,6 +163,27 @@ int main(int argc, char **argv) { @autoreleasepool {
                 Check(NSWidth(drawn) >= NSWidth(whole) - 1 && NSHeight(drawn) <= NSHeight(whole) + 1,
                       [NSString stringWithFormat:@"%@ Magnification: \"%@\" is whole on one line (%.1f×%.1f of %.1f×%.1f)", lang, word, NSWidth(drawn), NSHeight(drawn), NSWidth(whole), NSHeight(whole)]);
             }
+        }
+    }
+    // The row places itself again when its view changes size, and what does so goes with the view.
+    if (TSConsoleUsesGlassButtons()) {
+        if (@available(macOS 26.0, *)) {
+            __weak id weakObserver = nil; __weak NSView *weakHost = nil;
+            @autoreleasepool {
+                NSView *host = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 504, 100)];
+                NSButton *left = [NSButton buttonWithTitle:@"Goto Error" target:nil action:NSSelectorFromString(@"doError:")];
+                NSButton *right = [NSButton buttonWithTitle:@"Trash Aux Files" target:nil action:NSSelectorFromString(@"trashAUXFiles:")];
+                [host addSubview:left]; [host addSubview:right];
+                TSLayoutConsoleGlassButtons(host, @[left], @[right], 32);
+                weakObserver = objc_getAssociatedObject(host, &TSConsoleGlassObserverKey); weakHost = host;
+                Check(weakObserver != nil, @"the console row keeps an observer on its view");
+                CGFloat wide = NSWidth(right.frame);
+                [host setFrameSize:NSMakeSize(250, 100)];
+                Check(NSWidth(right.frame) < wide && NSMaxX(right.frame) <= 250 - RowInset + 0.5 && NSMinX(right.frame) >= NSMaxX(left.frame) + GroupGap - 0.5,
+                      [NSString stringWithFormat:@"the console row is placed again when its view narrows (%.1f to %.1f)", wide, NSWidth(right.frame)]);
+            }
+            Check(weakHost == nil && weakObserver == nil, @"the observer of the console row is freed with its view");
+            [NSNotificationCenter.defaultCenter postNotificationName:NSViewFrameDidChangeNotification object:nil];
         }
     }
     if (failures) { printf("FAIL: %d of %d checks\n", failures, checks); return 1; }
