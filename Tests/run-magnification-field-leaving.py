@@ -89,10 +89,11 @@ int main(void) { @autoreleasepool {
     [window makeFirstResponder:other];
     check(target.count == 0 && target.arrivals == 0, @"taken and left without typing: nothing sent");
 
-    target.count = 0;
+    target.count = 0; target.arrivals = 0;
     [window makeFirstResponder:field];
     [[window fieldEditor:YES forObject:field] insertNewline:nil];
-    check(target.count == 0, @"Return without typing: nothing applied");
+    // AppKit sends the action of Return once; the receiver lets it change nothing.
+    check(target.count == 0 && target.arrivals == 1, @"Return without typing: sent once by AppKit, nothing applied");
     type(window, field, @"90");
     [[window fieldEditor:YES forObject:field] insertNewline:nil];
     check(target.count == 1 && target.lastValue == 90, @"typing after that, then Return: applied once");
