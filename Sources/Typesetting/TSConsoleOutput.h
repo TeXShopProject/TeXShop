@@ -66,12 +66,36 @@ static inline BOOL TSWriteConsoleInput(NSFileHandle *handle, NSData *data, NSErr
     }
 }
 
+// The keys of the placeholder, such as ↩⃣ and s⃣ (a character and U+20E3), are
+// drawn at ten elevenths of the size of its text. At the full size the frame of
+// ↩⃣ rises above the area the field editor draws in, and its top edge was cut off
+// while the empty field had the keyboard. All keys get the smaller size, so that
+// their frames stay alike.
+static inline NSAttributedString *TSConsolePlaceholderWithSmallerKeys(NSString *placeholder, NSFont *font)
+{
+    if (placeholder.length == 0 || [placeholder rangeOfString:@"\u20E3"].location == NSNotFound)
+        return nil;
+    NSFont *textFont = font ?: [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    NSFont *keyFont = [NSFont fontWithDescriptor:textFont.fontDescriptor size:textFont.pointSize * 10.0 / 11.0] ?: textFont;
+    NSMutableAttributedString *text = [[NSMutableAttributedString alloc] initWithString:placeholder
+        attributes:@{NSFontAttributeName: textFont, NSForegroundColorAttributeName: NSColor.placeholderTextColor}];
+    [placeholder enumerateSubstringsInRange:NSMakeRange(0, placeholder.length) options:NSStringEnumerationByComposedCharacterSequences
+        usingBlock:^(NSString *character, NSRange range, NSRange enclosingRange, BOOL *stop) {
+            if ([character rangeOfString:@"\u20E3"].location != NSNotFound)
+                [text addAttribute:NSFontAttributeName value:keyFont range:range];
+        }];
+    return text;
+}
+
 // Moving the focus away from the input field, for example to select output,
 // must not send TeX an empty line. Return and Enter still send the field,
 // including an empty response.
 static inline void TSConfigureConsoleInput(NSTextField *field)
 {
     [(NSTextFieldCell *)field.cell setSendsActionOnEndEditing:NO];
+    NSAttributedString *placeholder = TSConsolePlaceholderWithSmallerKeys(field.placeholderString, field.font);
+    if (placeholder != nil)
+        field.placeholderAttributedString = placeholder;
 }
 
 // Return in the console output answers TeX as Return in an empty input field
