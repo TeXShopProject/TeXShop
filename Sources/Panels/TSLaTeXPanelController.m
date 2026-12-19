@@ -246,6 +246,8 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 // it can be made. Its height stays as its buttons need.
 @property CGFloat chosenContentWidth;
 @property CGFloat naturalContentWidth;
+// The width of the content as the panel was last laid out.
+@property CGFloat laidOutContentWidth;
 @property BOOL observesOutlines;
 // While the panel is laid out, or is shown or hidden, and follows the screen it goes by after (followScreenAfter:):
 // a notice that the screen may have changed then only marks the screen to be asked, and the notice that it has
@@ -1700,15 +1702,29 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 }
 
 // The panel's width changed by the user (a side dragged, or a tool that sizes windows), not by its own layout: the
-// lower row is laid out again for the width given, while a side is dragged too.
+// lower row is laid out again for the width given, while a side is dragged too. A change that leaves the width as it
+// was laid out (its height alone), one below the least the user can give it, and one that only pulls it inside its
+// screen (narrower, to what the screen leaves) are not a width given: the panel is laid out again as it was, the
+// width given kept.
 - (void)panelDidResize:(NSNotification *)notification
 {
 	NSWindow *window = [self window];
 	if (self.laysOutPages)
 		return;
-	self.chosenContentWidth = NSWidth([[window contentView] bounds]);
+	CGFloat width = NSWidth([[window contentView] bounds]);
+	BOOL given = [window inLiveResize];
+	if (!given) {
+		NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+		NSScreen *screen = [TSLaTeXPanelLayout referenceScreenWithKeptOrigin:NSMakePoint([defaults floatForKey:PanelOriginXKey], [defaults floatForKey:PanelOriginYKey])];
+		NSRect visible = [TSLaTeXPanelLayout visibleFrameOfScreen:screen];
+		CGFloat most = NSWidth(visible) > 0 ? NSWidth(visible) - (NSWidth([window frame]) - width) : CGFLOAT_MAX;
+		BOOL pulledInside = width < self.laidOutContentWidth - 0.5 && width >= floor(most) - 0.5;
+		given = fabs(width - self.laidOutContentWidth) >= 0.5 && width >= self.naturalContentWidth - 0.5 && !pulledInside;
+	}
+	if (given)
+		self.chosenContentWidth = width;
 	[self layoutPagesKeepingTop:YES];
-	if (![window inLiveResize])
+	if (given && ![window inLiveResize])
 		[self keepChosenWidth];
 }
 
@@ -1957,7 +1973,6 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	[self styleTitles];
 	for (NSMatrix *matrix in [self allMatrices])
 		[matrix sizeToCells];
-	[self trackPointer];
 
 	NSMutableArray<NSValue *> *pageSizes = [NSMutableArray array], *controls = [NSMutableArray array];
 	void (^measure)(void) = ^{
@@ -1989,16 +2004,22 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	CGFloat mostWidth = NSWidth(visible) > 0 ? MAX(fit.contentSize.width, floor(NSWidth(visible) - frameSize.width)) : CGFLOAT_MAX;
 	CGFloat chosen = fits ? MIN(self.chosenContentWidth, mostWidth) : 0;
 	if (chosen > fit.contentSize.width) {
-		// Wider than it needs, by the user: every page of the lower row grows in one proportion, the widest as wide as
-		// the row, each group of its buttons in the same proportion, its spacing as it is. The upper row is as it was.
-		CGFloat row = chosen - 2 * margin, lower = [pageSizes[1] sizeValue].width;
-		if (lower > 0 && row > lower) {
-			CGFloat scale = row / lower;
+		// Wider than it needs, by the user: the widest page of the lower row grows by as much as the panel, and every
+		// page of it in the same proportion, each group of its buttons too, its spacing as it is (from its own width:
+		// room the upper row left beside the lower one is not taken at once). The upper row is as it was.
+		CGFloat lower = [pageSizes[1] sizeValue].width;
+		if (lower > 0) {
+			CGFloat scale = (lower + chosen - fit.contentSize.width) / lower;
 			NSMutableArray<NSMatrix *> *grown = [NSMutableArray array];
-			for (NSMatrix *matrix in [words arrayByAddingObject:custombuttonmatrix])
-				for (NSTabViewItem *item in [pages[1] tabViewItems])
-					if (matrix != nil && [matrix isDescendantOf:[item view]] && ![grown containsObject:matrix])
+			NSMutableArray<NSMatrix *> *candidates = [words mutableCopy];
+			if (custombuttonmatrix != nil)
+				[candidates addObject:custombuttonmatrix];
+			for (NSMatrix *matrix in candidates)
+				for (NSTabViewItem *item in [pages[1] tabViewItems]) {
+					NSView *view = [item view];
+					if (view != nil && [matrix isDescendantOf:view] && ![grown containsObject:matrix])
 						[grown addObject:matrix];
+				}
 			for (NSMatrix *matrix in grown) {
 				if (matrix == custombuttonmatrix)
 					continue;
@@ -2016,10 +2037,13 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		fit = [TSLaTeXPanelLayout fitGroups:pageSizes controls:controls spacing:12 margin:margin
 									  frame:frameSize visible:visible.size leastContentWidth:chosen];
 	}
+	// The pointer followed over the matrices as large as they are now, the lower row grown or not.
+	[self trackPointer];
 	NSView *container = [self containerForFit:fit];
 	NSSize contentSize = fit.contentSize;
 	// Only its width can be changed, by its sides, from the width it needs to what the screen leaves; a panel larger
 	// than the screen not at all.
+	self.laidOutContentWidth = contentSize.width;
 	[window setContentMinSize:NSMakeSize(fits ? self.naturalContentWidth : contentSize.width, contentSize.height)];
 	[window setContentMaxSize:NSMakeSize(fits ? mostWidth : contentSize.width, contentSize.height)];
 	if (keepTop) {

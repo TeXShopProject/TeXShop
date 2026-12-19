@@ -1543,8 +1543,10 @@ static void CheckFit(NSString *language, TSLaTeXPanelController *panel, NSWindow
 // screen leaves, its height staying; the pages of the lower row grow in one proportion, the widest as wide as the row,
 // while the symbols of the upper row keep their cells. The width given is kept for the next time, and none is kept
 // once it is brought back to the least.
-static void CheckWidening(NSString *language, TSLaTeXPanelController *panel, NSWindow *w) {
+static void CheckWidening(NSString *language, NSString *path, TSLaTeXPanelController *panel, NSWindow *w) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    // The frames shown under the pointer, so that the pointer is followed over the matrices.
+    [defaults setObject:@"YES" forKey:@"LPanelOutlines"];
     void (^layOut)(void) = ^{
         ((void (*)(id, SEL, BOOL))objc_msgSend)(panel, NSSelectorFromString(@"layoutPagesKeepingTop:"), YES);
     };
@@ -1571,7 +1573,8 @@ static void CheckWidening(NSString *language, TSLaTeXPanelController *panel, NSW
                  natural.width, natural.height, NSStringFromSize(w.contentMinSize), NSStringFromSize(w.contentMaxSize)]));
     CGFloat wider = natural.width + 240;
     choose(wider);
-    CGFloat row = wider - 2 * [TSLaTeXPanelLayout panelMargin], scale = row / widestLower, widest = 0;
+    // The widest page of the lower row grows by as much as the panel (not at once into room the upper row left).
+    CGFloat row = wider - 2 * [TSLaTeXPanelLayout panelMargin], target = widestLower + (wider - natural.width), scale = target / widestLower, widest = 0;
     BOOL proportional = YES;
     for (NSString *outlet in lower) {
         NSMatrix *matrix = [panel valueForKey:outlet];
@@ -1583,7 +1586,24 @@ static void CheckWidening(NSString *language, TSLaTeXPanelController *panel, NSW
     }
     Expect(NSWidth(w.contentView.bounds) == wider && NSHeight(w.contentView.bounds) == natural.height,
            name([NSString stringWithFormat:@"made %.0f wide, its height as it was (%@)", wider, NSStringFromSize(w.contentView.bounds.size)]));
-    Expect(proportional && widest <= row && widest > row - 8, name([NSString stringWithFormat:@"the lower row grows by %.3f, the widest page %.0f in a row of %.0f", scale, widest, row]));
+    Expect(proportional && widest <= MIN(row, target) && widest > target - 8, name([NSString stringWithFormat:@"the lower row grows by %.3f, the widest page %.0f for %.0f in a row of %.0f", scale, widest, target, row]));
+    // The pointer is followed over the whole of each matrix as large as it is now.
+    BOOL followed = YES;
+    for (NSString *outlet in lower) {
+        NSMatrix *matrix = [panel valueForKey:outlet];
+        BOOL found = NO;
+        for (NSTrackingArea *area in matrix.trackingAreas)
+            found = found || NSEqualRects(area.rect, matrix.bounds);
+        followed = followed && found;
+    }
+    Expect(followed, name(@"the pointer is followed over the whole of each grown matrix"));
+    // A change of its height alone, or one below the least, is not a width given: laid out again as it was.
+    [w setContentSize:NSMakeSize(wider, natural.height - 20)];
+    Expect(NSEqualSizes(w.contentView.bounds.size, NSMakeSize(wider, natural.height)) && [[panel valueForKey:@"chosenContentWidth"] doubleValue] == wider,
+           name([NSString stringWithFormat:@"its height changed from outside: as it was, the width given kept (%@)", NSStringFromSize(w.contentView.bounds.size)]));
+    [w setContentSize:NSMakeSize(natural.width - 100, natural.height)];
+    Expect(NSWidth(w.contentView.bounds) == wider && [[panel valueForKey:@"chosenContentWidth"] doubleValue] == wider,
+           name([NSString stringWithFormat:@"made narrower than it can be from outside: as it was, the width given kept (%.0f)", NSWidth(w.contentView.bounds)]));
     Expect(math.cellSize.width == mathCell, name(@"the symbols of the upper row keep their cells"));
     BOOL styled = YES;
     for (NSString *outlet in lower)
@@ -1593,6 +1613,14 @@ static void CheckWidening(NSString *language, TSLaTeXPanelController *panel, NSW
     Expect(styled, name(@"a title longer than its wider cell still loses its middle"));
     ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@"panelDidEndLiveResize:"), nil);
     Expect([defaults doubleForKey:@"LPanelWidth"] == wider, name(@"the width given is kept in LPanelWidth"));
+    {   // Made again (the next launch): the width given and the lower row grown.
+        NSWindow *again = nil;
+        TSLaTeXPanelController *other = Load(TSLaTeXPanelController.class, path, &again);
+        NSMatrix *otherFunctions = [other valueForKey:@"functionsbuttonmatrix"];
+        Expect(other != nil && NSWidth(again.contentView.bounds) == wider && otherFunctions.cellSize.width > before[@"functionsbuttonmatrix"].doubleValue,
+               name([NSString stringWithFormat:@"made again, it is %.0f wide with the lower row grown (%.0f)", wider, NSWidth(again.contentView.bounds)]));
+        [again close];
+    }
     // A screen narrower than the width given: the panel is as wide as the screen leaves, the width given kept.
     NSSize chrome = NSMakeSize(NSWidth(w.frame) - NSWidth(w.contentView.bounds), NSHeight(w.frame) - NSHeight(w.contentView.bounds));
     NSRect screen = NSMakeRect(0, 0, natural.width + 100 + chrome.width, 3000);
@@ -1600,7 +1628,13 @@ static void CheckWidening(NSString *language, TSLaTeXPanelController *panel, NSW
     layOut();
     Expect(NSWidth(w.frame) <= NSWidth(screen) && NSWidth(w.contentView.bounds) >= natural.width + 99 && [[panel valueForKey:@"chosenContentWidth"] doubleValue] == wider,
            name([NSString stringWithFormat:@"on a narrower screen as wide as it leaves (%.0f in %.0f)", NSWidth(w.frame), NSWidth(screen)]));
+    // Its height changed from outside on that screen: the width given is still kept.
+    [w setContentSize:NSMakeSize(NSWidth(w.contentView.bounds), natural.height - 20)];
+    Expect([[panel valueForKey:@"chosenContentWidth"] doubleValue] == wider && [defaults doubleForKey:@"LPanelWidth"] == wider,
+           name(@"on a narrower screen, its height changed from outside: the width given kept"));
     TSLaTeXPanelLayout.visibleFrameForChecks = nil;
+    layOut();
+    Expect(NSWidth(w.contentView.bounds) == wider, name(@"back on a wide screen, as wide as given"));
     // Back to the least: as it was, and nothing kept.
     choose(natural.width);
     ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@"panelDidEndLiveResize:"), nil);
@@ -1627,7 +1661,7 @@ static void CheckLaTeXPanelFit(NSString *language, NSString *path) {
     TSLaTeXPanelController *panel = Load(TSLaTeXPanelController.class, path, &w);
     if (!panel) { Expect(NO, [NSString stringWithFormat:@"%@ LaTeX panel loads", language]); return; }
     CheckFit(language, panel, w);
-    CheckWidening(language, panel, w);
+    CheckWidening(language, path, panel, w);
     [w close];
 }
 
