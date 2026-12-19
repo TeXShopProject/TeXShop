@@ -1102,6 +1102,22 @@ static void CheckLaTeXPanel(NSString *language, NSString *path, Listener *listen
         if (cell.title.length)
             Expect([[cell.attributedTitle attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:NSColor.labelColor], name([outlet stringByAppendingString:@" are in the color of text"]));
     }
+    // The titles are set again whenever the store tells of a change, though the panel is laid out again only when a
+    // title or a chevron changed: they stay in the color of text, and a title longer than its cell still loses its
+    // middle (\sub…tion*) instead of being cut off at its end (#100).
+    [NSNotificationCenter.defaultCenter postNotificationName:@"TSLaTeXPanelButtonsDidChangeNotification" object:nil];
+    for (NSString *outlet in @[@"environbuttonmatrix", @"typefacebuttonmatrix", @"functionsbuttonmatrix", @"custombuttonmatrix", @"mathbuttonmatrix"]) {
+        NSMatrix *matrix = [panel valueForKey:outlet];
+        BOOL colored = YES, eliding = YES;
+        for (NSButtonCell *cell in matrix.cells) {
+            if (!cell.title.length)
+                continue;
+            NSAttributedString *title = cell.attributedTitle;
+            colored = colored && [[title attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:NSColor.labelColor];
+            eliding = eliding && ((NSParagraphStyle *)[title attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL]).lineBreakMode == NSLineBreakByTruncatingMiddle;
+        }
+        Expect(colored && eliding, name([outlet stringByAppendingString:@" keep the color of text and lose the middle of a long title after the store tells of a change"]));
+    }
     // The panel, not AppKit, shows a button's frame under the pointer: after a page was hidden and shown again,
     // AppKit no longer said that the pointer had left a button, and the buttons the pointer had passed over stayed
     // filled. A button fills its frame only where the pointer is when it is drawn, and a matrix is drawn again as
@@ -1523,12 +1539,95 @@ static void CheckFit(NSString *language, TSLaTeXPanelController *panel, NSWindow
 }
 
 // The fit of the panel to a screen in a language (CheckFit).
+// The panel made wider by its sides (#100): only its width can change, from the width it needs (the least) to what the
+// screen leaves, its height staying; the pages of the lower row grow in one proportion, the widest as wide as the row,
+// while the symbols of the upper row keep their cells. The width given is kept for the next time, and none is kept
+// once it is brought back to the least.
+static void CheckWidening(NSString *language, TSLaTeXPanelController *panel, NSWindow *w) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    void (^layOut)(void) = ^{
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(panel, NSSelectorFromString(@"layoutPagesKeepingTop:"), YES);
+    };
+    void (^choose)(CGFloat) = ^(CGFloat width) {
+        [panel setValue:@(width) forKey:@"chosenContentWidth"];
+        layOut();
+    };
+    NSString *(^name)(NSString *) = ^(NSString *what) { return [NSString stringWithFormat:@"%@ LaTeX panel widened: %@", language, what]; };
+    NSArray<NSString *> *lower = @[@"functionsbuttonmatrix", @"environbuttonmatrix", @"typefacebuttonmatrix", @"custombuttonmatrix"];
+    NSMatrix *math = [panel valueForKey:@"mathbuttonmatrix"];
+    choose(0);
+    NSSize natural = w.contentView.bounds.size;
+    CGFloat mathCell = math.cellSize.width;
+    NSMutableDictionary<NSString *, NSNumber *> *before = [NSMutableDictionary dictionary];
+    CGFloat widestLower = 0;
+    for (NSString *outlet in lower) {
+        NSMatrix *matrix = [panel valueForKey:outlet];
+        before[outlet] = @(matrix.cellSize.width);
+        widestLower = MAX(widestLower, NSWidth(matrix.frame));
+    }
+    Expect((w.styleMask & NSWindowStyleMaskResizable) && w.contentMinSize.width == natural.width
+           && w.contentMinSize.height == natural.height && w.contentMaxSize.height == natural.height && w.contentMaxSize.width > natural.width,
+           name([NSString stringWithFormat:@"its sides can be dragged, from its own width %.0f, its height %.0f fixed (min %@, max %@)",
+                 natural.width, natural.height, NSStringFromSize(w.contentMinSize), NSStringFromSize(w.contentMaxSize)]));
+    CGFloat wider = natural.width + 240;
+    choose(wider);
+    CGFloat row = wider - 2 * [TSLaTeXPanelLayout panelMargin], scale = row / widestLower, widest = 0;
+    BOOL proportional = YES;
+    for (NSString *outlet in lower) {
+        NSMatrix *matrix = [panel valueForKey:outlet];
+        NSInteger columns = matrix.numberOfColumns;
+        CGFloat was = [TSLaTeXPanelLayout groupWidthOfCellWidth:before[outlet].doubleValue columns:columns];
+        CGFloat now = NSWidth(matrix.frame);
+        widest = MAX(widest, now);
+        proportional = proportional && matrix.cellSize.width > before[outlet].doubleValue && fabs(now - was * scale) <= columns + 0.5;
+    }
+    Expect(NSWidth(w.contentView.bounds) == wider && NSHeight(w.contentView.bounds) == natural.height,
+           name([NSString stringWithFormat:@"made %.0f wide, its height as it was (%@)", wider, NSStringFromSize(w.contentView.bounds.size)]));
+    Expect(proportional && widest <= row && widest > row - 8, name([NSString stringWithFormat:@"the lower row grows by %.3f, the widest page %.0f in a row of %.0f", scale, widest, row]));
+    Expect(math.cellSize.width == mathCell, name(@"the symbols of the upper row keep their cells"));
+    BOOL styled = YES;
+    for (NSString *outlet in lower)
+        for (NSButtonCell *cell in ((NSMatrix *)[panel valueForKey:outlet]).cells)
+            if (cell.title.length)
+                styled = styled && ((NSParagraphStyle *)[cell.attributedTitle attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL]).lineBreakMode == NSLineBreakByTruncatingMiddle;
+    Expect(styled, name(@"a title longer than its wider cell still loses its middle"));
+    ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@"panelDidEndLiveResize:"), nil);
+    Expect([defaults doubleForKey:@"LPanelWidth"] == wider, name(@"the width given is kept in LPanelWidth"));
+    // A screen narrower than the width given: the panel is as wide as the screen leaves, the width given kept.
+    NSSize chrome = NSMakeSize(NSWidth(w.frame) - NSWidth(w.contentView.bounds), NSHeight(w.frame) - NSHeight(w.contentView.bounds));
+    NSRect screen = NSMakeRect(0, 0, natural.width + 100 + chrome.width, 3000);
+    TSLaTeXPanelLayout.visibleFrameForChecks = [NSValue valueWithRect:screen];
+    layOut();
+    Expect(NSWidth(w.frame) <= NSWidth(screen) && NSWidth(w.contentView.bounds) >= natural.width + 99 && [[panel valueForKey:@"chosenContentWidth"] doubleValue] == wider,
+           name([NSString stringWithFormat:@"on a narrower screen as wide as it leaves (%.0f in %.0f)", NSWidth(w.frame), NSWidth(screen)]));
+    TSLaTeXPanelLayout.visibleFrameForChecks = nil;
+    // Back to the least: as it was, and nothing kept.
+    choose(natural.width);
+    ((void (*)(id, SEL, id))objc_msgSend)(panel, NSSelectorFromString(@"panelDidEndLiveResize:"), nil);
+    BOOL same = NSEqualSizes(w.contentView.bounds.size, natural);
+    for (NSString *outlet in lower)
+        same = same && ((NSMatrix *)[panel valueForKey:outlet]).cellSize.width == before[outlet].doubleValue;
+    Expect(same && [defaults objectForKey:@"LPanelWidth"] == nil && [[panel valueForKey:@"chosenContentWidth"] doubleValue] == 0,
+           name(@"brought back to its own width, it is as it was and no width is kept"));
+    // Sized by something else than a side dragged (a tool that sizes windows): followed and kept as well.
+    [w setContentSize:NSMakeSize(natural.width + 120, natural.height)];
+    NSMatrix *functions = [panel valueForKey:@"functionsbuttonmatrix"];
+    Expect(NSWidth(w.contentView.bounds) == natural.width + 120 && functions.cellSize.width > before[@"functionsbuttonmatrix"].doubleValue
+           && [defaults doubleForKey:@"LPanelWidth"] == natural.width + 120,
+           name([NSString stringWithFormat:@"sized to %.0f by a tool, the lower row grows and the width is kept (%.0f, kept %.0f)",
+                 natural.width + 120, NSWidth(w.contentView.bounds), [defaults doubleForKey:@"LPanelWidth"]]));
+    [w setContentSize:natural];
+    Expect(functions.cellSize.width == before[@"functionsbuttonmatrix"].doubleValue && [defaults objectForKey:@"LPanelWidth"] == nil,
+           name(@"sized back by a tool, as it was and no width kept"));
+}
+
 static void CheckLaTeXPanelFit(NSString *language, NSString *path) {
     [NSUserDefaults.standardUserDefaults removeObjectForKey:TSLaTeXPanelButtonsKey];
     NSWindow *w = nil;
     TSLaTeXPanelController *panel = Load(TSLaTeXPanelController.class, path, &w);
     if (!panel) { Expect(NO, [NSString stringWithFormat:@"%@ LaTeX panel loads", language]); return; }
     CheckFit(language, panel, w);
+    CheckWidening(language, panel, w);
     [w close];
 }
 

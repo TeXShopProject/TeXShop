@@ -57,6 +57,9 @@ static BOOL TSShowsOutlineOnHover(NSCell *cell)
 	return [objc_getAssociatedObject(cell, TSOutlineOnHoverKey) boolValue];
 }
 
+// The width of the panel's content the user has given it (chosenContentWidth).
+static NSString *const TSPanelWidthKey = @"LPanelWidth";
+
 // What makes the VoiceOver actions of a button each time they are asked for (applyButtons).
 static const void *TSActionMakerKey = &TSActionMakerKey;
 typedef NSArray<NSAccessibilityCustomAction *> *_Nullable (^TSActionMaker)(void);
@@ -238,6 +241,11 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 @property (strong) NSScrollView *wholeScroll;
 // What the layout depends on as it was last laid out: the titles of the buttons and which have other shapes.
 @property (copy) NSArray<NSString *> *laidOutFaces;
+// The width of the content the user has given the panel by dragging its side (LPanelWidth), 0 for none: the buttons of
+// the lower row grow with it, all in one proportion, from the width the panel needs (naturalContentWidth), the least
+// it can be made. Its height stays as its buttons need.
+@property CGFloat chosenContentWidth;
+@property CGFloat naturalContentWidth;
 @property BOOL observesOutlines;
 // While the panel is laid out, or is shown or hidden, and follows the screen it goes by after (followScreenAfter:):
 // a notice that the screen may have changed then only marks the screen to be asked, and the notice that it has
@@ -688,6 +696,8 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 		}
 		[matrix setNeedsDisplay:YES];
 	}
+	// A title set here is a plain one: it is given its font, color and the loss of its middle again.
+	[self styleTitles];
 }
 
 - (void)keyWindowDidChange:(NSNotification *)notification
@@ -736,6 +746,13 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 												 name:NSWindowDidMoveNotification object:[self window]];
 	[[NSNotificationCenter defaultCenter] addObserver: self selector:@selector(panelWillClose:)
 												 name:NSWindowWillCloseNotification object:[self window]];
+	// Wider by its sides only (layOutPagesKeepingTop: sets the least and the most size, of one height).
+	[[self window] setStyleMask:[[self window] styleMask] | NSWindowStyleMaskResizable];
+	self.chosenContentWidth = MAX(0, [[NSUserDefaults standardUserDefaults] doubleForKey:TSPanelWidthKey]);
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(panelDidResize:)
+												 name:NSWindowDidResizeNotification object:[self window]];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(panelDidEndLiveResize:)
+												 name:NSWindowDidEndLiveResizeNotification object:[self window]];
 	// The buttons follow the store: the settings, a shape chosen, a change from outside.
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(buttonsDidChange:)
 												 name:TSLaTeXPanelButtonsDidChangeNotification object:nil];
@@ -1682,6 +1699,36 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	[self askScreen];
 }
 
+// The panel's width changed by the user (a side dragged, or a tool that sizes windows), not by its own layout: the
+// lower row is laid out again for the width given, while a side is dragged too.
+- (void)panelDidResize:(NSNotification *)notification
+{
+	NSWindow *window = [self window];
+	if (self.laysOutPages)
+		return;
+	self.chosenContentWidth = NSWidth([[window contentView] bounds]);
+	[self layoutPagesKeepingTop:YES];
+	if (![window inLiveResize])
+		[self keepChosenWidth];
+}
+
+- (void)panelDidEndLiveResize:(NSNotification *)notification
+{
+	[self keepChosenWidth];
+}
+
+// The width given is kept for the next time; brought back to the least, the panel needs none.
+- (void)keepChosenWidth
+{
+	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+	if (self.chosenContentWidth > self.naturalContentWidth + 0.5)
+		[defaults setDouble:self.chosenContentWidth forKey:TSPanelWidthKey];
+	else {
+		self.chosenContentWidth = 0;
+		[defaults removeObjectForKey:TSPanelWidthKey];
+	}
+}
+
 - (void)setIconTemplate:(BOOL)value
 {
 	// The pictures of the symbols have an image for each appearance (applyButtons), so they need no
@@ -1799,6 +1846,46 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	}
 }
 
+// The titles as the cells they are in now have them: the words in the regular size of text; a title of a symbol or an
+// accent set smaller, down to 9 points, before its middle is left out; every title in the color of text (not in the
+// gray AppKit gives a title whose frame is hidden), centered, and losing its middle when it is longer than its cell.
+// Done whenever the titles are set (applyButtons), as a title set anew has none of this, and when the cells change.
+- (void)styleTitles
+{
+	NSFont *wordFont = [NSFont systemFontOfSize:[NSFont systemFontSize]];
+	for (NSString *group in [TSLaTeXPanelStore sharedStore].catalog.groups)
+		if ([[TSLaTeXPanelLayout groupsOfWords] containsObject:group])
+			for (NSButtonCell *cell in [[self matrixOfGroup:group] cells])
+				[cell setFont:wordFont];
+	for (NSMatrix *matrix in [self fixedWidthMatrices]) {
+		NSNumber *size = objc_getAssociatedObject(matrix, TSTitleSizeKey);
+		if (size == nil) {
+			size = @([[[[matrix cells] firstObject] font] pointSize] ?: [NSFont systemFontSize]);
+			objc_setAssociatedObject(matrix, TSTitleSizeKey, size, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		}
+		for (NSButtonCell *cell in [matrix cells]) {
+			if ([cell image] != nil || [[cell title] length] == 0)
+				continue;
+			NSFontDescriptor *descriptor = [[cell font] fontDescriptor];
+			NSFont *font = (descriptor != nil ? [NSFont fontWithDescriptor:descriptor size:[size doubleValue]] : nil) ?: wordFont;
+			CGFloat room = [TSLaTeXPanelLayout titleWidthInCellWidth:[matrix cellSize].width
+				hasVariant:[cell isKindOfClass:[TSLaTeXPanelVariantButtonCell class]]];
+			[cell setFont:[TSLaTeXPanelLayout fontForTitle:[cell title] font:font width:room]];
+		}
+	}
+	NSMutableParagraphStyle *centered = [[NSMutableParagraphStyle alloc] init];
+	[centered setAlignment:NSTextAlignmentCenter];
+	[centered setLineBreakMode:NSLineBreakByTruncatingMiddle];
+	for (NSMatrix *matrix in [self allMatrices]) {
+		for (NSButtonCell *cell in [matrix cells])
+			if ([[cell title] length])
+				[cell setAttributedTitle:[[NSAttributedString alloc] initWithString:[cell title] attributes:@{
+					NSFontAttributeName: [cell font] ?: [NSFont systemFontOfSize:[NSFont smallSystemFontSize]],
+					NSForegroundColorAttributeName: [NSColor labelColor], NSParagraphStyleAttributeName: centered}]];
+		[matrix setNeedsDisplay:YES];
+	}
+}
+
 // The buttons of words as wide as their titles need (TSLaTeXPanelLayout), each page as large as its largest group of
 // buttons and the panel as wide as the widest page. Done again when the buttons change and when the screen the panel
 // goes by does, with the top left corner of the panel where it was. The window's frame changing meanwhile asks
@@ -1826,12 +1913,8 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		return;
 
 	// Every button, symbol or word, has no frame of its own: a frame with rounded corners shows under the
-	// pointer (or all the time when LPanelOutlines is NO; TSLaTeXPanelButtonCell), and the symbols and words
-	// are in the color of text, not in the gray AppKit gives a title whose frame is hidden. The buttons are a
-	// little apart so that two frames never touch.
-	NSMutableParagraphStyle *centered = [[NSMutableParagraphStyle alloc] init];
-	[centered setAlignment:NSTextAlignmentCenter];
-	[centered setLineBreakMode:NSLineBreakByTruncatingMiddle];
+	// pointer (or all the time when LPanelOutlines is NO; TSLaTeXPanelButtonCell). The buttons are a little apart so
+	// that two frames never touch.
 	// The words in the regular size of text, as in the segmented controls; each page of words as wide as its
 	// widest word needs, with room for the chevron of the buttons with other shapes, never narrower than the short
 	// titles of all the shapes it comes with need (its floor), and no wider than the screen leaves. The Document page
@@ -1870,57 +1953,75 @@ static NSRect TSUnionOfSubviews(NSView *view)
 			   columns:[matrix numberOfColumns] maximumGroupWidth:widest];
 		[matrix setCellSize:NSMakeSize(width, [matrix cellSize].height)];
 	}
-	for (NSButtonCell *cell in [custombuttonmatrix cells])
-		[cell setFont:wordFont];
 	[custombuttonmatrix setCellSize:[functionsbuttonmatrix cellSize]];
-	// A title of a symbol or an accent is set smaller, down to 9 points, before its middle is left out.
-	for (NSMatrix *matrix in [self fixedWidthMatrices]) {
-		NSNumber *size = objc_getAssociatedObject(matrix, TSTitleSizeKey);
-		if (size == nil) {
-			size = @([[[[matrix cells] firstObject] font] pointSize] ?: [NSFont systemFontSize]);
-			objc_setAssociatedObject(matrix, TSTitleSizeKey, size, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-		}
-		for (NSButtonCell *cell in [matrix cells]) {
-			if ([cell image] != nil || [[cell title] length] == 0)
-				continue;
-			NSFontDescriptor *descriptor = [[cell font] fontDescriptor];
-			NSFont *font = (descriptor != nil ? [NSFont fontWithDescriptor:descriptor size:[size doubleValue]] : nil) ?: wordFont;
-			CGFloat room = [TSLaTeXPanelLayout titleWidthInCellWidth:[matrix cellSize].width
-				hasVariant:[cell isKindOfClass:[TSLaTeXPanelVariantButtonCell class]]];
-			[cell setFont:[TSLaTeXPanelLayout fontForTitle:[cell title] font:font width:room]];
-		}
-	}
-	for (NSMatrix *matrix in [self allMatrices]) {
-		for (NSButtonCell *cell in [matrix cells])
-			if ([[cell title] length])
-				[cell setAttributedTitle:[[NSAttributedString alloc] initWithString:[cell title] attributes:@{
-					NSFontAttributeName: [cell font] ?: [NSFont systemFontOfSize:[NSFont smallSystemFontSize]],
-					NSForegroundColorAttributeName: [NSColor labelColor], NSParagraphStyleAttributeName: centered}]];
+	[self styleTitles];
+	for (NSMatrix *matrix in [self allMatrices])
 		[matrix sizeToCells];
-		[matrix setNeedsDisplay:YES];
-	}
 	[self trackPointer];
 
 	NSMutableArray<NSValue *> *pageSizes = [NSMutableArray array], *controls = [NSMutableArray array];
-	for (NSUInteger i = 0; i < [pages count]; i++) {
-		NSSize size = NSZeroSize;
-		for (NSTabViewItem *item in [pages[i] tabViewItems]) {
-			NSRect group = TSUnionOfSubviews([item view]);
-			size.width = MAX(size.width, NSWidth(group));
-			size.height = MAX(size.height, NSHeight(group));
+	void (^measure)(void) = ^{
+		[pageSizes removeAllObjects];
+		[controls removeAllObjects];
+		for (NSUInteger i = 0; i < [pages count]; i++) {
+			NSSize size = NSZeroSize;
+			for (NSTabViewItem *item in [pages[i] tabViewItems]) {
+				NSRect group = TSUnionOfSubviews([item view]);
+				size.width = MAX(size.width, NSWidth(group));
+				size.height = MAX(size.height, NSHeight(group));
+			}
+			[pageSizes addObject:[NSValue valueWithSize:size]];
+			CGFloat beside = i == 1 ? 2 * (NSWidth([self.settingsButton frame]) + 8) : 0;
+			[controls addObject:[NSValue valueWithSize:NSMakeSize(NSWidth([choosers[i] frame]) + beside, NSHeight([choosers[i] frame]))]];
 		}
-		[pageSizes addObject:[NSValue valueWithSize:size]];
-		CGFloat beside = i == 1 ? 2 * (NSWidth([self.settingsButton frame]) + 8) : 0;
-		[controls addObject:[NSValue valueWithSize:NSMakeSize(NSWidth([choosers[i] frame]) + beside, NSHeight([choosers[i] frame]))]];
-	}
+	};
+	measure();
 	const CGFloat margin = TSLaTeXPanelMargin;
 	// A group wider than the screen allows scrolls sideways; a window larger than the screen even so scrolls whole.
 	NSRect visible = [TSLaTeXPanelLayout visibleFrameOfScreen:screen];
 	NSRect probe = [window frameRectForContentRect:NSMakeRect(0, 0, 100, 100)];
+	NSSize frameSize = NSMakeSize(NSWidth(probe) - 100, NSHeight(probe) - 100);
 	TSLaTeXPanelFit *fit = [TSLaTeXPanelLayout fitGroups:pageSizes controls:controls spacing:12 margin:margin
-												  frame:NSMakeSize(NSWidth(probe) - 100, NSHeight(probe) - 100) visible:visible.size];
+												  frame:frameSize visible:visible.size];
+	BOOL fits = !fit.scrollsWhole && ![fit.groupScrolls containsObject:@YES];
+	self.naturalContentWidth = fit.contentSize.width;
+	// The most the content may be: what the screen leaves; a panel that does not fit is as the screen makes it.
+	CGFloat mostWidth = NSWidth(visible) > 0 ? MAX(fit.contentSize.width, floor(NSWidth(visible) - frameSize.width)) : CGFLOAT_MAX;
+	CGFloat chosen = fits ? MIN(self.chosenContentWidth, mostWidth) : 0;
+	if (chosen > fit.contentSize.width) {
+		// Wider than it needs, by the user: every page of the lower row grows in one proportion, the widest as wide as
+		// the row, each group of its buttons in the same proportion, its spacing as it is. The upper row is as it was.
+		CGFloat row = chosen - 2 * margin, lower = [pageSizes[1] sizeValue].width;
+		if (lower > 0 && row > lower) {
+			CGFloat scale = row / lower;
+			NSMutableArray<NSMatrix *> *grown = [NSMutableArray array];
+			for (NSMatrix *matrix in [words arrayByAddingObject:custombuttonmatrix])
+				for (NSTabViewItem *item in [pages[1] tabViewItems])
+					if (matrix != nil && [matrix isDescendantOf:[item view]] && ![grown containsObject:matrix])
+						[grown addObject:matrix];
+			for (NSMatrix *matrix in grown) {
+				if (matrix == custombuttonmatrix)
+					continue;
+				NSInteger columns = MAX(1, [matrix numberOfColumns]);
+				CGFloat group = [TSLaTeXPanelLayout groupWidthOfCellWidth:[matrix cellSize].width columns:columns];
+				CGFloat width = floor((group * scale - (columns - 1) * TSLaTeXPanelCellSpacing) / columns);
+				[matrix setCellSize:NSMakeSize(MAX([matrix cellSize].width, width), [matrix cellSize].height)];
+			}
+			[custombuttonmatrix setCellSize:[functionsbuttonmatrix cellSize]];
+			[self styleTitles];
+			for (NSMatrix *matrix in grown)
+				[matrix sizeToCells];
+			measure();
+		}
+		fit = [TSLaTeXPanelLayout fitGroups:pageSizes controls:controls spacing:12 margin:margin
+									  frame:frameSize visible:visible.size leastContentWidth:chosen];
+	}
 	NSView *container = [self containerForFit:fit];
 	NSSize contentSize = fit.contentSize;
+	// Only its width can be changed, by its sides, from the width it needs to what the screen leaves; a panel larger
+	// than the screen not at all.
+	[window setContentMinSize:NSMakeSize(fits ? self.naturalContentWidth : contentSize.width, contentSize.height)];
+	[window setContentMaxSize:NSMakeSize(fits ? mostWidth : contentSize.width, contentSize.height)];
 	if (keepTop) {
 		NSRect frame = [window frameRectForContentRect:NSMakeRect(0, 0, contentSize.width, contentSize.height)];
 		NSRect old = [window frame];
