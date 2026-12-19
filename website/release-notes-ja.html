@@ -31,7 +31,7 @@
 <ul>
 <li>「プレビュー」→「ページボックス」で、ページのMediaBox、CropBox、BleedBox、TrimBox、ArtBoxを表示・プリントできるようになりました。</li>
 <li>Peter Dyballa氏の提案により、プレビューを操作しているとき、「ソース」→「フォント」→「大きく」「小さく」でもPDFを拡大・縮小できるようになりました。</li>
-<li>Peter Dyballa氏の提案により、「拡大」「縮小」が、100、110、125、150、200 %のような切りのよい倍率を順にたどるようになりました。</li>
+<li>Peter Dyballa氏の提案により、「拡大」「縮小」が、100、110、125、150、200 %のような区切りのよい倍率で段階的に変わるようになりました。</li>
 <li>「PDF互換ファイルを作成」をオンにして保存したIllustratorファイル（.ai）を、PDFとしてプレビューに表示できるようになりました。</li>
 <li><a href="https://github.com/quark67">quark67</a>氏の提案により、ドロワーを開いているとき「プレビュー」→「ドロワー」にチェックが付き、ツールバーのドロワーのボタンがドロワーの開く側を示すようになりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/102">#102</a>）。</li>
 </ul>
@@ -166,13 +166,13 @@
 <li>「設定」→「キーボード」で、メニューのショートカットとキーバインドを自由に変えられるようになりました。<a href="https://github.com/herbs">Herb Schulz</a>氏の報告により、macOSがファイルメニューに加える「複製」と「すべてを閉じる」も変えられるようにしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/46">#46</a>）。<figure class="note-shot"><img class="shot-light" src="assets/release-notes/ja/settings-keyboard.png" width="600" height="480" alt="キーバインドの一覧とメニューのショートカットのある設定の「キーボード」" loading="lazy"><img class="shot-dark" src="assets/release-notes/ja/settings-keyboard-dark.png" width="600" height="480" alt="キーバインドの一覧とメニューのショートカットのある設定の「キーボード」" loading="lazy"></figure></li>
 <li>「設定」→「アップデート」で、β版も受け取れるようになりました。<figure class="note-shot"><img class="shot-light" src="assets/release-notes/ja/settings-updates.png" width="600" height="251" alt="プレリリース版のスイッチと「アップデートを確認」のある設定の「アップデート」" loading="lazy"><img class="shot-dark" src="assets/release-notes/ja/settings-updates-dark.png" width="600" height="251" alt="プレリリース版のスイッチと「アップデートを確認」のある設定の「アップデート」" loading="lazy"></figure></li>
 <li>「設定」→「一般」で、TeXShopを終了するときにウインドウを残して次の起動で開き直すかを、TeXShopだけ選べるようになりました。</li>
-<li>「設定」→「一般」で、何も開かれていないときに新規書類を作るか、“開く”ダイアログを出すかを選べるようになりました。</li>
+<li>「設定」→「一般」で、何も開かれていないときに新規書類を作るか、“開く”ダイアログを表示するかを選べるようになりました。</li>
 </ul>
 <h3 id="v6.00-app-icon-and-appearance">アプリのアイコンと見た目</h3>
 <ul>
 <li><a href="https://github.com/LaTeX-fetishist">LaTeX fetishist</a>氏と<a href="https://github.com/martignoni">Nicolas Martignoni</a>氏の提案により、新しいアプリアイコンになり、起動中のDockのアイコンを歴代のデザインから選べるようになりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/3">#3</a>）。<figure class="note-shot"><img class="shot-light" src="assets/whats-new/ja/dock-icons.png" width="600" height="450" alt="設定の「一般」にあるDockアイコンの選択肢" loading="lazy"><img class="shot-dark" src="assets/whats-new/ja/dock-icons-dark.png" width="600" height="450" alt="設定の「一般」にあるDockアイコンの選択肢" loading="lazy"></figure></li>
 <li>macOS 26以降では、Liquid Glassの外観で表示されるようになりました。</li>
-<li>行番号の桁がそろい、行列パネルとLaTeXパネルがダークモードでも見やすくなりました。</li>
+<li>行番号が桁揃えで表示され、行列パネルとLaTeXパネルがダークモードでも見やすくなりました。</li>
 <li>同梱のテーマで読みにくかったコメントなどの色を読みやすくし、脚注と命令を見分けやすくしました。</li>
 <li>25のテーマを新しく同梱しました。</li>
 <li>「設定」→「テーマ」で、テーマの見本の文書を表示できるようになりました。</li>
@@ -210,8 +210,8 @@
 <li><strong>古い設定</strong>：効果のない古い設定を取り除きました。</li>
 <li><strong>旧バージョンの設定から移行</strong>：「設定」→「テーマ」のこのボタンと、マクロの「Colored source」を取り除きました。</li>
 <li><strong>クリップボードの¥と<code>\</code>の変換</strong>：「編集」メニューのこの2項目は取り除きました。¥をバックスラッシュにするには、キーバインドを使います。</li>
-<li><strong><code>\UTF</code>コマンド</strong>：otfパッケージの<code>\UTF</code>コマンドは、ファイルを開くときに文字に戻るようになりました。</li>
-<li><strong>改行コード</strong>：Windows形式などの改行コードのファイルを開くと、LFに揃えたことが知らされるようになりました。<figure class="note-shot"><img class="shot-light" src="assets/release-notes/ja/line-endings.png" width="534" height="520" alt="書類の改行コードがWindows形式で、LFに揃えたことを知らせる画面" loading="lazy"><img class="shot-dark" src="assets/release-notes/ja/line-endings-dark.png" width="534" height="520" alt="書類の改行コードがWindows形式で、LFに揃えたことを知らせる画面" loading="lazy"></figure></li>
+<li><strong><code>\UTF</code>コマンド</strong>：otfパッケージの<code>\UTF</code>コマンドは、ファイルを開くときに元の文字に復元されるようになりました。</li>
+<li><strong>改行コード</strong>：Windows形式などの改行コードのファイルを開くと、LFに統一したことが通知されるようになりました。<figure class="note-shot"><img class="shot-light" src="assets/release-notes/ja/line-endings.png" width="534" height="520" alt="書類の改行コードがWindows形式で、LFに揃えたことを知らせる画面" loading="lazy"><img class="shot-dark" src="assets/release-notes/ja/line-endings-dark.png" width="534" height="520" alt="書類の改行コードがWindows形式で、LFに揃えたことを知らせる画面" loading="lazy"></figure></li>
 <li><strong>統計情報</strong>：「編集」→「統計情報…」は、ステータスバーの「本文の統計」を開きます。</li>
 <li><strong>同梱のマクロの名前</strong>：同梱のマクロを、用途の分かる名前にしました。システム設定で古い名前に付けたショートカットは、新しい名前に付け直してください。</li>
 <li><strong>名前で選んだプログラムでのタイプセット</strong>：名前で選んだプログラムでのタイプセットは、<code>% !TEX root</code> のあるファイルからでも、そのプログラムで実行します。</li>
@@ -221,7 +221,7 @@
 <h3 id="v6.00-fixes-typesetting-and-the-console">不具合の修正：タイプセットとコンソール</h3>
 <ul>
 <li><strong>重大な不具合の修正</strong>：「中止」を押してもTeXの処理が残る問題を修正しました。</li>
-<li>コンソールとタイプセットの不具合を直しました。TeXの実行中もコンソールの出力をコピーでき、文字化けした出力とログも正しく表示されるようになりました。</li>
+<li>コンソールとタイプセットの不具合を修正しました。TeXの実行中もコンソールの出力をコピーでき、文字化けした出力とログも正しく表示されるようになりました。</li>
 <li>書類を閉じたときやTeXShopを終了したときに、タイプセットを止めるようにしました。</li>
 <li>デフォルトの設定では、「作業ファイルを削除 &amp; タイプセット」は、その書類の作業ファイルだけをゴミ箱に入れるようにしました。</li>
 <li>別々のウインドウで「プレビューを表示して元のウインドウに戻る」を選んでいるとき、<code>% !TEX root</code>のあるファイルからタイプセットすると、そのファイルのソースウインドウに戻るようにしました。</li>
@@ -230,16 +230,16 @@
 </ul>
 <h3 id="v6.00-fixes-preview">不具合の修正：プレビュー</h3>
 <ul>
-<li><a href="https://github.com/svb-bit">svb-bit</a>氏、<a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏、<a href="https://github.com/ethanphil4-a11y">ethanphil4-a11y</a>氏の報告により、プレビューの位置と表示の不具合を直しました。再読み込みやページ送り、分割で表示がずれることはなくなり、ページには再びテーマの色が付き、パスワード付きのPDFも分割したプレビューウインドウに表示されます（<a href="https://github.com/TeXShopProject/TeXShop/issues/5">#5</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/9">#9</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/21">#21</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/23">#23</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/24">#24</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/39">#39</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/55">#55</a>）。</li>
-<li>SyncTeXで違う場所へ移る問題、再読み込みで落ちる問題、大きなページでスペースキーのスクロールがおかしい問題を修正しました。</li>
+<li><a href="https://github.com/svb-bit">svb-bit</a>氏、<a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏、<a href="https://github.com/ethanphil4-a11y">ethanphil4-a11y</a>氏の報告により、プレビューの位置と表示の不具合を修正しました。再読み込みやページ送り、分割で表示位置がずれることはなくなり、ページには再びテーマの色が適用され、パスワード付きのPDFも分割したプレビューウインドウに表示されます（<a href="https://github.com/TeXShopProject/TeXShop/issues/5">#5</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/9">#9</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/21">#21</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/23">#23</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/24">#24</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/39">#39</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/55">#55</a>）。</li>
+<li>SyncTeXで違う場所へ移る問題、再読み込みで異常終了する問題、大きなページでスペースキーのスクロールが正しく動作しない問題を修正しました。</li>
 <li><a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の報告により、プレビューの窓を閉じて開き直したあとも、ドロワーのアウトラインの項目をクリックするとそのページへ移るようにしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/59">#59</a>）。</li>
 <li><a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の報告により、閉じたプレビューの窓を開き直すと、閉じる前と同じ位置で表示されるようにしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/70">#70</a>）。</li>
 <li><a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の報告により、ウインドウを残してTeXShopを終了すると、次に起動したときに、プレビューとソースのウインドウが閉じていたときのまま戻るようにしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/71">#71</a>）。</li>
-<li>Bruno Voisin氏の報告により、プレビューの引き出しで検索結果を選ぶと、いつもその箇所が見えるところまでスクロールするようにしました。</li>
+<li>Bruno Voisin氏の報告により、プレビューのドロワーで検索結果を選ぶと、常にその箇所が表示される位置までスクロールするようにしました。</li>
 <li><a href="https://github.com/zenitani">Seiji Zenitani</a>氏の報告により、ソースとプレビューを一つにしたウインドウでも、書類名の横の矢印と、書類名のCommand-クリックが、ソースウインドウと同じように使えるようにしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/77">#77</a>）。</li>
 <li><a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の報告により、ドロワーも、プレビューのツールバーの「外観」で選んだライト・ダークに合わせて表示されるようにしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/79">#79</a>）。</li>
-<li>ダークモードでも、明るいプレビューのページの上でスクロールのつまみが見えるようにしました。</li>
-<li>Commandキーを押したままデッドキーを押しても、プレビューは落ちません。</li>
+<li>ダークモードでも、明るいプレビューのページの上でスクロールバーが表示されるようにしました。</li>
+<li>Commandキーを押したままデッドキーを押したときに、プレビューが異常終了する問題を修正しました。</li>
 <li>拡張子を大文字で書いたファイル（Only.PDF）がPDFとして開かない不具合を修正しました。</li>
 <li>「プレビュー」メニューの「選択部分をファイルに保存...」のダイアログで「キャンセル」をクリックしても、保存の処理が続いていた不具合を修正しました。</li>
 <li>Emilio Faro氏の報告により、前付けのあとからページを数えるときのページ番号欄と、<code>% !TEX numberingCorrection =</code> の不具合を修正しました。</li>
@@ -247,23 +247,23 @@
 <h3 id="v6.00-fixes-opening-and-saving-documents">不具合の修正：書類の読み書き</h3>
 <ul>
 <li><a href="https://github.com/Steuard">Steuard</a>氏、<a href="https://github.com/yo3iti">Tom</a>氏の報告と、<a href="https://github.com/TeXShopProject/TeXShop/pull/1">PR #1</a>の<a href="https://github.com/ddd3h">Daisuke Nishihama</a>氏の貢献により、OneDriveやGoogle Driveなどで同期しているファイルでカーソルが飛ぶ問題、ルーマニア語で書類の窓が開かない問題、ほかのエディタで保存した変更に気付かない問題を修正しました（<a href="https://github.com/TeXShopProject/TeXShop/issues/29">#29</a>、<a href="https://github.com/TeXShopProject/TeXShop/issues/42">#42</a>）。</li>
-<li>文字コードの読み書きの不具合を直しました。</li>
+<li>文字コードの読み書きの不具合を修正しました。</li>
 <li>ツールバーの「フルパス表示」で、すべてのウインドウのタイトルがフルパスになり、自動保存のあともファイル名に戻らなくなりました。</li>
-<li><code>.dvi</code>、<code>.ps</code>、<code>.eps</code>ファイルを開いたときにTeXShopが固まる問題を修正しました。</li>
+<li><code>.dvi</code>、<code>.ps</code>、<code>.eps</code>ファイルを開いたときにTeXShopが応答しなくなる問題を修正しました。</li>
 </ul>
 <h3 id="v6.00-fixes-editing-and-other">不具合の修正：編集とその他</h3>
 <ul>
-<li><a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の報告などにより、ソースの色分けと表示の不具合を直し、長い書類の表示と編集も速くなりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/16">#16</a>）。</li>
-<li>ソースとプレビューを一つにしたウインドウでのソースの分割、HTMLウインドウの「ホーム URL」、行列パネルで落ちる問題を修正しました。</li>
+<li><a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の報告などにより、ソースの色分けと表示の不具合を修正し、長い書類の表示と編集も速くなりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/16">#16</a>）。</li>
+<li>ソースとプレビューを一つにしたウインドウでのソースの分割、HTMLウインドウの「ホーム URL」、行列パネルで異常終了する問題を修正しました。</li>
 <li><a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の報告により、macOS 26で、ツールバーのカスタマイズ画面の下にあるデフォルトセットをクリックすると、上に伸びて二重に見える問題を修正しました（<a href="https://github.com/TeXShopProject/TeXShop/issues/48">#48</a>）。</li>
 <li>ツールバーのボタンの表示と動作を改善しました。</li>
 <li>~/Library/TeXShopにあるマクロやテーマなどのファイルが無くなったり壊れたりしたときは、TeXShop付属のものに置き換えるようにしました。</li>
 <li>比例幅のフォントで、ソースのタブの幅が設定した空白の数の約2倍になる問題を修正しました。</li>
 <li>不可視文字を表示したとき、空行の改行マークが文字のある行より下にずれていた問題を修正しました。</li>
-<li>括弧の強調の不具合を直しました。括弧を続けて打っても強調が早く消えません。</li>
-<li>マークの挿入と削除を取り消せるようになり、貼り付けた文字列の改行コードはLFにそろえるようになりました。</li>
-<li>読み込む設定やファイルがないときや壊れているときと、SyncTeXの情報がないページから同期したときに、TeXShopが落ちる問題を修正しました。画像のウインドウの「前のページ」「次のページ」ボタンでページを移れるようになりました。</li>
-<li>いくつかの言語で、欠けたり重なったりしていた文字、働かなかったボタンやメニュー、英語のまま残っていた文字、誤った名前や綴りを直しました。</li>
+<li>括弧の強調表示の不具合を修正しました。括弧を続けて入力しても、強調表示が早く消えることはありません。</li>
+<li>マークの挿入と削除を取り消せるようになり、貼り付けた文字列の改行コードはLFに統一するようになりました。</li>
+<li>読み込む設定やファイルがないときや壊れているときと、SyncTeXの情報がないページから同期したときに、TeXShopが異常終了する問題を修正しました。画像のウインドウの「前のページ」「次のページ」ボタンでページを移動できるようになりました。</li>
+<li>いくつかの言語で、欠けたり重なったりしていた文字、機能しなかったボタンやメニュー、英語のまま残っていた文字、誤った名前や綴りを修正しました。</li>
 <li>新しいウインドウで、起動直後の一瞬だけ文字のテーマ色が反映されない不具合を修正しました。</li>
 <li>プレビューから同期したときの印の上の文字が、どの色の印でも読めるようになりました。</li>
 </ul>
@@ -273,22 +273,22 @@
 <li><a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の指摘により、マニュアルとヘルプのリンクを現在のTeXShopのサイト（<a href="https://texshop.app/">texshop.app</a>）に改めました（<a href="https://github.com/TeXShopProject/TeXShop/issues/15">#15</a>）。</li>
 <li>ヘルプと同梱の文書から旧TeXShopサイトへのリンクをなくし、不具合の報告先を<a href="https://github.com/TeXShopProject/TeXShop/issues">GitHubのIssues</a>にしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/43">#43</a>）。</li>
 <li><a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の指摘により、マニュアルからSkypeへの言及を削除しました（<a href="https://github.com/TeXShopProject/TeXShop/issues/11">#11</a>）。</li>
-<li>Bruno Voisin氏の提案により、マニュアルの版番号をTeXShopの版番号にそろえました。今回のマニュアルは6.00です。</li>
+<li>Bruno Voisin氏の提案により、マニュアルの版番号をTeXShopの版番号と一致させました。今回のマニュアルは6.00です。</li>
 <li><a href="https://github.com/ralphrmartin">Ralph Martin</a>氏の指摘により、クレジットの連絡先を現在の保守担当者に改めました（<a href="https://github.com/TeXShopProject/TeXShop/issues/13">#13</a>）。</li>
 <li>クレジットのOgreKitとSparkleへのリンクを、現在のページに改めました。</li>
 <li><a href="https://github.com/zenitani">Seiji Zenitani</a>氏の提案により、「TeXShopについて」のクレジットの先頭のリンクからTeXShopのサイトを開けるようになりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/69">#69</a>）。</li>
 <li>「ヘルプ」メニューを整理し、古い文書は「過去の資料」に、「George Grätzerによるショートコース」はサブメニューにまとめました。</li>
-<li>「ヘルプ」メニューから、TeXShop 6に合わせて書き直されたHerbert Schulz氏によるコマンド補完のクイックスタートと詳しい説明書を開けるようにしました。どちらも日本語に訳し、クイックスタートはBruno Voisin氏が校閲したフランス語版も開けます。</li>
-<li>「TeXShop入門」「このリリースについて」「ファイルエンコーディングの解説」とマニュアルを6.00に合わせました。</li>
-<li>ヘルプを英語・日本語・ドイツ語・スペイン語・韓国語の5言語で6.00に合わせて書き直してダークモードに対応し、韓国語のヘルプは韓国語になりました。マニュアルも6.00に合わせて改めました。</li>
+<li>「ヘルプ」メニューから、TeXShop 6向けに改訂されたHerbert Schulz氏によるコマンド補完のクイックスタートと詳しい説明書を開けるようにしました。どちらも日本語に訳し、クイックスタートはBruno Voisin氏が校閲したフランス語版も開けます。</li>
+<li>「TeXShop入門」「このリリースについて」「ファイルエンコーディングの解説」とマニュアルを6.00向けに改訂しました。</li>
+<li>ヘルプを英語・日本語・ドイツ語・スペイン語・韓国語の5言語で6.00向けに改訂してダークモードに対応し、韓国語のヘルプは韓国語になりました。マニュアルも6.00向けに改訂しました。</li>
 <li>ヘルプを、フランス語・イタリア語・オランダ語・ポルトガル語（ブラジルとポルトガル）・ルーマニア語・簡体字中国語でも読めるようにしました。</li>
 <li>日本語・ドイツ語・スペイン語のヘルプをteTeXではなくTeX Liveの説明に改め、ヘルプのない言語では英語のヘルプを表示するようにしました。</li>
 <li>「パッケージのヘルプを表示...」で、ドキュメントが見つからないときにその理由を表示するようにしました。</li>
-<li>デフォルトのコマンドとプロファイルで、TeXのオプションを各エンジンの書き方に合わせました。</li>
+<li>デフォルトのコマンドとプロファイルで、TeXのオプションを各エンジンの書式に準拠させました。</li>
 <li>「ヘルプ」→「TeX Liveドキュメント」が、どの言語でもオンラインの最新の文書を開くようになりました。</li>
-<li>以前の版から使っている場合も、「ヘルプ」→「HTMLコマンド」に必要なhtmlエンジンが入るようにしました。</li>
+<li>以前の版から使っている場合も、「ヘルプ」→「HTMLコマンド」に必要なhtmlエンジンがインストールされるようにしました。</li>
 <li>同梱のマクロの挙動を改善しました。</li>
-<li>標準的なTeX LiveとmacOSの構成で動かないエンジンファイルなどを、同梱から外しました。</li>
+<li>標準的なTeX LiveとmacOSの構成で動作しないエンジンファイルなどを、同梱から外しました。</li>
 <li>日本語のヘルプでTeXの命令のバックスラッシュが円記号になる問題を修正しました。</li>
 <li>同梱するzlibを1.4、SyncTeXパーサーを1.21に更新しました。</li>
 <li>同梱するlatexmkを最新版に更新しました。</li>
