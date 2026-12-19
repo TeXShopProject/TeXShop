@@ -98,6 +98,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSView *otherHost = ConsoleRowLaidOutInAnotherFile();
     if (otherHost) {
         NSButton *stop = otherHost.subviews.firstObject;
+        // Without autoresizing, only the row's own observer can bring the button to the new right edge.
+        stop.autoresizingMask = NSViewNotSizable;
         [otherHost setFrameSize:NSMakeSize(300, 100)];
         Check(fabs(NSMaxX(stop.frame) - (300 - RowInset)) < 0.5, @"a row laid out from another source file is placed again when its view narrows");
     }
