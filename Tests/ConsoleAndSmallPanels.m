@@ -117,6 +117,12 @@ int main(int argc, char **argv) { @autoreleasepool {
             if ([v isKindOfClass:NSScrollView.class]) owner->nibOutputTop = NSMaxY(v.frame);
             if ([v isKindOfClass:NSButton.class]) owner->nibRowBottom = MIN(owner->nibRowBottom, NSMinY(v.frame));
         }
+        // Every language's nib puts the bars on one line, and the output right under them, as the Base nib does.
+        CGFloat nibRowTop = -CGFLOAT_MAX;
+        for (NSView *v in ((NSWindow *)owner->outputWindow).contentView.subviews)
+            if ([v isKindOfClass:NSButton.class]) nibRowTop = MAX(nibRowTop, NSMinY(v.frame));
+        Check(fabs(nibRowTop - owner->nibRowBottom) < 0.5 && fabs(owner->nibOutputTop - owner->nibRowBottom) < 0.5,
+              [NSString stringWithFormat:@"%@ console: the nib's bars stand on one line (%.0f–%.0f) with the output right under them (%.0f)", lang, owner->nibRowBottom, nibRowTop, owner->nibOutputTop]);
         ApplyProductionLayout(@"TSDocument.nib", owner, objects);
 
         // The console, as it opens and at its smallest.
