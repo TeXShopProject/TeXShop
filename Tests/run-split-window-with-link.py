@@ -94,6 +94,7 @@ program = r'''
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewSplitDivider.h"
 #import "TSZoomSteps.h"
+#import "TSMagnificationFieldWatcher.h"
 #import "TSPreviewScrollerKeeper.h"
 // Values from globals.h.
 enum { PDF_SINGLE_PAGE_STYLE = 1, PDF_TWO_PAGE_STYLE = 2, PDF_MULTI_PAGE_STYLE = 3, PDF_DOUBLE_MULTI_PAGE_STYLE = 4 };
