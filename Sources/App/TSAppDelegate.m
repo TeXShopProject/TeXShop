@@ -31,6 +31,7 @@
 
 
 #import "TSAppDelegate.h"
+#import "TSRotationMenuIcons.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "TSDockIconController.h"
 #import "TSMarkMenu.h"
@@ -317,6 +318,8 @@ static void TSInstallTestDocumentStyle(void)
     [TSSpellSupport installMenuItems];
     // Marks work without command completion; their commands belong in Edit.
     [TSMarkMenu installInMenu:NSApp.mainMenu];
+    // Icons of the rotation items of the Preview menu, on macOS 26 and later.
+    TSInstallRotationMenuIcons(NSApp.mainMenu);
     // OgreKit replaces the Find submenu during the launch notification.
     // Multiple Replace joins the Find submenu after that, and before the shortcuts are read from the menu.
     dispatch_async(dispatch_get_main_queue(), ^{
