@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Written by Scripts/update-legacy-menu-titles.py from the MainMenu of every language in v.5.59 and v.6.00-rc.2 and v.6.00-rc.5.
+// Written by Scripts/update-legacy-menu-titles.py from the MainMenu of every language in v.5.59 and v.6.00-rc.2 and v.6.00-rc.5 and v.6.01-rc.1.
 // Do not edit; run the script after a menu title changes.
 // Each entry: a former title (as TSLegacyComparableTitle compares it), then the items it named.
 // Item titles name the item with that identifier; menu titles name the menu that holds an item with that identifier.
@@ -18,7 +18,9 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"Adaptează la lățimea conținutului", @"TSShortcut.changePDFViewSize:.6"],
         @[@"Adu Totul în Prim-Plan", @"TSShortcut.arrangeInFront:.0"],
         @[@"Afficher l'aide pour le package…", @"TSShortcut.displayHelpForPackage:.0"],
+        @[@"Afficher le fichier journal", @"TSShortcut.displayLog:.0"],
         @[@"Afficher le fichier log", @"TSShortcut.displayLog:.0"],
+        @[@"Afișați fișierul jurnal", @"TSShortcut.displayLog:.0"],
         @[@"Afișează ajutorul pentru pachet…", @"TSShortcut.displayHelpForPackage:.0"],
         @[@"Afișează caracterele invizibile", @"TSShortcut.showHideInvisibleCharacters:.0"],
         @[@"Afișează consola", @"TSShortcut.displayConsole:.0"],
@@ -165,6 +167,7 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"Evidențiază codul expl3", @"TSShortcut.toggleExplColor:.0"],
         @[@"Evidențiază intrările de index", @"TSShortcut.toggleIndexColor:.0"],
         @[@"Evidențiază rândul curent", @"TSShortcut.toggleSyntaxColorEntry:.14"],
+        @[@"Exibir arquivo de Log", @"TSShortcut.displayLog:.0"],
         @[@"Exibir número de linhas", @"TSShortcut.showHideLineNumbers:.0"],
         @[@"Exibir substituições", @"TSShortcut.orderFrontSubstitutionsPanel:.0"],
         @[@"Fenster im Dock ablegen", @"TSShortcut.performMiniaturize:.0"],
@@ -290,8 +293,11 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"Mostra Numeri di Linea", @"TSShortcut.showHideLineNumbers:.0"],
         @[@"Mostra Sostituzioni", @"TSShortcut.orderFrontSubstitutionsPanel:.0"],
         @[@"Mostra Tutte", @"TSShortcut.unhideAllApplications:.0"],
+        @[@"Mostra file di log", @"TSShortcut.displayLog:.0"],
+        @[@"Mostrar archivo log", @"TSShortcut.displayLog:.0"],
         @[@"Mostrar barra de herramientas", @"TSShortcut.toggleToolbarShown:.0"],
         @[@"Mostrar erro", @"TSShortcut.doError:.0"],
+        @[@"Mostrar ficheiro de registo", @"TSShortcut.displayLog:.0"],
         @[@"Mostrar fontes", @"TSShortcut.orderFrontFontPanel:.0"],
         @[@"Mostrar substituições", @"TSShortcut.orderFrontSubstitutionsPanel:.0"],
         @[@"Mostrar todos", @"TSShortcut.unhideAllApplications:.0"],
@@ -380,6 +386,7 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"Previous Source Window", @"TSShortcut.previousTeXWindow:.0"],
         @[@"Procurar o anterior", @"TSShortcut.performFindPanelAction:.3"],
         @[@"Procurar o próximo", @"TSShortcut.performFindPanelAction:.2"],
+        @[@"Protokolldatei einblenden", @"TSShortcut.displayLog:.0"],
         @[@"Préférences…", @"TSShortcut.showPreferences:.0"],
         @[@"Próxima janela de código fonte", @"TSShortcut.nextTeXWindow:.0"],
         @[@"Página doble", @"TSShortcut.changePageStyle:.2"],
@@ -529,6 +536,7 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"Thème pour Mode clair avec arrière-plan", @"TSShortcut.copyWithLightThemeAndBackground:.0"],
         @[@"Thème pour Mode sombre", @"TSShortcut.copyWithDarkTheme:.0"],
         @[@"Thème pour Mode sombre avec arrière-plan", @"TSShortcut.copyWithDarkThemeAndBackground:.0"],
+        @[@"Toon logbestand", @"TSShortcut.displayLog:.0"],
         @[@"Tout Rechercher", @"TSShortcut.centerSelectionInVisibleArea:.0"],
         @[@"Tout ramener au premier plan", @"TSShortcut.arrangeInFront:.0"],
         @[@"Transformă în Comentariu", @"TSShortcut.doCommentOrIndent:.1"],
@@ -603,6 +611,7 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"ソース／プレビューを切換", @"TSShortcut.associatedWindow:.0"],
         @[@"ツールバーを隠す", @"TSShortcut.toggleToolbarShown:.0"],
         @[@"ビューを切り替え", @"TSShortcut.switchSplitViews:.0"],
+        @[@"ログを表示", @"TSShortcut.displayLog:.0"],
         @[@"ワード毎", @"TSShortcut.setLineBreakMode:.1"],
         @[@"从模板新建…", @"TSShortcut.newFromStationery:.0"],
         @[@"保存源代码窗口的多屏幕位置", @"TSShortcut.savePortableSourcePosition:.0"],
@@ -635,6 +644,7 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"文字の縮小", @"TSShortcut.modifyFont:.4"],
         @[@"文字毎", @"TSShortcut.setLineBreakMode:.2"],
         @[@"新規作成", @"TSShortcut.newDocument:.0"],
+        @[@"显示日志文件", @"TSShortcut.displayLog:.0"],
         @[@"時計回りに回転", @"TSShortcut.rotateClockwise:.0"],
         @[@"更新编码", @"TSShortcut.changeEncoding:.0"],
         @[@"查找所选内容", @"TSShortcut.performFindPanelAction:.7"],
@@ -669,6 +679,7 @@ static NSArray<NSArray<NSString *> *> *TSLegacyFormerItemTitles(void)
         @[@"동작 취소 복구", @"TSShortcut.redo:.0"],
         @[@"되돌리기", @"TSShortcut.goBack:.0"],
         @[@"뒤로 찾기", @"TSShortcut.performFindPanelAction:.3"],
+        @[@"로그 보기", @"TSShortcut.displayLog:.0"],
         @[@"로그 보이기", @"TSShortcut.displayLog:.0"],
         @[@"마지막 저장 상태로 되돌리기", @"TSShortcut.revertDocumentToSaved:.0"],
         @[@"맞쪽보기", @"TSShortcut.changePageStyle:.2"],

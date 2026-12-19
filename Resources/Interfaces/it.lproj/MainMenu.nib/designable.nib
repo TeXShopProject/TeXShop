@@ -139,7 +139,7 @@
                                     <action selector="displayConsole:" target="-1" id="793"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Mostra file di log" id="790" identifier="TSShortcut.displayLog:.0">
+                            <menuItem title="Apri file di log" id="790" identifier="TSShortcut.displayLog:.0">
                                 <connections>
                                     <action selector="displayLog:" target="-1" id="794"/>
                                 </connections>
