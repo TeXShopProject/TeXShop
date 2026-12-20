@@ -240,16 +240,24 @@ BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL 
     return YES;
 }
 
-// Written under another name in the same folder, read back with all its pages, and only then put in
+// Written under another name in a private folder beside it, read back with all its pages, and only then put in
 // place: a PDF replaced is never left half written, and nothing counts as saved that is not there.
 // A PDF replaced keeps its permissions and other attributes. The place is checked once more just
 // before the file is put there.
 BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
 {
-    NSURL *folder = url.URLByDeletingLastPathComponent;
-    NSURL *temporary = folder ? [folder URLByAppendingPathComponent:[NSString stringWithFormat:@".annotated-%@.pdf", NSUUID.UUID.UUIDString]] : nil;
-    if (temporary == nil)
+    // Written in a folder only the user may enter, in the folder of the PDF (the same volume), so that
+    // nobody else reads it before it is in place.
+    NSString *path = url.path;
+    NSString *parent = path.stringByDeletingLastPathComponent;
+    if (path == nil || parent.length == 0)
         return NO;
+    char private[PATH_MAX];
+    NSString *pattern = [parent stringByAppendingPathComponent:@".annotated-XXXXXX"];
+    if (strlcpy(private, pattern.fileSystemRepresentation, sizeof private) >= sizeof private || mkdtemp(private) == NULL)
+        return NO;
+    NSString *folder = [NSFileManager.defaultManager stringWithFileSystemRepresentation:private length:strlen(private)];
+    NSURL *temporary = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"saved.pdf"]];
     BOOL good = [document writeToURL:temporary];
     if (good) {
         CGPDFDocumentRef check = CGPDFDocumentCreateWithURL((__bridge CFURLRef)temporary);
@@ -260,13 +268,12 @@ BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url, BOOL (^ _Nulla
     good = good && (mayReplace == nil || mayReplace(url));
     if (good) {
         NSFileManager *files = NSFileManager.defaultManager;
-        if ([files fileExistsAtPath:url.path])
+        if ([files fileExistsAtPath:path])
             good = [files replaceItemAtURL:url withItemAtURL:temporary backupItemName:nil options:0 resultingItemURL:NULL error:NULL];
         else
-            good = rename(temporary.path.fileSystemRepresentation, url.path.fileSystemRepresentation) == 0;
+            good = rename(temporary.path.fileSystemRepresentation, path.fileSystemRepresentation) == 0;
     }
-    if (!good)
-        [NSFileManager.defaultManager removeItemAtURL:temporary error:NULL];
+    [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
     return good;
 }
 

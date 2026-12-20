@@ -207,8 +207,9 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     if (clone)
         [urls addObject:clone];
     // A combined PDF is a temporary file: it is kept elsewhere, never over the PDFs it was made from.
-    if (self.isSpreadCombineResult && self.fileURL) {
-        [urls addObject:self.fileURL];
+    NSURL *combined = self.isSpreadCombineResult ? self.fileURL : nil;
+    if (combined) {
+        [urls addObject:combined];
         [urls addObjectsFromArray:self.spreadCombineOriginFiles];
     }
     return urls;

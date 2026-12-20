@@ -48,6 +48,7 @@ static NSMapTable<NSString *, TSDocument *> *TSSpreadCombineLastDocuments(void)
 @property (strong) NSTextField *label;
 @property (strong) NSProgressIndicator *bar;
 @property NSUInteger done;
+@property BOOL sourceClosed;    // the window the job was started from closed
 @end
 
 @implementation TSSpreadCombineProgress
@@ -316,11 +317,10 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     // Closing the window, or quitting, stops the job.
     __weak TSSpreadCombineJob *weakJob = job;
     id closing = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillCloseNotification object:window queue:nil
-                                                             usingBlock:^(NSNotification *note) { [weakJob cancel]; }];
+                                                             usingBlock:^(NSNotification *note) { progress.sourceClosed = YES; [weakJob cancel]; }];
     id quitting = [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationWillTerminateNotification object:nil queue:nil
                                                               usingBlock:^(NSNotification *note) { [weakJob stopNow]; }];
     [job startWithCompletion:^(TSSpreadCombineOutcome outcome, NSURL *output, NSString *detail) {
-        [NSNotificationCenter.defaultCenter removeObserver:closing];
         [NSNotificationCenter.defaultCenter removeObserver:quitting];
         TSDocument *document = weakSelf;
         if (progress.sheet) {
@@ -328,13 +328,19 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
             progress.sheet = nil;
         }
         if (document == nil) {
+            [NSNotificationCenter.defaultCenter removeObserver:closing];
             TSSpreadCombineRemoveWorkFolderOfURL(output);
             return;
         }
         document.spreadCombineJob = nil;
-        if (outcome == TSSpreadCombineSucceeded && output)
-            [document openSpreadCombineResult:output from:weakWindow key:key previous:previous origin:origin originFiles:originFiles style:style page:target];
-        else if (outcome == TSSpreadCombineFailed)
+        if (outcome == TSSpreadCombineSucceeded && output) {
+            // The window it was made from is watched until the result shows.
+            [document openSpreadCombineResult:output progress:progress key:key previous:previous origin:origin originFiles:originFiles style:style page:target
+                                         done:^{ [NSNotificationCenter.defaultCenter removeObserver:closing]; }];
+            return;
+        }
+        [NSNotificationCenter.defaultCenter removeObserver:closing];
+        if (outcome == TSSpreadCombineFailed)
             [document reportSpreadCombineFailureInWindow:weakWindow detail:nil];
     }];
 }
@@ -390,14 +396,15 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     [self.spreadCombineJob cancel];
 }
 
-- (void)openSpreadCombineResult:(NSURL *)output from:(NSWindow *)source key:(NSString *)key previous:(TSDocument *)previous origin:(NSURL *)origin
-                    originFiles:(NSArray<NSURL *> *)originFiles style:(NSInteger)style page:(NSUInteger)page
+- (void)openSpreadCombineResult:(NSURL *)output progress:(TSSpreadCombineProgress *)progress key:(NSString *)key previous:(TSDocument *)previous
+                         origin:(NSURL *)origin originFiles:(NSArray<NSURL *> *)originFiles style:(NSInteger)style page:(NSUInteger)page
+                           done:(void (^)(void))done
 {
     NSMapTable<NSString *, TSDocument *> *last = TSSpreadCombineLastDocuments();
-    __weak NSWindow *weakSource = source;
     // Read without a window first: nothing shows if the window it was made from closed meanwhile.
     [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:output display:NO
         completionHandler:^(NSDocument *opened, BOOL alreadyOpen, NSError *error) {
+        done();
         if (![opened isKindOfClass:[TSDocument class]]) {
             // Nothing to show: the PDF goes with its folder; the window it would replace stays.
             TSSpreadCombineRemoveWorkFolderOfURL(output);
@@ -406,9 +413,9 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         TSDocument *document = (TSDocument *)opened;
         if (alreadyOpen)
             return;
-        // The window it was made from closed meanwhile: as if it closed while the PDF was made.
-        NSWindow *from = weakSource;
-        if (from == nil || !from.isVisible) {
+        // The window it was made from closed meanwhile (not only minimized): as if it closed while the
+        // PDF was made.
+        if (progress.sourceClosed) {
             [document close];
             return;
         }
@@ -477,10 +484,12 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     for (NSURL *other in refused)
         if (TSAnnotationSameFile(url, other))
             return YES;
-    NSURL *stem = url.URLByDeletingPathExtension;
-    for (NSString *extension in @[@"synctex.gz", @"synctex"])
-        if ([NSFileManager.defaultManager fileExistsAtPath:[stem.path ?: @"" stringByAppendingPathExtension:extension]])
+    NSString *stem = url.URLByDeletingPathExtension.path ?: @"";
+    for (NSString *extension in @[@"synctex.gz", @"synctex"]) {
+        NSString *sync = [stem stringByAppendingPathExtension:extension];
+        if (sync && [NSFileManager.defaultManager fileExistsAtPath:sync])
             return YES;
+    }
     return NO;
 }
 
@@ -517,27 +526,17 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
             [alert runModal];
             continue;
         }
-        NSUInteger generation = TSAnnotationEditGeneration(model);
-        NSURL *temporary = [directory URLByAppendingPathComponent:[NSString stringWithFormat:@".combine-%@.pdf", NSUUID.UUID.UUIDString]];
-        BOOL saved = [model writeToURL:temporary];
-        if (saved) {
-            CGPDFDocumentRef check = CGPDFDocumentCreateWithURL((__bridge CFURLRef)temporary);
-            saved = check && (NSUInteger)CGPDFDocumentGetNumberOfPages(check) == model.pageCount;
-            if (check)
-                CGPDFDocumentRelease(check);
-        }
-        // Checked again just before the file is put in place.
-        saved = saved && ![self spreadCombineRefusesURL:url] &&
-            rename(temporary.path.fileSystemRepresentation, url.path.fileSystemRepresentation) == 0;
+        // As annotations are saved: checked before it takes the place of the file, which keeps its
+        // permissions; the place is checked once more just before.
+        __weak TSDocument *weakSelf = self;
+        BOOL saved = TSAnnotationWriteAllPages(model, url, ^BOOL(NSURL *place) { return ![weakSelf spreadCombineRefusesURL:place]; });
         if (!saved) {
-            [NSFileManager.defaultManager removeItemAtURL:temporary error:NULL];
             NSAlert *alert = [[NSAlert alloc] init];
             alert.messageText = NSLocalizedString(@"The PDF cannot be saved here.", @"Combine Spreads: a place Save As refuses");
             [alert addButtonWithTitle:NSLocalizedString(@"OK", @"OK")];
             [alert runModal];
             return;
         }
-        TSAnnotationNoteFullSave(model, generation);
         [self noteAnnotationSaveToURL:url];
         [[NSDocumentController sharedDocumentController] noteNewRecentDocumentURL:url];
         return;

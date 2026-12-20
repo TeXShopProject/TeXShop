@@ -8,7 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <fcntl.h>
-#include <removefile.h>
+#include <dirent.h>
 #import <PDFKit/PDFKit.h>
 
 // The jobs running: a job lives until it has finished, also when its document has gone.
@@ -81,31 +81,76 @@ static BOOL TSSpreadCombineRootIsSafe(BOOL make)
     return closed;
 }
 
-// Removes a work folder this process made: through the folder of the application and the root,
-// opened without following a link and checked to be the user's, and only the folder that has the
-// device and inode it was made with.
-static BOOL TSSpreadCombineRemoveOwnFolder(NSString *folder, NSArray<NSNumber *> *identity)
+// The root, opened through the folder of the application without following a link, both checked to
+// be the user's; -1 when it cannot be.
+static int TSSpreadCombineOpenRoot(void)
 {
     NSString *root = TSSpreadCombineRoot().path;
-    if (![folder.stringByDeletingLastPathComponent isEqualToString:root] || identity.count != 2)
-        return NO;
     struct stat info;
     int application = open(root.stringByDeletingLastPathComponent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
     if (application < 0)
-        return NO;
+        return -1;
     int rootFolder = -1;
-    BOOL removed = NO;
-    if (fstat(application, &info) == 0 && info.st_uid == getuid() &&
-        (rootFolder = openat(application, root.lastPathComponent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)) >= 0 &&
-        fstat(rootFolder, &info) == 0 && info.st_uid == getuid()) {
-        const char *name = folder.lastPathComponent.fileSystemRepresentation;
-        if (fstatat(rootFolder, name, &info, AT_SYMLINK_NOFOLLOW) == 0 && S_ISDIR(info.st_mode) && info.st_uid == getuid() &&
-            (unsigned long long)info.st_dev == identity[0].unsignedLongLongValue && (unsigned long long)info.st_ino == identity[1].unsignedLongLongValue)
-            removed = removefileat(rootFolder, name, NULL, REMOVEFILE_RECURSIVE) == 0;
-    }
-    if (rootFolder >= 0)
-        close(rootFolder);
+    if (fstat(application, &info) == 0 && info.st_uid == getuid())
+        rootFolder = openat(application, root.lastPathComponent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
     close(application);
+    if (rootFolder >= 0 && (fstat(rootFolder, &info) != 0 || info.st_uid != getuid())) {
+        close(rootFolder);
+        rootFolder = -1;
+    }
+    return rootFolder;
+}
+
+// Removes a folder in an open folder: the folder opened once, checked (the user's, and the device and
+// inode expected), and emptied through what was opened. Only then its name goes, which removes an
+// empty folder only.
+static BOOL TSSpreadCombineRemoveFolderAt(int parent, const char *name, const struct stat * _Nullable expected)
+{
+    int folder = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (folder < 0)
+        return NO;
+    struct stat info;
+    if (fstat(folder, &info) != 0 || !S_ISDIR(info.st_mode) || info.st_uid != getuid() ||
+        (expected && (info.st_dev != expected->st_dev || info.st_ino != expected->st_ino))) {
+        close(folder);
+        return NO;
+    }
+    int listing = dup(folder);
+    DIR *entries = listing >= 0 ? fdopendir(listing) : NULL;
+    BOOL emptied = entries != NULL;
+    struct dirent *entry;
+    while (entries && (entry = readdir(entries))) {
+        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, ".."))
+            continue;
+        struct stat item;
+        if (fstatat(folder, entry->d_name, &item, AT_SYMLINK_NOFOLLOW) != 0)
+            emptied = NO;
+        else if (S_ISDIR(item.st_mode))
+            emptied = TSSpreadCombineRemoveFolderAt(folder, entry->d_name, NULL) && emptied;
+        else if (unlinkat(folder, entry->d_name, 0) != 0)
+            emptied = NO;
+    }
+    if (entries)
+        closedir(entries);
+    else if (listing >= 0)
+        close(listing);
+    close(folder);
+    return emptied && unlinkat(parent, name, AT_REMOVEDIR) == 0;
+}
+
+// Removes a work folder this process made, the very folder it made.
+static BOOL TSSpreadCombineRemoveOwnFolder(NSString *folder, NSArray<NSNumber *> *identity)
+{
+    if (![folder.stringByDeletingLastPathComponent isEqualToString:TSSpreadCombineRoot().path ?: @""] || identity.count != 2)
+        return NO;
+    int root = TSSpreadCombineOpenRoot();
+    if (root < 0)
+        return NO;
+    struct stat expected;
+    expected.st_dev = (dev_t)identity[0].longLongValue;
+    expected.st_ino = (ino_t)identity[1].unsignedLongLongValue;
+    BOOL removed = TSSpreadCombineRemoveFolderAt(root, folder.lastPathComponent.fileSystemRepresentation, &expected);
+    close(root);
     return removed;
 }
 
@@ -130,10 +175,21 @@ NSURL *TSSpreadCombineNewWorkFolder(NSError **error)
         TSSpreadCombineOwnFolders = [NSMutableDictionary dictionary];
         atexit(TSSpreadCombineRemoveOwnFoldersAtExit);
     });
+    // The folder as made: opened without following a link, its device and inode kept.
     NSString *own = folder.path;
     struct stat made;
-    if (own && lstat(own.fileSystemRepresentation, &made) == 0)
-        @synchronized (TSSpreadCombineOwnFolders) { TSSpreadCombineOwnFolders[own] = @[@(made.st_dev), @(made.st_ino)]; }
+    int opened = own ? open(own.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW) : -1;
+    BOOL known = opened >= 0 && fstat(opened, &made) == 0 && made.st_uid == getuid();
+    if (opened >= 0)
+        close(opened);
+    if (!known || own == nil) {
+        if (own)
+            rmdir(own.fileSystemRepresentation);
+        if (error)
+            *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:EPERM userInfo:nil];
+        return nil;
+    }
+    @synchronized (TSSpreadCombineOwnFolders) { TSSpreadCombineOwnFolders[own] = @[@((long long)made.st_dev), @((unsigned long long)made.st_ino)]; }
     return folder;
 }
 
@@ -217,11 +273,12 @@ void TSSpreadCombineRemoveStaleFolders(void)
         pid_t pid = (pid_t)pidString.intValue;
         if (pid <= 0 || pid == getpid() || kill(pid, 0) == 0 || errno == EPERM)
             continue;
-        NSString *path = [parent stringByAppendingPathComponent:name];
-        struct stat info;
-        if (lstat(path.fileSystemRepresentation, &info) || !S_ISDIR(info.st_mode) || info.st_uid != getuid())
-            continue;
-        [files removeItemAtPath:path error:NULL];
+        // Through the root as checked, the folder as opened.
+        int root = TSSpreadCombineOpenRoot();
+        if (root < 0)
+            return;
+        TSSpreadCombineRemoveFolderAt(root, name.fileSystemRepresentation, NULL);
+        close(root);
     }
 }
 

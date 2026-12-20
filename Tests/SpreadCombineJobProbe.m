@@ -139,6 +139,13 @@ int main(int argc, const char *argv[])
         CHECK(!TSSpreadCombineURLIsTemporary(root), "the root itself is no combined PDF");
         TSSpreadCombineRemoveWorkFolderOfURL(file);
         CHECK(!Exists(folder), "folder removed with its PDF");
+        // A folder put in the place of one made here, with its name: kept.
+        NSURL *swapped = TSSpreadCombineNewWorkFolder(NULL);
+        rmdir(swapped.path.fileSystemRepresentation);
+        mkdir(swapped.path.fileSystemRepresentation, 0700);
+        TSSpreadCombineRemoveWorkFolderOfURL([swapped URLByAppendingPathComponent:@"x.pdf"]);
+        CHECK(Exists(swapped), "a folder put in the place of one made here removed");
+        [NSFileManager.defaultManager removeItemAtURL:swapped error:NULL];
         // Not this process's folder: kept.
         NSURL *other = [root URLByAppendingPathComponent:[NSString stringWithFormat:@"%d-%@", getpid(), NSUUID.UUID.UUIDString]];
         mkdir(other.path.fileSystemRepresentation, 0700);

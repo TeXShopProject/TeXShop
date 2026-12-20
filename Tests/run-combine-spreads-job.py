@@ -22,6 +22,7 @@ MUTATIONS = [
     ('a cancel never kills', 'kill(pid, SIGKILL);', '(void)pid;'),
     ('a wrapped error line not joined', 'lines[j].length >= 79', 'NO'),
     ('the folders followed through a link', 'return S_ISDIR(info.st_mode) && info.st_uid == getuid();', 'return YES;'),
+    ('a folder taken by its name alone', '(expected && (info.st_dev != expected->st_dev || info.st_ino != expected->st_ino))', 'NO'),
     ('a file with other links taken', ' || info.st_nlink != 1', ''),
     ('an end by a signal taken for success', 'task.terminationReason != NSTaskTerminationReasonExit || task.terminationStatus != 0', 'task.terminationReason == NSTaskTerminationReasonExit && task.terminationStatus != 0'),
 ]
