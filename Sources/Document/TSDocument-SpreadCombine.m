@@ -493,7 +493,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     return NO;
 }
 
-// File › Save As of a combined PDF writes what it shows (its turns and annotations) where it is kept;
+// File › Save To (and Save As) of a combined PDF writes what it shows (its turns and annotations) where it is kept;
 // the window stays the temporary one. Written under another name in the same folder, read back, and
 // then put in place, so that a PDF replaced is never left half written.
 - (void)saveSpreadCombineResultAs:(id)sender
@@ -541,6 +541,25 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         [[NSDocumentController sharedDocumentController] noteNewRecentDocumentURL:url];
         return;
     }
+}
+
+// File › Share of a combined PDF hands on a copy that outlives its window, as the Share item does.
+- (void)shareDocumentWithSharingService:(NSSharingService *)sharingService completionHandler:(void (^)(BOOL))completionHandler
+{
+    NSURL *url = self.fileURL;
+    if (url == nil || !self.isSpreadCombineResult) {
+        [super shareDocumentWithSharingService:sharingService completionHandler:completionHandler];
+        return;
+    }
+    NSURL *shared = TSSpreadCombineShareableURL(url);
+    if (shared == nil || ![sharingService canPerformWithItems:@[shared]]) {
+        if (completionHandler)
+            completionHandler(NO);
+        return;
+    }
+    [sharingService performWithItems:@[shared]];
+    if (completionHandler)
+        completionHandler(YES);
 }
 
 // Share of a combined PDF hands on a copy of it in a folder of its own, which stays until TeXShop
