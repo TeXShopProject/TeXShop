@@ -8,12 +8,14 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <removefile.h>
 #import <PDFKit/PDFKit.h>
 
 // The jobs running: a job lives until it has finished, also when its document has gone.
 static NSMutableSet *TSSpreadCombineRunningJobs;
 
-static NSMutableSet<NSString *> *TSSpreadCombineOwnFolders;
+// The folders this process made, each with the device and inode it was made with.
+static NSMutableDictionary<NSString *, NSArray<NSNumber *> *> *TSSpreadCombineOwnFolders;
 
 NSString *TSSpreadCombinePDFTeXInFolder(NSString *folder)
 {
@@ -79,14 +81,32 @@ static BOOL TSSpreadCombineRootIsSafe(BOOL make)
     return closed;
 }
 
-// A work folder about to be removed: a real folder of the user's directly in the root, which is checked
-// as when it was made.
-static BOOL TSSpreadCombineFolderIsOwn(NSString *folder)
+// Removes a work folder this process made: through the folder of the application and the root,
+// opened without following a link and checked to be the user's, and only the folder that has the
+// device and inode it was made with.
+static BOOL TSSpreadCombineRemoveOwnFolder(NSString *folder, NSArray<NSNumber *> *identity)
 {
+    NSString *root = TSSpreadCombineRoot().path;
+    if (![folder.stringByDeletingLastPathComponent isEqualToString:root] || identity.count != 2)
+        return NO;
     struct stat info;
-    return TSSpreadCombineRootIsSafe(NO) &&
-        [folder.stringByDeletingLastPathComponent isEqualToString:TSSpreadCombineRoot().path] &&
-        lstat(folder.fileSystemRepresentation, &info) == 0 && S_ISDIR(info.st_mode) && info.st_uid == getuid();
+    int application = open(root.stringByDeletingLastPathComponent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (application < 0)
+        return NO;
+    int rootFolder = -1;
+    BOOL removed = NO;
+    if (fstat(application, &info) == 0 && info.st_uid == getuid() &&
+        (rootFolder = openat(application, root.lastPathComponent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)) >= 0 &&
+        fstat(rootFolder, &info) == 0 && info.st_uid == getuid()) {
+        const char *name = folder.lastPathComponent.fileSystemRepresentation;
+        if (fstatat(rootFolder, name, &info, AT_SYMLINK_NOFOLLOW) == 0 && S_ISDIR(info.st_mode) && info.st_uid == getuid() &&
+            (unsigned long long)info.st_dev == identity[0].unsignedLongLongValue && (unsigned long long)info.st_ino == identity[1].unsignedLongLongValue)
+            removed = removefileat(rootFolder, name, NULL, REMOVEFILE_RECURSIVE) == 0;
+    }
+    if (rootFolder >= 0)
+        close(rootFolder);
+    close(application);
+    return removed;
 }
 
 NSURL *TSSpreadCombineNewWorkFolder(NSError **error)
@@ -107,12 +127,13 @@ NSURL *TSSpreadCombineNewWorkFolder(NSError **error)
     }
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        TSSpreadCombineOwnFolders = [NSMutableSet set];
+        TSSpreadCombineOwnFolders = [NSMutableDictionary dictionary];
         atexit(TSSpreadCombineRemoveOwnFoldersAtExit);
     });
     NSString *own = folder.path;
-    if (own)
-        @synchronized (TSSpreadCombineOwnFolders) { [TSSpreadCombineOwnFolders addObject:own]; }
+    struct stat made;
+    if (own && lstat(own.fileSystemRepresentation, &made) == 0)
+        @synchronized (TSSpreadCombineOwnFolders) { TSSpreadCombineOwnFolders[own] = @[@(made.st_dev), @(made.st_ino)]; }
     return folder;
 }
 
@@ -149,29 +170,31 @@ void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url)
     NSString *folder = url.path.stringByDeletingLastPathComponent;
     BOOL own = NO;
     @synchronized (TSSpreadCombineOwnFolders) {
-        for (NSString *candidate in TSSpreadCombineOwnFolders)
+        for (NSString *candidate in TSSpreadCombineOwnFolders.allKeys)
             if ([TSResolvedPath(candidate) isEqualToString:TSResolvedPath(folder)]) {
                 folder = candidate;
                 own = YES;
                 break;
             }
     }
-    if (!own || !TSSpreadCombineFolderIsOwn(folder))
+    if (!own)
         return;
+    NSArray<NSNumber *> *identity;
+    @synchronized (TSSpreadCombineOwnFolders) { identity = TSSpreadCombineOwnFolders[folder]; }
     // A folder that cannot be removed now is removed when TeXShop quits or at the next launch.
-    if ([NSFileManager.defaultManager removeItemAtPath:folder error:NULL] || ![NSFileManager.defaultManager fileExistsAtPath:folder])
-        @synchronized (TSSpreadCombineOwnFolders) { [TSSpreadCombineOwnFolders removeObject:folder]; }
+    if (TSSpreadCombineRemoveOwnFolder(folder, identity))
+        @synchronized (TSSpreadCombineOwnFolders) { [TSSpreadCombineOwnFolders removeObjectForKey:folder]; }
 }
 
 void TSSpreadCombineRemoveOwnFolders(void)
 {
     if (TSSpreadCombineOwnFolders == nil)
         return;
-    NSArray<NSString *> *folders;
-    @synchronized (TSSpreadCombineOwnFolders) { folders = TSSpreadCombineOwnFolders.allObjects; }
-    for (NSString *folder in folders)
-        if (TSSpreadCombineFolderIsOwn(folder))
-            [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
+    NSDictionary<NSString *, NSArray<NSNumber *> *> *folders;
+    @synchronized (TSSpreadCombineOwnFolders) { folders = [TSSpreadCombineOwnFolders copy]; }
+    [folders enumerateKeysAndObjectsUsingBlock:^(NSString *folder, NSArray<NSNumber *> *identity, BOOL *stop) {
+        TSSpreadCombineRemoveOwnFolder(folder, identity);
+    }];
 }
 
 // Folders are named <pid>-<UUID>; atexit does not run after a crash. Only real folders of the user whose
@@ -420,10 +443,12 @@ NSString *TSSpreadCombineFirstError(NSString *log)
     if (task.terminationReason != NSTaskTerminationReasonExit || task.terminationStatus != 0) {
         // The end of the log, where TeX stopped: at most 64 KB of it.
         NSFileHandle *handle = [NSFileHandle fileHandleForReadingFromURL:log error:NULL];
-        unsigned long long size = [handle seekToEndOfFile];
-        [handle seekToFileOffset:size > 65536 ? size - 65536 : 0];
-        NSData *data = [handle readDataToEndOfFile];
-        [handle closeFile];
+        unsigned long long size = 0;
+        NSData *data = nil;
+        if (handle && [handle seekToEndReturningOffset:&size error:NULL] &&
+            [handle seekToOffset:size > 65536 ? size - 65536 : 0 error:NULL])
+            data = [handle readDataUpToLength:65536 error:NULL];
+        [handle closeAndReturnError:NULL];
         NSString *text = data ? ([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?:
                                  [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding]) : nil;
         [self finishWithOutcome:TSSpreadCombineFailed output:nil detail:text ? TSSpreadCombineFirstError(text) : nil];

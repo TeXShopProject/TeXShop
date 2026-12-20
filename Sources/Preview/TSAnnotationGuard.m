@@ -242,27 +242,38 @@ BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL 
 
 // Written under another name in the same folder, read back with all its pages, and only then put in
 // place: a PDF replaced is never left half written, and nothing counts as saved that is not there.
-BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url)
+// A PDF replaced keeps its permissions and other attributes. The place is checked once more just
+// before the file is put there.
+BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
 {
     NSURL *folder = url.URLByDeletingLastPathComponent;
     NSURL *temporary = folder ? [folder URLByAppendingPathComponent:[NSString stringWithFormat:@".annotated-%@.pdf", NSUUID.UUID.UUIDString]] : nil;
-    if (temporary == nil || ![document writeToURL:temporary])
+    if (temporary == nil)
         return NO;
-    CGPDFDocumentRef check = CGPDFDocumentCreateWithURL((__bridge CFURLRef)temporary);
-    BOOL whole = check && (NSUInteger)CGPDFDocumentGetNumberOfPages(check) == document.pageCount;
-    if (check)
-        CGPDFDocumentRelease(check);
-    if (!whole || rename(temporary.path.fileSystemRepresentation, url.path.fileSystemRepresentation) != 0) {
-        [NSFileManager.defaultManager removeItemAtURL:temporary error:NULL];
-        return NO;
+    BOOL good = [document writeToURL:temporary];
+    if (good) {
+        CGPDFDocumentRef check = CGPDFDocumentCreateWithURL((__bridge CFURLRef)temporary);
+        good = check && (NSUInteger)CGPDFDocumentGetNumberOfPages(check) == document.pageCount;
+        if (check)
+            CGPDFDocumentRelease(check);
     }
-    return YES;
+    good = good && (mayReplace == nil || mayReplace(url));
+    if (good) {
+        NSFileManager *files = NSFileManager.defaultManager;
+        if ([files fileExistsAtPath:url.path])
+            good = [files replaceItemAtURL:url withItemAtURL:temporary backupItemName:nil options:0 resultingItemURL:NULL error:NULL];
+        else
+            good = rename(temporary.path.fileSystemRepresentation, url.path.fileSystemRepresentation) == 0;
+    }
+    if (!good)
+        [NSFileManager.defaultManager removeItemAtURL:temporary error:NULL];
+    return good;
 }
 
-BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url)
+BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
 {
     NSUInteger generation = TSAnnotationEditGeneration(model);
-    if (!TSAnnotationWriteVerified(model, url))
+    if (!TSAnnotationWriteVerified(model, url, mayReplace))
         return NO;
     TSAnnotationNoteFullSave(model, generation);
     return YES;
@@ -334,7 +345,10 @@ TSAnnotationGuardResult TSAnnotationGuardRun(PDFDocument *model, TSAnnotationTok
                         [ui reportForbiddenURL:url];
                         continue;
                     }
-                    if (TSAnnotationWriteAllPages(model, url)) {
+                    BOOL (^mayReplace)(NSURL *) = ^BOOL(NSURL *place) {
+                        return !(target.isProtected && target.isProtected(place)) && !TSURLIsForbidden(place, target.forbiddenURLs);
+                    };
+                    if (TSAnnotationWriteAllPages(model, url, mayReplace)) {
                         target.savedURL = url;
                         // Edits made while the panel was up are still unsaved: ask again.
                         result = TSAnnotationMayDiscard(model, token) ? TSAnnotationGuardContinue : TSAnnotationGuardCancelled;

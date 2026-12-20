@@ -139,6 +139,12 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
 // Whether the items can run now: the same test for the menu, the toolbar and the run itself.
 - (BOOL)spreadCombineAvailable:(BOOL)fresh
 {
+    return [self spreadCombineReadyWithoutPDFTeX] && TSSpreadCombinePDFTeX(fresh) != nil;
+}
+
+// All but pdftex: the Preview, its display and its PDF.
+- (BOOL)spreadCombineReadyWithoutPDFTeX
+{
     MyPDFKitView *view = [self spreadCombineView];
     PDFDocument *model = view.document;
     if (view == nil || model == nil || model.pageCount == 0 || view.window == nil)
@@ -150,9 +156,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         return NO;
     if (model.isLocked || model.isEncrypted || !model.allowsCopying || !model.allowsPrinting)
         return NO;
-    if (self.texTask != nil || self.spreadCombineJob != nil)
-        return NO;
-    return TSSpreadCombinePDFTeX(fresh) != nil;
+    return self.texTask == nil && self.spreadCombineJob == nil;
 }
 
 // Where an item may come from: the toolbar item of a window of this document, or the menu while the
@@ -204,7 +208,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
 - (void)combineSpreadsOfKind:(TSSpreadCombineKind)kind sender:(id)sender
 {
     CFAbsoluteTime started = CFAbsoluteTimeGetCurrent();
-    if (![self spreadCombineSenderAllowed:sender] || ![self spreadCombineAvailable:NO]) {
+    if (![self spreadCombineSenderAllowed:sender] || ![self spreadCombineReadyWithoutPDFTeX]) {
         NSBeep();
         return;
     }
@@ -391,7 +395,8 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
 {
     NSMapTable<NSString *, TSDocument *> *last = TSSpreadCombineLastDocuments();
     __weak NSWindow *weakSource = source;
-    [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:output display:YES
+    // Read without a window first: nothing shows if the window it was made from closed meanwhile.
+    [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:output display:NO
         completionHandler:^(NSDocument *opened, BOOL alreadyOpen, NSError *error) {
         if (![opened isKindOfClass:[TSDocument class]]) {
             // Nothing to show: the PDF goes with its folder; the window it would replace stays.
@@ -403,7 +408,14 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
             return;
         // The window it was made from closed meanwhile: as if it closed while the PDF was made.
         NSWindow *from = weakSource;
-        if (from == nil || !from.isVisible || ![document spreadCombineView]) {
+        if (from == nil || !from.isVisible) {
+            [document close];
+            return;
+        }
+        if (document.windowControllers.count == 0)
+            [document makeWindowControllers];
+        [document showWindows];
+        if (![document spreadCombineView]) {
             [document close];
             return;
         }
@@ -544,7 +556,7 @@ NSURL *TSSpreadCombineShareableURL(NSURL *url)
     // A copy of its own (a clone on the same volume), not a link: the file shown is left as it is.
     NSURL *shared = [folder URLByAppendingPathComponent:url.lastPathComponent ?: @"PDF.pdf"];
     if (![NSFileManager.defaultManager copyItemAtURL:url toURL:shared error:NULL]) {
-        [NSFileManager.defaultManager removeItemAtURL:folder error:NULL];
+        TSSpreadCombineRemoveWorkFolderOfURL(shared);
         return nil;
     }
     return shared;

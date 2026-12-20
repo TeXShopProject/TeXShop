@@ -171,8 +171,10 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
 static NSURL *TSAnnotationExistingFolder(NSURL *folder)
 {
     BOOL isFolder = NO;
-    return folder.path && [NSFileManager.defaultManager fileExistsAtPath:folder.path isDirectory:&isFolder] && isFolder &&
-        [NSFileManager.defaultManager isWritableFileAtPath:folder.path] && !TSSpreadCombineURLIsTemporary(folder) ? folder : nil;
+    NSString *path = folder.path;
+    return path && [NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isFolder] && isFolder &&
+        [NSFileManager.defaultManager isWritableFileAtPath:path] && !TSSpreadCombineURLIsTemporary(folder) &&
+        !TSSpreadCombineURLIsTemporary([folder URLByAppendingPathComponent:@"PDF.pdf"]) ? folder : nil;
 }
 
 @implementation TSDocument (AnnotationGuard)
@@ -343,7 +345,16 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
                 continue;
             }
             // The pages with annotations are an export: the PDF stays unsaved.
-            BOOL written = allPages ? TSAnnotationWriteAllPages(model, url) : TSAnnotationWriteVerified(output, url);
+            __weak TSDocument *weakSelf = self;
+            BOOL (^mayReplace)(NSURL *) = ^BOOL(NSURL *place) {
+                if ([TSDocument illustratorProtectsURL:place] || [weakSelf annotationRefusesURL:place])
+                    return NO;
+                for (NSURL *other in forbidden)
+                    if (TSAnnotationSameFile(place, other))
+                        return NO;
+                return YES;
+            };
+            BOOL written = allPages ? TSAnnotationWriteAllPages(model, url, mayReplace) : TSAnnotationWriteVerified(output, url, mayReplace);
             if (!written) {
                 [ui reportFailureToWriteURL:url];
                 return;
