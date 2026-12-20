@@ -59,19 +59,27 @@ static NSString *TSSpreadCombineTemporaryFolder(void)
     static NSString *chosen;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
+        // TMPDIR first, then the temporary folder of the system: the first the user alone may change.
         const char *tmp = getenv("TMPDIR");
-        NSString *given = tmp && tmp[0] == '/' ? [NSFileManager.defaultManager stringWithFileSystemRepresentation:tmp length:strlen(tmp)] : NSTemporaryDirectory();
-        char real[PATH_MAX];
-        NSString *resolved = given && realpath(given.fileSystemRepresentation, real)
-            ? [NSFileManager.defaultManager stringWithFileSystemRepresentation:real length:strlen(real)] : nil;
-        BOOL private = resolved != nil;
-        struct stat info;
-        // The folder itself is the user's alone.
-        private = private && lstat(resolved.fileSystemRepresentation, &info) == 0 && info.st_uid == getuid() &&
-            TSSpreadCombineFolderIsPrivate(resolved, NO);
-        for (NSString *above = resolved.stringByDeletingLastPathComponent; private && above.length > 1; above = above.stringByDeletingLastPathComponent)
-            private = TSSpreadCombineFolderIsPrivate(above, YES);
-        chosen = private ? resolved : nil;
+        NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+        if (tmp && tmp[0] == '/')
+            [candidates addObject:[NSFileManager.defaultManager stringWithFileSystemRepresentation:tmp length:strlen(tmp)]];
+        [candidates addObject:NSTemporaryDirectory()];
+        for (NSString *given in candidates) {
+            char real[PATH_MAX];
+            NSString *resolved = realpath(given.fileSystemRepresentation, real)
+                ? [NSFileManager.defaultManager stringWithFileSystemRepresentation:real length:strlen(real)] : nil;
+            struct stat info;
+            // The folder itself is the user's alone, and so is every folder above it but the system's.
+            BOOL private = resolved != nil && lstat(resolved.fileSystemRepresentation, &info) == 0 && info.st_uid == getuid() &&
+                TSSpreadCombineFolderIsPrivate(resolved, NO);
+            for (NSString *above = resolved.stringByDeletingLastPathComponent; private && above.length > 1; above = above.stringByDeletingLastPathComponent)
+                private = TSSpreadCombineFolderIsPrivate(above, YES);
+            if (private) {
+                chosen = resolved;
+                break;
+            }
+        }
     });
     return chosen;
 }
@@ -105,6 +113,28 @@ static int TSSpreadCombineOpenOwnFolder(int parent, const char *name, BOOL make)
     return folder;
 }
 
+// An open folder only the user may enter and change: no permission for others and no access list,
+// set so when asked.
+static BOOL TSSpreadCombineMakePrivate(int folder, BOOL make)
+{
+    if (make) {
+        acl_t none = acl_init(0);
+        if (none) {
+            acl_set_fd(folder, none);
+            acl_free(none);
+        }
+        fchmod(folder, 0700);
+    }
+    struct stat info;
+    acl_t list = acl_get_fd_np(folder, ACL_TYPE_EXTENDED);
+    acl_entry_t entry;
+    // No list, or one with no entry; a list that cannot be read counts as one.
+    BOOL listed = list ? acl_get_entry(list, ACL_FIRST_ENTRY, &entry) == 0 : errno != ENOENT;
+    if (list)
+        acl_free(list);
+    return !listed && fstat(folder, &info) == 0 && (info.st_mode & 077) == 0;
+}
+
 // The root, opened through the folder of the application in the temporary folder, neither through a
 // link and both the user's. Only the user enters the root: no permission for others and no access
 // list, set when it is made ready; so nothing in it changes but by the user's own processes.
@@ -120,8 +150,7 @@ static int TSSpreadCombineOpenRoot(BOOL make)
     close(top);
     if (application < 0)
         return -1;
-    struct stat folderInfo;
-    if (fstat(application, &folderInfo) != 0 || (folderInfo.st_mode & 022)) {
+    if (!TSSpreadCombineMakePrivate(application, make)) {
         close(application);
         return -1;
     }
@@ -129,22 +158,7 @@ static int TSSpreadCombineOpenRoot(BOOL make)
     close(application);
     if (rootFolder < 0)
         return -1;
-    if (make) {
-        acl_t none = acl_init(0);
-        if (none) {
-            acl_set_fd(rootFolder, none);
-            acl_free(none);
-        }
-        fchmod(rootFolder, 0700);
-    }
-    struct stat info;
-    acl_t list = acl_get_fd_np(rootFolder, ACL_TYPE_EXTENDED);
-    acl_entry_t entry;
-    // No list, or one with no entry; a list that cannot be read counts as one.
-    BOOL listed = list ? acl_get_entry(list, ACL_FIRST_ENTRY, &entry) == 0 : errno != ENOENT;
-    if (list)
-        acl_free(list);
-    if (listed || fstat(rootFolder, &info) != 0 || (info.st_mode & 077) != 0) {
+    if (!TSSpreadCombineMakePrivate(rootFolder, make)) {
         close(rootFolder);
         return -1;
     }

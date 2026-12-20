@@ -91,8 +91,11 @@ int main(int argc, const char *argv[])
 {
     @autoreleasepool {
         [NSApplication sharedApplication];
-        Folder = [@(getenv("TMPDIR") ?: "/nonexistent") stringByAppendingPathComponent:@"fakes"];
-        if (!getenv("TMPDIR") || ![TSSpreadCombineRoot().path hasPrefix:@(getenv("TMPDIR"))]) { printf("FAIL run with TMPDIR set to a private folder\n"); return 1; }
+        // TMPDIR as a real path: /var is /private/var.
+        char realTemporary[PATH_MAX];
+        NSString *temporary = getenv("TMPDIR") && realpath(getenv("TMPDIR"), realTemporary) ? @(realTemporary) : @"/nonexistent";
+        Folder = [temporary stringByAppendingPathComponent:@"fakes"];
+        if (![TSSpreadCombineRoot().path hasPrefix:temporary]) { printf("SETUP run with TMPDIR set to a private folder\n"); return 1; }
         NSString *real = argc > 1 && strcmp(argv[1], "-") ? @(argv[1]) : nil;
 
         // Names.
@@ -129,13 +132,13 @@ int main(int argc, const char *argv[])
 
         // The folders.
         NSURL *root = TSSpreadCombineRoot();
-        CHECK([root.path hasPrefix:@(getenv("TMPDIR"))], "root in TMPDIR");
+        CHECK([root.path hasPrefix:temporary], "root in TMPDIR");
         NSURL *folder = TSSpreadCombineNewWorkFolder(NULL);
         struct stat info;
         CHECK(folder && stat(folder.path.fileSystemRepresentation, &info) == 0 && (info.st_mode & 0777) == 0700, "folder 0700");
         CHECK(stat(root.path.fileSystemRepresentation, &info) == 0 && (info.st_mode & 0777) == 0700, "root 0700");
         NSURL *file = [folder URLByAppendingPathComponent:@"x.pdf"];
-        CHECK(TSSpreadCombineURLIsTemporary(file) && !TSSpreadCombineURLIsTemporary([NSURL fileURLWithPath:@(getenv("TMPDIR"))]), "temporary");
+        CHECK(TSSpreadCombineURLIsTemporary(file) && !TSSpreadCombineURLIsTemporary([NSURL fileURLWithPath:temporary]), "temporary");
         CHECK(!TSSpreadCombineURLIsTemporary(root), "the root itself is no combined PDF");
         TSSpreadCombineRemoveWorkFolderOfURL(file);
         CHECK(!Exists(folder), "folder removed with its PDF");

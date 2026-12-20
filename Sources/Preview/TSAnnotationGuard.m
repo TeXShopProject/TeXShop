@@ -3,8 +3,6 @@
  * TSAnnotationGuard.m
  */
 
-#include <sys/acl.h>
-#include <sys/stat.h>
 #import "TSAnnotationGuard.h"
 #import <objc/runtime.h>
 #include <sys/stat.h>
@@ -242,63 +240,13 @@ BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL 
     return YES;
 }
 
-// The PDF is made in memory and read back with all its pages; it goes to a file of another name beside
-// the one chosen, which only the user may read while it is written (no access list), and then takes the
-// place of the file at once: a file replaced keeps its permissions and other attributes, and stays as it
-// was if anything fails. The place is checked once more just before. A link, or a file the user may not
-// write, is not replaced.
+// Written as TeXShop writes every PDF it saves, by PDFKit, which keeps the permissions and other
+// attributes of a file it replaces. The place is checked once more just before.
 BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
 {
-    NSString *path = url.path;
-    NSString *folder = path.stringByDeletingLastPathComponent;
-    NSData *data = document.dataRepresentation;
-    if (path == nil || folder.length == 0 || data.length == 0)
+    if (mayReplace && !mayReplace(url))
         return NO;
-    CGDataProviderRef provider = CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
-    CGPDFDocumentRef check = provider ? CGPDFDocumentCreateWithProvider(provider) : NULL;
-    BOOL whole = check && (NSUInteger)CGPDFDocumentGetNumberOfPages(check) == document.pageCount;
-    if (check)
-        CGPDFDocumentRelease(check);
-    if (provider)
-        CGDataProviderRelease(provider);
-    if (!whole || (mayReplace && !mayReplace(url)))
-        return NO;
-    struct stat info;
-    BOOL exists = lstat(path.fileSystemRepresentation, &info) == 0;
-    if (exists && (!S_ISREG(info.st_mode) || access(path.fileSystemRepresentation, W_OK) != 0))
-        return NO;
-    NSString *temporary = [folder stringByAppendingPathComponent:[NSString stringWithFormat:@".annotated-%@.pdf", NSUUID.UUID.UUIDString]];
-    int fd = open(temporary.fileSystemRepresentation, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
-    if (fd < 0)
-        return NO;
-    acl_t none = acl_init(0);
-    if (none) {
-        acl_set_fd(fd, none);
-        acl_free(none);
-    }
-    BOOL good = fchmod(fd, 0600) == 0;
-    const uint8_t *bytes = data.bytes;
-    for (NSUInteger done = 0; good && done < data.length; ) {
-        ssize_t written = write(fd, bytes + done, data.length - done);
-        if (written < 0 && errno == EINTR)
-            continue;
-        good = written > 0;
-        if (good)
-            done += (NSUInteger)written;
-    }
-    good = good && fsync(fd) == 0;
-    good = close(fd) == 0 && good;
-    // Checked once more, just before it is put in place.
-    good = good && (mayReplace == nil || mayReplace(url));
-    if (good && exists)
-        good = [NSFileManager.defaultManager replaceItemAtURL:url withItemAtURL:[NSURL fileURLWithPath:temporary]
-                                               backupItemName:nil options:0 resultingItemURL:NULL error:NULL];
-    else if (good)
-        good = rename(temporary.fileSystemRepresentation, path.fileSystemRepresentation) == 0 &&
-            chmod(path.fileSystemRepresentation, 0644) == 0;
-    if (!good)
-        unlink(temporary.fileSystemRepresentation);
-    return good;
+    return [document writeToURL:url];
 }
 
 BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))

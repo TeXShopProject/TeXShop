@@ -72,7 +72,8 @@ def main():
                 failures += 1
                 continue
             code, out = run(mprobe, temp, None)
-            if code == 0:
+            # Caught by a check of the probe, not stopped before the checks.
+            if code == 0 or 'FAIL ' not in out:
                 print(f'FAIL: mutation not detected: {name}')
                 failures += 1
             else:
