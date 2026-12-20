@@ -313,6 +313,9 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
     // Windows When Quitting; the menu is filled by -refreshQuitWindows, also when TeXShop becomes active again after
     // System Settings.
     NSPopUpButton *quitWindows=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];quitWindows.identifier=@"settings.quit-windows";quitWindows.target=preferences;quitWindows.action=@selector(quitWindowsChosen:);quitWindows.menu.delegate=preferences;preferences.quitWindowsPopup=quitWindows;views[@"settings.quit-windows"]=quitWindows;
+    // When a Document Opens in General and Preview (Issue #117); the menu is filled by -refreshPreviewSettingsFromDefaults:.
+    NSButton *fullPathTitles=[NSButton checkboxWithTitle:@"" target:preferences action:@selector(fullPathTitlesChanged:)];fullPathTitles.identifier=@"settings.full-path-titles";preferences.fullPathTitlesButton=fullPathTitles;views[@"settings.full-path-titles"]=fullPathTitles;
+    NSPopUpButton *previewAppearance=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];previewAppearance.identifier=@"settings.preview-appearance";previewAppearance.target=preferences;previewAppearance.action=@selector(previewAppearanceChosen:);preferences.previewAppearancePopup=previewAppearance;views[@"settings.preview-appearance"]=previewAppearance;
     __weak TSPreferences *weakPreferences=preferences;
     [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){[weakPreferences refreshQuitWindows];}];
     NSButton *prerelease=[NSButton checkboxWithTitle:@"" target:preferences action:@selector(sparklePrereleaseUpdates:)];prerelease.identifier=@"settings.sparkle-prerelease";preferences.sparklePrereleaseButton=prerelease;views[@"settings.sparkle-prerelease"]=prerelease;

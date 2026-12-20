@@ -46,6 +46,8 @@
 "catalog.general.1.0.note" = "Valeur initiale des nouveaux documents. Pour les documents ouverts, utilisez le menu.";
 "catalog.general.1.1.title" = "Position de la source dans la fenêtre combinée";
 "catalog.general.1.2.title" = "Ouvrir les nouvelles fenêtres dans des onglets";
+"group.general.7.title" = "À l’ouverture d’un document";
+"catalog.general.7.0.title" = "Afficher le chemin entier dans le titre des fenêtres";
 "group.general.2.title" = "Position des fenêtres";
 "catalog.general.2.0.title" = "Source";
 "catalog.general.2.0.button" = "Enregistrer la position";
@@ -248,6 +250,10 @@
 "catalog.preview.0.2.title" = "Agrandissement";
 "catalog.preview.0.2.unit" = "%";
 "catalog.preview.0.3.title" = "Mode de la souris par défaut";
+"catalog.preview.0.9.title" = "Apparence";
+"catalog.preview.0.9.system" = "Système";
+"catalog.preview.0.9.light" = "Clair";
+"catalog.preview.0.9.dark" = "Sombre";
 "catalog.preview.0.4.title" = "Ne pas changer de page en faisant défiler";
 "catalog.preview.0.4.note" = "En « Page unique » et « Deux pages », le défilement avec la molette de la souris ou le trackpad s’arrête en haut et en bas de la page.";
 "catalog.preview.0.5.title" = "Toujours changer de page avec les touches fléchées gauche et droite";

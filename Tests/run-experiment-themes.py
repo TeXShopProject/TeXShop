@@ -413,8 +413,14 @@ int main(void) { @autoreleasepool {
     CIVector *alpha = [filters[1] valueForKey:@"inputAVector"];
     check(bias.X==1 && bias.Y==1 && bias.Z==1 && bias.W==0 &&
           alpha.X==0 && alpha.Y==0 && alpha.Z==0 && alpha.W==1, @"inversion preserves page alpha");
+    // The Appearance item chooses for the document that owns Experiment, never for Settings (Issue #117).
+    __block NSInteger documentAppearance = [testDefaults integerForKey:TSPreviewAppearanceModeKey];
+    NSInteger settingsAppearance = documentAppearance;
+    pdf.appearanceMode = ^NSInteger { return documentAppearance; };
+    pdf.chooseAppearanceMode = ^(NSInteger mode) { documentAppearance = mode; };
     [appearance.menu performActionForItemAtIndex:1]; pump();
-    check([testDefaults integerForKey:TSPreviewAppearanceModeKey] == 1 && !inverted(pdf), @"Light choice persists and overrides dark system");
+    check(documentAppearance == 1 && [testDefaults integerForKey:TSPreviewAppearanceModeKey] == settingsAppearance && !inverted(pdf),
+          @"Light choice goes to the document, leaves Settings alone and overrides dark system");
     check([pdf.previewPaperColor isEqual:NSColor.darkGrayColor], @"light pages in a dark window take the paper of the dark theme");
     for (NSMenuItem *choice in appearance.menu.itemArray) {
         [pdf validateMenuItem:choice];
@@ -424,7 +430,9 @@ int main(void) { @autoreleasepool {
     check(inverted(pdf) && pdf.previewPaperColor == nil, @"Dark choice leaves the paper to PDFKit");
     NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua]; pump();
     check(inverted(pdf) && pdf.previewPaperColor == nil, @"dark PDF independent of light window theme");
-    // A normal preview writes this same key; Experiment must respond without a local action.
+    check([testDefaults integerForKey:TSPreviewAppearanceModeKey] == settingsAppearance, @"the Appearance item never writes Settings");
+    // Without a document, Experiment shows the Appearance of Settings and follows a change made in Settings.
+    pdf.appearanceMode = nil; pdf.chooseAppearanceMode = nil;
     [testDefaults setInteger:1 forKey:TSPreviewAppearanceModeKey]; pump();
     check(!inverted(pdf) && [pdf.previewPaperColor isEqual:NSColor.grayColor], @"external shared setting change");
     pdf.document = transparentDocument(); pump();
@@ -482,10 +490,18 @@ int main(void) { @autoreleasepool {
     if (secondPDF.documentView.subviews.count == 0) secondPDF.scaleFactor = MAX(secondPDF.scaleFactor, 1) * 1.1;
     pump();
     check(inverted(secondPDF), @"new preview inherits shared appearance");
+    // Each Experiment shows the Appearance of its own document: a choice in one leaves the other and Settings alone.
+    __block NSInteger firstDocument = 2, secondDocument = 2;
+    pdf.appearanceMode = ^NSInteger { return firstDocument; };
+    pdf.chooseAppearanceMode = ^(NSInteger mode) { firstDocument = mode; };
+    secondPDF.appearanceMode = ^NSInteger { return secondDocument; };
+    secondPDF.chooseAppearanceMode = ^(NSInteger mode) { secondDocument = mode; };
     [appearance.menu performActionForItemAtIndex:0]; pump();
-    check(!inverted(pdf) && !inverted(secondPDF), @"System choice propagates to all Experiment previews");
+    check(!inverted(pdf) && inverted(secondPDF) && [testDefaults integerForKey:TSPreviewAppearanceModeKey] == 2,
+          @"System choice changes only the document of that Experiment");
     NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]; pump();
     check(inverted(pdf) && inverted(secondPDF), @"System choice follows later system change");
+    pdf.appearanceMode = nil; pdf.chooseAppearanceMode = nil; secondPDF.appearanceMode = nil; secondPDF.chooseAppearanceMode = nil;
     // A horizontal scroller PDFKit creates only after the appearance was chosen.
     {
         ScrapPDFKitView *zoom = [[ScrapPDFKitView alloc] initWithFrame:NSMakeRect(0, 0, 750, 550)];

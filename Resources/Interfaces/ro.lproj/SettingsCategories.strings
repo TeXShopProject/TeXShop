@@ -46,6 +46,8 @@
 "catalog.general.1.0.note" = "Valoare inițială pentru documentele noi. Pentru documentele deschise, folosiți meniul.";
 "catalog.general.1.1.title" = "Poziția sursei în fereastra combinată";
 "catalog.general.1.2.title" = "Deschideți ferestrele noi ca file";
+"group.general.7.title" = "La deschiderea unui document";
+"catalog.general.7.0.title" = "Afișați calea completă în titlul ferestrelor";
 "group.general.2.title" = "Poziția ferestrelor";
 "catalog.general.2.0.title" = "Sursă";
 "catalog.general.2.0.button" = "Folosiți poziția actuală";
@@ -248,6 +250,10 @@
 "catalog.preview.0.2.title" = "Mărire";
 "catalog.preview.0.2.unit" = "%";
 "catalog.preview.0.3.title" = "Mod maus implicit";
+"catalog.preview.0.9.title" = "Aspect";
+"catalog.preview.0.9.system" = "Sistem";
+"catalog.preview.0.9.light" = "Luminos";
+"catalog.preview.0.9.dark" = "Întunecat";
 "catalog.preview.0.4.title" = "Nu schimbați pagina la derulare";
 "catalog.preview.0.4.note" = "La „O singură pagină” și „Două pagini”, derularea cu rotița mouse-ului sau cu trackpadul se oprește la marginea de sus și de jos a paginii.";
 "catalog.preview.0.5.title" = "Schimbați mereu pagina cu tastele săgeată stânga și dreapta";

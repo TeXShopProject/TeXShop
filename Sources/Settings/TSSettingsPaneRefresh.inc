@@ -4,6 +4,7 @@
 {
     [_sourceWindowPosMatrix selectCellWithTag:[defaults integerForKey:DocumentWindowPosModeKey]];
     TSNothingOpenShow(self.nothingOpenPopup, TSNothingOpenActionInDefaults(defaults), NSBundle.mainBundle);
+    self.fullPathTitlesButton.state = [defaults boolForKey:ShowFullPathEnabledKey] ? NSControlStateValueOn : NSControlStateValueOff;
     [_externalEditorButton setState:[defaults boolForKey:UseExternalEditorKey]];
     [_openRootFileButton setState:[defaults boolForKey:AutoOpenRootFileKey]];
     [_miniaturizeRootFileButton setState:[defaults boolForKey:MiniaturizeRootFileKey]];
@@ -165,6 +166,17 @@
 
 - (void)refreshPreviewSettingsFromDefaults:(NSUserDefaults *)defaults
 {
+    // The Appearance documents open with (Issue #117): System, Light and Dark, tagged as TSPreviewAppearanceMode.
+    NSPopUpButton *appearancePopup = self.previewAppearancePopup;
+    NSArray<NSString *> *appearanceKeys = @[@"catalog.preview.0.9.system", @"catalog.preview.0.9.light", @"catalog.preview.0.9.dark"];
+    if (appearancePopup != nil && appearancePopup.numberOfItems != (NSInteger)appearanceKeys.count) {
+        [appearancePopup removeAllItems];
+        for (NSUInteger i = 0; i < appearanceKeys.count; i++) {
+            NSString *title = [NSBundle.mainBundle localizedStringForKey:appearanceKeys[i] value:appearanceKeys[i] table:@"SettingsCategories"];
+            [appearancePopup.menu addItemWithTitle:title action:NULL keyEquivalent:@""].tag = (NSInteger)i;
+        }
+    }
+    [appearancePopup selectItemWithTag:TSPreviewAppearanceModeFromDefaults(defaults)];
     double magnification;
     NSInteger mag;
     NSNumber *myNumber;

@@ -248,6 +248,10 @@
 @property (strong) NSPopUpButton *engineProfilePopup;
 @property (strong) NSPopUpButton *nothingOpenPopup;
 @property (strong) NSPopUpButton *quitWindowsPopup;
+// When a Document Opens in General and Preview: the full path in window titles and the Appearance of the Preview
+// (Issue #117).
+@property (strong) NSButton *fullPathTitlesButton;
+@property (strong) NSPopUpButton *previewAppearancePopup;
 @property (strong) id engineProfileWatcher;
 // The profile that the sheet asks about, shown in the menu until the sheet ends; 0 when none.
 @property NSInteger engineProfileAsked;
@@ -403,6 +407,8 @@
 - (IBAction)sparklePrereleaseUpdates:(NSButton *)sender;
 - (IBAction)nothingOpenChosen:(NSPopUpButton *)sender;
 - (IBAction)quitWindowsChosen:(NSPopUpButton *)sender;
+- (IBAction)fullPathTitlesChanged:(NSButton *)sender;
+- (IBAction)previewAppearanceChosen:(NSPopUpButton *)sender;
 - (void)refreshQuitWindows;
 - (IBAction)completionMarkKeysPressed:(NSButton *)sender;
 - (IBAction)checkForUpdatesFromSettings:(id)sender;

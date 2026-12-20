@@ -303,8 +303,8 @@ static const NSInteger TSExperimentToolCount = 4;
 - (void)changePreviewAppearance:(NSMenuItem *)sender
 {
     if (sender.tag < TSPreviewAppearanceSystem || sender.tag > TSPreviewAppearanceDark) return;
+    // The document's Appearance, which Experiment shares; Settings is never changed here (Issue #117).
     if (self.chooseAppearanceMode) self.chooseAppearanceMode(sender.tag);
-    else [SUD setInteger:sender.tag forKey:TSPreviewAppearanceModeKey];
     [self updateExperimentAppearance:nil];
 }
 

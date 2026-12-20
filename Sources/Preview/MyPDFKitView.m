@@ -10587,7 +10587,7 @@ else
     dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf updateDarkModeInversion]; });
 }
 
-// The Appearance of the document's Preview: its own while it has a theme of its own (Issue #84), or that of Settings.
+// The Appearance of the document's Preview, which its Appearance item changes for that document only (Issue #117).
 - (NSInteger)previewAppearanceMode
 {
     return self.myDocument ? [self.myDocument previewAppearanceMode] : [SUD integerForKey:TSPreviewAppearanceModeKey];

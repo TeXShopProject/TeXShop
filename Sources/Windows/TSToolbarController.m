@@ -1556,6 +1556,7 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 		submenu = [[NSMenu alloc] init];
 		submenuItem = [[NSMenuItem alloc] initWithTitle: NSLocalizedString(@"ShowFullPath", @"ShowFullPath")
 												  action: @selector(changeShowFullPath:) keyEquivalent:@""];
+		[submenuItem setState: [self showsFullPath] ? NSControlStateValueOn : NSControlStateValueOff];
 		[submenu addItem: submenuItem];
 		[menuFormRep setSubmenu: submenu];
 		[menuFormRep setTitle: [toolbarItem label]];

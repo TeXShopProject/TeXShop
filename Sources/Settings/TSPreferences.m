@@ -58,6 +58,7 @@
 #import "TSPreferenceEffects.h"
 #import "TSAppDelegate.h" // mitsu 1.29 (O)
 #import "TSDocument.h"
+#import "TSPreferenceKey.h"
 #import "TSConsoleWindow.h"
 #import "TSConsoleWaitDetector.h"
 #ifdef USESPARKLE
@@ -1637,6 +1638,22 @@ This method will be called when the matrix changes. Target 0 means 'all windows 
 }
 
 
+
+/*" When a Document Opens: the full path in the titles of its windows, which the FullPath item changes for one
+document while it is open (Issue #117) "*/
+- (IBAction)fullPathTitlesChanged:(NSButton *)sender
+{
+    [SUD setBool:sender.state == NSControlStateValueOn forKey:ShowFullPathEnabledKey];
+}
+
+/*" When a Document Opens: the Appearance of its Preview, which the Appearance item changes for one document while it
+is open (Issue #117) "*/
+- (IBAction)previewAppearanceChosen:(NSPopUpButton *)sender
+{
+    NSInteger mode = sender.selectedTag;
+    if (TSPreviewAppearanceModeIsValid(mode))
+        [SUD setInteger:mode forKey:TSPreviewAppearanceModeKey];
+}
 
 /*" When Nothing Else Is Open "*/
 - (IBAction)nothingOpenChosen:(NSPopUpButton *)sender

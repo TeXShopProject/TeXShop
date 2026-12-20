@@ -5,6 +5,26 @@ typedef NSString *TSPreferenceKey NS_TYPED_EXTENSIBLE_ENUM;
 static TSPreferenceKey const TSTeXAwareSpellCheckingKey = @"TeXAwareSpellChecking";
 static TSPreferenceKey const TSCommandCompletionCharacterKey = @"CommandCompletionChar";
 
+// The Appearance of the Preview that documents open with (Settings › Preview); the Appearance item changes it for
+// one document while it is open (Issue #117). Any other saved value means System.
+static TSPreferenceKey const TSPreviewAppearanceModeKey = @"TSPreviewAppearanceMode";
+typedef NS_ENUM(NSInteger, TSPreviewAppearanceMode) {
+    TSPreviewAppearanceSystem = 0,
+    TSPreviewAppearanceLight = 1,
+    TSPreviewAppearanceDark = 2
+};
+
+static inline BOOL TSPreviewAppearanceModeIsValid(NSInteger mode)
+{
+    return mode >= TSPreviewAppearanceSystem && mode <= TSPreviewAppearanceDark;
+}
+
+static inline TSPreviewAppearanceMode TSPreviewAppearanceModeFromDefaults(NSUserDefaults *defaults)
+{
+    NSInteger mode = [defaults integerForKey:TSPreviewAppearanceModeKey];
+    return TSPreviewAppearanceModeIsValid(mode) ? (TSPreviewAppearanceMode)mode : TSPreviewAppearanceSystem;
+}
+
 // The key that triggers command completion: Escape, Tab, or none (command completion
 // and its mark moves are off). The saved value is ESCAPE, TAB or NONE; any other value,
 // or none at all, means Tab, as in earlier versions.

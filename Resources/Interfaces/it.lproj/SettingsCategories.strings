@@ -46,6 +46,8 @@
 "catalog.general.1.0.note" = "Valore iniziale per i nuovi documenti. Per i documenti aperti, usare il menu.";
 "catalog.general.1.1.title" = "Posizione del sorgente nella finestra combinata";
 "catalog.general.1.2.title" = "Apri finestre come pannelli";
+"group.general.7.title" = "All’apertura di un documento";
+"catalog.general.7.0.title" = "Mostra il percorso completo nel titolo delle finestre";
 "group.general.2.title" = "Posizione delle finestre";
 "catalog.general.2.0.title" = "Sorgente";
 "catalog.general.2.0.button" = "Imposta la posizione";
@@ -248,6 +250,10 @@
 "catalog.preview.0.2.title" = "Ingrandimento";
 "catalog.preview.0.2.unit" = "%";
 "catalog.preview.0.3.title" = "Funzione predefinita del mouse";
+"catalog.preview.0.9.title" = "Aspetto";
+"catalog.preview.0.9.system" = "Sistema";
+"catalog.preview.0.9.light" = "Chiaro";
+"catalog.preview.0.9.dark" = "Scuro";
 "catalog.preview.0.4.title" = "Non cambiare pagina scorrendo";
 "catalog.preview.0.4.note" = "Con «Pagina singola» e «Pagine affiancate», lo scorrimento con la rotella del mouse o il trackpad si ferma all’inizio e alla fine della pagina.";
 "catalog.preview.0.5.title" = "Cambia sempre pagina con i tasti freccia sinistra e destra";
