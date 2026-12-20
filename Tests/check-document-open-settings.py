@@ -31,6 +31,7 @@ MUTATIONS = {
     'document-opens-as-system': ('doc', '    self.previewAppearance = TSPreviewAppearanceModeFromDefaults(SUD);', '    self.previewAppearance = TSPreviewAppearanceSystem;'),
     'menu-saves-system': ('prefs', '    NSInteger mode = sender.selectedTag;\n    if (TSPreviewAppearanceModeIsValid(mode))', '    NSInteger mode = TSPreviewAppearanceSystem;\n    if (TSPreviewAppearanceModeIsValid(mode))'),
     'saved-value-ignored': ('key', '    return TSPreviewAppearanceModeIsValid(mode) ? (TSPreviewAppearanceMode)mode : TSPreviewAppearanceSystem;', '    return TSPreviewAppearanceSystem;'),
+    'key-renamed': ('key', 'static TSPreferenceKey const TSPreviewAppearanceModeKey = @"TSPreviewAppearanceMode";', 'static TSPreferenceKey const TSPreviewAppearanceModeKey = @"PreviewAppearanceMode";'),
     'out-of-range-kept': ('key', '    return mode >= TSPreviewAppearanceSystem && mode <= TSPreviewAppearanceDark;', '    return mode >= TSPreviewAppearanceSystem;'),
     'document-writes-full-path': ('doc', '    showFullPath = ! showFullPath;\n', '    showFullPath = ! showFullPath;\n\t[SUD setBool:showFullPath forKey:ShowFullPathEnabledKey];\n'),
 }
@@ -105,7 +106,7 @@ int main(void) { @autoreleasepool {
     NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:@"TeXShop.Issue117Probe.volatile"];
     NSArray *saved = @[@0, @1, @2, @-1, @3]; NSArray *expected = @[@0, @1, @2, @0, @0];
     for (NSUInteger i = 0; i < saved.count; i++) {
-        [defaults setVolatileDomain:@{TSPreviewAppearanceModeKey: saved[i]} forName:NSRegistrationDomain];
+        [defaults setVolatileDomain:@{@"TSPreviewAppearanceMode": saved[i]} forName:NSRegistrationDomain];
         printf("%ld %ld\\n", (long)[saved[i] integerValue], (long)TSPreviewAppearanceModeFromDefaults(defaults));
         if (TSPreviewAppearanceModeFromDefaults(defaults) != [expected[i] integerValue]) return 1;
     }
