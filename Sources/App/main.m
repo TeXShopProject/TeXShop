@@ -22,10 +22,13 @@
 
 #import <AppKit/AppKit.h>
 #import "TSTestLaunchGuard.h"
+#import "TSTerminalSFMono.h"
 
 int main(int argc, const char *argv[]) {
 
 	TSTestLaunchGuard();
+	// Before anything reads the saved source font, so that SF Mono chosen in the Font panel can be used.
+	TSRegisterTerminalSFMono();
 	return NSApplicationMain(argc, argv);
 }
 
