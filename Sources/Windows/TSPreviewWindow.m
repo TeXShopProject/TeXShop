@@ -1037,10 +1037,11 @@ static BOOL TSPreviewWindowsTerminating = NO;
 - (void)combineAllSpreadsSideBySide:(id)sender { [self.myDocument combineAllSpreadsSideBySide:sender]; }
 - (void)combineAllSpreadsTopToBottom:(id)sender { [self.myDocument combineAllSpreadsTopToBottom:sender]; }
 
-// File › Save As of a combined PDF keeps a copy of it; for any other document, Save As is as it was.
+// File › Save To (Save As with Option) of a combined PDF keeps a copy of it; for any other document,
+// they are as they were.
 - (BOOL)respondsToSelector:(SEL)selector
 {
-    if (selector == @selector(saveDocumentAs:))
+    if (selector == @selector(saveDocumentAs:) || selector == @selector(saveDocumentTo:))
         return self.myDocument.isSpreadCombineResult;
     return [super respondsToSelector:selector];
 }
@@ -1051,11 +1052,17 @@ static BOOL TSPreviewWindowsTerminating = NO;
         [self.myDocument saveSpreadCombineResultAs:sender];
 }
 
+- (void)saveDocumentTo:(id)sender
+{
+    if (self.myDocument.isSpreadCombineResult)
+        [self.myDocument saveSpreadCombineResultAs:sender];
+}
+
 - (BOOL)validateMenuItem:(NSMenuItem *)anItem
 {
     if (TSSpreadCombineKindOfAction(anItem.action) >= 0)
         return self.myDocument && [self.myDocument validateSpreadCombineItem:anItem];
-    if (anItem.action == @selector(saveDocumentAs:))
+    if (anItem.action == @selector(saveDocumentAs:) || anItem.action == @selector(saveDocumentTo:))
         return self.myDocument.isSpreadCombineResult;
     // Use One Window is checked and enabled as the document says.
     if (anItem.action == @selector(doMove:))

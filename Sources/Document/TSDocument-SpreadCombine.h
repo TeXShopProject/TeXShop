@@ -26,7 +26,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)spreadCombineAvailable:(BOOL)fresh;
 // Stops a job of this document (its window closes).
 - (void)cancelSpreadCombineJob;
-// File › Save As of a combined PDF.
+// File › Save To (and Save As) of a combined PDF.
 - (void)saveSpreadCombineResultAs:(nullable id)sender;
 // Where a combined PDF is never saved.
 - (BOOL)spreadCombineRefusesURL:(NSURL *)url;

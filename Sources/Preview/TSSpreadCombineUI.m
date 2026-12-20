@@ -47,10 +47,11 @@ static NSImage *TSSpreadCombineDrawnImage(TSSpreadCombineKind kind, BOOL rightTo
     const CGFloat line = 1.25;
     NSSize spread = sideBySide ? NSMakeSize(19, 13) : NSMakeSize(11, 17);
     CGFloat rise = all ? 4.5 : 0;
-    NSSize size = NSMakeSize(spread.width + 1, spread.height + 1 + rise);
+    // One width for all four, so that the titles of the items line up.
+    NSSize size = NSMakeSize(20, spread.height + 1 + rise);
     NSImage *image = [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect rect) {
         [NSColor.blackColor set];
-        NSRect whole = NSMakeRect(0.5, 0.5, spread.width, spread.height);
+        NSRect whole = NSMakeRect(floor((size.width - spread.width) / 2) + 0.5, 0.5, spread.width, spread.height);
         NSRect first, second;
         if (sideBySide) {
             NSDivideRect(whole, &first, &second, spread.width / 2, NSMinXEdge);
