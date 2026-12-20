@@ -46,6 +46,8 @@
 "catalog.general.1.0.note" = "新しい書類の初期値です。開いている書類では、メニューで切り替えます。";
 "catalog.general.1.1.title" = "統合したウインドウでのソースの位置";
 "catalog.general.1.2.title" = "新しいウインドウをタブで開く";
+"group.general.7.title" = "書類を開いたときの状態";
+"catalog.general.7.0.title" = "ウインドウのタイトルにフルパスを表示";
 "group.general.2.title" = "ウインドウの位置";
 "catalog.general.2.0.title" = "ソース";
 "catalog.general.2.0.button" = "現在の位置に設定";
@@ -248,6 +250,10 @@
 "catalog.preview.0.2.title" = "倍率";
 "catalog.preview.0.2.unit" = "%";
 "catalog.preview.0.3.title" = "マウスモード";
+"catalog.preview.0.9.title" = "外観";
+"catalog.preview.0.9.system" = "システム";
+"catalog.preview.0.9.light" = "ライト";
+"catalog.preview.0.9.dark" = "ダーク";
 "catalog.preview.0.4.title" = "スクロールでページを送らない";
 "catalog.preview.0.4.note" = "「単一ページ」「見開きページ」で、マウスのホイールやトラックパッドでのスクロールが、ページの上端・下端で止まります。";
 "catalog.preview.0.5.title" = "左右の矢印キーでいつもページを送る";

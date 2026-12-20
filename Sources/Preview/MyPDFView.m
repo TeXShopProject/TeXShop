@@ -113,7 +113,7 @@ NSData *draggedData;
 	[myStepper1 setMaxValue: PDF_MAX_SCALE];
 	// A magnification typed in the field is applied also when the field is left (TSZoomSteps.h).
 	TSApplyMagnificationFieldWhenLeft(myScale);
-	// The image follows the Appearance of the Preview (Settings, or the document's own, #84).
+	// The image follows the Appearance of its document (Issue #117).
 	[[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(imageAppearanceDefaultsChanged:)
 		name: NSUserDefaultsDidChangeNotification object: SUD];
 	[self updateImageAppearance];

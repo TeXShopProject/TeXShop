@@ -70,7 +70,7 @@ static inline NSMenuToolbarItem *TSPreviewAppearanceItem(id target) {
     return item;
 }
 
-// Checks the choice in use: that of Settings, or that of a document with a theme of its own (Issue #84).
+// Checks the choice of the document in use (Issue #117).
 static inline BOOL TSValidatePreviewAppearanceChoice(NSMenuItem *item, NSInteger mode) {
     item.state = item.tag == mode ? NSControlStateValueOn : NSControlStateValueOff;
     return YES;

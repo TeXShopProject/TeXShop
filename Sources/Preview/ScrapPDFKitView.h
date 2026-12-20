@@ -44,8 +44,8 @@ NSData *TSExperimentSelectionData(PDFPage *page, NSRect rect, NSInteger type, CG
 // The theme of the document that owns Experiment (Source › Theme); nil: that of Settings.
 @property (copy) NSDictionary *(^themeColors)(BOOL dark);
 - (void)updateExperimentColors:(NSNotification *)notification;
-// The Appearance of the document that owns Experiment, and the choice made in its toolbar (Issue #84); nil: those of
-// Settings.
+// The Appearance of the document that owns Experiment, and the choice made in its toolbar, which changes that document
+// only (Issue #117); without them Experiment shows the Appearance of Settings and its item changes nothing.
 @property (copy) NSInteger (^appearanceMode)(void);
 @property (copy) void (^chooseAppearanceMode)(NSInteger mode);
 - (void)updateExperimentAppearance:(NSNotification *)notification;

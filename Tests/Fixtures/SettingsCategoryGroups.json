@@ -4,6 +4,7 @@
     "general": [
       "group.general.0",
       "group.general.1",
+      "group.general.7",
       "group.general.2",
       "group.general.3",
       "group.general.6",
@@ -84,6 +85,7 @@
     "general": [
       "起動と終了",
       "ウインドウ",
+      "書類を開いたときの状態",
       "ウインドウの位置",
       "プロジェクトのルートファイル",
       "設定プロファイル",

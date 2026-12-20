@@ -46,6 +46,8 @@
 "catalog.general.1.0.note" = "Valor inicial para documentos nuevos. En los documentos abiertos, use el menú.";
 "catalog.general.1.1.title" = "Posición del código en la ventana combinada";
 "catalog.general.1.2.title" = "Abrir nuevas ventanas como pestañas";
+"group.general.7.title" = "Al abrir un documento";
+"catalog.general.7.0.title" = "Mostrar la ruta completa en los títulos de las ventanas";
 "group.general.2.title" = "Posiciones de las ventanas";
 "catalog.general.2.0.title" = "Código";
 "catalog.general.2.0.button" = "Establecer con posición actual";
@@ -248,6 +250,10 @@
 "catalog.preview.0.2.title" = "Aumento";
 "catalog.preview.0.2.unit" = "%";
 "catalog.preview.0.3.title" = "Modo de ratón";
+"catalog.preview.0.9.title" = "Aspecto";
+"catalog.preview.0.9.system" = "Sistema";
+"catalog.preview.0.9.light" = "Claro";
+"catalog.preview.0.9.dark" = "Oscuro";
 "catalog.preview.0.4.title" = "No pasar de página al desplazar";
 "catalog.preview.0.4.note" = "Con «Página simple» y «Página doble», el desplazamiento con la rueda del ratón o el trackpad se detiene en los bordes superior e inferior de la página.";
 "catalog.preview.0.5.title" = "Pasar siempre de página con las teclas de flecha izquierda y derecha";

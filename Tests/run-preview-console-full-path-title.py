@@ -5,7 +5,8 @@ Show Full Path at once.
 Every way of naming the Preview window (opening, typesetting, also in the single window, reading a
 PDF changed outside TeXShop), the older image window for PDFs converted into a temporary folder,
 the console and the Experiment panels goes through the document, which keeps the path shown.
-Turning Show Full Path renames them all at once, a later update does not bring the file name back,
+Turning Show Full Path renames them all at once, leaves Settings, which documents open with, alone
+(Issue #117), a later update does not bring the file name back,
 and a PDF opened by itself is named after the document's own file, also after moves. Pictures
 opened by themselves keep the file name, as before. The test compiles the real TSWindowController
 and the methods of TSDocument that name these windows into a small stand-in, with windows kept off screen and settings kept in memory."""
@@ -60,6 +61,9 @@ MUTATIONS = {
     # A converted PDF in the older image window shows the file name (first audit, 4).
     'image-window-file-name-only': (DOCUMENT, '\t\t[pdfWindow setTitle: TSPreviewWindowTitle(self.imageTitlePath, showFullPath)];\n',
                                     '\t\t[pdfWindow setTitle: self.imageTitlePath.lastPathComponent];\n'),
+    # The switch decides again how later documents open, as before Issue #117.
+    'switch-writes-setting': (DOCUMENT, '\t[self fixShowFullPathButton];\n\t[self.standardController',
+                              '\t[self fixShowFullPathButton];\n\t[SUD setBool:showFullPath forKey:ShowFullPathEnabledKey];\n\t[self.standardController'),
 }
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -250,7 +254,8 @@ int main(int argc, char **argv) {
         [document changeShowFullPath:nil];
         NSString *fullName = [folder stringByAppendingPathComponent:@"sample"];
         check(document->showFullPath, @"the switch is on");
-        check([[TestDefaults shared].values[ShowFullPathEnabledKey] boolValue], @"the setting is saved");
+        check(![[TestDefaults shared].values[ShowFullPathEnabledKey] boolValue],
+              @"the switch changes this document only: Settings, which documents open with, is left alone (Issue #117)");
         check([document->textWindow.title isEqualToString:source], @"switch on: the source window shows the full path");
         check([document.pdfKitWindow.title isEqualToString:pdf], @"switch on: the Preview window shows the full path at once");
         check([document->outputWindow.title isEqualToString:[fullName stringByAppendingString:@" console"]], @"switch on: the console shows the full path at once");

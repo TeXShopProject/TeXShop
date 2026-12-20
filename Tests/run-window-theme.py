@@ -11,9 +11,9 @@ Builds the production TSWindowTheme.m and TSThemeFileStore.m, and TSDocument (Wi
 - the menu items show the theme in use and work only in the window that shows the source;
 - the Theme menus (Source › Theme and the toolbar item) list the themes between their separators, each time anew;
 - the 12 MainMenu nibs have Source › Theme after Font, and the toolbar label is in every language;
-- the Appearance of the Preview: a document with a theme of its own keeps its own, starting from that of Settings and
-  never writing Settings; another theme keeps it; Default Theme, or a theme that goes, gives it up; without an own theme
-  the choice goes to Settings, which the document follows.
+- the Appearance of the Preview (Issue #117): every document keeps its own, taken from Settings when it opens; a choice
+  changes that document only and never writes Settings; a change of Settings leaves it alone; a theme, Default Theme or
+  a theme that goes leaves it alone.
 
 --mutation NAME breaks a production line, and the checks must fail.
 """
@@ -31,11 +31,8 @@ MUTATIONS = {
     'own-theme-ignored': ('window', '    if (self.windowThemeColors != nil)\n        return self.windowThemeColors;\n', ''),
     'unreadable-taken': ('window', '    self.windowThemeTitle = colors != nil ? title : nil;\n', '    self.windowThemeTitle = title;\n'),
     'no-reread': ('window', '    self.windowThemeColors = TSWindowThemeColors(self.windowThemeTitle);\n', ''),
-    'no-experiment': ('window', '    self.windowThemeColors = colors;\n    [self changeColorsUsingDictionary: [self themeColorsForDark: [self sourceIsDark]]];\n    [self updateExperimentThemeColors];\n',
-                      '    self.windowThemeColors = colors;\n    [self changeColorsUsingDictionary: [self themeColorsForDark: [self sourceIsDark]]];\n'),
     'rename-ignored': ('window', '    [self setWindowTheme: [new isKindOfClass: NSString.class] ? new : nil];\n', ''),
     'any-window': ('window', '    return window != nil && (window == textWindow || window == fullSplitWindow);\n', '    return YES;\n'),
-    'reload-no-experiment': ('window', '    [self updateExperimentThemeColors];\n    [self followThemeWithPreviewAppearance];\n    return self.windowThemeColors;\n', '    [self followThemeWithPreviewAppearance];\n    return self.windowThemeColors;\n'),
     'no-activation-reread': ('window', '        if (!(colors == shown || [colors isEqual: shown]))\n            changed = YES;\n', ''),
     'no-bundled-restore': ('window', '            TSWindowThemeRestoreBundled(title);\n', ''),
     'defaults-not-checked': ('window', '    [used addObject: lite];\n    [used addObject: dark];\n', ''),
@@ -46,19 +43,16 @@ MUTATIONS = {
     'fill-always': ('theme', '    if (listed)\n        return;\n', ''),
     'fill-keeps-old': ('theme', '    for (NSInteger i = last - 1; i > first; i--)\n        [menu removeItemAtIndex:i];\n', ''),
     'no-menu-delegate': ('theme', '    standard.menu.delegate = TSWindowThemeMenuDelegate();\n', ''),
-    'appearance-not-own': ('window', '        self.ownPreviewAppearance = @([SUD integerForKey: TSPreviewAppearanceModeKey]);\n', ''),
-    'appearance-own-ignored': ('window', '    if (self.ownPreviewAppearance != nil)\n        return self.ownPreviewAppearance.integerValue;\n', ''),
-    'appearance-kept-at-default': ('window', '    if (self.windowThemeTitle == nil)\n        self.ownPreviewAppearance = nil;\n    else if', '    if'),
-    'appearance-reset-on-theme': ('window', '    else if (own == nil)\n        self.ownPreviewAppearance', '    else\n        self.ownPreviewAppearance'),
-    'appearance-writes-settings': ('window', '    self.ownPreviewAppearance = @(mode);\n    [self updatePreviewAppearance];\n', '    [SUD setInteger: mode forKey: TSPreviewAppearanceModeKey];\n    self.ownPreviewAppearance = @(mode);\n    [self updatePreviewAppearance];\n'),
-    'appearance-own-without-theme': ('window', '    if (self.windowThemeTitle == nil) {\n        [SUD setInteger: mode forKey: TSPreviewAppearanceModeKey];\n        return;\n    }\n', ''),
-    'appearance-no-redraw': ('window', '    self.ownPreviewAppearance = @(mode);\n    [self updatePreviewAppearance];\n', '    self.ownPreviewAppearance = @(mode);\n'),
-    'appearance-no-redraw-on-theme': ('window', '    if (!(own == self.ownPreviewAppearance || [own isEqual: self.ownPreviewAppearance]))\n        [self updatePreviewAppearance];\n', ''),
     'appearance-split-part': ('window', '    [self.myPDFKitView2 updateDarkModeInversion];\n', ''),
     'appearance-image-window': ('window', '    [(MyPDFView *)[self pdfView] updateImageAppearance];\n', ''),
     'appearance-experiment': ('window', '    [scrapPDFKitView updateExperimentAppearance: nil];\n', ''),
-    'appearance-kept-when-gone': ('window', '    [self updateExperimentThemeColors];\n    [self followThemeWithPreviewAppearance];\n    return self.windowThemeColors;', '    [self updateExperimentThemeColors];\n    return self.windowThemeColors;'),
-    'appearance-any-mode': ('window', '    if (mode < TSPreviewAppearanceSystem || mode > TSPreviewAppearanceDark)\n        return;\n', ''),
+    'no-experiment': ('window', '    [self updateExperimentThemeColors];\n}\n\n// A Theme menu shows', '}\n\n// A Theme menu shows'),
+    'reload-no-experiment': ('window', '    [self updateExperimentThemeColors];\n    return self.windowThemeColors;\n', '    return self.windowThemeColors;\n'),
+    'appearance-from-settings': ('window', '    return self.previewAppearance;', '    return [SUD integerForKey: TSPreviewAppearanceModeKey];'),
+    'appearance-writes-settings': ('window', '    self.previewAppearance = mode;\n', '    self.previewAppearance = mode;\n    [SUD setInteger: mode forKey: TSPreviewAppearanceModeKey];\n'),
+    'appearance-no-redraw': ('window', '    self.previewAppearance = mode;\n    [self updatePreviewAppearance];\n', '    self.previewAppearance = mode;\n'),
+    'appearance-reset-on-theme': ('window', '    self.windowThemeTitle = colors != nil ? title : nil;\n', '    self.windowThemeTitle = colors != nil ? title : nil;\n    self.previewAppearance = [SUD integerForKey: TSPreviewAppearanceModeKey];\n'),
+    'appearance-any-mode': ('window', '    if (mode < TSPreviewAppearanceSystem || mode > TSPreviewAppearanceDark || mode == self.previewAppearance)\n', '    if (mode == self.previewAppearance)\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -150,7 +144,7 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 @property (strong) Experiment *myPDFKitView, *myPDFKitView2;
 @property (strong) MyPDFView *imageView;
 - (id)pdfView;
-@property (strong) NSNumber *ownPreviewAppearance;
+@property NSInteger previewAppearance;
 @property (strong) NSDictionary *applied;
 @property NSInteger applications;
 - (void)changeColorsUsingDictionary:(NSDictionary *)d;
@@ -353,51 +347,43 @@ int main(int argc, char **argv) { @autoreleasepool {
     [doc validateWindowThemeItem:standard]; [doc validateWindowThemeItem:solarized];
     Check(standard.state == NSControlStateValueOn && solarized.state == NSControlStateValueOff, @"Default Theme is checked without an own theme");
 
-    // The Appearance of the Preview (Issue #84): a document with a theme of its own keeps its own.
+    // The Appearance of the Preview (Issue #117): every document keeps its own, taken from Settings when it opens.
     Experiment *preview1 = doc.myPDFKitView, *preview2 = doc.myPDFKitView2, *experiment = doc->scrapPDFKitView;
     NSInteger (^redrawn)(void) = ^NSInteger { return preview1.appearances + preview2.appearances + experiment.appearances; };
     [doc useDefaultTheme:nil];
     [SUD setInteger:TSPreviewAppearanceLight forKey:TSPreviewAppearanceModeKey];
-    Check(doc.ownPreviewAppearance == nil && doc.previewAppearanceMode == TSPreviewAppearanceLight, @"without a theme of its own the document follows the Appearance of Settings");
-    [doc choosePreviewAppearance:TSPreviewAppearanceDark];
-    Check([SUD integerForKey:TSPreviewAppearanceModeKey] == TSPreviewAppearanceDark && doc.ownPreviewAppearance == nil && doc.previewAppearanceMode == TSPreviewAppearanceDark,
-          @"without a theme of its own the choice goes to Settings, shared by the other documents");
-    [SUD setInteger:TSPreviewAppearanceLight forKey:TSPreviewAppearanceModeKey];
+    doc.previewAppearance = [SUD integerForKey:TSPreviewAppearanceModeKey]; // as -[TSDocument init] does
+    Check(doc.previewAppearanceMode == TSPreviewAppearanceLight, @"the document opens with the Appearance of Settings");
     NSInteger shown = redrawn();
-    [doc chooseWindowTheme:Item(@"Dracula")];
-    Check([doc.ownPreviewAppearance isEqual:@(TSPreviewAppearanceLight)] && doc.previewAppearanceMode == TSPreviewAppearanceLight,
-          @"a theme of its own starts its own Appearance from that of Settings");
-    shown = redrawn();
     [doc choosePreviewAppearance:TSPreviewAppearanceDark];
     Check(doc.previewAppearanceMode == TSPreviewAppearanceDark && [SUD integerForKey:TSPreviewAppearanceModeKey] == TSPreviewAppearanceLight,
-          @"with a theme of its own the choice is the document's only; Settings is not written");
+          @"the choice is the document's only; Settings is not written");
     Check(preview1.appearances > 0 && preview2.appearances > 0 && experiment.appearances > 0 && redrawn() >= shown + 3,
           @"its Preview, the other part of a split Preview and Experiment are shown with it");
     Check(doc.imageView.appearances > 0, @"the window of a picture of the document is shown with it");
     [SUD setInteger:TSPreviewAppearanceSystem forKey:TSPreviewAppearanceModeKey];
-    Check(doc.previewAppearanceMode == TSPreviewAppearanceDark, @"a change of Settings leaves the document's own Appearance alone");
+    Check(doc.previewAppearanceMode == TSPreviewAppearanceDark, @"a change of Settings leaves the open document alone");
     [doc choosePreviewAppearance:7];
     Check(doc.previewAppearanceMode == TSPreviewAppearanceDark, @"a choice that is not one of the three is ignored");
-    [doc chooseWindowTheme:Item(@"Solarized")];
-    Check(doc.previewAppearanceMode == TSPreviewAppearanceDark, @"another theme of its own keeps its Appearance");
     shown = redrawn();
-    [doc useDefaultTheme:nil];
-    Check(doc.ownPreviewAppearance == nil && doc.previewAppearanceMode == TSPreviewAppearanceSystem, @"Default Theme gives the Appearance back to Settings");
-    Check(redrawn() >= shown + 3, @"the Preview and Experiment are shown again with the Appearance of Settings");
+    [doc choosePreviewAppearance:TSPreviewAppearanceDark];
+    Check(redrawn() == shown, @"choosing the Appearance in use draws nothing again");
+    [doc chooseWindowTheme:Item(@"Dracula")];
+    Check(doc.previewAppearanceMode == TSPreviewAppearanceDark, @"a theme of its own keeps the Appearance");
     [doc chooseWindowTheme:Item(@"Solarized")];
-    Check([doc.ownPreviewAppearance isEqual:@(TSPreviewAppearanceSystem)], @"choosing a theme again starts from Settings again");
+    Check(doc.previewAppearanceMode == TSPreviewAppearanceDark, @"another theme keeps it");
+    [doc useDefaultTheme:nil];
+    Check(doc.previewAppearanceMode == TSPreviewAppearanceDark, @"Default Theme keeps it");
     [doc choosePreviewAppearance:TSPreviewAppearanceLight];
     Write(dir, @"Gone2", Theme(@"Gone2"));
     [doc chooseWindowTheme:Item(@"Gone2")];
     [NSFileManager.defaultManager removeItemAtPath:[dir stringByAppendingPathComponent:@"Gone2.plist"] error:NULL];
-    shown = redrawn();
     [doc reloadWindowTheme];
-    Check(doc.windowThemeTitle == nil && doc.ownPreviewAppearance == nil && doc.previewAppearanceMode == TSPreviewAppearanceSystem && redrawn() >= shown + 3,
-          @"a theme of its own that has gone gives the Appearance back to Settings");
+    Check(doc.windowThemeTitle == nil && doc.previewAppearanceMode == TSPreviewAppearanceLight, @"a theme of its own that has gone keeps it");
     [doc chooseWindowTheme:Item(@"Solarized")];
-    [doc choosePreviewAppearance:TSPreviewAppearanceDark];
     [doc themeTitleChanged:[NSNotification notificationWithName:TSThemeTitleChangedNotification object:nil userInfo:@{TSThemeOldTitleKey: @"Solarized"}]];
-    Check(doc.ownPreviewAppearance == nil && doc.previewAppearanceMode == TSPreviewAppearanceSystem, @"a theme deleted in Settings gives the Appearance back too");
+    Check(doc.windowThemeTitle == nil && doc.previewAppearanceMode == TSPreviewAppearanceLight, @"a theme deleted in Settings keeps it");
+    Check([SUD integerForKey:TSPreviewAppearanceModeKey] == TSPreviewAppearanceSystem, @"nothing of this writes Settings");
     [doc useDefaultTheme:nil];
 
     // The Theme menus.

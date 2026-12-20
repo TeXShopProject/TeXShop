@@ -46,6 +46,8 @@
 "catalog.general.1.0.note" = "Standaard voor nieuwe documenten. Gebruik voor geopende documenten het menu.";
 "catalog.general.1.1.title" = "Bronpositie in het gecombineerde venster";
 "catalog.general.1.2.title" = "Nieuwe vensters als tabbladen openen";
+"group.general.7.title" = "Bij het openen van een document";
+"catalog.general.7.0.title" = "Toon volledig pad in venstertitels";
 "group.general.2.title" = "Vensterposities";
 "catalog.general.2.0.title" = "Bron";
 "catalog.general.2.0.button" = "Huidige positie gebruiken";
@@ -248,6 +250,10 @@
 "catalog.preview.0.2.title" = "Vergroting";
 "catalog.preview.0.2.unit" = "%";
 "catalog.preview.0.3.title" = "Standaard muismodus";
+"catalog.preview.0.9.title" = "Weergave";
+"catalog.preview.0.9.system" = "Systeem";
+"catalog.preview.0.9.light" = "Licht";
+"catalog.preview.0.9.dark" = "Donker";
 "catalog.preview.0.4.title" = "Niet bladeren door te scrollen";
 "catalog.preview.0.4.note" = "Bij ‘Enkele pagina’ en ‘Twee pagina’s’ stopt scrollen met het muiswiel of het trackpad aan de boven- en onderkant van de pagina.";
 "catalog.preview.0.5.title" = "Altijd bladeren met de pijltoetsen links en rechts";

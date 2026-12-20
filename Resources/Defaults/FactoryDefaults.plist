@@ -293,6 +293,8 @@
 	<string> </string>
 	<key>TSHasBeenUsed</key>
 	<string>YES</string>
+	<key>TSPreviewAppearanceMode</key>
+	<string>0</string>
 	<key>UseExternalEditor</key>
 	<string>NO</string>
 	<key>UseOldHeadingCommands</key>

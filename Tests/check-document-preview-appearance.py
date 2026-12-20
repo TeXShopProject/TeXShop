@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""The Appearance of a document with a theme of its own reaches every place that draws or shows it (Issue #84).
+"""The Appearance of a document reaches every place that draws or shows it (Issues #84 and #117).
 
-run-window-theme.py checks the rules of TSDocument (WindowTheme): a document with a theme of its own keeps its own
-Appearance, the others share that of Settings. This checks that the views use the document's Appearance, not that of
-Settings:
+Every document takes the Appearance of Settings once, when it opens, and its Appearance item changes it for that
+document only; nothing but Settings writes the Appearance of Settings. This checks that the views use the document's
+Appearance, not that of Settings:
 - the Preview (both parts of a split Preview, and the Preview side of the single window, which is the same view):
   the inversion of the pages, the paper of pages shown light, and the drawer;
 - Experiment's Preview: inversion, paper, and its own Appearance item, which chooses through the document;
 - the Appearance item of the Preview: TSDocument checks the document's choice and chooses through the document;
-- the Appearance of Settings is read only as the fallback of a view without a document, and by the document itself.
+- the Appearance of Settings is read only as the fallback of a view without a document, and by -init of the document;
+- the Appearance of Settings is written by none of these files.
 
 --mutation NAME puts the Appearance of Settings back in one place, and the checks must fail.
 """
@@ -38,8 +39,11 @@ MUTATIONS = {
                     'TSPreviewPaperColor(' + SETTINGS + ', NSApp.effectiveAppearance,'),
     'scrap-validate': ('scrap', 'TSValidatePreviewAppearanceChoice(item, [self experimentAppearanceMode])',
                        'TSValidatePreviewAppearanceChoice(item, ' + SETTINGS + ')'),
-    'scrap-choose': ('scrap', '    if (self.chooseAppearanceMode) self.chooseAppearanceMode(sender.tag);\n    else [SUD',
-                     '    [SUD'),
+    'scrap-choose': ('scrap', '    if (self.chooseAppearanceMode) self.chooseAppearanceMode(sender.tag);\n',
+                     '    [SUD setInteger:sender.tag forKey:TSPreviewAppearanceModeKey];\n'),
+    'theme-mode-settings': ('theme', '    return self.previewAppearance;', '    return [SUD integerForKey: TSPreviewAppearanceModeKey];'),
+    'theme-choose-writes': ('theme', '    self.previewAppearance = mode;\n', '    self.previewAppearance = mode;\n    [SUD setInteger: mode forKey: TSPreviewAppearanceModeKey];\n'),
+    'doc-init-missing': ('doc', '    NSInteger appearance = [SUD integerForKey: TSPreviewAppearanceModeKey];\n', '    NSInteger appearance = TSPreviewAppearanceSystem;\n'),
     'scrap-no-document': ('scrap', 'return self.appearanceMode ? self.appearanceMode() : ', 'return '),
     'scrapdoc-mode': ('scrapdoc', '    scrapPDFKitView.appearanceMode = ', '    // scrapPDFKitView.appearanceMode = '),
     'scrapdoc-choose': ('scrapdoc', '    scrapPDFKitView.chooseAppearanceMode = ', '    // scrapPDFKitView.chooseAppearanceMode = '),
@@ -71,6 +75,9 @@ REQUIRED = [
     ('doc', 'TSValidatePreviewAppearanceChoice(anItem, [self previewAppearanceMode])'),
     ('scrap', 'TSValidatePreviewAppearanceChoice(item, [self experimentAppearanceMode])'),
     ('toolbar', '- (void)changePreviewAppearance:(NSMenuItem *)sender\n{\n    [self choosePreviewAppearance:sender.tag];\n}'),
+    # The document takes the Appearance of Settings when it opens, and keeps its own from then on.
+    ('doc', '    NSInteger appearance = [SUD integerForKey: TSPreviewAppearanceModeKey];\n'),
+    ('theme', '- (NSInteger) previewAppearanceMode\n{\n    return self.previewAppearance;\n}'),
 ]
 for which, snippet in REQUIRED:
     if snippet not in texts[which]:
@@ -89,15 +96,14 @@ def method(text, signature):
     end = text.find('\n}\n', start)
     return text[start:end]
 
-# Where the Appearance of Settings may still be read: the fallback of a view without a document, and the document's
-# own -previewAppearanceMode and -followThemeWithPreviewAppearance, and -previewWindowTheme:, which shows a theme
-# highlighted in the Theme menu with the Appearance that choosing it would give.
+# Where the Appearance of Settings may still be read: the fallback of a view without a document, and -init of the
+# document, which opens with it.
 allowed = {
     'pdf': ['- (NSInteger)previewAppearanceMode'],
     'scrap': ['- (NSInteger)experimentAppearanceMode'],
     'scrapdoc': ['- (void) tryScrap:(id)sender'],
-    'theme': ['- (NSInteger) previewAppearanceMode', '- (void) followThemeWithPreviewAppearance', '- (void) previewWindowTheme:'],
-    'doc': [], 'toolbar': [],
+    'theme': [],
+    'doc': ['- (id)init'], 'toolbar': [],
 }
 read = re.compile(r'\[SUD integerForKey: ?TSPreviewAppearanceModeKey\]')
 for which, text in texts.items():
@@ -107,12 +113,10 @@ for which, text in texts.items():
         inside = any(span and text.find(span) <= m.start() < text.find(span) + len(span) for span in spans)
         if not inside:
             problems.append(f'{FILES[which]}:{line}: reads the Appearance of Settings instead of the document\'s')
-for which in ('pdf', 'scrap', 'scrapdoc', 'doc', 'toolbar'):
-    for m in re.finditer(r'\[SUD setInteger:[^\]]*TSPreviewAppearanceModeKey\]', texts[which]):
+for which in FILES:
+    for m in re.finditer(r'\[SUD setInteger: ?[^\]]*TSPreviewAppearanceModeKey\]', texts[which]):
         line = texts[which][:m.start()].count('\n') + 1
-        ok = which == 'scrap' and 'else [SUD setInteger:sender.tag forKey:TSPreviewAppearanceModeKey]' in texts[which][m.start() - 6:m.end() + 1]
-        if not ok:
-            problems.append(f'{FILES[which]}:{line}: writes the Appearance of Settings past the document')
+        problems.append(f'{FILES[which]}:{line}: writes the Appearance of Settings past the document')
 
 for p in problems:
     print('FAIL:', p)
