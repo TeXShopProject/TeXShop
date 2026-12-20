@@ -4,7 +4,7 @@
 //
 //  Preview › Combine Spreads (#81): the folders the combined PDFs are written in, their names, and the
 //  run of pdfTeX that writes one. A combined PDF is a temporary file: it lives in a folder of its own
-//  under $TMPDIR, which goes away when its window closes; File › Save As keeps a copy.
+//  under $TMPDIR, which goes away when its window closes; File › Save To keeps a copy.
 //  None of this knows a window or a document, so that the tests run it as the app does.
 //
 
