@@ -33,12 +33,54 @@ NSString *TSSpreadCombinePDFTeXInFolder(NSString *folder)
     return access(path.fileSystemRepresentation, X_OK) == 0 ? path : nil;
 }
 
+// A folder only the user may change: the user's or the system's, nobody else may write in it (a
+// shared folder with the sticky bit lets nobody else rename or remove what is the user's), and it has
+// no access list.
+static BOOL TSSpreadCombineFolderIsPrivate(NSString *path, BOOL stickyAllowed)
+{
+    struct stat info;
+    if (lstat(path.fileSystemRepresentation, &info) != 0 || !S_ISDIR(info.st_mode) || (info.st_uid != getuid() && info.st_uid != 0))
+        return NO;
+    if ((info.st_mode & 022) && !(stickyAllowed && (info.st_mode & S_ISVTX)))
+        return NO;
+    acl_t list = acl_get_link_np(path.fileSystemRepresentation, ACL_TYPE_EXTENDED);
+    if (list == NULL)
+        return errno == ENOENT;
+    acl_entry_t entry;
+    BOOL listed = acl_get_entry(list, ACL_FIRST_ENTRY, &entry) == 0;
+    acl_free(list);
+    return !listed;
+}
+
+// The temporary folder: TMPDIR, or that of the system. Used only when it and every folder above it can
+// be changed by the user alone (or the system).
+static NSString *TSSpreadCombineTemporaryFolder(void)
+{
+    static NSString *chosen;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        const char *tmp = getenv("TMPDIR");
+        NSString *given = tmp && tmp[0] == '/' ? [NSFileManager.defaultManager stringWithFileSystemRepresentation:tmp length:strlen(tmp)] : NSTemporaryDirectory();
+        char real[PATH_MAX];
+        NSString *resolved = given && realpath(given.fileSystemRepresentation, real)
+            ? [NSFileManager.defaultManager stringWithFileSystemRepresentation:real length:strlen(real)] : nil;
+        BOOL private = resolved != nil;
+        struct stat info;
+        // The folder itself is the user's alone.
+        private = private && lstat(resolved.fileSystemRepresentation, &info) == 0 && info.st_uid == getuid() &&
+            TSSpreadCombineFolderIsPrivate(resolved, NO);
+        for (NSString *above = resolved.stringByDeletingLastPathComponent; private && above.length > 1; above = above.stringByDeletingLastPathComponent)
+            private = TSSpreadCombineFolderIsPrivate(above, YES);
+        chosen = private ? resolved : nil;
+    });
+    return chosen;
+}
+
 NSURL *TSSpreadCombineRoot(void)
 {
     NSString *identifier = NSBundle.mainBundle.bundleIdentifier ?: @"TeXShop";
-    // TMPDIR as the process has it, which is the folder of NSTemporaryDirectory unless set otherwise.
-    const char *tmp = getenv("TMPDIR");
-    NSString *temporary = tmp && tmp[0] == '/' ? [NSFileManager.defaultManager stringWithFileSystemRepresentation:tmp length:strlen(tmp)] : NSTemporaryDirectory();
+    // With no folder of the user's alone, a root that never opens.
+    NSString *temporary = TSSpreadCombineTemporaryFolder() ?: @"/nonexistent";
     NSString *path = [[temporary stringByAppendingPathComponent:identifier] stringByAppendingPathComponent:@"Combined PDFs"];
     return [NSURL fileURLWithPath:path isDirectory:YES];
 }
@@ -78,6 +120,11 @@ static int TSSpreadCombineOpenRoot(BOOL make)
     close(top);
     if (application < 0)
         return -1;
+    struct stat folderInfo;
+    if (fstat(application, &folderInfo) != 0 || (folderInfo.st_mode & 022)) {
+        close(application);
+        return -1;
+    }
     int rootFolder = TSSpreadCombineOpenOwnFolder(application, root.lastPathComponent.fileSystemRepresentation, make);
     close(application);
     if (rootFolder < 0)
@@ -91,9 +138,10 @@ static int TSSpreadCombineOpenRoot(BOOL make)
         fchmod(rootFolder, 0700);
     }
     struct stat info;
-    acl_t list = acl_get_fd(rootFolder);
+    acl_t list = acl_get_fd_np(rootFolder, ACL_TYPE_EXTENDED);
     acl_entry_t entry;
-    BOOL listed = list && acl_get_entry(list, ACL_FIRST_ENTRY, &entry) == 0;
+    // No list, or one with no entry; a list that cannot be read counts as one.
+    BOOL listed = list ? acl_get_entry(list, ACL_FIRST_ENTRY, &entry) == 0 : errno != ENOENT;
     if (list)
         acl_free(list);
     if (listed || fstat(rootFolder, &info) != 0 || (info.st_mode & 077) != 0) {
