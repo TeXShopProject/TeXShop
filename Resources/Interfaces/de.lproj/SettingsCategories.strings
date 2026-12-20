@@ -46,6 +46,8 @@
 "catalog.general.1.0.note" = "Vorgabe für neue Dokumente. Für geöffnete Dokumente das Menü verwenden.";
 "catalog.general.1.1.title" = "Quelltextposition im gemeinsamen Fenster";
 "catalog.general.1.2.title" = "Neue Fenster als Tabs öffnen";
+"group.general.7.title" = "Beim Öffnen eines Dokuments";
+"catalog.general.7.0.title" = "Vollständigen Pfad in Fenstertiteln anzeigen";
 "group.general.2.title" = "Fensterpositionen";
 "catalog.general.2.0.title" = "Quelltext";
 "catalog.general.2.0.button" = "Aktuelle Position merken";
@@ -248,6 +250,10 @@
 "catalog.preview.0.2.title" = "Vergrößerung";
 "catalog.preview.0.2.unit" = "%";
 "catalog.preview.0.3.title" = "Standard-Mausmodus";
+"catalog.preview.0.9.title" = "Erscheinungsbild";
+"catalog.preview.0.9.system" = "System";
+"catalog.preview.0.9.light" = "Hell";
+"catalog.preview.0.9.dark" = "Dunkel";
 "catalog.preview.0.4.title" = "Beim Scrollen nicht umblättern";
 "catalog.preview.0.4.note" = "Bei „Einzelseite“ und „Doppelseite“ hält das Scrollen mit dem Mausrad oder dem Trackpad am oberen und unteren Rand der Seite an.";
 "catalog.preview.0.5.title" = "Mit den Pfeiltasten links und rechts immer umblättern";

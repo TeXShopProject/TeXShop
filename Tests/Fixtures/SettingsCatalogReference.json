@@ -84,6 +84,18 @@
      ]
     },
     {
+     "title": "書類を開いたときの状態",
+     "rows": [
+      {
+       "kind": "switch",
+       "title": "ウインドウのタイトルにフルパスを表示",
+       "src": [
+        "new:full-path-titles"
+       ]
+      }
+     ]
+    },
+    {
      "title": "ウインドウの位置",
      "rows": [
       {
@@ -1452,6 +1464,18 @@
        ],
        "src": [
         "345"
+       ]
+      },
+      {
+       "kind": "popup",
+       "title": "外観",
+       "choices": [
+        "システム",
+        "ライト",
+        "ダーク"
+       ],
+       "src": [
+        "new:preview-appearance"
        ]
       },
       {

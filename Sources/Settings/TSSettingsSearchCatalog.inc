@@ -22,6 +22,8 @@ add(TSSettingsCategoryGeneral, @"row.catalog.general.0.1", @"SettingsCategories"
 add(TSSettingsCategoryGeneral, @"row.catalog.general.0.1", @"SettingsCategories", @"catalog.general.0.1.note", TSSettingsSearchWeightDescription);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.1", @"SettingsCategories", @"catalog.general.1.1.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsCategories", @"catalog.general.1.2.title", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryGeneral, @"heading.group.general.7", @"SettingsCategories", @"group.general.7.title", TSSettingsSearchWeightHeading);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.7.0", @"SettingsCategories", @"catalog.general.7.0.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryGeneral, @"heading.group.general.2", @"SettingsCategories", @"group.general.2.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.2.0", @"SettingsCategories", @"catalog.general.2.0.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.2.0", @"SettingsCategories", @"catalog.general.2.0.button", TSSettingsSearchWeightChoice);
@@ -221,6 +223,10 @@ add(TSSettingsCategoryPreview, @"row.catalog.preview.0.1", @"SettingsCategories"
 add(TSSettingsCategoryPreview, @"row.catalog.preview.0.2", @"SettingsCategories", @"catalog.preview.0.2.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.0.2", @"SettingsCategories", @"catalog.preview.0.2.unit", TSSettingsSearchWeightDescription);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.0.3", @"SettingsCategories", @"catalog.preview.0.3.title", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryPreview, @"row.catalog.preview.0.9", @"SettingsCategories", @"catalog.preview.0.9.title", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryPreview, @"row.catalog.preview.0.9", @"SettingsCategories", @"catalog.preview.0.9.system", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryPreview, @"row.catalog.preview.0.9", @"SettingsCategories", @"catalog.preview.0.9.light", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryPreview, @"row.catalog.preview.0.9", @"SettingsCategories", @"catalog.preview.0.9.dark", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.0.6", @"SettingsCategories", @"catalog.preview.0.6.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.1.0", @"SettingsCategories", @"catalog.preview.1.0.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.1.0", @"SettingsCategories", @"catalog.preview.1.2.title", TSSettingsSearchWeightDescription);

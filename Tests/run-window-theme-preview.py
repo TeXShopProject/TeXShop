@@ -4,13 +4,13 @@
 Builds the production TSWindowTheme.m (the delegate of the Theme menus) and TSDocument (WindowTheme) on a stand-in
 document, opens nothing, and drives the delegate as AppKit does while a Theme menu (the toolbar item, or Source › Theme)
 is open, and checks:
-- highlighting a theme shows it in the document's windows at once (source colors, Experiment, the Appearance of the
-  Preview as choosing it would give), without choosing it: the checked item stays the theme in use;
+- highlighting a theme shows it in the document's windows at once (source colors, Experiment), without choosing it,
+  and leaves the Appearance of the Preview alone (Issue #117): the checked item stays the theme in use;
 - Default Theme previews the themes of Settings; a separator, Edit Themes…, nothing highlighted, a disabled item and a
   theme that cannot be read show what the document had;
-- closing the menu without a choice gives the document back exactly what it had (theme, colors, own Appearance);
+- closing the menu without a choice gives the document back exactly what it had (theme, colors), its Appearance kept;
 - choosing an item after the menu closed (as AppKit sends it) commits it as before, whether the menu's restoring comes
-  before or after the choice, with the Appearance that choosing it without a preview gives;
+  before or after the choice, its Appearance kept;
 - nothing is written to the defaults while previewing.
 
 --mutation NAME breaks a production line, and the checks must fail.
@@ -31,12 +31,12 @@ MUTATIONS = {
     'choice-reverted': ('window', '    [self endWindowThemePreview];\n    NSDictionary *colors = title != nil', '    NSDictionary *colors = title != nil'),
     # A separator or Edit Themes… previews Default Theme instead of what the document had.
     'separator-previews-default': ('theme', '    else\n        [target endWindowThemePreview];\n', '    else\n        [target previewWindowTheme:nil];\n'),
-    # The own Appearance of the Preview is not given back.
-    'appearance-not-restored': ('window', '    [self showWindowTheme: before[TSWindowThemeBeforeTitle] colors: before[TSWindowThemeBeforeColors] previewAppearance: before[TSWindowThemeBeforeAppearance]];',
-                                '    [self showWindowTheme: before[TSWindowThemeBeforeTitle] colors: before[TSWindowThemeBeforeColors] previewAppearance: self.ownPreviewAppearance];'),
+    # Previewing a theme changes the Appearance of the Preview.
+    'preview-changes-appearance': ('window', '    [self updateExperimentThemeColors];\n}\n\n- (NSInteger) previewAppearanceMode',
+                                   '    [self updateExperimentThemeColors];\n    self.previewAppearance = TSPreviewAppearanceLight;\n}\n\n- (NSInteger) previewAppearanceMode'),
     # Previewing writes the Appearance of Settings.
-    'preview-writes-defaults': ('window', '    [self showWindowTheme: title colors: colors previewAppearance: appearance];\n}',
-                                '    [SUD setInteger: appearance.integerValue forKey: TSPreviewAppearanceModeKey];\n    [self showWindowTheme: title colors: colors previewAppearance: appearance];\n}'),
+    'preview-writes-defaults': ('window', '    [self showWindowTheme: title colors: colors];\n}',
+                                '    [SUD setInteger: TSPreviewAppearanceDark forKey: TSPreviewAppearanceModeKey];\n    [self showWindowTheme: title colors: colors];\n}'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -119,7 +119,7 @@ static void TSTestRemoveObject(id self, SEL _cmd, NSString *key) { Writes++; ((v
 @property (strong) Experiment *myPDFKitView, *myPDFKitView2;
 @property (strong) MyPDFView *imageView;
 - (id)pdfView;
-@property (strong) NSNumber *ownPreviewAppearance;
+@property NSInteger previewAppearance;
 @property (strong) NSDictionary *applied;
 @property NSInteger applications;
 - (void)changeColorsUsingDictionary:(NSDictionary *)d;
@@ -171,6 +171,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     doc.experimentConsole = [Experiment new]; doc.experimentConsole.isWindowLoaded = YES;
     doc.myPDFKitView = [Experiment new]; doc.myPDFKitView2 = [Experiment new]; doc.imageView = [MyPDFView new];
     [SUD setInteger:TSPreviewAppearanceLight forKey:TSPreviewAppearanceModeKey];
+    doc.previewAppearance = TSPreviewAppearanceLight; // as -[TSDocument init] does
     KeyWindow = doc->textWindow;
     Target = doc;
 
@@ -200,7 +201,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     [doc chooseWindowTheme:dracula];
     [doc choosePreviewAppearance:TSPreviewAppearanceDark];
     NSDictionary *chosenColors = doc.windowThemeColors;
-    Check([doc.windowThemeTitle isEqual:@"Dracula"] && [Shown(doc) isEqual:@"Dracula"] && [doc.ownPreviewAppearance isEqual:@(TSPreviewAppearanceDark)], @"the document starts with Dracula, Preview Dark");
+    Check([doc.windowThemeTitle isEqual:@"Dracula"] && [Shown(doc) isEqual:@"Dracula"] && doc.previewAppearanceMode == TSPreviewAppearanceDark, @"the document starts with Dracula, Preview Dark");
     NSInteger writes = Writes;
 
     // Highlighting shows the theme at once.
@@ -210,16 +211,16 @@ int main(int argc, char **argv) { @autoreleasepool {
     highlight(solarized);
     Check([Shown(doc) isEqual:@"Solarized"] && [[doc themeColorsForDark:YES][@"Title"] isEqual:@"Solarized"], @"highlighting Solarized shows it in the source at once");
     Check(doc->scrapTextView.updates > experiment, @"Experiment shows it too");
-    Check([doc.ownPreviewAppearance isEqual:@(TSPreviewAppearanceDark)], @"another theme keeps the own Appearance, as choosing it would");
+    Check(doc.previewAppearanceMode == TSPreviewAppearanceDark, @"another theme keeps the Appearance, as choosing it would");
     [doc validateWindowThemeItem:dracula]; [doc validateWindowThemeItem:solarized];
     Check(dracula.state == NSControlStateValueOn && solarized.state == NSControlStateValueOff, @"the theme in use stays checked while another is previewed");
     NSInteger appearances = doc.myPDFKitView.appearances;
     highlight(standard);
     Check([Shown(doc) isEqual:@"LiteTheme"] && doc.windowThemeColors == nil, @"highlighting Default Theme shows the theme of Settings");
-    Check(doc.ownPreviewAppearance == nil && doc.previewAppearanceMode == TSPreviewAppearanceLight && doc.myPDFKitView.appearances > appearances,
-          @"Default Theme shows the Preview with the Appearance of Settings");
+    Check(doc.previewAppearanceMode == TSPreviewAppearanceDark && doc.myPDFKitView.appearances == appearances,
+          @"Default Theme leaves the Appearance of the Preview alone");
     highlight(solarized);
-    Check([Shown(doc) isEqual:@"Solarized"] && [doc.ownPreviewAppearance isEqual:@(TSPreviewAppearanceDark)], @"back on Solarized after Default Theme: the Appearance it had, not that of Settings");
+    Check([Shown(doc) isEqual:@"Solarized"] && doc.previewAppearanceMode == TSPreviewAppearanceDark, @"back on Solarized after Default Theme: the Appearance it had");
     highlight(separator);
     Check([Shown(doc) isEqual:@"Dracula"] && [doc.windowThemeTitle isEqual:@"Dracula"], @"a separator shows what the document had");
     highlight(solarized); highlight(edit);
@@ -241,7 +242,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     close();
     Drain();
     Check([doc.windowThemeTitle isEqual:@"Dracula"] && doc.windowThemeColors == chosenColors && [Shown(doc) isEqual:@"Dracula"], @"closing without a choice gives back the theme");
-    Check([doc.ownPreviewAppearance isEqual:@(TSPreviewAppearanceDark)] && doc.myPDFKitView.appearances > appearances, @"and the own Appearance of the Preview, shown again");
+    Check(doc.previewAppearanceMode == TSPreviewAppearanceDark && doc.myPDFKitView.appearances == appearances, @"and the Appearance of the Preview is as it was, not drawn again");
     Check(Writes == writes, @"no defaults are written by closing either");
     NSInteger applications = doc.applications;
     highlight(nil); close(); Drain();
@@ -253,23 +254,23 @@ int main(int argc, char **argv) { @autoreleasepool {
     [doc chooseWindowTheme:solarized];
     Drain();
     Check([doc.windowThemeTitle isEqual:@"Solarized"] && [Shown(doc) isEqual:@"Solarized"], @"a theme chosen is kept after the menu closed");
-    Check([doc.ownPreviewAppearance isEqual:@(TSPreviewAppearanceDark)], @"with the own Appearance that choosing it without a preview gives");
+    Check(doc.previewAppearanceMode == TSPreviewAppearanceDark, @"with the Appearance the document had");
     [doc validateWindowThemeItem:solarized];
     Check(solarized.state == NSControlStateValueOn, @"the chosen theme is checked");
     // The restoring may also come before the choice.
     highlight(dracula); close(); Drain();
     Check([Shown(doc) isEqual:@"Solarized"], @"closed without a choice: Solarized again");
     highlight(standard); close(); Drain(); [doc useDefaultTheme:standard];
-    Check(doc.windowThemeTitle == nil && [Shown(doc) isEqual:@"LiteTheme"] && doc.ownPreviewAppearance == nil, @"Default Theme chosen after the restoring is kept");
+    Check(doc.windowThemeTitle == nil && [Shown(doc) isEqual:@"LiteTheme"] && doc.previewAppearanceMode == TSPreviewAppearanceDark, @"Default Theme chosen after the restoring is kept");
 
-    // A document that follows Settings: previewing a theme starts its own Appearance from Settings, and closing gives it up.
+    // A document that follows the themes of Settings: previewing and choosing a theme keep its Appearance.
     writes = Writes;
     highlight(dracula);
-    Check([Shown(doc) isEqual:@"Dracula"] && [doc.ownPreviewAppearance isEqual:@(TSPreviewAppearanceLight)], @"a document without its own theme previews Dracula with the Appearance of Settings");
+    Check([Shown(doc) isEqual:@"Dracula"] && doc.previewAppearanceMode == TSPreviewAppearanceDark, @"a document without its own theme previews Dracula with its Appearance");
     close(); Drain();
-    Check(doc.windowThemeTitle == nil && doc.windowThemeColors == nil && doc.ownPreviewAppearance == nil && [Shown(doc) isEqual:@"LiteTheme"], @"and goes back to the themes of Settings");
+    Check(doc.windowThemeTitle == nil && doc.windowThemeColors == nil && doc.previewAppearanceMode == TSPreviewAppearanceDark && [Shown(doc) isEqual:@"LiteTheme"], @"and goes back to the themes of Settings");
     highlight(dracula); close(); [doc chooseWindowTheme:dracula]; Drain();
-    Check([doc.windowThemeTitle isEqual:@"Dracula"] && [Shown(doc) isEqual:@"Dracula"] && [doc.ownPreviewAppearance isEqual:@(TSPreviewAppearanceLight)], @"choosing the previewed theme commits it");
+    Check([doc.windowThemeTitle isEqual:@"Dracula"] && [Shown(doc) isEqual:@"Dracula"] && doc.previewAppearanceMode == TSPreviewAppearanceDark, @"choosing the previewed theme commits it");
     Check(Writes == writes, @"no defaults are written by previewing or choosing a theme");
 
     if (failures) { printf("%d failures\n", failures); return 1; }

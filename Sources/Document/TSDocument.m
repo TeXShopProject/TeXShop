@@ -361,6 +361,9 @@ withDarkColors = NO;
     
     self.docUseAnnotationMenu = NO;
     self.previewDisplayBox = kPDFDisplayBoxCropBox;
+    // The Appearance of the Preview this document opens with (Issue #117); the Appearance item changes it for this
+    // document only.
+    self.previewAppearance = TSPreviewAppearanceModeFromDefaults(SUD);
 	
 
 	errorNumber = 0;
@@ -9707,9 +9710,9 @@ if (! useFullSplitWindow) {
 // added by Terada (- (void) changeShowFullPath:)
 - (void) changeShowFullPath: sender
 {
+    // This document's windows only, while it is open; Settings › General decides how documents open (Issue #117).
     showFullPath = ! showFullPath;
 	[self fixShowFullPathButton];
-	[SUD setBool:showFullPath forKey:ShowFullPathEnabledKey];
 	[self.standardController synchronizeWindowTitleWithDocumentName];
 	if ([self.windowControllers containsObject: self.splitController])
 		[self.splitController synchronizeWindowTitleWithDocumentName];
