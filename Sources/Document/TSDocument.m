@@ -5373,6 +5373,9 @@ if ( ! skipTextWindow) {
         switch ([SUD integerForKey:DocumentWindowPosModeKey])
         {
             case DocumentWindowPosSave:
+                // The frame of the nib is too narrow for the toolbar: a first window takes one of its own (#115).
+                if (! TSHasSavedFrame(DocumentWindowNameKey) && NSScreen.mainScreen != nil)
+                    TSWindowGiveFirstFrame(textWindow, TSFirstSourceFrame(NSScreen.mainScreen.visibleFrame));
                 [textWindow setFrameAutosaveName:DocumentWindowNameKey];
                 // added by Terada (from this line)
                 activeTextWindow = [[TSWindowManager sharedInstance] activeTextWindow];
@@ -5415,6 +5418,9 @@ if ( ! skipTextWindow) {
     {
         case PdfWindowPosSave:
             [pdfWindow setFrameAutosaveName:PdfWindowNameKey];
+            // Beside the first source window (#115).
+            if (! TSHasSavedFrame(PdfKitWindowNameKey) && NSScreen.mainScreen != nil)
+                TSWindowGiveFirstFrame(self.pdfKitWindow, TSFirstPreviewFrame(NSScreen.mainScreen.visibleFrame));
             [self.pdfKitWindow setFrameAutosaveName:PdfKitWindowNameKey];
             [self cascadePdfKitWindowFromFrontPreview];
             break;

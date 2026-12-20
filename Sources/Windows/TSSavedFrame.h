@@ -65,4 +65,65 @@ static inline NSString * _Nullable TSWindowSavedFrameKey(NSWindow * _Nullable wi
     return window.frameAutosaveName.length > 0 ? [@"NSWindow Frame " stringByAppendingString:window.frameAutosaveName] : nil;
 }
 
+// The frames a source window and its preview take while no frame of theirs is saved, as on the first launch,
+// in the visible frame of a screen: side by side at its top, the pair centered when there is room. The source
+// is wide enough for every item of its default toolbar in every language of TeXShop (767 points in German
+// and Spanish in 6.01, #115); the preview takes what is left, between a width it needs and one it is given
+// at most, and covers the right of the source on a screen too narrow for both.
+static const CGFloat TSFirstSourceWidth = 780, TSFirstPreviewMinWidth = 600, TSFirstPreviewMaxWidth = 800;
+static const CGFloat TSFirstFrameMaxHeight = 1000, TSFirstFrameMargin = 20;
+
+static inline CGFloat TSFirstPreviewWidth(CGFloat room, CGFloat sourceWidth)
+{
+    return MIN(MIN(TSFirstPreviewMaxWidth, MAX(TSFirstPreviewMinWidth, room - sourceWidth)), room);
+}
+
+static inline NSRect TSFirstSourceFrame(NSRect visibleFrame)
+{
+    CGFloat room = MAX(NSWidth(visibleFrame) - 2 * TSFirstFrameMargin, 0);
+    CGFloat sourceWidth = MIN(TSFirstSourceWidth, room);
+    CGFloat previewWidth = TSFirstPreviewWidth(room, sourceWidth);
+    CGFloat height = MIN(TSFirstFrameMaxHeight, MAX(NSHeight(visibleFrame) - 2 * TSFirstFrameMargin, 0));
+    CGFloat x = NSMinX(visibleFrame) + TSFirstFrameMargin + MAX((room - sourceWidth - previewWidth) / 2, 0);
+    return NSMakeRect(round(x), round(NSMaxY(visibleFrame) - TSFirstFrameMargin - height), sourceWidth, height);
+}
+
+static inline NSRect TSFirstPreviewFrame(NSRect visibleFrame)
+{
+    NSRect source = TSFirstSourceFrame(visibleFrame);
+    CGFloat room = MAX(NSWidth(visibleFrame) - 2 * TSFirstFrameMargin, 0);
+    CGFloat width = TSFirstPreviewWidth(room, NSWidth(source));
+    CGFloat x = MIN(NSMaxX(source), NSMaxX(visibleFrame) - TSFirstFrameMargin - width);
+    return NSMakeRect(round(x), NSMinY(source), width, NSHeight(source));
+}
+
+// Whether a frame is saved under the autosave name.
+static inline BOOL TSHasSavedFrame(NSString *autosaveName)
+{
+    return [NSUserDefaults.standardUserDefaults objectForKey:[@"NSWindow Frame " stringByAppendingString:autosaveName]] != nil;
+}
+
+static inline const void *TSFirstFrameAssociationKey(void)
+{
+    SEL key = sel_registerName("TSFirstFrameKey");
+    return (const void *)key;
+}
+
+// Gives a window that has no saved frame the frame it takes once it has its toolbar: the toolbar would
+// make a frame given before it taller (#71).
+static inline void TSWindowGiveFirstFrame(NSWindow * _Nullable window, NSRect frame)
+{
+    if (window != nil)
+        objc_setAssociatedObject(window, TSFirstFrameAssociationKey(), [NSValue valueWithRect:frame], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static inline void TSWindowTakeFirstFrame(NSWindow * _Nullable window)
+{
+    NSValue *frame = window == nil ? nil : objc_getAssociatedObject(window, TSFirstFrameAssociationKey());
+    if (frame == nil)
+        return;
+    objc_setAssociatedObject(window, TSFirstFrameAssociationKey(), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [window setFrame:frame.rectValue display:NO];
+}
+
 NS_ASSUME_NONNULL_END
