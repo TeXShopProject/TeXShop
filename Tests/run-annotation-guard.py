@@ -46,6 +46,7 @@ names = ['- (NSArray<NSURL *> *)annotationForbiddenURLs', '- (NSString *)annotat
          '- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive cancellable:',
          '- (BOOL)annotationModelMayBeDiscardedWithToken:', '- (void)revokeAnnotationDiscardWithToken:',
          '- (void)saveAnnotationsOfModel:']
+names += ['- (BOOL)annotationRefusesURL:']
 names += ['- (BOOL)keepAnnotatedPDFAfterTypesetAtPath:', '- (void)endTypesetAnnotationLock']
 # refreshpdf of a script, also for an Illustrator file shown as a PDF.
 names += ['- (BOOL)annotationsUnsaved', 'static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)', '- (void)refuseScriptCommandForAnnotations:',
@@ -147,6 +148,9 @@ REQUESTCLASS
 @end
 @implementation Command
 @end
+// Preview > Open Combined Spreads (#81): no combined PDFs in this test.
+static inline BOOL TSSpreadCombineURLIsTemporary(NSURL *url) { (void)url; return NO; }
+static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url; }
 @interface TSDocument : NSObject {
 @public
     NSMutableArray<NSURL *> *_annotationRescueURLs;
@@ -173,7 +177,22 @@ REQUESTCLASS
 @property NSUInteger externalPDFGeneration, commits;
 @property (copy) NSString *externalPDFPendingSignature;
 @end
+@interface TSDocument (SpreadCombineStubs)
+@property (nonatomic, readonly) BOOL isSpreadCombineResult;
+@property (nonatomic, copy) NSArray<NSURL *> *spreadCombineOriginFiles;
+- (NSURL *)spreadCombineSaveFolder;
+- (BOOL)spreadCombineRefusesURL:(NSURL *)url;
+- (BOOL)annotationRefusesURL:(NSURL *)url;
+- (void)cancelSpreadCombineJob;
+@end
+
 @implementation TSDocument
+- (BOOL)isSpreadCombineResult { return NO; }
+- (NSArray<NSURL *> *)spreadCombineOriginFiles { return @[]; }
+- (void)setSpreadCombineOriginFiles:(NSArray<NSURL *> *)files { (void)files; }
+- (NSURL *)spreadCombineSaveFolder { return nil; }
+- (BOOL)spreadCombineRefusesURL:(NSURL *)url { (void)url; return NO; }
+- (void)cancelSpreadCombineJob {}
 - (NSString *)previewPDFPath { return self.pdfPath; }
 - (BOOL)documentIsPDF { return self.isPDF; }
 - (BOOL)annotationTextPending { return self.textPending; }

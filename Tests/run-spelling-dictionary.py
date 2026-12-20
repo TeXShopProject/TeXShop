@@ -131,6 +131,9 @@ static NSMutableArray *documentsForTest;
 + (instancetype)sharedDocumentController;
 @property (readonly) NSArray *documents;
 @end
+// Preview > Open Combined Spreads (#81): no combined PDFs in this test.
+static inline BOOL TSSpreadCombineURLIsTemporary(NSURL *url) { (void)url; return NO; }
+static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url; }
 @implementation TSDocumentController
 + (instancetype)sharedDocumentController { static TSDocumentController *c; if (!c) c = [TSDocumentController new]; return c; }
 - (NSArray *)documents { return [documentsForTest copy]; }
@@ -167,6 +170,7 @@ static BOOL g_canRegisterCommandCompletion;
     NSInteger _ownTextFile;
 }
 @property (retain) NSString *spellLanguage;
+@property (retain) NSURL *fileURL;
 @property BOOL automaticSpelling;
 @property BOOL spellLanguageFollowsDefault;
 @property (copy) NSString *appliedSpellLanguage;

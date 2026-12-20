@@ -161,13 +161,23 @@ def main():
             j = text.rfind('\\end')
             return text[:i] + text[j:] if i > 0 else text
 
-        mutations = [('a pair left out', ('lr', '1', '0', 'crop', turn_sets[3], 'all'), drop_last_pair),
+        def black_line_in_space(text):   # a black line 1 bp wide in the space beside the cover
+            return text.replace('\\shipout\\vbox to', '\\shipout\\vbox to', 1).replace(
+                '\\hss}}\n\\immediate', '\\pdfliteral page{0 g 419 0 1 595 re f}\\hss}}\n\\immediate', 1)
+
+        def black_spot(text):   # a black square of 10 bp inside a page
+            return text.replace('\\hss}}\n\\immediate', '\\pdfliteral page{0 g 500 300 10 10 re f}\\hss}}\n\\immediate', 1)
+
+        mutations = [('a black line in the space beside the cover', ('lr', '1', '0', 'media', ','.join(['0'] * 9), 'all'), black_line_in_space),
+                     ('a black spot inside a page', ('lr', '0', '0', 'media', ','.join(['0'] * 9), 'all'), black_spot),
+                     ('a pair left out', ('lr', '1', '0', 'crop', turn_sets[3], 'all'), drop_last_pair),
                      ('a page moved by 1 bp', ('lr', '0', '0', 'crop', turn_sets[0], 'all'), shift),
                      ('a clip 1 bp short', ('tb', '1', '0', 'crop', turn_sets[1], 'all'), clip_short),
                      ('the pages of a pair swapped', ('lr', '0', '0', 'media', turn_sets[2], 'all'), swap_pair)]
         for name, case, mutate in mutations:
             problem = combine(case, mutate)
-            if problem is None or problem == 'mutation did not apply':
+            # Caught by a check of the probe, not by pdfTeX or a failure elsewhere.
+            if problem is None or problem == 'mutation did not apply' or 'FAIL' not in problem:
                 failures += 1
                 print(f'FAIL: mutation not detected: {name} ({problem or "passed"})')
             else:

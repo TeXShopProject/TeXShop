@@ -246,8 +246,12 @@ static TSOwnTextFileKind TSOwnTextFileForURL(NSURL *url)
 static NSArray *TSShareableItems(NSArray *items)
 {
     NSMutableArray *shared = [NSMutableArray arrayWithCapacity:items.count];
-    for (id item in items)
-        [shared addObject:[item isKindOfClass:[NSURL class]] ? TSSpreadCombineShareableURL(item) : item];
+    for (id item in items) {
+        // A combined PDF that cannot be copied is not handed on.
+        id handed = [item isKindOfClass:[NSURL class]] ? TSSpreadCombineShareableURL(item) : item;
+        if (handed)
+            [shared addObject:handed];
+    }
     return shared;
 }
 
@@ -4062,10 +4066,9 @@ else {
 	a description. */
 	[[TSWindowManager sharedInstance] notifyActiveTextWindowClosed];
 
-	NSURL *closedURL = self.fileURL;
 	[super close];
 	// A combined PDF goes with its window.
-	TSSpreadCombineRemoveWorkFolderOfURL(closedURL);
+	TSSpreadCombineRemoveWorkFolderOfURL(self.fileURL);
     [TSDocument applySpellingDefaultUnlessDocumentIsMain];
 	// Selections can be registered again once no command completion file is open.
 	if (_ownTextFile == TSOwnTextFileCommandCompletion)

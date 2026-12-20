@@ -18,6 +18,7 @@
  */
  
 
+#import "TSDocument-SpreadCombine.h"
 #import "MyPDFKitView.h"
 #import "globals.h"
 
@@ -70,7 +71,7 @@
   //  if ( (self.myDocument.syncMethod == 0) && (! [SUD boolForKey: TextMateSyncKey]) && (! [SUD boolForKey: OtherEditorSyncKey]))
   //      return;
     
-    if ([self.myDocument isIllustratorPreview])
+    if ([self.myDocument isIllustratorPreview] || [self.myDocument isSpreadCombineResult])
         return;
     NSPoint windowPosition = thePoint;
     NSPoint kitPosition = [self convertPoint: windowPosition fromView:nil];

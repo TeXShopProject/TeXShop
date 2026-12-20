@@ -180,6 +180,10 @@ int main(int argc, const char *argv[])
         CHECK(r.outcome == TSSpreadCombineFailed, "turned page");
         r = Run(FakeTeX(@"linked", [NSString stringWithFormat:@"ln -s '%@' job.pdf\n", goodPDF]), -1);
         CHECK(r.outcome == TSSpreadCombineFailed, "a link instead of a file");
+        r = Run(FakeTeX(@"hardlink", [NSString stringWithFormat:@"ln '%@' job.pdf\n", goodPDF]), -1);
+        CHECK(r.outcome == TSSpreadCombineFailed, "a link to another file");
+        r = Run(FakeTeX(@"crashafter", [NSString stringWithFormat:@"cp '%@' job.pdf; kill -9 $$\n", goodPDF]), -1);
+        CHECK(r.outcome == TSSpreadCombineFailed, "killed after writing");
         r = Run(FakeTeX(@"signal", @"kill -9 $$\n"), -1);
         CHECK(r.outcome == TSSpreadCombineFailed, "killed");
         r = Run([Folder stringByAppendingPathComponent:@"missing/pdftex"], -1);
@@ -204,6 +208,18 @@ int main(int argc, const char *argv[])
             CHECK(r.outcome == TSSpreadCombineSucceeded && r.progress == 2 && Exists(r.output), "real pdftex: %ld %s", (long)r.outcome, r.detail.UTF8String ?: "");
         }
         TSSpreadCombineRemoveOwnFolders();
+        // A link in place of the folders: nothing is made, changed or removed through it.
+        NSString *application = root.path.stringByDeletingLastPathComponent;
+        [NSFileManager.defaultManager removeItemAtPath:application error:NULL];
+        NSString *elsewhere = [Folder stringByAppendingPathComponent:@"elsewhere"];
+        NSString *victim = [[elsewhere stringByAppendingPathComponent:@"Combined PDFs"] stringByAppendingPathComponent:[NSString stringWithFormat:@"999999-%@", NSUUID.UUID.UUIDString]];
+        [NSFileManager.defaultManager createDirectoryAtPath:victim withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions: @0755} error:NULL];
+        chmod([elsewhere stringByAppendingPathComponent:@"Combined PDFs"].fileSystemRepresentation, 0755);
+        symlink(elsewhere.fileSystemRepresentation, application.fileSystemRepresentation);
+        TSSpreadCombineRemoveStaleFolders();
+        CHECK(Exists([NSURL fileURLWithPath:victim]), "a stale folder through a link removed");
+        CHECK(TSSpreadCombineNewWorkFolder(NULL) == nil, "a folder made through a link");
+        CHECK(stat([elsewhere stringByAppendingPathComponent:@"Combined PDFs"].fileSystemRepresentation, &info) == 0 && (info.st_mode & 0777) == 0755, "permissions changed through a link");
         printf("%s\n", failures ? "FAILED" : "OK");
         return failures ? 1 : 0;
     }

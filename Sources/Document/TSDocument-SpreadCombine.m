@@ -47,6 +47,7 @@ static NSMapTable<NSString *, TSDocument *> *TSSpreadCombineLastDocuments(void)
 @property (strong) NSWindow *sheet;
 @property (strong) NSTextField *label;
 @property (strong) NSProgressIndicator *bar;
+@property NSUInteger done;
 @end
 
 @implementation TSSpreadCombineProgress
@@ -153,6 +154,20 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     return TSSpreadCombinePDFTeX(fresh) != nil;
 }
 
+// Where an item may come from: the toolbar item of a window of this document, or the menu while the
+// Preview of this document is the key window (in one window, while the Preview side has the keyboard).
+- (BOOL)spreadCombineSenderAllowed:(id)sender
+{
+    if ([sender isKindOfClass:[NSMenuItem class]] && ((NSMenuItem *)sender).tag == TSSpreadCombineToolbarTag)
+        return YES;
+    NSWindow *key = NSApp.keyWindow;
+    if (key == nil)
+        return NO;
+    if (key == self.pdfKitWindow)
+        return YES;
+    return key == [self fullSplitWindow] && [self fullSplitFocusIsInPreview];
+}
+
 - (BOOL)validateSpreadCombineItem:(id<NSValidatedUserInterfaceItem>)item
 {
     NSInteger kind = TSSpreadCombineKindOfAction(item.action);
@@ -161,21 +176,22 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     MyPDFKitView *view = [self spreadCombineView];
     if ([(id)item isKindOfClass:[NSMenuItem class]])
         TSSpreadCombineUpdateItemImage((NSMenuItem *)item, kind, view ? view.displaysRTL : NO);
-    return [self spreadCombineAvailable:NO];
+    return [self spreadCombineSenderAllowed:item] && view.window.attachedSheet == nil && [self spreadCombineAvailable:NO];
 }
 
 #pragma mark - Running
 
-- (void)combineSpreadSideBySide:(id)sender { [self combineSpreadsOfKind:TSSpreadCombineKindSpreadSideBySide]; }
-- (void)combineSpreadTopToBottom:(id)sender { [self combineSpreadsOfKind:TSSpreadCombineKindSpreadTopToBottom]; }
-- (void)combineAllSpreadsSideBySide:(id)sender { [self combineSpreadsOfKind:TSSpreadCombineKindAllSideBySide]; }
-- (void)combineAllSpreadsTopToBottom:(id)sender { [self combineSpreadsOfKind:TSSpreadCombineKindAllTopToBottom]; }
+- (void)combineSpreadSideBySide:(id)sender { [self combineSpreadsOfKind:TSSpreadCombineKindSpreadSideBySide sender:sender]; }
+- (void)combineSpreadTopToBottom:(id)sender { [self combineSpreadsOfKind:TSSpreadCombineKindSpreadTopToBottom sender:sender]; }
+- (void)combineAllSpreadsSideBySide:(id)sender { [self combineSpreadsOfKind:TSSpreadCombineKindAllSideBySide sender:sender]; }
+- (void)combineAllSpreadsTopToBottom:(id)sender { [self combineSpreadsOfKind:TSSpreadCombineKindAllTopToBottom sender:sender]; }
 
 - (void)reportSpreadCombineFailureInWindow:(NSWindow *)window detail:(NSString *)detail
 {
     NSAlert *alert = [[NSAlert alloc] init];
     alert.messageText = NSLocalizedString(@"The combined PDF could not be created.", @"Combine Spreads failed");
-    if (detail.length)
+    // The checks TeXShop writes into the source of pdfTeX tell the user nothing.
+    if (detail.length && [detail rangeOfString:@"TSCOMBINE"].location == NSNotFound)
         alert.informativeText = detail;
     [alert addButtonWithTitle:NSLocalizedString(@"OK", @"OK")];
     if (window && window.attachedSheet == nil && window.isVisible)
@@ -184,9 +200,12 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         [alert runModal];
 }
 
-- (void)combineSpreadsOfKind:(TSSpreadCombineKind)kind
+- (void)combineSpreadsOfKind:(TSSpreadCombineKind)kind sender:(id)sender
 {
-    if (![self spreadCombineAvailable:YES]) {
+    CFAbsoluteTime started = CFAbsoluteTimeGetCurrent();
+    // pdftex is looked for once more now, and the path found is the one run.
+    NSString *pdftex = [self spreadCombineSenderAllowed:sender] && [self spreadCombineAvailable:YES] ? TSSpreadCombinePDFTeX(YES) : nil;
+    if (pdftex == nil) {
         NSBeep();
         return;
     }
@@ -217,8 +236,10 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     NSURL *input = [folder URLByAppendingPathComponent:@"input.pdf"];
     // The PDF as it is shown is the PDF written: the pages of the model, turned as they are seen.
     // A model that reads its pages from the PDF itself reads them from the file it showed.
-    NSString *sourcePath = [self previewPDFPath];
-    BOOL readsFile = model.documentURL.isFileURL && sourcePath && [model.documentURL.path isEqualToString:sourcePath];
+    // The PDF the Preview read (the name of the source may have changed since).
+    NSString *sourcePath = self.loadedPDFPath ?: [self previewPDFPath];
+    BOOL readsFile = model.documentURL.isFileURL && sourcePath &&
+        [model.documentURL.path.stringByStandardizingPath isEqualToString:sourcePath.stringByStandardizingPath];
     // An overwrite in place changes the change time of the file, even one that keeps its size and
     // modification time: the file must be the one shown, before and after it is read.
     NSString *shown = self.shownPDFSignature, *shownTime = self.shownPDFChangeTime;
@@ -260,8 +281,10 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         [originFiles addObject:[NSURL fileURLWithPath:sourcePath]];
     NSString *key = [NSString stringWithFormat:@"%@\n%ld", sourcePath ?: @"", (long)kind];
     NSUInteger target = all ? currentPair : 0;
+    // The window this one may take the place of, as it is now.
+    TSDocument *previous = [TSSpreadCombineLastDocuments() objectForKey:key];
 
-    TSSpreadCombineJob *job = [[TSSpreadCombineJob alloc] initWithPDFTeX:TSSpreadCombinePDFTeX(YES) workFolder:folder sheets:sheets
+    TSSpreadCombineJob *job = [[TSSpreadCombineJob alloc] initWithPDFTeX:pdftex workFolder:folder sheets:sheets
                                                               searchPath:[self subTaskSearchPathAddingFolder:nil] outputName:outputName];
     self.spreadCombineJob = job;
     // The progress shows after half a second, when the window has no other sheet by then.
@@ -269,12 +292,22 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     __weak TSDocument *weakSelf = self;
     __weak NSWindow *weakWindow = window;
     job.progress = ^(NSUInteger done, NSUInteger total) {
+        progress.done = done;
         progress.label.stringValue = [NSString stringWithFormat:NSLocalizedString(@"Combining Spreads %lu / %lu", @"Combine Spreads progress"),
                                       (unsigned long)done, (unsigned long)total];
         progress.bar.doubleValue = done;
     };
-    [self showSpreadCombineProgress:progress forJob:job inWindow:window after:0.5];
+    // Half a second after the click.
+    [self showSpreadCombineProgress:progress forJob:job inWindow:window after:MAX(0, 0.5 - (CFAbsoluteTimeGetCurrent() - started))];
+    // Closing the window, or quitting, stops the job.
+    __weak TSSpreadCombineJob *weakJob = job;
+    id closing = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillCloseNotification object:window queue:nil
+                                                             usingBlock:^(NSNotification *note) { [weakJob cancel]; }];
+    id quitting = [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationWillTerminateNotification object:nil queue:nil
+                                                              usingBlock:^(NSNotification *note) { [weakJob stopNow]; }];
     [job startWithCompletion:^(TSSpreadCombineOutcome outcome, NSURL *output, NSString *detail) {
+        [NSNotificationCenter.defaultCenter removeObserver:closing];
+        [NSNotificationCenter.defaultCenter removeObserver:quitting];
         TSDocument *document = weakSelf;
         if (progress.sheet) {
             [progress.sheet.sheetParent endSheet:progress.sheet];
@@ -286,7 +319,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         }
         document.spreadCombineJob = nil;
         if (outcome == TSSpreadCombineSucceeded && output)
-            [document openSpreadCombineResult:output key:key origin:origin originFiles:originFiles style:style page:target];
+            [document openSpreadCombineResult:output key:key previous:previous origin:origin originFiles:originFiles style:style page:target];
         else if (outcome == TSSpreadCombineFailed)
             [document reportSpreadCombineFailureInWindow:weakWindow detail:detail];
     }];
@@ -316,12 +349,13 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
                                                     backing:NSBackingStoreBuffered defer:YES];
     NSView *content = sheet.contentView;
     NSTextField *label = [NSTextField labelWithString:[NSString stringWithFormat:NSLocalizedString(@"Combining Spreads %lu / %lu", @"Combine Spreads progress"),
-                                                       0ul, (unsigned long)job.sheetCount]];
+                                                       (unsigned long)progress.done, (unsigned long)job.sheetCount]];
     label.frame = NSMakeRect(20, 72, 320, 18);
     NSProgressIndicator *bar = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(20, 48, 320, 16)];
     bar.indeterminate = NO;
     bar.minValue = 0;
     bar.maxValue = MAX(1, job.sheetCount);
+    bar.doubleValue = progress.done;
     NSButton *cancel = [NSButton buttonWithTitle:NSLocalizedString(@"Cancel", @"Cancel") target:job action:@selector(cancel)];
     cancel.keyEquivalent = @"\e";
     [cancel sizeToFit];
@@ -342,11 +376,10 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     [self.spreadCombineJob cancel];
 }
 
-- (void)openSpreadCombineResult:(NSURL *)output key:(NSString *)key origin:(NSURL *)origin originFiles:(NSArray<NSURL *> *)originFiles
-                          style:(NSInteger)style page:(NSUInteger)page
+- (void)openSpreadCombineResult:(NSURL *)output key:(NSString *)key previous:(TSDocument *)previous origin:(NSURL *)origin
+                    originFiles:(NSArray<NSURL *> *)originFiles style:(NSInteger)style page:(NSUInteger)page
 {
     NSMapTable<NSString *, TSDocument *> *last = TSSpreadCombineLastDocuments();
-    TSDocument *previous = [last objectForKey:key];
     [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:output display:YES
         completionHandler:^(NSDocument *opened, BOOL alreadyOpen, NSError *error) {
         if (![opened isKindOfClass:[TSDocument class]]) {
@@ -355,6 +388,8 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
             return;
         }
         TSDocument *document = (TSDocument *)opened;
+        if (alreadyOpen || ![document spreadCombineView])
+            return;
         document.spreadCombineOriginFolder = origin;
         document.spreadCombineOriginFiles = originFiles;
         MyPDFKitView *view = [document spreadCombineView];
@@ -362,12 +397,15 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         PDFPage *target = page < view.document.pageCount ? [view.document pageAtIndex:page] : nil;
         if (target)
             [view goToPage:target];
+        // A later combined PDF of the same item took the place meanwhile: both stay.
+        if ([last objectForKey:key] != previous)
+            return;
         [last setObject:document forKey:key];
         // The last combined PDF of the same PDF and item gives its place to this one, when nothing
         // in it would be lost: no annotation changed, nothing being edited, no page turned, no sheet.
         // It closes as its window closes, through the questions of its annotations.
         NSWindow *old = previous.pdfKitWindow;
-        if (previous && previous != document && [last objectForKey:key] == document && old.isVisible && old.attachedSheet == nil &&
+        if (previous && previous != document && target && old.isVisible && old.attachedSheet == nil &&
             ![previous annotationsUnsaved] && !previous.isDocumentEdited && ![previous spreadCombinePagesTurned]) {
             [document.pdfKitWindow setFrame:old.frame display:YES];
             [old performClose:nil];
@@ -400,9 +438,9 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         if (![document isKindOfClass:[TSDocument class]])
             continue;
         TSDocument *other = (TSDocument *)document;
-        NSString *path = [other previewPDFPath];
-        if (path)
-            [refused addObject:[NSURL fileURLWithPath:path]];
+        for (NSString *path in @[[other previewPDFPath] ?: @"", other.loadedPDFPath ?: @""])
+            if (path.length)
+                [refused addObject:[NSURL fileURLWithPath:path]];
         NSURL *clone = TSExternalPDFCloneURL([other annotationModel]);
         if (clone)
             [refused addObject:clone];
@@ -451,7 +489,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
             continue;
         }
         NSUInteger generation = TSAnnotationEditGeneration(model);
-        NSURL *temporary = [directory URLByAppendingPathComponent:[NSString stringWithFormat:@".%@-%@.pdf", name.stringByDeletingPathExtension, NSUUID.UUID.UUIDString]];
+        NSURL *temporary = [directory URLByAppendingPathComponent:[NSString stringWithFormat:@".combine-%@.pdf", NSUUID.UUID.UUIDString]];
         BOOL saved = [model writeToURL:temporary];
         if (saved) {
             CGPDFDocumentRef check = CGPDFDocumentCreateWithURL((__bridge CFURLRef)temporary);
@@ -477,7 +515,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     }
 }
 
-// Share of a combined PDF hands on a link to it in a folder of its own, which stays until TeXShop
+// Share of a combined PDF hands on a copy of it in a folder of its own, which stays until TeXShop
 // quits: the window may close before the file is taken.
 NSURL *TSSpreadCombineShareableURL(NSURL *url)
 {
@@ -485,11 +523,13 @@ NSURL *TSSpreadCombineShareableURL(NSURL *url)
         return url;
     NSURL *folder = TSSpreadCombineNewWorkFolder(NULL);
     if (folder == nil)
-        return url;
+        return nil;
+    // A copy of its own (a clone on the same volume), not a link: the file shown is left as it is.
     NSURL *shared = [folder URLByAppendingPathComponent:url.lastPathComponent];
-    if (link(url.path.fileSystemRepresentation, shared.path.fileSystemRepresentation) != 0 &&
-        ![NSFileManager.defaultManager copyItemAtURL:url toURL:shared error:NULL])
-        return url;
+    if (![NSFileManager.defaultManager copyItemAtURL:url toURL:shared error:NULL]) {
+        [NSFileManager.defaultManager removeItemAtURL:folder error:NULL];
+        return nil;
+    }
     return shared;
 }
 

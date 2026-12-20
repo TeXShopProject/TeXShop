@@ -21,13 +21,16 @@ MUTATIONS = [
     ('TEXINPUTS passed on', 'environment[@"LANG"] = @"C";', 'environment[@"LANG"] = @"C"; if (inherited[@"TEXINPUTS"]) environment[@"TEXINPUTS"] = inherited[@"TEXINPUTS"];'),
     ('a cancel never kills', 'kill(pid, SIGKILL);', '(void)pid;'),
     ('a wrapped error line not joined', 'lines[j].length >= 79', 'NO'),
+    ('the folders followed through a link', 'return S_ISDIR(info.st_mode) && info.st_uid == getuid();', 'return YES;'),
+    ('a file with other links taken', ' || info.st_nlink != 1', ''),
+    ('an end by a signal taken for success', 'task.terminationReason != NSTaskTerminationReasonExit || task.terminationStatus != 0', 'task.terminationReason == NSTaskTerminationReasonExit && task.terminationStatus != 0'),
 ]
 
 
 def build(temp, job_source, name):
     out = temp / name
     r = subprocess.run(['clang', '-fobjc-arc', '-Wall', '-Werror', '-I', str(PREVIEW), str(ROOT / 'Tests/SpreadCombineJobProbe.m'),
-                        str(job_source), str(PREVIEW / 'TSSpreadCombine.m'), '-framework', 'Cocoa', '-o', str(out)],
+                        str(job_source), str(PREVIEW / 'TSSpreadCombine.m'), '-framework', 'Cocoa', '-framework', 'Quartz', '-o', str(out)],
                        capture_output=True, text=True)
     return out if r.returncode == 0 else None, r.stderr
 

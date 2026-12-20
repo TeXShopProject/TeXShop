@@ -225,7 +225,7 @@ static int Verify(NSArray<NSString *> *a)
                 int d = 0;
                 for (int ch = 0; ch < 3; ch++) d = MAX(d, abs((int)wp[(gr * W + gc) * 4 + ch] - (int)rp[(gr * W + gc) * 4 + ch]));
                 counted++;
-                if (d > 64) far++;
+                if (d > 64 && r >= 2 && c >= 2 && r < ph - 2 && c < pw - 2) far++;
             }
             // Each edge: the two outermost lines of pixels, on average (a clip a point short whitens
             // about one line, too few pixels for the share below).
@@ -247,6 +247,11 @@ static int Verify(NSArray<NSString *> *a)
                     failures++;
                 }
             }
+            // A spot (a missing or added mark) shows as many pixels far apart in one place.
+            if (far > 40) {
+                printf("FAIL sheet %lu page %lu: %lu pixels differ much from what PDFKit shows\n", s + 1, placed[k].page + 1, (unsigned long)far);
+                failures++;
+            }
             double share = counted ? (double)far / counted : 1;
             if (share > 0.003) {
                 printf("FAIL sheet %lu page %lu: %.2f%% of pixels differ from what PDFKit shows\n", s + 1, placed[k].page + 1, share * 100);
@@ -255,13 +260,17 @@ static int Verify(NSArray<NSString *> *a)
         }
         // The rest of the sheet is white: nothing outside a box shown shows.
         NSUInteger marked = 0;
-        for (NSInteger r = 1; r < H - 1; r++) for (NSInteger c = 1; c < W - 1; c++) {
+        for (NSInteger r = 0; r < H; r++) for (NSInteger c = 0; c < W; c++) {
+            if (covered[r * W + c]) continue;
             BOOL near = NO;
-            for (int dr = -1; dr <= 1 && !near; dr++) for (int dc = -1; dc <= 1; dc++)
-                if (covered[(r + dr) * W + c + dc]) { near = YES; break; }
-            if (near) continue;
+            for (int dr = -1; dr <= 1 && !near; dr++) for (int dc = -1; dc <= 1; dc++) {
+                NSInteger rr = r + dr, cc = c + dc;
+                if (rr >= 0 && rr < H && cc >= 0 && cc < W && covered[rr * W + cc]) { near = YES; break; }
+            }
             unsigned char *q = wp + (r * W + c) * 4;
-            if (q[0] < 245 || q[1] < 245 || q[2] < 245) marked++;
+            // Next to a page, only its smoothed edge: never a dark line.
+            int limit = near ? 128 : 245;
+            if (q[0] < limit || q[1] < limit || q[2] < limit) marked++;
         }
         if (marked > 0) { printf("FAIL sheet %lu: %lu pixels of the empty space are not white\n", s + 1, (unsigned long)marked); failures++; }
     }

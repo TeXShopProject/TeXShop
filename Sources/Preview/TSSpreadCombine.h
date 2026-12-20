@@ -34,6 +34,8 @@ typedef struct {
 @property (nonatomic, readonly) CGRect frame;                   // in the sheet, in bp
 @property (nonatomic, readonly) CGAffineTransform transform;    // from pdfTeX's placing of the page to the sheet
 @property (nonatomic, readonly) CGSize importedSize;            // the size pdfTeX gives the page it imports
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
 @end
 
 // One page of the combined PDF.
@@ -41,6 +43,8 @@ typedef struct {
 @property (nonatomic, readonly) NSUInteger pairIndex;           // 0-based, among all pairs of the PDF
 @property (nonatomic, readonly) CGSize size;                    // in bp
 @property (nonatomic, readonly, copy) NSArray<TSSpreadCombinePlacement *> *placements;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
 @end
 
 // The pairs a two-page display shows, as the Preview pairs them: with a cover, page 1 alone and then

@@ -8,7 +8,7 @@
 const CGFloat TSSpreadCombineLargestLength = 16000.0;
 
 @interface TSSpreadCombinePlacement ()
-- (instancetype)initWithPage:(NSUInteger)pageIndex frame:(CGRect)frame transform:(CGAffineTransform)transform importedSize:(CGSize)importedSize;
+- (instancetype)initWithPage:(NSUInteger)pageIndex frame:(CGRect)frame transform:(CGAffineTransform)transform importedSize:(CGSize)importedSize NS_DESIGNATED_INITIALIZER;
 @end
 
 @implementation TSSpreadCombinePlacement
@@ -25,7 +25,7 @@ const CGFloat TSSpreadCombineLargestLength = 16000.0;
 @end
 
 @interface TSSpreadCombineSheet ()
-- (instancetype)initWithPair:(NSUInteger)pairIndex size:(CGSize)size placements:(NSArray<TSSpreadCombinePlacement *> *)placements;
+- (instancetype)initWithPair:(NSUInteger)pairIndex size:(CGSize)size placements:(NSArray<TSSpreadCombinePlacement *> *)placements NS_DESIGNATED_INITIALIZER;
 @end
 
 @implementation TSSpreadCombineSheet

@@ -108,6 +108,16 @@ for nib in sorted((root / 'Resources/Interfaces').glob('*.lproj/MainMenu.nib/des
 
 program = r'''
 #import <Cocoa/Cocoa.h>
+
+// Preview > Open Combined Spreads (#81): not part of this test.
+@interface NSObject (SpreadCombineStubs)
+- (BOOL)spreadCombineReady;
+- (BOOL)validateSpreadCombineItem:(id)item;
+- (void)cancelSpreadCombineJob;
+@end
+static inline NSInteger TSSpreadCombineKindOfAction(SEL action) { (void)action; return -1; }
+static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url; }
+static NSString * const TSSpreadCombineToolbarID = @"TSSpreadCombine";
 #import "TestAppKitIsolation.h"
 static int partSwitches, viewSwitches, forwards, previewSplits, sourceSplits, sourceSwaps;
 static id lastSender, lastSplitSender;

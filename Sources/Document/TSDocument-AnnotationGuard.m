@@ -12,6 +12,7 @@
 #import "TSExternalPDFReload.h"
 #import "globals.h"
 #import "TSDocument-SpreadCombine.h"
+#import "TSSpreadCombineJob.h"
 #import <objc/message.h>
 
 // Kept in TSDocument.m.
@@ -87,7 +88,14 @@
 
 - (void)reportProtectedURL:(NSURL *)url
 {
-    [TSDocument reportIllustratorProtectedURL:url];
+    if ([TSDocument illustratorProtectsURL:url]) {
+        [TSDocument reportIllustratorProtectedURL:url];
+        return;
+    }
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = NSLocalizedString(@"The PDF cannot be saved here.", @"Combine Spreads: a place Save As refuses");
+    [alert addButtonWithTitle:NSLocalizedString(@"OK", @"OK")];
+    [alert runModal];
 }
 
 - (void)reportFailureToWriteURL:(NSURL *)url
@@ -196,6 +204,15 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
     return urls;
 }
 
+// The folder of the combined PDFs takes no saved PDF: what is there goes when its window closes.
+// A combined PDF is not saved over the PDFs it was made from or those of open documents either.
+- (BOOL)annotationRefusesURL:(NSURL *)url
+{
+    if (TSSpreadCombineURLIsTemporary(url) || TSSpreadCombineURLIsTemporary(url.URLByDeletingLastPathComponent))
+        return YES;
+    return self.isSpreadCombineResult && [self spreadCombineRefusesURL:url];
+}
+
 - (NSString *)annotationShownName
 {
     NSString *path = [self previewPDFPath];
@@ -261,7 +278,8 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
     target.fileName = _annotationSaveURL.lastPathComponent ?: [self annotationDefaultNameWithSuffix:@"-Annotated"];
     target.directory = _annotationSaveURL.URLByDeletingLastPathComponent ?: [self annotationDefaultDirectory];
     target.forbiddenURLs = [self annotationForbiddenURLs];
-    target.isProtected = ^BOOL(NSURL *url) { return [TSDocument illustratorProtectsURL:url]; };
+    __weak TSDocument *weakSelf = self;
+    target.isProtected = ^BOOL(NSURL *url) { return [TSDocument illustratorProtectsURL:url] || [weakSelf annotationRefusesURL:url]; };
     target.cancellable = cancellable;
     TSAnnotationGuardResult result = TSAnnotationGuardRun(model, token, interactive, target, TSAnnotationGuardUI());
     if (target.savedURL)
@@ -301,7 +319,7 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
             name = url.lastPathComponent;
             directory = url.URLByDeletingLastPathComponent;
             // The originals of the Illustrator files shown, as they are now.
-            if ([TSDocument illustratorProtectsURL:url]) {
+            if ([TSDocument illustratorProtectsURL:url] || [self annotationRefusesURL:url]) {
                 if ([ui respondsToSelector:@selector(reportProtectedURL:)])
                     [ui reportProtectedURL:url];
                 else

@@ -116,8 +116,12 @@ NSMenuToolbarItem *TSSpreadCombineToolbarItem(id target)
     // The items act on the document of the window, also while the window is behind others.
     NSMenu *menu = TSSpreadCombineSubmenu();
     for (NSMenuItem *entry in menu.itemArray)
-        if (!entry.isSeparatorItem)
+        if (!entry.isSeparatorItem) {
             entry.target = target;
+            entry.tag = TSSpreadCombineToolbarTag;
+            // The shortcuts belong to the items of the menu bar.
+            entry.identifier = nil;
+        }
     item.menu = menu;
     return item;
 }
@@ -144,8 +148,9 @@ NSMenu *TSSpreadCombineSubmenu(void)
     for (NSInteger kind = 0; kind < 4; kind++) {
         if (kind == 2)
             [menu addItem:[NSMenuItem separatorItem]];
-        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSSpreadCombineTitle(kind) action:TSSpreadCombineActionOfKind(kind) keyEquivalent:@""];
-        item.identifier = [NSString stringWithFormat:@"TSShortcut.%@.0", NSStringFromSelector(item.action)];
+        SEL action = TSSpreadCombineActionOfKind(kind);
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSSpreadCombineTitle(kind) action:action keyEquivalent:@""];
+        item.identifier = [NSString stringWithFormat:@"TSShortcut.%@.0", NSStringFromSelector(action)];
         TSSpreadCombineUpdateItemImage(item, kind, NO);
         [menu addItem:item];
     }

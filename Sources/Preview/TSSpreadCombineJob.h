@@ -62,6 +62,8 @@ typedef NS_ENUM(NSInteger, TSSpreadCombineOutcome) {
 // has one (one line, at most 200 characters). The work folder is removed on failure and cancelling.
 - (void)startWithCompletion:(void (^)(TSSpreadCombineOutcome outcome, NSURL * _Nullable output, NSString * _Nullable detail))completion;
 - (void)cancel;
+// TeXShop quits: pdfTeX is stopped at once and the work folder removed before this returns.
+- (void)stopNow;
 
 @end
 

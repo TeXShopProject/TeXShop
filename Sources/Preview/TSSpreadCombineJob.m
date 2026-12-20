@@ -7,6 +7,11 @@
 #include <signal.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <fcntl.h>
+#import <PDFKit/PDFKit.h>
+
+// The jobs running: a job lives until it has finished, also when its document has gone.
+static NSMutableSet *TSSpreadCombineRunningJobs;
 
 static NSMutableSet<NSString *> *TSSpreadCombineOwnFolders;
 
@@ -40,14 +45,48 @@ static void TSSpreadCombineRemoveOwnFoldersAtExit(void)
     @autoreleasepool { TSSpreadCombineRemoveOwnFolders(); }
 }
 
+// A folder of the user's own, made if missing: never a link, never someone else's.
+static BOOL TSOwnFolder(NSString *path, mode_t mode)
+{
+    struct stat info;
+    if (lstat(path.fileSystemRepresentation, &info) != 0) {
+        if (errno != ENOENT || mkdir(path.fileSystemRepresentation, mode) != 0)
+            return NO;
+        if (lstat(path.fileSystemRepresentation, &info) != 0)
+            return NO;
+    }
+    return S_ISDIR(info.st_mode) && info.st_uid == getuid();
+}
+
+// The folder of the application under the temporary folder and the root in it, checked without
+// following a link: nothing is made or removed through a link or in a folder of someone else.
+static BOOL TSSpreadCombineRootIsSafe(BOOL make)
+{
+    NSString *root = TSSpreadCombineRoot().path;
+    NSString *application = root.stringByDeletingLastPathComponent;
+    struct stat info;
+    if (!make)
+        return lstat(application.fileSystemRepresentation, &info) == 0 && S_ISDIR(info.st_mode) && info.st_uid == getuid() &&
+            lstat(root.fileSystemRepresentation, &info) == 0 && S_ISDIR(info.st_mode) && info.st_uid == getuid();
+    if (!TSOwnFolder(application, 0700) || !TSOwnFolder(root, 0700))
+        return NO;
+    // Only the user enters the root.
+    int fd = open(root.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (fd < 0)
+        return NO;
+    fchmod(fd, 0700);
+    close(fd);
+    return YES;
+}
+
 NSURL *TSSpreadCombineNewWorkFolder(NSError **error)
 {
-    NSFileManager *files = NSFileManager.defaultManager;
     NSURL *root = TSSpreadCombineRoot();
-    if (![files createDirectoryAtURL:root withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions: @0700} error:error])
+    if (!TSSpreadCombineRootIsSafe(YES)) {
+        if (error)
+            *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:EPERM userInfo:nil];
         return nil;
-    // The root may have been made before with other permissions; only the user enters it.
-    chmod(root.path.fileSystemRepresentation, 0700);
+    }
     NSString *name = [NSString stringWithFormat:@"%d-%@", getpid(), NSUUID.UUID.UUIDString];
     NSURL *folder = [root URLByAppendingPathComponent:name isDirectory:YES];
     // mkdir fails on a name that is there: the folder is new and this process's.
@@ -61,7 +100,9 @@ NSURL *TSSpreadCombineNewWorkFolder(NSError **error)
         TSSpreadCombineOwnFolders = [NSMutableSet set];
         atexit(TSSpreadCombineRemoveOwnFoldersAtExit);
     });
-    @synchronized (TSSpreadCombineOwnFolders) { [TSSpreadCombineOwnFolders addObject:folder.path]; }
+    NSString *own = folder.path;
+    if (own)
+        @synchronized (TSSpreadCombineOwnFolders) { [TSSpreadCombineOwnFolders addObject:own]; }
     return folder;
 }
 
@@ -128,6 +169,8 @@ void TSSpreadCombineRemoveStaleFolders(void)
 {
     NSFileManager *files = NSFileManager.defaultManager;
     NSString *parent = TSSpreadCombineRoot().path;
+    if (!TSSpreadCombineRootIsSafe(NO))
+        return;
     NSCharacterSet *nonDigits = NSCharacterSet.decimalDigitCharacterSet.invertedSet;
     for (NSString *name in [files contentsOfDirectoryAtPath:parent error:NULL]) {
         NSRange separator = [name rangeOfString:@"-"];
@@ -244,11 +287,15 @@ NSString *TSSpreadCombineFirstError(NSString *log)
     self.progress = nil;
     if (completion)
         completion(outcome, output, detail);
+    [TSSpreadCombineRunningJobs removeObject:self];
 }
 
 - (void)startWithCompletion:(void (^)(TSSpreadCombineOutcome, NSURL *, NSString *))completion
 {
     _completion = [completion copy];
+    if (TSSpreadCombineRunningJobs == nil)
+        TSSpreadCombineRunningJobs = [NSMutableSet set];
+    [TSSpreadCombineRunningJobs addObject:self];
     NSURL *source = [_workFolder URLByAppendingPathComponent:@"job.tex"];
     NSError *error = nil;
     if (_cancelled) {
@@ -370,7 +417,7 @@ NSString *TSSpreadCombineFirstError(NSString *log)
     }
     NSURL *written = [_workFolder URLByAppendingPathComponent:@"job.pdf"];
     NSURL *final = [_workFolder URLByAppendingPathComponent:_outputName];
-    NSURL *folder = _workFolder;
+    NSString *folder = _workFolder.path ?: @"";
     _checking = YES;
     // The PDF is read away from the main thread; a cancel meanwhile still counts.
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
@@ -378,7 +425,7 @@ NSString *TSSpreadCombineFirstError(NSString *log)
             rename(written.path.fileSystemRepresentation, final.path.fileSystemRepresentation) == 0;
         if (good)
             for (NSString *name in @[@"input.pdf", @"job.tex", @"job.log"])
-                [NSFileManager.defaultManager removeItemAtURL:[folder URLByAppendingPathComponent:name] error:NULL];
+                [NSFileManager.defaultManager removeItemAtPath:[folder stringByAppendingPathComponent:name] error:NULL];
         dispatch_async(dispatch_get_main_queue(), ^{
             if (self->_cancelled)
                 [self finishWithOutcome:TSSpreadCombineCancelled output:nil detail:nil];
@@ -393,7 +440,11 @@ NSString *TSSpreadCombineFirstError(NSString *log)
 - (BOOL)checkPDF:(NSURL *)url
 {
     struct stat info;
-    if (lstat(url.path.fileSystemRepresentation, &info) != 0 || !S_ISREG(info.st_mode) || info.st_uid != getuid())
+    if (lstat(url.path.fileSystemRepresentation, &info) != 0 || !S_ISREG(info.st_mode) || info.st_uid != getuid() || info.st_nlink != 1)
+        return NO;
+    // PDFKit, which shows it, reads it with the same pages.
+    PDFDocument *shown = [[PDFDocument alloc] initWithURL:url];
+    if (shown == nil || shown.pageCount != _sheets.count)
         return NO;
     CGPDFDocumentRef document = CGPDFDocumentCreateWithURL((__bridge CFURLRef)url);
     if (document == NULL)
@@ -408,6 +459,19 @@ NSString *TSSpreadCombineFirstError(NSString *log)
     }
     CGPDFDocumentRelease(document);
     return good;
+}
+
+- (void)stopNow
+{
+    if (self.finished)
+        return;
+    _cancelled = YES;
+    NSTask *task = _task;
+    if (task.running) {
+        kill(task.processIdentifier, SIGKILL);
+        [task waitUntilExit];
+    }
+    [self finishWithOutcome:TSSpreadCombineCancelled output:nil detail:nil];
 }
 
 - (void)cancel

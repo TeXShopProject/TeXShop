@@ -40,6 +40,8 @@ void TSSpreadCombineUpdateItemImage(NSMenuItem *item, NSInteger kind, BOOL right
 // The toolbar item of the Preview: a button with a menu of the four items, not in the toolbar unless
 // the user puts it there.
 static NSString * const TSSpreadCombineToolbarID = @"TSSpreadCombine";
+// The tag of the items of the toolbar item, which act on their window's document from wherever it is.
+static const NSInteger TSSpreadCombineToolbarTag = 81;
 NSMenuToolbarItem *TSSpreadCombineToolbarItem(id _Nullable target);
 
 // The submenu with the four items, its items aimed at the first responder.

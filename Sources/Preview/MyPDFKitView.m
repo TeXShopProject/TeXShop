@@ -1,3 +1,5 @@
+#import "TSDocument-SpreadCombine.h"
+#import "TSSpreadCombine.h"
 #import "TSPreferenceProfile.h"
 #import "TSKeyboardShortcuts.h"
 #import "TSAdvancedFindController.h"
@@ -2454,13 +2456,12 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     NSMutableIndexSet *pages = [NSMutableIndexSet indexSetWithIndex:index];
     PDFDisplayMode mode = self.displayMode;
     if (mode == kPDFDisplayTwoUp || mode == kPDFDisplayTwoUpContinuous) {
-        // The rows hold pages 0-1, 2-3, ..., and with a cover (book) page 0 alone, then 1-2, 3-4, ...
-        NSUInteger offset = self.displaysAsBook ? 1 : 0;
-        if (index >= offset) {
-            NSUInteger left = offset + (index - offset) / 2 * 2;
-            [pages addIndex:left];
-            if (left + 1 < document.pageCount) [pages addIndex:left + 1];
-        }
+        // The rows hold pages 0-1, 2-3, ..., and with a cover (book) page 0 alone, then 1-2, 3-4, ...:
+        // the pairs Open Combined Spreads joins.
+        NSUInteger first = NSNotFound, second = NSNotFound;
+        TSSpreadCombinePagesOfPair(TSSpreadCombinePairOfPage(index, self.displaysAsBook), document.pageCount, self.displaysAsBook, &first, &second);
+        if (first != NSNotFound) [pages addIndex:first];
+        if (second != NSNotFound) [pages addIndex:second];
     }
     return pages;
 }
@@ -9136,8 +9137,8 @@ else
 	BOOL			result;
     NSStringEncoding      theEncoding;
     
-    // An Illustrator file shown as a PDF neither starts nor receives a sync, even with sync files or sources beside it.
-    if ([self.myDocument isIllustratorPreview])
+    // An Illustrator file shown as a PDF, or a combined PDF, neither starts nor receives a sync, even with sync files or sources beside it.
+    if ([self.myDocument isIllustratorPreview] || [self.myDocument isSpreadCombineResult])
         return;
     if ([self.myDocument externalEditor])
     {

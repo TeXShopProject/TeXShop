@@ -225,6 +225,7 @@ program = r'''
 #import "TSPreviewHorizontalPosition.h"
 #import "TSAnnotationGuard.h"
 #import "TSAnnotationHistory.h"
+#import "TSSpreadCombine.h"
 // Values from globals.h.
 enum { PDF_SINGLE_PAGE_STYLE = 1, PDF_TWO_PAGE_STYLE = 2, PDF_MULTI_PAGE_STYLE = 3, PDF_DOUBLE_MULTI_PAGE_STYLE = 4 };
 enum { NEW_PDF_ACTUAL_SIZE = 1, NEW_PDF_FIT_TO_NONE = 2, NEW_PDF_FIT_TO_WINDOW = 3, NEW_PDF_FIT_TO_WIDTH = 4, NEW_PDF_FIT_TO_HEIGHT = 5, NEW_PDF_FIT_TO_CONTENT_WIDTH = 6 };
@@ -1790,7 +1791,7 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
                     *first, '-I', str(root / 'Tests'), *include_args(root),
                     str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'),
-                    str(root / 'Sources/Preview/TSAnnotationGuard.m'), str(root / 'Sources/Preview/TSAnnotationHistory.m'), '-o', str(temp / 'test')], check=True)
+                    str(root / 'Sources/Preview/TSAnnotationGuard.m'), str(root / 'Sources/Preview/TSAnnotationHistory.m'), str(root / 'Sources/Preview/TSSpreadCombine.m'), '-o', str(temp / 'test')], check=True)
     result = subprocess.run([str(temp / 'test'), str(temp / 'doc.pdf')], capture_output=True, text=True)
     output = result.stdout + result.stderr
     if args.mutation:

@@ -28,10 +28,13 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)cancelSpreadCombineJob;
 // File › Save As of a combined PDF.
 - (void)saveSpreadCombineResultAs:(nullable id)sender;
+// Where a combined PDF is never saved.
+- (BOOL)spreadCombineRefusesURL:(NSURL *)url;
 
 @end
 
-// What Share hands on for a file: for a combined PDF, a link to it that outlives its window.
-NSURL *TSSpreadCombineShareableURL(NSURL *url);
+// What Share hands on for a file: for a combined PDF, a copy of it that outlives its window; nil
+// when no copy can be made.
+NSURL * _Nullable TSSpreadCombineShareableURL(NSURL *url);
 
 NS_ASSUME_NONNULL_END
