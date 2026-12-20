@@ -33,9 +33,11 @@ SEL TSSpreadCombineActionOfKind(TSSpreadCombineKind kind);
 
 // The icon of an item: two pages side by side (1|2, or 2|1 right to left) or one above the other; the
 // items for all spreads add the two lines the items that turn all pages have.
-NSImage *TSSpreadCombineImage(TSSpreadCombineKind kind, BOOL rightToLeft, NSString *label);
+// The page numbers in an icon, left to right or top to bottom.
+NSArray<NSString *> *TSSpreadCombineIconNumbers(BOOL sideBySide, BOOL rightToLeft, BOOL cover);
+NSImage *TSSpreadCombineImage(TSSpreadCombineKind kind, BOOL rightToLeft, BOOL cover, NSString *label);
 // Puts the icon on a menu item for the order the Preview shows (macOS 26 and later show icons in menus).
-void TSSpreadCombineUpdateItemImage(NSMenuItem *item, NSInteger kind, BOOL rightToLeft);
+void TSSpreadCombineUpdateItemImage(NSMenuItem *item, NSInteger kind, BOOL rightToLeft, BOOL cover);
 
 // The toolbar item of the Preview: a button with a menu of the four items, not in the toolbar unless
 // the user puts it there.

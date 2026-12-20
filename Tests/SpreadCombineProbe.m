@@ -285,6 +285,59 @@ static int Verify(NSArray<NSString *> *a)
     return failures ? 1 : 0;
 }
 
+static NSData *IconPixels(NSImage *image)
+{
+    NSBitmapImageRep *rep = Bitmap(80, 120);
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+    [NSColor.whiteColor set];
+    NSRectFill(NSMakeRect(0, 0, 80, 120));
+    [image drawInRect:NSMakeRect(0, 0, image.size.width * 4, image.size.height * 4)];
+    [NSGraphicsContext restoreGraphicsState];
+    return [NSData dataWithBytes:rep.bitmapData length:(NSUInteger)(rep.bytesPerRow * rep.pixelsHigh)];
+}
+
+// The numbers of the icons against the spread the Preview shows, as the Page Layout menu draws it:
+// [1|2] or [2|1] without a cover, [2|3] or [3|2] with one; the drawn icons follow the numbers.
+static int Icons(NSArray<NSString *> *a)
+{
+    PDFDocument *shown = ShownDocument(a[2], @"");
+    int failures = 0;
+    for (int cover = 0; cover < 2; cover++)
+        for (int rtl = 0; rtl < 2; rtl++) {
+            NSArray<NSNumber *> *pair = nil;
+            for (NSArray<NSNumber *> *row in Rows(shown, kPDFDisplayBoxCropBox, cover, rtl))
+                if (row.count == 2) { pair = row; break; }
+            NSMutableArray<NSString *> *across = [NSMutableArray array], *down = [NSMutableArray array];
+            for (NSNumber *i in pair) [across addObject:[NSString stringWithFormat:@"%lu", i.unsignedIntegerValue + 1]];
+            for (NSNumber *i in [pair sortedArrayUsingSelector:@selector(compare:)]) [down addObject:[NSString stringWithFormat:@"%lu", i.unsignedIntegerValue + 1]];
+            NSArray *gotAcross = TSSpreadCombineIconNumbers(YES, rtl, cover), *gotDown = TSSpreadCombineIconNumbers(NO, rtl, cover);
+            if (![gotAcross isEqual:across] || ![gotDown isEqual:down]) {
+                printf("FAIL icons cover %d rtl %d: side by side %s (Preview %s), top to bottom %s (Preview %s)\n", cover, rtl,
+                       [gotAcross componentsJoinedByString:@"|"].UTF8String, [across componentsJoinedByString:@"|"].UTF8String,
+                       [gotDown componentsJoinedByString:@"/"].UTF8String, [down componentsJoinedByString:@"/"].UTF8String);
+                failures++;
+            }
+        }
+    for (NSInteger kind = 0; kind < 4; kind++) {
+        BOOL sideBySide = kind == TSSpreadCombineKindSpreadSideBySide || kind == TSSpreadCombineKindAllSideBySide;
+        NSData *plain = IconPixels(TSSpreadCombineImage(kind, NO, NO, @"")), *covered = IconPixels(TSSpreadCombineImage(kind, NO, YES, @""));
+        NSData *turned = IconPixels(TSSpreadCombineImage(kind, YES, NO, @""));
+        if ([plain isEqual:covered]) { printf("FAIL icon %ld: the same with and without a cover\n", (long)kind); failures++; }
+        if ([plain isEqual:turned] == sideBySide) { printf("FAIL icon %ld: right to left %s\n", (long)kind, sideBySide ? "draws the same" : "changes it"); failures++; }
+        // The item of the menu is drawn again when the cover is switched.
+        if (@available(macOS 26.0, *)) {
+            NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"x" action:NULL keyEquivalent:@""];
+            TSSpreadCombineUpdateItemImage(item, kind, NO, NO);
+            NSImage *before = item.image;
+            TSSpreadCombineUpdateItemImage(item, kind, NO, YES);
+            if (item.image == before || ![IconPixels(item.image) isEqual:covered]) { printf("FAIL icon %ld: the item keeps its image when the cover is switched\n", (long)kind); failures++; }
+        }
+    }
+    printf("%s\n", failures ? "FAILED" : "OK");
+    return failures ? 1 : 0;
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
@@ -293,6 +346,7 @@ int main(int argc, const char *argv[])
         for (int i = 0; i < argc; i++) [a addObject:@(argv[i])];
         if (a.count >= 12 && [a[1] isEqualToString:@"make"]) return Make(a);
         if (a.count >= 11 && [a[1] isEqualToString:@"verify"]) return Verify(a);
+        if (a.count >= 3 && [a[1] isEqualToString:@"icons"]) return Icons(a);
         fprintf(stderr, "usage: see the head of SpreadCombineProbe.m\n");
         return 2;
     }
