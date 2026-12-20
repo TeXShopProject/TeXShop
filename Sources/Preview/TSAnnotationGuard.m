@@ -3,6 +3,7 @@
  * TSAnnotationGuard.m
  */
 
+#include <copyfile.h>
 #import "TSAnnotationGuard.h"
 #import <objc/runtime.h>
 #include <sys/stat.h>
@@ -240,40 +241,37 @@ BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL 
     return YES;
 }
 
-// Written under another name in a private folder beside it, read back with all its pages, and only then put in
-// place: a PDF replaced is never left half written, and nothing counts as saved that is not there.
-// A PDF replaced keeps its permissions and other attributes. The place is checked once more just
-// before the file is put there.
+// Written first in TeXShop's own temporary folder, which only the user may enter, and read back with
+// all its pages; only then its content goes to the file at url: a file there keeps its permissions and
+// other attributes, a new one is made as any file the user saves. The place is checked once more just
+// before. Nothing is made or removed beside the PDF.
 BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
 {
-    // Written in a folder only the user may enter, in the folder of the PDF (the same volume), so that
-    // nobody else reads it before it is in place.
     NSString *path = url.path;
-    NSString *parent = path.stringByDeletingLastPathComponent;
-    if (path == nil || parent.length == 0)
-        return NO;
     char private[PATH_MAX];
-    NSString *pattern = [parent stringByAppendingPathComponent:@".annotated-XXXXXX"];
-    if (strlcpy(private, pattern.fileSystemRepresentation, sizeof private) >= sizeof private || mkdtemp(private) == NULL)
+    NSString *pattern = [NSTemporaryDirectory() stringByAppendingPathComponent:@"TeXShop-annotated-XXXXXX"];
+    if (path == nil || strlcpy(private, pattern.fileSystemRepresentation, sizeof private) >= sizeof private || mkdtemp(private) == NULL)
         return NO;
     NSString *folder = [NSFileManager.defaultManager stringWithFileSystemRepresentation:private length:strlen(private)];
-    NSURL *temporary = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"saved.pdf"]];
-    BOOL good = [document writeToURL:temporary];
+    NSString *temporary = [folder stringByAppendingPathComponent:@"saved.pdf"];
+    BOOL good = [document writeToURL:[NSURL fileURLWithPath:temporary]];
     if (good) {
-        CGPDFDocumentRef check = CGPDFDocumentCreateWithURL((__bridge CFURLRef)temporary);
+        CGPDFDocumentRef check = CGPDFDocumentCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:temporary]);
         good = check && (NSUInteger)CGPDFDocumentGetNumberOfPages(check) == document.pageCount;
         if (check)
             CGPDFDocumentRelease(check);
     }
     good = good && (mayReplace == nil || mayReplace(url));
+    // The content only: the file at url keeps what it has.
+    good = good && copyfile(temporary.fileSystemRepresentation, path.fileSystemRepresentation, NULL, COPYFILE_DATA) == 0;
+    unlink(temporary.fileSystemRepresentation);
+    rmdir(private);
     if (good) {
-        NSFileManager *files = NSFileManager.defaultManager;
-        if ([files fileExistsAtPath:path])
-            good = [files replaceItemAtURL:url withItemAtURL:temporary backupItemName:nil options:0 resultingItemURL:NULL error:NULL];
-        else
-            good = rename(temporary.path.fileSystemRepresentation, path.fileSystemRepresentation) == 0;
+        CGPDFDocumentRef check = CGPDFDocumentCreateWithURL((__bridge CFURLRef)url);
+        good = check && (NSUInteger)CGPDFDocumentGetNumberOfPages(check) == document.pageCount;
+        if (check)
+            CGPDFDocumentRelease(check);
     }
-    [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
     return good;
 }
 

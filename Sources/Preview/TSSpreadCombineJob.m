@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <dirent.h>
+#include <sys/acl.h>
 #import <PDFKit/PDFKit.h>
 
 // The jobs running: a job lives until it has finished, also when its document has gone.
@@ -47,56 +48,57 @@ static void TSSpreadCombineRemoveOwnFoldersAtExit(void)
     @autoreleasepool { TSSpreadCombineRemoveOwnFolders(); }
 }
 
-// A folder of the user's own, made if missing: never a link, never someone else's.
-static BOOL TSOwnFolder(NSString *path, mode_t mode)
+// A folder in an open folder, made if asked and missing, opened without following a link, and the
+// user's; -1 when it is not.
+static int TSSpreadCombineOpenOwnFolder(int parent, const char *name, BOOL make)
 {
+    if (make && mkdirat(parent, name, 0700) != 0 && errno != EEXIST)
+        return -1;
+    int folder = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
     struct stat info;
-    if (lstat(path.fileSystemRepresentation, &info) != 0) {
-        if (errno != ENOENT || mkdir(path.fileSystemRepresentation, mode) != 0)
-            return NO;
-        if (lstat(path.fileSystemRepresentation, &info) != 0)
-            return NO;
+    if (folder >= 0 && (fstat(folder, &info) != 0 || !S_ISDIR(info.st_mode) || info.st_uid != getuid())) {
+        close(folder);
+        folder = -1;
     }
-    return S_ISDIR(info.st_mode) && info.st_uid == getuid();
+    return folder;
 }
 
-// The folder of the application under the temporary folder and the root in it, checked without
-// following a link: nothing is made or removed through a link or in a folder of someone else.
-static BOOL TSSpreadCombineRootIsSafe(BOOL make)
+// The root, opened through the folder of the application in the temporary folder, neither through a
+// link and both the user's. Only the user enters the root: no permission for others and no access
+// list, set when it is made ready; so nothing in it changes but by the user's own processes.
+// -1 when it cannot be.
+static int TSSpreadCombineOpenRoot(BOOL make)
 {
     NSString *root = TSSpreadCombineRoot().path;
-    NSString *application = root.stringByDeletingLastPathComponent;
-    struct stat info;
-    if (!make)
-        return lstat(application.fileSystemRepresentation, &info) == 0 && S_ISDIR(info.st_mode) && info.st_uid == getuid() &&
-            lstat(root.fileSystemRepresentation, &info) == 0 && S_ISDIR(info.st_mode) && info.st_uid == getuid();
-    if (!TSOwnFolder(application, 0700) || !TSOwnFolder(root, 0700))
-        return NO;
-    // Only the user enters the root.
-    int fd = open(root.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
-    if (fd < 0)
-        return NO;
-    BOOL closed = fchmod(fd, 0700) == 0;
-    close(fd);
-    return closed;
-}
-
-// The root, opened through the folder of the application without following a link, both checked to
-// be the user's; -1 when it cannot be.
-static int TSSpreadCombineOpenRoot(void)
-{
-    NSString *root = TSSpreadCombineRoot().path;
-    struct stat info;
-    int application = open(root.stringByDeletingLastPathComponent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    NSString *temporary = root.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
+    int top = open(temporary.fileSystemRepresentation, O_RDONLY | O_DIRECTORY);
+    if (top < 0)
+        return -1;
+    int application = TSSpreadCombineOpenOwnFolder(top, root.stringByDeletingLastPathComponent.lastPathComponent.fileSystemRepresentation, make);
+    close(top);
     if (application < 0)
         return -1;
-    int rootFolder = -1;
-    if (fstat(application, &info) == 0 && info.st_uid == getuid())
-        rootFolder = openat(application, root.lastPathComponent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    int rootFolder = TSSpreadCombineOpenOwnFolder(application, root.lastPathComponent.fileSystemRepresentation, make);
     close(application);
-    if (rootFolder >= 0 && (fstat(rootFolder, &info) != 0 || info.st_uid != getuid())) {
+    if (rootFolder < 0)
+        return -1;
+    if (make) {
+        acl_t none = acl_init(0);
+        if (none) {
+            acl_set_fd(rootFolder, none);
+            acl_free(none);
+        }
+        fchmod(rootFolder, 0700);
+    }
+    struct stat info;
+    acl_t list = acl_get_fd(rootFolder);
+    acl_entry_t entry;
+    BOOL listed = list && acl_get_entry(list, ACL_FIRST_ENTRY, &entry) == 0;
+    if (list)
+        acl_free(list);
+    if (listed || fstat(rootFolder, &info) != 0 || (info.st_mode & 077) != 0) {
         close(rootFolder);
-        rootFolder = -1;
+        return -1;
     }
     return rootFolder;
 }
@@ -143,7 +145,7 @@ static BOOL TSSpreadCombineRemoveOwnFolder(NSString *folder, NSArray<NSNumber *>
 {
     if (![folder.stringByDeletingLastPathComponent isEqualToString:TSSpreadCombineRoot().path ?: @""] || identity.count != 2)
         return NO;
-    int root = TSSpreadCombineOpenRoot();
+    int root = TSSpreadCombineOpenRoot(NO);
     if (root < 0)
         return NO;
     struct stat expected;
@@ -156,18 +158,30 @@ static BOOL TSSpreadCombineRemoveOwnFolder(NSString *folder, NSArray<NSNumber *>
 
 NSURL *TSSpreadCombineNewWorkFolder(NSError **error)
 {
-    NSURL *root = TSSpreadCombineRoot();
-    if (!TSSpreadCombineRootIsSafe(YES)) {
+    int root = TSSpreadCombineOpenRoot(YES);
+    if (root < 0) {
         if (error)
             *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:EPERM userInfo:nil];
         return nil;
     }
     NSString *name = [NSString stringWithFormat:@"%d-%@", getpid(), NSUUID.UUID.UUIDString];
-    NSURL *folder = [root URLByAppendingPathComponent:name isDirectory:YES];
-    // mkdir fails on a name that is there: the folder is new and this process's.
-    if (mkdir(folder.path.fileSystemRepresentation, 0700) != 0) {
+    // mkdirat fails on a name that is there: the folder is new and this process's, and in the root only
+    // the user's processes change anything.
+    struct stat made;
+    BOOL known = NO;
+    if (mkdirat(root, name.fileSystemRepresentation, 0700) == 0) {
+        int opened = openat(root, name.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+        known = opened >= 0 && fstat(opened, &made) == 0 && made.st_uid == getuid();
+        if (opened >= 0)
+            close(opened);
+        if (!known)
+            unlinkat(root, name.fileSystemRepresentation, AT_REMOVEDIR);
+    }
+    int failure = errno;
+    close(root);
+    if (!known) {
         if (error)
-            *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:errno userInfo:nil];
+            *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:failure ?: EPERM userInfo:nil];
         return nil;
     }
     static dispatch_once_t once;
@@ -175,21 +189,10 @@ NSURL *TSSpreadCombineNewWorkFolder(NSError **error)
         TSSpreadCombineOwnFolders = [NSMutableDictionary dictionary];
         atexit(TSSpreadCombineRemoveOwnFoldersAtExit);
     });
-    // The folder as made: opened without following a link, its device and inode kept.
+    NSURL *folder = [TSSpreadCombineRoot() URLByAppendingPathComponent:name isDirectory:YES];
     NSString *own = folder.path;
-    struct stat made;
-    int opened = own ? open(own.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW) : -1;
-    BOOL known = opened >= 0 && fstat(opened, &made) == 0 && made.st_uid == getuid();
-    if (opened >= 0)
-        close(opened);
-    if (!known || own == nil) {
-        if (own)
-            rmdir(own.fileSystemRepresentation);
-        if (error)
-            *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:EPERM userInfo:nil];
-        return nil;
-    }
-    @synchronized (TSSpreadCombineOwnFolders) { TSSpreadCombineOwnFolders[own] = @[@((long long)made.st_dev), @((unsigned long long)made.st_ino)]; }
+    if (own)
+        @synchronized (TSSpreadCombineOwnFolders) { TSSpreadCombineOwnFolders[own] = @[@((long long)made.st_dev), @((unsigned long long)made.st_ino)]; }
     return folder;
 }
 
@@ -257,12 +260,24 @@ void TSSpreadCombineRemoveOwnFolders(void)
 // process is gone; links are not followed.
 void TSSpreadCombineRemoveStaleFolders(void)
 {
-    NSFileManager *files = NSFileManager.defaultManager;
-    NSString *parent = TSSpreadCombineRoot().path;
-    if (!TSSpreadCombineRootIsSafe(NO))
+    int root = TSSpreadCombineOpenRoot(NO);
+    if (root < 0)
         return;
+    int listing = dup(root);
+    DIR *entries = listing >= 0 ? fdopendir(listing) : NULL;
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    struct dirent *entry;
+    while (entries && (entry = readdir(entries))) {
+        NSString *name = [NSString stringWithUTF8String:entry->d_name];
+        if (name)
+            [names addObject:name];
+    }
+    if (entries)
+        closedir(entries);
+    else if (listing >= 0)
+        close(listing);
     NSCharacterSet *nonDigits = NSCharacterSet.decimalDigitCharacterSet.invertedSet;
-    for (NSString *name in [files contentsOfDirectoryAtPath:parent error:NULL]) {
+    for (NSString *name in names) {
         NSRange separator = [name rangeOfString:@"-"];
         if (separator.location == NSNotFound || separator.location == 0 || separator.location > 9)
             continue;
@@ -273,13 +288,10 @@ void TSSpreadCombineRemoveStaleFolders(void)
         pid_t pid = (pid_t)pidString.intValue;
         if (pid <= 0 || pid == getpid() || kill(pid, 0) == 0 || errno == EPERM)
             continue;
-        // Through the root as checked, the folder as opened.
-        int root = TSSpreadCombineOpenRoot();
-        if (root < 0)
-            return;
+        // Through the root as opened and checked, the folder as opened.
         TSSpreadCombineRemoveFolderAt(root, name.fileSystemRepresentation, NULL);
-        close(root);
     }
+    close(root);
 }
 
 NSString *TSSpreadCombineFileName(NSString *sourceName, NSString *words, NSString *pages)
