@@ -1,6 +1,6 @@
 # Parts of macOS that are not public
 
-TeXShop uses the public interfaces of macOS, with seven deliberate exceptions. Each
+TeXShop uses the public interfaces of macOS, with eight deliberate exceptions. Each
 one keeps something users see, which no public interface gives (decided on
 2026-11-30). They are not documented by Apple and may change with any update of
 macOS, so each has to be checked after each major update, including its betas.
@@ -15,6 +15,7 @@ public interfaces give, as listed below.
 | [Spelling and Grammar panel](#the-spelling-and-grammar-panel) | A suggestion clicked in the panel goes into the replacement field; the field and Change All line up with the panel | The suggestion has to be typed; the row may not line up |
 | [Unicode block names](#unicode-block-names-of-the-character-viewer) | Block names in the language of the interface | English block names |
 | [SF Mono as the source font](#the-monospaced-system-font-as-the-source-font) | SF Mono, the font of Xcode and Terminal, as the default source font, kept in the settings | Menlo |
+| [SF Mono in the Font panel](#sf-mono-in-the-font-panel) | SF Mono can be chosen in the Font panel like any other font | SF Mono is not in the Font panel; Restore Default still gives the source SF Mono |
 | [Line of the toolbar at the divider](#the-line-of-the-toolbar-at-the-divider-of-the-single-window) | In the single window (macOS 26 and later), the line of the toolbar at the divider meets the background of the Preview | A strip of the source's color between that line and the Preview's background |
 
 The steps for an update of macOS are in
@@ -279,6 +280,27 @@ If the panel does not change the size (step 4), record it as failed: the source 
 | 26.7.3 | pass | yes | steps 1–5 pass (Helvetica in step 2) | 2026-12-12 |
 | 27.2.1 | pass | yes | step 5 passes (Bold in the ≫ menu gives "SF Mono Semibold - 12"; Restore Default goes back to Regular); size list and typed size keep SF Mono (before Restore Default existed) | 2026-12-12 |
 
+## SF Mono in the Font panel
+
+| | |
+| --- | --- |
+| Private part | The location of the fonts of Terminal: `/System/Applications/Utilities/Terminal.app/Contents/Resources/Fonts/SF-Mono-*.otf` |
+| Used by | The Font panel of the source font (Settings > Editor > Document Font) |
+| Code | `Sources/Utilities/TSTerminalSFMono.h` (`TSRegisterTerminalSFMono`), called from `main()` in `Sources/App/main.m` |
+| Test | `Tests/run-terminal-sf-mono.py` |
+
+The monospaced system font that TeXShop gives the source by default is not listed by the Font panel. Terminal comes
+with SF Mono as twelve ordinary fonts (macOS 14, 15, 26 and 27). When TeXShop starts, before it reads the saved source
+font, it registers them for its own process only (`CTFontManagerRegisterFontURLs` with `kCTFontManagerScopeProcess`),
+so that the Font panel lists SF Mono, and a source font saved as SF Mono from the panel can be used at the next start.
+Nothing is copied or written: the registration ends when TeXShop quits. It is skipped when a font family named SF
+Mono can already be used, such as one the user installed. Only `SF-Mono-*.otf` is registered, not the variable fonts
+of the family SF Mono Terminal (`SFMono-Terminal.ttf`) that Terminal has from macOS 26.
+
+When it breaks: SF Mono is missing from the Font panel. A source font saved as SF Mono from the panel cannot be used,
+and the source gets the default font, at the size saved, as for any saved font that cannot be used; the settings are
+not changed.
+
 ## After each major update of macOS
 
 For every new major version of macOS, including its betas, run on that version
@@ -295,6 +317,7 @@ python3 Tests/run-glyph-popover.py
 python3 Scripts/check-system-monospaced-font.py
 python3 Tests/run-default-source-font.py
 python3 Tests/run-single-window-band-edge.py
+python3 Tests/run-terminal-sf-mono.py
 ```
 
 and look at TeXShop itself:
@@ -321,6 +344,10 @@ and look at TeXShop itself:
    window, as a window and in full screen, with the Preview on the right and then on the left.
    The line of the toolbar at the divider meets the background of the Preview, with no strip
    of the source's color between them.
+8. SF Mono in the Font panel: on a Mac where SF Mono is not installed, press Set... in Settings > Editor. SF Mono is
+   listed in All Fonts and in the fixed-width collection of the Font panel. Choose SF Mono Regular 14: the row shows
+   "SF Mono Regular - 14" and the source shows it. Quit TeXShop and start it again: the row and the source still
+   show SF Mono at 14 points. Restore Default gives the default SF Mono at 13 points.
 
 When a check fails, TeXShop still works, with the behavior listed in the table at
 the top. Fix the code named in that section, or, if no fix is found, note the macOS
