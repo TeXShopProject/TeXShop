@@ -181,7 +181,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         return NO;
     MyPDFKitView *view = [self spreadCombineView];
     if ([(id)item isKindOfClass:[NSMenuItem class]])
-        TSSpreadCombineUpdateItemImage((NSMenuItem *)item, kind, view ? view.displaysRTL : NO);
+        TSSpreadCombineUpdateItemImage((NSMenuItem *)item, kind, view ? view.displaysRTL : NO, view ? view.displaysAsBook : NO);
     return [self spreadCombineSenderAllowed:item] && view.window.attachedSheet == nil && [self spreadCombineAvailable:NO];
 }
 

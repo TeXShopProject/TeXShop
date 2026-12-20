@@ -39,8 +39,17 @@ static NSString *TSSpreadCombineTitle(TSSpreadCombineKind kind)
     return @"";
 }
 
+NSArray<NSString *> *TSSpreadCombineIconNumbers(BOOL sideBySide, BOOL rightToLeft, BOOL cover)
+{
+    // A spread as the Page Layout menu draws it: [2|3] after a cover, [1|2] without, turned for right to left.
+    NSArray<NSString *> *pair = cover ? @[@"2", @"3"] : @[@"1", @"2"];
+    if (sideBySide && rightToLeft)
+        return @[pair[1], pair[0]];
+    return pair;
+}
+
 // Drawn as the symbols of the menus are: 16 points high for one spread, the two lines above it for all.
-static NSImage *TSSpreadCombineDrawnImage(TSSpreadCombineKind kind, BOOL rightToLeft, BOOL numbers, NSString *label)
+static NSImage *TSSpreadCombineDrawnImage(TSSpreadCombineKind kind, BOOL rightToLeft, BOOL cover, BOOL numbers, NSString *label)
 {
     BOOL sideBySide = kind == TSSpreadCombineKindSpreadSideBySide || kind == TSSpreadCombineKindAllSideBySide;
     BOOL all = kind == TSSpreadCombineKindAllSideBySide || kind == TSSpreadCombineKindAllTopToBottom;
@@ -53,27 +62,22 @@ static NSImage *TSSpreadCombineDrawnImage(TSSpreadCombineKind kind, BOOL rightTo
         [NSColor.blackColor set];
         NSRect whole = NSMakeRect(floor((size.width - spread.width) / 2) + 0.5, 0.5, spread.width, spread.height);
         NSRect first, second;
-        if (sideBySide) {
+        if (sideBySide)
             NSDivideRect(whole, &first, &second, spread.width / 2, NSMinXEdge);
-            if (rightToLeft) {
-                NSRect swap = first;
-                first = second;
-                second = swap;
-            }
-        } else {
+        else
             NSDivideRect(whole, &first, &second, spread.height / 2, NSMaxYEdge);
-        }
         for (NSValue *value in @[[NSValue valueWithRect:first], [NSValue valueWithRect:second]]) {
             NSBezierPath *page = [NSBezierPath bezierPathWithRect:NSInsetRect(value.rectValue, line / 2, line / 2)];
             page.lineWidth = line;
             [page stroke];
         }
-        // The numbers of the pages in the order of the PDF.
+        // The numbers of the pages, left to right or top to bottom.
+        NSArray<NSString *> *numbersShown = TSSpreadCombineIconNumbers(sideBySide, rightToLeft, cover);
         NSFont *font = [NSFont monospacedDigitSystemFontOfSize:sideBySide ? 8.5 : 7 weight:NSFontWeightSemibold];
         NSDictionary *attributes = @{NSFontAttributeName: font, NSForegroundColorAttributeName: NSColor.blackColor};
         NSArray<NSValue *> *places = @[[NSValue valueWithRect:first], [NSValue valueWithRect:second]];
         for (NSUInteger i = 0; numbers && i < 2; i++) {
-            NSString *number = i == 0 ? @"1" : @"2";
+            NSString *number = numbersShown[i];
             NSSize text = [number sizeWithAttributes:attributes];
             NSRect place = places[i].rectValue;
             [number drawAtPoint:NSMakePoint(NSMidX(place) - text.width / 2, NSMidY(place) - text.height / 2 + 0.25) withAttributes:attributes];
@@ -98,9 +102,9 @@ static NSImage *TSSpreadCombineDrawnImage(TSSpreadCombineKind kind, BOOL rightTo
     return image;
 }
 
-NSImage *TSSpreadCombineImage(TSSpreadCombineKind kind, BOOL rightToLeft, NSString *label)
+NSImage *TSSpreadCombineImage(TSSpreadCombineKind kind, BOOL rightToLeft, BOOL cover, NSString *label)
 {
-    return TSSpreadCombineDrawnImage(kind, rightToLeft, YES, label);
+    return TSSpreadCombineDrawnImage(kind, rightToLeft, cover, YES, label);
 }
 
 NSMenuToolbarItem *TSSpreadCombineToolbarItem(id target)
@@ -111,7 +115,7 @@ NSMenuToolbarItem *TSSpreadCombineToolbarItem(id target)
     item.paletteLabel = label;
     item.toolTip = label;
     // The pages without their numbers: the same for either order.
-    item.image = TSSpreadCombineDrawnImage(TSSpreadCombineKindAllSideBySide, NO, NO, label);
+    item.image = TSSpreadCombineDrawnImage(TSSpreadCombineKindAllSideBySide, NO, NO, NO, label);
     item.showsIndicator = YES;
     item.visibilityPriority = NSToolbarItemVisibilityPriorityUser;
     // The items act on the document of the window, also while the window is behind others.
@@ -127,17 +131,17 @@ NSMenuToolbarItem *TSSpreadCombineToolbarItem(id target)
     return item;
 }
 
-void TSSpreadCombineUpdateItemImage(NSMenuItem *item, NSInteger kind, BOOL rightToLeft)
+void TSSpreadCombineUpdateItemImage(NSMenuItem *item, NSInteger kind, BOOL rightToLeft, BOOL cover)
 {
     if (kind < 0)
         return;
     if (@available(macOS 26.0, *)) {
-        NSNumber *order = @(rightToLeft);
-        // Drawn again only when the order changes.
+        NSNumber *order = @((rightToLeft ? 1 : 0) | (cover ? 2 : 0));
+        // Drawn again only when the order or the cover changes.
         if (item.image && [item.representedObject isEqual:order])
             return;
         item.representedObject = order;
-        item.image = TSSpreadCombineImage((TSSpreadCombineKind)kind, rightToLeft, item.title);
+        item.image = TSSpreadCombineImage((TSSpreadCombineKind)kind, rightToLeft, cover, item.title);
         if (@available(macOS 27.0, *))
             item.preferredImageVisibility = NSMenuItemImageVisibilityVisible;
     }
@@ -152,7 +156,7 @@ NSMenu *TSSpreadCombineSubmenu(void)
         SEL action = TSSpreadCombineActionOfKind(kind);
         NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:TSSpreadCombineTitle(kind) action:action keyEquivalent:@""];
         item.identifier = [NSString stringWithFormat:@"TSShortcut.%@.0", NSStringFromSelector(action)];
-        TSSpreadCombineUpdateItemImage(item, kind, NO);
+        TSSpreadCombineUpdateItemImage(item, kind, NO, NO);
         [menu addItem:item];
     }
     return menu;
