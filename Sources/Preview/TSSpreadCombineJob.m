@@ -71,8 +71,9 @@ static NSString *TSSpreadCombineTemporaryFolder(void)
                 ? [NSFileManager.defaultManager stringWithFileSystemRepresentation:real length:strlen(real)] : nil;
             struct stat info;
             // The folder itself is the user's alone, and so is every folder above it but the system's.
+            // and the user may make the folders in it.
             BOOL private = resolved != nil && lstat(resolved.fileSystemRepresentation, &info) == 0 && info.st_uid == getuid() &&
-                TSSpreadCombineFolderIsPrivate(resolved, NO);
+                access(resolved.fileSystemRepresentation, W_OK | X_OK) == 0 && TSSpreadCombineFolderIsPrivate(resolved, NO);
             for (NSString *above = resolved.stringByDeletingLastPathComponent; private && above.length > 1; above = above.stringByDeletingLastPathComponent)
                 private = TSSpreadCombineFolderIsPrivate(above, YES);
             if (private) {
