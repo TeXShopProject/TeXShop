@@ -4,14 +4,9 @@
 #import <Quartz/Quartz.h>
 #import <objc/runtime.h>
 
-static NSString * const TSPreviewAppearanceModeKey = @"TSPreviewAppearanceMode";
-static NSString * const TSPreviewAppearanceToolbarID = @"TSPreviewAppearance";
+#import "TSPreferenceKey.h"
 
-typedef NS_ENUM(NSInteger, TSPreviewAppearanceMode) {
-    TSPreviewAppearanceSystem = 0,
-    TSPreviewAppearanceLight = 1,
-    TSPreviewAppearanceDark = 2
-};
+static NSString * const TSPreviewAppearanceToolbarID = @"TSPreviewAppearance";
 
 static inline BOOL TSPreviewShouldInvert(NSInteger mode, NSAppearance *systemAppearance) {
     if (mode == TSPreviewAppearanceLight) return NO;

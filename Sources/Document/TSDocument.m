@@ -363,8 +363,7 @@ withDarkColors = NO;
     self.previewDisplayBox = kPDFDisplayBoxCropBox;
     // The Appearance of the Preview this document opens with (Issue #117); the Appearance item changes it for this
     // document only.
-    NSInteger appearance = [SUD integerForKey: TSPreviewAppearanceModeKey];
-    self.previewAppearance = (appearance >= TSPreviewAppearanceSystem && appearance <= TSPreviewAppearanceDark) ? appearance : TSPreviewAppearanceSystem;
+    self.previewAppearance = TSPreviewAppearanceModeFromDefaults(SUD);
 	
 
 	errorNumber = 0;

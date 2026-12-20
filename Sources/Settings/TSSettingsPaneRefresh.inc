@@ -176,8 +176,7 @@
             [appearancePopup.menu addItemWithTitle:title action:NULL keyEquivalent:@""].tag = (NSInteger)i;
         }
     }
-    NSInteger appearance = [defaults integerForKey:TSPreviewAppearanceModeKey];
-    [appearancePopup selectItemWithTag:(appearance >= TSPreviewAppearanceSystem && appearance <= TSPreviewAppearanceDark) ? appearance : TSPreviewAppearanceSystem];
+    [appearancePopup selectItemWithTag:TSPreviewAppearanceModeFromDefaults(defaults)];
     double magnification;
     NSInteger mag;
     NSNumber *myNumber;

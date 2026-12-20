@@ -37,6 +37,7 @@
 #import "TSWindowTheme.h"
 #import "TSAnnotationBar.h"
 #import "TSAnnotationGuard.h"
+#import "TSPreferenceKey.h"
 
 @class TSFileChangeMonitor;
 @class TSSpecialInsertionTemplate;
@@ -938,7 +939,7 @@ enum RootCommand
 @property (strong) NSDictionary *windowThemeColors;
 // The Appearance of this document's Preview and Experiment (TSPreviewAppearanceMode): taken from Settings when the
 // document opens, then changed by the Appearance item for this document only (Issue #117).
-@property (assign) NSInteger previewAppearance;
+@property (assign) TSPreviewAppearanceMode previewAppearance;
 - (void) saveSourcePosition;
 - (void) savePreviewPosition;
 - (void) savePortableSourcePosition;
@@ -1403,7 +1404,7 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void) themeTitleChanged: (NSNotification *)notification;
 - (void) updateExperimentThemeColors;
 // The Appearance of this document's Preview and Experiment, which the Appearance item changes for this document only.
-- (NSInteger) previewAppearanceMode;
+- (TSPreviewAppearanceMode) previewAppearanceMode;
 - (void) choosePreviewAppearance: (NSInteger)mode;
 @end
 

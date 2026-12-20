@@ -95,7 +95,7 @@ static NSString * const TSWindowThemeBeforeColors = @"colors";
     [self updateExperimentThemeColors];
 }
 
-- (NSInteger) previewAppearanceMode
+- (TSPreviewAppearanceMode) previewAppearanceMode
 {
     return self.previewAppearance;
 }
@@ -104,9 +104,9 @@ static NSString * const TSWindowThemeBeforeColors = @"colors";
 // Appearance in Settings › Preview is what documents open with (Issue #117).
 - (void) choosePreviewAppearance: (NSInteger)mode
 {
-    if (mode < TSPreviewAppearanceSystem || mode > TSPreviewAppearanceDark || mode == self.previewAppearance)
+    if (!TSPreviewAppearanceModeIsValid(mode) || mode == self.previewAppearance)
         return;
-    self.previewAppearance = mode;
+    self.previewAppearance = (TSPreviewAppearanceMode)mode;
     [self updatePreviewAppearance];
 }
 

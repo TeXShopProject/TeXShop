@@ -21,12 +21,17 @@ FILES = {
     'prefs': 'Sources/Settings/TSPreferences.m',
     'doc': 'Sources/Document/TSDocument.m',
     'theme': 'Sources/Editor/TSDocument-WindowTheme.m',
+    'key': 'Sources/Settings/TSPreferenceKey.h',
 }
 MUTATIONS = {
     'switch-writes-nothing': ('prefs', '    [SUD setBool:sender.state == NSControlStateValueOn forKey:ShowFullPathEnabledKey];\n', ''),
     'menu-writes-nothing': ('prefs', '        [SUD setInteger:mode forKey:TSPreviewAppearanceModeKey];\n', ''),
     'switch-not-shown': ('refresh', '    self.fullPathTitlesButton.state = [defaults boolForKey:ShowFullPathEnabledKey]', '    self.fullPathTitlesButton.state = NO'),
     'row-not-searched': ('search', '@"row.catalog.general.7.0", @"SettingsCategories", @"catalog.general.7.0.title"', '@"row.catalog.general.7.0", @"SettingsCategories", @"catalog.general.1.2.title"'),
+    'document-opens-as-system': ('doc', '    self.previewAppearance = TSPreviewAppearanceModeFromDefaults(SUD);', '    self.previewAppearance = TSPreviewAppearanceSystem;'),
+    'menu-saves-system': ('prefs', '    NSInteger mode = sender.selectedTag;\n    if (TSPreviewAppearanceModeIsValid(mode))', '    NSInteger mode = TSPreviewAppearanceSystem;\n    if (TSPreviewAppearanceModeIsValid(mode))'),
+    'saved-value-ignored': ('key', '    return TSPreviewAppearanceModeIsValid(mode) ? (TSPreviewAppearanceMode)mode : TSPreviewAppearanceSystem;', '    return TSPreviewAppearanceSystem;'),
+    'out-of-range-kept': ('key', '    return mode >= TSPreviewAppearanceSystem && mode <= TSPreviewAppearanceDark;', '    return mode >= TSPreviewAppearanceSystem;'),
     'document-writes-full-path': ('doc', '    showFullPath = ! showFullPath;\n', '    showFullPath = ! showFullPath;\n\t[SUD setBool:showFullPath forKey:ShowFullPathEnabledKey];\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -60,9 +65,10 @@ need('make', 'fullPathTitles.identifier=@"settings.full-path-titles";preferences
 need('make', '@selector(fullPathTitlesChanged:)', 'the switch has its action')
 need('make', 'previewAppearance.identifier=@"settings.preview-appearance";previewAppearance.target=preferences;previewAppearance.action=@selector(previewAppearanceChosen:);preferences.previewAppearancePopup=previewAppearance;', 'the menu is made with its action')
 need('prefs', '- (IBAction)fullPathTitlesChanged:(NSButton *)sender\n{\n    [SUD setBool:sender.state == NSControlStateValueOn forKey:ShowFullPathEnabledKey];\n}', 'the switch writes ShowFullPathEnabled')
-need('prefs', '    if (mode >= TSPreviewAppearanceSystem && mode <= TSPreviewAppearanceDark)\n        [SUD setInteger:mode forKey:TSPreviewAppearanceModeKey];\n', 'the menu writes TSPreviewAppearanceMode')
+need('prefs', '    NSInteger mode = sender.selectedTag;\n    if (TSPreviewAppearanceModeIsValid(mode))\n        [SUD setInteger:mode forKey:TSPreviewAppearanceModeKey];\n', 'the menu writes the chosen TSPreviewAppearanceMode')
 need('refresh', '    self.fullPathTitlesButton.state = [defaults boolForKey:ShowFullPathEnabledKey] ? NSControlStateValueOn : NSControlStateValueOff;', 'the switch shows ShowFullPathEnabled')
-need('refresh', '    NSInteger appearance = [defaults integerForKey:TSPreviewAppearanceModeKey];\n    [appearancePopup selectItemWithTag:', 'the menu shows TSPreviewAppearanceMode')
+need('refresh', '    [appearancePopup selectItemWithTag:TSPreviewAppearanceModeFromDefaults(defaults)];', 'the menu shows TSPreviewAppearanceMode')
+need('doc', '    self.previewAppearance = TSPreviewAppearanceModeFromDefaults(SUD);', 'a document opens with TSPreviewAppearanceMode')
 need('refresh', '@[@"catalog.preview.0.9.system", @"catalog.preview.0.9.light", @"catalog.preview.0.9.dark"]', 'the menu lists System, Light and Dark in the order of the tags')
 need('doc', '\tshowFullPath = [SUD boolForKey:ShowFullPathEnabledKey];', 'a document opens with ShowFullPathEnabled')
 # Only Settings writes the two settings.
@@ -87,6 +93,31 @@ for path in sorted((root / 'Resources/Interfaces').glob('*.lproj/SettingsCategor
     preview = re.search(r'^"group\.preview\.6\.title" = "(.+)";$', strings, re.M)
     if general and preview and general.group(1) != preview.group(1):
         problems.append(f'{path.parent.name}: the group of General is named as the group of Preview')
+
+# What a document opens with, for each saved value: the header compiled and run on volatile defaults only.
+import os, subprocess, tempfile
+with tempfile.TemporaryDirectory() as work:
+    header = Path(work) / 'TSPreferenceKey.h'
+    header.write_text(texts['key'], encoding='utf-8')
+    source = Path(work) / 'probe.m'
+    source.write_text('''#import "TSPreferenceKey.h"
+int main(void) { @autoreleasepool {
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:@"TeXShop.Issue117Probe.volatile"];
+    NSArray *saved = @[@0, @1, @2, @-1, @3]; NSArray *expected = @[@0, @1, @2, @0, @0];
+    for (NSUInteger i = 0; i < saved.count; i++) {
+        [defaults setVolatileDomain:@{TSPreviewAppearanceModeKey: saved[i]} forName:NSRegistrationDomain];
+        printf("%ld %ld\\n", (long)[saved[i] integerValue], (long)TSPreviewAppearanceModeFromDefaults(defaults));
+        if (TSPreviewAppearanceModeFromDefaults(defaults) != [expected[i] integerValue]) return 1;
+    }
+    return 0;
+} }
+''', encoding='utf-8')
+    exe = Path(work) / 'probe'
+    built = subprocess.run(['clang', '-fobjc-arc', '-framework', 'Foundation', '-o', str(exe), str(source)], capture_output=True, text=True)
+    if built.returncode:
+        problems.append('the probe of TSPreferenceKey.h did not build: ' + built.stderr.strip()[:300])
+    elif subprocess.run([str(exe)], capture_output=True, text=True).returncode:
+        problems.append(f"{FILES['key']}: a saved Appearance of 0, 1, 2 does not open as itself, or another value not as System")
 
 for p in problems:
     print('FAIL:', p)

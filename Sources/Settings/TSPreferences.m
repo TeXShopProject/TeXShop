@@ -58,7 +58,7 @@
 #import "TSPreferenceEffects.h"
 #import "TSAppDelegate.h" // mitsu 1.29 (O)
 #import "TSDocument.h"
-#import "TSPreviewAppearance.h"
+#import "TSPreferenceKey.h"
 #import "TSConsoleWindow.h"
 #import "TSConsoleWaitDetector.h"
 #ifdef USESPARKLE
@@ -1651,7 +1651,7 @@ is open (Issue #117) "*/
 - (IBAction)previewAppearanceChosen:(NSPopUpButton *)sender
 {
     NSInteger mode = sender.selectedTag;
-    if (mode >= TSPreviewAppearanceSystem && mode <= TSPreviewAppearanceDark)
+    if (TSPreviewAppearanceModeIsValid(mode))
         [SUD setInteger:mode forKey:TSPreviewAppearanceModeKey];
 }
 

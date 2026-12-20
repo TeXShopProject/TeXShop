@@ -42,8 +42,8 @@ MUTATIONS = {
     'scrap-choose': ('scrap', '    if (self.chooseAppearanceMode) self.chooseAppearanceMode(sender.tag);\n',
                      '    [SUD setInteger:sender.tag forKey:TSPreviewAppearanceModeKey];\n'),
     'theme-mode-settings': ('theme', '    return self.previewAppearance;', '    return [SUD integerForKey: TSPreviewAppearanceModeKey];'),
-    'theme-choose-writes': ('theme', '    self.previewAppearance = mode;\n', '    self.previewAppearance = mode;\n    [SUD setInteger: mode forKey: TSPreviewAppearanceModeKey];\n'),
-    'doc-init-missing': ('doc', '    NSInteger appearance = [SUD integerForKey: TSPreviewAppearanceModeKey];\n', '    NSInteger appearance = TSPreviewAppearanceSystem;\n'),
+    'theme-choose-writes': ('theme', '    self.previewAppearance = (TSPreviewAppearanceMode)mode;\n', '    self.previewAppearance = (TSPreviewAppearanceMode)mode;\n    [SUD setInteger: mode forKey: TSPreviewAppearanceModeKey];\n'),
+    'doc-init-missing': ('doc', '    self.previewAppearance = TSPreviewAppearanceModeFromDefaults(SUD);\n', '    self.previewAppearance = TSPreviewAppearanceSystem;\n'),
     'scrap-no-document': ('scrap', 'return self.appearanceMode ? self.appearanceMode() : ', 'return '),
     'scrapdoc-mode': ('scrapdoc', '    scrapPDFKitView.appearanceMode = ', '    // scrapPDFKitView.appearanceMode = '),
     'scrapdoc-choose': ('scrapdoc', '    scrapPDFKitView.chooseAppearanceMode = ', '    // scrapPDFKitView.chooseAppearanceMode = '),
@@ -76,8 +76,8 @@ REQUIRED = [
     ('scrap', 'TSValidatePreviewAppearanceChoice(item, [self experimentAppearanceMode])'),
     ('toolbar', '- (void)changePreviewAppearance:(NSMenuItem *)sender\n{\n    [self choosePreviewAppearance:sender.tag];\n}'),
     # The document takes the Appearance of Settings when it opens, and keeps its own from then on.
-    ('doc', '    NSInteger appearance = [SUD integerForKey: TSPreviewAppearanceModeKey];\n'),
-    ('theme', '- (NSInteger) previewAppearanceMode\n{\n    return self.previewAppearance;\n}'),
+    ('doc', '    self.previewAppearance = TSPreviewAppearanceModeFromDefaults(SUD);\n'),
+    ('theme', '- (TSPreviewAppearanceMode) previewAppearanceMode\n{\n    return self.previewAppearance;\n}'),
 ]
 for which, snippet in REQUIRED:
     if snippet not in texts[which]:
