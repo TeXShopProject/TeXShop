@@ -310,6 +310,10 @@
 		AE9500010000000000000001 /* TSExternalPDFSnapshot.m in Sources */ = {isa = PBXBuildFile; fileRef = AE9500010000000000000002 /* TSExternalPDFSnapshot.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		AE9500020000000000000001 /* TSContentWidth.m in Sources */ = {isa = PBXBuildFile; fileRef = AE9500020000000000000002 /* TSContentWidth.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		AE9600020000000000000001 /* TSPreviewPageBox.m in Sources */ = {isa = PBXBuildFile; fileRef = AE9600020000000000000002 /* TSPreviewPageBox.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		AE9600030000000000000001 /* TSSpreadCombine.m in Sources */ = {isa = PBXBuildFile; fileRef = AE9600030000000000000002 /* TSSpreadCombine.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		AE9600030000000000000004 /* TSSpreadCombineJob.m in Sources */ = {isa = PBXBuildFile; fileRef = AE9600030000000000000005 /* TSSpreadCombineJob.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		AE9600030000000000000007 /* TSSpreadCombineUI.m in Sources */ = {isa = PBXBuildFile; fileRef = AE9600030000000000000008 /* TSSpreadCombineUI.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		AE9600030000000000000010 /* TSDocument-SpreadCombine.m in Sources */ = {isa = PBXBuildFile; fileRef = AE9600030000000000000011 /* TSDocument-SpreadCombine.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		AE9600010000000000000001 /* TSPDFPrinting.m in Sources */ = {isa = PBXBuildFile; fileRef = AE9600010000000000000002 /* TSPDFPrinting.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		40DE48221FDC4C04003E1D9A /* HideView.m in Sources */ = {isa = PBXBuildFile; fileRef = 40DE48201FDC4C04003E1D9A /* HideView.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		40DE48231FDC4C04003E1D9A /* HideView.h in Headers */ = {isa = PBXBuildFile; fileRef = 40DE48211FDC4C04003E1D9A /* HideView.h */; };
@@ -1097,6 +1101,14 @@
 		AE9500020000000000000002 /* TSContentWidth.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSContentWidth.m; sourceTree = "<group>"; };
 		AE9600020000000000000002 /* TSPreviewPageBox.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSPreviewPageBox.m; sourceTree = "<group>"; };
 		AE9600020000000000000003 /* TSPreviewPageBox.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSPreviewPageBox.h; sourceTree = "<group>"; };
+		AE9600030000000000000002 /* TSSpreadCombine.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSpreadCombine.m; sourceTree = "<group>"; };
+		AE9600030000000000000003 /* TSSpreadCombine.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSpreadCombine.h; sourceTree = "<group>"; };
+		AE9600030000000000000005 /* TSSpreadCombineJob.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSpreadCombineJob.m; sourceTree = "<group>"; };
+		AE9600030000000000000006 /* TSSpreadCombineJob.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSpreadCombineJob.h; sourceTree = "<group>"; };
+		AE9600030000000000000008 /* TSSpreadCombineUI.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSpreadCombineUI.m; sourceTree = "<group>"; };
+		AE9600030000000000000009 /* TSSpreadCombineUI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSpreadCombineUI.h; sourceTree = "<group>"; };
+		AE9600030000000000000011 /* TSDocument-SpreadCombine.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "TSDocument-SpreadCombine.m"; sourceTree = "<group>"; };
+		AE9600030000000000000012 /* TSDocument-SpreadCombine.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "TSDocument-SpreadCombine.h"; sourceTree = "<group>"; };
 		AE9600020000000000000004 /* TSPageBoxGeometry.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSPageBoxGeometry.h; sourceTree = "<group>"; };
 		AE9600010000000000000002 /* TSPDFPrinting.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSPDFPrinting.m; sourceTree = "<group>"; };
 		AE9600010000000000000003 /* TSPDFPrinting.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSPDFPrinting.h; sourceTree = "<group>"; };
@@ -1399,6 +1411,8 @@
 				520C2EEE08AE984C0010B1F8 /* TSDocument-RootFile.m */,
 				52B01434850482066EBB3F4D /* TSDocument-AnnotationBar.m */,
 				A92B00000000000000000005 /* TSDocument-AnnotationGuard.m */,
+				AE9600030000000000000011 /* TSDocument-SpreadCombine.m */,
+				AE9600030000000000000012 /* TSDocument-SpreadCombine.h */,
 				40770A9E195F1AB700A67050 /* TSDocument-Scrap.m */,
 				4093BBE922CECA7D00D37BD7 /* TSDocument-XML.m */,
 				2A37F4AEFDCFA73011CA2CEA /* TSDocument.h */,
@@ -1580,6 +1594,12 @@
 				AE9500020000000000000002 /* TSContentWidth.m */,
 				AE9600020000000000000002 /* TSPreviewPageBox.m */,
 				AE9600020000000000000003 /* TSPreviewPageBox.h */,
+				AE9600030000000000000002 /* TSSpreadCombine.m */,
+				AE9600030000000000000003 /* TSSpreadCombine.h */,
+				AE9600030000000000000005 /* TSSpreadCombineJob.m */,
+				AE9600030000000000000006 /* TSSpreadCombineJob.h */,
+				AE9600030000000000000008 /* TSSpreadCombineUI.m */,
+				AE9600030000000000000009 /* TSSpreadCombineUI.h */,
 				AE9600020000000000000004 /* TSPageBoxGeometry.h */,
 				C7BA375FEE983C563088CB86 /* TSLinkPreviewView.h */,
 				FA13866BF3622A550CEA0B84 /* TSLinkPreviewView.m */,
@@ -2623,6 +2643,10 @@
 				AE9500010000000000000001 /* TSExternalPDFSnapshot.m in Sources */,
 				AE9500020000000000000001 /* TSContentWidth.m in Sources */,
 				AE9600020000000000000001 /* TSPreviewPageBox.m in Sources */,
+				AE9600030000000000000001 /* TSSpreadCombine.m in Sources */,
+				AE9600030000000000000004 /* TSSpreadCombineJob.m in Sources */,
+				AE9600030000000000000007 /* TSSpreadCombineUI.m in Sources */,
+				AE9600030000000000000010 /* TSDocument-SpreadCombine.m in Sources */,
 				AE9600010000000000000001 /* TSPDFPrinting.m in Sources */,
 				40DE48221FDC4C04003E1D9A /* HideView.m in Sources */,
 				4076227622075CE200FB6C80 /* MyPDFKitView-ExternalEditor.m in Sources */,

@@ -277,3 +277,6 @@ tiToolTipHtmlSearch           = "Search";
 "ExperimentZoomToContentWidth" = "Zoom to Content Width";
 "tiToolTipUnsplit" = "Unsplit the source";
 "tiToolTipUnsplitKIT" = "Unsplit the preview";
+
+/* Toolbar item of the Preview with the Combine Spreads items (#81) */
+"Combine Spreads" = "Combine Spreads";

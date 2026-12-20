@@ -274,3 +274,6 @@ tiToolTipHtmlSearch           = "Căutare";
 "Show first page alone as cover" = "Afișați prima pagină separat, ca o copertă";
 "tiToolTipUnsplit" = "Anulați scindarea sursei";
 "tiToolTipUnsplitKIT" = "Anulați scindarea previzualizării";
+
+/* Toolbar item of the Preview with the Combine Spreads items (#81) */
+"Combine Spreads" = "Combină paginile duble";

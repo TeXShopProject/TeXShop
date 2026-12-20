@@ -109,6 +109,8 @@
 #import "TSRootFileResolver.h"
 #import "TSImagePages.h"
 #import "TSTestDocumentView.h"
+#import "TSDocument-SpreadCombine.h"
+#import "TSSpreadCombineJob.h"
 
 
 #define COLORTIME  0.02
@@ -238,6 +240,19 @@ static TSOwnTextFileKind TSOwnTextFileForURL(NSURL *url)
 	if (TSIsSameFile(url, [LatexPanelPath stringByAppendingPathComponent: @"completion.plist"]))
 		return TSOwnTextFileLaTeXPanel;
 	return TSOwnTextFileNone;
+}
+
+// What Share hands on: a combined PDF as a link that outlives its window.
+static NSArray *TSShareableItems(NSArray *items)
+{
+    NSMutableArray *shared = [NSMutableArray arrayWithCapacity:items.count];
+    for (id item in items) {
+        // A combined PDF that cannot be copied is not handed on.
+        id handed = [item isKindOfClass:[NSURL class]] ? TSSpreadCombineShareableURL(item) : item;
+        if (handed)
+            [shared addObject:handed];
+    }
+    return shared;
 }
 
 @implementation TSDocument
@@ -1955,7 +1970,8 @@ static void TSAddContextCopyOfSubmenu(NSMenu *contextMenu, SEL action)
         // [[[self windowControllers] objectAtIndex:0] close];
         // Its only window is the Preview: macOS keeps it, and opens the file again with it on the
         // next launch, as other applications do with their documents (#71).
-        self.pdfKitWindow.restorable = YES;
+        // A combined PDF is a temporary file: it does not come back.
+        self.pdfKitWindow.restorable = ! TSSpreadCombineURLIsTemporary(self.fileURL);
         self.pdfKitWindow.restorationClass = [TSPreviewWindow class];
         self.pdfKitWindow.identifier = TSPreviewWindowRestorationIdentifier;
     } else if (! _externalEditor) {
@@ -4004,6 +4020,8 @@ else {
     _closingDocument = YES;
     // A typesetting job does not outlive its document: it is stopped as Abort stops it.
     [self killRunningTasks];
+    // Nor does a job of Open Combined Spreads.
+    [self cancelSpreadCombineJob];
     [self.sourceStatusBar stop];
     [self.textStatistics close];
     [self closeExperiment];
@@ -4049,6 +4067,8 @@ else {
 	[[TSWindowManager sharedInstance] notifyActiveTextWindowClosed];
 
 	[super close];
+	// A combined PDF goes with its window.
+	TSSpreadCombineRemoveWorkFolderOfURL(self.fileURL);
     [TSDocument applySpellingDefaultUnlessDocumentIsMain];
 	// Selections can be registered again once no command completion file is open.
 	if (_ownTextFile == TSOwnTextFileCommandCompletion)
@@ -8133,6 +8153,9 @@ if (! useFullSplitWindow) {
 
 - (BOOL)validateMenuItem:(NSMenuItem *)anItem
 {
+    // Open Combined Spreads, from the toolbar item of a window of this document.
+    if (TSSpreadCombineKindOfAction(anItem.action) >= 0)
+        return [self validateSpreadCombineItem:anItem];
     if (anItem.action == @selector(revertDocumentToSaved:) && [self isIllustratorPreview])
         return NO;
     if (anItem.action == @selector(doSharePreview:))
@@ -13464,7 +13487,7 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
     }
     
      if (count > 0) {
-         NSSharingServicePicker *picker = [[NSSharingServicePicker alloc] initWithItems: items];
+         NSSharingServicePicker *picker = [[NSSharingServicePicker alloc] initWithItems: TSShareableItems(items)];
         if ([sender isKindOfClass: [NSMenuItem class]])
              [picker showRelativeToRect: [textView1 bounds] ofView:textView1 preferredEdge: NSMaxXEdge];
          else
@@ -13514,7 +13537,7 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
 
 - (void)showSharingPickerForItems:(NSArray *)items view:(MyPDFKitView *)view sender:(id)sender
 {
-    NSSharingServicePicker *picker = [[NSSharingServicePicker alloc] initWithItems: items];
+    NSSharingServicePicker *picker = [[NSSharingServicePicker alloc] initWithItems: TSShareableItems(items)];
     if ([sender isKindOfClass: [NSMenuItem class]])
         [picker showRelativeToRect: [view bounds] ofView: view preferredEdge: NSMaxXEdge];
     else
@@ -13630,7 +13653,7 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
 
 
     if (count > 0) {
-        NSSharingServicePicker *picker = [[NSSharingServicePicker alloc] initWithItems: items];
+        NSSharingServicePicker *picker = [[NSSharingServicePicker alloc] initWithItems: TSShareableItems(items)];
         if ([sender isKindOfClass: [NSMenuItem class]])
             [picker showRelativeToRect: [thePDFKitView bounds] ofView:thePDFKitView preferredEdge: NSMaxXEdge];
         else

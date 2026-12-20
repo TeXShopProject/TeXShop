@@ -164,6 +164,9 @@ static BOOL atLeastSierra = YES;
                           completionHandler:(void (^)(NSWindow *, NSError *))completionHandler
 { [calls addObject:@"super"]; if (self.windowControllers.count == 0) [self makeWindowControllers]; completionHandler(nil, nil); }
 @end
+// Preview > Open Combined Spreads (#81): no combined PDFs in this test.
+static inline BOOL TSSpreadCombineURLIsTemporary(NSURL *url) { (void)url; return NO; }
+static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url; }
 @interface TSDocument : TestDocumentBase {
 @public
     BOOL useFullSplitWindow, skipTextWindow, _externalEditor, PDFfromKit;

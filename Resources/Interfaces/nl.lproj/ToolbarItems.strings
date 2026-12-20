@@ -274,3 +274,6 @@ tiToolTipHtmlSearch           = "Zoek";
 "Show first page alone as cover" = "Eerste pagina apart als omslag tonen";
 "tiToolTipUnsplit" = "Hef de splitsing van de bron op";
 "tiToolTipUnsplitKIT" = "Hef de splitsing van de voorvertoning op";
+
+/* Toolbar item of the Preview with the Combine Spreads items (#81) */
+"Combine Spreads" = "Combineer spreads";

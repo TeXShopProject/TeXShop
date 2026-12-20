@@ -22,6 +22,7 @@
 
 // Goto SECONDCOLOR to find code, commented out, to produce second yellow color
 
+#import "TSDocument-SpreadCombine.h"
 #import "TSDocument.h"
 #import "TSTextView.h"
 #import "globals.h"
@@ -1235,7 +1236,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
     
     
     // An Illustrator file shown as a PDF neither starts nor receives a sync.
-    if ([self isIllustratorPreview])
+    if ([self isIllustratorPreview] || [self isSpreadCombineResult])
         return NO;
     if (self.useConTeXtSyncParser)
         return [self doPreviewSyncTeXWithFilenameConTeXt:fileName andLine:line andCharacterIndex:idx andTextView:aTextView];
@@ -1814,7 +1815,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
     
     
     // An Illustrator file shown as a PDF neither starts nor receives a sync, nor sends one to an editor.
-    if ([self isIllustratorPreview])
+    if ([self isIllustratorPreview] || [self isSpreadCombineResult])
         return;
     if (self.useConTeXtSyncParser)
     {

@@ -755,7 +755,7 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
         static int saves = 0;
         NSUInteger (^SavedCount)(BOOL *) = ^NSUInteger(BOOL *open) {
             NSString *path = [folder stringByAppendingPathComponent:[NSString stringWithFormat:@"saved-%d.pdf", saves++]];
-            if (!TSAnnotationWriteAllPages(memo, [NSURL fileURLWithPath:path]))
+            if (!TSAnnotationWriteAllPages(memo, [NSURL fileURLWithPath:path], nil))
                 return NSNotFound;
             PDFPage *read = [[[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:path]] pageAtIndex:0];
             if (open) for (PDFAnnotation *a in read.annotations) if ([a.type isEqual:@"Popup"]) *open = a.isOpen;

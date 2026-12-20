@@ -30,6 +30,7 @@
 #import "TSDocument.h"
 #import "TSAnnotationGuard.h"
 #import <objc/message.h>
+#import "TSSpreadCombineJob.h"
 
 @implementation TSDocumentController : NSDocumentController
 
@@ -158,10 +159,17 @@
 	return YES;
 }
 
+// A combined PDF is a temporary file: it is not a recent document.
 - (void)noteNewRecentDocument:(NSDocument *)aDocument
 {
-	if (doList)
+	if (doList && ! TSSpreadCombineURLIsTemporary(aDocument.fileURL))
 		[super noteNewRecentDocument:aDocument];
+}
+
+- (void)noteNewRecentDocumentURL:(NSURL *)url
+{
+	if (! TSSpreadCombineURLIsTemporary(url))
+		[super noteNewRecentDocumentURL:url];
 }
 
 - (void)listDocument:(BOOL)value;

@@ -753,3 +753,26 @@
 
 /* Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder */
 "Show Log File in Finder" = "Afișează fișierul jurnal în Finder";
+
+/* Preview menu: submenu of the items that combine the spreads shown into one page each (#81) */
+"Open Combined Spreads" = "Deschide paginile duble combinate";
+/* Combine Spreads item: the spread of the page shown, side by side */
+"Combine Spread Side by Side" = "Combină pagina dublă alăturat";
+/* Combine Spreads item: the spread of the page shown, one page above the other */
+"Combine Spread Top to Bottom" = "Combină pagina dublă de sus în jos";
+/* Combine Spreads item: every spread, side by side */
+"Combine All Spreads Side by Side" = "Combină toate paginile duble alăturat";
+/* Combine Spreads item: every spread, one page above the other */
+"Combine All Spreads Top to Bottom" = "Combină toate paginile duble de sus în jos";
+/* Words in the name of a combined PDF: “main side by side.pdf” */
+"side by side" = "alăturat";
+/* Words in the name of a combined PDF: “main top to bottom.pdf” */
+"top to bottom" = "de sus în jos";
+/* Combine Spreads: progress, spreads done and in all */
+"Combining Spreads %lu / %lu" = "Se combină paginile duble: %lu / %lu";
+/* Combine Spreads: pdfTeX could not write the combined PDF */
+"The combined PDF could not be created." = "PDF-ul combinat nu a putut fi creat.";
+/* Combine Spreads: the PDF was changed on disk after it was shown */
+"The PDF has changed since it was shown." = "PDF-ul s-a modificat de când a fost afișat.";
+/* Combine Spreads: Save As of a combined PDF refuses the place */
+"The PDF cannot be saved here." = "PDF-ul nu poate fi salvat aici.";

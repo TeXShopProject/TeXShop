@@ -40,12 +40,13 @@ from source_tree import include_args
 root = Path(__file__).resolve().parents[1]
 guard = (root / 'Sources/Preview/TSAnnotationGuard.m').read_text(encoding='utf-8')
 category = (root / 'Sources/Document/TSDocument-AnnotationGuard.m').read_text(encoding='utf-8')
-names = ['- (NSArray<NSURL *> *)annotationForbiddenURLs', '- (NSString *)annotationShownName',
+names = ['static NSURL *TSAnnotationExistingFolder(NSURL *folder)', '- (NSArray<NSURL *> *)annotationForbiddenURLs', '- (NSString *)annotationShownName',
          '- (NSURL *)annotationDefaultDirectory', '- (NSString *)annotationDefaultNameWithSuffix:',
          '- (void)noteAnnotationSaveToURL:', '- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive\n{',
          '- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive cancellable:',
          '- (BOOL)annotationModelMayBeDiscardedWithToken:', '- (void)revokeAnnotationDiscardWithToken:',
          '- (void)saveAnnotationsOfModel:']
+names += ['- (BOOL)annotationRefusesURL:']
 names += ['- (BOOL)keepAnnotatedPDFAfterTypesetAtPath:', '- (void)endTypesetAnnotationLock']
 # refreshpdf of a script, also for an Illustrator file shown as a PDF.
 names += ['- (BOOL)annotationsUnsaved', 'static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)', '- (void)refuseScriptCommandForAnnotations:',
@@ -147,6 +148,9 @@ REQUESTCLASS
 @end
 @implementation Command
 @end
+// Preview > Open Combined Spreads (#81): no combined PDFs in this test.
+static inline BOOL TSSpreadCombineURLIsTemporary(NSURL *url) { (void)url; return NO; }
+static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url; }
 @interface TSDocument : NSObject {
 @public
     NSMutableArray<NSURL *> *_annotationRescueURLs;
@@ -173,7 +177,22 @@ REQUESTCLASS
 @property NSUInteger externalPDFGeneration, commits;
 @property (copy) NSString *externalPDFPendingSignature;
 @end
+@interface TSDocument (SpreadCombineStubs)
+@property (nonatomic, readonly) BOOL isSpreadCombineResult;
+@property (nonatomic, copy) NSArray<NSURL *> *spreadCombineOriginFiles;
+- (NSURL *)spreadCombineSaveFolder;
+- (BOOL)spreadCombineRefusesURL:(NSURL *)url;
+- (BOOL)annotationRefusesURL:(NSURL *)url;
+- (void)cancelSpreadCombineJob;
+@end
+
 @implementation TSDocument
+- (BOOL)isSpreadCombineResult { return NO; }
+- (NSArray<NSURL *> *)spreadCombineOriginFiles { return @[]; }
+- (void)setSpreadCombineOriginFiles:(NSArray<NSURL *> *)files { (void)files; }
+- (NSURL *)spreadCombineSaveFolder { return nil; }
+- (BOOL)spreadCombineRefusesURL:(NSURL *)url { (void)url; return NO; }
+- (void)cancelSpreadCombineJob {}
 - (NSString *)previewPDFPath { return self.pdfPath; }
 - (BOOL)documentIsPDF { return self.isPDF; }
 - (BOOL)annotationTextPending { return self.textPending; }
@@ -448,7 +467,7 @@ static void TestTypesetAndRefresh(void)
     d->typesetRequest = 8;
     CHECK([d keepAnnotatedPDFAfterTypesetAtPath:In(@"r/main.pdf").path], "Don't Save was for another run");
     // Saved annotations: the new PDF is shown, whatever it is.
-    CHECK(TSAnnotationWriteAllPages(d.annotationModel, In(@"r/saved.pdf")), "the annotations are saved");
+    CHECK(TSAnnotationWriteAllPages(d.annotationModel, In(@"r/saved.pdf"), nil), "the annotations are saved");
     CHECK(![d keepAnnotatedPDFAfterTypesetAtPath:In(@"r/empty.pdf").path], "nothing unsaved: the PDF is replaced");
 
     // The end of a run unlocks only a run's lock, and takes its Don't Save back.
@@ -669,7 +688,7 @@ if '--mutations' in sys.argv:
                                        '    return state.discardToken != TSAnnotationTokenNone;'),
         'an edit after Don\'t Save is let go': (G, '        && state.discardGeneration == state.editGeneration;', ';'),
         'any action takes it back': (G, 'if (state != nil && state.discardToken == token && token != TSAnnotationTokenNone)', 'if (state != nil)'),
-        'an older save takes back a later one': (G, '    if (generation > state.savedGeneration)\n', ''),
+        'an older save takes back a later one': (G, '    if (generation > state.savedGeneration) {\n', '    if (YES) {\n'),
         'any run unlocks': (G, '    if (state != nil && state.lockOwner == owner)\n', '    if (state != nil)\n'),
         'Cancel offered when it cannot be': (G, 'askToSaveAnnotationsOf:target.shownName cancellable:target.cancellable]', 'askToSaveAnnotationsOf:target.shownName cancellable:YES]'),
         'asked once when it cannot be cancelled': (G, '        } while (!target.cancellable && result == TSAnnotationGuardCancelled);', '        } while (NO);'),
@@ -684,8 +703,8 @@ if '--mutations' in sys.argv:
         'pending text discarded': (M, ' && ![self annotationTextPending]', ''),
         'no commit first': (M, '    [self annotationsWillBeSaved];\n', ''),
         'source PDF allowed': (M, '    if (path && ![self documentIsPDF])\n        [urls addObject:', '    if (NO)\n        [urls addObject:'),
-        'export saves the PDF': (M, 'BOOL written = allPages ? TSAnnotationWriteAllPages(model, url) : [output writeToURL:url];',
-                                 'BOOL written = TSAnnotationWriteAllPages(model, url);'),
+        'export saves the PDF': (M, 'BOOL written = allPages ? TSAnnotationWriteAllPages(model, url, mayReplace) : TSAnnotationWriteVerified(output, url, mayReplace);',
+                                 'BOOL written = TSAnnotationWriteAllPages(model, url, mayReplace);'),
         'rescue file forgotten': (M, '    if (!known)\n        [_annotationRescueURLs addObject:url];\n', ''),
         'stale external change loaded': (M, '        self.externalPDFGeneration = self.externalPDFGeneration + 1;\n', ''),
         'an empty PDF replaces annotations': (R, '{\n    CGPDFDocumentRef document', '{\n    return YES;\n    CGPDFDocumentRef document'),

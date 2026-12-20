@@ -62,6 +62,7 @@
 // end addition
 #import "TSPreviewLayout.h"
 #import "TSPreviewPageBox.h"
+#import "TSSpreadCombineUI.h"
 #import "TSPreviewAppearance.h"  // added by Terada
 #import "TSSplitToggleCue.h"
 #import "TSOlderPanelLayout.h"
@@ -1269,6 +1270,8 @@ static NSToolbarItem *TSSplitItemNamedForWindow(NSToolbarItem *item, NSToolbar *
         return TSPreviewLayoutItem(self, itemIdent);
     if ([itemIdent isEqual:TSPreviewPageBoxToolbarID])
         return TSPreviewPageBoxItem(self);
+    if ([itemIdent isEqual:TSSpreadCombineToolbarID])
+        return TSSpreadCombineToolbarItem(self);
     if ([itemIdent isEqual:kContentZoomKKTID])
         return [self contentZoomToolbarItem];
 // added by Terada (from this line)
@@ -2600,6 +2603,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
                     TSPreviewLayoutToolbarID,
                     TSPreviewArrangementToolbarID,
                     TSPreviewPageBoxToolbarID,
+                    TSSpreadCombineToolbarID,
 					kSyncMarksTID,
                     kSearchKKTID,
                     kSharingKKTID,
@@ -2641,6 +2645,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
                     TSPreviewLayoutToolbarID,
                     TSPreviewArrangementToolbarID,
                     TSPreviewPageBoxToolbarID,
+                    TSSpreadCombineToolbarID,
 					kSyncMarksTID,
                     kSplitKKTID,
                     kToolsKKTID,
@@ -2689,6 +2694,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
                     TSPreviewLayoutToolbarID,
                     TSPreviewArrangementToolbarID,
                     TSPreviewPageBoxToolbarID,
+                    TSSpreadCombineToolbarID,
                     skSearchTID,
 					kSplitKKTID,
                     skAutoCompleteID,
@@ -2729,6 +2735,7 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
                     TSPreviewLayoutToolbarID,
                     TSPreviewArrangementToolbarID,
                     TSPreviewPageBoxToolbarID,
+                    TSSpreadCombineToolbarID,
                     skSearchTID,
 					kSplitKKTID,
  					skAutoCompleteID,
