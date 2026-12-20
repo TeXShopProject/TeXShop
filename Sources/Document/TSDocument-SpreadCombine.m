@@ -100,8 +100,9 @@ static NSMapTable<NSString *, TSDocument *> *TSSpreadCombineLastDocuments(void)
 {
     NSURL *folder = self.spreadCombineOriginFolder;
     BOOL isFolder = NO;
-    if (folder && [NSFileManager.defaultManager fileExistsAtPath:folder.path isDirectory:&isFolder] && isFolder &&
-        [NSFileManager.defaultManager isWritableFileAtPath:folder.path])
+    NSString *folderPath = folder.path;
+    if (folderPath && [NSFileManager.defaultManager fileExistsAtPath:folderPath isDirectory:&isFolder] && isFolder &&
+        [NSFileManager.defaultManager isWritableFileAtPath:folderPath])
         return folder;
     return [NSFileManager.defaultManager URLForDirectory:NSDocumentDirectory inDomain:NSUserDomainMask appropriateForURL:nil create:NO error:NULL];
 }
@@ -190,8 +191,8 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
 {
     NSAlert *alert = [[NSAlert alloc] init];
     alert.messageText = NSLocalizedString(@"The combined PDF could not be created.", @"Combine Spreads failed");
-    // The checks TeXShop writes into the source of pdfTeX tell the user nothing.
-    if (detail.length && [detail rangeOfString:@"TSCOMBINE"].location == NSNotFound)
+    // Only what the user can act on: the PDF changed since it was shown.
+    if (detail.length)
         alert.informativeText = detail;
     [alert addButtonWithTitle:NSLocalizedString(@"OK", @"OK")];
     if (window && window.attachedSheet == nil && window.isVisible)
@@ -203,10 +204,14 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
 - (void)combineSpreadsOfKind:(TSSpreadCombineKind)kind sender:(id)sender
 {
     CFAbsoluteTime started = CFAbsoluteTimeGetCurrent();
-    // pdftex is looked for once more now, and the path found is the one run.
-    NSString *pdftex = [self spreadCombineSenderAllowed:sender] && [self spreadCombineAvailable:YES] ? TSSpreadCombinePDFTeX(YES) : nil;
-    if (pdftex == nil) {
+    if (![self spreadCombineSenderAllowed:sender] || ![self spreadCombineAvailable:NO]) {
         NSBeep();
+        return;
+    }
+    // pdftex is looked for once more now, and the path found is the one run.
+    NSString *pdftex = TSSpreadCombinePDFTeX(YES);
+    if (pdftex == nil) {
+        [self reportSpreadCombineFailureInWindow:[self spreadCombineView].window detail:nil];
         return;
     }
     MyPDFKitView *view = [self spreadCombineView];
@@ -221,7 +226,12 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     PDFDisplayBox box = view.displayBox;
     NSInteger style = view.displayMode == kPDFDisplayTwoUpContinuous ? PDF_MULTI_PAGE_STYLE : PDF_SINGLE_PAGE_STYLE;
     NSUInteger count = model.pageCount;
-    NSUInteger currentIndex = [model indexForPage:view.currentPage];
+    PDFPage *currentPage = view.currentPage;
+    NSUInteger currentIndex = currentPage ? [model indexForPage:currentPage] : NSNotFound;
+    if (currentIndex == NSNotFound) {
+        NSBeep();
+        return;
+    }
     NSUInteger currentPair = TSSpreadCombinePairOfPage(currentIndex, cover);
     BOOL all = kind == TSSpreadCombineKindAllSideBySide || kind == TSSpreadCombineKindAllTopToBottom;
     TSSpreadCombineDirection direction = (kind == TSSpreadCombineKindSpreadTopToBottom || kind == TSSpreadCombineKindAllTopToBottom)
@@ -319,9 +329,9 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         }
         document.spreadCombineJob = nil;
         if (outcome == TSSpreadCombineSucceeded && output)
-            [document openSpreadCombineResult:output key:key previous:previous origin:origin originFiles:originFiles style:style page:target];
+            [document openSpreadCombineResult:output from:weakWindow key:key previous:previous origin:origin originFiles:originFiles style:style page:target];
         else if (outcome == TSSpreadCombineFailed)
-            [document reportSpreadCombineFailureInWindow:weakWindow detail:detail];
+            [document reportSpreadCombineFailureInWindow:weakWindow detail:nil];
     }];
 }
 
@@ -376,10 +386,11 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     [self.spreadCombineJob cancel];
 }
 
-- (void)openSpreadCombineResult:(NSURL *)output key:(NSString *)key previous:(TSDocument *)previous origin:(NSURL *)origin
+- (void)openSpreadCombineResult:(NSURL *)output from:(NSWindow *)source key:(NSString *)key previous:(TSDocument *)previous origin:(NSURL *)origin
                     originFiles:(NSArray<NSURL *> *)originFiles style:(NSInteger)style page:(NSUInteger)page
 {
     NSMapTable<NSString *, TSDocument *> *last = TSSpreadCombineLastDocuments();
+    __weak NSWindow *weakSource = source;
     [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:output display:YES
         completionHandler:^(NSDocument *opened, BOOL alreadyOpen, NSError *error) {
         if (![opened isKindOfClass:[TSDocument class]]) {
@@ -388,8 +399,14 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
             return;
         }
         TSDocument *document = (TSDocument *)opened;
-        if (alreadyOpen || ![document spreadCombineView])
+        if (alreadyOpen)
             return;
+        // The window it was made from closed meanwhile: as if it closed while the PDF was made.
+        NSWindow *from = weakSource;
+        if (from == nil || !from.isVisible || ![document spreadCombineView]) {
+            [document close];
+            return;
+        }
         document.spreadCombineOriginFolder = origin;
         document.spreadCombineOriginFiles = originFiles;
         MyPDFKitView *view = [document spreadCombineView];
@@ -450,7 +467,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
             return YES;
     NSURL *stem = url.URLByDeletingPathExtension;
     for (NSString *extension in @[@"synctex.gz", @"synctex"])
-        if ([NSFileManager.defaultManager fileExistsAtPath:[stem.path stringByAppendingPathExtension:extension]])
+        if ([NSFileManager.defaultManager fileExistsAtPath:[stem.path ?: @"" stringByAppendingPathExtension:extension]])
             return YES;
     return NO;
 }
@@ -525,7 +542,7 @@ NSURL *TSSpreadCombineShareableURL(NSURL *url)
     if (folder == nil)
         return nil;
     // A copy of its own (a clone on the same volume), not a link: the file shown is left as it is.
-    NSURL *shared = [folder URLByAppendingPathComponent:url.lastPathComponent];
+    NSURL *shared = [folder URLByAppendingPathComponent:url.lastPathComponent ?: @"PDF.pdf"];
     if (![NSFileManager.defaultManager copyItemAtURL:url toURL:shared error:NULL]) {
         [NSFileManager.defaultManager removeItemAtURL:folder error:NULL];
         return nil;

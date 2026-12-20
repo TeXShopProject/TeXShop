@@ -240,10 +240,29 @@ BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL 
     return YES;
 }
 
+// Written under another name in the same folder, read back with all its pages, and only then put in
+// place: a PDF replaced is never left half written, and nothing counts as saved that is not there.
+BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url)
+{
+    NSURL *folder = url.URLByDeletingLastPathComponent;
+    NSURL *temporary = folder ? [folder URLByAppendingPathComponent:[NSString stringWithFormat:@".annotated-%@.pdf", NSUUID.UUID.UUIDString]] : nil;
+    if (temporary == nil || ![document writeToURL:temporary])
+        return NO;
+    CGPDFDocumentRef check = CGPDFDocumentCreateWithURL((__bridge CFURLRef)temporary);
+    BOOL whole = check && (NSUInteger)CGPDFDocumentGetNumberOfPages(check) == document.pageCount;
+    if (check)
+        CGPDFDocumentRelease(check);
+    if (!whole || rename(temporary.path.fileSystemRepresentation, url.path.fileSystemRepresentation) != 0) {
+        [NSFileManager.defaultManager removeItemAtURL:temporary error:NULL];
+        return NO;
+    }
+    return YES;
+}
+
 BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url)
 {
     NSUInteger generation = TSAnnotationEditGeneration(model);
-    if (![model writeToURL:url])
+    if (!TSAnnotationWriteVerified(model, url))
         return NO;
     TSAnnotationNoteFullSave(model, generation);
     return YES;

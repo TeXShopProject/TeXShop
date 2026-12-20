@@ -217,7 +217,7 @@ static int Verify(NSArray<NSString *> *a)
             NSRect f = placed[k].frame;
             NSInteger px = (NSInteger)floor(NSMinX(f) * scale), pw = (NSInteger)ceil(NSMaxX(f) * scale) - px;
             NSInteger top = H - (NSInteger)ceil(NSMaxY(f) * scale), ph = (NSInteger)ceil(NSMaxY(f) * scale) - (NSInteger)floor(NSMinY(f) * scale);
-            NSUInteger counted = 0, far = 0;
+            NSUInteger counted = 0, far = 0, wrong = 0;   // wrong: a pixel nothing like PDFKit's
             for (NSInteger r = 0; r < ph; r++) for (NSInteger c = 0; c < pw; c++) {
                 NSInteger gr = top + r, gc = px + c;
                 if (gr < 0 || gr >= H || gc < 0 || gc >= W) continue;
@@ -226,6 +226,7 @@ static int Verify(NSArray<NSString *> *a)
                 for (int ch = 0; ch < 3; ch++) d = MAX(d, abs((int)wp[(gr * W + gc) * 4 + ch] - (int)rp[(gr * W + gc) * 4 + ch]));
                 counted++;
                 if (d > 64 && r >= 2 && c >= 2 && r < ph - 2 && c < pw - 2) far++;
+                if (d > 160 && r >= 2 && c >= 2 && r < ph - 2 && c < pw - 2) wrong++;
             }
             // Each edge: the two outermost lines of pixels, on average (a clip a point short whitens
             // about one line, too few pixels for the share below).
@@ -246,6 +247,12 @@ static int Verify(NSArray<NSString *> *a)
                         (const char *[]){"top", "bottom", "left", "right"}[side], sum / m);
                     failures++;
                 }
+            }
+            // Inside the page, away from its edge, PDFKit and pdfTeX draw alike: a few pixels of another
+            // colour are a mark added or lost (5 bp square: 25 pixels).
+            if (wrong > 8) {
+                printf("FAIL sheet %lu page %lu: %lu pixels inside it are unlike what PDFKit shows\n", s + 1, placed[k].page + 1, (unsigned long)wrong);
+                failures++;
             }
             // A spot (a missing or added mark) shows as many pixels far apart in one place.
             if (far > 40) {

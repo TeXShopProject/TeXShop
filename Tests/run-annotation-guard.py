@@ -40,7 +40,7 @@ from source_tree import include_args
 root = Path(__file__).resolve().parents[1]
 guard = (root / 'Sources/Preview/TSAnnotationGuard.m').read_text(encoding='utf-8')
 category = (root / 'Sources/Document/TSDocument-AnnotationGuard.m').read_text(encoding='utf-8')
-names = ['- (NSArray<NSURL *> *)annotationForbiddenURLs', '- (NSString *)annotationShownName',
+names = ['static NSURL *TSAnnotationExistingFolder(NSURL *folder)', '- (NSArray<NSURL *> *)annotationForbiddenURLs', '- (NSString *)annotationShownName',
          '- (NSURL *)annotationDefaultDirectory', '- (NSString *)annotationDefaultNameWithSuffix:',
          '- (void)noteAnnotationSaveToURL:', '- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive\n{',
          '- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive cancellable:',

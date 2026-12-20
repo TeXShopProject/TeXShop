@@ -168,7 +168,11 @@ def main():
         def black_spot(text):   # a black square of 10 bp inside a page
             return text.replace('\\hss}}\n\\immediate', '\\pdfliteral page{0 g 500 300 10 10 re f}\\hss}}\n\\immediate', 1)
 
-        mutations = [('a black line in the space beside the cover', ('lr', '1', '0', 'media', ','.join(['0'] * 9), 'all'), black_line_in_space),
+        def small_spot(text):   # a black square of 5 bp inside a page
+            return text.replace('\\hss}}\n\\immediate', '\\pdfliteral page{0 g 500 300 5 5 re f}\\hss}}\n\\immediate', 1)
+
+        mutations = [('a black spot of 5 bp inside a page', ('lr', '0', '0', 'media', ','.join(['0'] * 9), 'all'), small_spot),
+                     ('a black line in the space beside the cover', ('lr', '1', '0', 'media', ','.join(['0'] * 9), 'all'), black_line_in_space),
                      ('a black spot inside a page', ('lr', '0', '0', 'media', ','.join(['0'] * 9), 'all'), black_spot),
                      ('a pair left out', ('lr', '1', '0', 'crop', turn_sets[3], 'all'), drop_last_pair),
                      ('a page moved by 1 bp', ('lr', '0', '0', 'crop', turn_sets[0], 'all'), shift),

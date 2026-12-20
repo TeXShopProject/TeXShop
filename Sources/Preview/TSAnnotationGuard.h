@@ -69,6 +69,8 @@ BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL 
                                  NSArray<NSString *> *_Nullable *_Nonnull kept);
 
 // Writes all the pages, and records the edit generation they were written at.
+// Writes a PDF through a file of another name, checked before it takes the place of the file at url.
+BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url);
 BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url);
 
 #pragma mark The question

@@ -167,6 +167,14 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
 
 @end
 
+// The folder of the last save, while it is there to save in again.
+static NSURL *TSAnnotationExistingFolder(NSURL *folder)
+{
+    BOOL isFolder = NO;
+    return folder.path && [NSFileManager.defaultManager fileExistsAtPath:folder.path isDirectory:&isFolder] && isFolder &&
+        [NSFileManager.defaultManager isWritableFileAtPath:folder.path] && !TSSpreadCombineURLIsTemporary(folder) ? folder : nil;
+}
+
 @implementation TSDocument (AnnotationGuard)
 
 - (PDFDocument *)annotationModel
@@ -276,7 +284,7 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
     TSAnnotationSaveTarget *target = [[TSAnnotationSaveTarget alloc] init];
     target.shownName = [self annotationShownName];
     target.fileName = _annotationSaveURL.lastPathComponent ?: [self annotationDefaultNameWithSuffix:@"-Annotated"];
-    target.directory = _annotationSaveURL.URLByDeletingLastPathComponent ?: [self annotationDefaultDirectory];
+    target.directory = TSAnnotationExistingFolder(_annotationSaveURL.URLByDeletingLastPathComponent) ?: [self annotationDefaultDirectory];
     target.forbiddenURLs = [self annotationForbiddenURLs];
     __weak TSDocument *weakSelf = self;
     target.isProtected = ^BOOL(NSURL *url) { return [TSDocument illustratorProtectsURL:url] || [weakSelf annotationRefusesURL:url]; };
@@ -308,7 +316,7 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
     id<TSAnnotationGuardUI> ui = TSAnnotationGuardUI();
     NSURL *last = allPages ? _annotationSaveURL : _annotationExportURL;
     NSString *name = last.lastPathComponent ?: [self annotationDefaultNameWithSuffix:allPages ? @"-Annotated" : @"-AnnotatedPages"];
-    NSURL *directory = last.URLByDeletingLastPathComponent ?: [self annotationDefaultDirectory];
+    NSURL *directory = TSAnnotationExistingFolder(last.URLByDeletingLastPathComponent) ?: [self annotationDefaultDirectory];
     NSArray<NSURL *> *forbidden = [self annotationForbiddenURLs];
     TSAnnotationSetBusy(model, YES);
     @try {
@@ -335,7 +343,7 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
                 continue;
             }
             // The pages with annotations are an export: the PDF stays unsaved.
-            BOOL written = allPages ? TSAnnotationWriteAllPages(model, url) : [output writeToURL:url];
+            BOOL written = allPages ? TSAnnotationWriteAllPages(model, url) : TSAnnotationWriteVerified(output, url);
             if (!written) {
                 [ui reportFailureToWriteURL:url];
                 return;

@@ -74,9 +74,19 @@ static BOOL TSSpreadCombineRootIsSafe(BOOL make)
     int fd = open(root.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
     if (fd < 0)
         return NO;
-    fchmod(fd, 0700);
+    BOOL closed = fchmod(fd, 0700) == 0;
     close(fd);
-    return YES;
+    return closed;
+}
+
+// A work folder about to be removed: a real folder of the user's directly in the root, which is checked
+// as when it was made.
+static BOOL TSSpreadCombineFolderIsOwn(NSString *folder)
+{
+    struct stat info;
+    return TSSpreadCombineRootIsSafe(NO) &&
+        [folder.stringByDeletingLastPathComponent isEqualToString:TSSpreadCombineRoot().path] &&
+        lstat(folder.fileSystemRepresentation, &info) == 0 && S_ISDIR(info.st_mode) && info.st_uid == getuid();
 }
 
 NSURL *TSSpreadCombineNewWorkFolder(NSError **error)
@@ -146,7 +156,7 @@ void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url)
                 break;
             }
     }
-    if (!own)
+    if (!own || !TSSpreadCombineFolderIsOwn(folder))
         return;
     // A folder that cannot be removed now is removed when TeXShop quits or at the next launch.
     if ([NSFileManager.defaultManager removeItemAtPath:folder error:NULL] || ![NSFileManager.defaultManager fileExistsAtPath:folder])
@@ -160,7 +170,8 @@ void TSSpreadCombineRemoveOwnFolders(void)
     NSArray<NSString *> *folders;
     @synchronized (TSSpreadCombineOwnFolders) { folders = TSSpreadCombineOwnFolders.allObjects; }
     for (NSString *folder in folders)
-        [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
+        if (TSSpreadCombineFolderIsOwn(folder))
+            [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
 }
 
 // Folders are named <pid>-<UUID>; atexit does not run after a crash. Only real folders of the user whose
@@ -407,11 +418,14 @@ NSString *TSSpreadCombineFirstError(NSString *log)
     }
     NSURL *log = [_workFolder URLByAppendingPathComponent:@"job.log"];
     if (task.terminationReason != NSTaskTerminationReasonExit || task.terminationStatus != 0) {
-        NSString *text = [[NSString alloc] initWithContentsOfURL:log usedEncoding:NULL error:NULL];
-        if (text == nil) {
-            NSData *data = [NSData dataWithContentsOfURL:log];
-            text = data ? [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding] : nil;
-        }
+        // The end of the log, where TeX stopped: at most 64 KB of it.
+        NSFileHandle *handle = [NSFileHandle fileHandleForReadingFromURL:log error:NULL];
+        unsigned long long size = [handle seekToEndOfFile];
+        [handle seekToFileOffset:size > 65536 ? size - 65536 : 0];
+        NSData *data = [handle readDataToEndOfFile];
+        [handle closeFile];
+        NSString *text = data ? ([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?:
+                                 [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding]) : nil;
         [self finishWithOutcome:TSSpreadCombineFailed output:nil detail:text ? TSSpreadCombineFirstError(text) : nil];
         return;
     }
