@@ -656,7 +656,7 @@ Several menu commands change the same behavior as a setting. The difference matt
 
 For example, \mnu{Source}\To\mnu{Show Line Numbers} shows or hides the line numbers of the active source window. Each window remembers its own state, and the menu item is checked or unchecked to match the window in front. The switch \mnu{Line Numbers} in the Editor category does not change any open window; it decides whether documents opened from then on show line numbers.
 
-Most settings of this kind are gathered in the group \mnu{When a Document Opens}, at the top of the Editor category and of the Preview category. A few others are in other categories:
+Most settings of this kind are gathered in the group \mnu{When a Document Opens} of the General, Editor and Preview categories. A few others are in other categories:
 \begin{itemize}
 \item \mnu{Source and Preview} in General, and \mnu{Window}\To\mnu{Use One Window} for the active document;
 \item \mnu{Typesetting Method} in Typesetting, and \mnu{Direct PDF}, \mnu{Via DVI} or \mnu{Personal Script} at the bottom of the \mnu{Typeset} menu;
@@ -682,6 +682,8 @@ Going to a result is a step in the history, so Back returns to where you were. A
 {\bf Startup and Quit} \mnu{When Nothing Else Is Open} chooses what TeXShop does when it starts without a document to open, or when you click its Dock icon while no window is open: \mnu{Create New Document}, \mnu{Show Open Dialog} or \mnu{Do Nothing}. \mnu{Windows When Quitting} chooses what happens to the open windows when you quit TeXShop. \mnu{Use System Setting} follows ``Close windows when quitting an application'' in System Settings \To\ Desktop \& Dock; the menu item says which way that setting is now. \mnu{Keep and Reopen at Next Launch} keeps the windows, and they open again the next time TeXShop starts; \mnu{Close} closes them. Quitting with \optkey-\cmdkey-Q does the other. A new choice takes effect the next time TeXShop starts. When the hidden setting \texttt{RestoreWindows} is off, windows are never reopened and the menu is dimmed (\cref{sec:HiddenWindowsSaving}).
 
 {\bf Windows} \mnu{Source and Preview} chooses whether new documents open in separate source and Preview windows or in one window. \mnu{Configure for External Editor} is for writing the source in another editor: opening a source file then shows only its preview. See \cref{ExternalEditorChapter}. \mnu{Source position in the combined window} puts the source on the left or the right of that window. For an open document, use \mnu{Use One Window} in the \mnu{Window} menu, which turns the one window on and off. \mnu{Open New Windows as Tabs} is Never, Automatically or Always. See \cref{WindowsChapter}.
+
+{\bf When a Document Opens} \mnu{Show full path in window titles} chooses whether the titles of a document's windows show the full path of its file instead of its name. The \mnu{FullPath} item of the toolbar changes this for the active document while it is open (\cref{FindingDiskVersionSection}).
 
 {\bf Window Positions} For each of the source, Preview, console and HTML windows, choose \mnu{Remember last position on close} or a fixed position. With a fixed position, \mnu{Set with current position} records the place and size of the window that is open now. \mnu{Source}\To\mnu{Save Source Position} and \mnu{Preview}\To\mnu{Save Preview Position} do the same from the windows themselves. If you usually work on one document, arrange its source and Preview windows side by side once and fix both positions.
 
@@ -858,7 +860,7 @@ An engine profile sets all the commands that one way of typesetting needs. Choos
 
 \section{Preview}\label{sec:SettingsPreview}
 
-{\bf When a Document Opens} sets how new Preview windows show a document: the \mnu{Default Display Format} (Single Page, Double Page, MultiPage or Double MultiPage), what happens to the magnification \mnu{After resizing the window}, the \mnu{Magnification}, the \mnu{Default Mouse Mode}, whether \mnu{Link Popups} are shown, and, for the formats with two pages side by side, the \mnu{Page direction} and \mnu{Show first page alone as cover}. Magic comment lines in a document take precedence over the last two (\cref{MagicCommentsChapter}), and the reading direction stored in a PDF file over the page direction.
+{\bf When a Document Opens} sets how new Preview windows show a document: the \mnu{Default Display Format} (Single Page, Double Page, MultiPage or Double MultiPage), what happens to the magnification \mnu{After resizing the window}, the \mnu{Magnification}, the \mnu{Default Mouse Mode}, the \mnu{Appearance} of the pages (\cref{PreviewAppearanceSection}), whether \mnu{Link Popups} are shown, and, for the formats with two pages side by side, the \mnu{Page direction} and \mnu{Show first page alone as cover}. Magic comment lines in a document take precedence over the last two (\cref{MagicCommentsChapter}), and the reading direction stored in a PDF file over the page direction.
 
 {\bf Display and Navigation} \mnu{Do not turn pages by scrolling} keeps scrolling within the page in the Single Page and Double Page formats. \mnu{Always turn pages with the left and right arrow keys} makes these keys turn pages even when a zoomed page is wider than the window. \mnu{Show page number in link popups} and \mnu{Keep magnification, display format and split when entering full screen} do what they say.
 
@@ -2920,13 +2922,8 @@ The same menu is the \mnu{Theme} item of the toolbar of the source window and of
 the Preview. A toolbar arranged before version 6.00 gets the item once; if you remove it, it is not added again, and
 \mnu{Window}\To\mnu{Customize Toolbar...} adds it back. In the window that shows both, it stands with the items of the
 source, while the \mnu{Appearance} item of the Preview still chooses whether pages are
-shown light or dark.
-
-A document with a theme of its own also has an Appearance of its own: some themes read better with pages shown light,
-others with pages shown dark. It starts from the Appearance the other documents use; choosing \mnu{Light}, \mnu{Dark}
-or \mnu{System} in the \mnu{Appearance} item of its Preview, or of its Experiment Preview, then changes that document
-only. Choosing another theme keeps the document's Appearance; \mnu{Default Theme}, or the deletion of its theme, gives
-it the Appearance of the other documents again (\cref{PreviewAppearanceSection}).
+shown light or dark (\cref{PreviewAppearanceSection}). A theme and the Appearance are chosen apart: choosing a theme,
+or \mnu{Default Theme}, keeps the Appearance of the document.
 
 \subsection{Managing Themes}\label{ManagingThemesSection}
 
@@ -3082,8 +3079,9 @@ contain the file, from its own folder up to the disk. Choose a folder to open it
 To see where a document is at a glance, add the \mnu{FullPath} item to the toolbar of the source window with
 \mnu{Window}\To\mnu{Customize Toolbar...}; its tool tip is ``Show Full Path in Window Title''. Click it to show the full
 path of the file, instead of its name, in the title of the source window, and also in the titles of its Preview window,
-its console and its Experiment panels (\cref{ExperimentsSection}). Click it again to show the name. Documents opened
-later start with the last choice.
+its console and its Experiment panels (\cref{ExperimentsSection}). Click it again to show the name. The item changes
+that document only, while it is open; \mnu{Show full path in window titles} under \mnu{When a Document Opens} in the
+\mnu{General} category of Settings decides how documents open.
 
 \mnu{File}\To\mnu{Show in Finder} selects the file of the window in front in the Finder: the source in a source
 window, the PDF in a Preview window, and both in the window that shows the source and the Preview. A \mnu{Show in
@@ -3288,9 +3286,10 @@ theme in use (\cref{ThemesChapter}) gives the paper color of pages shown light; 
 \mnu{Source}\To\mnu{Theme} gives it too (\cref{WindowThemeSection}). A picture opened by itself (PNG, JPEG or TIFF)
 follows the same choice: \mnu{Dark} shows it inverted, as it shows pages.
 
-The choice is shared: it changes the Previews, Experiment Previews and windows of pictures of all documents that use the themes of
-Settings. A document given a theme of its own in \mnu{Source}\To\mnu{Theme} keeps a choice of its own instead, which
-starts from the shared one and changes that document only, until it goes back to \mnu{Default Theme}.
+The item changes that document only, while it is open: its Preview, both parts of a split Preview, its Experiment
+Preview, or the window of a picture. Documents open with the \mnu{Appearance} chosen under \mnu{When a Document Opens}
+in the \mnu{Preview} category of Settings; changing it there leaves the open documents as they are. \mnu{System}
+follows the appearance of macOS also while the document is open.
 
 \section{Mouse Tools}\label{Preview_Mouse_Tools_Section}
 
