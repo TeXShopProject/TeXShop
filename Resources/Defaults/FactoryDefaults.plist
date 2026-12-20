@@ -71,7 +71,7 @@
 	<key>DefaultScript</key>
 	<string>100</string>
 	<key>DocumentWindowFixedPosition</key>
-	<string>156 587 525 512 0 0 1920 1178</string>
+	<string>156 587 780 512 0 0 1920 1178</string>
 	<key>DocumentWindowPositionMode</key>
 	<string>1</string>
 	<key>DroppedFileInsertions</key>

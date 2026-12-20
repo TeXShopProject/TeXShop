@@ -1014,6 +1014,7 @@ if (@available(macOS 11.0, *))
     for (NSWindow *window in windowsToSave) {
         if (window.frameAutosaveName.length == 0)
             continue;
+        TSWindowTakeFirstFrame(window);
         [window saveFrameUsingName: window.frameAutosaveName];
         TSNoteSavedFrame([@"NSWindow Frame " stringByAppendingString: window.frameAutosaveName], window);
     }
