@@ -276,3 +276,6 @@ tiToolTipHtmlSearch           = "検索";
 "ExperimentZoomToContentWidth" = "内容の幅に合わせて拡大";
 "tiToolTipUnsplit" = "ウインドウの分割を解除します";
 "tiToolTipUnsplitKIT" = "ウインドウの分割を解除します";
+
+/* Toolbar item of the Preview with the Combine Spreads items (#81) */
+"Combine Spreads" = "見開きを結合";

@@ -84,6 +84,9 @@ static void check(BOOL ok, NSString *message) { checks++; if (!ok) { fprintf(std
 @implementation TSAppDelegate
 - (void)reReadCommandCompletionData {}
 @end
+// Preview > Open Combined Spreads (#81): no combined PDFs in this test.
+static inline BOOL TSSpreadCombineURLIsTemporary(NSURL *url) { (void)url; return NO; }
+static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url; }
 @interface TSDocumentController : NSDocumentController
 @end
 @implementation TSDocumentController
@@ -131,7 +134,22 @@ static void check(BOOL ok, NSString *message) { checks++; if (!ok) { fprintf(std
 @property NSMutableArray<NSNumber *> *answers;
 @property NSInteger asks;
 @end
+@interface TSDocument (SpreadCombineStubs)
+@property (nonatomic, readonly) BOOL isSpreadCombineResult;
+@property (nonatomic, copy) NSArray<NSURL *> *spreadCombineOriginFiles;
+- (NSURL *)spreadCombineSaveFolder;
+- (BOOL)spreadCombineRefusesURL:(NSURL *)url;
+- (BOOL)annotationRefusesURL:(NSURL *)url;
+- (void)cancelSpreadCombineJob;
+@end
+
 @implementation TSDocument
+- (BOOL)isSpreadCombineResult { return NO; }
+- (NSArray<NSURL *> *)spreadCombineOriginFiles { return @[]; }
+- (void)setSpreadCombineOriginFiles:(NSArray<NSURL *> *)files { (void)files; }
+- (NSURL *)spreadCombineSaveFolder { return nil; }
+- (BOOL)spreadCombineRefusesURL:(NSURL *)url { (void)url; return NO; }
+- (void)cancelSpreadCombineJob {}
 - (BOOL)isBeingReplacedIn { return NO; }
 - (void)killRunningTasks { bodies++; }
 - (void)closeExperiment {} - (void)cancelWatchFile {} - (void)stopExternalPDFObservation {} - (void)callSaveAnnotations {}

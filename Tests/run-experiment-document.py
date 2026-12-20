@@ -90,6 +90,21 @@ if args.mutation:
 
 program = r'''
 #import <Foundation/Foundation.h>
+
+// Preview > Open Combined Spreads (#81): not part of this test.
+@interface NSObject (SpreadCombineStubs)
+- (BOOL)spreadCombineReady;
+- (BOOL)validateSpreadCombineItem:(id)item;
+- (void)cancelSpreadCombineJob;
+@end
+@implementation NSObject (SpreadCombineStubs)
+- (BOOL)spreadCombineReady { return NO; }
+- (BOOL)validateSpreadCombineItem:(id)item { (void)item; return NO; }
+- (void)cancelSpreadCombineJob {}
+@end
+static inline NSInteger TSSpreadCombineKindOfAction(SEL action) { (void)action; return -1; }
+static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url; }
+static NSString * const TSSpreadCombineToolbarID = @"TSSpreadCombine";
 static NSUInteger failures, checks, beeps;
 static void Check(BOOL b, NSString *label) {
     checks++;

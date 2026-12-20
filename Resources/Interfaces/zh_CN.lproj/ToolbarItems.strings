@@ -232,3 +232,6 @@
 
 "tiToolTipUnsplit" = "取消窗口分割";
 "tiToolTipUnsplitKIT" = "取消窗口分割";
+
+/* Toolbar item of the Preview with the Combine Spreads items (#81) */
+"Combine Spreads" = "合并跨页";

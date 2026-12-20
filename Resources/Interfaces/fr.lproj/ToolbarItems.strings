@@ -275,3 +275,6 @@ tiToolTipHtmlSearch           = "Rechercher";
 "Show first page alone as cover" = "Afficher la première page seule comme couverture";
 "tiToolTipUnsplit" = "Annuler la division de la fenêtre";
 "tiToolTipUnsplitKIT" = "Annuler la division de la fenêtre";
+
+/* Toolbar item of the Preview with the Combine Spreads items (#81) */
+"Combine Spreads" = "Combiner les doubles pages";

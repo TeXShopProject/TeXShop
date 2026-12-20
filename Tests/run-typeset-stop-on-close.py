@@ -74,6 +74,9 @@ static NSString *DraggedImagePath;
 - (void)abort:(id)sender { Record(@"Experiment stopped"); [self.job cancel]; self.job = nil; }
 @end
 
+// Preview > Open Combined Spreads (#81): no combined PDFs in this test.
+static inline BOOL TSSpreadCombineURLIsTemporary(NSURL *url) { (void)url; return NO; }
+static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url; }
 @interface TSDocument : Base {
 @public
     Recorder *pdfWindow, *_htmlWindow, *outputWindow, *scrapPDFWindow, *scrapWindow;
@@ -93,7 +96,22 @@ enum { TSOwnTextFileNone = 0, TSOwnTextFileSpellingRules, TSOwnTextFileCommandCo
 - (BOOL)commandCompletionFileIsOpen;
 - (void)reReadCommandCompletionData;
 @end
+@interface TSDocument (SpreadCombineStubs)
+@property (nonatomic, readonly) BOOL isSpreadCombineResult;
+@property (nonatomic, copy) NSArray<NSURL *> *spreadCombineOriginFiles;
+- (NSURL *)spreadCombineSaveFolder;
+- (BOOL)spreadCombineRefusesURL:(NSURL *)url;
+- (BOOL)annotationRefusesURL:(NSURL *)url;
+- (void)cancelSpreadCombineJob;
+@end
+
 @implementation TSDocument
+- (BOOL)isSpreadCombineResult { return NO; }
+- (NSArray<NSURL *> *)spreadCombineOriginFiles { return @[]; }
+- (void)setSpreadCombineOriginFiles:(NSArray<NSURL *> *)files { (void)files; }
+- (NSURL *)spreadCombineSaveFolder { return nil; }
+- (BOOL)spreadCombineRefusesURL:(NSURL *)url { (void)url; return NO; }
+- (void)cancelSpreadCombineJob {}
 + (void)applySpellingDefaultUnlessDocumentIsMain {}
 - (BOOL)isBeingReplacedIn { return self.replacing; }
 - (NSURL *)fileURL { return nil; }

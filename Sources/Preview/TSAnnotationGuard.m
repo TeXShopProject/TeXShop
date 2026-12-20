@@ -240,10 +240,19 @@ BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL 
     return YES;
 }
 
-BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url)
+// Written as TeXShop writes every PDF it saves, by PDFKit, which keeps the permissions and other
+// attributes of a file it replaces. The place is checked once more just before.
+BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
+{
+    if (mayReplace && !mayReplace(url))
+        return NO;
+    return [document writeToURL:url];
+}
+
+BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
 {
     NSUInteger generation = TSAnnotationEditGeneration(model);
-    if (![model writeToURL:url])
+    if (!TSAnnotationWriteVerified(model, url, mayReplace))
         return NO;
     TSAnnotationNoteFullSave(model, generation);
     return YES;
@@ -315,7 +324,10 @@ TSAnnotationGuardResult TSAnnotationGuardRun(PDFDocument *model, TSAnnotationTok
                         [ui reportForbiddenURL:url];
                         continue;
                     }
-                    if (TSAnnotationWriteAllPages(model, url)) {
+                    BOOL (^mayReplace)(NSURL *) = ^BOOL(NSURL *place) {
+                        return !(target.isProtected && target.isProtected(place)) && !TSURLIsForbidden(place, target.forbiddenURLs);
+                    };
+                    if (TSAnnotationWriteAllPages(model, url, mayReplace)) {
                         target.savedURL = url;
                         // Edits made while the panel was up are still unsaved: ask again.
                         result = TSAnnotationMayDiscard(model, token) ? TSAnnotationGuardContinue : TSAnnotationGuardCancelled;

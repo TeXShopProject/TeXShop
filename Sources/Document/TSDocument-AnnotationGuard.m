@@ -11,6 +11,8 @@
 #import "TSAnnotationTextPopover.h"
 #import "TSExternalPDFReload.h"
 #import "globals.h"
+#import "TSDocument-SpreadCombine.h"
+#import "TSSpreadCombineJob.h"
 #import <objc/message.h>
 
 // Kept in TSDocument.m.
@@ -86,7 +88,14 @@
 
 - (void)reportProtectedURL:(NSURL *)url
 {
-    [TSDocument reportIllustratorProtectedURL:url];
+    if ([TSDocument illustratorProtectsURL:url]) {
+        [TSDocument reportIllustratorProtectedURL:url];
+        return;
+    }
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = NSLocalizedString(@"The PDF cannot be saved here.", @"Combine Spreads: a place Save As refuses");
+    [alert addButtonWithTitle:NSLocalizedString(@"OK", @"OK")];
+    [alert runModal];
 }
 
 - (void)reportFailureToWriteURL:(NSURL *)url
@@ -158,6 +167,16 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
 
 @end
 
+// The folder of the last save, while it is there to save in again.
+static NSURL *TSAnnotationExistingFolder(NSURL *folder)
+{
+    BOOL isFolder = NO;
+    NSString *path = folder.path;
+    return path && [NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isFolder] && isFolder &&
+        [NSFileManager.defaultManager isWritableFileAtPath:path] && !TSSpreadCombineURLIsTemporary(folder) &&
+        !TSSpreadCombineURLIsTemporary([folder URLByAppendingPathComponent:@"PDF.pdf"]) ? folder : nil;
+}
+
 @implementation TSDocument (AnnotationGuard)
 
 - (PDFDocument *)annotationModel
@@ -187,7 +206,22 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
     NSURL *clone = TSExternalPDFCloneURL(self.annotationModel);
     if (clone)
         [urls addObject:clone];
+    // A combined PDF is a temporary file: it is kept elsewhere, never over the PDFs it was made from.
+    NSURL *combined = self.isSpreadCombineResult ? self.fileURL : nil;
+    if (combined) {
+        [urls addObject:combined];
+        [urls addObjectsFromArray:self.spreadCombineOriginFiles];
+    }
     return urls;
+}
+
+// The folder of the combined PDFs takes no saved PDF: what is there goes when its window closes.
+// A combined PDF is not saved over the PDFs it was made from or those of open documents either.
+- (BOOL)annotationRefusesURL:(NSURL *)url
+{
+    if (TSSpreadCombineURLIsTemporary(url) || TSSpreadCombineURLIsTemporary(url.URLByDeletingLastPathComponent))
+        return YES;
+    return self.isSpreadCombineResult && [self spreadCombineRefusesURL:url];
 }
 
 - (NSString *)annotationShownName
@@ -198,12 +232,17 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
 
 - (NSURL *)annotationDefaultDirectory
 {
+    if (self.isSpreadCombineResult)
+        return [self spreadCombineSaveFolder];
     NSString *path = [self previewPDFPath];
     return path ? [NSURL fileURLWithPath:path.stringByDeletingLastPathComponent isDirectory:YES] : nil;
 }
 
 - (NSString *)annotationDefaultNameWithSuffix:(NSString *)suffix
 {
+    // A combined PDF is kept under its own name.
+    if (self.isSpreadCombineResult)
+        return [self annotationShownName];
     NSString *base = [self annotationShownName].stringByDeletingPathExtension;
     return [[base stringByAppendingString:suffix] stringByAppendingPathExtension:@"pdf"];
 }
@@ -248,9 +287,10 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
     TSAnnotationSaveTarget *target = [[TSAnnotationSaveTarget alloc] init];
     target.shownName = [self annotationShownName];
     target.fileName = _annotationSaveURL.lastPathComponent ?: [self annotationDefaultNameWithSuffix:@"-Annotated"];
-    target.directory = _annotationSaveURL.URLByDeletingLastPathComponent ?: [self annotationDefaultDirectory];
+    target.directory = TSAnnotationExistingFolder(_annotationSaveURL.URLByDeletingLastPathComponent) ?: [self annotationDefaultDirectory];
     target.forbiddenURLs = [self annotationForbiddenURLs];
-    target.isProtected = ^BOOL(NSURL *url) { return [TSDocument illustratorProtectsURL:url]; };
+    __weak TSDocument *weakSelf = self;
+    target.isProtected = ^BOOL(NSURL *url) { return [TSDocument illustratorProtectsURL:url] || [weakSelf annotationRefusesURL:url]; };
     target.cancellable = cancellable;
     TSAnnotationGuardResult result = TSAnnotationGuardRun(model, token, interactive, target, TSAnnotationGuardUI());
     if (target.savedURL)
@@ -279,7 +319,7 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
     id<TSAnnotationGuardUI> ui = TSAnnotationGuardUI();
     NSURL *last = allPages ? _annotationSaveURL : _annotationExportURL;
     NSString *name = last.lastPathComponent ?: [self annotationDefaultNameWithSuffix:allPages ? @"-Annotated" : @"-AnnotatedPages"];
-    NSURL *directory = last.URLByDeletingLastPathComponent ?: [self annotationDefaultDirectory];
+    NSURL *directory = TSAnnotationExistingFolder(last.URLByDeletingLastPathComponent) ?: [self annotationDefaultDirectory];
     NSArray<NSURL *> *forbidden = [self annotationForbiddenURLs];
     TSAnnotationSetBusy(model, YES);
     @try {
@@ -290,7 +330,7 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
             name = url.lastPathComponent;
             directory = url.URLByDeletingLastPathComponent;
             // The originals of the Illustrator files shown, as they are now.
-            if ([TSDocument illustratorProtectsURL:url]) {
+            if ([TSDocument illustratorProtectsURL:url] || [self annotationRefusesURL:url]) {
                 if ([ui respondsToSelector:@selector(reportProtectedURL:)])
                     [ui reportProtectedURL:url];
                 else
@@ -306,7 +346,16 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
                 continue;
             }
             // The pages with annotations are an export: the PDF stays unsaved.
-            BOOL written = allPages ? TSAnnotationWriteAllPages(model, url) : [output writeToURL:url];
+            __weak TSDocument *weakSelf = self;
+            BOOL (^mayReplace)(NSURL *) = ^BOOL(NSURL *place) {
+                if ([TSDocument illustratorProtectsURL:place] || [weakSelf annotationRefusesURL:place])
+                    return NO;
+                for (NSURL *other in forbidden)
+                    if (TSAnnotationSameFile(place, other))
+                        return NO;
+                return YES;
+            };
+            BOOL written = allPages ? TSAnnotationWriteAllPages(model, url, mayReplace) : TSAnnotationWriteVerified(output, url, mayReplace);
             if (!written) {
                 [ui reportFailureToWriteURL:url];
                 return;
