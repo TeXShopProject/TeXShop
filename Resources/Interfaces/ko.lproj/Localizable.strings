@@ -753,3 +753,26 @@
 
 /* Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder */
 "Show Log File in Finder" = "로그 파일을 Finder에서 보기";
+
+/* Preview menu: submenu of the items that combine the spreads shown into one page each (#81) */
+"Open Combined Spreads" = "결합된 펼침 페이지 열기";
+/* Combine Spreads item: the spread of the page shown, side by side */
+"Combine Spread Side by Side" = "펼침 페이지를 좌우로 결합";
+/* Combine Spreads item: the spread of the page shown, one page above the other */
+"Combine Spread Top to Bottom" = "펼침 페이지를 상하로 결합";
+/* Combine Spreads item: every spread, side by side */
+"Combine All Spreads Side by Side" = "모든 펼침 페이지를 좌우로 결합";
+/* Combine Spreads item: every spread, one page above the other */
+"Combine All Spreads Top to Bottom" = "모든 펼침 페이지를 상하로 결합";
+/* Words in the name of a combined PDF: “main side by side.pdf” */
+"side by side" = "좌우 결합";
+/* Words in the name of a combined PDF: “main top to bottom.pdf” */
+"top to bottom" = "상하 결합";
+/* Combine Spreads: progress, spreads done and in all */
+"Combining Spreads %lu / %lu" = "펼침 페이지 결합 중 %lu / %lu";
+/* Combine Spreads: pdfTeX could not write the combined PDF */
+"The combined PDF could not be created." = "결합된 PDF를 만들 수 없습니다.";
+/* Combine Spreads: the PDF was changed on disk after it was shown */
+"The PDF has changed since it was shown." = "표시된 후 PDF가 변경되었습니다.";
+/* Combine Spreads: Save As of a combined PDF refuses the place */
+"The PDF cannot be saved here." = "이 위치에 PDF를 저장할 수 없습니다.";

@@ -274,3 +274,6 @@ tiToolTipHtmlSearch           = "Suchen";
 "PreviewAppearanceSystem" = "System";
 "tiToolTipUnsplit" = "Teilung des Quelltexts aufheben";
 "tiToolTipUnsplitKIT" = "Teilung der Vorschau aufheben";
+
+/* Toolbar item of the Preview with the Combine Spreads items (#81) */
+"Combine Spreads" = "Doppelseiten kombinieren";

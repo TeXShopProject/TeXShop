@@ -1,0 +1,434 @@
+//
+//  TSSpreadCombineJob.m
+//  TeXShop
+//
+
+#import "TSSpreadCombineJob.h"
+#include <signal.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static NSMutableSet<NSString *> *TSSpreadCombineOwnFolders;
+
+NSString *TSSpreadCombinePDFTeXInFolder(NSString *folder)
+{
+    if (folder.length == 0)
+        return nil;
+    NSString *expanded = folder.stringByExpandingTildeInPath;
+    if (![expanded hasPrefix:@"/"])
+        return nil;
+    NSString *path = [expanded stringByAppendingPathComponent:@"pdftex"];
+    struct stat info;
+    // A link to pdftex, as TeX Live installs it, counts as the file it leads to.
+    if (stat(path.fileSystemRepresentation, &info) != 0 || !S_ISREG(info.st_mode))
+        return nil;
+    return access(path.fileSystemRepresentation, X_OK) == 0 ? path : nil;
+}
+
+NSURL *TSSpreadCombineRoot(void)
+{
+    NSString *identifier = NSBundle.mainBundle.bundleIdentifier ?: @"TeXShop";
+    // TMPDIR as the process has it, which is the folder of NSTemporaryDirectory unless set otherwise.
+    const char *tmp = getenv("TMPDIR");
+    NSString *temporary = tmp && tmp[0] == '/' ? [NSFileManager.defaultManager stringWithFileSystemRepresentation:tmp length:strlen(tmp)] : NSTemporaryDirectory();
+    NSString *path = [[temporary stringByAppendingPathComponent:identifier] stringByAppendingPathComponent:@"Combined PDFs"];
+    return [NSURL fileURLWithPath:path isDirectory:YES];
+}
+
+static void TSSpreadCombineRemoveOwnFoldersAtExit(void)
+{
+    @autoreleasepool { TSSpreadCombineRemoveOwnFolders(); }
+}
+
+NSURL *TSSpreadCombineNewWorkFolder(NSError **error)
+{
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSURL *root = TSSpreadCombineRoot();
+    if (![files createDirectoryAtURL:root withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions: @0700} error:error])
+        return nil;
+    // The root may have been made before with other permissions; only the user enters it.
+    chmod(root.path.fileSystemRepresentation, 0700);
+    NSString *name = [NSString stringWithFormat:@"%d-%@", getpid(), NSUUID.UUID.UUIDString];
+    NSURL *folder = [root URLByAppendingPathComponent:name isDirectory:YES];
+    // mkdir fails on a name that is there: the folder is new and this process's.
+    if (mkdir(folder.path.fileSystemRepresentation, 0700) != 0) {
+        if (error)
+            *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:errno userInfo:nil];
+        return nil;
+    }
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        TSSpreadCombineOwnFolders = [NSMutableSet set];
+        atexit(TSSpreadCombineRemoveOwnFoldersAtExit);
+    });
+    @synchronized (TSSpreadCombineOwnFolders) { [TSSpreadCombineOwnFolders addObject:folder.path]; }
+    return folder;
+}
+
+// The real path of the part of a path that exists (/var is /private/var), the rest as given.
+static NSString *TSResolvedPath(NSString *path)
+{
+    NSString *existing = path.stringByStandardizingPath;
+    NSMutableArray<NSString *> *rest = [NSMutableArray array];
+    char real[PATH_MAX];
+    while (existing.length > 1 && realpath(existing.fileSystemRepresentation, real) == NULL) {
+        [rest insertObject:existing.lastPathComponent atIndex:0];
+        existing = existing.stringByDeletingLastPathComponent;
+    }
+    NSString *resolved = realpath(existing.fileSystemRepresentation, real)
+        ? [NSFileManager.defaultManager stringWithFileSystemRepresentation:real length:strlen(real)] : existing;
+    for (NSString *component in rest)
+        resolved = [resolved stringByAppendingPathComponent:component];
+    return resolved;
+}
+
+BOOL TSSpreadCombineURLIsTemporary(NSURL *url)
+{
+    if (!url.isFileURL)
+        return NO;
+    NSString *root = TSResolvedPath(TSSpreadCombineRoot().path);
+    NSString *path = TSResolvedPath(url.path);
+    return [path hasPrefix:[root stringByAppendingString:@"/"]];
+}
+
+void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url)
+{
+    if (!url.isFileURL || TSSpreadCombineOwnFolders == nil)
+        return;
+    NSString *folder = url.path.stringByDeletingLastPathComponent;
+    BOOL own = NO;
+    @synchronized (TSSpreadCombineOwnFolders) {
+        for (NSString *candidate in TSSpreadCombineOwnFolders)
+            if ([TSResolvedPath(candidate) isEqualToString:TSResolvedPath(folder)]) {
+                folder = candidate;
+                own = YES;
+                break;
+            }
+    }
+    if (!own)
+        return;
+    // A folder that cannot be removed now is removed when TeXShop quits or at the next launch.
+    if ([NSFileManager.defaultManager removeItemAtPath:folder error:NULL] || ![NSFileManager.defaultManager fileExistsAtPath:folder])
+        @synchronized (TSSpreadCombineOwnFolders) { [TSSpreadCombineOwnFolders removeObject:folder]; }
+}
+
+void TSSpreadCombineRemoveOwnFolders(void)
+{
+    if (TSSpreadCombineOwnFolders == nil)
+        return;
+    NSArray<NSString *> *folders;
+    @synchronized (TSSpreadCombineOwnFolders) { folders = TSSpreadCombineOwnFolders.allObjects; }
+    for (NSString *folder in folders)
+        [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
+}
+
+// Folders are named <pid>-<UUID>; atexit does not run after a crash. Only real folders of the user whose
+// process is gone; links are not followed.
+void TSSpreadCombineRemoveStaleFolders(void)
+{
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *parent = TSSpreadCombineRoot().path;
+    NSCharacterSet *nonDigits = NSCharacterSet.decimalDigitCharacterSet.invertedSet;
+    for (NSString *name in [files contentsOfDirectoryAtPath:parent error:NULL]) {
+        NSRange separator = [name rangeOfString:@"-"];
+        if (separator.location == NSNotFound || separator.location == 0 || separator.location > 9)
+            continue;
+        NSString *pidString = [name substringToIndex:separator.location];
+        if ([pidString rangeOfCharacterFromSet:nonDigits].location != NSNotFound ||
+            ![[NSUUID alloc] initWithUUIDString:[name substringFromIndex:NSMaxRange(separator)]])
+            continue;
+        pid_t pid = (pid_t)pidString.intValue;
+        if (pid <= 0 || pid == getpid() || kill(pid, 0) == 0 || errno == EPERM)
+            continue;
+        NSString *path = [parent stringByAppendingPathComponent:name];
+        struct stat info;
+        if (lstat(path.fileSystemRepresentation, &info) || !S_ISDIR(info.st_mode) || info.st_uid != getuid())
+            continue;
+        [files removeItemAtPath:path error:NULL];
+    }
+}
+
+NSString *TSSpreadCombineFileName(NSString *sourceName, NSString *words, NSString *pages)
+{
+    NSString *base = sourceName.stringByDeletingPathExtension;
+    if (base.length == 0)
+        base = sourceName.length ? sourceName : @"PDF";
+    // A name holds no slash; a colon shows as a slash in the Finder.
+    base = [[base stringByReplacingOccurrencesOfString:@"/" withString:@"-"] stringByReplacingOccurrencesOfString:@":" withString:@"-"];
+    NSString *tail = [@" " stringByAppendingString:words];
+    if (pages.length)
+        tail = [tail stringByAppendingFormat:@" %@", pages];
+    tail = [tail stringByAppendingString:@".pdf"];
+    // A name holds no slash; a colon shows as a slash in the Finder.
+    tail = [[tail stringByReplacingOccurrencesOfString:@"/" withString:@"-"] stringByReplacingOccurrencesOfString:@":" withString:@"-"];
+    const NSUInteger limit = 255;
+    NSUInteger tailBytes = [tail lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+    // Shortened at the end of a character as it is seen (a letter with its accents, an emoji).
+    while (base.length && [base lengthOfBytesUsingEncoding:NSUTF8StringEncoding] + tailBytes > limit) {
+        NSRange last = [base rangeOfComposedCharacterSequenceAtIndex:base.length - 1];
+        base = [base substringToIndex:last.location];
+    }
+    return [base stringByAppendingString:tail];
+}
+
+NSString *TSSpreadCombineFirstError(NSString *log)
+{
+    NSArray<NSString *> *lines = [log componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
+    for (NSUInteger i = 0; i < lines.count; i++) {
+        if (![lines[i] hasPrefix:@"!"])
+            continue;
+        NSMutableString *text = [lines[i] mutableCopy];
+        // TeX wraps its log at 79 characters: a line that long goes on in the next.
+        NSUInteger j = i;
+        while (lines[j].length >= 79 && j + 1 < lines.count) {
+            j++;
+            [text appendString:lines[j]];
+        }
+        NSString *trimmed = [[text substringFromIndex:1] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        if (trimmed.length > 200)
+            trimmed = [[trimmed substringToIndex:[trimmed rangeOfComposedCharacterSequenceAtIndex:199].location] stringByAppendingString:@"…"];
+        return trimmed.length ? trimmed : nil;
+    }
+    return nil;
+}
+
+@interface TSSpreadCombineJob ()
+@property (nonatomic, readwrite) BOOL finished;
+@end
+
+@implementation TSSpreadCombineJob {
+    NSString *_pdftex;
+    NSURL *_workFolder;
+    NSArray<TSSpreadCombineSheet *> *_sheets;
+    NSString *_searchPath;
+    NSString *_outputName;
+    NSTask *_task;
+    NSMutableData *_pending;        // a line of the output not yet ended
+    BOOL _cancelled;
+    void (^_completion)(TSSpreadCombineOutcome, NSURL *, NSString *);
+    dispatch_group_t _reading;
+    NSUInteger _reported;
+    BOOL _checking;         // the result is being read
+    BOOL _ended;            // the end of pdfTeX was taken
+}
+
+- (instancetype)initWithPDFTeX:(NSString *)pdftex workFolder:(NSURL *)workFolder sheets:(NSArray<TSSpreadCombineSheet *> *)sheets
+                    searchPath:(NSString *)searchPath outputName:(NSString *)outputName
+{
+    self = [super init];
+    if (self) {
+        _pdftex = [pdftex copy];
+        _workFolder = workFolder;
+        _sheets = [sheets copy];
+        _searchPath = [searchPath copy];
+        _outputName = [outputName copy];
+        _pending = [NSMutableData data];
+    }
+    return self;
+}
+
+- (NSUInteger)sheetCount
+{
+    return _sheets.count;
+}
+
+- (void)finishWithOutcome:(TSSpreadCombineOutcome)outcome output:(NSURL *)output detail:(NSString *)detail
+{
+    if (self.finished)
+        return;
+    self.finished = YES;
+    if (outcome != TSSpreadCombineSucceeded)
+        TSSpreadCombineRemoveWorkFolderOfURL([_workFolder URLByAppendingPathComponent:@"input.pdf"]);
+    void (^completion)(TSSpreadCombineOutcome, NSURL *, NSString *) = _completion;
+    _completion = nil;
+    self.progress = nil;
+    if (completion)
+        completion(outcome, output, detail);
+}
+
+- (void)startWithCompletion:(void (^)(TSSpreadCombineOutcome, NSURL *, NSString *))completion
+{
+    _completion = [completion copy];
+    NSURL *source = [_workFolder URLByAppendingPathComponent:@"job.tex"];
+    NSError *error = nil;
+    if (_cancelled) {
+        [self finishWithOutcome:TSSpreadCombineCancelled output:nil detail:nil];
+        return;
+    }
+    if (![TSSpreadCombineTeXSource(_sheets) writeToURL:source atomically:NO encoding:NSUTF8StringEncoding error:&error]) {
+        [self finishWithOutcome:TSSpreadCombineFailed output:nil detail:nil];
+        return;
+    }
+    NSTask *task = [[NSTask alloc] init];
+    task.executableURL = [NSURL fileURLWithPath:_pdftex];
+    task.arguments = @[@"-ini", @"-interaction=nonstopmode", @"-halt-on-error", @"-no-shell-escape", @"./job.tex"];
+    task.currentDirectoryURL = _workFolder;
+    // Only what pdfTeX needs: no TEXINPUTS or other settings of TeX from TeXShop's environment.
+    NSDictionary<NSString *, NSString *> *inherited = NSProcessInfo.processInfo.environment;
+    NSMutableDictionary<NSString *, NSString *> *environment = [NSMutableDictionary dictionary];
+    environment[@"PATH"] = _searchPath;
+    environment[@"HOME"] = inherited[@"HOME"] ?: NSHomeDirectory();
+    environment[@"TMPDIR"] = inherited[@"TMPDIR"] ?: NSTemporaryDirectory();
+    environment[@"LANG"] = @"C";
+    task.environment = environment;
+    task.standardInput = [NSFileHandle fileHandleWithNullDevice];
+    NSPipe *output = [NSPipe pipe], *errors = [NSPipe pipe];
+    task.standardOutput = output;
+    task.standardError = errors;
+    dispatch_group_t reading = dispatch_group_create();
+    _reading = reading;
+    __weak TSSpreadCombineJob *weakSelf = self;
+    // Both pipes are read to their end, so that pdfTeX never waits on a full pipe; only the lines
+    // of the progress are kept.
+    dispatch_group_enter(reading);
+    output.fileHandleForReading.readabilityHandler = ^(NSFileHandle *handle) {
+        NSData *data = handle.availableData;
+        if (data.length == 0) {
+            handle.readabilityHandler = nil;
+            dispatch_group_leave(reading);
+            return;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf takeOutput:data]; });
+    };
+    dispatch_group_enter(reading);
+    errors.fileHandleForReading.readabilityHandler = ^(NSFileHandle *handle) {
+        if (handle.availableData.length == 0) {
+            handle.readabilityHandler = nil;
+            dispatch_group_leave(reading);
+        }
+    };
+    task.terminationHandler = ^(NSTask *ended) {
+        // The output is read to its end before the result is looked at; a process pdfTeX left behind
+        // holding the pipes is not waited for more than two seconds, nor after a cancel.
+        dispatch_group_notify(reading, dispatch_get_main_queue(), ^{
+            [weakSelf taskEnded:ended];
+        });
+        dispatch_async(dispatch_get_main_queue(), ^{
+            TSSpreadCombineJob *job = weakSelf;
+            if (job && job->_cancelled)
+                [job taskEnded:ended];
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            [weakSelf taskEnded:ended];
+        });
+    };
+    _task = task;
+    if (![task launchAndReturnError:&error]) {
+        output.fileHandleForReading.readabilityHandler = nil;
+        errors.fileHandleForReading.readabilityHandler = nil;
+        _task = nil;
+        [self finishWithOutcome:TSSpreadCombineFailed output:nil detail:nil];
+    }
+}
+
+- (void)takeOutput:(NSData *)data
+{
+    if (self.finished)
+        return;
+    [_pending appendData:data];
+    const char *bytes = _pending.bytes;
+    NSUInteger start = 0;
+    for (NSUInteger i = 0; i < _pending.length; i++) {
+        if (bytes[i] != '\n')
+            continue;
+        NSString *line = [[NSString alloc] initWithBytes:bytes + start length:i - start encoding:NSUTF8StringEncoding];
+        start = i + 1;
+        if (![line hasPrefix:@"TSCOMBINE "])
+            continue;
+        NSInteger done = [line substringFromIndex:10].integerValue;
+        if (done > 0 && (NSUInteger)done <= _sheets.count && (NSUInteger)done > _reported) {
+            _reported = (NSUInteger)done;
+            if (self.progress)
+                self.progress(_reported, _sheets.count);
+        }
+    }
+    [_pending replaceBytesInRange:NSMakeRange(0, start) withBytes:NULL length:0];
+    // A line longer than any progress line is not kept.
+    if (_pending.length > 4096)
+        _pending.length = 0;
+}
+
+- (void)taskEnded:(NSTask *)task
+{
+    if (self.finished || _ended)
+        return;
+    _ended = YES;
+    _task = nil;
+    if (_cancelled) {
+        [self finishWithOutcome:TSSpreadCombineCancelled output:nil detail:nil];
+        return;
+    }
+    NSURL *log = [_workFolder URLByAppendingPathComponent:@"job.log"];
+    if (task.terminationReason != NSTaskTerminationReasonExit || task.terminationStatus != 0) {
+        NSString *text = [[NSString alloc] initWithContentsOfURL:log usedEncoding:NULL error:NULL];
+        if (text == nil) {
+            NSData *data = [NSData dataWithContentsOfURL:log];
+            text = data ? [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding] : nil;
+        }
+        [self finishWithOutcome:TSSpreadCombineFailed output:nil detail:text ? TSSpreadCombineFirstError(text) : nil];
+        return;
+    }
+    NSURL *written = [_workFolder URLByAppendingPathComponent:@"job.pdf"];
+    NSURL *final = [_workFolder URLByAppendingPathComponent:_outputName];
+    NSURL *folder = _workFolder;
+    _checking = YES;
+    // The PDF is read away from the main thread; a cancel meanwhile still counts.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL good = [self checkPDF:written] &&
+            rename(written.path.fileSystemRepresentation, final.path.fileSystemRepresentation) == 0;
+        if (good)
+            for (NSString *name in @[@"input.pdf", @"job.tex", @"job.log"])
+                [NSFileManager.defaultManager removeItemAtURL:[folder URLByAppendingPathComponent:name] error:NULL];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self->_cancelled)
+                [self finishWithOutcome:TSSpreadCombineCancelled output:nil detail:nil];
+            else
+                [self finishWithOutcome:good ? TSSpreadCombineSucceeded : TSSpreadCombineFailed output:good ? final : nil detail:nil];
+        });
+    });
+}
+
+// The PDF pdfTeX wrote in this job: a file of its own, a page for each sheet, at the size of the sheet,
+// not turned.
+- (BOOL)checkPDF:(NSURL *)url
+{
+    struct stat info;
+    if (lstat(url.path.fileSystemRepresentation, &info) != 0 || !S_ISREG(info.st_mode) || info.st_uid != getuid())
+        return NO;
+    CGPDFDocumentRef document = CGPDFDocumentCreateWithURL((__bridge CFURLRef)url);
+    if (document == NULL)
+        return NO;
+    BOOL good = (NSUInteger)CGPDFDocumentGetNumberOfPages(document) == _sheets.count;
+    for (NSUInteger i = 0; good && i < _sheets.count; i++) {
+        CGPDFPageRef page = CGPDFDocumentGetPage(document, i + 1);
+        CGRect box = page ? CGPDFPageGetBoxRect(page, kCGPDFMediaBox) : CGRectNull;
+        CGSize want = _sheets[i].size;
+        good = page != NULL && CGPDFPageGetRotationAngle(page) == 0 &&
+            fabs(box.size.width - want.width) <= 0.01 && fabs(box.size.height - want.height) <= 0.01;
+    }
+    CGPDFDocumentRelease(document);
+    return good;
+}
+
+- (void)cancel
+{
+    if (self.finished || _cancelled)
+        return;
+    _cancelled = YES;
+    NSTask *task = _task;
+    if (task == nil || !task.running) {
+        // Not started: cancelled now. Ended, its result not yet taken: the end is a cancel.
+        if (task == nil && !_checking)
+            [self finishWithOutcome:TSSpreadCombineCancelled output:nil detail:nil];
+        return;
+    }
+    [task terminate];
+    // A pdfTeX that does not stop is stopped after two seconds.
+    pid_t pid = task.processIdentifier;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (task.running)
+            kill(pid, SIGKILL);
+    });
+}
+
+@end

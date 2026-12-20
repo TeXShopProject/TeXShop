@@ -753,3 +753,26 @@
 
 /* Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder */
 "Show Log File in Finder" = "Toon logbestand in Finder";
+
+/* Preview menu: submenu of the items that combine the spreads shown into one page each (#81) */
+"Open Combined Spreads" = "Open gecombineerde spreads";
+/* Combine Spreads item: the spread of the page shown, side by side */
+"Combine Spread Side by Side" = "Combineer spread naast elkaar";
+/* Combine Spreads item: the spread of the page shown, one page above the other */
+"Combine Spread Top to Bottom" = "Combineer spread onder elkaar";
+/* Combine Spreads item: every spread, side by side */
+"Combine All Spreads Side by Side" = "Combineer alle spreads naast elkaar";
+/* Combine Spreads item: every spread, one page above the other */
+"Combine All Spreads Top to Bottom" = "Combineer alle spreads onder elkaar";
+/* Words in the name of a combined PDF: “main side by side.pdf” */
+"side by side" = "naast elkaar";
+/* Words in the name of a combined PDF: “main top to bottom.pdf” */
+"top to bottom" = "onder elkaar";
+/* Combine Spreads: progress, spreads done and in all */
+"Combining Spreads %lu / %lu" = "Spreads combineren: %lu / %lu";
+/* Combine Spreads: pdfTeX could not write the combined PDF */
+"The combined PDF could not be created." = "De gecombineerde PDF kan niet worden aangemaakt.";
+/* Combine Spreads: the PDF was changed on disk after it was shown */
+"The PDF has changed since it was shown." = "De PDF is gewijzigd sinds hij werd getoond.";
+/* Combine Spreads: Save As of a combined PDF refuses the place */
+"The PDF cannot be saved here." = "De PDF kan hier niet worden bewaard.";

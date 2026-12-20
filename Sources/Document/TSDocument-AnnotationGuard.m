@@ -11,6 +11,7 @@
 #import "TSAnnotationTextPopover.h"
 #import "TSExternalPDFReload.h"
 #import "globals.h"
+#import "TSDocument-SpreadCombine.h"
 #import <objc/message.h>
 
 // Kept in TSDocument.m.
@@ -187,6 +188,11 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
     NSURL *clone = TSExternalPDFCloneURL(self.annotationModel);
     if (clone)
         [urls addObject:clone];
+    // A combined PDF is a temporary file: it is kept elsewhere, never over the PDFs it was made from.
+    if (self.isSpreadCombineResult && self.fileURL) {
+        [urls addObject:self.fileURL];
+        [urls addObjectsFromArray:self.spreadCombineOriginFiles];
+    }
     return urls;
 }
 
@@ -198,12 +204,17 @@ static id<TSAnnotationGuardUI> TSAnnotationGuardUI(void)
 
 - (NSURL *)annotationDefaultDirectory
 {
+    if (self.isSpreadCombineResult)
+        return [self spreadCombineSaveFolder];
     NSString *path = [self previewPDFPath];
     return path ? [NSURL fileURLWithPath:path.stringByDeletingLastPathComponent isDirectory:YES] : nil;
 }
 
 - (NSString *)annotationDefaultNameWithSuffix:(NSString *)suffix
 {
+    // A combined PDF is kept under its own name.
+    if (self.isSpreadCombineResult)
+        return [self annotationShownName];
     NSString *base = [self annotationShownName].stringByDeletingPathExtension;
     return [[base stringByAppendingString:suffix] stringByAppendingPathExtension:@"pdf"];
 }

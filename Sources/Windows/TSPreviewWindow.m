@@ -46,6 +46,8 @@
 #import "TSPreviewSplitDivider.h"
 #import "TSToolbarController.h"
 #import "TSPreviewTitlePathMenu.h"
+#import "TSDocument-SpreadCombine.h"
+#import "TSSpreadCombineJob.h"
 
 #define ADJUST 7
 #define ADJUST1 47
@@ -1028,8 +1030,33 @@ static BOOL TSPreviewWindowsTerminating = NO;
     [self.myDocument displayChoicesPanel: sender];
 }
 
+// Preview › Open Combined Spreads, and the toolbar item, work on the Preview of this window: the menu
+// reaches this window only while it is in front, its toolbar only from itself.
+- (void)combineSpreadSideBySide:(id)sender { [self.myDocument combineSpreadSideBySide:sender]; }
+- (void)combineSpreadTopToBottom:(id)sender { [self.myDocument combineSpreadTopToBottom:sender]; }
+- (void)combineAllSpreadsSideBySide:(id)sender { [self.myDocument combineAllSpreadsSideBySide:sender]; }
+- (void)combineAllSpreadsTopToBottom:(id)sender { [self.myDocument combineAllSpreadsTopToBottom:sender]; }
+
+// File › Save As of a combined PDF keeps a copy of it; for any other document, Save As is as it was.
+- (BOOL)respondsToSelector:(SEL)selector
+{
+    if (selector == @selector(saveDocumentAs:))
+        return self.myDocument.isSpreadCombineResult;
+    return [super respondsToSelector:selector];
+}
+
+- (void)saveDocumentAs:(id)sender
+{
+    if (self.myDocument.isSpreadCombineResult)
+        [self.myDocument saveSpreadCombineResultAs:sender];
+}
+
 - (BOOL)validateMenuItem:(NSMenuItem *)anItem
 {
+    if (TSSpreadCombineKindOfAction(anItem.action) >= 0)
+        return self.myDocument && [self.myDocument validateSpreadCombineItem:anItem];
+    if (anItem.action == @selector(saveDocumentAs:))
+        return self.myDocument.isSpreadCombineResult;
     // Use One Window is checked and enabled as the document says.
     if (anItem.action == @selector(doMove:))
         return self.myDocument ? [self.myDocument validateMenuItem:anItem] : NO;
@@ -2431,7 +2458,8 @@ static void TSRestorePreviewOfSource(NSURL *url, NSInteger triesLeft, void (^com
             completionHandler(nil, nil);
         return;
     }
-    if (![identifier isEqualToString:TSPreviewWindowRestorationIdentifier] || !url) {
+    // A combined PDF is a temporary file: it does not come back.
+    if (![identifier isEqualToString:TSPreviewWindowRestorationIdentifier] || !url || TSSpreadCombineURLIsTemporary(url)) {
         completionHandler(nil, nil);
         return;
     }

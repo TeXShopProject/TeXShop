@@ -32,6 +32,8 @@
 
 #import "TSAppDelegate.h"
 #import "TSRotationMenuIcons.h"
+#import "TSSpreadCombineUI.h"
+#import "TSSpreadCombineJob.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "TSDockIconController.h"
 #import "TSMarkMenu.h"
@@ -320,6 +322,8 @@ static void TSInstallTestDocumentStyle(void)
     [TSMarkMenu installInMenu:NSApp.mainMenu];
     // Icons of the rotation items of the Preview menu, on macOS 26 and later.
     TSInstallRotationMenuIcons(NSApp.mainMenu);
+    // Open Combined Spreads, after the rotation items, before the shortcuts are read from the menu.
+    TSInstallSpreadCombineMenu(NSApp.mainMenu);
     // OgreKit replaces the Find submenu during the launch notification.
     // Multiple Replace joins the Find submenu after that, and before the shortcuts are read from the menu.
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -369,6 +373,7 @@ static void TSInstallTestDocumentStyle(void)
     // Remove PDF snapshots of earlier processes that ended without cleanup.
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         TSRemoveStalePDFSnapshots(NSTemporaryDirectory());
+        TSSpreadCombineRemoveStaleFolders();
     });
     [[TSDockIconController sharedController] restoreSavedIcon];
     

@@ -273,3 +273,6 @@ tiToolTipHtmlSearch           = "검색";
 "Show first page alone as cover" = "첫 페이지를 표지로 따로 표시";
 "tiToolTipUnsplit" = "소스 분할 끄기";
 "tiToolTipUnsplitKIT" = "미리보기 분할 끄기";
+
+/* Toolbar item of the Preview with the Combine Spreads items (#81) */
+"Combine Spreads" = "펼침 페이지 결합";

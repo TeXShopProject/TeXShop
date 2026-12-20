@@ -32,6 +32,7 @@
 #import "TSAdvancedFindResultsView.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewTitlePathMenu.h"
+#import "TSDocument-SpreadCombine.h"
 
 
 
@@ -159,8 +160,21 @@
         [self.myDocument showFilesInFinder:TSFinderFilesBoth];
 }
 
+// Preview › Open Combined Spreads works on the Preview side, while it has the keyboard.
+- (void)combineSpreadSideBySide:(id)sender { if ([self spreadCombineReady]) [self.myDocument combineSpreadSideBySide:sender]; }
+- (void)combineSpreadTopToBottom:(id)sender { if ([self spreadCombineReady]) [self.myDocument combineSpreadTopToBottom:sender]; }
+- (void)combineAllSpreadsSideBySide:(id)sender { if ([self spreadCombineReady]) [self.myDocument combineAllSpreadsSideBySide:sender]; }
+- (void)combineAllSpreadsTopToBottom:(id)sender { if ([self spreadCombineReady]) [self.myDocument combineAllSpreadsTopToBottom:sender]; }
+
+- (BOOL)spreadCombineReady
+{
+    return self.isKeyWindow && self.myDocument && [self.myDocument fullSplitFocusIsInPreview];
+}
+
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
+    if (TSSpreadCombineKindOfAction(item.action) >= 0)
+        return [self spreadCombineReady] && [self.myDocument validateSpreadCombineItem:item];
     if (item.action == @selector(showInFinder:))
         return self.isKeyWindow && [self.myDocument canShowFilesInFinder:TSFinderFilesBoth];
     if ([self.myDocument isPreviewPageBoxAction:item.action])
