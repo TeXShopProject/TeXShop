@@ -52,6 +52,16 @@ static BOOL TSSpreadCombineFolderIsPrivate(NSString *path, BOOL stickyAllowed)
     return !listed;
 }
 
+// Whether a folder opens as the folders of the combined PDFs are opened.
+static BOOL TSSpreadCombineCanOpenFolder(NSString *path)
+{
+    int folder = open(path.fileSystemRepresentation, O_RDONLY | O_DIRECTORY);
+    if (folder < 0)
+        return NO;
+    close(folder);
+    return YES;
+}
+
 // The temporary folder: TMPDIR, or that of the system. Used only when it and every folder above it can
 // be changed by the user alone (or the system).
 static NSString *TSSpreadCombineTemporaryFolder(void)
@@ -73,7 +83,8 @@ static NSString *TSSpreadCombineTemporaryFolder(void)
             // The folder itself is the user's alone, and so is every folder above it but the system's.
             // and the user may make the folders in it.
             BOOL private = resolved != nil && lstat(resolved.fileSystemRepresentation, &info) == 0 && info.st_uid == getuid() &&
-                access(resolved.fileSystemRepresentation, W_OK | X_OK) == 0 && TSSpreadCombineFolderIsPrivate(resolved, NO);
+                access(resolved.fileSystemRepresentation, R_OK | W_OK | X_OK) == 0 && TSSpreadCombineCanOpenFolder(resolved) &&
+                TSSpreadCombineFolderIsPrivate(resolved, NO);
             for (NSString *above = resolved.stringByDeletingLastPathComponent; private && above.length > 1; above = above.stringByDeletingLastPathComponent)
                 private = TSSpreadCombineFolderIsPrivate(above, YES);
             if (private) {
