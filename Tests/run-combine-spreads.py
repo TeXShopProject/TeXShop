@@ -199,6 +199,32 @@ def main():
             print("FAIL: mutation not detected: TeXShop's turn left out")
         else:
             print("mutation detected: TeXShop's turn left out")
+        # The icons: the numbers of the spread the Preview shows, with and without a cover, either direction.
+        icons = run([str(probe), 'icons', str(source)], temp)
+        print(icons.stdout.strip())
+        if icons.returncode:
+            failures += 1
+            print('FAIL: the icons differ from the spread the Preview shows')
+        mutated = temp / 'mutated-ui'
+        mutated.mkdir()
+        ui = (PREVIEW / 'TSSpreadCombineUI.m').read_text()
+        for name, old, new in [('the icons without the cover', 'NSArray<NSString *> *pair = cover ? @[@"2", @"3"] : @[@"1", @"2"];', 'NSArray<NSString *> *pair = @[@"1", @"2"];'),
+                               ('the drawing ignoring the numbers', 'NSString *number = numbersShown[i];', 'NSString *number = numbersShown.count && i == 0 ? @"1" : @"2";'),
+                               ('the item not drawn again for the cover', '(cover ? 2 : 0)', '(cover ? 0 : 0)')]:
+            if old not in ui:
+                failures += 1
+                print(f'FAIL: mutation did not apply: {name}')
+                continue
+            (mutated / 'TSSpreadCombineUI.m').write_text(ui.replace(old, new, 1))
+            m = temp / 'probe-mutated'
+            b = run(['clang', '-fobjc-arc', '-Wall', '-Werror', '-I', str(PREVIEW), str(ROOT / 'Tests/SpreadCombineProbe.m'),
+                     str(PREVIEW / 'TSSpreadCombine.m'), str(mutated / 'TSSpreadCombineUI.m'), '-framework', 'Cocoa', '-framework', 'Quartz', '-o', str(m)], temp)
+            r = run([str(m), 'icons', str(source)], temp)
+            if b.returncode or r.returncode == 0 or 'FAIL' not in r.stdout:
+                failures += 1
+                print(f'FAIL: mutation not detected: {name}')
+            else:
+                print(f'mutation detected: {name}')
     print('PASS: Combine Spreads combines the pages exactly as they are seen' if not failures else f'FAIL: {failures} problems')
     return 1 if failures else 0
 
