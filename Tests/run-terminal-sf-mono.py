@@ -3,7 +3,9 @@
 (Sources/Utilities/TSTerminalSFMono.h, Sources/App/main.m).
 
 Checked: which files of a folder are taken (SF-Mono-*.otf, not the SF Mono Terminal fonts or other files); nothing is
-registered when SF Mono can already be used or the folder has no such fonts; a file that is not a font fails; the
+registered when SF Mono can already be used or the folder has no such fonts; a file that is not a font fails, and a
+folder where only some files are fonts registers those; the entry main() calls registers the fonts of Terminal only
+when this Mac has no SF Mono of its own; the
 fonts of Terminal of this Mac, registered from a folder of links to them, are registered for this process before the
 call returns (unregistering them succeeds), are then listed among the fonts of the Font panel, and a source font saved as SF Mono from the panel is
 used as it is (TSUsableDocumentFont); main() registers them after the test launch guard and before NSApplicationMain.
@@ -27,7 +29,11 @@ MUTATIONS = {
     'one-per-error': (HEADER, "            id failedURLs = error.userInfo[(__bridge NSString *)kCTFontManagerErrorFontURLsKey];\n"
                       "            failed += [failedURLs isKindOfClass:NSArray.class] ? MAX([(NSArray *)failedURLs count], 1u) : 1;",
                       "            failed += error != nil;"),
-    'not-in-main': (MAIN, '\tTSRegisterTerminalSFMono();\n', ''),
+    'entry-ignores-families': (HEADER, '    return TSRegisterTerminalSFMonoFrom(TSTerminalFontsFolder, families);',
+                               '    return TSRegisterTerminalSFMonoFrom(TSTerminalFontsFolder, families.count ? @[] : @[]);'),
+    'any-failure-fails': (HEADER, '    return failed < urls.count ? TSTerminalSFMonoRegistered : TSTerminalSFMonoFailed;',
+                          '    return failed == 0 ? TSTerminalSFMonoRegistered : TSTerminalSFMonoFailed;'),
+    'not-in-main': (MAIN, '\t\tTSRegisterTerminalSFMono();\n', ''),
 }
 
 PROGRAM = r'''
@@ -77,6 +83,16 @@ int main(int argc, const char *argv[]) { @autoreleasepool {
     Check(TSRegisterTerminalSFMonoFrom(Folder(base, @"damaged2", @[@"SF-Mono-Bold.otf", @"SF-Mono-Regular.otf"]), @[]) == TSTerminalSFMonoFailed,
           @"two files that are not fonts fail, also when one error stands for both");
 
+    // The entry that main() calls: it registers nothing when this Mac already has SF Mono, and the fonts of Terminal
+    // otherwise.
+    NSArray *familiesBefore = CFBridgingRelease(CTFontManagerCopyAvailableFontFamilyNames()) ?: @[];
+    BOOL installed = [familiesBefore containsObject:@"SF Mono"];
+    TSTerminalSFMonoRegistration entry = TSRegisterTerminalSFMono();
+    Check(entry == (installed ? TSTerminalSFMonoAlreadyAvailable : TSTerminalSFMonoRegistered),
+          installed ? @"the entry registers nothing on a Mac with SF Mono installed" : @"the entry registers the fonts of Terminal");
+    NSUInteger fromTerminal = Unregistered(TSTerminalSFMonoFontURLs(TSTerminalFontsFolder));
+    Check(installed ? fromTerminal == 0 : fromTerminal == 12, @"the entry registered the fonts of Terminal only when SF Mono was not installed");
+
     // The fonts of Terminal of this Mac, through links: SF Mono may also be installed here, so the folder of links
     // tells the fonts registered now from any others.
     NSArray<NSURL *> *terminal = TSTerminalSFMonoFontURLs(TSTerminalFontsFolder);
@@ -86,6 +102,13 @@ int main(int argc, const char *argv[]) { @autoreleasepool {
     for (NSURL *url in terminal)
         [files createSymbolicLinkAtPath:[links stringByAppendingPathComponent:url.lastPathComponent] withDestinationPath:url.path error:NULL];
     if (terminal.count > 0) {
+        // One font and two files that are not fonts: registered, as one font could be.
+        NSString *partial = Folder(base, @"partial", @[@"SF-Mono-Bold.otf", @"SF-Mono-Heavy.otf"]);
+        NSURL *regular = nil;
+        for (NSURL *url in terminal) if ([url.lastPathComponent isEqualToString:@"SF-Mono-Regular.otf"]) regular = url;
+        [files createSymbolicLinkAtPath:[partial stringByAppendingPathComponent:@"SF-Mono-Regular.otf"] withDestinationPath:regular.path error:NULL];
+        Check(TSRegisterTerminalSFMonoFrom(partial, @[]) == TSTerminalSFMonoRegistered, @"some fonts registered and some not counts as registered");
+        Check(Unregistered(TSTerminalSFMonoFontURLs(partial)) == 1, @"only the font was registered");
         Check(TSRegisterTerminalSFMonoFrom(links, @[@"Menlo"]) == TSTerminalSFMonoRegistered, @"the fonts of Terminal are registered");
         Check([[[NSFontManager sharedFontManager] availableFonts] containsObject:@"SFMono-Regular"], @"the Font panel lists SF Mono");
         NSFont *chosen = [NSFont fontWithName:@"SFMono-Regular" size:14];

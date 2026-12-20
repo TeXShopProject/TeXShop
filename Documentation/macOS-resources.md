@@ -269,7 +269,7 @@ saved SF Mono at 13 points (the new user). Then check the Font panel by hand in 
    shows SF Mono at the new size, and Restore Default can be pressed (it gives 13 again).
 5. Make it bold in the Font panel (from macOS 26, Bold is in the menu of the panel's ≫ button): the row shows
    "SF Mono Semibold" (or the bold face of that version) and Restore Default can be pressed. The panels of macOS 14
-   and 15 have no way to make SF Mono bold, as they do not list it.
+   and 15 have no way to make this SF Mono bold, as they do not list the monospaced system font.
 
 If the panel does not change the size (step 4), record it as failed: the source keeps its size.
 
@@ -298,8 +298,8 @@ Mono can already be used, such as one the user installed. Only `SF-Mono-*.otf` i
 of the family SF Mono Terminal (`SFMono-Terminal.ttf`) that Terminal has from macOS 26.
 
 When it breaks: SF Mono is missing from the Font panel. A source font saved as SF Mono from the panel cannot be used,
-and the source gets the default font, at the size saved, as for any saved font that cannot be used; the settings are
-not changed.
+and the source gets the default font, at the size saved when it can be read, as for any saved font that cannot be
+used; the settings are not changed.
 
 ## After each major update of macOS
 

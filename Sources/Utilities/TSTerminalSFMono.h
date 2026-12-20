@@ -46,7 +46,8 @@ static inline TSTerminalSFMonoRegistration TSRegisterTerminalSFMonoFrom(NSString
     if ([families containsObject:TSTerminalSFMonoFamily]) return TSTerminalSFMonoAlreadyAvailable;
     NSArray<NSURL *> *urls = TSTerminalSFMonoFontURLs(folder);
     if (urls.count == 0) return TSTerminalSFMonoNoFonts;
-    // The handler is called before the function returns. One error may stand for several files, which it lists.
+    // On macOS 14 to 27 the handler is called, with done, before the function returns; TeXShop does not depend on what
+    // this returns. One error may stand for several files, which it lists.
     __block NSUInteger failed = 0;
     CTFontManagerRegisterFontURLs((__bridge CFArrayRef)urls, kCTFontManagerScopeProcess, true, ^bool(CFArrayRef errors, bool done) {
         for (NSError *error in (__bridge NSArray *)errors) {
