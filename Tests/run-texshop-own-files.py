@@ -92,6 +92,8 @@ if mutation == 'own-preview':
     methods = mutate(methods, ' &&\n\t\tTSOwnTextFileForURL([self fileURL]) == TSOwnTextFileNone;', ';')
 program = r'''
 #import <Cocoa/Cocoa.h>
+// Preview > Open Combined Spreads (#81): no combined PDFs in this test.
+static inline NSURL *TSSpreadCombineShareableURL(NSURL *url) { return url; }
 #import "TestAppKitIsolation.h"
 #import <sys/stat.h>
 #import <sys/xattr.h>
