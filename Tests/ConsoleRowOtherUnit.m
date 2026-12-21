@@ -11,7 +11,7 @@ NSView *ConsoleRowLaidOutInAnotherFile(void)
         NSView *host = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 504, 100)];
         NSButton *stop = [NSButton buttonWithTitle:@"Stop Experiment" target:nil action:NSSelectorFromString(@"abort:")];
         [host addSubview:stop];
-        TSLayoutConsoleGlassButtons(host, @[], @[stop], 33);
+        TSLayoutConsoleGlassButtons(host, @[], @[stop], 32);
         return host;
     }
     return nil;

@@ -3,9 +3,10 @@
 // (ProductionLayout.inc):
 //   * the console's row: Goto Error, the Finder button (".log" and the Finder),
 //     Abort and Trash Aux Files. On macOS 26 and later they are rounded Liquid
-//     Glass buttons in the row of the nib's bars, 1 point inside it and 4 points
-//     apart, the left group from the left edge and the right group from the right
-//     edge, at least 12 points apart, each as wide as its title, the output under
+//     Glass buttons in the row of the nib's bars, 3 points inside its top and its
+//     bottom and 2 points from the sides, 4 points apart, the left
+//     group from the left edge and the right group from the right edge, at least 12 points apart, each as wide as its title (the
+//     buttons at the edges 1 point less, so the smallest width is what it was with 1-point sides), the output under
 //     them as tall as under the bars, as it opens and at its smallest; the
 //     smallest width is the nib's unless the buttons need more. On earlier systems
 //     they are the square bars of the nib that fill the top edge;
@@ -28,7 +29,7 @@
 static int failures, checks;
 static const CGFloat PageLabelGap = 4;   // as the TOUCH check of the layout checks
 // The console row as decided for #109, fixed here apart from the product's constants.
-static const CGFloat RowInset = 1, ButtonSpacing = 4, GroupGap = 12;
+static const CGFloat RowInset = 2, RowTopInset = 3, RowBottomInset = 3, ButtonSpacing = 4, GroupGap = 12;
 static void Check(BOOL ok, NSString *what) { checks++; if (!ok) { failures++; printf("FAIL %s\n", what.UTF8String); } }
 static void All(NSView *v, NSMutableArray *out) { [out addObject:v]; for (NSView *s in v.subviews) All(s, out); }
 
@@ -59,17 +60,24 @@ static void CheckConsole(NSWindow *console, NSString *lang, NSString *size, CGFl
           [NSString stringWithFormat:@"%@: the second button is \".log\" and then the Finder", where]);
     Check([finder.toolTip isEqual:@"Show Log File in Finder"] && [finder.accessibilityLabel isEqual:@"Show Log File in Finder"], [where stringByAppendingString:@": the Finder button's help tag and VoiceOver name"]);
     CGFloat width = NSWidth(host.bounds), height = NSHeight(host.bounds);
-    for (NSButton *b in buttons)
-        Check(ceil(b.fittingSize.width) <= NSWidth(b.frame) + 0.5, [NSString stringWithFormat:@"%@: \"%@\" is as wide as its title (%.1f of %.1f)", where, b.title, NSWidth(b.frame), ceil(b.fittingSize.width)]);
+    for (NSButton *b in buttons) {
+        // The buttons at the edges give up a point at the smallest width; the title keeps its margins in the button.
+        CGFloat giveBack = (TSConsoleUsesGlassButtons() && (b == buttons.firstObject || b == buttons.lastObject)) ? 1 : 0;
+        Check(ceil(b.fittingSize.width) - giveBack <= NSWidth(b.frame) + 0.5, [NSString stringWithFormat:@"%@: \"%@\" is as wide as its title (%.1f of %.1f)", where, b.title, NSWidth(b.frame), ceil(b.fittingSize.width)]);
+        // The glass buttons keep 8 points beside the title; the square bars of earlier systems only fit it.
+        CGFloat sides = TSConsoleUsesGlassButtons() ? 16 : 0;
+        Check(ceil(b.attributedTitle.size.width) + (b.image ? b.image.size.width : 0) + sides <= NSWidth(b.frame) + 0.5,
+              [NSString stringWithFormat:@"%@: the title of \"%@\" keeps %.0f points on each side (%.1f in %.1f)", where, b.title, sides / 2, ceil(b.attributedTitle.size.width), NSWidth(b.frame)]);
+    }
     if (TSConsoleUsesGlassButtons()) {
         if (@available(macOS 26.0, *)) {
             for (NSButton *b in buttons)
-                Check(b.bezelStyle == NSBezelStyleGlass && b.borderShape == NSControlBorderShapeRoundedRectangle && fabs(NSMaxY(b.frame) - (height - RowInset)) < 0.5
-                      && fabs(NSMinY(b.frame) - (rowBottom + RowInset)) < 0.5,
-                      [NSString stringWithFormat:@"%@: \"%@\" is a rounded Liquid Glass button 1 point inside the row of the bars (%.1f–%.1f of %.1f–%.1f)", where, b.title, NSMinY(b.frame), NSMaxY(b.frame), rowBottom, height]);
+                Check(b.bezelStyle == NSBezelStyleGlass && b.borderShape == NSControlBorderShapeRoundedRectangle && fabs(NSMaxY(b.frame) - (height - RowTopInset)) < 0.5
+                      && fabs(NSMinY(b.frame) - (rowBottom + RowBottomInset)) < 0.5,
+                      [NSString stringWithFormat:@"%@: \"%@\" is a rounded Liquid Glass button 3 points inside the top and the bottom of the row of the bars (%.1f–%.1f of %.1f–%.1f)", where, b.title, NSMinY(b.frame), NSMaxY(b.frame), rowBottom, height]);
         }
         Check(fabs(NSMinX(buttons[0].frame) - RowInset) < 0.5 && fabs(NSMaxX(buttons[3].frame) - (width - RowInset)) < 0.5,
-              [NSString stringWithFormat:@"%@: the groups start 1 point from the edges (%.1f, %.1f)", where, NSMinX(buttons[0].frame), width - NSMaxX(buttons[3].frame)]);
+              [NSString stringWithFormat:@"%@: the groups start 2 points from the edges (%.1f, %.1f)", where, NSMinX(buttons[0].frame), width - NSMaxX(buttons[3].frame)]);
         Check(fabs(NSMinX(buttons[1].frame) - NSMaxX(buttons[0].frame) - ButtonSpacing) < 0.5 && fabs(NSMinX(buttons[3].frame) - NSMaxX(buttons[2].frame) - ButtonSpacing) < 0.5,
               [where stringByAppendingString:@": the buttons of a group stand 4 points apart"]);
         CGFloat gap = NSMinX(buttons[2].frame) - NSMaxX(buttons[1].frame);
@@ -130,6 +138,13 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSSize normal = console.contentView.frame.size;
         CGFloat nibMinimum = owner->nibConsoleMinimum, outputTop = owner->nibOutputTop, rowBottom = owner->nibRowBottom;
         CheckConsole(console, lang, @"as it opens", nibMinimum, rowBottom);
+        if (TSConsoleUsesGlassButtons()) {
+            // The smallest width is what it was with 1-point sides and buttons as wide as their titles.
+            CGFloat before = 1 * 2 + ButtonSpacing * 2 + GroupGap;
+            for (NSView *v in console.contentView.subviews) if ([v isKindOfClass:NSButton.class] && !v.hidden) before += ceil(((NSButton *)v).fittingSize.width);
+            Check(fabs(console.contentMinSize.width - MAX(nibMinimum, before)) < 0.5,
+                  [NSString stringWithFormat:@"%@ console: the smallest width %.0f is what it was (%.0f)", lang, console.contentMinSize.width, MAX(nibMinimum, before)]);
+        }
         Check(console.contentMinSize.width <= normal.width, [NSString stringWithFormat:@"%@ console: opens at least as wide as its smallest", lang]);
         for (NSView *v in console.contentView.subviews)
             if ([v isKindOfClass:NSScrollView.class]) Check(fabs(NSMaxY(v.frame) - outputTop) < 0.5, [NSString stringWithFormat:@"%@ console: the output is as tall as under the bars", lang]);
@@ -144,6 +159,55 @@ int main(int argc, char **argv) { @autoreleasepool {
                   [NSString stringWithFormat:@"%@ console: the smallest width (%.0f, nib %.0f) is what the buttons need", lang, console.contentMinSize.width, nibMinimum]);
         }
         [console setContentSize:normal];
+
+        // Settings › Console › Trash aux files when aborting typesetting: Abort and Trash Aux Files become one
+        // button at once, titled as the language says, and part again as they were.
+        {
+            NSString *lproj = [[[arg substringFromIndex:NSMaxRange(eq)] stringByDeletingLastPathComponent] stringByDeletingLastPathComponent];
+            if ([lproj.lastPathComponent isEqual:@"Base.lproj"]) lproj = [[lproj stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"en.lproj"];
+            NSString *title = [NSDictionary dictionaryWithContentsOfFile:[lproj stringByAppendingPathComponent:@"Localizable.strings"]][@"Abort & Trash Aux Files"];
+            Check(title.length > 0, [NSString stringWithFormat:@"%@: Abort & Trash Aux Files is translated", lang]);
+            SEL abortAction = NSSelectorFromString(@"abort:"), trashAction = NSSelectorFromString(@"trashAUXFiles:"), combinedAction = NSSelectorFromString(@"abortAndTrashAUXFiles:");
+            NSMapTable<NSButton *, NSValue *> *frames = [NSMapTable strongToStrongObjectsMapTable];
+            NSMapTable<NSButton *, NSString *> *titles = [NSMapTable strongToStrongObjectsMapTable];
+            for (NSView *v in console.contentView.subviews) if ([v isKindOfClass:NSButton.class]) { [frames setObject:[NSValue valueWithRect:v.frame] forKey:(NSButton *)v]; [titles setObject:((NSButton *)v).title forKey:(NSButton *)v]; }
+            CGFloat minimum = console.contentMinSize.width;
+            for (NSValue *size in @[[NSValue valueWithSize:normal], [NSValue valueWithSize:NSZeroSize]]) {
+                TSSetConsoleAbortTrashCombined(console, YES, title ?: @"", abortAction, trashAction, combinedAction);
+                if (NSEqualSizes(size.sizeValue, NSZeroSize)) [console setContentSize:console.contentMinSize];
+                NSString *where = [NSString stringWithFormat:@"%@ console with one Abort & Trash button (%@)", lang, NSEqualSizes(size.sizeValue, NSZeroSize) ? @"smallest" : @"as it opens"];
+                NSMutableArray<NSButton *> *shown = [NSMutableArray array];
+                NSButton *combined = nil, *trash = nil;
+                for (NSView *v in console.contentView.subviews) {
+                    if (![v isKindOfClass:NSButton.class]) continue;
+                    NSButton *b = (NSButton *)v;
+                    if (b.action == combinedAction) combined = b;
+                    if (b.action == trashAction) trash = b;
+                    if (!b.hidden) [shown addObject:b];
+                }
+                [shown sortUsingComparator:^NSComparisonResult(NSButton *x, NSButton *y) { return NSMinX(x.frame) < NSMinX(y.frame) ? NSOrderedAscending : NSOrderedDescending; }];
+                Check(shown.count == 3 && combined != nil && shown.lastObject == combined && trash.hidden && [combined.title isEqual:title],
+                      [NSString stringWithFormat:@"%@: three buttons, the last \"%@\" (%lu shown)", where, title, (unsigned long)shown.count]);
+                if (shown.count != 3 || combined == nil) continue;
+                CGFloat width = NSWidth(console.contentView.bounds), height = NSHeight(console.contentView.bounds);
+                Check(ceil(combined.fittingSize.width) - (TSConsoleUsesGlassButtons() ? 1 : 0) <= NSWidth(combined.frame) + 0.5, [NSString stringWithFormat:@"%@: the button is as wide as its title (%.1f of %.1f)", where, NSWidth(combined.frame), ceil(combined.fittingSize.width)]);
+                if (TSConsoleUsesGlassButtons()) {
+                    Check(fabs(NSMaxX(combined.frame) - (width - RowInset)) < 0.5 && fabs(NSMaxY(combined.frame) - (height - RowTopInset)) < 0.5 && NSMinX(combined.frame) - NSMaxX(shown[1].frame) >= GroupGap - 0.5,
+                          [NSString stringWithFormat:@"%@: the button stands at the right edge, in the row, apart from the left group (%.1f)", where, NSMinX(combined.frame) - NSMaxX(shown[1].frame)]);
+                    if (NSEqualSizes(size.sizeValue, normal))
+                        Check(NSWidth(combined.frame) >= MIN(78 + ButtonSpacing + 142, width - NSMaxX(shown[1].frame) - GroupGap - RowInset) - 0.5,
+                              [NSString stringWithFormat:@"%@: the button is as wide as the two were (%.1f)", where, NSWidth(combined.frame)]);
+                } else {
+                    NSRect a = [[frames objectForKey:combined] rectValue], t = [[frames objectForKey:trash] rectValue];
+                    if (NSEqualSizes(size.sizeValue, normal)) Check(NSEqualRects(combined.frame, NSUnionRect(a, t)), [where stringByAppendingString:@": the bar covers both bars"]);
+                }
+                if (NSEqualSizes(size.sizeValue, NSZeroSize)) [console setContentSize:normal];
+                TSSetConsoleAbortTrashCombined(console, NO, title ?: @"", abortAction, trashAction, combinedAction);
+                BOOL same = YES;
+                for (NSButton *b in frames) same = same && !b.hidden && NSEqualRects(b.frame, [[frames objectForKey:b] rectValue]) && [b.title isEqual:[titles objectForKey:b]] && b.action != combinedAction;
+                Check(same && fabs(console.contentMinSize.width - minimum) < 0.5, [NSString stringWithFormat:@"%@ console: Abort and Trash Aux Files part again as they were", lang]);
+            }
+        }
 
         // The text of a text annotation is edited in a popover of the annotation toolbar
         // (run-annotation-toolbar.py checks its labels); the Text panel is gone.

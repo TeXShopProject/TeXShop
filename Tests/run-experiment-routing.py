@@ -28,6 +28,9 @@ def method(filename, signature):
 route = method("TSDocument-Scrap.m", "- (BOOL)experimentHasKeyWindow")
 typeset = method("TSDocument-Jobs.m", "- (void) doTypeset: sender;")
 abort = method("TSDocument-Jobs.m", "- (void)abort:(id)sender")
+# Abort hands the work to these: the tasks running, and the stop itself.
+abort += method("TSDocument-Jobs.m", "- (BOOL)hasRunningJobTask")
+abort += method("TSDocument-Jobs.m", "- (void)abortTypesettingOutputOnly:(BOOL)outputOnly announcingIdle:(BOOL)announcingIdle")
 toggle = method("TSExperimentConsoleController.m", "- (void)toggleFromWindow:")
 # Show Console makes the console key through these, and it learns where to return when it becomes key.
 toggle += method("TSExperimentConsoleController.m", "- (void)makeKeyReturningTo:")
@@ -124,6 +127,12 @@ enum { NSEventModifierFlagDeviceIndependentFlagsMask = 0xffff0000,
 - (Event *)currentEvent { return [Event new]; }
 @end
 #define NSApplication Application
+// A menu item: Abort Typesetting of the menu stops the tasks also with Option held.
+@interface MenuItem : NSObject
+@end
+@implementation MenuItem
+@end
+#define NSMenuItem MenuItem
 #define NSApp Application.sharedApplication
 @interface Defaults : NSObject
 + (instancetype)shared;
@@ -176,6 +185,7 @@ TOGGLE
 @property (strong) Console *experimentConsole;
 @property (strong) id inputPipe;
 @property (strong) NSFileHandle *readHandle;
+@property (strong) id texTask, bibTask, indexTask, metaFontTask;
 @property NSUInteger regularJobs, experimentJobs, cancellations, auxiliaryRemovals;
 @property BOOL aggressiveRemoval;
 - (BOOL)experimentHasKeyWindow;

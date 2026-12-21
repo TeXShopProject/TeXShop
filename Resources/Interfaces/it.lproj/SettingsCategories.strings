@@ -329,6 +329,7 @@
 "group.console.1.title" = "Azioni";
 "catalog.console.1.0.title" = "Mostra la console";
 "catalog.console.1.1.title" = "Ridimensionamento console";
+"catalog.console.1.2.title" = "Cestina file ausiliari quando si interrompe la compilazione";
 "group.bindings.title" = "Associazioni dei tasti";
 "group.bindings.former" = "Autocompletamento";
 "catalog.keyboard.0.0.title" = "Usa le associazioni dei tasti (valore iniziale per i nuovi documenti)";

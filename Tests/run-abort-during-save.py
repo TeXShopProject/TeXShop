@@ -25,6 +25,8 @@ do_script = method(jobs, '- (void) doJobForScript:(NSInteger)type withError:(BOO
 do_temporary = method(jobs, '- (void) doTemporaryJob:(NSInteger)type named:(BOOL)named withError:(BOOL)error runContinuously:(BOOL)continuous')
 do_alternate = method(jobs, '- (void)doAlternateTypeset: sender')
 abort_method = method(jobs, '- (void)abort:(id)sender')
+running_method = method(jobs, '- (BOOL)hasRunningJobTask')
+stop_method = method(jobs, '- (void)abortTypesettingOutputOnly:(BOOL)outputOnly announcingIdle:(BOOL)announcingIdle')
 save = jobs[jobs.index('- (void) saveFinished: (NSDocument *)doc didSave:(BOOL)didSave contextInfo:(void *)contextInfo'):]
 save = save[save.index('    @try {\n') + len('    @try {\n'):save.index('\t// The engine of the request as it was asked for, not what the toolbar has now.')]
 # The confirmation of -shell-escape, the one wait between the save and the launch, and its answer.
@@ -33,7 +35,8 @@ shell = shell[:shell.index('\t[self completeSaveFinished];\n') + len('\t[self co
 sheet = method(jobs, '-(void)sheetDidEnd:(NSWindow *)sheet returnCode:(NSInteger)returnCode contextInfo:(void *)contextInfo')
 fragments = [('complete method:doJob', jobs, do_job), ('complete method:doJobForScript', jobs, do_script),
              ('complete method:doTemporaryJob', jobs, do_temporary),
-             ('complete method:doAlternateTypeset', jobs, do_alternate), ('complete method:abort', jobs, abort_method),
+             ('complete method:doAlternateTypeset', jobs, do_alternate), ('complete method:abort', jobs, abort_method), ('complete method:hasRunningJobTask', jobs, running_method),
+             ('complete method:abortTypesettingOutputOnly', jobs, stop_method),
              ('statement span:saveFinished start', jobs, save), ('statement span:shell escape confirmation', jobs, shell),
              ('complete method:sheetDidEnd', jobs, sheet)]
 
@@ -88,7 +91,8 @@ static void RecordSheet(id delegate, SEL selector, void *info)
     BOOL _typesetMayAskNext, _typesetMayAsk, _trashAUXForNextRequest, _trashAUXNextPDF, _trashAUXPDF;
     NSUInteger _trashAUXRequest;
 }
-@property id readHandle, inputPipe, experimentConsole, texTask;
+@property id readHandle, inputPipe, experimentConsole, texTask, bibTask, indexTask, metaFontTask;
+@property (weak) Probe *typesetRequester, *typesetRequesterNext;
 @property NSMutableArray *pendingSaves;
 @property BOOL edited, automaticCorrection;
 @property NSUInteger scriptRunsEnded;
@@ -328,7 +332,7 @@ def run(parts, label):
         return subprocess.run([str(folder / 'test')], capture_output=True, text=True, timeout=60)
 
 
-parts = {'save': save, 'shell': shell, 'sheet': sheet, 'job': do_job, 'script': do_script + '\n' + do_temporary, 'alternate': do_alternate, 'abort': abort_method}
+parts = {'save': save, 'shell': shell, 'sheet': sheet, 'job': do_job, 'script': do_script + '\n' + do_temporary, 'alternate': do_alternate, 'abort': abort_method + '\n' + running_method + '\n' + stop_method}
 result = run(parts, 'production')
 print(result.stdout, end='')
 if result.returncode:

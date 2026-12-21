@@ -7,17 +7,21 @@
 //
 // On macOS 26 and later the buttons are rounded Liquid Glass buttons as large as
 // the row of the nib allows: the row keeps the height of the square bars, the
-// buttons stand 1 point inside it and 4 points apart, so the output keeps its
-// height. One group starts at the left edge, the other at the right edge. A button
-// is as wide as the English bar of its command, or as its title if that is wider;
-// when the window is narrower than that, the buttons give up the extra width, down
-// to their titles, so the window can still be made as narrow as before. On earlier
-// systems the buttons stay the square bars of the nib.
+// buttons stand 3 points inside it at the top and the bottom, as clear of the
+// title bar as of the output, 2 points from the sides and 4 points apart, so the
+// output keeps its height. One group starts at the left edge, the other at the
+// right edge. A button is as wide as the English bar of its command, or as its
+// title if that is wider; when the window is narrower than that, the buttons give
+// up the extra width, down to their titles, so the window can still be made as
+// narrow as before. On earlier systems the buttons stay the square bars of the nib.
 
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 
-static const CGFloat TSConsoleGlassInset = 1, TSConsoleGlassSpacing = 4, TSConsoleGlassGroupGap = 12;
+// The button at each edge gives up, at the smallest width, the point by which the sides grew from 1 to 2
+// points, so the window can still be made as narrow as before; its title keeps the button's own margins.
+static const CGFloat TSConsoleGlassEdgeGiveBack = 1;
+static const CGFloat TSConsoleGlassInset = 2, TSConsoleGlassTopInset = 3, TSConsoleGlassBottomInset = 3, TSConsoleGlassSpacing = 4, TSConsoleGlassGroupGap = 12;
 
 static inline BOOL TSConsoleUsesGlassButtons(void)
 {
@@ -56,12 +60,16 @@ static inline CGFloat TSConsoleBarWidth(NSButton *button)
     if ([action isEqual:@"doError:"]) return 123;
     if ([action isEqual:@"abort:"]) return 78;
     if ([action isEqual:@"trashAUXFiles:"]) return 142;
+    // Abort and Trash Aux Files as one button keeps the width of the two.
+    if ([action isEqual:@"abortAndTrashAUXFiles:"]) return 78 + TSConsoleGlassSpacing + 142;
     return 0;
 }
 
 // The row of a console's content view, kept on the view: "leading" and "trailing" (from right
 // to left), "least" and "wanted" (the widths of their titles and of their bars, leading then
-// trailing) and "height".
+// trailing) and "height"; and to lay it out again (TSLayoutConsoleGlassRowAgain), "allLeading" and
+// "allTrailing" (hidden buttons too), "rowHeight" (the row of the bars) and "nibMinimum" (the
+// smallest width of the window before the row was laid out).
 // The keys under which a view keeps its row and its observer, and the observer its view. This header is
 // included by more than one source file, and a static variable would be a different key in each: a
 // selector is the same in the whole process, so the row laid out from one file is found from another.
@@ -90,7 +98,7 @@ static inline void TSPlaceConsoleGlassRow(NSView *host)
         CGFloat low = rowLeast[i].doubleValue, high = rowWanted[i].doubleValue;
         [widths addObject:@(floor(low + (high - low) * share))];
     }
-    CGFloat y = NSHeight(host.bounds) - TSConsoleGlassInset - rowHeight;
+    CGFloat y = NSHeight(host.bounds) - TSConsoleGlassTopInset - rowHeight;
     CGFloat x = TSConsoleGlassInset;
     NSUInteger i = 0;
     for (NSButton *button in rowLeading) {
@@ -145,16 +153,24 @@ static inline void TSLayoutConsoleGlassButtons(NSView *host, NSArray<NSButton *>
         button.bordered = YES;
         button.controlSize = NSControlSizeRegular;
         CGFloat title = ceil(button.fittingSize.width);
-        [least addObject:@(title)];
+        BOOL edge = button == leading.firstObject || button == trailingRightToLeft.firstObject;
+        CGFloat smallest = title - (edge ? TSConsoleGlassEdgeGiveBack : 0);
+        [least addObject:@(smallest)];
         [wanted addObject:@(MAX(title, TSConsoleBarWidth(button)))];
-        needed += title;
+        needed += smallest;
     }
     if (leading.count > 1) needed += (leading.count - 1) * TSConsoleGlassSpacing;
     if (trailingRightToLeft.count > 1) needed += (trailingRightToLeft.count - 1) * TSConsoleGlassSpacing;
     if (leading.count && trailingRightToLeft.count) needed += TSConsoleGlassGroupGap;
-    BOOL first = objc_getAssociatedObject(host, TSConsoleGlassRowKey) == nil;
+    NSDictionary *previous = objc_getAssociatedObject(host, TSConsoleGlassRowKey);
+    BOOL first = previous == nil;
+    NSWindow *window = host.window;
+    BOOL ownsWindow = window && host == window.contentView;
+    id nibMinimum = previous[@"nibMinimum"] ?: (ownsWindow ? @(window.contentMinSize.width) : @0);
     objc_setAssociatedObject(host, TSConsoleGlassRowKey, @{@"leading": leading, @"trailing": trailingRightToLeft, @"least": least, @"wanted": wanted,
-                                                           @"height": @(rowHeight - TSConsoleGlassInset * 2)}, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                                                           @"height": @(rowHeight - TSConsoleGlassTopInset - TSConsoleGlassBottomInset),
+                                                           @"allLeading": previous[@"allLeading"] ?: leading, @"allTrailing": previous[@"allTrailing"] ?: trailingRightToLeft,
+                                                           @"rowHeight": @(rowHeight), @"nibMinimum": nibMinimum}, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (first) {
         // The view keeps the observer, and the observer is registered by selector, which the notification
         // center lets go of by itself when the observer is freed: so the registration ends with the view.
@@ -164,10 +180,9 @@ static inline void TSLayoutConsoleGlassButtons(NSView *host, NSArray<NSButton *>
         host.postsFrameChangedNotifications = YES;
         [NSNotificationCenter.defaultCenter addObserver:observer selector:sel_registerName("placeConsoleRow:") name:NSViewFrameDidChangeNotification object:host];
     }
-    NSWindow *window = host.window;
-    if (window && host == window.contentView) {
+    if (ownsWindow) {
         NSSize minimum = window.contentMinSize, maximum = window.contentMaxSize;
-        if (minimum.width < needed) window.contentMinSize = NSMakeSize(needed, minimum.height);
+        window.contentMinSize = NSMakeSize(MAX([nibMinimum doubleValue], needed), minimum.height);
         if (maximum.width < window.contentMinSize.width) window.contentMaxSize = NSMakeSize(window.contentMinSize.width, maximum.height);
         NSSize size = host.bounds.size;
         if (size.width < needed) [window setContentSize:NSMakeSize(needed, size.height)];
@@ -245,4 +260,54 @@ static inline NSButton *TSAddConsoleFinderButton(NSWindow *console, id target, S
         [console setFrame:frame display:NO];
     }
     return finder;
+}
+
+// Lays out the row of host again with the buttons of its row that are not hidden now, after one has
+// been hidden or shown or has changed its title.
+API_AVAILABLE(macos(26.0))
+static inline void TSLayoutConsoleGlassRowAgain(NSView *host)
+{
+    NSDictionary *row = objc_getAssociatedObject(host, TSConsoleGlassRowKey);
+    if (row == nil) return;
+    NSPredicate *shown = [NSPredicate predicateWithBlock:^BOOL(NSButton *button, NSDictionary *bindings) { return !button.hidden; }];
+    TSLayoutConsoleGlassButtons(host, [row[@"allLeading"] filteredArrayUsingPredicate:shown], [row[@"allTrailing"] filteredArrayUsingPredicate:shown], [row[@"rowHeight"] doubleValue]);
+}
+
+#define TSConsoleAbortTitleKey ((const void *)sel_registerName("TSConsoleAbortTitle"))
+
+// Abort and Trash Aux Files of the console of a document as one button (combined) or as two, the
+// buttons whose actions are abortAction and trashAction, once the row is laid out. The one button is
+// the Abort button, titled combinedTitle, whose action is combinedAction; Trash Aux Files is hidden.
+// On macOS 26 and later the row is laid out again, the one button as wide as the two; on earlier
+// systems the bar of Abort covers the bar of Trash Aux Files. Called again, it changes the row at once.
+static inline void TSSetConsoleAbortTrashCombined(NSWindow *console, BOOL combined, NSString *combinedTitle, SEL abortAction, SEL trashAction, SEL combinedAction)
+{
+    NSView *host = console.contentView;
+    NSButton *abort = nil, *trash = nil;
+    for (NSView *view in host.subviews) {
+        if (![view isKindOfClass:NSButton.class]) continue;
+        NSButton *button = (NSButton *)view;
+        if (button.action == abortAction || button.action == combinedAction) abort = button;
+        else if (button.action == trashAction) trash = button;
+    }
+    if (abort == nil || trash == nil || (abort.action == combinedAction) == combined) return;
+    if (combined) {
+        // The title of the nib and the width of its bar, for when the buttons part again.
+        objc_setAssociatedObject(abort, TSConsoleAbortTitleKey, @{@"title": abort.title, @"width": @(NSWidth(abort.frame))}, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        abort.title = combinedTitle;
+        abort.action = combinedAction;
+        if (!TSConsoleUsesGlassButtons()) abort.frame = NSUnionRect(abort.frame, trash.frame);
+        trash.hidden = YES;
+    } else {
+        NSDictionary *saved = objc_getAssociatedObject(abort, TSConsoleAbortTitleKey);
+        abort.title = saved[@"title"] ?: abort.title;
+        abort.action = abortAction;
+        if (!TSConsoleUsesGlassButtons() && saved) {
+            NSRect frame = abort.frame;
+            frame.size.width = [saved[@"width"] doubleValue];
+            abort.frame = frame;
+        }
+        trash.hidden = NO;
+    }
+    if (@available(macOS 26.0, *)) TSLayoutConsoleGlassRowAgain(host);
 }

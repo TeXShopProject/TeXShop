@@ -130,6 +130,8 @@
 					// added by Terada (until this line)
 					*/
 				} else if (task == RootForTrashAUX) {
+					if (self.abortsRootBeforeTrash)
+						[obj abortTypesettingOutputOnly:NO announcingIdle:NO];
 					[obj trashAUXWithAggressiveness:aggressiveTrash];
 				}
 				return YES;
@@ -198,6 +200,8 @@
             [obj setCallingWindow: textWindow];
             [obj bringPdfWindowFront];
         } else if (task == RootForTrashAUX) {
+			if (self.abortsRootBeforeTrash)
+				[obj abortTypesettingOutputOnly:NO announcingIdle:NO];
 			[obj trashAUXWithAggressiveness:aggressiveTrash];
 		}
 		return YES;
