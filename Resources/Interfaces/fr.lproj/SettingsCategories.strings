@@ -97,8 +97,10 @@
 "catalog.editor.2.0.title" = "Sélection lors de l’activation";
 "catalog.editor.2.0.note" = "Quand vous cliquez dans une fenêtre source qui n’est pas au premier plan, ce même clic déplace aussi le curseur.";
 "catalog.editor.2.1.title" = "Entourer le texte sélectionné lors de la saisie d’une parenthèse";
-"catalog.editor.2.3.title" = "⌘← va d’abord à la fin du retrait";
-"catalog.editor.2.3.note" = "Appuyez de nouveau sur ⌘← pour aller au début de la ligne.";
+"catalog.editor.2.3.title" = "Destination de ⌘←";
+"catalog.editor.2.3.start" = "Début de la ligne";
+"catalog.editor.2.3.indent" = "Fin du retrait, puis début de la ligne";
+"catalog.editor.2.3.toggle" = "Fin du retrait et début de la ligne en alternance";
 "catalog.editor.2.2.title" = "Langues de droite à gauche (arabe, hébreu, persan)";
 "catalog.editor.2.2.note" = "Aligne à droite les lignes qui commencent par de l’écriture hébraïque ou arabe. Fonctionne lorsque le surlignage syntaxique est activé.";
 "group.editor.10.title" = "Dépôt de fichiers";

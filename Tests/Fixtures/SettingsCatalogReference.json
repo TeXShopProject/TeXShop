@@ -483,11 +483,10 @@
        ]
       },
       {
-       "kind": "switch",
-       "title": "⌘←でまずインデントの直後に移動",
-       "note": "もう一度⌘←を押すと、行頭に移動します。",
+       "kind": "popup",
+       "title": "⌘←の移動先",
        "src": [
-        "new:line-start-indent"
+        "new:line-start-move"
        ]
       },
       {

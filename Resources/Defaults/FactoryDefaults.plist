@@ -369,8 +369,8 @@
 	<string>DarkTheme</string>
 	<key>EditorCanAddBrackets</key>
 	<false/>
-	<key>LineStartStopsAtIndent</key>
-	<false/>
+	<key>LineStartMove</key>
+	<integer>0</integer>
 	<key>ColorImmediately</key>
 	<true/>
 	<key>OpenWithSourceInFront</key>
