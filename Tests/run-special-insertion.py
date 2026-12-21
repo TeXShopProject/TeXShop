@@ -121,7 +121,8 @@ def run_matrix(tmp, mutated):
     home.mkdir()
     entry = f'Base|{loaded(base / "matrixpanel.nib")}|{loaded(base / "completionpanel1.2.nib")}'
     result = subprocess.run([str(binary), entry], env=dict(panel_environment(root, home), TS_BUNDLED_COMPLETION=str(root / 'Tests/Fixtures/LaTeXPanelBundledCompletion.plist'), TMPDIR=str(tmp) + '/'), capture_output=True, text=True, timeout=600)
-    lines = [l for l in result.stdout.splitlines() if 'matrix panel' in l and l.startswith('FAIL')]
+    # Any check of the harness that fails is shown, not only those of the Matrix panel.
+    lines = [l for l in result.stdout.splitlines() if l.startswith('FAIL')] if result.returncode else []
     print('\n'.join(lines) if lines else 'PASS: the Matrix panel posts its pieces as the template and its cells and brackets as data')
     return result.returncode == 0
 
