@@ -41,6 +41,8 @@ MUTATIONS = {
     'fractions-move': ('|| CFNumberIsFloatType(number))', ')'),
     'booleans-move': ('CFGetTypeID(number) != CFNumberGetTypeID() || ', ''),
     'probe-ignored': ('    if (NSMaxRange(textView.selectedRange) == end) {', '    if (YES) {'),
+    'inside-forward-set': ('    } else if (end < indentEnd) {', '    } else if (NO) {'),
+    'no-indent-corrected': ('    if (indentEnd == lineStart)\n        return NSNotFound;\n', ''),
     'extend-not-corrected': ('    if (!NSEqualRanges(textView.selectedRange, wanted))\n        [textView setSelectedRange:wanted];\n', ''),
 }
 failures = []
@@ -351,6 +353,36 @@ int main(void)
         [view moveToLeftEndOfLineAndModifySelection:nil];
         [view moveRightAndModifySelection:nil];
         Expect(view, @"1-4", @"turn: or Shift-→ moves it on");
+
+        // Shift-← after Shift-⌘← moves the end that Shift-⌘← moved, as after AppKit's own Shift-⌘←.
+        THTextView *plain = View(@"ABCD\nxyz", 800);
+        plain.selectedRange = NSMakeRange(2, 0);
+        [plain moveRightAndModifySelection:nil];
+        [plain moveRightAndModifySelection:nil];
+        [plain moveToLeftEndOfLineAndModifySelection:nil];
+        Expect(plain, @"0-4", @"turn: Shift-⌘← on a line without indent selects from its start");
+        [plain moveLeftAndModifySelection:nil];
+        Expect(plain, @"0-3", @"turn: then Shift-← moves the end, as AppKit does");
+        THTextView *four = View(@"    ABCD\nxyz", 800);
+        four.selectedRange = NSMakeRange(0, 0);
+        [four moveToLeftEndOfLineAndModifySelection:nil];
+        Expect(four, @"0-4", @"turn: Shift-⌘← at the start of the line selects the indent");
+        [four moveLeftAndModifySelection:nil];
+        Expect(four, @"0-3", @"turn: then Shift-← moves the end of the indent back");
+        THTextView *forty = View([[@"" stringByPaddingToLength:40 withString:@" " startingAtIndex:0] stringByAppendingString:@"ABCD\nxyz"], 800);
+        forty.selectedRange = NSMakeRange(37, 0);
+        [forty moveRightAndModifySelection:nil];
+        [forty moveRightAndModifySelection:nil];
+        [forty moveToLeftEndOfLineAndModifySelection:nil];
+        Expect(forty, @"39-40", @"turn: Shift-⌘← from a selection made forward inside the indent selects to its end");
+        [forty moveLeftAndModifySelection:nil];
+        Expect(forty, @"39", @"turn: then Shift-← moves the end of the indent back");
+        forty.selectedRange = NSMakeRange(37, 0);
+        [forty moveRightAndModifySelection:nil];
+        [forty moveRightAndModifySelection:nil];
+        [forty moveToLeftEndOfLineAndModifySelection:nil];
+        [forty moveRightAndModifySelection:nil];
+        Expect(forty, @"39-41", @"turn: or Shift-→ moves it on");
         two.selectedRange = NSMakeRange(0, 0);
         [two moveToEndOfDocumentAndModifySelection:nil];
         Expect(two, @"0-13", @"setup: the selection runs from the start of the first line");

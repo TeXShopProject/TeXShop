@@ -2952,6 +2952,9 @@ static NSUInteger TSIndentEndForLineStartMove(NSString *text, NSRange before, NS
             break;
         indentEnd++;
     }
+    // A line without an indent: AppKit's move is the move.
+    if (indentEnd == lineStart)
+        return NSNotFound;
     if (move == TSLineStartMoveIndentToggle)
         return (indentEnd < contentsEnd && origin != indentEnd) ? indentEnd : NSNotFound;
     // On a line of spaces and tabs only, the start of the selection is never after the indent.
@@ -2981,15 +2984,20 @@ void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE
         return;
     }
     // The selection runs between its end and the end of the indent; with TSLineStartMoveIndentToggle the end may be
-    // inside the indent. Shift with an arrow key then goes on moving what AppKit moves. When the selection was made
-    // from its end, AppKit moves its start: it is moved on over the indent, turning the selection when it passes the
-    // end. When the selection was made forward, AppKit moves its end, which would go on down the text and scroll it:
-    // the first step shows this, and the selection is set instead, as AppKit keeps moving its end after it.
+    // inside the indent. It is made with AppKit's moves where it can, so that Shift with an arrow key goes on from it.
+    // When the selection was made from its end, AppKit moves its start: it is moved on over the indent, turning the
+    // selection when it passes the end. Otherwise AppKit moves the end, which would go on down the text and scroll
+    // it; the first step shows this. The selection is then made again from its end when that is inside the indent
+    // (from the insertion point at the start of the line too), and set otherwise.
     NSUInteger end = NSMaxRange(after);
     NSRange wanted = (end >= indentEnd) ? NSMakeRange(indentEnd, end - indentEnd) : NSMakeRange(end, indentEnd - end);
     [textView moveForwardAndModifySelection:nil];
     if (NSMaxRange(textView.selectedRange) == end) {
         for (NSUInteger i = after.location + 1; i < indentEnd; i++)
+            [textView moveForwardAndModifySelection:nil];
+    } else if (end < indentEnd) {
+        [textView setSelectedRange:NSMakeRange(end, 0)];
+        for (NSUInteger i = end; i < indentEnd; i++)
             [textView moveForwardAndModifySelection:nil];
     }
     if (!NSEqualRanges(textView.selectedRange, wanted))
