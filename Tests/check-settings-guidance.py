@@ -278,7 +278,7 @@ class ReleaseParser(HTMLParser):
     def handle_data(self,data):
         if self.in_heading:self.heading+=data
         if self.item:self.item[3]+=data
-for suffix,heading,phrase in [('', 'Settings window', 'Settings has a sidebar of categories'),('-ja','設定画面','サイドバーで分類')]:
+for suffix,heading,phrase in [('', 'Settings window', 'Settings is organized by category in a sidebar'),('-ja','設定画面','サイドバーで分類')]:
     md=(ROOT/('Documentation/Releases/6.00'+suffix+'.md')).read_text()
     section=md.split('## '+heading+'\n',1)[1].split('\n## ',1)[0]
     assert any(line.startswith('- ') and phrase in line for line in section.splitlines()), (suffix,'release Markdown section')
@@ -320,11 +320,14 @@ for filename in ('Documentation/Releases/6.00.md','website/release-notes.html','
         assert retired not in text,('Retired redundant release explanation',filename,retired)
 
 # Release copies describe Search Settings briefly; details belong to the help and manual.
-search_copy='Search Settings finds a setting.'
-for filename in ('Documentation/Releases/6.00.md','website/release-notes.html','Resources/Interfaces/en.lproj/TeXShopHelp/pgs/whatisnew.htm','DocumentSources/ChangesDocument/Changes.tex'):
+# The release notes use the wording of the release notes; the help and Changes keep the shorter What's New wording.
+for filename,search_copy in (('Documentation/Releases/6.00.md','Search Settings locates a setting.'),
+                             ('website/release-notes.html','Search Settings locates a setting.'),
+                             ('Resources/Interfaces/en.lproj/TeXShopHelp/pgs/whatisnew.htm','Search Settings finds a setting.'),
+                             ('DocumentSources/ChangesDocument/Changes.tex','Search Settings finds a setting.')):
     assert search_copy in (ROOT/filename).read_text(),('Release category and color-row guidance',filename)
-ja_copy='「設定を検索」で設定の項目を探せるようにしました。'
-for filename in ('Documentation/Releases/6.00-ja.md','website/release-notes-ja.html'):
+for filename,ja_copy in (('Documentation/Releases/6.00-ja.md','`設定を検索`で設定の項目を検索できるようにしました。'),
+                         ('website/release-notes-ja.html','<code>設定を検索</code>で設定の項目を検索できるようにしました。')):
     assert ja_copy in (ROOT/filename).read_text(),('Release category and color-row guidance',filename)
 ko=html.unescape((ROOT/'Resources/Interfaces/ko.lproj/TeXShopHelp/pgs/basic_preferences.htm').read_text())
 assert '카테고리' not in ko and '범주' in ko,'Korean category terminology is consistent'
