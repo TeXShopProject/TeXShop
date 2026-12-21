@@ -20,9 +20,12 @@ abort_method = method(jobs, '- (void)abort:(id)sender')
 running_method = method(jobs, '- (BOOL)hasRunningJobTask')
 stop_method = method(jobs, '- (void)abortTypesettingOutputOnly:(BOOL)outputOnly announcingIdle:(BOOL)announcingIdle')
 combined_method = method(document, '- (IBAction)abortAndTrashAUXFiles:(id)sender')
+rootfile = (root / 'Sources/Document/TSDocument-RootFile.m').read_text(encoding='utf-8')
+chain_method = method(rootfile, '- (void)abortTypesettingOfRootChain')
 fragments = [('complete method:abort', jobs, abort_method), ('complete method:hasRunningJobTask', jobs, running_method),
              ('complete method:abortTypesettingOutputOnly', jobs, stop_method),
-             ('complete method:abortAndTrashAUXFiles', document, combined_method)]
+             ('complete method:abortAndTrashAUXFiles', document, combined_method),
+             ('complete method:abortTypesettingOfRootChain', rootfile, chain_method)]
 
 PROGRAM = r'''
 #import <Cocoa/Cocoa.h>
@@ -49,6 +52,9 @@ static TestApp *testApp;
 @implementation Experiment
 - (void)abort:(id)sender { Record(@"experiment aborted"); }
 @end
+@class Probe;
+// The document class of the production code is the stand-in.
+#define TSDocument Probe
 @interface Probe : NSObject {
 @public
     BOOL fileIsTex, doAbort, taskDone, experimentKey;
@@ -56,13 +62,20 @@ static TestApp *testApp;
     id outputText;
 }
 @property id readHandle, inputPipe, experimentConsole, texTask, bibTask, indexTask, metaFontTask;
-@property BOOL abortsRootBeforeTrash;
+@property Probe *rootDocument;
 @end
 @implementation Probe
 - (BOOL)experimentHasKeyWindow { return experimentKey; }
 - (void)killRunningTasks { Record(@"jobs stopped"); self.texTask = nil; }
 - (void)endConsoleRun { Record(@"console run ended"); }
-- (void)trashAUXFiles:(id)sender { Record(self.abortsRootBeforeTrash ? @"aux files trashed" : @"aux files trashed, the root running on"); }
+- (void)trashAUXFiles:(id)sender
+{
+    // The files are trashed with no typesetting running along the chain of roots.
+    for (Probe *d = self.rootDocument; d != nil && d != self; d = d.rootDocument)
+        if (d.texTask != nil) { Record(@"aux files trashed, a root running on"); return; }
+    Record(@"aux files trashed");
+}
+- (Probe *)openRootDocument { return self.rootDocument; }
 ABORT
 COMBINED
 @end
@@ -115,17 +128,25 @@ int main(void) { @autoreleasepool {
     // No task running: the one button trashes without "Process aborted"; Abort alone says it as before.
     p = NewProbe(NO);
     [p abortAndTrashAUXFiles:button];
-    REQUIRE([events isEqual:(@[@"jobs stopped", @"aux files trashed"])] && p->doAbort && !p.abortsRootBeforeTrash);
+    REQUIRE([events isEqual:(@[@"jobs stopped", @"aux files trashed"])] && p->doAbort);
     p = NewProbe(NO);
     [p abort:button];
     REQUIRE([events isEqual:(@[@"\nProcess aborted\n", @"jobs stopped"])]);
+    // A chapter whose root typesets in a further root, and a chain that comes back to the chapter: every open root
+    // along the chain stops, each once, before the files are trashed.
+    Probe *chapter = NewProbe(NO), *middle = NewProbe(NO), *top = NewProbe(YES);
+    chapter.rootDocument = middle; middle.rootDocument = top; top.rootDocument = chapter;
+    events = [NSMutableArray array];
+    [chapter abortAndTrashAUXFiles:button];
+    REQUIRE([events isEqual:(@[@"jobs stopped", @"jobs stopped", @"\nProcess aborted\n", @"jobs stopped", @"aux files trashed"])]
+            && chapter->doAbort && middle->doAbort && top->doAbort && top.texTask == nil);
     printf("PASS: the one button stops the tasks and then trashes; Option stops the output only with the console's Abort\n");
 } return 0; }
 '''
 
 
 def run(parts, label):
-    program = PROGRAM.replace('ABORT', parts['abort'] + '\n' + parts['running'] + '\n' + parts['stop']).replace('COMBINED', parts['combined'])
+    program = PROGRAM.replace('ABORT', parts['abort'] + '\n' + parts['running'] + '\n' + parts['stop']).replace('COMBINED', parts['combined'] + '\n' + parts['chain'])
     with tempfile.TemporaryDirectory(prefix='texshop-console-abort-trash-') as folder:
         folder = Path(folder)
         (folder / 'test.m').write_text(program, encoding='utf-8')
@@ -142,18 +163,9 @@ setup = method(document, '- (void)setupConsole')
 finder, combine = setup.index('[self addConsoleFinderButton];'), setup.index('[self updateConsoleAbortTrash:nil];')
 assert finder < combine < setup.index('[outputWindow setFrameFromString:') and combine < setup.index('[outputWindow setFrameAutosaveName:'), \
     'FAIL: the console\'s Finder button, then the one button or two, then its saved frame'
-# The files trashed for the root of a chapter: the root stops its typesetting first, when the one button asks for it,
-# in both places where the root is found open.
-rootfile = (root / 'Sources/Document/TSDocument-RootFile.m').read_text(encoding='utf-8')
-check_root = method(rootfile, '- (BOOL) checkRootFile: (NSString *)nameString forTask:(NSInteger)task')
-live = check_root.split('/*')[0] + ''.join(part.split('*/', 1)[1] for part in check_root.split('/*')[1:] if '*/' in part)
-branches = live.split('task == RootForTrashAUX) {')[1:]
-assert len(branches) == 2 and all(b.index('if (self.abortsRootBeforeTrash)\n') < b.index('[obj abortTypesettingOutputOnly:NO announcingIdle:NO];')
-                                  < b.index('[obj trashAUXWithAggressiveness:aggressiveTrash];') for b in branches), \
-    'FAIL: the root of a chapter trashes its files without stopping its typesetting first'
-print('PASS: the console\'s buttons are set before its saved frame comes back; the root stops before its files are trashed')
+print('PASS: the console\'s buttons are set before its saved frame comes back')
 
-parts = {'abort': abort_method, 'running': running_method, 'stop': stop_method, 'combined': combined_method}
+parts = {'abort': abort_method, 'running': running_method, 'stop': stop_method, 'combined': combined_method, 'chain': chain_method}
 result = run(parts, 'production')
 print(result.stdout, end='')
 if result.returncode:
@@ -161,11 +173,12 @@ if result.returncode:
     raise SystemExit('FAIL: Abort or Abort & Trash Aux Files of the console')
 if '--mutations' in sys.argv:
     mutations = {
-        'the one button goes through Abort': ('combined', '[self abortTypesettingOutputOnly:NO announcingIdle:NO];', '[self abort:sender];'),
-        'trashed before the tasks stop': ('combined', '    [self abortTypesettingOutputOnly:NO announcingIdle:NO];\n    self.abortsRootBeforeTrash = YES;\n    [self trashAUXFiles:sender];',
-                                          '    self.abortsRootBeforeTrash = YES;\n    [self trashAUXFiles:sender];\n    [self abortTypesettingOutputOnly:NO announcingIdle:NO];'),
+        'the one button goes through Abort': ('combined', '[self abortTypesettingOfRootChain];', '[self abort:sender];'),
+        'trashed before the tasks stop': ('combined', '    [self abortTypesettingOfRootChain];\n    [self trashAUXFiles:sender];',
+                                          '    [self trashAUXFiles:sender];\n    [self abortTypesettingOfRootChain];'),
+        'the roots not followed': ('chain', 'document = [document openRootDocument]', 'document = nil'),
+        'the chapter itself not stopped': ('chain', 'document = self;', 'document = [self openRootDocument];'),
         'the menu key stops the output only': ('abort', 'BOOL outputOnly = ! [sender isKindOfClass:[NSMenuItem class]]\n        && ', 'BOOL outputOnly = '),
-        'the root not asked to stop': ('combined', '    self.abortsRootBeforeTrash = YES;\n', ''),
         'idle announced by the one button': ('stop', 'if (running || announcingIdle)', 'if (YES)'),
     }
     for name, (where, before, after) in mutations.items():

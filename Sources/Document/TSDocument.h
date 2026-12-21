@@ -569,8 +569,6 @@ enum RootCommand
 // Set by a typeset or Command-1 given in this document's source window; the next
 // root file check then makes that window the calling window again.
 @property BOOL                           directRootCommand;
-// Abort & Trash Aux Files of the console: the root the files are trashed for stops its typesetting first.
-@property BOOL                           abortsRootBeforeTrash;
 @property (retain)  NSDate              *pdfLastModDate;
 @property (retain) NSTimer             *pdfRefreshTimer;
 @property (retain) id                  pdfActivity;
@@ -1262,6 +1260,8 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 // End Bauer
 - (NSString *) decodeFile:(NSString *)relFile homePath:(NSString *)home job:(NSString *)jobname;
 - (NSString *)projectRootPath;   // nil: none
+- (TSDocument *)openRootDocument;   // nil: none, or not open
+- (void)abortTypesettingOfRootChain;
 - (NSString *)namedRootPath;     // nil: none
 - (BOOL)isFileAtRootPath:(NSString *)path;
 - (TSDocument *)experimentRootDocument;	// nil: the root file named cannot be found

@@ -130,8 +130,6 @@
 					// added by Terada (until this line)
 					*/
 				} else if (task == RootForTrashAUX) {
-					if (self.abortsRootBeforeTrash)
-						[obj abortTypesettingOutputOnly:NO announcingIdle:NO];
 					[obj trashAUXWithAggressiveness:aggressiveTrash];
 				}
 				return YES;
@@ -200,8 +198,6 @@
             [obj setCallingWindow: textWindow];
             [obj bringPdfWindowFront];
         } else if (task == RootForTrashAUX) {
-			if (self.abortsRootBeforeTrash)
-				[obj abortTypesettingOutputOnly:NO announcingIdle:NO];
 			[obj trashAUXWithAggressiveness:aggressiveTrash];
 		}
 		return YES;
@@ -297,6 +293,45 @@
 	if (nameString == nil)
 		return NO;
 	return [self checkRootFile:nameString forTask:task];
+}
+
+// The open document of the root this one typesets in, found as typesetting finds it ("% !TEX root =" in the
+// source, else the .texshop file); nil: none, or not open.
+- (TSDocument *)openRootDocument
+{
+	NSString *path = self.fileURL.path, *source = [[self textView] string];
+	if (path == nil)
+		return nil;
+	TSRootFileSpecifier *specifier = source ? [TSRootFileResolver specifierInSource:source allowingSourceDoc:[SUD boolForKey:UseOldHeadingCommandsKey]] : nil;
+	NSString *rootPath = specifier ? [self decodeFile:specifier.value homePath:path.stringByDeletingLastPathComponent job:path.lastPathComponent.stringByDeletingPathExtension]
+	                               : [self projectRootPath];
+	if (rootPath == nil)
+		return nil;
+	BOOL normalized = [SUD boolForKey:AutomaticUTF8MACtoUTF8ConversionKey];
+	for (NSDocument *document in [NSApp orderedDocuments]) {
+		if (! [document isKindOfClass:[TSDocument class]] || ! [[document windowNibName] isEqualToString:@"TSDocument"])
+			continue;
+		NSString *candidate = document.fileURL.path;
+		if (candidate == nil || ! (normalized ? [[candidate normalizedStringWithModifiedNFC] isEqualToString:[rootPath normalizedStringWithModifiedNFC]]
+		                                      : [candidate isEqualToString:rootPath]))
+			continue;
+		NSWindow *window = [(TSDocument *)document textWindow];
+		if ([window isMemberOfClass:[TSTextEditorWindow class]] && [(TSTextEditorWindow *)window wasClosed])
+			continue;
+		return (TSDocument *)document;
+	}
+	return nil;
+}
+
+// Stops the typesetting of this document and of each open root along the chain of roots, where a typesetting
+// begun here runs (Abort & Trash Aux Files of the console).
+- (void)abortTypesettingOfRootChain
+{
+	NSMutableSet<TSDocument *> *stopped = [NSMutableSet set];
+	for (TSDocument *document = self; document != nil && ! [stopped containsObject:document]; document = [document openRootDocument]) {
+		[stopped addObject:document];
+		[document abortTypesettingOutputOnly:NO announcingIdle:NO];
+	}
 }
 
 // The root named by the .texshop file next to this one; nil: none.
