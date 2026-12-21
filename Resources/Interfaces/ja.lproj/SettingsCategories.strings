@@ -97,6 +97,8 @@
 "catalog.editor.2.0.title" = "選択時にカーソルを移動";
 "catalog.editor.2.0.note" = "前面にないソースのウインドウをクリックしたとき、そのクリックでカーソルも移動します。";
 "catalog.editor.2.1.title" = "選択中に括弧類を入力したら、選択範囲を囲む";
+"catalog.editor.2.3.title" = "⌘←でまずインデントの直後に移動";
+"catalog.editor.2.3.note" = "もう一度⌘←を押すと、行頭に移動します。";
 "catalog.editor.2.2.title" = "右から左に書く言語（Arabic、Hebrew、Persian）";
 "catalog.editor.2.2.note" = "ヘブライ文字やアラビア文字で始まる行を右寄せで表示します。シンタックスハイライトがオンのときに働きます。";
 "group.editor.10.title" = "ファイルのドロップ";

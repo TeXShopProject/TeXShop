@@ -97,6 +97,8 @@
 "catalog.editor.2.0.title" = "Cursorstelle bei Fensterklick";
 "catalog.editor.2.0.note" = "Wenn Sie in ein Quelltextfenster klicken, das nicht vorne liegt, setzt derselbe Klick auch den Cursor.";
 "catalog.editor.2.1.title" = "Ausgewählten Text beim Eingeben einer Klammer einschließen";
+"catalog.editor.2.3.title" = "⌘← springt zuerst ans Ende der Einrückung";
+"catalog.editor.2.3.note" = "Erneutes Drücken von ⌘← springt an den Zeilenanfang.";
 "catalog.editor.2.2.title" = "Rechts-nach-links-Sprachen (Arabisch, Hebräisch, Persisch)";
 "catalog.editor.2.2.note" = "Zeilen, die mit hebräischer oder arabischer Schrift beginnen, rechtsbündig anzeigen. Wirkt nur, wenn die Syntaxhervorhebung eingeschaltet ist.";
 "group.editor.10.title" = "Dateien ablegen";

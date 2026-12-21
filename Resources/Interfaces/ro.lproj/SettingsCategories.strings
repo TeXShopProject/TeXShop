@@ -97,6 +97,8 @@
 "catalog.editor.2.0.title" = "Selectați la activare";
 "catalog.editor.2.0.note" = "Când faceți clic pe o fereastră sursă care nu este în față, același clic mută și cursorul.";
 "catalog.editor.2.1.title" = "Încadrați textul selectat la tastarea unei paranteze";
+"catalog.editor.2.3.title" = "⌘← merge întâi la sfârșitul indentării";
+"catalog.editor.2.3.note" = "Apăsați din nou ⌘← pentru a merge la începutul rândului.";
 "catalog.editor.2.2.title" = "Limbi de la dreapta la stânga (arabă, ebraică, persană)";
 "catalog.editor.2.2.note" = "Aliniază la dreapta rândurile care încep cu scriere ebraică sau arabă. Funcționează când evidențierea sintaxei este activată.";
 "group.editor.10.title" = "Plasarea fișierelor";

@@ -214,6 +214,7 @@ NSString *FlashDelayKey = @"FlashDelay";
 NSString *DefaultLiteThemeKey = @"DefaultLiteTheme";
 NSString *DefaultDarkThemeKey = @"DefaultDarkTheme";
 NSString *EditorCanAddBracketsKey = @"EditorCanAddBrackets";
+NSString *LineStartStopsAtIndentKey = @"LineStartStopsAtIndent";
 NSString *ColorImmediatelyKey = @"ColorImmediately";
 NSString *OpenWithSourceInFrontKey = @"OpenWithSourceInFront";
 NSString *SourceFirstLineHeadIndentKey = @"SourceFirstLineHeadIndent";

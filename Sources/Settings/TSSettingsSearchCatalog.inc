@@ -82,6 +82,8 @@ add(TSSettingsCategoryEditor, @"heading.group.editor.2", @"SettingsCategories", 
 add(TSSettingsCategoryEditor, @"row.catalog.editor.2.0", @"SettingsCategories", @"catalog.editor.2.0.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.2.0", @"SettingsCategories", @"catalog.editor.2.0.note", TSSettingsSearchWeightDescription);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.2.1", @"SettingsCategories", @"catalog.editor.2.1.title", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryEditor, @"row.catalog.editor.2.3", @"SettingsCategories", @"catalog.editor.2.3.title", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryEditor, @"row.catalog.editor.2.3", @"SettingsCategories", @"catalog.editor.2.3.note", TSSettingsSearchWeightDescription);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.2.2", @"SettingsCategories", @"catalog.editor.2.2.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.2.2", @"SettingsCategories", @"catalog.editor.2.2.note", TSSettingsSearchWeightDescription);
 add(TSSettingsCategoryEditor, @"heading.group.editor.10", @"SettingsCategories", @"group.editor.10.title", TSSettingsSearchWeightHeading);
