@@ -8450,9 +8450,8 @@ if (! useFullSplitWindow) {
 			// syncMethod = SEARCHONLY;
 		}
     
-    if (useFullSplitWindow)
-        return;
-	
+    // In the window that shows the source beside the Preview, search sync and pdfsync show the
+    // place in that Preview, as SyncTeX does (#118).
     [(MyPDFKitView *)self.pdfKitWindow.activeView setOldSync: YES];
     
 	if ((syncMethod == SEARCHONLY) || (syncMethod == SEARCHFIRST)) {
@@ -8810,7 +8809,8 @@ if (! useFullSplitWindow) {
 			[(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
 			[self.pdfKitWindow.activeView setCurrentSelection: nil];
 			[self.pdfKitWindow.activeView display];
-			[self.pdfKitWindow makeKeyAndOrderFront:self];
+            if (! useFullSplitWindow)
+                [self.pdfKitWindow makeKeyAndOrderFront:self];
 			
 			/*
 			[self.pdfKitWindow.activeView setIndexForMark: [[self.myPDFKitView document] indexForPage: thePage]];
