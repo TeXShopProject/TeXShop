@@ -160,8 +160,12 @@ MUTATIONS = {
         '        [revealing revealSideOfView:textView];\n', '        ;\n'),
     'sync-to-source-folded': ('TSDocument-SyncTeX.m',
         '        else\n            [newDocument revealFullSplitSide: YES];\n', ''),
-    'sync-to-preview-folded': ('TSDocument-SyncTeX.m',
-        '\telse\n\t    [self revealFullSplitSide: NO];\n', ''),
+    'sync-to-preview-folded': ('TSDocument.m',
+        '    [self revealFullSplitSide: NO];\n    if (! [fullSplitWindow isKeyWindow])', '    if (! [fullSplitWindow isKeyWindow])'),
+    'sync-to-preview-skips-shared-step': ('TSDocument-SyncTeX.m',
+        '\t[self showPreviewAfterSourceSync];\n', ''),
+    'context-sync-skips-single-window': ('TSDocument-SyncConTeXt.m',
+        '    [self showPreviewAfterSourceSync];\n', '    if (! useFullSplitWindow)\n        [self showPreviewAfterSourceSync];\n'),
     'typeset-keyboard-to-folded': ('TSDocument-Jobs.m',
         '                            if (! [self returnAfterTypeset] && ! [self.fullSplitDivider isFolded: NO])\n                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];\n',
         '                            if (! [self returnAfterTypeset])\n                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];\n', 1),
@@ -213,9 +217,19 @@ for name, signature, receiver, side in sync_sites:
     if len(starts) != 1:
         continue
     body = source[starts[0]:source.index('\n}\n', starts[0])]
+    if side == 'NO':
+        # Towards the Preview, every path ends in the shared step, which opens the folded Preview (#118).
+        # The shared step is called on its own, never only for one kind of window.
+        check(re.search(r'[;{}]\s*\[self showPreviewAfterSourceSync\];', body) is not None and 'makeKeyAndOrderFront' not in body,
+              f'{name} {signature.split(":")[0].strip()}: the single window opens a folded Preview')
+        continue
     check(re.search(r'if\s*\(\s*!\s*useFullSplitWindow\s*\)(?:(?!revealFullSplitSide|\n\s*return).)*?makeKeyAndOrderFront:self\];\s*\}?\s*else\s*\['
                     + receiver + r' revealFullSplitSide: ' + side + r'\];', body, re.S) is not None,
           f'{name} {signature.split(":")[0].strip()}: the single window opens a folded {"source" if side == "YES" else "Preview"}')
+shared = production_method(document, '- (void)showPreviewAfterSourceSync')
+check(re.search(r'if \(! useFullSplitWindow\) \{\s*\[self\.pdfKitWindow makeKeyAndOrderFront: self\];\s*return;\s*\}\s*'
+                r'\[self revealFullSplitSide: NO\];', shared) is not None,
+      'after a sync from the source, the single window opens a folded Preview; separate windows bring the Preview forward')
 kit = compiled(text['MyPDFKitView.m'])
 new_sync = kit[kit.index('- (BOOL)doNewSync: (NSPoint) thePoint'):]
 new_sync = new_sync[:new_sync.index('\n}\n')]

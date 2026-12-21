@@ -546,10 +546,7 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
   
     [self.pdfKitWindow.activeView display];
     
-    if (! useFullSplitWindow)
-            [self.pdfKitWindow makeKeyAndOrderFront:self];
-    else
-        [self revealFullSplitSide: NO];
+    [self showPreviewAfterSourceSync];
     
     return YES;
     

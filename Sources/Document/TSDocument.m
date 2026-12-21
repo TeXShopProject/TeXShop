@@ -8450,9 +8450,8 @@ if (! useFullSplitWindow) {
 			// syncMethod = SEARCHONLY;
 		}
     
-    if (useFullSplitWindow)
-        return;
-	
+    // In the window that shows the source beside the Preview, search sync and pdfsync show the
+    // place in that Preview, as SyncTeX does (#118).
     [(MyPDFKitView *)self.pdfKitWindow.activeView setOldSync: YES];
     
 	if ((syncMethod == SEARCHONLY) || (syncMethod == SEARCHFIRST)) {
@@ -8513,9 +8512,11 @@ if (! useFullSplitWindow) {
 	if (fileName != nil) {
 		NSString *initialPart = [[[[self fileURL] path] stringByStandardizingPath] stringByDeletingLastPathComponent]; //get root complete path, minus root name
 		initialPart = [initialPart stringByAppendingString:@"/"];
-		myRange = [fileName rangeOfString: initialPart options:NSCaseInsensitiveSearch]; //see if this forms the first part of the source file's path
-		if ((myRange.location == 0) && (myRange.length <= [fileName length])) {
-			expectedFileName = [fileName substringFromIndex: myRange.length]; //and remove it, so we have a relative path from root
+		// The source's path is written the same way as the root's, so /private/tmp and /tmp match.
+		NSString *sourcePath = [fileName stringByStandardizingPath];
+		myRange = [sourcePath rangeOfString: initialPart options:NSCaseInsensitiveSearch]; //see if this forms the first part of the source file's path
+		if ((myRange.location == 0) && (myRange.length <= [sourcePath length])) {
+			expectedFileName = [sourcePath substringFromIndex: myRange.length]; //and remove it, so we have a relative path from root
 			expectedFileName = [expectedFileName stringByDeletingPathExtension];
 			expectedString = @"(";
 			expectedString = [expectedString stringByAppendingString:expectedFileName];
@@ -8737,16 +8738,43 @@ if (! useFullSplitWindow) {
    // [pdfWindow makeKeyAndOrderFront: self];
    pdfPage++;
   [(MyPDFKitView *)self.pdfKitWindow.activeView goToKitPageNumber: pdfPage];
-    if (! useFullSplitWindow)
-        [self.pdfKitWindow makeKeyAndOrderFront: self];
+    [self showPreviewAfterSourceSync];
 
+}
+
+// After a sync from the source, the Preview shows the place: its own window comes forward, or the
+// window that shows both comes forward with the side of the Preview open. A file of this root in a
+// window of its own may cover that window (#118).
+- (void)showPreviewAfterSourceSync
+{
+    if (! useFullSplitWindow) {
+        [self.pdfKitWindow makeKeyAndOrderFront: self];
+        return;
+    }
+    [self revealFullSplitSide: NO];
+    if (! [fullSplitWindow isKeyWindow])
+        [fullSplitWindow makeKeyAndOrderFront: self];
+}
+
+// The piece of the source searched for in the PDF: up to window characters on each side of
+// center, inside the text. An empty range when there is nothing to search (#118).
+static NSRange TSSearchSyncRange(NSInteger center, NSUInteger window, NSUInteger length)
+{
+    if (length == 0 || center < 0 || (NSUInteger)center > length)
+        return NSMakeRange(0, 0);
+    NSUInteger middle = (NSUInteger)center;
+    NSUInteger start = middle >= window ? middle - window : 0;
+    NSUInteger end = MIN(middle + window, length - 1);
+    if (end <= start)
+        return NSMakeRange(start, 0);
+    return NSMakeRange(start, end - start);
 }
 
 - (BOOL)doNewPreviewSyncWithFilename:(NSString *)fileName andLine:(NSInteger)line andCharacterIndex:(NSUInteger)idx andTextView:(id)aTextView
 {
 	NSString			*theText, *searchText;
 	NSUInteger		theIndex;
-	NSInteger					startIndex, endIndex, testIndex;
+	NSInteger					testIndex;
 	NSRange				theRange;
 	NSUInteger		searchWindow, length;
 	NSInteger					numberOfTests;
@@ -8775,20 +8803,12 @@ if (! useFullSplitWindow) {
 	while ((numberOfTests < 20) && (testIndex >= 0)) {
 
 		// get surrounding letters back and forward
-		if (testIndex >= searchWindow)
-			startIndex = testIndex - searchWindow;
-		else
-			startIndex = 0;
-		if (testIndex < (length - (searchWindow + 1)))
-			endIndex = testIndex + searchWindow;
-		else
-			endIndex = length - 1;
-
-		theRange.location = startIndex;
-		theRange.length = endIndex - startIndex;
-		searchText = [theText substringWithRange: theRange];
+		theRange = TSSearchSyncRange(testIndex, searchWindow, length);
 		testIndex = testIndex - 5;
 		numberOfTests++;
+		if (theRange.length == 0)
+			continue;
+		searchText = [theText substringWithRange: theRange];
 
 	// search for this in the pdf
 		[self.myPDFKitView setProtectFind: YES];
@@ -8810,7 +8830,7 @@ if (! useFullSplitWindow) {
 			[(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
 			[self.pdfKitWindow.activeView setCurrentSelection: nil];
 			[self.pdfKitWindow.activeView display];
-			[self.pdfKitWindow makeKeyAndOrderFront:self];
+			[self showPreviewAfterSourceSync];
 			
 			/*
 			[self.pdfKitWindow.activeView setIndexForMark: [[self.myPDFKitView document] indexForPage: thePage]];
@@ -8829,20 +8849,12 @@ if (! useFullSplitWindow) {
 	while ((numberOfTests < 20) && (testIndex < length)) {
 
 		// get surrounding letters back and forward
-		if (testIndex > searchWindow)
-			startIndex = testIndex - searchWindow;
-		else
-			startIndex = 0;
-		if (testIndex < (length - (searchWindow + 1)))
-			endIndex = testIndex + searchWindow;
-		else
-			endIndex = length - 1;
-
-		theRange.location = startIndex;
-		theRange.length = endIndex - startIndex;
-		searchText = [theText substringWithRange: theRange];
+		theRange = TSSearchSyncRange(testIndex, searchWindow, length);
 		testIndex = testIndex + 5;
 		numberOfTests++;
+		if (theRange.length == 0)
+			continue;
+		searchText = [theText substringWithRange: theRange];
 
 	// search for this in the pdf
 		[self.myPDFKitView setProtectFind: YES];
@@ -8865,8 +8877,7 @@ if (! useFullSplitWindow) {
 			[(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
 			[self.pdfKitWindow.activeView setCurrentSelection: nil];
 			[self.pdfKitWindow.activeView display];
-            if (! useFullSplitWindow)
-                [self.pdfKitWindow makeKeyAndOrderFront:self];
+			[self showPreviewAfterSourceSync];
 			
 			/*
 			[self.pdfKitWindow.activeView setIndexForMark: [[self.myPDFKitView document] indexForPage: thePage]];

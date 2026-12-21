@@ -1781,10 +1781,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
     
 	[self.pdfKitWindow.activeView display];
 	
-	if (! useFullSplitWindow)
-            [self.pdfKitWindow makeKeyAndOrderFront:self];
-	else
-	    [self revealFullSplitSide: NO];
+	[self showPreviewAfterSourceSync];
 	
 	return YES;
 	
