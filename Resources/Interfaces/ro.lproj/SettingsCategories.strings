@@ -327,6 +327,7 @@
 "group.console.1.title" = "Acțiuni";
 "catalog.console.1.0.title" = "Afișați consola";
 "catalog.console.1.1.title" = "Redimensionarea consolei";
+"catalog.console.1.2.title" = "Ștergeți fișierele auxiliare la abandonarea compilării";
 "group.bindings.title" = "Asocieri de taste";
 "group.bindings.former" = "Completare Automată";
 "catalog.keyboard.0.0.title" = "Folosiți asocieri de taste (implicit pentru documentele noi)";

@@ -896,6 +896,8 @@ enum RootCommand
 - (void)doPreviewSyncWithFilename:(NSString *)fileName andLine:(NSInteger)line andCharacterIndex:(NSUInteger)idx andTextView:(id)aTextView;
 - (BOOL)doNewPreviewSyncWithFilename:(NSString *)fileName andLine:(NSInteger)line andCharacterIndex:(NSUInteger)idx andTextView:(id)aTextView;
 - (void)trashAUXFiles: sender;
+// The one button of the console that aborts and trashes the auxiliary files (Settings › Console).
+- (IBAction)abortAndTrashAUXFiles:(id)sender;
 - (BOOL)trashAUXFilesAggressively:(BOOL)aggressive;
 - (BOOL)trashAUXWithAggressiveness:(BOOL)aggressive;
 - (BOOL)trashAUX;

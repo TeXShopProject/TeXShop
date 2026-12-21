@@ -1760,6 +1760,13 @@ is open (Issue #117) "*/
     [SUD setBool: [(NSCell *)sender state]  forKey:SameFontForMacroKey];
 }
 
+/*" Console › Actions: Abort and Trash Aux Files as one button in the consoles, which change at once "*/
+- (IBAction)consoleAbortTrashChanged:(NSButton *)sender
+{
+    [SUD setBool:sender.state == NSControlStateValueOn forKey:ConsoleAbortTrashesAuxFilesKey];
+    [self applyEffectsForPreferenceKeys:[NSSet setWithObject:ConsoleAbortTrashesAuxFilesKey]];
+}
+
 
 - (IBAction)blockWidthPressed:sender
 {

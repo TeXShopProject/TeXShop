@@ -327,6 +327,7 @@
 "group.console.1.title" = "Acties";
 "catalog.console.1.0.title" = "Console tonen";
 "catalog.console.1.1.title" = "Vergroten/verkleinen console";
+"catalog.console.1.2.title" = "Wis hulpbestanden bij onderbreken van zetten";
 "group.bindings.title" = "Toetsbindingen";
 "group.bindings.former" = "Automatisch aanvullen";
 "catalog.keyboard.0.0.title" = "Toetsbindingen gebruiken (standaard voor nieuwe documenten)";

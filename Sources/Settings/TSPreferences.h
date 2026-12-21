@@ -251,6 +251,8 @@
 // When a Document Opens in General and Preview: the full path in window titles and the Appearance of the Preview
 // (Issue #117).
 @property (strong) NSButton *fullPathTitlesButton;
+// Settings › Console › Actions: Abort and Trash Aux Files as one button in the console.
+@property (strong) NSButton *consoleAbortTrashButton;
 @property (strong) NSPopUpButton *previewAppearancePopup;
 @property (strong) id engineProfileWatcher;
 // The profile that the sheet asks about, shown in the menu until the sheet ends; 0 when none.
@@ -408,6 +410,7 @@
 - (IBAction)nothingOpenChosen:(NSPopUpButton *)sender;
 - (IBAction)quitWindowsChosen:(NSPopUpButton *)sender;
 - (IBAction)fullPathTitlesChanged:(NSButton *)sender;
+- (IBAction)consoleAbortTrashChanged:(NSButton *)sender;
 - (IBAction)previewAppearanceChosen:(NSPopUpButton *)sender;
 - (void)refreshQuitWindows;
 - (IBAction)completionMarkKeysPressed:(NSButton *)sender;

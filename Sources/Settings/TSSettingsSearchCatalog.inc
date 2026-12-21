@@ -305,6 +305,7 @@ add(TSSettingsCategoryConsole, @"row.catalog.console.0.1", @"SettingsCategories"
 add(TSSettingsCategoryConsole, @"heading.group.console.1", @"SettingsCategories", @"group.console.1.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryConsole, @"row.catalog.console.1.0", @"SettingsCategories", @"catalog.console.1.0.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryConsole, @"row.catalog.console.1.1", @"SettingsCategories", @"catalog.console.1.1.title", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryConsole, @"row.catalog.console.1.2", @"SettingsCategories", @"catalog.console.1.2.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryKeyboard, @"heading.group.bindings", @"SettingsCategories", @"group.bindings.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryKeyboard, @"row.catalog.keyboard.0.0", @"SettingsCategories", @"catalog.keyboard.0.0.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryKeyboard, @"row.catalog.keyboard.0.0", @"SettingsCategories", @"catalog.keyboard.0.0.note", TSSettingsSearchWeightDescription);

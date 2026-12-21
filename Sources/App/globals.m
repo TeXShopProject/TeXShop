@@ -28,6 +28,8 @@ NSString *DefaultCommandKey = @"DefaultCommand";
 NSString *DefaultEngineKey = @"DefaultEngine";
 NSString *DefaultScriptKey = @"DefaultScript";
 NSString *ConsoleBehaviorKey = @"ConsoleBehavior";
+// Settings › Console: Abort and Trash Aux Files of the console become one button that does both.
+NSString *ConsoleAbortTrashesAuxFilesKey = @"ConsoleAbortTrashesAuxFiles";
 NSString *UseTransparencyKey = @"UseTransparency";
 NSString *DocumentFontKey = @"DocumentFont";
 NSString *DocumentFontAttributesKey = @"DocumentFontAttributes";
@@ -268,6 +270,7 @@ NSString *ColorPath = @"~/Library/TeXShop/Themes";
 NSString *SyntaxColoringChangedNotification = @"SyntaxColoringChangedNotification";
 NSString *DocumentFontChangedNotification = @"DocumentFontChangedNotification";
 NSString *ConsoleFontChangedNotification = @"ConsoleFontChangedNotification";
+NSString *ConsoleAbortTrashChangedNotification = @"ConsoleAbortTrashChangedNotification";
 NSString *ConsoleBackgroundColorChangedNotification = @"ConsoleBackgroundColorChangedNotification";
 NSString *ConsoleForegroundColorChangedNotification = @"ConsoleForegroundColorChangedNotification";
 NSString *SourceBackgroundColorChangedNotification = @"DocumentBackgroundColorChangedNotification";

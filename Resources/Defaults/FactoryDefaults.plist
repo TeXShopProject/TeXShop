@@ -46,6 +46,8 @@
 	<true/>
 	<key>CommandCompletionChar</key>
 	<string>ESCAPE</string>
+	<key>ConsoleAbortTrashesAuxFiles</key>
+	<false/>
 	<key>ConsoleBehavior</key>
 	<false/>
 	<key>ConsoleFontName</key>

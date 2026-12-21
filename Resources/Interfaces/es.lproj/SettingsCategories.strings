@@ -327,6 +327,7 @@
 "group.console.1.title" = "Acciones";
 "catalog.console.1.0.title" = "Mostrar consola";
 "catalog.console.1.1.title" = "Cambio de tamaño";
+"catalog.console.1.2.title" = "Borrar archivos auxiliares al abortar la composición";
 "group.bindings.title" = "Combinaciones de teclas";
 "group.bindings.former" = "Autocompleción";
 "catalog.keyboard.0.0.title" = "Usar combinaciones de teclas (valor inicial para documentos nuevos)";

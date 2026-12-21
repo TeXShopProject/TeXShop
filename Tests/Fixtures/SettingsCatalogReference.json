@@ -1967,6 +1967,13 @@
        "src": [
         "764"
        ]
+      },
+      {
+       "kind": "switch",
+       "title": "タイプセット中断時に作業ファイルを削除",
+       "src": [
+        "new:console-abort-trash"
+       ]
       }
      ]
     }

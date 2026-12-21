@@ -327,6 +327,7 @@
 "group.console.1.title" = "動作";
 "catalog.console.1.0.title" = "コンソールを表示する";
 "catalog.console.1.1.title" = "コンソールのリサイズ";
+"catalog.console.1.2.title" = "タイプセット中断時に作業ファイルを削除";
 "group.bindings.title" = "キーバインド";
 "group.bindings.former" = "";
 "catalog.keyboard.0.0.title" = "キーバインドを使う（新しい書類の初期値）";

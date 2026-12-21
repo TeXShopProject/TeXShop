@@ -773,6 +773,7 @@
 
 /* Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder */
 "Show Log File in Finder" = "ログファイルをFinderに表示";
+"Abort & Trash Aux Files" = "中断＆作業ファイル削除";
 
 /* Preview menu: submenu of the items that combine the spreads shown into one page each (#81) */
 "Open Combined Spreads" = "見開きを結合して開く";

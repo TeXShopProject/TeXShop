@@ -327,6 +327,7 @@
 "group.console.1.title" = "Actions";
 "catalog.console.1.0.title" = "Show console";
 "catalog.console.1.1.title" = "Console Resize";
+"catalog.console.1.2.title" = "Trash aux files when aborting typesetting";
 "group.bindings.title" = "Key Bindings";
 "group.bindings.former" = "";
 "catalog.keyboard.0.0.title" = "Use key bindings (default for new documents)";

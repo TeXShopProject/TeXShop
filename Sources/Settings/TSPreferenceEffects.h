@@ -39,6 +39,7 @@ static inline NSArray<NSNotificationName> *TSPreferenceNotificationsForKeys(NSSe
     NSDictionary<NSNotificationName, NSArray<TSPreferenceKey> *> *groups = @{
         DocumentFontChangedNotification: @[DocumentFontKey, DocumentFontAttributesKey, tabsKey, SourceFirstLineHeadIndentKey, SourceHeadIndentKey, SourceInterlineSpaceKey],
         ConsoleFontChangedNotification: @[ConsoleFontNameKey, ConsoleFontSizeKey],
+        ConsoleAbortTrashChangedNotification: @[ConsoleAbortTrashesAuxFilesKey],
         DocumentSyntaxColorNotification: @[SyntaxColoringEnabledKey, SyntaxColorEntryLineKey],
         DocumentAutoCompleteNotification: @[AutoCompleteEnabledKey],
         DocumentBibDeskCompleteNotification: @[BibDeskCompletionKey],

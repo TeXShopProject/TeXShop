@@ -327,6 +327,7 @@
 "group.console.1.title" = "操作";
 "catalog.console.1.0.title" = "显示控制台";
 "catalog.console.1.1.title" = "控制台窗口调整";
+"catalog.console.1.2.title" = "中断排版时删除辅助文件";
 "group.bindings.title" = "按键绑定";
 "group.bindings.former" = "";
 "catalog.keyboard.0.0.title" = "使用按键绑定（新文稿的默认值）";

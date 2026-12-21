@@ -1620,6 +1620,7 @@ static void TSDocumentLetGo(void *context)
     
     [self setTabBehavior: outputWindow];
     [self addConsoleFinderButton];
+    [self updateConsoleAbortTrash:nil];
 	
 /*
 	minWindowSize = [outputWindow minSize];
@@ -1648,6 +1649,20 @@ static void TSDocumentLetGo(void *context)
 {
     NSString *title = NSLocalizedString(@"Show Log File in Finder", @"Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder");
     TSAddConsoleFinderButton(outputWindow, self, @selector(showLogFileInFinder:), @selector(doError:), title);
+}
+
+// The console: Abort and Trash Aux Files as one button or as two, as Settings › Console says now.
+- (void)updateConsoleAbortTrash:(NSNotification *)notification
+{
+    NSString *title = NSLocalizedString(@"Abort & Trash Aux Files", @"Console: the one button that aborts typesetting and trashes the auxiliary files, chosen in Settings › Console");
+    TSSetConsoleAbortTrashCombined(outputWindow, [SUD boolForKey:ConsoleAbortTrashesAuxFilesKey], title, @selector(abort:), @selector(trashAUXFiles:), @selector(abortAndTrashAUXFiles:));
+}
+
+// The console's one button: aborts typesetting, then trashes the auxiliary files.
+- (IBAction)abortAndTrashAUXFiles:(id)sender
+{
+    [self abort:sender];
+    [self trashAUXFiles:sender];
 }
 
 // Selects the log file of the document in the Finder, or the document while it has no log file (a folder of
@@ -5050,6 +5065,7 @@ if ( ! skipTextWindow)
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(findInterfacePreferencesChanged:) name:TSFindMethodChangedNotification object:nil];
 	
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(setConsoleFontFromPreferences:) name:ConsoleFontChangedNotification object:nil];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateConsoleAbortTrash:) name:ConsoleAbortTrashChangedNotification object:nil];
 	
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(setConsoleBackgroundColorFromPreferences:) name:ConsoleBackgroundColorChangedNotification object:nil];
 	
