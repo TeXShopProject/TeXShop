@@ -12,6 +12,21 @@ in `3rdparty/`.
 | zlib | 1.4 | `3rdparty/zlib/libz.a` | [1.4](https://github.com/madler/zlib/releases/tag/v1.4) |
 | SyncTeX parser | 1.21 | `Sources/ThirdParty/SyncTeX/synctex_parser*`, `Sources/ThirdParty/SyncTeX/synctex_version.h` | [TeX Live sources](https://github.com/TeX-Live/texlive-source/tree/a399fb5f3f02441b040ad34c7aed3a1af8ffdc39/texk/web2c/synctexdir) |
 
+## Before each release
+
+Before every release, including betas and release candidates, compare each
+component with its upstream and record the date of the check above.
+
+| Component | Where to look | Rule |
+| --- | --- | --- |
+| Sparkle | [Releases](https://github.com/sparkle-project/Sparkle/releases) | Adopt the newest non-prerelease version. Check its notes for changes to the appcast, the signing tools or `Info.plist` keys, and update the tool version and checksum in `Sparkle-updates.md`. |
+| zlib | [Releases](https://github.com/madler/zlib/releases) | Adopt the newest release with `Scripts/build-zlib.py`. |
+| SyncTeX parser | [TeX Live `texk/web2c/synctexdir`](https://github.com/TeX-Live/texlive-source/commits/trunk/texk/web2c/synctexdir) | Follow TeX Live, not the author's repository. Copy changed files and update `SyncTeX-source.json`. |
+| OgreKit, Onigmo | [OgreKit](https://github.com/sonoisa/OgreKit/commits), [Onigmo](https://github.com/k-takata/Onigmo/releases) | Check for new commits or releases. |
+| `latexmk` and other bundled scripts | [CTAN](https://ctan.org/pkg/latexmk) | Adopt the version in the newest TeX Live or CTAN. |
+
+Mention each update in the release notes, under Bundled tools.
+
 ## zlib
 
 See `3rdparty/zlib/README.md` for the source archive URL, checksum and rebuild
