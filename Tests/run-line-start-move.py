@@ -36,12 +36,11 @@ MUTATIONS = {
     'toggle-extend-inside-indent': ('(end >= indentEnd) ? NSMakeRange(indentEnd, end - indentEnd) : NSMakeRange(end, indentEnd - end)', 'NSMakeRange(indentEnd, end - indentEnd)'),
     'wrapped-lines-stop': ('    if (!NSEqualRanges(after, expected))\n        return NSNotFound;\n', ''),
     'blank-line-stops': ('return (origin > indentEnd) ? indentEnd : NSNotFound;', 'return (origin > indentEnd || indentEnd == contentsEnd) ? indentEnd : NSNotFound;'),
-    'extend-resets-anchor': ('    for (NSUInteger i = after.location; i < indentEnd; i++) {\n        [textView moveForwardAndModifySelection:nil];\n', '    for (NSUInteger i = after.location; i < indentEnd && NO; i++) {\n        [textView moveForwardAndModifySelection:nil];\n'),
+    'extend-resets-anchor': ('        for (NSUInteger i = after.location + 1; i < indentEnd; i++)\n            [textView moveForwardAndModifySelection:nil];\n', ''),
     'several-selections-move': ('|| beforeRanges.count != 1)', '|| beforeRanges.count == 0)'),
     'fractions-move': ('|| CFNumberIsFloatType(number))', ')'),
     'booleans-move': ('CFGetTypeID(number) != CFNumberGetTypeID() || ', ''),
-    'turned-selection-reset': ('if (end >= indentEnd && NSMaxRange(textView.selectedRange) != end)', 'if (NSMaxRange(textView.selectedRange) != end)'),
-    'forward-end-moves': ('        if (end >= indentEnd && NSMaxRange(textView.selectedRange) != end) {\n            [textView setSelectedRange:wanted];\n            break;\n        }\n', ''),
+    'probe-ignored': ('    if (NSMaxRange(textView.selectedRange) == end) {', '    if (YES) {'),
     'extend-not-corrected': ('    if (!NSEqualRanges(textView.selectedRange, wanted))\n        [textView setSelectedRange:wanted];\n', ''),
 }
 failures = []
@@ -358,10 +357,16 @@ int main(void)
         [two moveToLeftEndOfLineAndModifySelection:nil];
         Expect(two, @"2-13", @"turn: Shift-⌘← moves the left end after the indent and keeps the right end");
 
-        // A selection made forward in a scroll view: the selection stays in view, and its end stays where it was.
-        for (NSNumber *move in @[@1, @2]) {
+        // A selection made forward in a scroll view: the selection stays in view, and Shift-→ then moves its end.
+        // From after the indent with 1 and 2, and inside a long indent with 2.
+        NSArray *cases = @[@[@1, @24, @26, @"24-28", @"24-29"], @[@2, @24, @26, @"24-28", @"24-29"], @[@2, @40, @37, @"39-40", @"39-41"]];
+        for (NSArray *c in cases) {
+            NSNumber *move = c[0];
             THSettings.value = move;
-            NSMutableString *tall = [NSMutableString stringWithString:@"                        ABCD"];
+            NSUInteger spaces = [c[1] unsignedIntegerValue], from = [c[2] unsignedIntegerValue];
+            NSMutableString *tall = [NSMutableString string];
+            for (NSUInteger i = 0; i < spaces; i++) [tall appendString:@" "];
+            [tall appendString:@"ABCD"];
             for (int i = 0; i < 600; i++) [tall appendString:@"\n"];
             NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 640, 300) styleMask:NSWindowStyleMaskBorderless
                                                              backing:NSBackingStoreBuffered defer:YES];
@@ -380,20 +385,20 @@ int main(void)
             text.maxSize = NSMakeSize(640, 100000);
             [text setFrameSize:NSMakeSize(640, 4600)];
             [text.layoutManager ensureLayoutForTextContainer:text.textContainer];
-            text.selectedRange = NSMakeRange(26, 0);
+            text.selectedRange = NSMakeRange(from, 0);
             [text moveRightAndModifySelection:nil];
             [text moveRightAndModifySelection:nil];
             [text scrollPoint:NSZeroPoint];
-            Expect(text, @"26-28", @"setup: CD selected forward");
+            Expect(text, [NSString stringWithFormat:@"%lu-%lu", (unsigned long)from, (unsigned long)from + 2], @"setup: two characters selected forward");
             [text moveToLeftEndOfLineAndModifySelection:nil];
-            Expect(text, @"24-28", [NSString stringWithFormat:@"%@: Shift-⌘← selects ABCD", move]);
-            NSRect glyphs = [text.layoutManager boundingRectForGlyphRange:[text.layoutManager glyphRangeForCharacterRange:NSMakeRange(24, 4) actualCharacterRange:NULL]
+            Expect(text, c[3], [NSString stringWithFormat:@"%@, %lu spaces: Shift-⌘← from %lu", move, (unsigned long)spaces, (unsigned long)from]);
+            NSRect glyphs = [text.layoutManager boundingRectForGlyphRange:[text.layoutManager glyphRangeForCharacterRange:text.selectedRange actualCharacterRange:NULL]
                                                           inTextContainer:text.textContainer];
             Check(NSHeight(text.frame) > 1000 && NSIntersectsRect(scroll.contentView.documentVisibleRect, glyphs),
-                  [NSString stringWithFormat:@"%@: the selection stays in view (visible %@, selection %@)", move,
+                  [NSString stringWithFormat:@"%@ from %lu: the selection stays in view (visible %@, selection %@)", move, (unsigned long)from,
                    NSStringFromRect(scroll.contentView.documentVisibleRect), NSStringFromRect(glyphs)]);
             [text moveRightAndModifySelection:nil];
-            Expect(text, @"24-29", [NSString stringWithFormat:@"%@: then Shift-→ moves the end", move]);
+            Expect(text, c[4], [NSString stringWithFormat:@"%@, %lu spaces: then Shift-→ moves the end", move, (unsigned long)spaces]);
         }
     }
     return failed ? 1 : 0;
