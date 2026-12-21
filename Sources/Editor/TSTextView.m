@@ -2927,15 +2927,16 @@ static BOOL launchBibDeskAndOpenURLs(NSArray *fileURLs)
 
 #pragma mark ========Start of Line==========
 
-// The selection after a move to the start of the line, when LineStartStopsAtIndent is on (Settings › Editor ›
-// Typing): on the first line as shown of a line, the start of the line becomes the end of the spaces and tabs
-// that begin it if the start of the selection was after them. Elsewhere, and on a line of spaces and tabs only,
-// the move stays as AppKit made it: the following lines as shown of a wrapped line move to their own start.
+// The selection after a move to the start of the line, as LineStartMove chooses (Settings › Editor › Typing). On
+// the first line as shown of a line, the start of the line becomes the end of the spaces and tabs that begin it:
+// with TSLineStartMoveIndentFirst if the start of the selection was after them; with TSLineStartMoveIndentToggle
+// unless the start of the selection was just after them. Elsewhere, and on a line of spaces and tabs only, the
+// move stays as AppKit made it: the following lines as shown of a wrapped line move to their own start.
 // AppKit moves the start of the selection, and keeps its end when extending.
 // before and after are the selection before and after AppKit's move; NSNotFound: nothing to change.
-NSUInteger TSIndentEndForLineStartMove(NSString *text, NSRange before, NSRange after, BOOL extending)
+static NSUInteger TSIndentEndForLineStartMove(NSString *text, NSRange before, NSRange after, BOOL extending, TSLineStartMove move)
 {
-    if (NSMaxRange(before) > text.length || NSMaxRange(after) > text.length)
+    if (move == TSLineStartMoveLineStart || NSMaxRange(before) > text.length || NSMaxRange(after) > text.length)
         return NSNotFound;
     NSUInteger origin = before.location;
     NSUInteger lineStart = 0, contentsEnd = 0;
@@ -2951,6 +2952,11 @@ NSUInteger TSIndentEndForLineStartMove(NSString *text, NSRange before, NSRange a
             break;
         indentEnd++;
     }
+    // A line without an indent: AppKit's move is the move.
+    if (indentEnd == lineStart)
+        return NSNotFound;
+    if (move == TSLineStartMoveIndentToggle)
+        return (indentEnd < contentsEnd && origin != indentEnd) ? indentEnd : NSNotFound;
     // On a line of spaces and tabs only, the start of the selection is never after the indent.
     return (origin > indentEnd) ? indentEnd : NSNotFound;
 }
@@ -2958,7 +2964,8 @@ NSUInteger TSIndentEndForLineStartMove(NSString *text, NSRange before, NSRange a
 void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE ^moveAsAppKit)(void))
 {
     NSArray<NSValue *> *beforeRanges = textView.selectedRanges;
-    if (![SUD boolForKey:LineStartStopsAtIndentKey] || beforeRanges.count != 1) {
+    TSLineStartMove move = TSLineStartMoveInDefaults(SUD);
+    if (move == TSLineStartMoveLineStart || beforeRanges.count != 1) {
         moveAsAppKit();
         return;
     }
@@ -2968,7 +2975,7 @@ void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE
     if (afterRanges.count != 1)
         return;
     NSRange after = afterRanges.firstObject.rangeValue;
-    NSUInteger indentEnd = TSIndentEndForLineStartMove(textView.string, before, after, extending);
+    NSUInteger indentEnd = TSIndentEndForLineStartMove(textView.string, before, after, extending, move);
     if (indentEnd == NSNotFound)
         return;
     if (!extending) {
@@ -2976,11 +2983,23 @@ void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE
         [textView scrollRangeToVisible:NSMakeRange(indentEnd, 0)];
         return;
     }
-    // When the selection was made from its end, AppKit moves its start on over the indent, so that Shift with an
-    // arrow key goes on moving the start; otherwise the selection is set from the end of the indent.
-    NSRange wanted = NSMakeRange(indentEnd, NSMaxRange(after) - indentEnd);
-    for (NSUInteger i = after.location; i < indentEnd; i++)
-        [textView moveForwardAndModifySelection:nil];
+    // The selection runs between its end and the end of the indent; with TSLineStartMoveIndentToggle the end may be
+    // inside the indent. It is made with AppKit's moves where it can, so that Shift with an arrow key goes on from it.
+    // When the selection was made from its end, AppKit moves its start: it is moved on over the indent, turning the
+    // selection when it passes the end. Otherwise AppKit moves the end, which would go on down the text and scroll
+    // it; the first step shows this. The selection is then made again from its end when that is inside the indent
+    // (from the insertion point at the start of the line too), and set otherwise.
+    NSUInteger end = NSMaxRange(after);
+    NSRange wanted = (end >= indentEnd) ? NSMakeRange(indentEnd, end - indentEnd) : NSMakeRange(end, indentEnd - end);
+    [textView moveForwardAndModifySelection:nil];
+    if (NSMaxRange(textView.selectedRange) == end) {
+        for (NSUInteger i = after.location + 1; i < indentEnd; i++)
+            [textView moveForwardAndModifySelection:nil];
+    } else if (end < indentEnd) {
+        [textView setSelectedRange:NSMakeRange(end, 0)];
+        for (NSUInteger i = end; i < indentEnd; i++)
+            [textView moveForwardAndModifySelection:nil];
+    }
     if (!NSEqualRanges(textView.selectedRange, wanted))
         [textView setSelectedRange:wanted];
 }

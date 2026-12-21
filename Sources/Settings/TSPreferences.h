@@ -251,8 +251,8 @@
 // When a Document Opens in General and Preview: the full path in window titles and the Appearance of the Preview
 // (Issue #117).
 @property (strong) NSButton *fullPathTitlesButton;
-// Editor › Typing: ⌘← stops after the indent first (LineStartStopsAtIndent).
-@property (strong) NSButton *lineStartStopsAtIndentButton;
+// Editor › Typing: where ⌘← goes (LineStartMove).
+@property (strong) NSPopUpButton *lineStartMovePopup;
 // Settings › Console › Actions: Abort and Trash Aux Files as one button in the console.
 @property (strong) NSButton *consoleAbortTrashButton;
 @property (strong) NSPopUpButton *previewAppearancePopup;
@@ -412,7 +412,8 @@
 - (IBAction)nothingOpenChosen:(NSPopUpButton *)sender;
 - (IBAction)quitWindowsChosen:(NSPopUpButton *)sender;
 - (IBAction)fullPathTitlesChanged:(NSButton *)sender;
-- (IBAction)lineStartStopsAtIndentChanged:(NSButton *)sender;
+- (IBAction)lineStartMoveChosen:(NSPopUpButton *)sender;
+- (void)showLineStartMoveFromDefaults:(NSUserDefaults *)defaults;
 - (IBAction)consoleAbortTrashChanged:(NSButton *)sender;
 - (IBAction)previewAppearanceChosen:(NSPopUpButton *)sender;
 - (void)refreshQuitWindows;

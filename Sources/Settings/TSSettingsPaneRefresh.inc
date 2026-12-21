@@ -44,7 +44,7 @@
     [_selectActivateButton setState:[defaults boolForKey:AcceptFirstMouseKey]];
     [_parensMatchButton setState:[defaults boolForKey:ParensMatchingEnabledKey]];
     [_editorAddBracketsButton setState:[defaults boolForKey:EditorCanAddBracketsKey]];
-    self.lineStartStopsAtIndentButton.state = [defaults boolForKey:LineStartStopsAtIndentKey] ? NSControlStateValueOn : NSControlStateValueOff;
+    [self showLineStartMoveFromDefaults:defaults];
     [_lineNumberButton setState:[defaults boolForKey:LineNumberEnabledKey]];
     [_tagMenuButton setState:[defaults boolForKey:TagMenuInMenuBarKey]];
     [_showInvisibleCharactersButton setState:[defaults boolForKey:ShowInvisibleCharactersEnabledKey]];

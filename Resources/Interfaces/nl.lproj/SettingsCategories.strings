@@ -97,8 +97,10 @@
 "catalog.editor.2.0.title" = "Selecteren bij activeren";
 "catalog.editor.2.0.note" = "Als u klikt in een bronvenster dat niet vooraan staat, verplaatst dezelfde klik ook de cursor.";
 "catalog.editor.2.1.title" = "Geselecteerde tekst omsluiten bij het typen van een haakje";
-"catalog.editor.2.3.title" = "⌘← gaat eerst naar het einde van de inspringing";
-"catalog.editor.2.3.note" = "Druk nogmaals op ⌘← om naar het begin van de regel te gaan.";
+"catalog.editor.2.3.title" = "Doel van ⌘←";
+"catalog.editor.2.3.start" = "Begin van de regel";
+"catalog.editor.2.3.indent" = "Einde van de inspringing, dan begin van de regel";
+"catalog.editor.2.3.toggle" = "Afwisselend einde van de inspringing en begin van de regel";
 "catalog.editor.2.2.title" = "Talen van rechts naar links (Arabisch, Hebreeuws, Perzisch)";
 "catalog.editor.2.2.note" = "Regels die beginnen met Hebreeuws of Arabisch schrift rechts uitlijnen. Werkt als syntaxmarkering aan staat.";
 "group.editor.10.title" = "Bestanden neerzetten";

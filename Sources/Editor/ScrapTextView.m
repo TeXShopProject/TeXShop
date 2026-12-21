@@ -602,7 +602,7 @@
 }
 
 
-// ⌘← stops after the indent as in the source window when LineStartStopsAtIndent is on (TSTextView.h).
+// ⌘← goes where LineStartMove says, as in the source window (TSTextView.h).
 - (void)moveToLeftEndOfLine:(id)sender
 {
     TSMoveToStartOfLine(self, NO, ^{ [super moveToLeftEndOfLine:sender]; });
