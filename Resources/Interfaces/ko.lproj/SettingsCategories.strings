@@ -97,6 +97,8 @@
 "catalog.editor.2.0.title" = "선택시 커서 이동";
 "catalog.editor.2.0.note" = "앞에 있지 않은 소스 윈도우를 클릭하면 그 클릭으로 커서도 이동합니다.";
 "catalog.editor.2.1.title" = "괄호 입력 시 선택한 텍스트를 감싸기";
+"catalog.editor.2.3.title" = "⌘←로 먼저 들여쓰기 끝으로 이동";
+"catalog.editor.2.3.note" = "⌘←를 다시 누르면 줄의 처음으로 이동합니다.";
 "catalog.editor.2.2.title" = "오른쪽에서 왼쪽으로 쓰는 언어(아랍어, 히브리어, 페르시아어)";
 "catalog.editor.2.2.note" = "히브리 문자나 아랍 문자로 시작하는 줄을 오른쪽 정렬합니다. 구문 하이라이트가 켜져 있을 때 작동합니다.";
 "group.editor.10.title" = "파일 놓기";

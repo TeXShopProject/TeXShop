@@ -1639,6 +1639,12 @@ This method will be called when the matrix changes. Target 0 means 'all windows 
 
 
 
+/*" Editor › Typing: ⌘← moves to the end of the indent first; each source reads it when ⌘← is pressed "*/
+- (IBAction)lineStartStopsAtIndentChanged:(NSButton *)sender
+{
+    [SUD setBool:sender.state == NSControlStateValueOn forKey:LineStartStopsAtIndentKey];
+}
+
 /*" When a Document Opens: the full path in the titles of its windows, which the FullPath item changes for one
 document while it is open (Issue #117) "*/
 - (IBAction)fullPathTitlesChanged:(NSButton *)sender

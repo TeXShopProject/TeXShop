@@ -484,6 +484,14 @@
       },
       {
        "kind": "switch",
+       "title": "⌘←でまずインデントの直後に移動",
+       "note": "もう一度⌘←を押すと、行頭に移動します。",
+       "src": [
+        "new:line-start-indent"
+       ]
+      },
+      {
+       "kind": "switch",
        "title": "右から左に書く言語（Arabic、Hebrew、Persian）",
        "src": [
         "621#10"

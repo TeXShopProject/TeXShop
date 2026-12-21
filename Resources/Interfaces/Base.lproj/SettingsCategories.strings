@@ -30,10 +30,10 @@
 "catalog.general.0.2.system.keep" = "Keep";
 "catalog.general.0.2.keep" = "Keep and Reopen at Next Launch";
 "catalog.general.0.2.close" = "Close";
-"catalog.general.0.2.note.closes" = "Quitting with Option-Command-Q closes all windows.";
-"catalog.general.0.2.note.keeps" = "Quitting with Option-Command-Q keeps the windows and reopens them at the next launch.";
-"catalog.general.0.2.note.system-closes" = "Follows “Close windows when quitting an application” in Desktop & Dock in System Settings. Quitting with Option-Command-Q closes all windows.";
-"catalog.general.0.2.note.system-keeps" = "Follows “Close windows when quitting an application” in Desktop & Dock in System Settings. Quitting with Option-Command-Q keeps the windows and reopens them at the next launch.";
+"catalog.general.0.2.note.closes" = "Quitting with ⌥⌘Q closes all windows.";
+"catalog.general.0.2.note.keeps" = "Quitting with ⌥⌘Q keeps the windows and reopens them at the next launch.";
+"catalog.general.0.2.note.system-closes" = "Follows “Close windows when quitting an application” in Desktop & Dock in System Settings. Quitting with ⌥⌘Q closes all windows.";
+"catalog.general.0.2.note.system-keeps" = "Follows “Close windows when quitting an application” in Desktop & Dock in System Settings. Quitting with ⌥⌘Q keeps the windows and reopens them at the next launch.";
 "catalog.general.0.2.note.restore-off" = "The hidden setting RestoreWindows is off, so windows are not reopened.";
 "catalog.general.0.0.title" = "When Nothing Else Is Open";
 "catalog.general.0.0.new" = "Create New Document";
@@ -97,6 +97,8 @@
 "catalog.editor.2.0.title" = "Select on Activate";
 "catalog.editor.2.0.note" = "When you click a source window that is not in front, the same click also moves the cursor.";
 "catalog.editor.2.1.title" = "Enclose selected text when typing a bracket";
+"catalog.editor.2.3.title" = "⌘← moves to the end of the indent first";
+"catalog.editor.2.3.note" = "Press ⌘← again to move to the start of the line.";
 "catalog.editor.2.2.title" = "Right-to-left languages (Arabic, Hebrew, Persian)";
 "catalog.editor.2.2.note" = "Right-aligns lines that begin with Hebrew or Arabic script. Works when Syntax Highlighting is on.";
 "group.editor.10.title" = "Dropping Files";

@@ -97,6 +97,8 @@
 "catalog.editor.2.0.title" = "Seleziona all’attivazione";
 "catalog.editor.2.0.note" = "Quando fai clic su una finestra sorgente che non è in primo piano, lo stesso clic sposta anche il cursore.";
 "catalog.editor.2.1.title" = "Racchiudi il testo selezionato quando digiti una parentesi";
+"catalog.editor.2.3.title" = "⌘← va prima alla fine del rientro";
+"catalog.editor.2.3.note" = "Premi di nuovo ⌘← per andare all’inizio della riga.";
 "catalog.editor.2.2.title" = "Lingue da destra a sinistra (arabo, ebraico, persiano)";
 "catalog.editor.2.2.note" = "Allinea a destra le righe che iniziano con caratteri ebraici o arabi. Funziona quando l’evidenziazione della sintassi è attiva.";
 "group.editor.10.title" = "Rilascio di file";

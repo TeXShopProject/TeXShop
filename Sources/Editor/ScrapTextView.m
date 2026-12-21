@@ -602,6 +602,27 @@
 }
 
 
+// ⌘← stops after the indent as in the source window when LineStartStopsAtIndent is on (TSTextView.h).
+- (void)moveToLeftEndOfLine:(id)sender
+{
+    TSMoveToStartOfLine(self, NO, ^{ [super moveToLeftEndOfLine:sender]; });
+}
+
+- (void)moveToLeftEndOfLineAndModifySelection:(id)sender
+{
+    TSMoveToStartOfLine(self, YES, ^{ [super moveToLeftEndOfLineAndModifySelection:sender]; });
+}
+
+- (void)moveToBeginningOfLine:(id)sender
+{
+    TSMoveToStartOfLine(self, NO, ^{ [super moveToBeginningOfLine:sender]; });
+}
+
+- (void)moveToBeginningOfLineAndModifySelection:(id)sender
+{
+    TSMoveToStartOfLine(self, YES, ^{ [super moveToBeginningOfLineAndModifySelection:sender]; });
+}
+
 // A command the input method leaves for Escape or Tab during composition is dropped
 // (TSCompletionKeys.h).
 - (void)doCommandBySelector:(SEL)selector

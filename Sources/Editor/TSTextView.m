@@ -2925,6 +2925,86 @@ static BOOL launchBibDeskAndOpenURLs(NSArray *fileURLs)
 	return [super validateMenuItem: anItem];
 }
 
+#pragma mark ========Start of Line==========
+
+// The selection after a move to the start of the line, when LineStartStopsAtIndent is on (Settings › Editor ›
+// Typing): on the first line as shown of a line, the start of the line becomes the end of the spaces and tabs
+// that begin it if the start of the selection was after them. Elsewhere, and on a line of spaces and tabs only,
+// the move stays as AppKit made it: the following lines as shown of a wrapped line move to their own start.
+// AppKit moves the start of the selection, and keeps its end when extending.
+// before and after are the selection before and after AppKit's move; NSNotFound: nothing to change.
+NSUInteger TSIndentEndForLineStartMove(NSString *text, NSRange before, NSRange after, BOOL extending)
+{
+    if (NSMaxRange(before) > text.length || NSMaxRange(after) > text.length)
+        return NSNotFound;
+    NSUInteger origin = before.location;
+    NSUInteger lineStart = 0, contentsEnd = 0;
+    [text getLineStart:&lineStart end:NULL contentsEnd:&contentsEnd forRange:NSMakeRange(origin, 0)];
+    NSRange expected = extending ? NSMakeRange(lineStart, NSMaxRange(before) - lineStart) : NSMakeRange(lineStart, 0);
+    // AppKit stopped elsewhere: the start of the selection was on a following line as shown.
+    if (!NSEqualRanges(after, expected))
+        return NSNotFound;
+    NSUInteger indentEnd = lineStart;
+    while (indentEnd < contentsEnd) {
+        unichar c = [text characterAtIndex:indentEnd];
+        if (c != ' ' && c != '\t')
+            break;
+        indentEnd++;
+    }
+    // On a line of spaces and tabs only, the start of the selection is never after the indent.
+    return (origin > indentEnd) ? indentEnd : NSNotFound;
+}
+
+void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE ^moveAsAppKit)(void))
+{
+    NSArray<NSValue *> *beforeRanges = textView.selectedRanges;
+    if (![SUD boolForKey:LineStartStopsAtIndentKey] || beforeRanges.count != 1) {
+        moveAsAppKit();
+        return;
+    }
+    NSRange before = beforeRanges.firstObject.rangeValue;
+    moveAsAppKit();
+    NSArray<NSValue *> *afterRanges = textView.selectedRanges;
+    if (afterRanges.count != 1)
+        return;
+    NSRange after = afterRanges.firstObject.rangeValue;
+    NSUInteger indentEnd = TSIndentEndForLineStartMove(textView.string, before, after, extending);
+    if (indentEnd == NSNotFound)
+        return;
+    if (!extending) {
+        [textView setSelectedRange:NSMakeRange(indentEnd, 0)];
+        [textView scrollRangeToVisible:NSMakeRange(indentEnd, 0)];
+        return;
+    }
+    // When the selection was made from its end, AppKit moves its start on over the indent, so that Shift with an
+    // arrow key goes on moving the start; otherwise the selection is set from the end of the indent.
+    NSRange wanted = NSMakeRange(indentEnd, NSMaxRange(after) - indentEnd);
+    for (NSUInteger i = after.location; i < indentEnd; i++)
+        [textView moveForwardAndModifySelection:nil];
+    if (!NSEqualRanges(textView.selectedRange, wanted))
+        [textView setSelectedRange:wanted];
+}
+
+- (void)moveToLeftEndOfLine:(id)sender
+{
+    TSMoveToStartOfLine(self, NO, ^{ [super moveToLeftEndOfLine:sender]; });
+}
+
+- (void)moveToLeftEndOfLineAndModifySelection:(id)sender
+{
+    TSMoveToStartOfLine(self, YES, ^{ [super moveToLeftEndOfLineAndModifySelection:sender]; });
+}
+
+- (void)moveToBeginningOfLine:(id)sender
+{
+    TSMoveToStartOfLine(self, NO, ^{ [super moveToBeginningOfLine:sender]; });
+}
+
+- (void)moveToBeginningOfLineAndModifySelection:(id)sender
+{
+    TSMoveToStartOfLine(self, YES, ^{ [super moveToBeginningOfLineAndModifySelection:sender]; });
+}
+
 #pragma mark ========Copy with Style==========
 
 // The four commands of Edit › Copy with Style; the document finds the colors (TSStyledCopy).

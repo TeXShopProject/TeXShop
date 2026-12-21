@@ -97,6 +97,8 @@
 "catalog.editor.2.0.title" = "点选窗口时激活光标";
 "catalog.editor.2.0.note" = "点按不在最前面的源文件窗口时，同一次点按也会移动光标。";
 "catalog.editor.2.1.title" = "输入括号时将选中文本括起来";
+"catalog.editor.2.3.title" = "⌘←先移到缩进之后";
+"catalog.editor.2.3.note" = "再按一次⌘←移到行首。";
 "catalog.editor.2.2.title" = "从右向左的语言（阿拉伯语、希伯来语、波斯语）";
 "catalog.editor.2.2.note" = "将以希伯来文或阿拉伯文开头的行右对齐。仅在“语法高亮”打开时起作用。";
 "group.editor.10.title" = "拖放文件";
