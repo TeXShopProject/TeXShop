@@ -329,6 +329,7 @@
 "group.console.1.title" = "Ações";
 "catalog.console.1.0.title" = "Mostrar console";
 "catalog.console.1.1.title" = "Redimensionar console";
+"catalog.console.1.2.title" = "Limpar arquivos auxiliares ao cancelar a composição";
 "group.bindings.title" = "Associações de teclas";
 "group.bindings.former" = "Auto Completar";
 "catalog.keyboard.0.0.title" = "Usar associações de teclas (padrão para novos documentos)";

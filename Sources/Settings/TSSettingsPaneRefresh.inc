@@ -294,6 +294,7 @@
     [self updateConsoleFontTextField];
     [_consoleMatrix selectCellWithTag:TSConsoleBehaviorFromValue([defaults integerForKey:ConsoleBehaviorKey])];
     [_macroButton setState:[defaults boolForKey:SameFontForMacroKey]];
+    self.consoleAbortTrashButton.state = [defaults boolForKey:ConsoleAbortTrashesAuxFilesKey] ? NSControlStateValueOn : NSControlStateValueOff;
     if ([defaults boolForKey:ConsoleWidthResizeKey] == YES)
         [_consoleResizeMatrix selectCellWithTag:0];
     else

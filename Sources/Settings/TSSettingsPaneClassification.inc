@@ -317,6 +317,8 @@ static NSMutableArray<NSView *> *TSCatalogGroupPopups;
     NSButton *fullPathTitles=[NSButton checkboxWithTitle:@"" target:preferences action:@selector(fullPathTitlesChanged:)];fullPathTitles.identifier=@"settings.full-path-titles";preferences.fullPathTitlesButton=fullPathTitles;views[@"settings.full-path-titles"]=fullPathTitles;
     // ⌘← stops after the indent first in Typing of Editor.
     NSButton *lineStartIndent=[NSButton checkboxWithTitle:@"" target:preferences action:@selector(lineStartStopsAtIndentChanged:)];lineStartIndent.identifier=@"settings.line-start-indent";preferences.lineStartStopsAtIndentButton=lineStartIndent;views[@"settings.line-start-indent"]=lineStartIndent;
+    // Console › Actions: Abort and Trash Aux Files as one button.
+    NSButton *consoleAbortTrash=[NSButton checkboxWithTitle:@"" target:preferences action:@selector(consoleAbortTrashChanged:)];consoleAbortTrash.identifier=@"settings.console-abort-trash";preferences.consoleAbortTrashButton=consoleAbortTrash;views[@"settings.console-abort-trash"]=consoleAbortTrash;
     NSPopUpButton *previewAppearance=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];previewAppearance.identifier=@"settings.preview-appearance";previewAppearance.target=preferences;previewAppearance.action=@selector(previewAppearanceChosen:);preferences.previewAppearancePopup=previewAppearance;views[@"settings.preview-appearance"]=previewAppearance;
     __weak TSPreferences *weakPreferences=preferences;
     [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){[weakPreferences refreshQuitWindows];}];

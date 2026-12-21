@@ -569,6 +569,13 @@ enum RootCommand
 // Set by a typeset or Command-1 given in this document's source window; the next
 // root file check then makes that window the calling window again.
 @property BOOL                           directRootCommand;
+// Abort & Trash Aux Files of the console: the root the files are trashed for stops its typesetting first.
+@property BOOL                           abortsRootBeforeTrash;
+// The document the request this one typesets for was made in, when a root typesets for another file, however
+// far along the roots (continueTypesetRequestOf:); nil: a request made here.
+@property (weak) TSDocument              *typesetRequester;
+// The requester continueTypesetRequestOf: hands to the request it makes, taken when the request is accepted.
+@property (weak) TSDocument              *typesetRequesterNext;
 @property (retain)  NSDate              *pdfLastModDate;
 @property (retain) NSTimer             *pdfRefreshTimer;
 @property (retain) id                  pdfActivity;
@@ -896,6 +903,8 @@ enum RootCommand
 - (void)doPreviewSyncWithFilename:(NSString *)fileName andLine:(NSInteger)line andCharacterIndex:(NSUInteger)idx andTextView:(id)aTextView;
 - (BOOL)doNewPreviewSyncWithFilename:(NSString *)fileName andLine:(NSInteger)line andCharacterIndex:(NSUInteger)idx andTextView:(id)aTextView;
 - (void)trashAUXFiles: sender;
+// The one button of the console that aborts and trashes the auxiliary files (Settings › Console).
+- (IBAction)abortAndTrashAUXFiles:(id)sender;
 - (BOOL)trashAUXFilesAggressively:(BOOL)aggressive;
 - (BOOL)trashAUXWithAggressiveness:(BOOL)aggressive;
 - (BOOL)trashAUX;
@@ -1233,6 +1242,9 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (BOOL) sendConsoleLine: (NSString *)line;
 - (void) convertDocument;
 - (void) abort:sender;
+- (BOOL) hasRunningJobTask;
+- (void) abortTypesettingOutputOnly:(BOOL)outputOnly announcingIdle:(BOOL)announcingIdle;
+- (void) abortTypesettingAskedForHere;
 - (void) sheetDidEnd:(NSWindow *)sheet returnCode:(NSInteger)returnCode contextInfo:(void *)contextInfo;
 - (BOOL) getWillClose;
 - (void) setWillClose: (BOOL)value;

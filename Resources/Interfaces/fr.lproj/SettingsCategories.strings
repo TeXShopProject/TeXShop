@@ -329,6 +329,7 @@
 "group.console.1.title" = "Actions";
 "catalog.console.1.0.title" = "Afficher la console";
 "catalog.console.1.1.title" = "Redimensionnement de la console";
+"catalog.console.1.2.title" = "Fichiers auxiliaires à la corbeille à l’arrêt de la composition";
 "group.bindings.title" = "Raccourcis de saisie";
 "group.bindings.former" = "Raccourcis clavier";
 "catalog.keyboard.0.0.title" = "Utiliser les raccourcis de saisie (valeur initiale des nouveaux documents)";

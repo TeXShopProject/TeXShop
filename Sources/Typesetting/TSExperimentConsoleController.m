@@ -189,9 +189,10 @@ static NSRegularExpression *TSExperimentFileLineError(void)
     stop.frame = NSMakeRect(504 - width, 398, width, 33);
     stop.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [content addSubview:stop];
-    // On macOS 26 and later a Liquid Glass button in the row of the bar, as in the console of a document.
+    // On macOS 26 and later a Liquid Glass button in the row of the bar, as in the console of a document:
+    // the row is the 32 points of the bar that show above the output.
     if (@available(macOS 26.0, *)) {
-        TSLayoutConsoleGlassButtons(content, @[], @[stop], 33);
+        TSLayoutConsoleGlassButtons(content, @[], @[stop], 32);
     }
     self.stopButton = stop;
     stop.enabled = NO;

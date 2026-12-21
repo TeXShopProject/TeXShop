@@ -329,6 +329,7 @@
 "group.console.1.title" = "작업";
 "catalog.console.1.0.title" = "콘솔 표시";
 "catalog.console.1.1.title" = "콘솔 윈도우 크기 조절";
+"catalog.console.1.2.title" = "조판 중단 시 부수 파일 삭제";
 "group.bindings.title" = "키 바인딩";
 "group.bindings.former" = "";
 "catalog.keyboard.0.0.title" = "키 바인딩 사용(새 문서의 기본값)";

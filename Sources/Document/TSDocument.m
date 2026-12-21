@@ -1609,6 +1609,9 @@ static void TSDocumentLetGo(void *context)
     else
         [outputText setUsesFindPanel: YES];
     
+    // The buttons come first, so the saved frame meets the smallest width of the row as it is shown.
+    [self addConsoleFinderButton];
+    [self updateConsoleAbortTrash:nil];
     if ( ConsoleWindowPosFixed == [SUD integerForKey:ConsoleWindowPosModeKey])
     {
         [outputWindow setFrameFromString:[SUD stringForKey:ConsoleWindowFixedPosKey]];
@@ -1619,7 +1622,6 @@ static void TSDocumentLetGo(void *context)
     }
     
     [self setTabBehavior: outputWindow];
-    [self addConsoleFinderButton];
 	
 /*
 	minWindowSize = [outputWindow minSize];
@@ -1648,6 +1650,24 @@ static void TSDocumentLetGo(void *context)
 {
     NSString *title = NSLocalizedString(@"Show Log File in Finder", @"Console: help tag and VoiceOver name of the button with the Finder icon, which selects the log file in the Finder");
     TSAddConsoleFinderButton(outputWindow, self, @selector(showLogFileInFinder:), @selector(doError:), title);
+}
+
+// The console: Abort and Trash Aux Files as one button or as two, as Settings › Console says now.
+- (void)updateConsoleAbortTrash:(NSNotification *)notification
+{
+    NSString *title = NSLocalizedString(@"Abort & Trash Aux Files", @"Console: the one button that aborts typesetting and trashes the auxiliary files, chosen in Settings › Console");
+    TSSetConsoleAbortTrashCombined(outputWindow, [SUD boolForKey:ConsoleAbortTrashesAuxFilesKey], title, @selector(abort:), @selector(trashAUXFiles:), @selector(abortAndTrashAUXFiles:));
+}
+
+// The console's one button: stops the typesetting of this document, of the roots typesetting for it and of the
+// document whose files are trashed, then trashes the auxiliary files. It neither stops the output alone with Option
+// nor goes to the Experiment console, so no task runs on while files go.
+- (IBAction)abortAndTrashAUXFiles:(id)sender
+{
+    [self abortTypesettingAskedForHere];
+    self.abortsRootBeforeTrash = YES;
+    [self trashAUXFiles:sender];
+    self.abortsRootBeforeTrash = NO;
 }
 
 // Selects the log file of the document in the Finder, or the document while it has no log file (a folder of
@@ -5050,6 +5070,7 @@ if ( ! skipTextWindow)
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(findInterfacePreferencesChanged:) name:TSFindMethodChangedNotification object:nil];
 	
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(setConsoleFontFromPreferences:) name:ConsoleFontChangedNotification object:nil];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateConsoleAbortTrash:) name:ConsoleAbortTrashChangedNotification object:nil];
 	
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(setConsoleBackgroundColorFromPreferences:) name:ConsoleBackgroundColorChangedNotification object:nil];
 	

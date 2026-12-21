@@ -305,6 +305,10 @@ for(NSString *key in enu)
 	
 	[self killRunningTasks];
 	// A new request: the saves of earlier ones no longer start anything (saveFinished:).
+	// The document the request was made in: nil here; continueTypesetRequestOf: names the one of a request carried
+	// on from another file, before a save that ends at once hands it on to a further root.
+	self.typesetRequester = self.typesetRequesterNext;
+	self.typesetRequesterNext = nil;
 	void *request = (void *)(uintptr_t)(++typesetRequest);
 	[self beginScriptTypesetRun:scriptRequest];
 	typesetRequestFromAlternate = alternate;
@@ -408,6 +412,10 @@ for(NSString *key in enu)
 
 	[self killRunningTasks];
 	// A new request: the saves of earlier ones no longer start anything (saveFinished:).
+	// The document the request was made in: nil here; continueTypesetRequestOf: names the one of a request carried
+	// on from another file, before a save that ends at once hands it on to a further root.
+	self.typesetRequester = self.typesetRequesterNext;
+	self.typesetRequesterNext = nil;
 	void *request = (void *)(uintptr_t)(++typesetRequest);
 	[self beginScriptTypesetRun:scriptRequest];
 	typesetRequestFromAlternate = alternate;
@@ -2347,8 +2355,12 @@ if (! named) {
 	}
 	fromAlternate = document->typesetRequestFromAlternate;
 	_typesetContinuedEngineTitle = title;
+	// The document the request was made in, also along a chain of roots; taken only if the request is accepted, so
+	// a request refused here leaves the requester of the one running.
+	self.typesetRequesterNext = document.typesetRequester ?: document;
 	[self doTemporaryJob:engine named:document->_typesetRequestNamed withError:document->makeError
 		 runContinuously:document->typesetContinuously];
+	self.typesetRequesterNext = nil;
 }
 
 // The names a % !TEX TS-program line may give besides the engines in ~/Library/TeXShop/Engines.
@@ -2455,6 +2467,32 @@ static NSArray<NSString *> *TSProgramLineBuiltInNames(void)
         [self.experimentConsole abort:sender];
         return;
     }
+    // Option with the console's button stops the output alone; the menu's key equivalent holds Option too
+    // (Control-Option-Command-A), so a menu item always stops the tasks.
+    BOOL outputOnly = ! [sender isKindOfClass:[NSMenuItem class]]
+        && ([[NSApp currentEvent] modifierFlags] & NSEventModifierFlagOption) != 0;
+    [self abortTypesettingOutputOnly:outputOnly announcingIdle:YES];
+}
+
+// Stops the typesetting of this document and of the roots typesetting for a request made here, however far along
+// the roots it went and whichever of them are still open (Abort & Trash Aux Files of the console).
+- (void)abortTypesettingAskedForHere
+{
+    [self abortTypesettingOutputOnly:NO announcingIdle:NO];
+    for (NSDocument *document in [NSDocumentController sharedDocumentController].documents)
+        if (document != self && [document isKindOfClass:[TSDocument class]] && ((TSDocument *)document).typesetRequester == self)
+            [(TSDocument *)document abortTypesettingOutputOnly:NO announcingIdle:NO];
+}
+
+- (BOOL)hasRunningJobTask
+{
+    return self.texTask != nil || self.bibTask != nil || self.indexTask != nil || self.metaFontTask != nil;
+}
+
+// outputOnly: the console's output stops and the tasks go on. announcingIdle: NO says nothing when no task runs.
+- (void)abortTypesettingOutputOnly:(BOOL)outputOnly announcingIdle:(BOOL)announcingIdle
+{
+    BOOL running = [self hasRunningJobTask];
     doAbort = YES;
     // A Typeset whose document is being saved does not start when the save ends (saveFinished:).
     abortedTypesetRequest = typesetRequest;
@@ -2462,10 +2500,7 @@ static NSArray<NSString *> *TSProgramLineBuiltInNames(void)
 	if (! fileIsTex)
 		return;
 	
-    NSEvent *currentEvent = [NSApp currentEvent];
-    NSInteger optionKeyPressed = [currentEvent modifierFlags] & NSEventModifierFlagOption;
-    
-    if (optionKeyPressed)
+    if (outputOnly)
     {
         // NSLog(@"option pressed in abort");
         TSAppendConsoleOutput(outputText, @"\nConsole output killed.\n", nil);
@@ -2485,7 +2520,8 @@ static NSArray<NSString *> *TSProgramLineBuiltInNames(void)
 
    // [outputText setSelectable: YES];
    // [outputText selectAll:self];
-	TSAppendConsoleOutput(outputText, @"\nProcess aborted\n", nil);
+	if (running || announcingIdle)
+		TSAppendConsoleOutput(outputText, @"\nProcess aborted\n", nil);
 	
 	// NSString *theString = @"very strange\n"; 
 	// NSData *theData = [theString dataUsingEncoding: NSASCIIStringEncoding];

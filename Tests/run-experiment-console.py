@@ -227,7 +227,10 @@ int main(void) { @autoreleasepool {
     NSScrollView *output = console.outputText.enclosingScrollView;
     for (NSValue *size in @[[NSValue valueWithSize:NSMakeSize(504,430)], [NSValue valueWithSize:NSMakeSize(720,600)]]) {
         [console.window setContentSize:size.sizeValue];
-        check(fabs(NSMaxY(output.frame)-NSMinY(console.stopButton.frame))<1, @"stop button sits above output");
+        // On macOS 26 and later the Liquid Glass button stands 3 points above the output; the square bar before meets it.
+        CGFloat clearance = 0;
+        if (@available(macOS 26.0, *)) clearance = 3;
+        check(fabs(NSMinY(console.stopButton.frame)-NSMaxY(output.frame)-clearance)<1, @"stop button sits above output");
         check(NSMaxY(console.commandField.frame)<=NSMinY(output.frame), @"input sits below output");
         check(NSMaxX(console.commandField.frame)<=NSWidth(console.window.contentView.bounds), @"input fits resized console");
     }

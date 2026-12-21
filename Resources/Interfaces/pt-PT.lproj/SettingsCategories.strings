@@ -329,6 +329,7 @@
 "group.console.1.title" = "Ações";
 "catalog.console.1.0.title" = "Mostrar consola";
 "catalog.console.1.1.title" = "Redimensionar a consola";
+"catalog.console.1.2.title" = "Apagar ficheiros auxiliares ao interromper a composição";
 "group.bindings.title" = "Associações de teclas";
 "group.bindings.former" = "Preenchimento automático";
 "catalog.keyboard.0.0.title" = "Usar associações de teclas (predefinição para novos documentos)";
