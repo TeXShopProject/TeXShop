@@ -2934,7 +2934,7 @@ static BOOL launchBibDeskAndOpenURLs(NSArray *fileURLs)
 // move stays as AppKit made it: the following lines as shown of a wrapped line move to their own start.
 // AppKit moves the start of the selection, and keeps its end when extending.
 // before and after are the selection before and after AppKit's move; NSNotFound: nothing to change.
-NSUInteger TSIndentEndForLineStartMove(NSString *text, NSRange before, NSRange after, BOOL extending, TSLineStartMove move)
+static NSUInteger TSIndentEndForLineStartMove(NSString *text, NSRange before, NSRange after, BOOL extending, TSLineStartMove move)
 {
     if (move == TSLineStartMoveLineStart || NSMaxRange(before) > text.length || NSMaxRange(after) > text.length)
         return NSNotFound;
@@ -2985,8 +2985,15 @@ void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE
     // TSLineStartMoveIndentToggle the end may be inside the indent: the selection then runs from it to the indent's end.
     NSUInteger end = NSMaxRange(after);
     NSRange wanted = (end >= indentEnd) ? NSMakeRange(indentEnd, end - indentEnd) : NSMakeRange(end, indentEnd - end);
-    for (NSUInteger i = after.location; i < indentEnd; i++)
+    for (NSUInteger i = after.location; i < indentEnd; i++) {
         [textView moveForwardAndModifySelection:nil];
+        // AppKit moved the end instead, which would go on down the text and scroll it: the selection is set from the
+        // end of the indent to the end it had.
+        if (NSMaxRange(textView.selectedRange) != end) {
+            [textView setSelectedRange:wanted];
+            break;
+        }
+    }
     if (!NSEqualRanges(textView.selectedRange, wanted))
         [textView setSelectedRange:wanted];
 }

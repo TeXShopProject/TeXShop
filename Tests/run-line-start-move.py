@@ -36,7 +36,11 @@ MUTATIONS = {
     'toggle-extend-inside-indent': ('(end >= indentEnd) ? NSMakeRange(indentEnd, end - indentEnd) : NSMakeRange(end, indentEnd - end)', 'NSMakeRange(indentEnd, end - indentEnd)'),
     'wrapped-lines-stop': ('    if (!NSEqualRanges(after, expected))\n        return NSNotFound;\n', ''),
     'blank-line-stops': ('return (origin > indentEnd) ? indentEnd : NSNotFound;', 'return (origin > indentEnd || indentEnd == contentsEnd) ? indentEnd : NSNotFound;'),
-    'extend-resets-anchor': ('    for (NSUInteger i = after.location; i < indentEnd; i++)\n        [textView moveForwardAndModifySelection:nil];\n', ''),
+    'extend-resets-anchor': ('    for (NSUInteger i = after.location; i < indentEnd; i++) {\n        [textView moveForwardAndModifySelection:nil];\n', '    for (NSUInteger i = after.location; i < indentEnd && NO; i++) {\n        [textView moveForwardAndModifySelection:nil];\n'),
+    'several-selections-move': ('|| beforeRanges.count != 1)', '|| beforeRanges.count == 0)'),
+    'fractions-move': ('|| CFNumberIsFloatType(number))', ')'),
+    'booleans-move': ('CFGetTypeID(number) != CFNumberGetTypeID() || ', ''),
+    'forward-end-moves': ('        if (NSMaxRange(textView.selectedRange) != end) {\n            [textView setSelectedRange:wanted];\n            break;\n        }\n', ''),
     'extend-not-corrected': ('    if (!NSEqualRanges(textView.selectedRange, wanted))\n        [textView setSelectedRange:wanted];\n', ''),
 }
 failures = []
@@ -144,6 +148,26 @@ int main(void)
         view.selectedRange = NSMakeRange(10, 0);
         [view moveToLeftEndOfLine:nil];
         Expect(view, @"0", @"a string: ⌘← from the end goes to the start of the line");
+        for (id odd in @[@1.7, @2.1, @YES, @1.0]) {
+            THSettings.value = odd;
+            view.selectedRange = NSMakeRange(10, 0);
+            [view moveToLeftEndOfLine:nil];
+            Expect(view, @"0", [NSString stringWithFormat:@"%@ (%@): ⌘← from the end goes to the start of the line", odd, [odd class]]);
+        }
+
+        // Several selections: AppKit's move for every value.
+        NSArray<NSValue *> *several = @[[NSValue valueWithRange:NSMakeRange(5, 1)], [NSValue valueWithRange:NSMakeRange(12, 1)]];
+        NSMutableArray<NSString *> *results = [NSMutableArray array];
+        for (NSNumber *move in @[@0, @1, @2]) {
+            THSettings.value = move;
+            for (NSNumber *extend in @[@NO, @YES]) {
+                view.selectedRanges = several;
+                if (extend.boolValue) [view moveToLeftEndOfLineAndModifySelection:nil]; else [view moveToLeftEndOfLine:nil];
+                [results addObject:[NSString stringWithFormat:@"%@ %@", extend, view.selectedRanges]];
+            }
+        }
+        Check([results[0] isEqual:results[2]] && [results[0] isEqual:results[4]] && [results[1] isEqual:results[3]] && [results[1] isEqual:results[5]],
+              [NSString stringWithFormat:@"several selections move as AppKit moves them for every value: %@", results]);
         THSettings.value = @0;
         view.selectedRange = NSMakeRange(10, 0);
         [view moveToLeftEndOfLine:nil];
@@ -326,6 +350,42 @@ int main(void)
         Expect(two, @"0-13", @"setup: the selection runs from the start of the first line");
         [two moveToLeftEndOfLineAndModifySelection:nil];
         Expect(two, @"2-13", @"turn: Shift-⌘← moves the left end after the indent and keeps the right end");
+
+        // A selection made forward in a scroll view: the selection stays in view, and its end stays where it was.
+        for (NSNumber *move in @[@1, @2]) {
+            THSettings.value = move;
+            NSMutableString *tall = [NSMutableString stringWithString:@"                        ABCD"];
+            for (int i = 0; i < 600; i++) [tall appendString:@"\n"];
+            NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 640, 300) styleMask:NSWindowStyleMaskBorderless
+                                                             backing:NSBackingStoreBuffered defer:YES];
+            window.releasedWhenClosed = NO;
+            NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 640, 300)];
+            THTextView *text = [[THTextView alloc] initWithFrame:NSMakeRect(0, 0, 640, 300)];
+            text.font = [NSFont userFixedPitchFontOfSize:12];
+            text.verticallyResizable = YES;
+            text.autoresizingMask = NSViewWidthSizable;
+            text.textContainer.widthTracksTextView = YES;
+            scroll.documentView = text;
+            scroll.hasVerticalScroller = YES;
+            window.contentView = scroll;
+            text.string = tall;
+            [window makeFirstResponder:text];
+            text.maxSize = NSMakeSize(640, 100000);
+            [text setFrameSize:NSMakeSize(640, 4600)];
+            [text.layoutManager ensureLayoutForTextContainer:text.textContainer];
+            text.selectedRange = NSMakeRange(26, 0);
+            [text moveRightAndModifySelection:nil];
+            [text moveRightAndModifySelection:nil];
+            [text scrollPoint:NSZeroPoint];
+            Expect(text, @"26-28", @"setup: CD selected forward");
+            [text moveToLeftEndOfLineAndModifySelection:nil];
+            Expect(text, @"24-28", [NSString stringWithFormat:@"%@: Shift-⌘← selects ABCD", move]);
+            NSRect glyphs = [text.layoutManager boundingRectForGlyphRange:[text.layoutManager glyphRangeForCharacterRange:NSMakeRange(24, 4) actualCharacterRange:NULL]
+                                                          inTextContainer:text.textContainer];
+            Check(NSHeight(text.frame) > 1000 && NSIntersectsRect(scroll.contentView.documentVisibleRect, glyphs),
+                  [NSString stringWithFormat:@"%@: the selection stays in view (visible %@, selection %@)", move,
+                   NSStringFromRect(scroll.contentView.documentVisibleRect), NSStringFromRect(glyphs)]);
+        }
     }
     return failed ? 1 : 0;
 }
@@ -360,7 +420,8 @@ text_view = read(source_file(R, 'TSTextView.m'))
 block = production_block(text_view)
 check(block is not None, 'TSTextView.m has the Start of Line section')
 move_header = read(source_file(R, 'TSLineStartMove.h'))
-header_code = move_header.replace('#import <Foundation/Foundation.h>\n', '').replace('extern NSString *LineStartMoveKey;\n', '')
+header_code = (move_header.replace('#import <Foundation/Foundation.h>\n', '').replace('extern NSString *LineStartMoveKey;\n', '')
+               .replace('@class NSTextView;\n', ''))
 if block is not None:
     code, out = run_harness(block, header_code, 'production')
     print(out, end='')
@@ -382,8 +443,9 @@ for name, extending in MOVES:
     check(text_view.count(method) == 1, f'TSTextView: {name}: goes through TSMoveToStartOfLine')
     check(scrap.count(method) == 1, f'ScrapTextView: {name}: goes through TSMoveToStartOfLine')
 header = read(source_file(R, 'TSTextView.h'))
-check('void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE ^moveAsAppKit)(void));' in header,
-      'TSTextView.h declares TSMoveToStartOfLine for the Experiment source')
+check('void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE ^moveAsAppKit)(void));' in move_header,
+      'TSLineStartMove.h declares TSMoveToStartOfLine for the Experiment source')
+check('NS_ASSUME_NONNULL_BEGIN' not in header, 'TSTextView.h is not made nonnull in part')
 check('#import "TSLineStartMove.h"' in header and '#import "TSLineStartMove.h"' in read(source_file(R, 'TSPreferences.m')),
       'the source and Settings read the setting through TSLineStartMove.h')
 
@@ -396,8 +458,15 @@ check('LineStartStopsAtIndent' not in factory, 'the factory defaults no longer h
 prefs = read(source_file(R, 'TSPreferences.m'))
 check('- (IBAction)lineStartMoveChosen:(NSPopUpButton *)sender\n{\n    [SUD setInteger:sender.selectedTag forKey:LineStartMoveKey];\n}' in prefs,
       'the popup button writes the setting')
-check('@[@"catalog.editor.2.3.start", @"catalog.editor.2.3.indent", @"catalog.editor.2.3.toggle"]' in prefs
-      and '[popup selectItemWithTag:TSLineStartMoveInDefaults(defaults)];' in prefs, 'the popup button lists the three choices with tags 0 to 2')
+show = prefs[prefs.find('- (void)showLineStartMoveFromDefaults:'):]
+show = show[:show.find('\n}\n')]
+check('NSArray<NSString *> *keys = @[@"catalog.editor.2.3.start", @"catalog.editor.2.3.indent", @"catalog.editor.2.3.toggle"];' in show
+      and 'for (NSUInteger i = 0; i < keys.count; i++) {' in show
+      and '[popup.menu addItemWithTitle:title action:NULL keyEquivalent:@""].tag = (NSInteger)i;' in show
+      and '[popup selectItemWithTag:TSLineStartMoveInDefaults(defaults)];' in show,
+      'the popup button lists Start of Line, End of Indent first and In Turn with the tags 0, 1 and 2')
+check('TSLineStartMoveLineStart = 0,' in move_header and 'TSLineStartMoveIndentFirst = 1,' in move_header and 'TSLineStartMoveIndentToggle = 2,' in move_header,
+      'the tags are the stored values')
 make = read(R / 'Sources/Settings/TSSettingsPaneClassification.inc')
 check('NSPopUpButton *lineStartMove=[[NSPopUpButton alloc]initWithFrame:NSZeroRect pullsDown:NO];lineStartMove.identifier=@"settings.line-start-move";'
       'lineStartMove.target=preferences;lineStartMove.action=@selector(lineStartMoveChosen:);preferences.lineStartMovePopup=lineStartMove;'
