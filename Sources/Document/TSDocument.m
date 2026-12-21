@@ -8742,14 +8742,18 @@ if (! useFullSplitWindow) {
 
 }
 
-// After a sync from the source, the Preview shows the place: its own window comes forward, or in
-// the window that shows both, its side opens when it is folded away, as with SyncTeX (#118).
+// After a sync from the source, the Preview shows the place: its own window comes forward, or the
+// window that shows both comes forward with the side of the Preview open. A file of this root in a
+// window of its own may cover that window (#118).
 - (void)showPreviewAfterSourceSync
 {
-    if (! useFullSplitWindow)
+    if (! useFullSplitWindow) {
         [self.pdfKitWindow makeKeyAndOrderFront: self];
-    else
-        [self revealFullSplitSide: NO];
+        return;
+    }
+    [self revealFullSplitSide: NO];
+    if (! [fullSplitWindow isKeyWindow])
+        [fullSplitWindow makeKeyAndOrderFront: self];
 }
 
 // The piece of the source searched for in the PDF: up to window characters on each side of

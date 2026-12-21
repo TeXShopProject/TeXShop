@@ -3,8 +3,9 @@
 
 With Settings set to sync by search (or search first, or pdfsync), a
 Command-click in the source of the single window moves its Preview to the
-place, as SyncTeX does: the side of the Preview opens when it is folded away,
-and the separate Preview window never comes forward. In separate windows the
+place, as SyncTeX does: the window comes forward when another window, such
+as a file of the root, covers it, the side of the Preview opens when it is
+folded away, and the separate Preview window never comes forward. In separate windows the
 Preview window comes forward. Search sync marks the place with its own mark;
 a short source never makes it search outside the text. pdfsync moves to the
 page, also when the source's path is written with /private/tmp and the root's
@@ -25,10 +26,15 @@ MUTATIONS = {
         '    [(MyPDFKitView *)self.pdfKitWindow.activeView setOldSync: YES];',
         '    if (useFullSplitWindow)\n        return;\n    [(MyPDFKitView *)self.pdfKitWindow.activeView setOldSync: YES];'),
     'single-window-brings-preview-window-forward': (
-        '    if (! useFullSplitWindow)\n        [self.pdfKitWindow makeKeyAndOrderFront: self];\n    else\n        [self revealFullSplitSide: NO];',
-        '    [self.pdfKitWindow makeKeyAndOrderFront: self];'),
+        '    if (! useFullSplitWindow) {\n        [self.pdfKitWindow makeKeyAndOrderFront: self];\n        return;\n    }\n',
+        '    [self.pdfKitWindow makeKeyAndOrderFront: self];\n    if (! useFullSplitWindow)\n        return;\n'),
     'folded-preview-stays-folded': (
-        '    else\n        [self revealFullSplitSide: NO];', ''),
+        '    [self revealFullSplitSide: NO];\n', ''),
+    'covered-single-window-stays-behind': (
+        '    if (! [fullSplitWindow isKeyWindow])\n        [fullSplitWindow makeKeyAndOrderFront: self];\n', ''),
+    'late-match-shows-nothing': (
+        '\t\t\t[self.pdfKitWindow.activeView display];\n\t\t\t[self showPreviewAfterSourceSync];\n\t\t\t\n\t\t\t/*\n\t\t\t[self.pdfKitWindow.activeView setIndexForMark: [[self.myPDFKitView document] indexForPage: thePage]];\n\t\t\t[self.pdfKitWindow.activeView setBoundsForMark: selectionBounds];\n\t\t\t[self.pdfKitWindow.activeView setDrawMark: YES];\n\t\t\t[self.pdfKitWindow.activeView goToPage: thePage];\n\t\t\t[self.pdfKitWindow.activeView display];\n\t\t\t*/',
+        '\t\t\t[self.pdfKitWindow.activeView display];\n\t\t\t\n\t\t\t/*\n\t\t\t[self.pdfKitWindow.activeView setIndexForMark: [[self.myPDFKitView document] indexForPage: thePage]];\n\t\t\t[self.pdfKitWindow.activeView setBoundsForMark: selectionBounds];\n\t\t\t[self.pdfKitWindow.activeView setDrawMark: YES];\n\t\t\t[self.pdfKitWindow.activeView goToPage: thePage];\n\t\t\t[self.pdfKitWindow.activeView display];\n\t\t\t*/'),
     'range-past-end': (
         '    NSUInteger end = MIN(middle + window, length - 1);',
         '    NSUInteger end = middle + window;'),
@@ -101,9 +107,19 @@ static TestSettings *testSettings;
 - (void)makeKeyAndOrderFront:(id)sender { self.broughtForward++; }
 @end
 
+@interface RecordingSingleWindow : NSObject
+@property BOOL key;
+@property NSInteger broughtForward;
+@end
+@implementation RecordingSingleWindow
+- (BOOL)isKeyWindow { return self.key; }
+- (void)makeKeyAndOrderFront:(id)sender { self.broughtForward++; self.key = YES; }
+@end
+
 @interface TSDocument : NSObject
 {
     BOOL useFullSplitWindow;
+    RecordingSingleWindow *fullSplitWindow;
 }
 @property (strong) RecordingPreviewWindow *pdfKitWindow;
 @property (strong) MyPDFKitView *myPDFKitView;
@@ -121,6 +137,8 @@ static TestSettings *testSettings;
     return self;
 }
 - (BOOL)isIllustratorPreview { return NO; }
+- (RecordingSingleWindow *)singleWindow { return fullSplitWindow; }
+- (void)setSingleWindow:(RecordingSingleWindow *)window { fullSplitWindow = window; }
 - (void)revealFullSplitSide:(BOOL)source { if (!source) self.previewSideOpened++; }
 - (BOOL)doPreviewSyncTeXWithFilename:(NSString *)fileName andLine:(NSInteger)line andCharacterIndex:(NSUInteger)idx andTextView:(id)aTextView
 {
@@ -176,6 +194,9 @@ static Setup MakeDocument(BOOL single, PDFDocument *pdf, NSURL *url)
     document.pdfKitWindow = [RecordingPreviewWindow new];
     document.pdfKitWindow.activeView = preview;
     document.fileURL = url;
+    RecordingSingleWindow *window = [RecordingSingleWindow new];
+    window.key = YES; // the click was in the source of this window
+    [document setSingleWindow:window];
     return (Setup){document, preview};
 }
 
@@ -244,6 +265,24 @@ int main(int argc, char **argv)
                 }
                 Check(s.preview.pageShown == -1, @"a short source that is not in the PDF moves nothing");
             }
+        }
+
+        // A file of the root in a window of its own covers the single window: it comes forward.
+        // The place is found only by the forward search, after the text around the click.
+        testSettings.syncMethod = SEARCHONLY;
+        NSString *late = [@"qqqqqqqqqqqqqqqqqqqq " stringByAppendingString:second];
+        NSTextView *lateView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 400)];
+        lateView.string = late;
+        for (NSNumber *covered in @[@YES, @NO]) {
+            Setup s = MakeDocument(YES, pdf, nil);
+            [s.document singleWindow].key = !covered.boolValue;
+            [s.document doPreviewSyncWithFilename:nil andLine:1 andCharacterIndex:0 andTextView:lateView];
+            NSString *where = covered.boolValue ? @"covered single window" : @"single window in front";
+            Check(s.preview.pageShown == 1 && s.preview.marks == 1, [where stringByAppendingString:@": a place found after the click is shown"]);
+            Check(s.document.previewSideOpened == 1, [where stringByAppendingString:@": the side of the Preview opens for a place found after the click"]);
+            Check([s.document singleWindow].broughtForward == (covered.boolValue ? 1 : 0),
+                  [where stringByAppendingString:covered.boolValue ? @": the single window comes forward" : @": nothing is reordered"]);
+            Check(s.document.pdfKitWindow.broughtForward == 0, [where stringByAppendingString:@": the separate Preview window stays hidden"]);
         }
 
         // pdfsync: a real file beside the root; the source's path may say /private/tmp for /tmp.
