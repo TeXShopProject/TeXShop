@@ -2988,8 +2988,9 @@ void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE
     for (NSUInteger i = after.location; i < indentEnd; i++) {
         [textView moveForwardAndModifySelection:nil];
         // AppKit moved the end instead, which would go on down the text and scroll it: the selection is set from the
-        // end of the indent to the end it had.
-        if (NSMaxRange(textView.selectedRange) != end) {
+        // end of the indent to the end it had. When the end is inside the indent, the start passes it and the
+        // selection turns, so that it then runs from there to the end of the indent and Shift-← moves its end.
+        if (end >= indentEnd && NSMaxRange(textView.selectedRange) != end) {
             [textView setSelectedRange:wanted];
             break;
         }

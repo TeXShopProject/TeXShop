@@ -40,7 +40,8 @@ MUTATIONS = {
     'several-selections-move': ('|| beforeRanges.count != 1)', '|| beforeRanges.count == 0)'),
     'fractions-move': ('|| CFNumberIsFloatType(number))', ')'),
     'booleans-move': ('CFGetTypeID(number) != CFNumberGetTypeID() || ', ''),
-    'forward-end-moves': ('        if (NSMaxRange(textView.selectedRange) != end) {\n            [textView setSelectedRange:wanted];\n            break;\n        }\n', ''),
+    'turned-selection-reset': ('if (end >= indentEnd && NSMaxRange(textView.selectedRange) != end)', 'if (NSMaxRange(textView.selectedRange) != end)'),
+    'forward-end-moves': ('        if (end >= indentEnd && NSMaxRange(textView.selectedRange) != end) {\n            [textView setSelectedRange:wanted];\n            break;\n        }\n', ''),
     'extend-not-corrected': ('    if (!NSEqualRanges(textView.selectedRange, wanted))\n        [textView setSelectedRange:wanted];\n', ''),
 }
 failures = []
@@ -345,6 +346,12 @@ int main(void)
         view.selectedRange = NSMakeRange(1, 0);
         [view moveToLeftEndOfLineAndModifySelection:nil];
         Expect(view, @"1-3", @"turn: Shift-⌘← inside the indent selects to A");
+        [view moveLeftAndModifySelection:nil];
+        Expect(view, @"1-2", @"turn: then Shift-← moves the end that Shift-⌘← moved");
+        view.selectedRange = NSMakeRange(1, 0);
+        [view moveToLeftEndOfLineAndModifySelection:nil];
+        [view moveRightAndModifySelection:nil];
+        Expect(view, @"1-4", @"turn: or Shift-→ moves it on");
         two.selectedRange = NSMakeRange(0, 0);
         [two moveToEndOfDocumentAndModifySelection:nil];
         Expect(two, @"0-13", @"setup: the selection runs from the start of the first line");
@@ -385,6 +392,8 @@ int main(void)
             Check(NSHeight(text.frame) > 1000 && NSIntersectsRect(scroll.contentView.documentVisibleRect, glyphs),
                   [NSString stringWithFormat:@"%@: the selection stays in view (visible %@, selection %@)", move,
                    NSStringFromRect(scroll.contentView.documentVisibleRect), NSStringFromRect(glyphs)]);
+            [text moveRightAndModifySelection:nil];
+            Expect(text, @"24-29", [NSString stringWithFormat:@"%@: then Shift-→ moves the end", move]);
         }
     }
     return failed ? 1 : 0;
