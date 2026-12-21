@@ -1235,6 +1235,8 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (BOOL) sendConsoleLine: (NSString *)line;
 - (void) convertDocument;
 - (void) abort:sender;
+- (BOOL) hasRunningJobTask;
+- (void) abortTypesettingOutputOnly:(BOOL)outputOnly announcingIdle:(BOOL)announcingIdle;
 - (void) sheetDidEnd:(NSWindow *)sheet returnCode:(NSInteger)returnCode contextInfo:(void *)contextInfo;
 - (BOOL) getWillClose;
 - (void) setWillClose: (BOOL)value;

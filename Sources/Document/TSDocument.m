@@ -1609,6 +1609,9 @@ static void TSDocumentLetGo(void *context)
     else
         [outputText setUsesFindPanel: YES];
     
+    // The buttons come first, so the saved frame meets the smallest width of the row as it is shown.
+    [self addConsoleFinderButton];
+    [self updateConsoleAbortTrash:nil];
     if ( ConsoleWindowPosFixed == [SUD integerForKey:ConsoleWindowPosModeKey])
     {
         [outputWindow setFrameFromString:[SUD stringForKey:ConsoleWindowFixedPosKey]];
@@ -1619,8 +1622,6 @@ static void TSDocumentLetGo(void *context)
     }
     
     [self setTabBehavior: outputWindow];
-    [self addConsoleFinderButton];
-    [self updateConsoleAbortTrash:nil];
 	
 /*
 	minWindowSize = [outputWindow minSize];
@@ -1658,10 +1659,11 @@ static void TSDocumentLetGo(void *context)
     TSSetConsoleAbortTrashCombined(outputWindow, [SUD boolForKey:ConsoleAbortTrashesAuxFilesKey], title, @selector(abort:), @selector(trashAUXFiles:), @selector(abortAndTrashAUXFiles:));
 }
 
-// The console's one button: aborts typesetting, then trashes the auxiliary files.
+// The console's one button: stops the tasks of this document, then trashes the auxiliary files. It neither
+// stops the output alone with Option nor goes to the Experiment console, so no task runs on while files go.
 - (IBAction)abortAndTrashAUXFiles:(id)sender
 {
-    [self abort:sender];
+    [self abortTypesettingOutputOnly:NO announcingIdle:NO];
     [self trashAUXFiles:sender];
 }
 

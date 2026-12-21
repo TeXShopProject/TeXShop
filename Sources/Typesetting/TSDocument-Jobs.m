@@ -2455,6 +2455,22 @@ static NSArray<NSString *> *TSProgramLineBuiltInNames(void)
         [self.experimentConsole abort:sender];
         return;
     }
+    // Option with the console's button stops the output alone; the menu's key equivalent holds Option too
+    // (Control-Option-Command-A), so a menu item always stops the tasks.
+    BOOL outputOnly = ! [sender isKindOfClass:[NSMenuItem class]]
+        && ([[NSApp currentEvent] modifierFlags] & NSEventModifierFlagOption) != 0;
+    [self abortTypesettingOutputOnly:outputOnly announcingIdle:YES];
+}
+
+- (BOOL)hasRunningJobTask
+{
+    return self.texTask != nil || self.bibTask != nil || self.indexTask != nil || self.metaFontTask != nil;
+}
+
+// outputOnly: the console's output stops and the tasks go on. announcingIdle: NO says nothing when no task runs.
+- (void)abortTypesettingOutputOnly:(BOOL)outputOnly announcingIdle:(BOOL)announcingIdle
+{
+    BOOL running = [self hasRunningJobTask];
     doAbort = YES;
     // A Typeset whose document is being saved does not start when the save ends (saveFinished:).
     abortedTypesetRequest = typesetRequest;
@@ -2462,10 +2478,7 @@ static NSArray<NSString *> *TSProgramLineBuiltInNames(void)
 	if (! fileIsTex)
 		return;
 	
-    NSEvent *currentEvent = [NSApp currentEvent];
-    NSInteger optionKeyPressed = [currentEvent modifierFlags] & NSEventModifierFlagOption;
-    
-    if (optionKeyPressed)
+    if (outputOnly)
     {
         // NSLog(@"option pressed in abort");
         TSAppendConsoleOutput(outputText, @"\nConsole output killed.\n", nil);
@@ -2485,7 +2498,8 @@ static NSArray<NSString *> *TSProgramLineBuiltInNames(void)
 
    // [outputText setSelectable: YES];
    // [outputText selectAll:self];
-	TSAppendConsoleOutput(outputText, @"\nProcess aborted\n", nil);
+	if (running || announcingIdle)
+		TSAppendConsoleOutput(outputText, @"\nProcess aborted\n", nil);
 	
 	// NSString *theString = @"very strange\n"; 
 	// NSData *theData = [theString dataUsingEncoding: NSASCIIStringEncoding];

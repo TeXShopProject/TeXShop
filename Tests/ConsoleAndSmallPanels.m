@@ -64,8 +64,10 @@ static void CheckConsole(NSWindow *console, NSString *lang, NSString *size, CGFl
         // The buttons at the edges give up a point at the smallest width; the title keeps its margins in the button.
         CGFloat giveBack = (TSConsoleUsesGlassButtons() && (b == buttons.firstObject || b == buttons.lastObject)) ? 1 : 0;
         Check(ceil(b.fittingSize.width) - giveBack <= NSWidth(b.frame) + 0.5, [NSString stringWithFormat:@"%@: \"%@\" is as wide as its title (%.1f of %.1f)", where, b.title, NSWidth(b.frame), ceil(b.fittingSize.width)]);
-        Check(ceil(b.attributedTitle.size.width) + (b.image ? b.image.size.width : 0) + 16 <= NSWidth(b.frame) + 0.5,
-              [NSString stringWithFormat:@"%@: the title of \"%@\" keeps 8 points on each side (%.1f in %.1f)", where, b.title, ceil(b.attributedTitle.size.width), NSWidth(b.frame)]);
+        // The glass buttons keep 8 points beside the title; the square bars of earlier systems only fit it.
+        CGFloat sides = TSConsoleUsesGlassButtons() ? 16 : 0;
+        Check(ceil(b.attributedTitle.size.width) + (b.image ? b.image.size.width : 0) + sides <= NSWidth(b.frame) + 0.5,
+              [NSString stringWithFormat:@"%@: the title of \"%@\" keeps %.0f points on each side (%.1f in %.1f)", where, b.title, sides / 2, ceil(b.attributedTitle.size.width), NSWidth(b.frame)]);
     }
     if (TSConsoleUsesGlassButtons()) {
         if (@available(macOS 26.0, *)) {
