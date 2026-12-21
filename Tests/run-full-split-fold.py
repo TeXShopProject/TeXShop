@@ -164,6 +164,8 @@ MUTATIONS = {
         '    [self revealFullSplitSide: NO];\n    if (! [fullSplitWindow isKeyWindow])', '    if (! [fullSplitWindow isKeyWindow])'),
     'sync-to-preview-skips-shared-step': ('TSDocument-SyncTeX.m',
         '\t[self showPreviewAfterSourceSync];\n', ''),
+    'context-sync-skips-single-window': ('TSDocument-SyncConTeXt.m',
+        '    [self showPreviewAfterSourceSync];\n', '    if (! useFullSplitWindow)\n        [self showPreviewAfterSourceSync];\n'),
     'typeset-keyboard-to-folded': ('TSDocument-Jobs.m',
         '                            if (! [self returnAfterTypeset] && ! [self.fullSplitDivider isFolded: NO])\n                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];\n',
         '                            if (! [self returnAfterTypeset])\n                                [fullSplitWindow makeFirstResponder:[self fullSplitPreviewPart]];\n', 1),
@@ -217,7 +219,8 @@ for name, signature, receiver, side in sync_sites:
     body = source[starts[0]:source.index('\n}\n', starts[0])]
     if side == 'NO':
         # Towards the Preview, every path ends in the shared step, which opens the folded Preview (#118).
-        check(re.search(r'\[self showPreviewAfterSourceSync\];', body) is not None and 'makeKeyAndOrderFront' not in body,
+        # The shared step is called on its own, never only for one kind of window.
+        check(re.search(r'[;{}]\s*\[self showPreviewAfterSourceSync\];', body) is not None and 'makeKeyAndOrderFront' not in body,
               f'{name} {signature.split(":")[0].strip()}: the single window opens a folded Preview')
         continue
     check(re.search(r'if\s*\(\s*!\s*useFullSplitWindow\s*\)(?:(?!revealFullSplitSide|\n\s*return).)*?makeKeyAndOrderFront:self\];\s*\}?\s*else\s*\['
