@@ -97,8 +97,10 @@
 "catalog.editor.2.0.title" = "Seleccionar al activar";
 "catalog.editor.2.0.note" = "Al hacer clic en una ventana de código que no está delante, el mismo clic también mueve el cursor.";
 "catalog.editor.2.1.title" = "Rodear el texto seleccionado al escribir un delimitador";
-"catalog.editor.2.3.title" = "⌘← va primero al final de la sangría";
-"catalog.editor.2.3.note" = "Pulse ⌘← de nuevo para ir al principio de la línea.";
+"catalog.editor.2.3.title" = "Destino de ⌘←";
+"catalog.editor.2.3.start" = "Principio de la línea";
+"catalog.editor.2.3.indent" = "Final de la sangría y luego principio de la línea";
+"catalog.editor.2.3.toggle" = "Final de la sangría y principio de la línea, alternando";
 "catalog.editor.2.2.title" = "Idiomas de derecha a izquierda (árabe, hebreo, persa)";
 "catalog.editor.2.2.note" = "Alinea a la derecha las líneas que empiezan con escritura hebrea o árabe. Funciona cuando el resaltado de sintaxis está activado.";
 "group.editor.10.title" = "Soltar archivos";

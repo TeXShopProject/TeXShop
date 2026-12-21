@@ -481,7 +481,7 @@ extern NSString *FlashDelayKey;
 extern NSString *DefaultLiteThemeKey;
 extern NSString *DefaultDarkThemeKey;
 extern NSString *EditorCanAddBracketsKey;
-extern NSString *LineStartStopsAtIndentKey;
+extern NSString *LineStartMoveKey;
 extern NSString *ColorImmediatelyKey;
 extern NSString *OpenWithSourceInFrontKey;
 extern NSString *SourceFirstLineHeadIndentKey;

@@ -23,13 +23,14 @@
 #import <Cocoa/Cocoa.h>
 #import "TSDocument.h"
 #import "TSSpellExclusions.h"
+#import "TSLineStartMove.h"
 
 @class TSSpecialInsertionTemplate;
 
 NS_ASSUME_NONNULL_BEGIN
-/// ⌘← with LineStartStopsAtIndent on (Settings › Editor › Typing): the index after the spaces and tabs that begin the
-/// line, where a move to the start of the line from before to after stops instead; NSNotFound to keep AppKit's move.
-NSUInteger TSIndentEndForLineStartMove(NSString *text, NSRange before, NSRange after, BOOL extending);
+/// ⌘← with LineStartMove set to move: the index after the spaces and tabs that begin the line, where a move to the
+/// start of the line from before to after stops instead; NSNotFound to keep AppKit's move.
+NSUInteger TSIndentEndForLineStartMove(NSString *text, NSRange before, NSRange after, BOOL extending, TSLineStartMove move);
 /// Runs AppKit's move to the start of the line, then stops it after the indent as TSIndentEndForLineStartMove says.
 void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE ^moveAsAppKit)(void));
 NS_ASSUME_NONNULL_END

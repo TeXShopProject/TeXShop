@@ -97,8 +97,10 @@
 "catalog.editor.2.0.title" = "Select on Activate";
 "catalog.editor.2.0.note" = "When you click a source window that is not in front, the same click also moves the cursor.";
 "catalog.editor.2.1.title" = "Enclose selected text when typing a bracket";
-"catalog.editor.2.3.title" = "⌘← moves to the end of the indent first";
-"catalog.editor.2.3.note" = "Press ⌘← again to move to the start of the line.";
+"catalog.editor.2.3.title" = "⌘← Moves To";
+"catalog.editor.2.3.start" = "Start of Line";
+"catalog.editor.2.3.indent" = "End of Indent, Then Start of Line";
+"catalog.editor.2.3.toggle" = "End of Indent and Start of Line in Turn";
 "catalog.editor.2.2.title" = "Right-to-left languages (Arabic, Hebrew, Persian)";
 "catalog.editor.2.2.note" = "Right-aligns lines that begin with Hebrew or Arabic script. Works when Syntax Highlighting is on.";
 "group.editor.10.title" = "Dropping Files";

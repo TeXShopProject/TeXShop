@@ -29,6 +29,7 @@
 #import "TSDroppedFileListController.h"
 #import "TSSettingsQuitWindows.h"
 #import "TSSettingsNothingOpen.h"
+#import "TSLineStartMove.h"
 
 
 #import "UseMitsu.h"
@@ -1639,10 +1640,25 @@ This method will be called when the matrix changes. Target 0 means 'all windows 
 
 
 
-/*" Editor › Typing: ⌘← moves to the end of the indent first; each source reads it when ⌘← is pressed "*/
-- (IBAction)lineStartStopsAtIndentChanged:(NSButton *)sender
+/*" Editor › Typing: where ⌘← goes; each source reads it when ⌘← is pressed "*/
+- (IBAction)lineStartMoveChosen:(NSPopUpButton *)sender
 {
-    [SUD setBool:sender.state == NSControlStateValueOn forKey:LineStartStopsAtIndentKey];
+    [SUD setInteger:sender.selectedTag forKey:LineStartMoveKey];
+}
+
+- (void)showLineStartMoveFromDefaults:(NSUserDefaults *)defaults
+{
+    NSPopUpButton *popup = self.lineStartMovePopup;
+    if (popup == nil) return;
+    NSArray<NSString *> *keys = @[@"catalog.editor.2.3.start", @"catalog.editor.2.3.indent", @"catalog.editor.2.3.toggle"];
+    if (popup.numberOfItems != (NSInteger)keys.count) {
+        [popup removeAllItems];
+        for (NSUInteger i = 0; i < keys.count; i++) {
+            NSString *title = [NSBundle.mainBundle localizedStringForKey:keys[i] value:keys[i] table:@"SettingsCategories"];
+            [popup.menu addItemWithTitle:title action:NULL keyEquivalent:@""].tag = (NSInteger)i;
+        }
+    }
+    [popup selectItemWithTag:TSLineStartMoveInDefaults(defaults)];
 }
 
 /*" When a Document Opens: the full path in the titles of its windows, which the FullPath item changes for one
