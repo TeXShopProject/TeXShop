@@ -7,17 +7,21 @@
 //
 // On macOS 26 and later the buttons are rounded Liquid Glass buttons as large as
 // the row of the nib allows: the row keeps the height of the square bars, the
-// buttons stand 1 point inside it and 4 points apart, so the output keeps its
-// height. One group starts at the left edge, the other at the right edge. A button
-// is as wide as the English bar of its command, or as its title if that is wider;
-// when the window is narrower than that, the buttons give up the extra width, down
-// to their titles, so the window can still be made as narrow as before. On earlier
-// systems the buttons stay the square bars of the nib.
+// buttons stand 3 points inside it at the top and the bottom, as clear of the
+// title bar as of the output, 2 points from the sides and 4 points apart, so the
+// output keeps its height. One group starts at the left edge, the other at the
+// right edge. A button is as wide as the English bar of its command, or as its
+// title if that is wider; when the window is narrower than that, the buttons give
+// up the extra width, down to their titles, so the window can still be made as
+// narrow as before. On earlier systems the buttons stay the square bars of the nib.
 
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 
-static const CGFloat TSConsoleGlassInset = 1, TSConsoleGlassSpacing = 4, TSConsoleGlassGroupGap = 12;
+// The button at each edge gives up, at the smallest width, the point by which the sides grew from 1 to 2
+// points, so the window can still be made as narrow as before; its title keeps the button's own margins.
+static const CGFloat TSConsoleGlassEdgeGiveBack = 1;
+static const CGFloat TSConsoleGlassInset = 2, TSConsoleGlassTopInset = 3, TSConsoleGlassBottomInset = 3, TSConsoleGlassSpacing = 4, TSConsoleGlassGroupGap = 12;
 
 static inline BOOL TSConsoleUsesGlassButtons(void)
 {
@@ -90,7 +94,7 @@ static inline void TSPlaceConsoleGlassRow(NSView *host)
         CGFloat low = rowLeast[i].doubleValue, high = rowWanted[i].doubleValue;
         [widths addObject:@(floor(low + (high - low) * share))];
     }
-    CGFloat y = NSHeight(host.bounds) - TSConsoleGlassInset - rowHeight;
+    CGFloat y = NSHeight(host.bounds) - TSConsoleGlassTopInset - rowHeight;
     CGFloat x = TSConsoleGlassInset;
     NSUInteger i = 0;
     for (NSButton *button in rowLeading) {
@@ -145,16 +149,18 @@ static inline void TSLayoutConsoleGlassButtons(NSView *host, NSArray<NSButton *>
         button.bordered = YES;
         button.controlSize = NSControlSizeRegular;
         CGFloat title = ceil(button.fittingSize.width);
-        [least addObject:@(title)];
+        BOOL edge = button == leading.firstObject || button == trailingRightToLeft.firstObject;
+        CGFloat smallest = title - (edge ? TSConsoleGlassEdgeGiveBack : 0);
+        [least addObject:@(smallest)];
         [wanted addObject:@(MAX(title, TSConsoleBarWidth(button)))];
-        needed += title;
+        needed += smallest;
     }
     if (leading.count > 1) needed += (leading.count - 1) * TSConsoleGlassSpacing;
     if (trailingRightToLeft.count > 1) needed += (trailingRightToLeft.count - 1) * TSConsoleGlassSpacing;
     if (leading.count && trailingRightToLeft.count) needed += TSConsoleGlassGroupGap;
     BOOL first = objc_getAssociatedObject(host, TSConsoleGlassRowKey) == nil;
     objc_setAssociatedObject(host, TSConsoleGlassRowKey, @{@"leading": leading, @"trailing": trailingRightToLeft, @"least": least, @"wanted": wanted,
-                                                           @"height": @(rowHeight - TSConsoleGlassInset * 2)}, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                                                           @"height": @(rowHeight - TSConsoleGlassTopInset - TSConsoleGlassBottomInset)}, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (first) {
         // The view keeps the observer, and the observer is registered by selector, which the notification
         // center lets go of by itself when the observer is freed: so the registration ends with the view.
