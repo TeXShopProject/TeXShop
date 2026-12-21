@@ -92,6 +92,7 @@ static void RecordSheet(id delegate, SEL selector, void *info)
     NSUInteger _trashAUXRequest;
 }
 @property id readHandle, inputPipe, experimentConsole, texTask, bibTask, indexTask, metaFontTask;
+@property (weak) Probe *typesetRequester;
 @property NSMutableArray *pendingSaves;
 @property BOOL edited, automaticCorrection;
 @property NSUInteger scriptRunsEnded;

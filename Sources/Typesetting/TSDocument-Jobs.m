@@ -305,6 +305,8 @@ for(NSString *key in enu)
 	
 	[self killRunningTasks];
 	// A new request: the saves of earlier ones no longer start anything (saveFinished:).
+	// A request made here; continueTypesetRequestOf: names the document of a request carried on from another file.
+	self.typesetRequester = nil;
 	void *request = (void *)(uintptr_t)(++typesetRequest);
 	[self beginScriptTypesetRun:scriptRequest];
 	typesetRequestFromAlternate = alternate;
@@ -408,6 +410,8 @@ for(NSString *key in enu)
 
 	[self killRunningTasks];
 	// A new request: the saves of earlier ones no longer start anything (saveFinished:).
+	// A request made here; continueTypesetRequestOf: names the document of a request carried on from another file.
+	self.typesetRequester = nil;
 	void *request = (void *)(uintptr_t)(++typesetRequest);
 	[self beginScriptTypesetRun:scriptRequest];
 	typesetRequestFromAlternate = alternate;
@@ -2347,8 +2351,11 @@ if (! named) {
 	}
 	fromAlternate = document->typesetRequestFromAlternate;
 	_typesetContinuedEngineTitle = title;
+	// The document the request was made in, also when it comes along a chain of roots.
+	TSDocument *requester = document.typesetRequester ?: document;
 	[self doTemporaryJob:engine named:document->_typesetRequestNamed withError:document->makeError
 		 runContinuously:document->typesetContinuously];
+	self.typesetRequester = requester;
 }
 
 // The names a % !TEX TS-program line may give besides the engines in ~/Library/TeXShop/Engines.
@@ -2460,6 +2467,16 @@ static NSArray<NSString *> *TSProgramLineBuiltInNames(void)
     BOOL outputOnly = ! [sender isKindOfClass:[NSMenuItem class]]
         && ([[NSApp currentEvent] modifierFlags] & NSEventModifierFlagOption) != 0;
     [self abortTypesettingOutputOnly:outputOnly announcingIdle:YES];
+}
+
+// Stops the typesetting of this document and of the roots typesetting for a request made here, however far along
+// the roots it went and whichever of them are still open (Abort & Trash Aux Files of the console).
+- (void)abortTypesettingAskedForHere
+{
+    [self abortTypesettingOutputOnly:NO announcingIdle:NO];
+    for (NSDocument *document in [NSDocumentController sharedDocumentController].documents)
+        if (document != self && [document isKindOfClass:[TSDocument class]] && ((TSDocument *)document).typesetRequester == self)
+            [(TSDocument *)document abortTypesettingOutputOnly:NO announcingIdle:NO];
 }
 
 - (BOOL)hasRunningJobTask

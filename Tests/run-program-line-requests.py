@@ -104,6 +104,7 @@ static NSMutableArray<NSString *> *runs;
 @property (strong) TSDocument *root;
 @property (strong) Text *textView;
 @property id texTask;
+@property (weak) TSDocument *typesetRequester;
 @property NSMutableArray *pendingSaves;
 @property BOOL edited, untitled, automaticCorrection, directRootCommand;
 @property NSInteger numberingCorrection;

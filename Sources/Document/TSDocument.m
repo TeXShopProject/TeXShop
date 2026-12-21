@@ -1659,13 +1659,15 @@ static void TSDocumentLetGo(void *context)
     TSSetConsoleAbortTrashCombined(outputWindow, [SUD boolForKey:ConsoleAbortTrashesAuxFilesKey], title, @selector(abort:), @selector(trashAUXFiles:), @selector(abortAndTrashAUXFiles:));
 }
 
-// The console's one button: stops the typesetting of this document and of the roots it typesets in, then trashes the
-// auxiliary files. It neither stops the output alone with Option nor goes to the Experiment console, so no task runs
-// on while files go.
+// The console's one button: stops the typesetting of this document, of the roots typesetting for it and of the
+// document whose files are trashed, then trashes the auxiliary files. It neither stops the output alone with Option
+// nor goes to the Experiment console, so no task runs on while files go.
 - (IBAction)abortAndTrashAUXFiles:(id)sender
 {
-    [self abortTypesettingOfRootChain];
+    [self abortTypesettingAskedForHere];
+    self.abortsRootBeforeTrash = YES;
     [self trashAUXFiles:sender];
+    self.abortsRootBeforeTrash = NO;
 }
 
 // Selects the log file of the document in the Finder, or the document while it has no log file (a folder of

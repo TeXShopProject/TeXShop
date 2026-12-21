@@ -20,12 +20,13 @@ abort_method = method(jobs, '- (void)abort:(id)sender')
 running_method = method(jobs, '- (BOOL)hasRunningJobTask')
 stop_method = method(jobs, '- (void)abortTypesettingOutputOnly:(BOOL)outputOnly announcingIdle:(BOOL)announcingIdle')
 combined_method = method(document, '- (IBAction)abortAndTrashAUXFiles:(id)sender')
-rootfile = (root / 'Sources/Document/TSDocument-RootFile.m').read_text(encoding='utf-8')
-chain_method = method(rootfile, '- (void)abortTypesettingOfRootChain')
+asked_method = method(jobs, '- (void)abortTypesettingAskedForHere')
+continue_method = method(jobs, '- (void) continueTypesetRequestOf:(TSDocument *)document')
 fragments = [('complete method:abort', jobs, abort_method), ('complete method:hasRunningJobTask', jobs, running_method),
              ('complete method:abortTypesettingOutputOnly', jobs, stop_method),
              ('complete method:abortAndTrashAUXFiles', document, combined_method),
-             ('complete method:abortTypesettingOfRootChain', rootfile, chain_method)]
+             ('complete method:abortTypesettingAskedForHere', jobs, asked_method),
+             ('complete method:continueTypesetRequestOf', jobs, continue_method)]
 
 PROGRAM = r'''
 #import <Cocoa/Cocoa.h>
@@ -55,27 +56,54 @@ static TestApp *testApp;
 @class Probe;
 // The document class of the production code is the stand-in.
 #define TSDocument Probe
+// The open documents.
+static NSMutableArray *openDocuments;
+@interface Documents : NSObject
++ (instancetype)sharedDocumentController;
+- (NSArray *)documents;
+@end
+@implementation Documents
++ (instancetype)sharedDocumentController { return [self new]; }
+- (NSArray *)documents { return [openDocuments copy]; }
+@end
+#define NSDocumentController Documents
+enum { UserEngine = 100 };
+static const NSInteger TSEngineNotListed = NSIntegerMax;
 @interface Probe : NSObject {
 @public
-    BOOL fileIsTex, doAbort, taskDone, experimentKey;
+    BOOL fileIsTex, doAbort, taskDone, experimentKey, fromAlternate, typesetRequestFromAlternate, _typesetRequestNamed, makeError, typesetContinuously;
     NSUInteger typesetRequest, abortedTypesetRequest;
+    NSInteger _typesetRequestEngine;
+    NSString *_typesetRequestEngineTitle, *_typesetContinuedEngineTitle;
     id outputText;
 }
 @property id readHandle, inputPipe, experimentConsole, texTask, bibTask, indexTask, metaFontTask;
-@property Probe *rootDocument;
+@property (weak) Probe *typesetRequester;
+@property BOOL abortsRootBeforeTrash;
+// The document whose files are trashed: a root found by TSDocument-RootFile.m, which stops it first when asked.
+@property Probe *trashTarget;
+@property NSString *name;
 @end
 @implementation Probe
 - (BOOL)experimentHasKeyWindow { return experimentKey; }
-- (void)killRunningTasks { Record(@"jobs stopped"); self.texTask = nil; }
+- (void)killRunningTasks { Record(self.texTask && self.name ? [@"jobs stopped: " stringByAppendingString:self.name] : @"jobs stopped"); self.texTask = nil; }
 - (void)endConsoleRun { Record(@"console run ended"); }
+- (NSInteger)engineNumberForProgramName:(NSString *)name { return 0; }
+// A request starts here: the production code forgets the requester of an earlier one (checked in the source).
+- (void)doTemporaryJob:(NSInteger)type named:(BOOL)named withError:(BOOL)error runContinuously:(BOOL)continuous
+{
+    self.typesetRequester = nil;
+    self.texTask = @"tex";
+}
 - (void)trashAUXFiles:(id)sender
 {
-    // The files are trashed with no typesetting running along the chain of roots.
-    for (Probe *d = self.rootDocument; d != nil && d != self; d = d.rootDocument)
-        if (d.texTask != nil) { Record(@"aux files trashed, a root running on"); return; }
+    if (self.trashTarget && self.abortsRootBeforeTrash)
+        [self.trashTarget abortTypesettingOutputOnly:NO announcingIdle:NO];
+    // The files are trashed with no typesetting asked for here, nor of the document they belong to, running on.
+    for (Probe *d in openDocuments)
+        if (d.texTask != nil && (d == self || d == self.trashTarget || d.typesetRequester == self)) { Record(@"aux files trashed, typesetting running on"); return; }
     Record(@"aux files trashed");
 }
-- (Probe *)openRootDocument { return self.rootDocument; }
 ABORT
 COMBINED
 @end
@@ -85,6 +113,7 @@ static Probe *NewProbe(BOOL running)
     p->fileIsTex = YES;
     p.experimentConsole = [Experiment new];
     if (running) p.texTask = @"tex";
+    openDocuments = [NSMutableArray arrayWithObject:p];
     events = [NSMutableArray array];
     return p;
 }
@@ -132,21 +161,33 @@ int main(void) { @autoreleasepool {
     p = NewProbe(NO);
     [p abort:button];
     REQUIRE([events isEqual:(@[@"\nProcess aborted\n", @"jobs stopped"])]);
-    // A chapter whose root typesets in a further root, and a chain that comes back to the chapter: every open root
-    // along the chain stops, each once, before the files are trashed.
-    Probe *chapter = NewProbe(NO), *middle = NewProbe(NO), *top = NewProbe(YES);
-    chapter.rootDocument = middle; middle.rootDocument = top; top.rootDocument = chapter;
+    // A chapter typesets in a root, which typesets in a further root: the further root keeps the chapter as the
+    // document the request was made in, also after the root between them closes. The one button of the chapter stops
+    // it, and not a document that typesets for a request of its own.
+    Probe *chapter = NewProbe(NO), *middle = NewProbe(NO), *top = NewProbe(NO), *other = NewProbe(YES);
+    chapter.name = @"chapter"; middle.name = @"middle"; top.name = @"top"; other.name = @"other";
+    [middle continueTypesetRequestOf:chapter];
+    [top continueTypesetRequestOf:middle];
+    REQUIRE(middle.typesetRequester == chapter && top.typesetRequester == chapter && other.typesetRequester == nil);
+    middle.texTask = nil;
+    openDocuments = [NSMutableArray arrayWithObjects:chapter, top, other, nil];
     events = [NSMutableArray array];
     [chapter abortAndTrashAUXFiles:button];
-    REQUIRE([events isEqual:(@[@"jobs stopped", @"jobs stopped", @"\nProcess aborted\n", @"jobs stopped", @"aux files trashed"])]
-            && chapter->doAbort && middle->doAbort && top->doAbort && top.texTask == nil);
+    REQUIRE([events isEqual:(@[@"jobs stopped", @"\nProcess aborted\n", @"jobs stopped: top", @"aux files trashed"])]
+            && top->doAbort && top.texTask == nil && other.texTask != nil && !chapter.abortsRootBeforeTrash);
+    // The files are trashed for a root typesetting for a request of its own: that root stops first.
+    top.texTask = @"tex";
+    chapter.trashTarget = other;
+    events = [NSMutableArray array];
+    [chapter abortAndTrashAUXFiles:button];
+    REQUIRE([events containsObject:@"jobs stopped: other"] && [events.lastObject isEqual:@"aux files trashed"] && other.texTask == nil);
     printf("PASS: the one button stops the tasks and then trashes; Option stops the output only with the console's Abort\n");
 } return 0; }
 '''
 
 
 def run(parts, label):
-    program = PROGRAM.replace('ABORT', parts['abort'] + '\n' + parts['running'] + '\n' + parts['stop']).replace('COMBINED', parts['combined'] + '\n' + parts['chain'])
+    program = PROGRAM.replace('ABORT', parts['abort'] + '\n' + parts['running'] + '\n' + parts['stop']).replace('COMBINED', parts['combined'] + '\n' + parts['asked'] + '\n' + parts['continue'])
     with tempfile.TemporaryDirectory(prefix='texshop-console-abort-trash-') as folder:
         folder = Path(folder)
         (folder / 'test.m').write_text(program, encoding='utf-8')
@@ -163,9 +204,22 @@ setup = method(document, '- (void)setupConsole')
 finder, combine = setup.index('[self addConsoleFinderButton];'), setup.index('[self updateConsoleAbortTrash:nil];')
 assert finder < combine < setup.index('[outputWindow setFrameFromString:') and combine < setup.index('[outputWindow setFrameAutosaveName:'), \
     'FAIL: the console\'s Finder button, then the one button or two, then its saved frame'
+# The files trashed for a root: it stops its typesetting first when the one button asks, in both places where the
+# root is found open (the stand-in trashAUXFiles: above does the same).
+rootfile = (root / 'Sources/Document/TSDocument-RootFile.m').read_text(encoding='utf-8')
+check_root = method(rootfile, '- (BOOL) checkRootFile: (NSString *)nameString forTask:(NSInteger)task')
+live = check_root.split('/*')[0] + ''.join(part.split('*/', 1)[1] for part in check_root.split('/*')[1:] if '*/' in part)
+branches = live.split('task == RootForTrashAUX) {')[1:]
+assert len(branches) == 2 and all(0 <= b.find('if (self.abortsRootBeforeTrash)\n') < b.find('[obj abortTypesettingOutputOnly:NO announcingIdle:NO];')
+                                  < b.find('[obj trashAUXWithAggressiveness:aggressiveTrash];') for b in branches), \
+    'FAIL: a root trashes its files without stopping its typesetting first'
+# Each request made in a document forgets the requester of an earlier one carried on from another file.
+assert jobs.count('\tself.typesetRequester = nil;\n\tvoid *request = (void *)(uintptr_t)(++typesetRequest);') == jobs.count('(++typesetRequest)') == 2, \
+    'FAIL: a request made here keeps the requester of an earlier one'
 print('PASS: the console\'s buttons are set before its saved frame comes back')
+print('PASS: a root stops before its files are trashed; a request made here forgets the requester of an earlier one')
 
-parts = {'abort': abort_method, 'running': running_method, 'stop': stop_method, 'combined': combined_method, 'chain': chain_method}
+parts = {'abort': abort_method, 'running': running_method, 'stop': stop_method, 'combined': combined_method, 'asked': asked_method, 'continue': continue_method}
 result = run(parts, 'production')
 print(result.stdout, end='')
 if result.returncode:
@@ -173,11 +227,12 @@ if result.returncode:
     raise SystemExit('FAIL: Abort or Abort & Trash Aux Files of the console')
 if '--mutations' in sys.argv:
     mutations = {
-        'the one button goes through Abort': ('combined', '[self abortTypesettingOfRootChain];', '[self abort:sender];'),
-        'trashed before the tasks stop': ('combined', '    [self abortTypesettingOfRootChain];\n    [self trashAUXFiles:sender];',
-                                          '    [self trashAUXFiles:sender];\n    [self abortTypesettingOfRootChain];'),
-        'the roots not followed': ('chain', 'document = [document openRootDocument]', 'document = nil'),
-        'the chapter itself not stopped': ('chain', 'document = self;', 'document = [self openRootDocument];'),
+        'the one button goes through Abort': ('combined', '[self abortTypesettingAskedForHere];', '[self abort:sender];'),
+        'trashed before the tasks stop': ('combined', '    [self abortTypesettingAskedForHere];\n    self.abortsRootBeforeTrash = YES;\n    [self trashAUXFiles:sender];',
+                                          '    self.abortsRootBeforeTrash = YES;\n    [self trashAUXFiles:sender];\n    [self abortTypesettingAskedForHere];'),
+        'the roots typesetting for it not stopped': ('asked', '((TSDocument *)document).typesetRequester == self', 'NO'),
+        'the requester of the first root only': ('continue', 'document.typesetRequester ?: document', 'document'),
+        'the root of the files not asked to stop': ('combined', '    self.abortsRootBeforeTrash = YES;\n', ''),
         'the menu key stops the output only': ('abort', 'BOOL outputOnly = ! [sender isKindOfClass:[NSMenuItem class]]\n        && ', 'BOOL outputOnly = '),
         'idle announced by the one button': ('stop', 'if (running || announcingIdle)', 'if (YES)'),
     }
