@@ -3,12 +3,17 @@
 
 With Settings set to sync by search (or search first, or pdfsync), a
 Command-click in the source of the single window moves its Preview to the
-place, as SyncTeX does, and never brings the separate Preview window forward.
-In separate windows the Preview window still comes forward.
+place, as SyncTeX does: the side of the Preview opens when it is folded away,
+and the separate Preview window never comes forward. In separate windows the
+Preview window comes forward. Search sync marks the place with its own mark;
+a short source never makes it search outside the text. pdfsync moves to the
+page, also when the source's path is written with /private/tmp and the root's
+with /tmp.
 
-The production doPreviewSyncWithFilename: and doNewPreviewSyncWithFilename:
-run unchanged in a stand-in document. Its Preview is a recording PDFView
-holding a real two-page PDF drawn with Core Text; nothing is put on screen and
+The production doPreviewSyncWithFilename:, its helpers and
+doNewPreviewSyncWithFilename: run unchanged in a stand-in document. Its Preview
+is a recording PDFView holding a real two-page PDF drawn with Core Text, and a
+real .pdfsync file is read from a private folder. Nothing is put on screen and
 no settings domain is read or written.
 """
 import argparse, subprocess, sys, tempfile
@@ -19,24 +24,20 @@ MUTATIONS = {
     'single-window-skips-sync': (
         '    [(MyPDFKitView *)self.pdfKitWindow.activeView setOldSync: YES];',
         '    if (useFullSplitWindow)\n        return;\n    [(MyPDFKitView *)self.pdfKitWindow.activeView setOldSync: YES];'),
-    'search-brings-preview-window-forward': (
-        '\t\t\t[self.pdfKitWindow.activeView display];\n'
-        '            if (! useFullSplitWindow)\n'
-        '                [self.pdfKitWindow makeKeyAndOrderFront:self];\n'
-        '\t\t\t\n\t\t\t/*\n\t\t\t[self.pdfKitWindow.activeView setIndexForMark: [[self.myPDFKitView document] indexForPage: thePage]];\n'
-        '\t\t\t[self.pdfKitWindow.activeView setBoundsForMark: selectionBounds];\n'
-        '\t\t\t[self.pdfKitWindow.activeView setDrawMark: YES];\n'
-        '\t\t\t[self.pdfKitWindow.activeView goToPage: thePage];\n'
-        '\t\t\t[self.pdfKitWindow.activeView display];\n'
-        '\t\t\t[self.pdfKitWindow makeKeyAndOrderFront:self];',
-        '\t\t\t[self.pdfKitWindow.activeView display];\n'
-        '\t\t\t[self.pdfKitWindow makeKeyAndOrderFront:self];\n'
-        '\t\t\t\n\t\t\t/*\n\t\t\t[self.pdfKitWindow.activeView setIndexForMark: [[self.myPDFKitView document] indexForPage: thePage]];\n'
-        '\t\t\t[self.pdfKitWindow.activeView setBoundsForMark: selectionBounds];\n'
-        '\t\t\t[self.pdfKitWindow.activeView setDrawMark: YES];\n'
-        '\t\t\t[self.pdfKitWindow.activeView goToPage: thePage];\n'
-        '\t\t\t[self.pdfKitWindow.activeView display];\n'
-        '\t\t\t[self.pdfKitWindow makeKeyAndOrderFront:self];'),
+    'single-window-brings-preview-window-forward': (
+        '    if (! useFullSplitWindow)\n        [self.pdfKitWindow makeKeyAndOrderFront: self];\n    else\n        [self revealFullSplitSide: NO];',
+        '    [self.pdfKitWindow makeKeyAndOrderFront: self];'),
+    'folded-preview-stays-folded': (
+        '    else\n        [self revealFullSplitSide: NO];', ''),
+    'range-past-end': (
+        '    NSUInteger end = MIN(middle + window, length - 1);',
+        '    NSUInteger end = middle + window;'),
+    'search-uses-synctex-mark': (
+        '    [(MyPDFKitView *)self.pdfKitWindow.activeView setOldSync: YES];',
+        '    [(MyPDFKitView *)self.pdfKitWindow.activeView setOldSync: NO];'),
+    'source-path-not-standardized': (
+        '\t\tNSString *sourcePath = [fileName stringByStandardizingPath];',
+        '\t\tNSString *sourcePath = fileName;'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -74,13 +75,16 @@ static TestSettings *testSettings;
 @interface MyPDFKitView : PDFView
 @property NSInteger pageShown;
 @property NSInteger marks;
-@property BOOL oldSync;
+@property NSInteger markPage;
+@property NSRect markBounds;
+@property NSInteger oldSyncValue; // -1 until set
 @end
 @implementation MyPDFKitView
 - (void)cancelSearch {}
 - (void)setProtectFind:(BOOL)flag {}
-- (void)setIndexForMark:(NSInteger)index {}
-- (void)setBoundsForMark:(NSRect)bounds {}
+- (void)setOldSync:(BOOL)flag { self.oldSyncValue = flag; }
+- (void)setIndexForMark:(NSInteger)index { self.markPage = index; }
+- (void)setBoundsForMark:(NSRect)bounds { self.markBounds = bounds; }
 - (void)setDrawMark:(BOOL)flag { if (flag) self.marks++; }
 - (void)scrollSyncSelectionToVisible:(id)sender {}
 - (void)goToKitPageNumber:(NSInteger)number { self.pageShown = number - 1; }
@@ -103,7 +107,9 @@ static TestSettings *testSettings;
 }
 @property (strong) RecordingPreviewWindow *pdfKitWindow;
 @property (strong) MyPDFKitView *myPDFKitView;
+@property (strong) NSURL *fileURL;
 @property NSInteger synctexCalls;
+@property NSInteger previewSideOpened;
 - (instancetype)initSingleWindow:(BOOL)single;
 @end
 
@@ -115,7 +121,7 @@ static TestSettings *testSettings;
     return self;
 }
 - (BOOL)isIllustratorPreview { return NO; }
-- (NSURL *)fileURL { return nil; }
+- (void)revealFullSplitSide:(BOOL)source { if (!source) self.previewSideOpened++; }
 - (BOOL)doPreviewSyncTeXWithFilename:(NSString *)fileName andLine:(NSInteger)line andCharacterIndex:(NSUInteger)idx andTextView:(id)aTextView
 {
     self.synctexCalls++;
@@ -124,8 +130,8 @@ static TestSettings *testSettings;
 ''' + methods + r'''
 @end
 
-// Two pages of text that PDFKit can search; each sentence is on one page only.
-static PDFDocument *TwoPagePDF(NSArray<NSString *> *pages)
+// Pages of text that PDFKit can search; each sentence is on one page only.
+static PDFDocument *PDFWithPages(NSArray<NSString *> *pages)
 {
     NSMutableData *data = [NSMutableData data];
     CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
@@ -157,12 +163,29 @@ static void Check(BOOL condition, NSString *what)
     }
 }
 
-int main(void)
+typedef struct { TSDocument *document; MyPDFKitView *preview; } Setup;
+static Setup MakeDocument(BOOL single, PDFDocument *pdf, NSURL *url)
+{
+    TSDocument *document = [[TSDocument alloc] initSingleWindow:single];
+    MyPDFKitView *preview = [[MyPDFKitView alloc] initWithFrame:NSMakeRect(0, 0, 400, 400)];
+    preview.document = pdf;
+    preview.pageShown = -1;
+    preview.markPage = -1;
+    preview.oldSyncValue = -1;
+    document.myPDFKitView = preview;
+    document.pdfKitWindow = [RecordingPreviewWindow new];
+    document.pdfKitWindow.activeView = preview;
+    document.fileURL = url;
+    return (Setup){document, preview};
+}
+
+int main(int argc, char **argv)
 {
     @autoreleasepool {
+        NSString *folder = [NSString stringWithUTF8String:argv[1]];
         NSString *first = @"Quiet harbors keep the morning ferries waiting for the tide.";
         NSString *second = @"Copper lanterns swing above the narrow market street at dusk.";
-        PDFDocument *pdf = TwoPagePDF(@[first, second]);
+        PDFDocument *pdf = PDFWithPages(@[first, second]);
         Check(pdf.pageCount == 2, @"the test PDF has two pages");
         NSString *source = [NSString stringWithFormat:@"\\section{One}\n%@\n\n\\section{Two}\n%@\n", first, second];
         NSTextView *textView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 400)];
@@ -170,38 +193,83 @@ int main(void)
         NSUInteger click = [source rangeOfString:@"narrow market"].location + 3;
         testSettings = [TestSettings new];
 
+        // Search sync and SyncTeX, in both kinds of window.
         for (NSNumber *method in @[@(SEARCHONLY), @(SEARCHFIRST), @(PDFSYNC), @(SYNCTEXFIRST)]) {
             for (NSNumber *single in @[@YES, @NO]) {
                 testSettings.syncMethod = method.integerValue;
-                TSDocument *document = [[TSDocument alloc] initSingleWindow:single.boolValue];
-                MyPDFKitView *preview = [[MyPDFKitView alloc] initWithFrame:NSMakeRect(0, 0, 400, 400)];
-                preview.document = pdf;
-                preview.pageShown = -1;
-                document.myPDFKitView = preview;
-                document.pdfKitWindow = [RecordingPreviewWindow new];
-                document.pdfKitWindow.activeView = preview;
-                [document doPreviewSyncWithFilename:nil andLine:5 andCharacterIndex:click andTextView:textView];
+                Setup s = MakeDocument(single.boolValue, pdf, nil);
+                [s.document doPreviewSyncWithFilename:nil andLine:5 andCharacterIndex:click andTextView:textView];
                 NSString *where = [NSString stringWithFormat:@"method %ld, %@", (long)method.integerValue,
                                    single.boolValue ? @"single window" : @"separate windows"];
                 if (method.integerValue == SYNCTEXFIRST) {
-                    Check(document.synctexCalls == 1, [where stringByAppendingString:@": SyncTeX is asked"]);
-                    Check(preview.pageShown == -1, [where stringByAppendingString:@": no search follows SyncTeX"]);
-                    Check(document.pdfKitWindow.broughtForward == 0, [where stringByAppendingString:@": the window stays"]);
+                    Check(s.document.synctexCalls == 1, [where stringByAppendingString:@": SyncTeX is asked"]);
+                    Check(s.preview.oldSyncValue == NO, [where stringByAppendingString:@": the SyncTeX mark is used"]);
+                    Check(s.preview.pageShown == -1, [where stringByAppendingString:@": no search follows SyncTeX"]);
+                    Check(s.document.pdfKitWindow.broughtForward == 0, [where stringByAppendingString:@": the window stays"]);
                     continue;
                 }
-                Check(document.synctexCalls == 0, [where stringByAppendingString:@": SyncTeX is not asked"]);
+                Check(s.document.synctexCalls == 0, [where stringByAppendingString:@": SyncTeX is not asked"]);
+                Check(s.preview.oldSyncValue == YES, [where stringByAppendingString:@": the search mark is used"]);
                 if (method.integerValue == PDFSYNC) {
-                    // No .pdfsync file: nothing moves, and nothing comes forward.
-                    Check(preview.pageShown == -1, [where stringByAppendingString:@": pdfsync without a file does nothing"]);
-                    Check(document.pdfKitWindow.broughtForward == 0, [where stringByAppendingString:@": pdfsync without a file keeps the window"]);
+                    // No .pdfsync file: nothing moves, nothing opens and nothing comes forward.
+                    Check(s.preview.pageShown == -1, [where stringByAppendingString:@": pdfsync without a file does nothing"]);
+                    Check(s.document.pdfKitWindow.broughtForward == 0 && s.document.previewSideOpened == 0,
+                          [where stringByAppendingString:@": pdfsync without a file keeps the windows"]);
                     continue;
                 }
-                Check(preview.pageShown == 1, [where stringByAppendingString:@": the Preview shows the second page"]);
-                Check(preview.marks == 1, [where stringByAppendingString:@": the place is marked"]);
-                NSInteger forward = single.boolValue ? 0 : 1;
-                Check(document.pdfKitWindow.broughtForward == forward,
+                Check(s.preview.pageShown == 1, [where stringByAppendingString:@": the Preview shows the second page"]);
+                Check(s.preview.marks == 1 && s.preview.markPage == 1 && !NSIsEmptyRect(s.preview.markBounds),
+                      [where stringByAppendingString:@": the place on the second page is marked"]);
+                Check(s.document.pdfKitWindow.broughtForward == (single.boolValue ? 0 : 1),
                       [where stringByAppendingString:single.boolValue ? @": the separate Preview window stays hidden"
                                                                      : @": the Preview window comes forward"]);
+                Check(s.document.previewSideOpened == (single.boolValue ? 1 : 0),
+                      [where stringByAppendingString:single.boolValue ? @": the side of the Preview opens"
+                                                                     : @": nothing else opens"]);
+            }
+        }
+
+        // A short source: every click stays inside the text, and nothing is found or moved.
+        testSettings.syncMethod = SEARCHONLY;
+        for (NSString *text in @[@"a", @"abc\\bye\n", @"0123456789", @"0123456789A"]) {
+            NSTextView *shortView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 400)];
+            shortView.string = text;
+            for (NSUInteger index = 0; index <= text.length; index++) {
+                Setup s = MakeDocument(YES, pdf, nil);
+                @try {
+                    [s.document doPreviewSyncWithFilename:nil andLine:1 andCharacterIndex:index andTextView:shortView];
+                } @catch (NSException *exception) {
+                    Check(NO, [NSString stringWithFormat:@"a click at %lu in a source of %lu characters raises %@",
+                               (unsigned long)index, (unsigned long)text.length, exception.name]);
+                }
+                Check(s.preview.pageShown == -1, @"a short source that is not in the PDF moves nothing");
+            }
+        }
+
+        // pdfsync: a real file beside the root; the source's path may say /private/tmp for /tmp.
+        NSString *rootPath = [folder stringByAppendingPathComponent:@"root.tex"];
+        NSString *chapterPath = [folder stringByAppendingPathComponent:@"chapter.tex"];
+        NSString *sync = @"root\nversion 1\n(chapter\nl 1 3\n)\nl 2 1\ns 1\np 2 100 100\ns 2\np 1 100 100\n";
+        [sync writeToFile:[folder stringByAppendingPathComponent:@"root.pdfsync"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        // The files exist, as they do beside a typeset root; a path is standardized only then.
+        [@"" writeToFile:rootPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        [@"" writeToFile:chapterPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        NSString *spelled = [chapterPath hasPrefix:@"/private/"] ? chapterPath : [@"/private" stringByAppendingString:chapterPath];
+        NSString *rootSpelled = [rootPath hasPrefix:@"/private/"] ? [rootPath substringFromIndex:8] : rootPath;
+        for (NSNumber *single in @[@YES, @NO]) {
+            for (NSNumber *method in @[@(PDFSYNC), @(SEARCHFIRST)]) {
+                testSettings.syncMethod = method.integerValue;
+                Setup s = MakeDocument(single.boolValue, pdf, [NSURL fileURLWithPath:rootSpelled]);
+                NSTextView *chapterView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 400)];
+                chapterView.string = @"Words that are not in the PDF at all, here.\n\n\nMore of them.\n";
+                [s.document doPreviewSyncWithFilename:spelled andLine:3 andCharacterIndex:5 andTextView:chapterView];
+                NSString *where = [NSString stringWithFormat:@"pdfsync, method %ld, %@", (long)method.integerValue,
+                                   single.boolValue ? @"single window" : @"separate windows"];
+                Check(s.preview.pageShown == 1, [where stringByAppendingString:@": the Preview shows the page of the chapter's line"]);
+                Check(s.document.pdfKitWindow.broughtForward == (single.boolValue ? 0 : 1),
+                      [where stringByAppendingString:@": only the separate Preview window comes forward"]);
+                Check(s.document.previewSideOpened == (single.boolValue ? 1 : 0),
+                      [where stringByAppendingString:@": the side of the Preview opens in the single window"]);
             }
         }
     }
@@ -224,7 +292,10 @@ with tempfile.TemporaryDirectory(prefix='single-window-search-sync-') as temp:
     if compile.returncode:
         sys.stderr.write(compile.stderr)
         sys.exit(2)
-    run = subprocess.run([str(binary)], capture_output=True, text=True, env={'TMPDIR': str(temp) + '/', 'HOME': str(temp)})
+    work = temp / 'work'
+    work.mkdir()
+    run = subprocess.run([str(binary), str(work)], capture_output=True, text=True,
+                         env={'TMPDIR': str(temp) + '/', 'HOME': str(temp)})
     sys.stdout.write(run.stdout)
     sys.stderr.write(run.stderr)
     sys.exit(run.returncode)
