@@ -6,7 +6,7 @@ in `3rdparty/`.
 
 | Component | Version | Used files | Upstream |
 | --- | --- | --- | --- |
-| Sparkle | 2.10.1 (2065) | `Frameworks/Sparkle.framework` | [2.10.1](https://github.com/sparkle-project/Sparkle/releases/tag/2.10.1) |
+| Sparkle | 2.11.0 (2068) | `Frameworks/Sparkle.framework` | [2.11.0](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0) |
 | OgreKit | 2.1.12 | `Frameworks/OgreKit.framework` | [2.1.12](https://github.com/sonoisa/OgreKit/tree/2.1.12) |
 | Onigmo | 6.2.0 | Embedded in OgreKit | [6.2.0](https://github.com/k-takata/Onigmo/releases/tag/Onigmo-6.2.0) |
 | zlib | 1.4 | `3rdparty/zlib/libz.a` | [1.4](https://github.com/madler/zlib/releases/tag/v1.4) |

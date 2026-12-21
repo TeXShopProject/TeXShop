@@ -1,6 +1,6 @@
 # TeXShopProject updates
 
-TeXShop 5.59 uses Sparkle 2.10.1, with the framework kept in `Frameworks/Sparkle.framework`.
+TeXShop uses Sparkle 2.11.0, with the framework kept in `Frameworks/Sparkle.framework`. TeXShop 5.59 through 6.01 RC3 shipped Sparkle 2.10.1.
 
 The feed is https://texshop.app/appcast.xml. It is part of the website deployed from `website/` by the manual **Publish website** GitHub Actions workflow. Edit website sources in this repository, commit and push after review, then run that workflow. GitHub Pages must be configured to use GitHub Actions. Site URL: https://texshop.app/.
 
@@ -16,7 +16,7 @@ Prepare a beta with `--prerelease NOTES.md`, where the notes are the Markdown bo
 
 The new EdDSA public key is embedded in `Resources/Info.plist`. Its private key is stored in the maintainer's login Keychain under account `TeXShopProject`; an owner-only backup is kept outside the repository. Never commit or upload that backup. No signing private key is required for website deployment.
 
-Use the official Sparkle 2.10.1 tools from https://github.com/sparkle-project/Sparkle/releases/tag/2.10.1. The release archive `Sparkle-2.10.1.tar.xz` has SHA-256 `1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27`.
+Use the official Sparkle 2.11.0 tools from https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0. The release archive `Sparkle-2.11.0.tar.xz` has SHA-256 `34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e`.
 
 ## Prepare a release
 
