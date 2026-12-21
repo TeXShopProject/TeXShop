@@ -574,6 +574,8 @@ enum RootCommand
 // The document the request this one typesets for was made in, when a root typesets for another file, however
 // far along the roots (continueTypesetRequestOf:); nil: a request made here.
 @property (weak) TSDocument              *typesetRequester;
+// The requester continueTypesetRequestOf: hands to the request it makes, taken when the request is accepted.
+@property (weak) TSDocument              *typesetRequesterNext;
 @property (retain)  NSDate              *pdfLastModDate;
 @property (retain) NSTimer             *pdfRefreshTimer;
 @property (retain) id                  pdfActivity;

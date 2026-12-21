@@ -305,8 +305,10 @@ for(NSString *key in enu)
 	
 	[self killRunningTasks];
 	// A new request: the saves of earlier ones no longer start anything (saveFinished:).
-	// A request made here; continueTypesetRequestOf: names the document of a request carried on from another file.
-	self.typesetRequester = nil;
+	// The document the request was made in: nil here; continueTypesetRequestOf: names the one of a request carried
+	// on from another file, before a save that ends at once hands it on to a further root.
+	self.typesetRequester = self.typesetRequesterNext;
+	self.typesetRequesterNext = nil;
 	void *request = (void *)(uintptr_t)(++typesetRequest);
 	[self beginScriptTypesetRun:scriptRequest];
 	typesetRequestFromAlternate = alternate;
@@ -410,8 +412,10 @@ for(NSString *key in enu)
 
 	[self killRunningTasks];
 	// A new request: the saves of earlier ones no longer start anything (saveFinished:).
-	// A request made here; continueTypesetRequestOf: names the document of a request carried on from another file.
-	self.typesetRequester = nil;
+	// The document the request was made in: nil here; continueTypesetRequestOf: names the one of a request carried
+	// on from another file, before a save that ends at once hands it on to a further root.
+	self.typesetRequester = self.typesetRequesterNext;
+	self.typesetRequesterNext = nil;
 	void *request = (void *)(uintptr_t)(++typesetRequest);
 	[self beginScriptTypesetRun:scriptRequest];
 	typesetRequestFromAlternate = alternate;
@@ -2351,11 +2355,12 @@ if (! named) {
 	}
 	fromAlternate = document->typesetRequestFromAlternate;
 	_typesetContinuedEngineTitle = title;
-	// The document the request was made in, also when it comes along a chain of roots.
-	TSDocument *requester = document.typesetRequester ?: document;
+	// The document the request was made in, also along a chain of roots; taken only if the request is accepted, so
+	// a request refused here leaves the requester of the one running.
+	self.typesetRequesterNext = document.typesetRequester ?: document;
 	[self doTemporaryJob:engine named:document->_typesetRequestNamed withError:document->makeError
 		 runContinuously:document->typesetContinuously];
-	self.typesetRequester = requester;
+	self.typesetRequesterNext = nil;
 }
 
 // The names a % !TEX TS-program line may give besides the engines in ~/Library/TeXShop/Engines.

@@ -104,7 +104,8 @@ static NSMutableArray<NSString *> *runs;
 @property (strong) TSDocument *root;
 @property (strong) Text *textView;
 @property id texTask;
-@property (weak) TSDocument *typesetRequester;
+@property (weak) TSDocument *typesetRequester, *typesetRequesterNext;
+@property BOOL replacing;
 @property NSMutableArray *pendingSaves;
 @property BOOL edited, untitled, automaticCorrection, directRootCommand;
 @property NSInteger numberingCorrection;
@@ -116,7 +117,7 @@ static NSMutableArray<NSString *> *runs;
 @end
 BUILTIN
 @implementation TSDocument
-- (BOOL)isBeingReplacedIn { return NO; }
+- (BOOL)isBeingReplacedIn { return self.replacing; }
 - (NSURL *)fileURL { return self.untitled ? nil : [NSURL fileURLWithPath:[@"/tmp/" stringByAppendingString:self.name]]; }
 - (BOOL)isDocumentEdited { return self.edited; }
 - (BOOL)experimentHasKeyWindow { return NO; }
@@ -288,6 +289,16 @@ int main(int argc, char **argv) { @autoreleasepool {
     main = Doc(@"main.tex", @"", LatexEngine); main.root = top;
     child = Doc(@"child.tex", lua, LuaLaTeX); child.root = main;
     EXPECT(Run(^{ [child doLatex:nil]; }), @"top.tex 2 latex 100");
+    // Each root keeps the document the request was made in, also when the save of the root between ends at once
+    // and hands the request on before the root between returns (Abort & Trash Aux Files of the console).
+    REQUIRE(main.typesetRequester == child && top.typesetRequester == child && child.typesetRequester == nil);
+    // A request made in the root itself forgets it; a request the root refuses (a Replace All in it) leaves it.
+    EXPECT(Run(^{ [top doTypeset:nil]; }), @"top.tex 1 tex 100");
+    REQUIRE(top.typesetRequester == nil);
+    top.replacing = YES;
+    [top continueTypesetRequestOf:main];
+    REQUIRE(top.typesetRequester == nil && top.typesetRequesterNext == nil);
+    top.replacing = NO;
     EXPECT(Run(^{ [child doTypeset:nil]; }), @"top.tex 1 tex 100");
 
     // Each document keeps its own request: LaTeX asked for in one while the other typesets.
@@ -388,6 +399,9 @@ if '--mutations' in sys.argv:
         'buttons and script commands are not named': ('- (void) doJobForScript:(NSInteger)type withError:(BOOL)error runContinuously:(BOOL)continuous',
                                                       'named:YES withError', 'named:NO withError'),
         'the plain TeX button changes the toolbar': ('- (void) doTexTemp: sender', 'doJobForScript:TexEngine', 'doJob:TexEngine'),
+        'the requester taken after a save that ends at once': (CONTINUE, '\tself.typesetRequesterNext = document.typesetRequester ?: document;\n\t[self doTemporaryJob:engine named:document->_typesetRequestNamed withError:document->makeError\n\t\t runContinuously:document->typesetContinuously];\n\tself.typesetRequesterNext = nil;',
+                                                                '\t[self doTemporaryJob:engine named:document->_typesetRequestNamed withError:document->makeError\n\t\t runContinuously:document->typesetContinuously];\n\tself.typesetRequester = document.typesetRequester ?: document;'),
+        'the requester of a refused request taken': (CONTINUE, '\tself.typesetRequesterNext = nil;\n}', '\tif (self.typesetRequesterNext) self.typesetRequester = self.typesetRequesterNext;\n\tself.typesetRequesterNext = nil;\n}'),
         'the root decides the name again': (CONTINUE, 'named:document->_typesetRequestNamed', 'named:NO'),
         'the root takes no Alternate': (CONTINUE, 'fromAlternate = document->typesetRequestFromAlternate;', 'fromAlternate = NO;'),
         'the root loses the interaction': (CONTINUE, 'runContinuously:document->typesetContinuously', 'runContinuously:NO'),

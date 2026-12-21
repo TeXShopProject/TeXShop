@@ -78,22 +78,29 @@ static const NSInteger TSEngineNotListed = NSIntegerMax;
     id outputText;
 }
 @property id readHandle, inputPipe, experimentConsole, texTask, bibTask, indexTask, metaFontTask;
-@property (weak) Probe *typesetRequester;
+@property (weak) Probe *typesetRequester, *typesetRequesterNext;
 @property BOOL abortsRootBeforeTrash;
 // The document whose files are trashed: a root found by TSDocument-RootFile.m, which stops it first when asked.
 @property Probe *trashTarget;
 @property NSString *name;
+@property Probe *furtherRoot;
 @end
 @implementation Probe
 - (BOOL)experimentHasKeyWindow { return experimentKey; }
 - (void)killRunningTasks { Record(self.texTask && self.name ? [@"jobs stopped: " stringByAppendingString:self.name] : @"jobs stopped"); self.texTask = nil; }
 - (void)endConsoleRun { Record(@"console run ended"); }
 - (NSInteger)engineNumberForProgramName:(NSString *)name { return 0; }
-// A request starts here: the production code forgets the requester of an earlier one (checked in the source).
+// A request starts here as in the production code (checked in the source): it takes the requester handed to it, and
+// a save that ends at once hands it on to a further root before this returns.
 - (void)doTemporaryJob:(NSInteger)type named:(BOOL)named withError:(BOOL)error runContinuously:(BOOL)continuous
 {
-    self.typesetRequester = nil;
+    self.typesetRequester = self.typesetRequesterNext;
+    self.typesetRequesterNext = nil;
     self.texTask = @"tex";
+    if (self.furtherRoot) {
+        self.texTask = nil;
+        [self.furtherRoot continueTypesetRequestOf:self];
+    }
 }
 - (void)trashAUXFiles:(id)sender
 {
@@ -166,10 +173,9 @@ int main(void) { @autoreleasepool {
     // it, and not a document that typesets for a request of its own.
     Probe *chapter = NewProbe(NO), *middle = NewProbe(NO), *top = NewProbe(NO), *other = NewProbe(YES);
     chapter.name = @"chapter"; middle.name = @"middle"; top.name = @"top"; other.name = @"other";
+    middle.furtherRoot = top;
     [middle continueTypesetRequestOf:chapter];
-    [top continueTypesetRequestOf:middle];
-    REQUIRE(middle.typesetRequester == chapter && top.typesetRequester == chapter && other.typesetRequester == nil);
-    middle.texTask = nil;
+    REQUIRE(middle.typesetRequester == chapter && top.typesetRequester == chapter && other.typesetRequester == nil && top.texTask != nil);
     openDocuments = [NSMutableArray arrayWithObjects:chapter, top, other, nil];
     events = [NSMutableArray array];
     [chapter abortAndTrashAUXFiles:button];
@@ -214,8 +220,8 @@ assert len(branches) == 2 and all(0 <= b.find('if (self.abortsRootBeforeTrash)\n
                                   < b.find('[obj trashAUXWithAggressiveness:aggressiveTrash];') for b in branches), \
     'FAIL: a root trashes its files without stopping its typesetting first'
 # Each request made in a document forgets the requester of an earlier one carried on from another file.
-assert jobs.count('\tself.typesetRequester = nil;\n\tvoid *request = (void *)(uintptr_t)(++typesetRequest);') == jobs.count('(++typesetRequest)') == 2, \
-    'FAIL: a request made here keeps the requester of an earlier one'
+assert jobs.count('\tself.typesetRequester = self.typesetRequesterNext;\n\tself.typesetRequesterNext = nil;\n\tvoid *request = (void *)(uintptr_t)(++typesetRequest);') \
+    == jobs.count('(++typesetRequest)') == 2, 'FAIL: a request made here keeps the requester of an earlier one'
 print('PASS: the console\'s buttons are set before its saved frame comes back')
 print('PASS: a root stops before its files are trashed; a request made here forgets the requester of an earlier one')
 
@@ -232,6 +238,7 @@ if '--mutations' in sys.argv:
                                           '    self.abortsRootBeforeTrash = YES;\n    [self trashAUXFiles:sender];\n    [self abortTypesettingAskedForHere];'),
         'the roots typesetting for it not stopped': ('asked', '((TSDocument *)document).typesetRequester == self', 'NO'),
         'the requester of the first root only': ('continue', 'document.typesetRequester ?: document', 'document'),
+        'the requester taken after the request': ('continue', '\tself.typesetRequesterNext = document.typesetRequester ?: document;\n', ''),
         'the root of the files not asked to stop': ('combined', '    self.abortsRootBeforeTrash = YES;\n', ''),
         'the menu key stops the output only': ('abort', 'BOOL outputOnly = ! [sender isKindOfClass:[NSMenuItem class]]\n        && ', 'BOOL outputOnly = '),
         'idle announced by the one button': ('stop', 'if (running || announcingIdle)', 'if (YES)'),
