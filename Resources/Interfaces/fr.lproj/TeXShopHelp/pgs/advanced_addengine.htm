@@ -61,7 +61,7 @@ xelatex  -file-line-error -synctex=1 "$1"</pre>
 <dl>
 <dt><code>$1</code></dt><dd>Le nom du fichier source avec son extension, sans son dossier, par exemple <code>main.tex</code>. Un script qui change de dossier doit d’abord noter le chemin complet, par exemple sous la forme <code>"$PWD/$1"</code>. Dans un projet, il s’agit du fichier racine.</dd>
 <dt><code>$2</code></dt><dd>La suite d’une ligne <code>% !TEX parameter = …</code> placée en haut du fichier source (du fichier racine), avec plusieurs options séparées par des espaces, par exemple <code>% !TEX parameter = -shell-escape</code>. Sans une telle ligne, c’est une espace unique.</dd>
-<dt><code>$3</code></dt><dd>Le dossier indiqué dans le champ « Moteurs TeX » de Réglages › Composition › Chemins, ou le dossier indiqué dans « Seconds moteurs TeX » lorsque le document contient la ligne <code>% !TEX useAlternatePath</code>.</dd>
+<dt><code>$3</code></dt><dd>La valeur du champ « Moteurs TeX » de Réglages › Composition › Chemins (plusieurs dossiers séparés par des deux-points, le cas échéant), ou le dossier indiqué dans « Seconds moteurs TeX » lorsque le document contient la ligne <code>% !TEX useAlternatePath</code>.</dd>
 </dl>
 <p>Quand le moteur se termine, TeXShop ouvre dans la fenêtre d’aperçu le fichier PDF portant le nom du fichier source et l’extension <code>.pdf</code>, s’il existe, et défile jusqu’à l’endroit affiché avant la composition. Un script qui produit un autre résultat peut indiquer ce qu’il faut afficher avec les lignes suivantes, écrites n’importe où dans le moteur, dans un commentaire de son langage :</p>
 <table>

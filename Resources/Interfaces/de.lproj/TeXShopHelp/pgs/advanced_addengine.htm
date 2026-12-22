@@ -61,7 +61,7 @@ xelatex  -file-line-error -synctex=1 "$1"</pre>
 <dl>
 <dt><code>$1</code></dt><dd>Der Name der Quelltextdatei mit Endung, ohne Ordner, etwa <code>main.tex</code>. Ein Skript, das in einen anderen Ordner wechselt, muss sich vorher den vollständigen Pfad merken, zum Beispiel als <code>"$PWD/$1"</code>. In einem Projekt ist dies die Hauptdatei.</dd>
 <dt><code>$2</code></dt><dd>Der Rest einer Zeile <code>% !TEX parameter = …</code> am Anfang des Quelltexts (der Hauptdatei), mit mehreren Optionen durch Leerzeichen getrennt, zum Beispiel <code>% !TEX parameter = -shell-escape</code>. Ohne eine solche Zeile ist es ein einzelnes Leerzeichen.</dd>
-<dt><code>$3</code></dt><dd>Der Ordner im Feld „TeX-Engines“ unter Einstellungen › Satz › Pfade, oder der Ordner unter „Zweite TeX-Engines“, wenn das Dokument die Zeile <code>% !TEX useAlternatePath</code> enthält.</dd>
+<dt><code>$3</code></dt><dd>Der Wert des Felds „TeX-Engines“ unter Einstellungen › Satz › Pfade (bei mehreren Ordnern durch Doppelpunkte getrennt), oder der Ordner unter „Zweite TeX-Engines“, wenn das Dokument die Zeile <code>% !TEX useAlternatePath</code> enthält.</dd>
 </dl>
 <p>Wenn die Engine endet, öffnet TeXShop die PDF-Datei mit dem Namen der Quelltextdatei und der Endung <code>.pdf</code> im Vorschaufenster, sofern es sie gibt, und blättert an die Stelle, die vor dem Setzen angezeigt wurde. Ein Skript, das andere Ausgaben erzeugt, kann mit den folgenden Zeilen festlegen, was angezeigt wird; sie stehen an beliebiger Stelle der Engine in einem Kommentar ihrer Sprache:</p>
 <table>
