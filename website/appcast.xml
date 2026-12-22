@@ -3,29 +3,29 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <item>
-      <title>TeXShop 6.01 RC4</title>
-      <pubDate>Mon, 21 Dec 2026 11:33:07 +0000</pubDate>
-      <sparkle:version>4714</sparkle:version>
-      <sparkle:shortVersionString>6.01 RC4</sparkle:shortVersionString>
+      <title>TeXShop 6.01 RC5</title>
+      <pubDate>Tue, 22 Dec 2026 13:59:04 +0000</pubDate>
+      <sparkle:version>4739</sparkle:version>
+      <sparkle:shortVersionString>6.01 RC5</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <sparkle:channel>prerelease</sparkle:channel>
-      <description xml:lang="en" sparkle:format="markdown">This is the fourth **release candidate** of TeXShop 6.01, for testing before the release. TeXShop 6.00 remains the current release. Please keep a copy of 6.00 if you depend on TeXShop for daily work. See [What's New in TeXShop 6](https://texshop.app/whats-new.html) for an overview.
+      <description xml:lang="en" sparkle:format="markdown">This is the fifth **release candidate** of TeXShop 6.01, for testing before the release. TeXShop 6.00 remains the current release. Please keep a copy of 6.00 if you depend on TeXShop for daily work. See [What's New in TeXShop 6](https://texshop.app/whats-new.html) for an overview.
 
 ## Installation
 
-If you use TeXShop 6.00 or a 6.01 prerelease with `Settings › Updates › Update to prereleases when available` on, TeXShop offers this release candidate through its automatic updates. Otherwise download `TeXShop-6.01-rc.4.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
+If you use TeXShop 6.00 or a 6.01 prerelease with `Settings › Updates › Update to prereleases when available` on, TeXShop offers this release candidate through its automatic updates. Otherwise download `TeXShop-6.01-rc.5.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
 
-## Changes since 6.01 RC3
+## Changes since 6.01 RC4
 
-- Added `⌘← Moves To` to `Settings › Editor`. With `End of Indent, Then Start of Line` or `End of Indent and Start of Line in Turn`, ⌘← in a line indented with spaces or tabs moves first to the end of the indent. The default, `Start of Line`, keeps the earlier behavior.
-- Added `Trash aux files when aborting typesetting` to `Settings › Console`. When it is on, the `Abort` and `Trash Aux Files` buttons of the console become one button, `Abort &amp; Trash Aux Files`, which stops typesetting and then trashes the auxiliary files. It is off by default.
-- On macOS 26 and later, the buttons of the console now stand slightly inside their row, so that their lower edges no longer touch the output ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
-- Fixed an issue where Command-click in the source did not sync to the Preview in the single window of the source and the Preview when `Settings › Typesetting › Sync Method` was not SyncTeX. Reported by [xyh-cosmo](https://github.com/xyh-cosmo) ([#118](https://github.com/TeXShopProject/TeXShop/issues/118)).
-- Fixed an issue where the shortcut of `Typeset › Abort Typesetting` (⌃⌥⌘A) stopped only the output of the console, not the typesetting.
+- `TeX Engines` and `Ghostscript` in `Settings › Typesetting › Paths` can again list several folders separated by colons, such as `~/bin:/Library/TeX/texbin`. The earlier folders come first, both for engine files and latexmk and for LaTeX, BibTeX and the other programs that TeXShop runs itself. Reported by [jccollins](https://github.com/jccollins) ([#119](https://github.com/TeXShopProject/TeXShop/issues/119)).
+- Updated the bundled Sparkle, which checks for and installs updates, to 2.11.0, which includes security fixes.
+- Updated the bundled SyncTeX parser to the latest version in TeX Live.
+- Fixed an issue where `File › Open Style File...` could not open a style file whose path contains a space.
+- Fixed an issue where the AppleScript commands `latex` and `tex` did not create a PDF when `Settings › Typesetting › Typesetting Method` was `Via DVI`.
 
 See the [release notes](https://texshop.app/release-notes.html#v6.01) for all changes since 6.00.</description>
-      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-rc.4</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.01-rc.4/TeXShop-6.01-rc.4.zip" length="80946861" type="application/octet-stream" sparkle:edSignature="nAxm6bFiXSOn4m1ROkf9iLUio1+lrLUl26HnTEgRWQSChCfG7f2+GJVqM40lpi/GWqqEo/pCJ0sa4KmtT3ZAAA=="></enclosure>
+      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-rc.5</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.01-rc.5/TeXShop-6.01-rc.5.zip" length="80958395" type="application/octet-stream" sparkle:edSignature="AHyYz7Qx1xbY0WIZVAGunJf3NX0bOc5WMCMxTUdTzW5fFFosk6vAjuOffe/Xik/y6441j3d4VENC96hRp7isAA=="></enclosure>
     </item>
     <item>
       <title>TeXShop 6.00</title>
@@ -432,6 +432,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい設定画面、LaTeX
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: VoOPF0qfvOCxn9LCfIqMbOgzhJicHHpUNbZDp50Jql4iiWh1ZbkTYHd/v3JpT/XiVSTjQGifi+TApy++R1jTAQ==
-length: 60536
+edSignature: fdcpFSPyN1kszeUAsxmTS1E9hyJZmvJG8T7AI2UP5OjrCwzB9aFQmnuOln3pCKh9vOWQJaozCdwDOAza7KuYAA==
+length: 60174
 -->
