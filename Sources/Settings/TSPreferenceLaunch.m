@@ -48,7 +48,9 @@ static void TSPreferencesReplaceRetiredValues(NSUserDefaults *defaults, NSDictio
         [defaults removeObjectForKey:OldAutoReloadExternalPDFKey];
     NSCharacterSet *spaces = NSCharacterSet.whitespaceAndNewlineCharacterSet;
     id binPath = savedSettings[TetexBinPath];
-    if ([binPath isKindOfClass:NSString.class] && [[binPath stringByTrimmingCharactersInSet:spaces].stringByStandardizingPath isEqualToString:@"/usr/texbin"])
+    // A value that lists several folders (#119) is left as it is.
+    if ([binPath isKindOfClass:NSString.class] && ![binPath containsString:@":"] &&
+        [[binPath stringByTrimmingCharactersInSet:spaces].stringByStandardizingPath isEqualToString:@"/usr/texbin"])
         [defaults setObject:@"/Library/TeX/texbin" forKey:TetexBinPath];
     for (NSString *key in @[KpsetoolKey, HtmlHomeKey]) {
         id value = savedSettings[key];

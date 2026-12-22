@@ -61,7 +61,7 @@ xelatex  -file-line-error -synctex=1 "$1"</pre>
 <dl>
 <dt><code>$1</code></dt><dd>El nombre del archivo fuente con su extensión, sin su carpeta, por ejemplo <code>main.tex</code>. Un script que cambie a otra carpeta debe anotar antes la ruta completa, por ejemplo como <code>"$PWD/$1"</code>. En un proyecto, es el archivo raíz.</dd>
 <dt><code>$2</code></dt><dd>El resto de una línea <code>% !TEX parameter = …</code> situada al principio del archivo fuente (archivo raíz), con varias opciones separadas por espacios, por ejemplo <code>% !TEX parameter = -shell-escape</code>. Sin esa línea, es un único espacio.</dd>
-<dt><code>$3</code></dt><dd>La carpeta del campo «Motores TeX» de Ajustes › Composición › Rutas, o la carpeta de «Segundos motores TeX» cuando el documento contiene la línea <code>% !TEX useAlternatePath</code>.</dd>
+<dt><code>$3</code></dt><dd>El valor del campo «Motores TeX» de Ajustes › Composición › Rutas (con varias carpetas separadas por dos puntos, si las hay), o la carpeta de «Segundos motores TeX» cuando el documento contiene la línea <code>% !TEX useAlternatePath</code>.</dd>
 </dl>
 <p>Cuando el motor termina, TeXShop abre en la ventana de vista previa el archivo PDF con el nombre del archivo fuente y la extensión <code>.pdf</code>, si existe, y se desplaza al lugar que se mostraba antes de componer. Un script que produzca otra salida puede indicar qué mostrar con las líneas siguientes, escritas en cualquier parte del motor dentro de un comentario de su lenguaje:</p>
 <table>

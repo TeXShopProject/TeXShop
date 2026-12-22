@@ -975,7 +975,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-text-statistics-') as tmp:
     (tmp / 'probe.m').write_text(program, encoding='utf-8')
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-licucore', '-I', str(tmp), *include_args(root), '-I', str(root / 'Tests'),
                     str(tmp / 'probe.m'), *(str(tmp / n) for n in ('TSStatusBarCounting.m', 'TSSourceStatusBar.m', 'TSTextStatistics.m',
-                    'TSTextStatisticsPopover.m', 'TSDocumentWindowGlass.m', 'NSString-Extras.m')), '-o', str(tmp / 'probe')], check=True)
+                    'TSTextStatisticsPopover.m', 'TSDocumentWindowGlass.m', 'NSString-Extras.m')),
+                    # The popover looks for detex in the folders of the TeX setting (#119).
+                    str(root / 'Sources/Typesetting/TSSearchPath.m'), '-o', str(tmp / 'probe')], check=True)
     if args.images:
         args.images.mkdir(parents=True, exist_ok=True)
     for lang in ('Base', 'ja'):

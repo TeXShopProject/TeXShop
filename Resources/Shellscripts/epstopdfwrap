@@ -4,11 +4,8 @@
 # By Richard Koch, Oct 4, 2001, following similar code by
 # Gerben Wierda
 
-set mygspath = "$argv[2]"
-if (-x "${mygspath}/gs") then
-	setenv PATH "${mygspath}:${PATH}"
-	rehash
-endif
+# TeXShop gives the PATH: the PATH it was started with, then the TeX and the Ghostscript folders of
+# Settings, each in the order written. The folder arguments are no longer used.
 
 set filename = "$argv[4]"
 set epstopdfname = "$argv[3]"

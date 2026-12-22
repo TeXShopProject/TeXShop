@@ -274,7 +274,8 @@
 		displayPackageHelpTask = nil;
 	}
 	
-	binPath = [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath];
+	// The first folder of the TeX setting, which may list several (#119), that has texdoc.
+	binPath = TSFolderWithProgram(TSTeXFolders(), @"texdoc");
 	enginePath = [binPath stringByAppendingPathComponent:@"texdoc"];
 	// No folder set, or no texdoc that can run in it (no TeX installed, another folder set).
 	if (binPath.length == 0 || ![[NSFileManager defaultManager] isExecutableFileAtPath:enginePath]) {
@@ -287,7 +288,7 @@
 	// texdoc is a texlua script (#!/usr/bin/env texlua): the texlua of the same TeX installation must come first,
 	// or another one on the PATH looks for texdoc's library in its own tree and fails. The places where package
 	// managers and /etc/paths put programs come last.
-	path = TSComposeSearchPath(@[[TSPathSegment folder:binPath], [TSPathSegment inheritedPath:[env objectForKey:@"PATH"]],
+	path = TSComposeSearchPath(@[[TSPathSegment folders:TSTeXFolders()], [TSPathSegment inheritedPath:[env objectForKey:@"PATH"]],
 	                             [TSPathSegment folders:TSFallbackSearchFolders(TSSystemPathFoldersOfThisMac())]]);
  	[env setObject: path forKey: @"PATH"];
 
@@ -427,7 +428,8 @@
 				kpsetool = @"kpsewhich -progname=latex";
 			}
 			[SUD setObject:target forKey:LastStyNameKey];
-			NSString* cmdLine = [NSString stringWithFormat:@"%@ PATH=%@:$PATH; open `%@ \"%@\"`", cd, [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath], kpsetool, target];
+			// The TeX folders, in the order of the setting (#119), come first, quoted; the path found is one argument.
+			NSString* cmdLine = [NSString stringWithFormat:@"%@ %@open \"$(%@ \"%@\")\"", cd, TSShellPathAssignment(TSTeXFolders()), kpsetool, target];
 			
 			char str[1024];
 			FILE *fp;

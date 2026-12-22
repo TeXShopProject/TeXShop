@@ -147,3 +147,42 @@ NSString *_Nullable TSFindProgram(NSString *name, NSArray<NSString *> *folders, 
     }
     return nil;
 }
+
+NSArray<NSString *> *TSSettingFolders(NSString *_Nullable value, NSString *home)
+{
+    NSMutableOrderedSet<NSString *> *folders = [NSMutableOrderedSet orderedSet];
+    for (NSString *element in [value ?: @"" componentsSeparatedByString:@":"]) {
+        NSString *folder = TSExpandTildeWithHome(element, home);
+        if ([folder hasPrefix:@"/"])
+            [folders addObject:folder.stringByStandardizingPath];
+    }
+    return folders.array;
+}
+
+NSString *TSFolderWithProgram(NSArray<NSString *> *folders, NSString *name)
+{
+    for (NSString *folder in folders)
+        if (TSIsRunnableFile([folder stringByAppendingPathComponent:name]))
+            return folder;
+    return folders.firstObject ?: @"";
+}
+
+NSString *TSProgramInFolders(NSArray<NSString *> *folders, NSString *name)
+{
+    if (folders.count == 0)
+        return [@"/" stringByAppendingString:name];
+    return [TSFolderWithProgram(folders, name) stringByAppendingPathComponent:name];
+}
+
+NSString *TSSettingPathString(NSArray<NSString *> *folders)
+{
+    return [folders componentsJoinedByString:@":"];
+}
+
+NSString *TSShellPathAssignment(NSArray<NSString *> *folders)
+{
+    if (folders.count == 0)
+        return @"";
+    NSString *quoted = [TSSettingPathString(folders) stringByReplacingOccurrencesOfString:@"'" withString:@"'\\''"];
+    return [NSString stringWithFormat:@"PATH='%@':$PATH; ", quoted];
+}

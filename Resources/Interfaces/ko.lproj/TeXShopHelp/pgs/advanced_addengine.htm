@@ -61,7 +61,7 @@ xelatex  -file-line-error -synctex=1 "$1"</pre>
 <dl>
 <dt><code>$1</code></dt><dd>폴더를 뺀, 확장자가 붙은 소스 파일 이름(예: <code>main.tex</code>). 다른 폴더로 이동하는 스크립트는 먼저 <code>"$PWD/$1"</code>처럼 전체 경로를 기록해 두어야 합니다. 프로젝트에서는 루트 파일입니다.</dd>
 <dt><code>$2</code></dt><dd>소스(루트 파일) 첫머리 근처에 있는 <code>% !TEX parameter = …</code> 줄의 나머지 부분. 플래그가 여럿이면 공백으로 구분합니다(예: <code>% !TEX parameter = -shell-escape</code>). 이런 줄이 없으면 공백 하나입니다.</dd>
-<dt><code>$3</code></dt><dd>설정 › 조판 › 경로의 TeX 엔진 필드에 있는 폴더. 문서에 <code>% !TEX useAlternatePath</code> 줄이 있으면 두 번째 TeX 엔진 필드에 있는 폴더입니다.</dd>
+<dt><code>$3</code></dt><dd>설정 › 조판 › 경로의 TeX 엔진 필드의 값(여러 폴더를 적은 경우 콜론으로 구분된 그대로). 문서에 <code>% !TEX useAlternatePath</code> 줄이 있으면 두 번째 TeX 엔진 필드에 있는 폴더입니다.</dd>
 </dl>
 <p>엔진이 끝나면 TeXShop은 소스와 이름이 같고 확장자가 <code>.pdf</code>인 PDF 파일이 있을 때 그 파일을 미리보기 윈도우에서 열고, 조판 전에 보이던 곳으로 스크롤합니다. 다른 결과물을 만드는 스크립트는 다음 줄로 무엇을 보여 줄지 지정할 수 있습니다. 이 줄은 엔진의 어디에든, 그 언어의 주석 안에 씁니다.</p>
 <table>

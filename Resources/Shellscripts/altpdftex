@@ -106,6 +106,13 @@
 # 2004/09/05	Bugfix: make it work better with directories with whitespace
 #		in their name
 
+# 2026/12/22	Changed for TeXShop 6.01 (TeXShop issue 119): TeX, dvips and the
+#		distiller are found in the PATH that TeXShop gives (--tex-path is
+#		accepted and ignored, and no folder is put in front of the PATH
+#		unless --distiller-path is given); the name of the file is taken
+#		with printf, as echo -n of /bin/sh prints -n; the temporary folder
+#		is made in $TMPDIR.
+
 # FEATURE: it seems -u +foo.map -u -foo.map does not work. So --extradvipsopts
 # cannot be used to remove a map from the standard list
 
@@ -113,7 +120,7 @@
 # i.e. foo.bar.bla gets you foo.bar.pdf not foo.bar.bla.pdf
 # Give all extensions
 
-version='$Revision: 2.15 $'
+version='$Revision: 2.15 $ (changed for TeXShop 6.01)'
 calledas=`basename "$0"`
 argvbackup="$*"
 
@@ -132,13 +139,12 @@ outputpostfix=".maxpfb"
 simplename="yes"
 keeppsfile="no"
 echoversion="yes"
-texpath=`dirname "$0"`
-# Default distiller is ps2pdf from /usr/local/bin in no filter mode
+# Default distiller is ps2pdf from the PATH given by TeXShop in no filter mode
 # as the direct call to a filtering gs does not work yet for some reason
 #distillerpath=""
 #distillerprog="/usr/local/bin/gs -dCompatibility=1.3 -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOutputFile=- -c save pop"
 #distillerfilter="yes"
-distillerpath="/usr/local/bin"
+distillerpath=""
 distillerprog="ps2pdf13"
 distillerfilter="no"
 unset outdir
@@ -152,7 +158,7 @@ This is altpdftex, $version
 Usage: ${calledas}
 	[--dvipsopts dvipsoptstring] [--extradvipsopts dvipsoptstring] [--pdf]
 	[--default] [--maxpk] [--maxpfb] [--extendedname] [--no-echo-version]
-	[--tex-path dir] [--keep-psfile] [--distiller-path dir] [--debug]
+	[--keep-psfile] [--distiller-path dir] [--debug]
 	[--distiller prog] [--distiller-filter prog] [--help]
 	[--outdir dir] [--extratexopts texoptsstring] tex-or-dvi-file
 
@@ -241,9 +247,6 @@ Arguments:
 		where the tex file is, possibly overwriting a ps file
 		that is there. Use with caution, a ps file could be input
 		as well.
-	--tex-path
-		Give path of TeX binaries, use directory of this script
-		otherwise
 	--distiller prog
 		Use a distiller different from ps2pdf which is the default.
 		Argument must be an executable or executable script that
@@ -307,7 +310,7 @@ do
 		;;
 	--tex-path)
 		shift
-		texpath="$1"
+		# Accepted and ignored: TeX and dvips are found in the PATH (TeXShop #119).
 		;;
 	--pdf)
 		outputpostfix=".pdfmode"
@@ -415,8 +418,8 @@ main()
 
 	startwithdvi="no"
 	basename=`basename "${file}"`
-	nosuffixbasename=`echo -n ${basename}|sed 's/\.[^.]*$//'`
-	nodvisuffixbasename=`echo -n ${basename}|sed 's/\.[dD][vV][iI]$//'`
+	nosuffixbasename=`printf '%s' "${basename}"|sed 's/\.[^.]*$//'`
+	nodvisuffixbasename=`printf '%s' "${basename}"|sed 's/\.[dD][vV][iI]$//'`
 	if [ "${nodvisuffixbasename}" = "${nosuffixbasename}" -a \
 		"${basename}" != "${nosuffixbasename}" ]
 	then
@@ -455,7 +458,7 @@ main()
 
 	# Handle temp dir (cleanup is called on signal)
 	tmpext=$$-`/bin/date +"%s"`
-	tmpdir="/tmp/altpdf${texprogram}.${tmpext}"
+	tmpdir="${TMPDIR:-/tmp}/altpdf${texprogram}.${tmpext}"
 	# Force removal of possible existing tmpdir
 	cleanup
 	# Make new version
@@ -489,13 +492,13 @@ main()
 	if [ "${startwithdvi}" = "yes" ]; then
 		echo "### Skipping ${texprogram} ${texfile} [dvi->pdf only]"
 	else
-		echo "### ${texpath}/${texprogram} ${texfile}"
-		"${texpath}/${texprogram}" ${extratexoptions} "${texfile}" || \
+		echo "### ${texprogram} ${texfile}"
+		"${texprogram}" ${extratexoptions} "${texfile}" || \
 			echo "### WARNING: TeX returned non zero exit status ${status}"
 	fi
 
-	echo "### ${texpath}/${dvips} -R ${dvipsoptions} ${extradvipsoptions} -o ${psfile} ${dvifile}"
-	"${texpath}/${dvips}" -R ${dvipsoptions} ${extradvipsoptions} -o "${psfile}" "${dvifile}" || \
+	echo "### ${dvips} -R ${dvipsoptions} ${extradvipsoptions} -o ${psfile} ${dvifile}"
+	"${dvips}" -R ${dvipsoptions} ${extradvipsoptions} -o "${psfile}" "${dvifile}" || \
 		{ echo "### FAILED to generate ${psfile} (${status})"; \
 		  exit 1; }
 

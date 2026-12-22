@@ -4,15 +4,9 @@
 # By Richard Koch, July 29, 2001, following similar code by
 # Gerben Wierda
 
-# Ghostscript is taken from the Ghostscript path in Settings, or else
-# from the PATH, like ps2pdfwrap. Versions before 9.51 do not know
-# -dALLOWPSTRANSPARENCY.
-
-set mygspath = "$argv[2]"
-if (-x "${mygspath}/ps2pdf") then
-    setenv PATH "${mygspath}:${PATH}"
-    rehash
-endif
+# Versions of Ghostscript before 9.51 do not know -dALLOWPSTRANSPARENCY.
+# TeXShop gives the PATH: the PATH it was started with, then the TeX and the Ghostscript folders of
+# Settings, each in the order written. The folder arguments are no longer used.
 
 set filename = "$argv[3]"
 set gsversion = `gs --version`

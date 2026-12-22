@@ -60,7 +60,7 @@ xelatex  -file-line-error -synctex=1 "$1"</pre>
 <dl>
 <dt><code>$1</code></dt><dd>ソースファイルの名前。拡張子は付き、フォルダは付きません（<code>main.tex</code>など）。ほかのフォルダに移動するスクリプトでは、先に完全なパスを<code>"$PWD/$1"</code>のように控えておく必要があります。プロジェクトでは、ルートファイルの名前です。</dd>
 <dt><code>$2</code></dt><dd>ソース（ルートファイル）の先頭近くにある<code>% !TEX parameter = …</code>の行の残りの部分です。<code>% !TEX parameter = -shell-escape</code>のように書き、複数のフラグは空白で区切ります。この行がなければ空白1つです。</dd>
-<dt><code>$3</code></dt><dd>「設定」→「タイプセット」→「パス」の「TeXエンジン」欄のフォルダです。書類に<code>% !TEX useAlternatePath</code>の行があるときは、「第二のTeXエンジン」欄のフォルダです。</dd>
+<dt><code>$3</code></dt><dd>「設定」→「タイプセット」→「パス」の「TeXエンジン」欄の値です（複数のフォルダを書いた場合は、<code>:</code>で区切ったままです）。書類に<code>% !TEX useAlternatePath</code>の行があるときは、「第二のTeXエンジン」欄のフォルダです。</dd>
 </dl>
 <p>エンジンが終わると、TeXShopはソースと同じ名前で拡張子が<code>.pdf</code>のPDFファイルをプレビューのウインドウに開き（ファイルがあれば）、タイプセット前に表示していた位置までスクロールします。ほかの出力を作るスクリプトでは、次の行で何を表示するかを指定できます。エンジンのどこに書いてもかまいませんが、その言語のコメントの中に書きます。</p>
 <table>
