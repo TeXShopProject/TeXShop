@@ -8,11 +8,26 @@
 # the PDF filename-i.pdf is made with those pages, where i is the number of the selection.
 # The work is done by pdfselectc.lua in this folder, run by texlua of TeX Live.
 
-# TeX Live as set in TeXShop's Settings (Typesetting > Paths > TeX Engines), then the usual places.
-bin=$(/usr/bin/defaults read TeXShop TetexBinPath 2>/dev/null)
-case $bin in
-"~"*) bin=$HOME${bin#\~} ;;
-esac
+# TeX Live as set in TeXShop's Settings (Typesetting > Paths > TeX Engines), then the usual places. The
+# setting may list several folders separated by ':'; empty and relative ones are left out.
+setting_folders() {
+    value=$(/usr/bin/defaults read TeXShop "$1" 2>/dev/null)
+    result=
+    rest=$value:
+    while [ -n "$rest" ]; do
+        folder=${rest%%:*}
+        rest=${rest#*:}
+        case $folder in
+        "~") folder=$HOME ;;
+        "~/"*) folder=$HOME/${folder#"~/"} ;;
+        esac
+        case $folder in
+        /*) result=${result:+$result:}$folder ;;
+        esac
+    done
+    printf '%s' "$result"
+}
+bin=$(setting_folders TetexBinPath)
 PATH="${bin:+$bin:}$PATH:/Library/TeX/texbin:/usr/texbin:/usr/local/bin"
 export PATH
 

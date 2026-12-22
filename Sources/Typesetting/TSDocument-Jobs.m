@@ -82,17 +82,14 @@ static const NSInteger TSEngineNotListed = NSIntegerMax;
     
 
 
-// The PATH given to the programs started for this document: the PATH TeXShop was started with (the system
-// default when it has none), the TeX and Ghostscript folders of Settings, the given folder (the folder of the
-// document in Experiment), then the places where package managers and /etc/paths and /etc/paths.d put
-// programs. A program that the earlier places have is found there as before.
-- (NSString *)subTaskSearchPathAddingFolder:(NSString *)folder
+// The PATH given to the programs started for this document, Experiment included: the PATH TeXShop was started
+// with (the system default when it has none), the TeX folders of Settings, then its Ghostscript folders, each in
+// the order written, then the places where package managers and /etc/paths and /etc/paths.d put programs. A
+// program that the earlier places have is found there as before.
+- (NSString *)subTaskSearchPath
 {
-    NSString *home = NSHomeDirectory();
-    NSString *tex = TSExpandTildeWithHome([SUD stringForKey:TetexBinPath] ?: @"", home);
-    NSString *gs = TSExpandTildeWithHome([SUD stringForKey:GSBinPath] ?: @"", home);
     return TSComposeSearchPath(@[[TSPathSegment inheritedPath:[[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"]],
-                                 [TSPathSegment folder:tex], [TSPathSegment folder:gs], [TSPathSegment folder:folder],
+                                 [TSPathSegment folders:TSTeXFolders()], [TSPathSegment folders:TSGhostscriptFolders()],
                                  [TSPathSegment folders:TSFallbackSearchFolders(TSSystemPathFoldersOfThisMac())]]);
 }
 
@@ -114,7 +111,7 @@ for(NSString *key in enu)
  */
     
 	// Customize 'PATH'
-	[env setObject: [self subTaskSearchPathAddingFolder:nil] forKey: @"PATH"];
+	[env setObject: [self subTaskSearchPath] forKey: @"PATH"];
     
 //    enu = [dict keyEnumerator]; for(NSString *key in enu) {         NSLog(@"key : %@",key);         NSLog(@"value : %@",[[dic // //valueForKey:keystring]);  }
     
@@ -570,7 +567,6 @@ for(NSString *key in enu)
 {
     NSString	    *gsTeXCommand, *path;
     NSRange			theRange;
-    NSString	    *binaryLocation;
     NSFileManager   *fileManager;
     NSString	    *newGSTeXCommand;
     BOOL			changed;
@@ -581,8 +577,7 @@ for(NSString *key in enu)
     theRange = [gsTeXCommand rangeOfString: @"altpdftex"];
     if (theRange.location != NSNotFound) { // && (theRange.location == 0)) {
     locationOfRest = theRange.location + 9;
-	binaryLocation = [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath];
-	path = [binaryLocation stringByAppendingString:@"/simpdftex"];
+	path = TSProgramInFolders(TSTeXFolders(), @"simpdftex");
 	fileManager = [NSFileManager defaultManager];
 	if ([fileManager fileExistsAtPath:path]) {
 		newGSTeXCommand = @"simpdftex tex";
@@ -597,8 +592,7 @@ for(NSString *key in enu)
     theRange = [gsTeXCommand rangeOfString: @"altpdflatex"];
     if (theRange.location != NSNotFound) { // && (theRange.location == 0)) {
     locationOfRest = theRange.location + 11;
-	binaryLocation = [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath];
-	path = [binaryLocation stringByAppendingString:@"/simpdftex"];
+	path = TSProgramInFolders(TSTeXFolders(), @"simpdftex");
 	fileManager = [NSFileManager defaultManager];
 	if ([fileManager fileExistsAtPath:path]) {
 		newGSTeXCommand = @"simpdftex latex";
@@ -746,12 +740,11 @@ static NSString *const TSDvipsConversionScript =
     });
 }
 
-// The place of a program of the TeX distribution: the folder in Settings, else the PATH given to the tasks
+// The place of a program of the TeX distribution: the TeX folders in Settings, else the PATH given to the tasks
 // of this conversion. Only a file that can run counts: a folder of the same name is passed over.
 - (NSString *)conversionProgramNamed:(NSString *)name inPath:(NSString *)path
 {
-    NSString *bin = TSExpandTildeWithHome([SUD stringForKey:TetexBinPath] ?: @"", NSHomeDirectory());
-    NSArray *folders = [@[bin] arrayByAddingObjectsFromArray:TSSearchPathFolders(path)];
+    NSArray *folders = [TSTeXFolders() arrayByAddingObjectsFromArray:TSSearchPathFolders(path)];
     return TSFindProgram(name, folders, NO);
 }
 
@@ -766,7 +759,6 @@ static NSString *const TSDvipsConversionScript =
 	NSString		*directoryPath;
 	NSString		*enginePath = nil;
 	NSString		*gsPath;
-	NSString		*tetexBinPath;
 	NSString		*epstopdfPath;
 	BOOL			writeable, result;
 	NSString           *tempDestinationString;
@@ -896,8 +888,7 @@ static NSString *const TSDvipsConversionScript =
 		[args addObject: @"Ghostscript"];
 		gsPath = [[SUD stringForKey:GSBinPath] stringByExpandingTildeInPath];
 		[args addObject: gsPath ?: @""];
-		tetexBinPath = [[[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath] stringByAppendingString:@"/"];
-		epstopdfPath = [tetexBinPath stringByAppendingString:@"epstopdf"];
+		epstopdfPath = TSProgramInFolders(TSTeXFolders(), @"epstopdf");
 		[args addObject: epstopdfPath];
 		[args addObject: [sourcePath lastPathComponent]];
 	}
@@ -1367,8 +1358,8 @@ if (! named) {
     // Ensure we have an absolute filename for the executable, prepending  the teTeX bin path if need be.
    NSString* filename = leafname;
    if (filename != nil && [filename length] > 0 && ([filename characterAtIndex: 0] != '/') && ([filename characterAtIndex: 0] != '~')) {
-       NSString* tetexBinPath = [[[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath] stringByAppendingString:@"/"];
-       filename = [tetexBinPath stringByAppendingString: leafname];
+       // The first folder of the TeX setting that has the program (#119).
+       filename = TSProgramInFolders(TSTeXFolders(), leafname);
    }
 	
 	// If the executable doesn't exist, we can't launch it.
@@ -1696,13 +1687,13 @@ if (! named) {
 						if (continuous) {
 							if (withLatex) {
 								enginePath = [[NSBundle mainBundle] pathForResource:@"altpdflatex" ofType:nil inDirectory:@"Shellscripts"];
-								myEngine = [enginePath stringByAppendingString:@" --maxpfb --tex-path "];
-								myEngine = [myEngine stringByAppendingString: [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath]]; // 1.35 (D)
+								// The script finds TeX and dvips in the PATH given to it, as the engines do (#119).
+								myEngine = [enginePath stringByAppendingString:@" --maxpfb"];
 																																				  // fixPath = NO;
 							} else {
 								enginePath = [[NSBundle mainBundle] pathForResource:@"altpdftex" ofType:nil inDirectory:@"Shellscripts"];
-								myEngine = [enginePath stringByAppendingString:@" --maxpfb --tex-path "];
-								myEngine = [myEngine stringByAppendingString: [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath]]; // 1.35 (D)
+								// The script finds TeX and dvips in the PATH given to it, as the engines do (#119).
+								myEngine = [enginePath stringByAppendingString:@" --maxpfb"];
 																																				  // fixPath = NO;
 							}
 						} else {
@@ -1852,7 +1843,7 @@ if (! named) {
                  
                  NSMutableArray *bibtexArgs;
                  NSString *bibtexEngineString;
-                 NSString *bibProgramPath, *tetexBinPath;;
+                 NSString *bibProgramPath;
                  
                  if (done) {
                      bibtexArgs = [NSMutableArray arrayWithCapacity:0];
@@ -1876,8 +1867,7 @@ if (! named) {
                  // `% !BIB program =` without a program, or a cleared BibTeX setting: BibTeX itself.
                  if (bibtexEngineString.length == 0)
                      bibtexEngineString = @"bibtex";
-                 tetexBinPath = [[[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath] stringByAppendingString:@"/"];
-                 bibProgramPath = [tetexBinPath stringByAppendingString: bibtexEngineString];
+                 bibProgramPath = TSProgramInFolders(TSTeXFolders(), bibtexEngineString);
                  
                  if ( ! [[NSFileManager defaultManager] fileExistsAtPath: bibProgramPath]) {
                      NSString *message = NSLocalizedString(@"The program ", @"The program ");

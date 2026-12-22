@@ -46,4 +46,29 @@ NSString *_Nullable TSFindProgram(NSString *name, NSArray<NSString *> *folders, 
 // The folders of a PATH string, in order (empty elements dropped).
 NSArray<NSString *> *TSSearchPathFolders(NSString *_Nullable path);
 
+// The folders of a TeX or Ghostscript setting of Settings > Typesetting > Paths, which may list several folders
+// separated by ':' (#119): each one with "~" expanded with home, only those that then begin with '/', standardized,
+// each once, in the order written. Empty for nil, an empty value, or a value with no such folder.
+NSArray<NSString *> *TSSettingFolders(NSString *_Nullable value, NSString *home);
+
+// The folders of the TeX and of the Ghostscript setting. Macros, so that the settings are read through SUD of the
+// file that uses them (globals.h), as the other settings are.
+#define TSTeXFolders() TSSettingFolders([SUD stringForKey:TetexBinPath], NSHomeDirectory())
+#define TSGhostscriptFolders() TSSettingFolders([SUD stringForKey:GSBinPath], NSHomeDirectory())
+
+// The first of the folders where name is a runnable file; the first folder when none has it, and the empty
+// string for no folders.
+NSString *TSFolderWithProgram(NSArray<NSString *> *folders, NSString *name);
+
+// The program name in the folders: in the folder TSFolderWithProgram gives, or "/" followed by the name for no
+// folders, as the path made from an empty setting has always been.
+NSString *TSProgramInFolders(NSArray<NSString *> *folders, NSString *name);
+
+// The folders joined with ':'; the empty string for no folders.
+NSString *TSSettingPathString(NSArray<NSString *> *folders);
+
+// A shell command that puts the folders in front of the PATH, quoted, followed by "; "; the empty string for no
+// folders, so that no empty element makes the shell look in the current folder.
+NSString *TSShellPathAssignment(NSArray<NSString *> *folders);
+
 NS_ASSUME_NONNULL_END

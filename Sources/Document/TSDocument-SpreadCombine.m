@@ -18,6 +18,7 @@
 #import "TSExternalPDFReload.h"
 #import "TSAnnotationGuard.h"
 #import "globals.h"
+#import "TSSearchPath.h"
 #import <objc/runtime.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
@@ -130,7 +131,11 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     NSString *folder = [SUD stringForKey:TetexBinPath] ?: @"";
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
     if (fresh || ![folder isEqualToString:cachedFolder ?: @""] || now - cachedAt > 2.0) {
-        cached = TSSpreadCombinePDFTeXInFolder(folder);
+        // The first folder of the TeX setting, which may list several (#119), that has pdftex.
+        cached = nil;
+        for (NSString *texFolder in TSTeXFolders())
+            if ((cached = TSSpreadCombinePDFTeXInFolder(texFolder)) != nil)
+                break;
         cachedFolder = folder;
         cachedAt = now;
     }
@@ -300,7 +305,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     TSDocument *previous = [TSSpreadCombineLastDocuments() objectForKey:key];
 
     TSSpreadCombineJob *job = [[TSSpreadCombineJob alloc] initWithPDFTeX:pdftex workFolder:folder sheets:sheets
-                                                              searchPath:[self subTaskSearchPathAddingFolder:nil] outputName:outputName];
+                                                              searchPath:[self subTaskSearchPath] outputName:outputName];
     self.spreadCombineJob = job;
     // The progress shows after half a second, when the window has no other sheet by then.
     TSSpreadCombineProgress *progress = [[TSSpreadCombineProgress alloc] init];

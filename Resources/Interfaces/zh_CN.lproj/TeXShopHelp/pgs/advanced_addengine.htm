@@ -61,7 +61,7 @@ xelatex  -file-line-error -synctex=1 "$1"</pre>
 <dl>
 <dt><code>$1</code></dt><dd>源文件的名称（带扩展名，不带所在文件夹），例如 <code>main.tex</code>。会切换到其他文件夹的脚本必须先记下完整路径，例如写成 <code>"$PWD/$1"</code>。在项目中，这是根文件。</dd>
 <dt><code>$2</code></dt><dd>源文件（根文件）开头附近 <code>% !TEX parameter = …</code> 一行的其余部分，多个选项以空格分隔，例如 <code>% !TEX parameter = -shell-escape</code>。没有这一行时，它是一个空格。</dd>
-<dt><code>$3</code></dt><dd>“设置”>“排版”>“路径”的“TeX 引擎”栏中的文件夹；当文稿包含 <code>% !TEX useAlternatePath</code> 一行时，则是“第二组 TeX 引擎”中的文件夹。</dd>
+<dt><code>$3</code></dt><dd>“设置”>“排版”>“路径”的“TeX 引擎”栏中的值（填写多个文件夹时为冒号分隔的原样内容）；当文稿包含 <code>% !TEX useAlternatePath</code> 一行时，则是“第二组 TeX 引擎”中的文件夹。</dd>
 </dl>
 <p>引擎结束后，TeXShop 会在预览窗口中打开与源文件同名、扩展名为 <code>.pdf</code> 的 PDF 文件（如果存在），并滚动到排版前显示的位置。生成其他输出的脚本可以用以下几行指定要显示的内容，这些行可以写在引擎中的任何位置，放在该语言的注释中：</p>
 <table>

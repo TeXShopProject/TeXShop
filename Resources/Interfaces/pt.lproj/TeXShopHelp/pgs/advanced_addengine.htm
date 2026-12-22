@@ -61,7 +61,7 @@ xelatex  -file-line-error -synctex=1 "$1"</pre>
 <dl>
 <dt><code>$1</code></dt><dd>O nome do arquivo de código-fonte com a extensão, sem a pasta, como <code>main.tex</code>. Um script que muda para outra pasta precisa guardar antes o caminho completo, por exemplo como <code>"$PWD/$1"</code>. Em um projeto, este é o arquivo principal.</dd>
 <dt><code>$2</code></dt><dd>O resto de uma linha <code>% !TEX parameter = …</code> perto do início do código-fonte (do arquivo principal), com várias opções separadas por espaços, por exemplo <code>% !TEX parameter = -shell-escape</code>. Sem essa linha, é um único espaço.</dd>
-<dt><code>$3</code></dt><dd>A pasta do campo “Motores TeX” de Ajustes › Composição › Caminhos, ou a pasta de “Segundos motores TeX” quando o documento contém a linha <code>% !TEX useAlternatePath</code>.</dd>
+<dt><code>$3</code></dt><dd>O valor do campo “Motores TeX” de Ajustes › Composição › Caminhos (várias pastas separadas por dois-pontos, se houver), ou a pasta de “Segundos motores TeX” quando o documento contém a linha <code>% !TEX useAlternatePath</code>.</dd>
 </dl>
 <p>Quando o motor termina, o TeXShop abre na janela de pré-visualização o arquivo PDF com o nome do código-fonte e a extensão <code>.pdf</code>, se houver um, e rola até o lugar mostrado antes da composição. Um script que produz outra saída pode dizer o que mostrar com as linhas a seguir, escritas em qualquer lugar do motor dentro de um comentário da sua linguagem:</p>
 <table>

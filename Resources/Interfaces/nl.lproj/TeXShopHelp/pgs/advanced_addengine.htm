@@ -61,7 +61,7 @@ xelatex  -file-line-error -synctex=1 "$1"</pre>
 <dl>
 <dt><code>$1</code></dt><dd>De naam van het bronbestand met extensie, zonder map, zoals <code>main.tex</code>. Een script dat naar een andere map gaat, moet eerst het volledige pad vastleggen, bijvoorbeeld als <code>"$PWD/$1"</code>. In een project is dit het hoofdbestand.</dd>
 <dt><code>$2</code></dt><dd>De rest van een regel <code>% !TEX parameter = …</code> bovenaan de bron (het hoofdbestand), met meerdere opties gescheiden door spaties, bijvoorbeeld <code>% !TEX parameter = -shell-escape</code>. Zonder zo’n regel is dit één spatie.</dd>
-<dt><code>$3</code></dt><dd>De map in het veld ‘TeX-engines’ van Instellingen › Zetten › Paden, of de map in ‘Tweede TeX-engines’ als het document de regel <code>% !TEX useAlternatePath</code> bevat.</dd>
+<dt><code>$3</code></dt><dd>De waarde van het veld ‘TeX-engines’ van Instellingen › Zetten › Paden (meerdere mappen gescheiden door dubbele punten, als die zijn opgegeven), of de map in ‘Tweede TeX-engines’ als het document de regel <code>% !TEX useAlternatePath</code> bevat.</dd>
 </dl>
 <p>Wanneer de engine klaar is, opent TeXShop het PDF-bestand met de naam van de bron en de extensie <code>.pdf</code> in het voorvertoningsvenster, als dat er is, en scrolt het naar de plaats die vóór het zetten te zien was. Een script dat andere uitvoer maakt, kan met de volgende regels aangeven wat getoond moet worden; ze mogen overal in de engine staan, binnen een commentaar van de taal van het script:</p>
 <table>

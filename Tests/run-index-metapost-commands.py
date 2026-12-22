@@ -177,8 +177,9 @@ def run(t, jobs, wrapper, profile_source):
             continue
         work = t / ('work%d' % i)
         work.mkdir(exist_ok=True)
+        # TeXShop gives metapostwrap the PATH with the TeX folders of Settings (#119); the wrapper adds nothing to it.
         ran = subprocess.run(['/bin/tcsh', '-f', str(t / 'metapostwrap'), *mp], cwd=work, capture_output=True, text=True,
-                             env={'PATH': '/usr/bin:/bin', 'HOME': str(t)})
+                             env={'PATH': str(fake) + ':/usr/bin:/bin', 'HOME': str(t)})
         lines = ran.stdout.splitlines()
         if not lines or lines[0] != program or [l[1:-1] for l in lines[1:]] != rest:
             failures.append('MetaPost %d ran: %s %s' % (i, lines, ran.stderr))
@@ -211,7 +212,7 @@ def real_tex(t, tex):
             if f.suffix != '.mp':
                 f.unlink()
         ran = subprocess.run(['/bin/tcsh', '-f', str(WRAPPER), 'YES', '/no-gs', str(tex) + '/', 'fig.tex', program], cwd=work,
-                             capture_output=True, text=True, env={'PATH': '/usr/bin:/bin', 'HOME': str(t)}, timeout=120)
+                             capture_output=True, text=True, env={'PATH': str(tex) + ':/usr/bin:/bin', 'HOME': str(t)}, timeout=120)
         mps = work / 'fig-1.mps'
         assert ran.returncode == 0 and mps.exists() and font in mps.read_text(errors='replace'), (program, ran.stdout[-800:])
     print('OK TeX Live at %s: %s exist; mendex, upmendex and makeindex make an index; pmpost and upmpost set Japanese labels'

@@ -61,7 +61,7 @@ xelatex  -file-line-error -synctex=1 "$1"</pre>
 <dl>
 <dt><code>$1</code></dt><dd>Il nome del file sorgente con la sua estensione, senza la cartella, per esempio <code>main.tex</code>. Uno script che passa a un’altra cartella deve prima annotare il percorso completo, per esempio come <code>"$PWD/$1"</code>. In un progetto, è il file principale.</dd>
 <dt><code>$2</code></dt><dd>Il resto di una riga <code>% !TEX parameter = …</code> vicino all’inizio del sorgente (del file principale), con più opzioni separate da spazi, per esempio <code>% !TEX parameter = -shell-escape</code>. Senza una riga del genere è un singolo spazio.</dd>
-<dt><code>$3</code></dt><dd>La cartella indicata nel campo «Motori TeX» di Impostazioni › Compilazione › Percorsi, oppure quella di «Secondi motori TeX» quando il documento contiene la riga <code>% !TEX useAlternatePath</code>.</dd>
+<dt><code>$3</code></dt><dd>Il valore del campo «Motori TeX» di Impostazioni › Compilazione › Percorsi (più cartelle separate da due punti, se indicate), oppure la cartella di «Secondi motori TeX» quando il documento contiene la riga <code>% !TEX useAlternatePath</code>.</dd>
 </dl>
 <p>Quando il motore termina, TeXShop apre nella finestra di anteprima il file PDF con il nome del sorgente e l’estensione <code>.pdf</code>, se esiste, e scorre fino al punto mostrato prima della compilazione. Uno script che produce un altro tipo di output può indicare che cosa mostrare con le righe seguenti, scritte in un punto qualsiasi del motore all’interno di un commento del suo linguaggio:</p>
 <table>

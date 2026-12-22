@@ -61,7 +61,7 @@ xelatex  -file-line-error -synctex=1 "$1"</pre>
 <dl>
 <dt><code>$1</code></dt><dd>The name of the source file with its extension, without its folder, such as <code>main.tex</code>. A script that changes to another folder must note the full path first, for instance as <code>"$PWD/$1"</code>. In a project, this is the root file.</dd>
 <dt><code>$2</code></dt><dd>The rest of a line <code>% !TEX parameter = …</code> near the top of the source (root file), with several flags separated by spaces, for instance <code>% !TEX parameter = -shell-escape</code>. Without such a line it is a single space.</dd>
-<dt><code>$3</code></dt><dd>The folder in the TeX Engines field of Settings › Typesetting › Paths, or the folder in Second TeX Engines when the document contains the line <code>% !TEX useAlternatePath</code>.</dd>
+<dt><code>$3</code></dt><dd>The value of the TeX Engines field of Settings › Typesetting › Paths, which may list several folders separated by colons, or the folder in Second TeX Engines when the document contains the line <code>% !TEX useAlternatePath</code>.</dd>
 </dl>
 <p>When the engine ends, TeXShop opens the PDF file with the name of the source and the extension <code>.pdf</code> in the Preview window, if there is one, and scrolls to the place shown before typesetting. A script that produces other output can say what to show with the following lines, written anywhere in the engine inside a comment of its language:</p>
 <table>

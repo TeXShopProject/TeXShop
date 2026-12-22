@@ -166,7 +166,7 @@
 - (void)doExternalSyncTeXForPageConTeXt: (NSInteger)pageNumber x: (CGFloat)xPosition y: (CGFloat)yPosition yOriginal: (CGFloat)yOriginalPosition
 {
     NSString        *myFileName, *mySyncTeXFileName;
-    NSString        *enginePath, *tetexBinPath, *alternateBinPath;
+    NSString        *enginePath;
     NSDate          *myDate;
     NSMutableArray  *args;
     NSInteger       tolerance;
@@ -198,16 +198,13 @@
     
     self.myDocument.backwardSyncTaskExternal = [[NSTask alloc] init];
     [self.myDocument.backwardSyncTaskExternal setCurrentDirectoryPath: [myFileName stringByDeletingLastPathComponent]];
-    [self.myDocument.backwardSyncTaskExternal setEnvironment: [self.myDocument environmentForSubTask]];
+    NSDictionary *syncEnvironment = nil;
+    NSString *syncFolder = [self.myDocument conTeXtSyncFolderWithEnvironment:&syncEnvironment];
+    [self.myDocument.backwardSyncTaskExternal setEnvironment: syncEnvironment];
     enginePath = [[NSBundle mainBundle] pathForResource:@"contextbackwardsyncwrap" ofType:nil inDirectory:@"Shellscripts"];
-    tetexBinPath = [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath];
-    alternateBinPath = [[SUD stringForKey:AltPathKey] stringByExpandingTildeInPath];
- 
+
     args = [NSMutableArray array];
-    if (self.myDocument.useAlternatePath )
-        [args addObject: alternateBinPath];
-    else
-        [args addObject: tetexBinPath];
+    [args addObject: syncFolder];
     [args addObject: [[[myFileName  stringByStandardizingPath] stringByDeletingPathExtension] stringByAppendingPathExtension:@"synctex"]];
     
     tolerance = 30;

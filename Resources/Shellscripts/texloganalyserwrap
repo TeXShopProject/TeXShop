@@ -3,11 +3,8 @@
 # This short script calls "texloganalyser myfile" to get pieces of log information
 # Richard Koch; March 21, 2004
 
-set mytexexecpath = "$argv[1]"
-if (-x "${mytexexecpath}/texloganalyser") then
-	setenv PATH "${mytexexecpath}:${PATH}"
-	rehash
-endif
+# TeXShop gives the PATH: the PATH it was started with, then the TeX and the Ghostscript folders of
+# Settings, each in the order written. The folder arguments are no longer used.
 
 set filename = "$argv[2]"
 

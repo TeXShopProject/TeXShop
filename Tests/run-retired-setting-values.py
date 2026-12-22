@@ -23,6 +23,7 @@ harness = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(harness)
 
 MUTATIONS = {
+    'a list read as one folder': ('TSPreferenceLaunch.m', '![binPath containsString:@":"] &&', 'YES &&'),
     '/usr/texbin is kept': ('TSPreferenceLaunch.m', 'isEqualToString:@"/usr/texbin"]', 'isEqualToString:@"/usr/texbin-none"]'),
     '/usr/texbin is removed instead of replaced': ('TSPreferenceLaunch.m',
         '        [defaults setObject:@"/Library/TeX/texbin" forKey:TetexBinPath];\n', '        [defaults removeObjectForKey:TetexBinPath];\n'),
@@ -67,7 +68,8 @@ int main(int argc, const char *argv[])
             Relaunch();
             Check([Saved()[@"TetexBinPath"] isEqual:library] && [[SUD stringForKey:@"Mine"] isEqual:@"kept"], @"and the next launch keeps the settings");
         }
-        for (NSString *path in @[library, @"/usr/local/texlive/2026/bin/universal-darwin", @"/usr/texbin2", @"~/texbin"]) {
+        // A value that lists several folders (#119) stays, also one that would read /usr/texbin as one path.
+        for (NSString *path in @[library, @"/usr/local/texlive/2026/bin/universal-darwin", @"/usr/texbin2", @"~/texbin", @"/opt:/../usr/texbin", @"~/bin:/usr/texbin"]) {
             Launch(with(@{@"TetexBinPath": path}));
             Check([Saved()[@"TetexBinPath"] isEqual:path], [NSString stringWithFormat:@"%@ stays", path]);
         }
