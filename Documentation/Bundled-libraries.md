@@ -1,6 +1,6 @@
 # Bundled libraries
 
-Checked against upstream on November 6, 2026. The entries below describe the
+Checked against upstream on December 22, 2026. The entries below describe the
 libraries actually linked by the TeXShop target, not every historical copy kept
 in `3rdparty/`.
 
@@ -10,7 +10,7 @@ in `3rdparty/`.
 | OgreKit | 2.1.12 | `Frameworks/OgreKit.framework` | [2.1.12](https://github.com/sonoisa/OgreKit/tree/2.1.12) |
 | Onigmo | 6.2.0 | Embedded in OgreKit | [6.2.0](https://github.com/k-takata/Onigmo/releases/tag/Onigmo-6.2.0) |
 | zlib | 1.4 | `3rdparty/zlib/libz.a` | [1.4](https://github.com/madler/zlib/releases/tag/v1.4) |
-| SyncTeX parser | 1.21 | `Sources/ThirdParty/SyncTeX/synctex_parser*`, `Sources/ThirdParty/SyncTeX/synctex_version.h` | [TeX Live sources](https://github.com/TeX-Live/texlive-source/tree/a399fb5f3f02441b040ad34c7aed3a1af8ffdc39/texk/web2c/synctexdir) |
+| SyncTeX parser | 1.21 (TeX Live, December 6, 2026) | `Sources/ThirdParty/SyncTeX/synctex_parser*`, `Sources/ThirdParty/SyncTeX/synctex_version.h` | [TeX Live sources](https://github.com/TeX-Live/texlive-source/tree/a5956c9393fd7599d47ec35c5b475d6a892989ec/texk/web2c/synctexdir) |
 
 ## Before each release
 
@@ -37,11 +37,15 @@ static archives. Upstream source is preserved without edits.
 ## SyncTeX
 
 The parser and utility source files are copied without edits from TeX Live commit
-`a399fb5f3f02441b040ad34c7aed3a1af8ffdc39`. Their individual checksums are recorded
+`a5956c9393fd7599d47ec35c5b475d6a892989ec`. Their individual checksums are recorded
 in `Documentation/SyncTeX-source.json`. The upstream readme and license notices
 are retained in `Sources/ThirdParty/SyncTeX/synctex_parser_readme.md` and the source headers.
 TeXShop uses the standalone configuration, without `SYNCTEX_USE_LOCAL_HEADER`;
 TeX Live's engine-specific `synctex_parser_local.h` is not required.
+
+TeX Live's `synctex_parser_version.txt` reads 1.32 from December 6, 2026, while
+`synctex_version.h` still reports 1.21. The parser is the same 1.21 code with
+TeX Live's later fixes; it is not the refactored 1.31 of the author's repository.
 
 The earlier local correction for magnifications below 1000 is present in upstream
 1.21 (floating-point division by `1000.0`). The old parser in
