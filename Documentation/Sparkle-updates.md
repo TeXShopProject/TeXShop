@@ -1,6 +1,6 @@
 # TeXShopProject updates
 
-TeXShop uses Sparkle 2.11.0, with the framework kept in `Frameworks/Sparkle.framework`. TeXShop 5.59 through 6.01 RC3 shipped Sparkle 2.10.1.
+TeXShop uses Sparkle 2.11.0, with the framework kept in `Frameworks/Sparkle.framework`. TeXShop 5.59 through 6.01 RC4 shipped Sparkle 2.10.1.
 
 The feed is https://texshop.app/appcast.xml. It is part of the website deployed from `website/` by the manual **Publish website** GitHub Actions workflow. Edit website sources in this repository, commit and push after review, then run that workflow. GitHub Pages must be configured to use GitHub Actions. Site URL: https://texshop.app/.
 
