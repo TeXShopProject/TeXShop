@@ -1,16 +1,31 @@
 # Bundled libraries
 
-Checked against upstream on November 6, 2026. The entries below describe the
+Checked against upstream on December 22, 2026. The entries below describe the
 libraries actually linked by the TeXShop target, not every historical copy kept
 in `3rdparty/`.
 
 | Component | Version | Used files | Upstream |
 | --- | --- | --- | --- |
-| Sparkle | 2.10.1 (2065) | `Frameworks/Sparkle.framework` | [2.10.1](https://github.com/sparkle-project/Sparkle/releases/tag/2.10.1) |
+| Sparkle | 2.11.0 (2068) | `Frameworks/Sparkle.framework` | [2.11.0](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0) |
 | OgreKit | 2.1.12 | `Frameworks/OgreKit.framework` | [2.1.12](https://github.com/sonoisa/OgreKit/tree/2.1.12) |
 | Onigmo | 6.2.0 | Embedded in OgreKit | [6.2.0](https://github.com/k-takata/Onigmo/releases/tag/Onigmo-6.2.0) |
 | zlib | 1.4 | `3rdparty/zlib/libz.a` | [1.4](https://github.com/madler/zlib/releases/tag/v1.4) |
-| SyncTeX parser | 1.21 | `Sources/ThirdParty/SyncTeX/synctex_parser*`, `Sources/ThirdParty/SyncTeX/synctex_version.h` | [TeX Live sources](https://github.com/TeX-Live/texlive-source/tree/a399fb5f3f02441b040ad34c7aed3a1af8ffdc39/texk/web2c/synctexdir) |
+| SyncTeX parser | 1.21 (TeX Live, December 6, 2026) | `Sources/ThirdParty/SyncTeX/synctex_parser*`, `Sources/ThirdParty/SyncTeX/synctex_version.h` | [TeX Live sources](https://github.com/TeX-Live/texlive-source/tree/a5956c9393fd7599d47ec35c5b475d6a892989ec/texk/web2c/synctexdir) |
+
+## Before each release
+
+Before every release, including betas and release candidates, compare each
+component with its upstream and record the date of the check above.
+
+| Component | Where to look | Rule |
+| --- | --- | --- |
+| Sparkle | [Releases](https://github.com/sparkle-project/Sparkle/releases) | Adopt the newest non-prerelease version. Check its notes for changes to the appcast, the signing tools or `Info.plist` keys, and update the tool version and checksum in `Sparkle-updates.md`. |
+| zlib | [Releases](https://github.com/madler/zlib/releases) | Adopt the newest release with `Scripts/build-zlib.py`. |
+| SyncTeX parser | [TeX Live `texk/web2c/synctexdir`](https://github.com/TeX-Live/texlive-source/commits/trunk/texk/web2c/synctexdir) | Follow TeX Live, not the author's repository. Copy changed files and update `SyncTeX-source.json`. |
+| OgreKit, Onigmo | [OgreKit](https://github.com/sonoisa/OgreKit/commits), [Onigmo](https://github.com/k-takata/Onigmo/releases) | Check for new commits or releases. |
+| `latexmk` and other bundled scripts | [CTAN](https://ctan.org/pkg/latexmk) | Adopt the version in the newest TeX Live or CTAN. |
+
+Mention each update in the release notes, under Bundled tools.
 
 ## zlib
 
@@ -22,11 +37,15 @@ static archives. Upstream source is preserved without edits.
 ## SyncTeX
 
 The parser and utility source files are copied without edits from TeX Live commit
-`a399fb5f3f02441b040ad34c7aed3a1af8ffdc39`. Their individual checksums are recorded
+`a5956c9393fd7599d47ec35c5b475d6a892989ec`. Their individual checksums are recorded
 in `Documentation/SyncTeX-source.json`. The upstream readme and license notices
 are retained in `Sources/ThirdParty/SyncTeX/synctex_parser_readme.md` and the source headers.
 TeXShop uses the standalone configuration, without `SYNCTEX_USE_LOCAL_HEADER`;
 TeX Live's engine-specific `synctex_parser_local.h` is not required.
+
+TeX Live's `synctex_parser_version.txt` reads 1.32 from December 6, 2026, while
+`synctex_version.h` still reports 1.21. The parser is the same 1.21 code with
+TeX Live's later fixes; it is not the refactored 1.31 of the author's repository.
 
 The earlier local correction for magnifications below 1000 is present in upstream
 1.21 (floating-point division by `1000.0`). The old parser in
