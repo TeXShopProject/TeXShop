@@ -5,7 +5,7 @@ Three cases: the folder of the TeX engines has no texdoc that can run; texdoc ra
 other than 0 and 3, or a signal); texdoc found no documentation (status 3). In the last case the alert
 names the TeX installation (kpsewhich -var-value SELFAUTOPARENT of the same folder) and the doc folders
 of its TEXDOCS path, since another TeX installation on the Mac may have the documentation, and says where
-the folder of the TeX engines is set. texdoc runs with that folder first on its PATH, so its texlua is the
+the folder of the TeX engines is set. texdoc runs with the TeX folders first on its PATH, so its texlua is the
 one of the same installation. A probe compiled against Sources/App/TSTexdocReport.h runs a stand-in
 kpsewhich in a temporary folder; no window is shown. With --mutation NAME the harness runs mutated sources
 and must fail; --mutations runs them all."""
@@ -43,8 +43,8 @@ MUTATIONS = {
     # texdoc stopped by signal 3 is taken for "no documentation found".
     'signal-as-not-found': (HEADER, '    if (exited && status == TSTexdocNothingFound) {', '    if (status == TSTexdocNothingFound) {'),
     # texdoc runs with the TeX folder last on its PATH again.
-    'path-last': (SOURCE, 'path = TSComposeSearchPath(@[[TSPathSegment folder:binPath], [TSPathSegment inheritedPath:[env objectForKey:@"PATH"]],',
-                  'path = TSComposeSearchPath(@[[TSPathSegment inheritedPath:[env objectForKey:@"PATH"]], [TSPathSegment folder:binPath],'),
+    'path-last': (SOURCE, 'path = TSComposeSearchPath(@[[TSPathSegment folders:TSTeXFolders()], [TSPathSegment inheritedPath:[env objectForKey:@"PATH"]],',
+                  'path = TSComposeSearchPath(@[[TSPathSegment inheritedPath:[env objectForKey:@"PATH"]], [TSPathSegment folders:TSTeXFolders()],'),
     # A folder without texdoc does nothing.
     'missing-silent': (SOURCE, '		[self showTexdocAlert:TSTexdocMissingTexts(binPath, binPath.length && [[NSFileManager defaultManager] fileExistsAtPath:enginePath])];\n		return;', '		return;'),
 }
@@ -111,9 +111,9 @@ def run(texts):
     source = texts[SOURCE]
     start = source.index('- (IBAction)displayHelpForPackage:sender')
     body = source[start:source.index('- (void)showTexdocAlert:', start)]
-    check('path = TSComposeSearchPath(@[[TSPathSegment folder:binPath], [TSPathSegment inheritedPath:[env objectForKey:@"PATH"]],\n'
+    check('binPath = TSFolderWithProgram(TSTeXFolders(), @"texdoc");' in body and 'path = TSComposeSearchPath(@[[TSPathSegment folders:TSTeXFolders()], [TSPathSegment inheritedPath:[env objectForKey:@"PATH"]],\n'
           '\t                             [TSPathSegment folders:TSFallbackSearchFolders(TSSystemPathFoldersOfThisMac())]]);' in body,
-          'texdoc runs with the folder of the TeX engines first on its PATH, then the inherited PATH, then the fallback places')
+          'texdoc of the first TeX folder that has it; the TeX folders first on its PATH in the order written, then the inherited PATH, then the fallback places (#119)')
     check('[self showTexdocAlert:TSTexdocMissingTexts(binPath, binPath.length && [[NSFileManager defaultManager] fileExistsAtPath:enginePath])];\n\t\treturn;' in body and 'isExecutableFileAtPath:enginePath' in body,
           'a folder without a texdoc that can run says so')
     check('args = [NSMutableArray arrayWithObject:@"-I"];' in body and 'setStandardInput:[NSFileHandle fileHandleWithNullDevice]' in body,

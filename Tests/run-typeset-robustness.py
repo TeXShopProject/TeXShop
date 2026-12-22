@@ -82,7 +82,7 @@ def span(name, after, start_marker, end_marker):
 
 jobs = 'TSDocument-Jobs.m'
 pieces = {
-    'ENVIRONMENT': method(jobs, '- (NSString *)subTaskSearchPathAddingFolder:') + '\n' + method(jobs, '- (NSDictionary *)environmentForSubTask'),
+    'ENVIRONMENT': method(jobs, '- (NSString *)subTaskSearchPath\n') + '\n' + method(jobs, '- (NSDictionary *)environmentForSubTask'),
     'SCRAP_ENVIRONMENT': method('TSDocument-Scrap.m', '- (NSDictionary *)environmentWithNewPath:'),
     'HELP_PATH': span('HelpDocuments.m', '- (IBAction)displayHelpForPackage:',
                       'displayPackageHelpTask = nil;\n\t}', '[env setObject: path forKey: @"PATH"];')
@@ -321,10 +321,18 @@ int main(int argc, char **argv) {
             NSString *expected = ExpectedPath(@[], base, @[[NSHomeDirectory() stringByAppendingPathComponent:@"texbin"], [NSHomeDirectory() stringByAppendingPathComponent:@"gs"]]);
             ok = [[p environmentForSubTask][@"PATH"] isEqualToString:expected];
         });
+        // #119: each setting may list several folders, in the order written; empty and relative ones are left out.
+        CHECK(([NSString stringWithFormat:@"environmentForSubTask %@, preference paths listing several folders", label]), {
+            probePreferences.values[TetexBinPath] = @"~/texbin:rel::~/tex2/"; probePreferences.values[GSBinPath] = @"/gs1:/gs2";
+            NSString *expected = ExpectedPath(@[], base, @[[NSHomeDirectory() stringByAppendingPathComponent:@"texbin"], [NSHomeDirectory() stringByAppendingPathComponent:@"tex2"],
+                                                          @"/gs1", @"/gs2"]);
+            ok = [[p environmentForSubTask][@"PATH"] isEqualToString:expected];
+        });
+        // Experiment: the PATH of the source window (#119); the folder of the document is searched for input files only.
         CHECK(([NSString stringWithFormat:@"environmentWithNewPath: %@, preference paths unset", label]), {
             [probePreferences.values removeAllObjects];
             NSDictionary *env = [p environmentWithNewPath:@"/scrap"];
-            ok = [env[@"PATH"] isEqualToString:ExpectedPath(@[], base, @[@"/scrap"])]
+            ok = [env[@"PATH"] isEqualToString:ExpectedPath(@[], base, @[])] && [env[@"PATH"] isEqualToString:[p environmentForSubTask][@"PATH"]]
                 && [env[@"TEXINPUTS"] isEqualToString:@".:/scrap:"];
         });
         CHECK(([NSString stringWithFormat:@"package help PATH %@, TeX bin path unset", label]), {
@@ -348,6 +356,13 @@ int main(int argc, char **argv) {
             [p helpPathFor:nil];
             ok = [p.helpEnginePath isEqualToString:[texdocFolder stringByAppendingPathComponent:@"texdoc"]] && p.helpAlert == nil
                 && [p.helpPATH isEqualToString:ExpectedPath(@[texdocFolder], base, @[])];
+        });
+        // #119: texdoc of the first TeX folder that has it; all the TeX folders first on its PATH, in the order written.
+        CHECK(([NSString stringWithFormat:@"package help PATH %@, TeX bin path listing several folders", label]), {
+            probePreferences.values[TetexBinPath] = [@"/nonexistent-texshop-119:" stringByAppendingString:texdocFolder];
+            [p helpPathFor:nil];
+            ok = [p.helpEnginePath isEqualToString:[texdocFolder stringByAppendingPathComponent:@"texdoc"]] && p.helpAlert == nil
+                && [p.helpPATH isEqualToString:ExpectedPath(@[@"/nonexistent-texshop-119", texdocFolder], base, @[])];
         });
 
         if (envPath) {
@@ -378,6 +393,27 @@ int main(int argc, char **argv) {
                 });
             }
             atLeastHighSierra = YES;
+
+            // #119: a program named without a folder is taken from the first TeX folder that has it.
+            CHECK(@"startTask: the program of the first TeX folder that has it", {
+                NSString *first = [dir stringByAppendingPathComponent:@"tex119-first"], *second = [dir stringByAppendingPathComponent:@"tex119-second"];
+                NSString *marker = [dir stringByAppendingPathComponent:@"tex119-ran"];
+                [[NSFileManager defaultManager] createDirectoryAtPath:first withIntermediateDirectories:YES attributes:nil error:NULL];
+                [[NSFileManager defaultManager] createDirectoryAtPath:second withIntermediateDirectories:YES attributes:nil error:NULL];
+                [[NSFileManager defaultManager] createFileAtPath:[second stringByAppendingPathComponent:@"probe119"]
+                                                        contents:[[NSString stringWithFormat:@"#!/bin/sh\nprintf %%s \"$0\" > '%@'\n", marker] dataUsingEncoding:NSUTF8StringEncoding]
+                                                      attributes:@{NSFilePosixPermissions: @0755}];
+                probePreferences.values[TetexBinPath] = [NSString stringWithFormat:@"%@:%@", first, second];
+                p.outputPipe = [NSPipe pipe]; p.inputPipe = [NSPipe pipe];
+                p.texTask = [NSTask new];
+                BOOL result = [p startTask:p.texTask running:@"probe119" withArgs:[NSMutableArray array]
+                     inDirectoryContaining:[dir stringByAppendingPathComponent:@"doc.tex"] withEngine:LatexEngine];
+                [p.texTask waitUntilExit];
+                NSString *ran = [NSString stringWithContentsOfFile:marker encoding:NSUTF8StringEncoding error:NULL];
+                ok = result && [ran isEqualToString:[second stringByAppendingPathComponent:@"probe119"]];
+                detail = [NSString stringWithFormat:@"result=%d ran=%@ console=%@", result, ran, p->outputText.text];
+                [probePreferences.values removeObjectForKey:TetexBinPath];
+            });
 
             // Unlaunched tasks must not be terminated or signalled (A2, A3).
             CHECK(@"tex task shutdown never calls kill() with pid 0 (GhostScript script)", {

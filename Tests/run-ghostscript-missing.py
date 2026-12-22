@@ -29,19 +29,22 @@ int main(int argc, char **argv) { @autoreleasepool {
     check(!TSGhostscriptFoundInPath([@[plain, notExecutable, folder, @""] componentsJoinedByString:@":"]), @"no executable gs file is not Ghostscript");
     check(!TSGhostscriptFoundInPath(nil) && !TSGhostscriptFoundInPath(@""), @"no PATH has no Ghostscript");
     NSArray *transparency = @[@"latex", @"--maxpfb", @"--distilleropts", @"\"-dALLOWPSTRANSPARENCY\""];
-    for (NSString *program in @[@"simpdftex", @"/Library/TeX/texbin/simpdftex", @"/Applications/TeXShop.app/Contents/Resources/Shellscripts/altpdflatex", @"altpdftex"])
+    for (NSString *program in @[@"simpdftex", @"/Library/TeX/texbin/simpdftex"])
         check([TSGhostscriptFoldersForCommand(program, transparency) isEqual:@[@"/usr/local/bin"]], [NSString stringWithFormat:@"%@ runs ps2pdf after adding /usr/local/bin", program]);
+    // The altpdftex and altpdflatex of TeXShop find ps2pdf in the PATH TeXShop gives them (#119).
+    for (NSString *program in @[@"/Applications/TeXShop.app/Contents/Resources/Shellscripts/altpdflatex", @"altpdftex"])
+        check([TSGhostscriptFoldersForCommand(program, transparency) isEqual:@[]], [NSString stringWithFormat:@"%@ runs ps2pdf from the PATH, adding no folder", program]);
     for (NSString *program in @[@"ptex2pdf", @"/Users/x/Library/TeXShop/bin/uplatex2pdf", @"pdflatex", @"lualatex", @"xelatex", @"latexmk", @"", @"simpdftex-old"])
         check(TSGhostscriptFoldersForCommand(program, @[@"-l", @"--distiller", @"ps2pdf"]) == nil, [NSString stringWithFormat:@"%@ does not run Ghostscript", program]);
     NSDictionary *cases = @{
         @[@"--distiller-path", @"/no-gs"]: @[@"/no-gs"],
         @[@"--distiller-path=/opt/gs/bin"]: @[@"/opt/gs/bin"],
         @[@"--distiller-path", @""]: @[],
-        @[@"--distiller", @"ps2pdf"]: @[@"/usr/local/bin"],
-        @[@"--distiller", @"ps2pdf13"]: @[@"/usr/local/bin"],
-        @[@"--distiller=/usr/local/bin/ps2pdf13"]: @[@"/usr/local/bin", @"/usr/local/bin"],
-        @[@"--distiller", @"/opt/local/bin/ps2pdf -dCompatibilityLevel=1.5"]: @[@"/usr/local/bin", @"/opt/local/bin"],
-        @[@"--distiller-filter", @"gs -q -dNOPAUSE"]: @[@"/usr/local/bin"],
+        @[@"--distiller", @"ps2pdf"]: @[],
+        @[@"--distiller", @"ps2pdf13"]: @[],
+        @[@"--distiller=/usr/local/bin/ps2pdf13"]: @[@"/usr/local/bin"],
+        @[@"--distiller", @"/opt/local/bin/ps2pdf -dCompatibilityLevel=1.5"]: @[@"/opt/local/bin"],
+        @[@"--distiller-filter", @"gs -q -dNOPAUSE"]: @[],
         @[@"--distiller-path", @"/a", @"--distiller", @"ps2pdf"]: @[@"/a"],
     };
     for (NSArray *arguments in cases)
@@ -85,6 +88,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-ghostscript-') as temp:
         check_source = check_source.replace('if (![dviProgram isEqualToString:@"dvips"])', 'if (dviProgram == nil)')
     if mutation == 'mode-for-all':
         check_source = check_source.replace('BOOL simpdftex = [program.lastPathComponent isEqualToString:@"simpdftex"];', 'BOOL simpdftex = YES;')
+    if mutation == 'altpdf-default-folder':
+        check_source = check_source.replace('distillerPath = simpdftex ? @"/usr/local/bin" : @""', 'distillerPath = @"/usr/local/bin"')
     if mutation == 'path-not-searched':
         check_source = check_source.replace('[folders addObject:distillerPath];', ';')
     (include / 'TSGhostscriptCheck.inc').write_text(check_source)
@@ -113,12 +118,16 @@ with tempfile.TemporaryDirectory(prefix='texshop-ghostscript-') as temp:
         return result.returncode, log.read_text() if log.exists() else '', result.stdout + result.stderr
     system = '/usr/bin:/bin'
     transparency = 'ps2pdftransparencywrap'
-    if mutation == 'transparency-needs-setting':
-        source = (scripts / transparency).read_text().replace('endif\n\nset filename', 'else\n    exit 0\nendif\n\nset filename', 1)
+    if mutation == 'transparency-prepends-folder':
+        # The PATH of the wrapper as it was before #119: the folder of the setting put in front.
+        source = (scripts / transparency).read_text().replace('set filename', 'set mygspath = "$argv[2]"\nif (-x "${mygspath}/ps2pdf") then\n    setenv PATH "${mygspath}:${PATH}"\n    rehash\nendif\nset filename', 1)
         transparency = temp / 'mutated-transparency'; transparency.write_text(source); transparency.chmod(0o755)
+    # TeXShop gives the wrappers the PATH with the Ghostscript folders of Settings (#119); the folder argument is not used.
     code, calls, _ = run(transparency, 'Ghostscript', str(temp / 'empty'), 'a.ps', path=f'{temp / "onpath"}:{system}')
-    assert code == 0 and calls.strip() == 'ps2pdf -dALLOWPSTRANSPARENCY a.ps', (code, calls, 'Ghostscript in the PATH is used when the setting has none')
-    code, calls, _ = run(transparency, 'Ghostscript', str(temp / 'setting-old'), 'a.ps', path=system)
+    assert code == 0 and calls.strip() == 'ps2pdf -dALLOWPSTRANSPARENCY a.ps', (code, calls, 'Ghostscript in the PATH is used')
+    code, calls, _ = run(transparency, 'Ghostscript', str(temp / 'setting-old'), 'a.ps', path=f'{temp / "onpath"}:{system}')
+    assert code == 0 and calls.strip() == 'ps2pdf -dALLOWPSTRANSPARENCY a.ps', (code, calls, 'the folder argument does not come before the PATH')
+    code, calls, _ = run(transparency, 'Ghostscript', str(temp / 'empty'), 'a.ps', path=f'{temp / "setting-old"}:{system}')
     assert code == 0 and calls.strip() == 'ps2pdf a.ps', (code, calls, 'Ghostscript before 9.51 gets no -dALLOWPSTRANSPARENCY')
     code, calls, output = run(transparency, 'Ghostscript', str(temp / 'empty'), 'a.ps', path=system)
     assert code != 0 and 'ps2pdf' in output and 'not found' in output, (code, output, 'without Ghostscript the conversion fails visibly')
@@ -131,33 +140,38 @@ with tempfile.TemporaryDirectory(prefix='texshop-ghostscript-') as temp:
                           ('texloganalyser', 'echo "texloganalyser $*" >> "{log}"')):
         (spaced / program).write_text('#!/bin/sh\n' + line.format(log=log) + '\n'); (spaced / program).chmod(0o755)
     def wrapper(name):
-        quoted = {'eps-space-unquoted': ('epstopdfwrap', '"${mygspath}/gs"'),
-                  'metapost-space-unquoted': ('metapostwrap', '"${mygspath}/ps2pdf"'),
-                  'texloganalyser-space-unquoted': ('texloganalyserwrap', '"${mytexexecpath}/texloganalyser"'),
-                  'transparency-space-unquoted': ('ps2pdftransparencywrap', '"${mygspath}/ps2pdf"')}.get(mutation)
-        if not quoted or quoted[0] != name:
+        if mutation != 'wrappers-prepend-folder':
             return name
+        # Each wrapper as it was before #119: its folder argument put in front of the PATH.
+        argument = {'epstopdfwrap': 2, 'metapostwrap': 2, 'texloganalyserwrap': 1, 'ps2pdftransparencywrap': 2}[name]
         source = (scripts / name).read_text()
-        assert quoted[1] in source, (name, quoted[1])
-        copy = temp / ('mutated-' + name); copy.write_text(source.replace(quoted[1], quoted[1].strip('"'))); copy.chmod(0o755)
+        source = source.replace('set filename', f'set myfolder = "$argv[{argument}]"\nsetenv PATH "${{myfolder}}:${{PATH}}"\nrehash\nset filename', 1)
+        copy = temp / ('mutated-' + name); copy.write_text(source); copy.chmod(0o755)
         return copy
-    code, calls, output = run(wrapper('epstopdfwrap'), 'Ghostscript', str(spaced), str(spaced / 'epstopdf'), 'a.eps', path=system)
-    assert code == 0 and calls.strip() == f'epstopdf -o=a.pdf a.eps gs={spaced}/gs', (code, calls, output, 'epstopdfwrap uses Ghostscript in a folder with a space')
-    code, calls, output = run(wrapper('ps2pdftransparencywrap'), 'Ghostscript', str(spaced), 'a.ps', path=f'{temp / "onpath"}:{system}')
-    assert code == 0 and calls.strip() == 'ps2pdf a.ps', (code, calls, output, 'ps2pdftransparencywrap uses Ghostscript in a folder with a space before the PATH')
-    code, calls, output = run(wrapper('metapostwrap'), 'NO', str(spaced), str(spaced), 'a.tex', path=system)
-    assert code == 0 and calls.strip() == f'mpost a.mp ps2pdf={spaced}/ps2pdf', (code, calls, output, 'metapostwrap uses Ghostscript and MetaPost in folders with a space')
-    code, calls, output = run(wrapper('texloganalyserwrap'), str(spaced), 'a.log', '-w', path=system)
-    assert code == 0 and calls.strip() == 'texloganalyser -w a.log', (code, calls, output, 'texloganalyserwrap uses a TeX folder with a space')
+    other = temp / 'other'
+    standin(other, '9.50')
+    for program in ('epstopdf', 'mpost', 'texloganalyser'):
+        (other / program).write_text('#!/bin/sh\necho "other $0" >> "' + str(log) + '"\n'); (other / program).chmod(0o755)
+    spaced_path = f'{spaced}:{system}'
+    code, calls, output = run(wrapper('epstopdfwrap'), 'Ghostscript', str(other), str(spaced / 'epstopdf'), 'a.eps', path=spaced_path)
+    assert code == 0 and calls.strip() == f'epstopdf -o=a.pdf a.eps gs={spaced}/gs', (code, calls, output, 'epstopdfwrap uses Ghostscript of the PATH, in a folder with a space')
+    code, calls, output = run(wrapper('ps2pdftransparencywrap'), 'Ghostscript', str(other), 'a.ps', path=f'{spaced}:{temp / "onpath"}:{system}')
+    assert code == 0 and calls.strip() == 'ps2pdf a.ps', (code, calls, output, 'ps2pdftransparencywrap uses Ghostscript of the PATH, in a folder with a space')
+    code, calls, output = run(wrapper('metapostwrap'), 'NO', str(other), str(other), 'a.tex', path=spaced_path)
+    assert code == 0 and calls.strip() == f'mpost a.mp ps2pdf={spaced}/ps2pdf', (code, calls, output, 'metapostwrap uses Ghostscript and MetaPost of the PATH, in a folder with a space')
+    code, calls, output = run(wrapper('texloganalyserwrap'), str(other), 'a.log', '-w', path=spaced_path)
+    assert code == 0 and calls.strip() == 'texloganalyser -w a.log', (code, calls, output, 'texloganalyserwrap uses texloganalyser of the PATH, in a folder with a space')
+    for name in ('epstopdfwrap', 'metapostwrap', 'texloganalyserwrap', 'ps2pdftransparencywrap', 'contextforwardsyncwrap', 'contextbackwardsyncwrap'):
+        assert 'setenv PATH' not in (scripts / name).read_text(), (name, 'the wrapper uses the PATH TeXShop gives it (#119)')
     # No tcsh wrapper tests a folder of Settings unquoted.
     for script in sorted(scripts.iterdir()):
         source = script.read_text()
         if source.startswith('#!/bin/tcsh'):
             assert not re.search(r'-[xefd] \$', source), (script.name, 'a file test on a folder of Settings is quoted')
-    print('PASS wrappers: Ghostscript and TeX folders with a space in their path')
+    print('PASS wrappers: the PATH TeXShop gives them, with Ghostscript and TeX folders with a space in their path')
     # The wrappers that only the Settings switch -dALLOWPSTRANSPARENCY used are gone.
     assert not (scripts / 'ps2pdfwrap').exists() and not (scripts / 'gstestwrap').exists(), 'ps2pdfwrap and gstestwrap are removed'
-    print('PASS wrappers: Ghostscript from the setting or the PATH, version 9.51 for transparency, visible failure without it; no wrapper for the removed switch')
+    print('PASS wrappers: Ghostscript from the PATH, version 9.51 for transparency, visible failure without it; no wrapper for the removed switch')
 
 # Where Ghostscript is needed, TeXShop looks for it first.
 jobs = (ROOT / 'Sources/Typesetting/TSDocument-Jobs.m').read_text(encoding='latin1')

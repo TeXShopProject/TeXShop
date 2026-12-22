@@ -1189,7 +1189,9 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 
 @interface TSDocument (JobProcessing)
 
-- (NSString *)subTaskSearchPathAddingFolder:(NSString *)folder;
+- (NSString *)subTaskSearchPath;
+// The folder whose mtxrun the ConTeXt sync scripts run, and the environment they run with (#119).
+- (NSString *)conTeXtSyncFolderWithEnvironment:(NSDictionary **)environment;
 - (NSDictionary *)environmentForSubTask;
 
 - (void) doTex: sender;

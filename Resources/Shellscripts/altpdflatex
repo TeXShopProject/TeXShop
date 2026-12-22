@@ -128,13 +128,12 @@ outputpostfix=".maxpfb"
 simplename="yes"
 keeppsfile="no"
 echoversion="yes"
-texpath=`dirname "$0"`
-# Default distiller is ps2pdf from /usr/local/bin in no filter mode
+# Default distiller is ps2pdf from the PATH given by TeXShop in no filter mode
 # as the direct call to a filtering gs does not work yet for some reason
 #distillerpath=""
 #distillerprog="/usr/local/bin/gs -dCompatibility=1.3 -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOutputFile=- -c save pop"
 #distillerfilter="yes"
-distillerpath="/usr/local/bin"
+distillerpath=""
 distillerprog="ps2pdf13"
 distillerfilter="no"
 unset outdir
@@ -148,7 +147,7 @@ This is altpdftex, $version
 Usage: ${calledas}
 	[--dvipsopts dvipsoptstring] [--extradvipsopts dvipsoptstring] [--pdf]
 	[--default] [--maxpk] [--maxpfb] [--extendedname] [--no-echo-version]
-	[--tex-path dir] [--keep-psfile] [--distiller-path dir] [--debug]
+	[--keep-psfile] [--distiller-path dir] [--debug]
 	[--distiller prog] [--distiller-filter prog] [--help]
 	[--outdir dir] tex-or-dvi-file
 
@@ -233,9 +232,6 @@ Arguments:
 		where the tex file is, possibly overwriting a ps file
 		that is there. Use with caution, a ps file could be input
 		as well.
-	--tex-path
-		Give path of TeX binaries, use directory of this script
-		otherwise
 	--distiller prog
 		Use a distiller different from ps2pdf which is the default.
 		Argument must be an executable or executable script that
@@ -295,7 +291,7 @@ do
 		;;
 	--tex-path)
 		shift
-		texpath="$1"
+		# Accepted and ignored: TeX and dvips are found in the PATH (TeXShop #119).
 		;;
 	--pdf)
 		outputpostfix=".pdfmode"
@@ -477,13 +473,13 @@ main()
 	if [ "${startwithdvi}" = "yes" ]; then
 		echo "### Skipping ${texprogram} ${texfile} [dvi->pdf only]"
 	else
-		echo "### ${texpath}/${texprogram} ${texfile}"
-		"${texpath}/${texprogram}" --interaction=nonstopmode  ${texfile} || \
+		echo "### ${texprogram} ${texfile}"
+		"${texprogram}" --interaction=nonstopmode  ${texfile} || \
 			echo "### WARNING: TeX returned non zero exit status ${status}"
 	fi
 
-	echo "### ${texpath}/${dvips} -R ${dvipsoptions} ${extradvipsoptions} -o ${psfile} ${dvifile}"
-	"${texpath}/${dvips}" -R ${dvipsoptions} ${extradvipsoptions} -o "${psfile}" "${dvifile}" || \
+	echo "### ${dvips} -R ${dvipsoptions} ${extradvipsoptions} -o ${psfile} ${dvifile}"
+	"${dvips}" -R ${dvipsoptions} ${extradvipsoptions} -o "${psfile}" "${dvifile}" || \
 		{ echo "### FAILED to generate ${psfile} (${status})"; \
 		  exit 1; }
 

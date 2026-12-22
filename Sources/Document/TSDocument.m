@@ -1,4 +1,5 @@
 #import "TSDocumentWindowGlass.h"
+#import "TSSearchPath.h"
 #import "TSSpecialInsertion.h"
 #import "TSDrawerSide.h"
 #import "TSSavedFrame.h"
@@ -10196,7 +10197,8 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 		}
 		NSString* target = [input stringValue];
 		[SUD setObject:target forKey:LastStyNameKey];
-		NSString* cmdLine = [NSString stringWithFormat:@"%@ PATH=%@:$PATH; open `%@ \"%@\"`", cd, [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath], kpsetool, target];
+		// The TeX folders, in the order of the setting (#119), come first, quoted.
+		NSString* cmdLine = [NSString stringWithFormat:@"%@ %@open `%@ \"%@\"`", cd, TSShellPathAssignment(TSTeXFolders()), kpsetool, target];
 		
 		char str[1024];
 		FILE *fp;

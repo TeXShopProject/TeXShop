@@ -31,6 +31,7 @@
 #import "MyPDFKitView.h"
 
 #import "globals.h"
+#import "TSSearchPath.h"
 #import "TSPreviewAppearance.h"
 
 #import "TSWindowManager.h"
@@ -319,8 +320,8 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
     
 	// Customize 'PATH'
     NSMutableString *inputs;
-	// The folder of the document comes before the places added after the folders of Settings.
-	[env setObject: [self subTaskSearchPathAddingFolder:additionalPath] forKey: @"PATH"];
+	// The programs are looked for as in the source window; the folder of the document is searched for input files.
+	[env setObject: [self subTaskSearchPath] forKey: @"PATH"];
     inputs = [NSMutableString stringWithString: @".:"];
     [inputs appendString:additionalPath];
     [inputs appendString:@":"];
@@ -416,7 +417,7 @@ static NSString *TSExperimentEngine(NSString *program, NSInteger menuEngine, NSA
     NSString *absolutePath = [enginePath stringByExpandingTildeInPath];
     
     if(![[NSFileManager defaultManager] fileExistsAtPath:absolutePath isDirectory:nil]){
-        absolutePath = [[[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath] stringByAppendingPathComponent:enginePath];
+        absolutePath = [TSFolderWithProgram(TSTeXFolders(), enginePath) stringByAppendingPathComponent:enginePath];
     }
     
     return absolutePath;

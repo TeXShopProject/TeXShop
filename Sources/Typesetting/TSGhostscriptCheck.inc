@@ -21,7 +21,8 @@ static BOOL TSGhostscriptFoundInPath(NSString *path)
 // simpdftex, and the altpdftex and altpdflatex scripts used for continuous
 // typesetting, run dvips and then a distiller: ps2pdf unless --distiller or
 // --distiller-filter names another program. Before that they put the folder of
-// --distiller-path, /usr/local/bin by default, in front of the PATH. simpdftex
+// --distiller-path in front of the PATH: /usr/local/bin by default in simpdftex, nothing by default in the
+// altpdftex and altpdflatex of TeXShop, which find it in the PATH TeXShop gives (#119). simpdftex
 // can instead make the PDF with dvipdfm or dvipdfmx (--mode, --dpm, --dpx; the
 // last one counts), and then no distiller runs.
 // Returns nil when the command does not run Ghostscript, and otherwise the
@@ -31,7 +32,7 @@ static NSArray<NSString *> *TSGhostscriptFoldersForCommand(NSString *program, NS
     if (![@[@"simpdftex", @"altpdftex", @"altpdflatex"] containsObject:program.lastPathComponent ?: @""])
         return nil;
     BOOL simpdftex = [program.lastPathComponent isEqualToString:@"simpdftex"];
-    NSString *distiller = @"ps2pdf", *distillerPath = @"/usr/local/bin", *dviProgram = @"dvips";
+    NSString *distiller = @"ps2pdf", *distillerPath = simpdftex ? @"/usr/local/bin" : @"", *dviProgram = @"dvips";
     NSArray<NSString *> *options = simpdftex ? @[@"--distiller", @"--distiller-filter", @"--distiller-path", @"--distilleropts", @"--mode"]
                                              : @[@"--distiller", @"--distiller-filter", @"--distiller-path", @"--distilleropts"];
     for (NSUInteger index = 0; index < arguments.count; index++) {

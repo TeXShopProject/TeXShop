@@ -4,6 +4,7 @@
  */
 
 #import "TSTextStatisticsPopover.h"
+#import "TSSearchPath.h"
 
 static NSString *const TSShowsOptionsKey = @"StatisticsShowsCharacterCountOptions";
 
@@ -472,7 +473,7 @@ static NSString *TSUnitRowName(TSCharacterUnit unit)
         _popover.behavior = NSPopoverBehaviorTransient;
         _popover.contentViewController = _contentController;
         _popover.delegate = self;
-        _detex = ^NSURL *{ return [TSTextStatistics detexInFolder:[NSUserDefaults.standardUserDefaults stringForKey:@"TetexBinPath"]]; };
+        _detex = ^NSURL *{ return [TSTextStatistics detexInFolder:TSFolderWithProgram(TSSettingFolders([NSUserDefaults.standardUserDefaults stringForKey:@"TetexBinPath"], NSHomeDirectory()), @"detex")]; };
     }
     return self;
 }

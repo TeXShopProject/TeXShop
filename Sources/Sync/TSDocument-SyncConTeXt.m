@@ -23,6 +23,7 @@
 #import "TSDocument.h"
 #import "TSTextView.h"
 #import "globals.h"
+#import "TSSearchPath.h"
 #import "TSDocumentController.h"
 #import "TSEncodingSupport.h"
 #import "MyDragView.h"
@@ -80,6 +81,26 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
 
 @implementation TSDocument (SyncConTeXt)
 
+// The ConTeXt sync scripts run mtxrun from the folder given to them, with the PATH of the other programs of the
+// document. That folder is the first one of the TeX setting that has mtxrun; a document with "% !TEX
+// useAlternatePath" uses the Second TeX Engines folder, which is also put in front of the PATH.
+- (NSString *)conTeXtSyncFolderWithEnvironment:(NSDictionary **)environment
+{
+    NSMutableDictionary *env = [[self environmentForSubTask] mutableCopy];
+    NSString *folder;
+    if (self.useAlternatePath) {
+        folder = [[SUD stringForKey:AltPathKey] stringByExpandingTildeInPath] ?: @"";
+        if (folder.length > 0)
+            env[@"PATH"] = [NSString stringWithFormat:@"%@:%@", folder, env[@"PATH"] ?: @""];
+    } else {
+        NSArray<NSString *> *folders = TSTeXFolders();
+        // A setting with no usable folder is passed on as before.
+        folder = (folders.count > 0) ? TSFolderWithProgram(folders, @"mtxrun") : ([[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath] ?: @"");
+    }
+    *environment = env;
+    return folder;
+}
+
 
 - (BOOL)checkForUniqueMatchConTeXt: (NSString *)previewString withStart: (NSInteger)start andOffsetLength: (NSInteger)offset inSource: (NSString *)sourceString returnedRange: (NSRange *)foundRangeLocation multipleMatch: (BOOL *)multiple
 {
@@ -116,7 +137,7 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
     NSNumber        *myNumber;
     NSDate          *myDate;
     NSMutableArray  *args;
-    NSString        *enginePath, *tetexBinPath, *alternateBinPath;
+    NSString        *enginePath;
     NSInteger       tolerance;
     NSString        *rootFile, *mySyncTeXFileName;
     
@@ -147,10 +168,10 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
     
     self.backwardSyncTask = [[NSTask alloc] init];
     [self.backwardSyncTask setCurrentDirectoryPath: [myFileName stringByDeletingLastPathComponent]];
-    [self.backwardSyncTask setEnvironment: [self environmentForSubTask]];
+    NSDictionary *syncEnvironment = nil;
+    NSString *syncFolder = [self conTeXtSyncFolderWithEnvironment:&syncEnvironment];
+    [self.backwardSyncTask setEnvironment: syncEnvironment];
     enginePath = [[NSBundle mainBundle] pathForResource:@"contextbackwardsyncwrap" ofType:nil inDirectory:@"Shellscripts"];
-    tetexBinPath = [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath];
-    alternateBinPath = [[SUD stringForKey:AltPathKey] stringByExpandingTildeInPath];
     
     /*
     set mytexexecpath = "$argv[1]"
@@ -163,10 +184,7 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
 
     
     args = [NSMutableArray array];
-    if (self.useAlternatePath )
-        [args addObject: alternateBinPath];
-    else
-        [args addObject: tetexBinPath];
+    [args addObject: syncFolder];
     [args addObject: [[[myFileName  stringByStandardizingPath] stringByDeletingPathExtension] stringByAppendingPathExtension:@"synctex"]];
     
 //    NSInteger pageNumberTemp;
@@ -346,8 +364,7 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
         NSNumber        *myNumber;
         NSDate          *myDate;
         NSMutableArray  *args;
-        NSString        *enginePath, *tetexBinPath;
-        NSString        *alternateBinPath;
+        NSString        *enginePath;
         NSString        *rootFile, *mySyncTeXFileName;  
     
        myFileName = [[self fileURL] path];
@@ -375,23 +392,14 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
         
         self.forwardSyncTask = [[NSTask alloc] init];
         [self.forwardSyncTask setCurrentDirectoryPath: [myFileName stringByDeletingLastPathComponent]];
-        [self.forwardSyncTask setEnvironment: [self environmentForSubTask]];
+        NSDictionary *syncEnvironment = nil;
+        NSString *syncFolder = [self conTeXtSyncFolderWithEnvironment:&syncEnvironment];
+        [self.forwardSyncTask setEnvironment: syncEnvironment];
         enginePath = [[NSBundle mainBundle] pathForResource:@"contextforwardsyncwrap" ofType:nil inDirectory:@"Shellscripts"];
-        tetexBinPath = [[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath];
-        alternateBinPath = [[SUD stringForKey:AltPathKey] stringByExpandingTildeInPath];
         
 
         args = [NSMutableArray array];
-        if (self.useAlternatePath )
-        {
-            [args addObject: alternateBinPath];
-    //        NSLog(alternateBinPath);
-        }
-        else
-        {
-            [args addObject: tetexBinPath];
-    //        NSLog(tetexBinPath);
-        }
+        [args addObject: syncFolder];
         // [args addObject: [myFileName lastPathComponent]]; key error, should be fileName
         if (! fileName)
             [args addObject: [myFileName lastPathComponent]];

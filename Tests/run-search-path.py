@@ -38,8 +38,15 @@ MUTATIONS = {
     'editor-relative': ('Sources/Preview/TSExternalEditor.m', 'return TSFindProgram(name, folders, YES);', 'return TSFindProgram(name, folders, NO);'),
     'group-not-dropped': ('Sources/App/TSAlertQueue.m', '    if ((group != nil) && [self hasAlertInGroup:group])\n        return NO;\n', ''),
     'modal-ignored': ('Sources/App/TSAlertQueue.m', '    if (self.otherModalIsShown()) {', '    if (NO) {'),
-    'experiment-folder-last': ('Sources/Typesetting/TSDocument-Jobs.m', '[TSPathSegment folder:gs], [TSPathSegment folder:folder],\n                                 [TSPathSegment folders:TSFallbackSearchFolders(TSSystemPathFoldersOfThisMac())]]',
-                               '[TSPathSegment folder:gs],\n                                 [TSPathSegment folders:TSFallbackSearchFolders(TSSystemPathFoldersOfThisMac())], [TSPathSegment folder:folder]]'),
+    'setting-first-folder': ('Sources/Typesetting/TSSearchPath.m', '    for (NSString *folder in folders)\n        if (TSIsRunnableFile([folder stringByAppendingPathComponent:name]))\n            return folder;\n', ''),
+    'setting-unsplit': ('Sources/Typesetting/TSSearchPath.m', '[value ?: @"" componentsSeparatedByString:@":"]', '@[value ?: @""]'),
+    'setting-relative-kept': ('Sources/Typesetting/TSSearchPath.m', '        if ([folder hasPrefix:@"/"])\n            [folders addObject:folder.stringByStandardizingPath];\n    }\n    return folders.array;\n}\n\nstatic',
+                              '        if (folder.length > 0)\n            [folders addObject:folder.stringByStandardizingPath];\n    }\n    return folders.array;\n}\n\nstatic'),
+    'shell-unquoted': ('Sources/Typesetting/TSSearchPath.m', '@"PATH=\'%@\':$PATH; "', '@"PATH=%@:$PATH; "'),
+    'tasks-unsplit': ('Sources/Typesetting/TSDocument-Jobs.m', '[TSPathSegment folders:TSTeXFolders()], [TSPathSegment folders:TSGhostscriptFolders()]',
+                      '[TSPathSegment folder:[SUD stringForKey:TetexBinPath]], [TSPathSegment folders:TSGhostscriptFolders()]'),
+    'starttask-concatenated': ('Sources/Typesetting/TSDocument-Jobs.m', 'filename = TSProgramInFolders(TSTeXFolders(), leafname);',
+                               'filename = [[[[SUD stringForKey:TetexBinPath] stringByExpandingTildeInPath] stringByAppendingString:@"/"] stringByAppendingString:leafname];'),
     'editor-old-path': ('Sources/Preview/MyPDFKitView-TextMate.m', 'NSString *program = TSExternalEditorProgram(kind, NSHomeDirectory(), [environment objectForKey:@"PATH"]);',
                         'NSString *program = (kind == TSExternalEditorTextMate) ? @"/usr/local/bin/mate" : @"/usr/local/bin/othereditor";'),
 }
@@ -202,10 +209,47 @@ int main(int argc, char **argv) { @autoreleasepool {
     check([normal(@"/a", @"/te:x", @"/gs") isEqualToString:@"/a:/gs:/fb1:/usr/local/bin"], @"a folder of Settings with ':' is left out");
     NSString *experiment = TSComposeSearchPath(@[[TSPathSegment inheritedPath:@"/a"], [TSPathSegment folder:@"/tex"], [TSPathSegment folder:@"/gs"],
                                                  [TSPathSegment folder:@"/doc"], [TSPathSegment folders:fallback]]);
-    check([experiment isEqualToString:@"/a:/tex:/gs:/doc:/fb1:/usr/local/bin"], @"Experiment: the folder of the document before the fallback");
+    check([experiment isEqualToString:@"/a:/tex:/gs:/doc:/fb1:/usr/local/bin"], @"a folder given after the settings comes before the fallback");
     NSString *texdoc = TSComposeSearchPath(@[[TSPathSegment folder:@"/tex"], [TSPathSegment inheritedPath:@"/a:/tex"], [TSPathSegment folders:fallback]]);
     check([texdoc isEqualToString:@"/tex:/a:/fb1:/usr/local/bin"], @"texdoc: the TeX folder first, then the inherited PATH and the fallback");
     check([TSSearchPathFolders(@"::/a:b::") isEqualToArray:@[@"/a", @"b"]] && [TSSearchPathFolders(nil) isEqualToArray:@[]], @"the folders of a PATH string");
+
+    // #119: the TeX and Ghostscript settings may list several folders separated by ':'.
+    check([TSSettingFolders(nil, home) isEqualToArray:@[]] && [TSSettingFolders(@"", home) isEqualToArray:@[]] && [TSSettingFolders(@":", home) isEqualToArray:@[]]
+          && [TSSettingFolders(@"rel:tools", home) isEqualToArray:@[]], @"setting: no folders for nil, an empty value, ':' alone or only relative folders");
+    NSArray *listed = TSSettingFolders(@"::~/a::rel:~/b/:/c/../d:/x y/bin:~/a:", home);
+    NSArray *listedExpected = @[[home stringByAppendingPathComponent:@"a"], [home stringByAppendingPathComponent:@"b"], @"/d", @"/x y/bin"];
+    check([listed isEqualToArray:listedExpected], [NSString stringWithFormat:@"setting: split at ':', empty and relative ones left out, ~ with the given home, standardized, each once, in order: %@", listed]);
+    check([TSSettingFolders(@"~", home) isEqualToArray:@[home]] && [TSSettingFolders(@"/Library/TeX/texbin/", home) isEqualToArray:@[@"/Library/TeX/texbin"]]
+          && [TSSettingFolders(@"/Library/TeX/texbin", home) isEqualToArray:@[@"/Library/TeX/texbin"]], @"setting: one folder as before, ~ expanded, the final / dropped");
+    put(@"set1/tool", @"#!/bin/sh\n", 0644);
+    folder(@"set2/tool");
+    put(@"set3/tool", @"#!/bin/sh\n", 0755);
+    put(@"set4/tool", @"#!/bin/sh\n", 0755);
+    NSArray *settingFolders = @[P(@"set1"), P(@"set2"), P(@"set3"), P(@"set4")];
+    check([TSFolderWithProgram(settingFolders, @"tool") isEqualToString:P(@"set3")], @"setting: the first folder where the program can run; a file that cannot run and a folder of that name are passed over");
+    check([TSFolderWithProgram(settingFolders, @"none") isEqualToString:P(@"set1")] && [TSFolderWithProgram(@[], @"tool") isEqualToString:@""],
+          @"setting: the first folder when none has the program, nothing for no folders");
+    check([TSProgramInFolders(settingFolders, @"tool") isEqualToString:P(@"set3/tool")] && [TSProgramInFolders(@[], @"tool") isEqualToString:@"/tool"]
+          && [TSProgramInFolders(@[P(@"set1")], @"none") isEqualToString:P(@"set1/none")], @"setting: the program in that folder; \"/\" and the name for no folders, as an empty setting gave");
+    check(![TSProgramInFolders(TSSettingFolders([P(@"set3") stringByAppendingString:@"/"], home), @"tool") containsString:@"//"], @"setting: no // after a final /");
+    check([TSSettingPathString(@[]) isEqualToString:@""] && [TSSettingPathString(@[@"/a", @"/b"]) isEqualToString:@"/a:/b"], @"setting: the folders joined with ':'");
+    check([TSShellPathAssignment(@[]) isEqualToString:@""], @"shell: no PATH assignment for no folders");
+    NSString *assignment = TSShellPathAssignment(@[@"/a b", @"/it's"]);
+    NSTask *shell = [NSTask new];
+    shell.executableURL = [NSURL fileURLWithPath:@"/bin/sh"];
+    shell.arguments = @[@"-c", [assignment stringByAppendingString:@"printf %s \"$PATH\""]];
+    shell.environment = @{@"PATH": @"/usr/bin:/bin"};
+    NSPipe *shellOut = [NSPipe pipe];
+    shell.standardOutput = shellOut;
+    [shell launchAndReturnError:NULL];
+    NSData *shellData = [shellOut.fileHandleForReading readDataToEndOfFile];
+    [shell waitUntilExit];
+    NSString *shellPath = [[NSString alloc] initWithData:shellData encoding:NSUTF8StringEncoding];
+    check([shellPath isEqualToString:@"/a b:/it's:/usr/bin:/bin"], [NSString stringWithFormat:@"shell: the folders, quoted, in front of the PATH: %@", shellPath]);
+    NSString *tasks = TSComposeSearchPath(@[[TSPathSegment inheritedPath:@"/i:/B"], [TSPathSegment folders:@[@"/A", @"/B"]], [TSPathSegment folders:@[@"/G1", @"/G2"]],
+                                            [TSPathSegment folders:fallback]]);
+    check([tasks isEqualToString:@"/i:/B:/A:/G1:/G2:/fb1:/usr/local/bin"], @"tasks: the inherited PATH, then the TeX folders and the Ghostscript folders in the order written; a folder of the inherited PATH stays there");
 
     // Looking for a program: only a regular file that can run; directories, broken links and files that
     // cannot run are passed over.
@@ -372,7 +416,12 @@ def run(mutation=None):
         texts = {relative: (ROOT / relative).read_text(encoding='utf-8', errors='surrogateescape')
                  for relative in ('Sources/Typesetting/TSDocument-Jobs.m', 'Sources/Document/TSDocument-Scrap.m', 'Sources/App/HelpDocuments.m',
                                   'Sources/Preview/MyPDFKitView-TextMate.m', 'Sources/Preview/MyPDFKitView-ExternalEditor.m',
-                                  'Sources/Typesetting/TSEnginePathDiscovery.m', 'Sources/Editor/TSTextStatistics.m', 'Sources/Preview/MyPDFKitView.h')}
+                                  'Sources/Typesetting/TSEnginePathDiscovery.m', 'Sources/Editor/TSTextStatistics.m', 'Sources/Preview/MyPDFKitView.h',
+                                  'Sources/Document/TSDocument.m', 'Sources/Document/TSDocument-SpreadCombine.m', 'Sources/Windows/TSTextStatisticsPopover.m',
+                                  'Sources/Sync/TSDocument-SyncConTeXt.m', 'Sources/Settings/TSPreferenceLaunch.m', 'Sources/Typesetting/TSGhostscriptCheck.inc',
+                                  'Resources/Shellscripts/contextforwardsyncwrap', 'Resources/Shellscripts/contextbackwardsyncwrap',
+                                  'Resources/Shellscripts/altpdftex', 'Resources/Shellscripts/altpdflatex',
+                                  'Resources/TeXShop/bin/altpdflatexc', 'Resources/TeXShop/bin/csv2latex', 'Resources/TeXShop/bin/pdfselectc')}
         if mutation:
             path, old, new = MUTATIONS[mutation]
             table = sources if path in sources else texts
@@ -425,23 +474,52 @@ def check_sources(texts):
         ok = ok and condition
 
     jobs = texts['Sources/Typesetting/TSDocument-Jobs.m']
-    method = jobs[jobs.index('- (NSString *)subTaskSearchPathAddingFolder:(NSString *)folder'):]
+    method = jobs[jobs.index('- (NSString *)subTaskSearchPath\n'):]
     method = method[:method.index('\n}\n')]
     expect('return TSComposeSearchPath(@[[TSPathSegment inheritedPath:[[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"]],\n'
-           '                                 [TSPathSegment folder:tex], [TSPathSegment folder:gs], [TSPathSegment folder:folder],\n'
-           '                                 [TSPathSegment folders:TSFallbackSearchFolders(TSSystemPathFoldersOfThisMac())]]);' in method
-           and 'TSExpandTildeWithHome([SUD stringForKey:TetexBinPath] ?: @"", home)' in method and 'TSExpandTildeWithHome([SUD stringForKey:GSBinPath] ?: @"", home)' in method,
-           'tasks: the inherited PATH, TeX and Ghostscript of Settings (~ expanded), the folder of the document, then the fallback')
-    expect('[env setObject: [self subTaskSearchPathAddingFolder:nil] forKey: @"PATH"];' in jobs, 'environmentForSubTask uses it without a document folder')
+           '                                 [TSPathSegment folders:TSTeXFolders()], [TSPathSegment folders:TSGhostscriptFolders()],\n'
+           '                                 [TSPathSegment folders:TSFallbackSearchFolders(TSSystemPathFoldersOfThisMac())]]);' in method,
+           'tasks: the inherited PATH, the TeX and the Ghostscript folders of Settings in the order written, then the fallback (#119)')
+    expect('[env setObject: [self subTaskSearchPath] forKey: @"PATH"];' in jobs and 'subTaskSearchPathAddingFolder' not in jobs, 'environmentForSubTask uses it')
     scrap = texts['Sources/Document/TSDocument-Scrap.m']
-    expect('[env setObject: [self subTaskSearchPathAddingFolder:additionalPath] forKey: @"PATH"];' in scrap and '[path appendString:additionalPath]' not in scrap,
-           'Experiment uses it with the folder of the document')
+    expect('[env setObject: [self subTaskSearchPath] forKey: @"PATH"];' in scrap and '[inputs appendString:additionalPath];' in scrap,
+           'Experiment: the same PATH as the source window; the folder of the document stays in TEXINPUTS')
+    expect('absolutePath = [TSFolderWithProgram(TSTeXFolders(), enginePath) stringByAppendingPathComponent:enginePath];' in scrap, 'Experiment engine: the first TeX folder that has it')
+    expect('filename = TSProgramInFolders(TSTeXFolders(), leafname);' in jobs, 'typesetting: the first TeX folder that has the program')
+    expect('bibProgramPath = TSProgramInFolders(TSTeXFolders(), bibtexEngineString);' in jobs, 'BibTeX: checked in the first TeX folder that has it')
+    expect('epstopdfPath = TSProgramInFolders(TSTeXFolders(), @"epstopdf");' in jobs, 'EPS: epstopdf of the first TeX folder that has it')
+    expect(jobs.count('path = TSProgramInFolders(TSTeXFolders(), @"simpdftex");') == 2, 'altpdftex to simpdftex: simpdftex in the TeX folders')
+    expect('--tex-path' not in jobs and jobs.count('myEngine = [enginePath stringByAppendingString:@" --maxpfb"];') == 2,
+           'continuous TeX and Ghostscript: no --tex-path, the scripts find TeX and dvips in the PATH')
+    for name in ('altpdftex', 'altpdflatex'):
+        script = texts['Resources/Shellscripts/' + name]
+        expect('${texpath}' not in script and '\n\t\t"${texprogram}" ' in script and '\t"${dvips}" -R' in script and 'distillerpath=""\n' in script
+               and '[--tex-path dir]' not in script, name + ': TeX and dvips by name, no default distiller folder, --tex-path not offered')
+    check = texts['Sources/Typesetting/TSGhostscriptCheck.inc']
+    expect('distillerPath = simpdftex ? @"/usr/local/bin" : @""' in check, 'the Ghostscript check: /usr/local/bin by default only for simpdftex')
+    help = texts['Sources/App/HelpDocuments.m']
+    expect('binPath = TSFolderWithProgram(TSTeXFolders(), @"texdoc");' in help and '[TSPathSegment folders:TSTeXFolders()], [TSPathSegment inheritedPath:' in help,
+           'texdoc: the first TeX folder that has it; the TeX folders first in its PATH')
+    document = texts['Sources/Document/TSDocument.m']
+    for name, text in (('HelpDocuments', help), ('TSDocument', document)):
+        expect('TSShellPathAssignment(TSTeXFolders()), kpsetool, target' in text and 'PATH=%@:$PATH' not in text, name + ': kpsewhich with the TeX folders quoted in front of the PATH')
+    expect('for (NSString *texFolder in TSTeXFolders())' in texts['Sources/Document/TSDocument-SpreadCombine.m'], 'Combine Spreads: pdftex of the first TeX folder that has it')
+    expect('detexInFolder:TSFolderWithProgram(TSSettingFolders([NSUserDefaults.standardUserDefaults stringForKey:@"TetexBinPath"], NSHomeDirectory()), @"detex")' in texts['Sources/Windows/TSTextStatisticsPopover.m'], 'Text Statistics: detex of the first TeX folder that has it')
+    sync = texts['Sources/Sync/TSDocument-SyncConTeXt.m']
+    expect('TSFolderWithProgram(folders, @"mtxrun")' in sync and sync.count('[self conTeXtSyncFolderWithEnvironment:&syncEnvironment]') == 2
+           and '[self.myDocument conTeXtSyncFolderWithEnvironment:&syncEnvironment]' in texts['Sources/Preview/MyPDFKitView-ExternalEditor.m'],
+           'ConTeXt sync: mtxrun of the first TeX folder that has it, in all three places')
+    for name in ('contextforwardsyncwrap', 'contextbackwardsyncwrap'):
+        expect('setenv PATH' not in texts['Resources/Shellscripts/' + name], name + ': the PATH of TeXShop as it is')
+    for name in ('altpdflatexc', 'csv2latex', 'pdfselectc'):
+        expect('setting_folders() {' in texts['Resources/TeXShop/bin/' + name], name + ': the setting split into folders')
+    expect('![binPath containsString:@":"]' in texts['Sources/Settings/TSPreferenceLaunch.m'], '/usr/texbin is replaced only in a value of one folder')
     conversion = jobs[jobs.index('- (NSString *)conversionProgramNamed:(NSString *)name inPath:(NSString *)path'):]
     conversion = conversion[:conversion.index('\n}\n')]
     expect('((usedProgram == nil) && (! [[NSFileManager defaultManager] fileExistsAtPath: enginePath]))' in jobs,
            'a converter found by name is started even if it has gone since, so that the failure is reported')
-    expect('[@[bin] arrayByAddingObjectsFromArray:TSSearchPathFolders(path)]' in conversion and 'TSFindProgram(name, folders, NO)' in conversion,
-           'dvips and dvipdfmx: the TeX folder of Settings, then the PATH of the conversion (relative folders as before)')
+    expect('[TSTeXFolders() arrayByAddingObjectsFromArray:TSSearchPathFolders(path)]' in conversion and 'TSFindProgram(name, folders, NO)' in conversion,
+           'dvips and dvipdfmx: the TeX folders of Settings, then the PATH of the conversion (relative folders of the PATH as before)')
     expect('"Program used: %@"' in jobs and 'usedProgram = dvips;' in jobs and 'usedProgram = dvipdfmx;' in jobs, 'a failed DVI conversion names the converter it used')
     discovery = texts['Sources/Typesetting/TSEnginePathDiscovery.m']
     expect('for (NSString *path in TSSystemPathFoldersOfThisMac()) add(path);' in discovery and '"/etc/paths.d"' not in discovery,

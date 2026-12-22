@@ -4,9 +4,7 @@
 # to get information for forward sync from context
 # Richard Koch; June, 2021
 
-set mypath = "$argv[1]"
-setenv PATH "${mypath}:${PATH}"
-rehash
+# The PATH comes from TeXShop; mtxrun is run from the folder in the first argument.
 
 
 set enginepath = "$argv[1]"
