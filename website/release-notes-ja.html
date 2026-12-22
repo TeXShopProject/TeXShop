@@ -26,7 +26,7 @@
     <main class="archive-content release-notes">
         <h1>変更履歴</h1>
 <nav class="release-notes-contents" aria-label="目次"><ul><li><a href="#v6.01">TeXShop 6.01</a><ul><li><a href="#v6.01-main-changes">主な変更</a></li><li><a href="#v6.01-preview">プレビュー</a></li><li><a href="#v6.01-toolbar">ツールバー</a></li><li><a href="#v6.01-latex-panel">LaTeXパネル</a></li><li><a href="#v6.01-macros">マクロ</a></li><li><a href="#v6.01-source">ソース</a></li><li><a href="#v6.01-console">コンソール</a></li><li><a href="#v6.01-changes-in-behavior-from-earlier-versions">以前の版からの動作の変更</a></li><li><a href="#v6.01-fixes-preview">不具合の修正：プレビュー</a></li><li><a href="#v6.01-fixes-keyboard-shortcuts">不具合の修正：キーボードショートカット</a></li><li><a href="#v6.01-fixes-macros">不具合の修正：マクロ</a></li><li><a href="#v6.01-fixes-programs">不具合の修正：タイプセットと外部プログラム</a></li><li><a href="#v6.01-bundled-tools">同梱ツール</a></li></ul></li><li><a href="#v6.00">TeXShop 6.00</a><ul><li><a href="#v6.00-main-changes">主な変更</a></li><li><a href="#v6.00-advanced-find-panel">詳細検索パネル</a></li><li><a href="#v6.00-latex-aware-spell-checking">LaTeXの構文を考慮するスペルチェック</a></li><li><a href="#v6.00-preview">プレビュー</a></li><li><a href="#v6.00-editing">編集</a></li><li><a href="#v6.00-settings-window">設定画面</a></li><li><a href="#v6.00-app-icon-and-appearance">アプリのアイコンと見た目</a></li><li><a href="#v6.00-changes-in-behavior-from-earlier-versions">以前の版からの動作の変更</a></li><li><a href="#v6.00-fixes-typesetting-and-the-console">不具合の修正：タイプセットとコンソール</a></li><li><a href="#v6.00-fixes-preview">不具合の修正：プレビュー</a></li><li><a href="#v6.00-fixes-opening-and-saving-documents">不具合の修正：書類の読み書き</a></li><li><a href="#v6.00-fixes-editing-and-other">不具合の修正：編集とその他</a></li><li><a href="#v6.00-manual-help-and-bundled-tools">マニュアル・ヘルプ・同梱ツール</a></li></ul></li><li><a href="#v5.59">TeXShop 5.59</a></li></ul></nav>
-        <article id="v6.01"><h2>TeXShop 6.01</h2><p class="release-date">準備中 · <a href="https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-rc.3">RC3 を試す</a></p>
+        <article id="v6.01"><h2>TeXShop 6.01</h2><p class="release-date">準備中 · <a href="https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-rc.4">RC4 を試す</a></p>
 <h3 id="v6.01-main-changes">主な変更</h3>
 <ul>
 <li><strong>LaTeXパネル</strong>：LaTeXパネルを大幅に刷新し、<code>設定 › LaTeXパネル</code>でボタンをカスタマイズできるようになりました。</li>
@@ -41,6 +41,7 @@
 <li>Peter Dyballa氏の提案により、プレビューを操作しているとき、<code>ソース › フォント › 大きく</code>・<code>小さく</code>でもPDFを拡大・縮小できるようになりました。</li>
 <li><code>PDF互換ファイルを作成</code>をオンにして保存したIllustratorファイル（.ai）を、PDFとしてプレビューに表示できるようになりました。</li>
 <li><a href="https://github.com/quark67">quark67</a>氏の提案により、ドロワーを開いているとき<code>プレビュー › ドロワー</code>にチェックマークが表示され、ツールバーのドロワーのボタンがドロワーの開く側を表示するようになりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/102">#102</a>）。</li>
+<li><a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の提案により、<code>プレビュー › 見開きを結合して開く</code>で、見開きを左右または上下に1ページに結合して、別のウインドウで開けるようになりました。見開きにまたがる図を、継ぎ目なく1枚の図として表示できます（<a href="https://github.com/TeXShopProject/TeXShop/issues/81">#81</a>）。</li>
 </ul>
 <h3 id="v6.01-toolbar">ツールバー</h3>
 <ul>
@@ -71,6 +72,7 @@
 <ul>
 <li><a href="https://github.com/gianlucagorni-stack">gianlucagorni-stack</a>氏の報告により、LaTeX対応のスペルチェックが古典ギリシャ語を誤りと判定しないようにしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/104">#104</a>）。</li>
 <li><a href="https://github.com/zenitani">Seiji Zenitani</a>氏の提案により、ソースにファイルをドロップしたときに挿入する文字列を、<code>設定 › エディタ › ファイルのドロップ</code>で拡張子ごとに設定できるようになりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/108">#108</a>）。</li>
+<li>⌘←で、まずインデントの直後に移動し、次に行頭に移動する（Xcode風）、または両者を交互に移動する（VS Code風）ように、<code>設定 › エディタ</code>で設定できるようになりました。</li>
 </ul>
 <h3 id="v6.01-console">コンソール</h3>
 <ul>
@@ -79,6 +81,7 @@
 <li><a href="https://github.com/quark67">quark67</a>氏の提案により、コンソールの下の欄が、TeXが受け付ける返答をキーの形で表示するようになりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>）。</li>
 <li><a href="https://github.com/quark67">quark67</a>氏の提案により、フランス語の表示で、コンソールの<code>作業ファイルを削除</code>ボタンと<code>ファイル</code>メニューの同じ項目の名前を、<code>Fichiers AUX à la corbeille</code>から<code>Fichiers auxiliaires à la corbeille</code>に変更しました（<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>）。</li>
 <li>ドイツ語・スペイン語・オランダ語・ポルトガル語（ポルトガル）・ルーマニア語・中国語（簡体字）の表示で、<code>作業ファイルを削除</code>のコマンドとコンソールのボタンの名前を、略語の<code>Aux</code>ではなく「補助ファイル」の語で表記するようにしました。</li>
+<li><code>設定 › コンソール</code>で、コンソールの中断ボタンで作業ファイルも同時に削除するよう設定できるようになりました。</li>
 </ul>
 <h3 id="v6.01-changes-in-behavior-from-earlier-versions">以前の版からの動作の変更</h3>
 <ul>
