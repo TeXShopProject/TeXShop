@@ -8,9 +8,14 @@
 2. The ConTeXt sync (Sources/Sync/TSDocument-SyncConTeXt.m) passes the first TeX folder that has mtxrun,
    and leaves the PATH of the document as it is; with "% !TEX useAlternatePath" the Second TeX Engines
    folder is passed and put in front of the PATH. The production method is compiled with stand-ins.
-3. The sync scripts run mtxrun from the folder they are given and keep the PATH TeXShop gives them;
-   altpdflatex and altpdftex run TeX and dvips by name from that PATH, each from the first folder that
-   has it, and add no folder of their own before the distiller.
+3. The sync scripts run mtxrun from the folder they are given and keep the PATH TeXShop gives them; the
+   three places that start them pass that folder and environment. altpdflatex and altpdftex run TeX and
+   dvips by name from that PATH, each from the first folder that has it, add no folder of their own
+   before the distiller unless --distiller-path is given, and make the PDF (folders with a space too).
+4. Opening a style file runs kpsewhich with the TeX folders, quoted, in front of the PATH, and gives the
+   path it finds to open as one argument, also with a space in it.
+5. The macro scripts put the folders of the settings, in the order written, in front of the PATH, read
+   from a temporary property list (the scripts are copied with that file in place of the TeXShop domain).
 No window is shown. With a mutation name as the argument the harness must fail; --mutations runs them all.
 """
 from pathlib import Path
@@ -35,6 +40,10 @@ MUTATIONS = {
     'sync-alternate-not-in-path': (SYNC, "            env[@\"PATH\"] = [NSString stringWithFormat:@\"%@:%@\", folder, env[@\"PATH\"] ?: @\"\"];\n", ''),
     'sync-script-prepends': (SCRIPTS / 'contextforwardsyncwrap', 'set enginepath = "$argv[1]"\n', 'set enginepath = "$argv[1]"\nsetenv PATH "${enginepath}:${PATH}"\n'),
     'altpdf-by-folder': (SCRIPTS / 'altpdflatex', '"${dvips}" -R', '"/nonexistent/${dvips}" -R'),
+    'altpdf-echo-n': (SCRIPTS / 'altpdftex', "nosuffixbasename=`printf '%s' \"${basename}\"|", 'nosuffixbasename=`echo -n ${basename}|'),
+    'kpsewhich-split': (ROOT / 'Sources/App/HelpDocuments.m', '@"%@ %@open \\"$(%@ \\"%@\\")\\""', '@"%@ %@open $(%@ \\"%@\\")"'),
+    'external-sync-no-folder': (ROOT / 'Sources/Preview/MyPDFKitView-ExternalEditor.m', '    [args addObject: syncFolder];\n', '    [args addObject: @""];\n'),
+    'macro-setting-after-path': (BIN / 'csv2latex', 'PATH="${bin:+$bin:}$PATH:', 'PATH="$PATH:${bin:+$bin:}'),
 }
 
 SYNC_PROBE = r'''
@@ -177,23 +186,79 @@ def run(mutation=None):
                            env={'PATH': path, 'HOME': str(home)}, timeout=30)
             lines = log.read_text().splitlines() if log.exists() else []
             expect(lines == [f'mtxrun {second}/mtxrun', 'first-helper'], f'{name}: mtxrun of the folder given, its helpers from the PATH as given: {lines}')
-        # altpdflatex: latex from the first folder, dvips only in the second; ps2pdf13 in the second.
-        program(first, 'latex', f'echo "latex $0" >> "{log}"; : > "${{1%.tex}}.dvi"')
-        program(second, 'latex', f'echo "latex $0" >> "{log}"')
-        program(second, 'dvips', f'echo "dvips $0" >> "{log}"; : > a.ps')
-        program(second, 'ps2pdf13', f'echo "ps2pdf13 $0" >> "{log}"; : > a.pdf')
-        program(first, 'tex', f'echo "tex $0" >> "{log}"; : > "${{1%.tex}}.dvi"')
-        work = temp / 'work'
-        work.mkdir()
-        (work / 'a.tex').write_text('x\n')
+        # The three places that start the sync scripts pass the folder and the environment of the sync method.
+        sync_text = read(SYNC, mutation)
+        external = read(ROOT / 'Sources/Preview/MyPDFKitView-ExternalEditor.m', mutation)
+        expect(sync_text.count('[self conTeXtSyncFolderWithEnvironment:&syncEnvironment];') == 2
+               and sync_text.count('setEnvironment: syncEnvironment];') == 2 and sync_text.count('[args addObject: syncFolder];') == 2,
+               'ConTeXt sync, both directions: the folder is the first argument, the environment that of the method')
+        expect('[self.myDocument conTeXtSyncFolderWithEnvironment:&syncEnvironment];' in external
+               and 'setEnvironment: syncEnvironment];' in external and '    [args addObject: syncFolder];\n' in external,
+               'ConTeXt sync to an external editor: the same folder and environment')
+
+        # altpdflatex and altpdftex, with stand-ins that make their files, in folders with a space.
+        texa, texb, distiller = temp / 'tex a', temp / 'tex b', temp / 'distiller dir'
+        for folder in (texa, texb, distiller):
+            folder.mkdir()
+        last = 'for a; do f=$a; done; '
+        program(texa, 'latex', f'echo "latex $0" >> "{log}"; {last}: > "${{f%.tex}}.dvi"')
+        program(texa, 'tex', f'echo "tex $0" >> "{log}"; {last}: > "${{f%.tex}}.dvi"')
+        program(texb, 'latex', f'echo "latex $0" >> "{log}"')
+        program(texb, 'dvips', f'echo "dvips $0" >> "{log}"; while [ $# -gt 0 ]; do [ "$1" = -o ] && {{ shift; echo ps > "$1"; }}; shift; done')
+        program(texb, 'ps2pdf13', f'echo "ps2pdf13 $0" >> "{log}"; cp "$1" "$2"')
+        program(distiller, 'ps2pdf13', f'echo "ps2pdf13 $0" >> "{log}"; cp "$1" "$2"')
+        tex_path = f'{texa}:{texb}:/usr/bin:/bin'
+        private = temp / 'tmp'
+        private.mkdir()
         for name, tex in (('altpdflatex', 'latex'), ('altpdftex', 'tex')):
+            for extra, used in (([], texb), (['--distiller-path', str(distiller)], distiller)):
+                work = temp / f'work {name} {len(extra)}'
+                work.mkdir()
+                (work / 'a.tex').write_text('x\n')
+                log.unlink(missing_ok=True)
+                ran = subprocess.run(['/bin/sh', str(scripts / name), '--maxpfb', *extra, 'a.tex'], cwd=work, capture_output=True, text=True,
+                                     env={'PATH': tex_path, 'HOME': str(home), 'TMPDIR': str(private)}, timeout=60)
+                lines = log.read_text().splitlines() if log.exists() else []
+                good = (ran.returncode == 0 and (work / 'a.pdf').exists()
+                        and lines[:3] == [f'{tex} {texa}/{tex}', f'dvips {texb}/dvips', f'ps2pdf13 {used}/ps2pdf13'])
+                expect(good, f'{name} {" ".join(extra)}: TeX, dvips and the distiller each from the first folder of the PATH that has it, and the PDF made'
+                       + ('' if good else f': {ran.returncode} {lines} {ran.stdout[-400:]}{ran.stderr[-300:]}'))
+        expect(not any(private.iterdir()), 'altpdflatex and altpdftex work in $TMPDIR and leave nothing there')
+
+        # 4. Opening a style file: the command of both places, run with stand-ins for kpsewhich and open.
+        found = temp / 'TeX Live' / 'texmf' / 'audit119.sty'
+        found.parent.mkdir(parents=True)
+        found.write_text('')
+        program(texa, 'kpsewhich', f'printf "%s\\n" "{found}"')
+        program(texa, 'open', f'printf "[%s]" "$@" > "{log}"')
+        for relative in ('Sources/App/HelpDocuments.m', 'Sources/Document/TSDocument.m'):
+            text = read(ROOT / relative, mutation)
+            match = re.search(r'NSString\* cmdLine = \[NSString stringWithFormat:@"((?:[^"\\]|\\.)*)", cd, TSShellPathAssignment\(TSTeXFolders\(\)\), kpsetool, target\];', text)
+            expect(match is not None, relative + ': the command for a style file')
+            if match is None:
+                continue
+            form = match.group(1).replace('\\"', '"')
+            assignment = "PATH='" + str(texa) + "':$PATH; "
+            parts = form.split('%@')
+            command = parts[0] + f'cd "{temp}";' + parts[1] + assignment + parts[2] + 'kpsewhich -progname=latex' + parts[3] + 'audit119.sty' + parts[4]
             log.unlink(missing_ok=True)
-            ran = subprocess.run(['/bin/sh', str(scripts / name), '--maxpfb', 'a.tex'], cwd=work, capture_output=True, text=True,
-                                 env={'PATH': path, 'HOME': str(home)}, timeout=60)
-            lines = log.read_text().splitlines() if log.exists() else []
-            good = lines[:3] == [f'{tex} {first}/{tex}', f'dvips {second}/dvips', f'ps2pdf13 {second}/ps2pdf13']
-            expect(good, f'{name}: TeX, dvips and the distiller each from the first folder of the PATH that has it'
-                   + ('' if good else f': {lines} {ran.stdout[-300:]}{ran.stderr[-300:]}'))
+            subprocess.run(['/bin/sh', '-c', command + ' >/dev/null 2>&1'], env={'PATH': '/usr/bin:/bin', 'HOME': str(home)}, timeout=30)
+            got = log.read_text() if log.exists() else ''
+            expect(got == f'[{found}]', f'{relative}: kpsewhich of the TeX folders, and its answer with a space given to open as one argument ({got})')
+
+        # 5. The macro scripts, reading a temporary property list in place of the TeXShop domain.
+        plist = temp / 'settings.plist'
+        import plistlib
+        plist.write_bytes(plistlib.dumps({'TetexBinPath': '~/a::rel:~/b/', 'GSBinPath': '/gs1:~/gs2'}))
+        for name, wanted in (('csv2latex', f'{home}/a:{home}/b/:/usr/bin:/bin:'), ('pdfselectc', f'{home}/a:{home}/b/:/usr/bin:/bin:'),
+                             ('altpdflatexc', f'{home}/a:{home}/b/:/gs1:{home}/gs2:/usr/bin:/bin:')):
+            text = read(BIN / name, mutation)
+            head = text[:text.index('export PATH\n') + len('export PATH\n')]
+            copy = head.replace('/usr/bin/defaults read TeXShop', f'/usr/bin/defaults read "{plist.with_suffix("")}"')
+            expect(copy != head, name + ': the copy reads the temporary property list')
+            got = subprocess.run(['/bin/sh', '-c', copy + 'printf "%s" "$PATH"'], capture_output=True, text=True,
+                                 env={'PATH': '/usr/bin:/bin', 'HOME': str(home)}, timeout=30).stdout
+            expect(got.startswith(wanted), f'{name}: the folders of the settings in front of the PATH, in the order written ({got})')
     return ok
 
 

@@ -428,8 +428,8 @@
 				kpsetool = @"kpsewhich -progname=latex";
 			}
 			[SUD setObject:target forKey:LastStyNameKey];
-			// The TeX folders, in the order of the setting (#119), come first, quoted.
-			NSString* cmdLine = [NSString stringWithFormat:@"%@ %@open `%@ \"%@\"`", cd, TSShellPathAssignment(TSTeXFolders()), kpsetool, target];
+			// The TeX folders, in the order of the setting (#119), come first, quoted; the path found is one argument.
+			NSString* cmdLine = [NSString stringWithFormat:@"%@ %@open \"$(%@ \"%@\")\"", cd, TSShellPathAssignment(TSTeXFolders()), kpsetool, target];
 			
 			char str[1024];
 			FILE *fp;

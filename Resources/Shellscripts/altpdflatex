@@ -102,6 +102,13 @@
 # 2003/05/21	Joachim's modification used /bin/cp. Gerben made it truly
 #		atomic by using /bin/cp in combination with /bin/mv
 
+# 2026/12/22	Changed for TeXShop 6.01 (TeXShop issue 119): TeX, dvips and the
+#		distiller are found in the PATH that TeXShop gives (--tex-path is
+#		accepted and ignored, and no folder is put in front of the PATH
+#		unless --distiller-path is given); the name of the file is taken
+#		with printf, as echo -n of /bin/sh prints -n; the temporary folder
+#		is made in $TMPDIR.
+
 # FEATURE: it seems -u +foo.map -u -foo.map does not work. So --extradvipsopts
 # cannot be used to remove a map from the standard list
 
@@ -109,7 +116,7 @@
 # i.e. foo.bar.bla gets you foo.bar.pdf not foo.bar.bla.pdf
 # Give all extensions
 
-version='$Revision: 2.15 $'
+version='$Revision: 2.15 $ (changed for TeXShop 6.01)'
 calledas=`basename "$0"`
 argvbackup="$*"
 
@@ -399,8 +406,8 @@ main()
 
 	startwithdvi="no"
 	basename=`basename ${file}`
-	nosuffixbasename=`echo -n ${basename}|sed 's/\.[^.]*$//'`
-	nodvisuffixbasename=`echo -n ${basename}|sed 's/\.[dD][vV][iI]$//'`
+	nosuffixbasename=`printf '%s' "${basename}"|sed 's/\.[^.]*$//'`
+	nodvisuffixbasename=`printf '%s' "${basename}"|sed 's/\.[dD][vV][iI]$//'`
 	if [ "${nodvisuffixbasename}" = "${nosuffixbasename}" -a \
 		"${basename}" != "${nosuffixbasename}" ]
 	then
@@ -439,7 +446,7 @@ main()
 
 	# Handle temp dir (cleanup is called on signal)
 	tmpext=$$-`/bin/date +"%s"`
-	tmpdir="/tmp/altpdf${texprogram}.${tmpext}"
+	tmpdir="${TMPDIR:-/tmp}/altpdf${texprogram}.${tmpext}"
 	# Force removal of possible existing tmpdir
 	cleanup
 	# Make new version

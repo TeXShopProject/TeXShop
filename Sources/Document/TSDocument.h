@@ -1190,8 +1190,6 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 @interface TSDocument (JobProcessing)
 
 - (NSString *)subTaskSearchPath;
-// The folder whose mtxrun the ConTeXt sync scripts run, and the environment they run with (#119).
-- (NSString *)conTeXtSyncFolderWithEnvironment:(NSDictionary **)environment;
 - (NSDictionary *)environmentForSubTask;
 
 - (void) doTex: sender;
@@ -1327,6 +1325,8 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 
 @interface TSDocument (SyncConTeXt)
 
+// The folder whose mtxrun the ConTeXt sync scripts run, and the environment they run with (#119).
+- (NSString *)conTeXtSyncFolderWithEnvironment:(NSDictionary **)environment;
 - (BOOL)doSyncTeXForPageConTeXt: (NSInteger)pageNumber x: (CGFloat)xPosition y: (CGFloat)yPosition yOriginal: (CGFloat)yOriginalPosition;
 - (BOOL)doPreviewSyncTeXWithFilenameConTeXt:(NSString *)fileName andLine:(NSInteger)line andCharacterIndex:(NSUInteger)idx andTextView:(id)aTextView;
 - (BOOL)finishBackwardContextSync;
