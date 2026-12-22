@@ -1,5 +1,5 @@
 /*
- Copyright (c) 2008-2017 jerome DOT laurens AT u-bourgogne DOT fr
+ Copyright (c) 2008-2026 jerome DOT laurens AT u-bourgogne DOT fr
  
  This file is part of the __SyncTeX__ package.
  
@@ -5476,9 +5476,10 @@ content_loop:
 #   endif
             ns = _synctex_parse_new_void_hbox(scanner);
             if (ns.status == SYNCTEX_STATUS_OK) {
-                if (_synctex_data_width(ns.node)<0) {
-                    printf("Negative width\n");
-                }
+                /* debugging, don't write to stdout, probably not needed? */
+                /* if (_synctex_data_width(ns.node)<0) {
+                    fprintf(stderr, "Negative width\n");
+                } */
                 if (child) {
                     _synctex_node_set_sibling(child,ns.node);
                 } else {
@@ -7878,7 +7879,7 @@ static synctex_nd_s _synctex_point_v_ordered_distance_v2
  */
 SYNCTEX_INLINE static synctex_node_p _synctex_smallest_container_v2(synctex_node_p node, synctex_node_p other_node) {
     long total_height, other_total_height;
-    unsigned long area, other_area;
+    unsigned long long area, other_area;
     long width = synctex_node_hbox_width(node);
     long other_width = synctex_node_hbox_width(other_node);
     if (width<0) {
