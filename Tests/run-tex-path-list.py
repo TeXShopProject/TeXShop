@@ -43,6 +43,11 @@ MUTATIONS = {
     'altpdf-echo-n': (SCRIPTS / 'altpdftex', "nosuffixbasename=`printf '%s' \"${basename}\"|", 'nosuffixbasename=`echo -n ${basename}|'),
     'kpsewhich-split': (ROOT / 'Sources/App/HelpDocuments.m', '@"%@ %@open \\"$(%@ \\"%@\\")\\""', '@"%@ %@open $(%@ \\"%@\\")"'),
     'external-sync-no-folder': (ROOT / 'Sources/Preview/MyPDFKitView-ExternalEditor.m', '    [args addObject: syncFolder];\n', '    [args addObject: @""];\n'),
+    'external-sync-folder-second': (ROOT / 'Sources/Preview/MyPDFKitView-ExternalEditor.m',
+                                    '    [args addObject: syncFolder];\n    [args addObject: [[[myFileName  stringByStandardizingPath] stringByDeletingPathExtension] stringByAppendingPathExtension:@"synctex"]];',
+                                    '    [args addObject: [[[myFileName  stringByStandardizingPath] stringByDeletingPathExtension] stringByAppendingPathExtension:@"synctex"]];\n    [args addObject: syncFolder];'),
+    'altpdf-missing-dvi': (SCRIPTS / 'altpdftex', '-o "${psfile}" "${dvifile}"', '-o "${psfile}" "missing.dvi"'),
+    'macro-path-reset': (BIN / 'pdfselectc', 'exec texlua', 'PATH=/usr/bin:/bin exec texlua'),
     'macro-setting-after-path': (BIN / 'csv2latex', 'PATH="${bin:+$bin:}$PATH:', 'PATH="$PATH:${bin:+$bin:}'),
 }
 
@@ -189,12 +194,16 @@ def run(mutation=None):
         # The three places that start the sync scripts pass the folder and the environment of the sync method.
         sync_text = read(SYNC, mutation)
         external = read(ROOT / 'Sources/Preview/MyPDFKitView-ExternalEditor.m', mutation)
+        def first_argument(text):
+            # The folder is the first object added to each new argument list that the sync scripts get.
+            return len(re.findall(r'args = \[NSMutableArray array\];\n\s*\[args addObject: syncFolder\];', text))
         expect(sync_text.count('[self conTeXtSyncFolderWithEnvironment:&syncEnvironment];') == 2
-               and sync_text.count('setEnvironment: syncEnvironment];') == 2 and sync_text.count('[args addObject: syncFolder];') == 2,
+               and sync_text.count('setEnvironment: syncEnvironment];') == 2 and sync_text.count('[args addObject: syncFolder];') == 2
+               and first_argument(sync_text) == 2,
                'ConTeXt sync, both directions: the folder is the first argument, the environment that of the method')
         expect('[self.myDocument conTeXtSyncFolderWithEnvironment:&syncEnvironment];' in external
-               and 'setEnvironment: syncEnvironment];' in external and '    [args addObject: syncFolder];\n' in external,
-               'ConTeXt sync to an external editor: the same folder and environment')
+               and 'setEnvironment: syncEnvironment];' in external and external.count('[args addObject: syncFolder];') == 1 and first_argument(external) == 1,
+               'ConTeXt sync to an external editor: the same folder, as the first argument, and environment')
 
         # altpdflatex and altpdftex, with stand-ins that make their files, in folders with a space.
         texa, texb, distiller = temp / 'tex a', temp / 'tex b', temp / 'distiller dir'
@@ -204,7 +213,7 @@ def run(mutation=None):
         program(texa, 'latex', f'echo "latex $0" >> "{log}"; {last}: > "${{f%.tex}}.dvi"')
         program(texa, 'tex', f'echo "tex $0" >> "{log}"; {last}: > "${{f%.tex}}.dvi"')
         program(texb, 'latex', f'echo "latex $0" >> "{log}"')
-        program(texb, 'dvips', f'echo "dvips $0" >> "{log}"; while [ $# -gt 0 ]; do [ "$1" = -o ] && {{ shift; echo ps > "$1"; }}; shift; done')
+        program(texb, 'dvips', f'echo "dvips $0" >> "{log}"; while [ $# -gt 0 ]; do case $1 in -o) shift; echo "output $1" >> "{log}"; echo ps > "$1";; *.dvi) [ -f "$1" ] && echo "input $1" >> "{log}";; esac; shift; done')
         program(texb, 'ps2pdf13', f'echo "ps2pdf13 $0" >> "{log}"; cp "$1" "$2"')
         program(distiller, 'ps2pdf13', f'echo "ps2pdf13 $0" >> "{log}"; cp "$1" "$2"')
         tex_path = f'{texa}:{texb}:/usr/bin:/bin'
@@ -219,9 +228,11 @@ def run(mutation=None):
                 ran = subprocess.run(['/bin/sh', str(scripts / name), '--maxpfb', *extra, 'a.tex'], cwd=work, capture_output=True, text=True,
                                      env={'PATH': tex_path, 'HOME': str(home), 'TMPDIR': str(private)}, timeout=60)
                 lines = log.read_text().splitlines() if log.exists() else []
+                outputs = [l[len('output '):] for l in lines if l.startswith('output ')]
                 good = (ran.returncode == 0 and (work / 'a.pdf').exists()
-                        and lines[:3] == [f'{tex} {texa}/{tex}', f'dvips {texb}/dvips', f'ps2pdf13 {used}/ps2pdf13'])
-                expect(good, f'{name} {" ".join(extra)}: TeX, dvips and the distiller each from the first folder of the PATH that has it, and the PDF made'
+                        and [l for l in lines if not l.startswith(('output ', 'input '))][:3] == [f'{tex} {texa}/{tex}', f'dvips {texb}/dvips', f'ps2pdf13 {used}/ps2pdf13']
+                        and 'input a.dvi' in lines and len(outputs) == 1 and outputs[0].startswith(str(private) + '/'))
+                expect(good, f'{name} {" ".join(extra)}: TeX, dvips (given the DVI file TeX made, writing in $TMPDIR) and the distiller each from the first folder of the PATH that has it, and the PDF made'
                        + ('' if good else f': {ran.returncode} {lines} {ran.stdout[-400:]}{ran.stderr[-300:]}'))
         expect(not any(private.iterdir()), 'altpdflatex and altpdftex work in $TMPDIR and leave nothing there')
 
@@ -250,15 +261,45 @@ def run(mutation=None):
         plist = temp / 'settings.plist'
         import plistlib
         plist.write_bytes(plistlib.dumps({'TetexBinPath': '~/a::rel:~/b/', 'GSBinPath': '/gs1:~/gs2'}))
-        for name, wanted in (('csv2latex', f'{home}/a:{home}/b/:/usr/bin:/bin:'), ('pdfselectc', f'{home}/a:{home}/b/:/usr/bin:/bin:'),
-                             ('altpdflatexc', f'{home}/a:{home}/b/:/gs1:{home}/gs2:/usr/bin:/bin:')):
+        # The scripts run to the end, with stand-ins in the folders of the settings that record the PATH they get.
+        for folder in ('a', 'b', 'gs2'):
+            (home / folder).mkdir()
+        macro_log = temp / 'macro-log'
+        record = f'echo "$(basename "$0") $PATH" >> "{macro_log}"; '
+        program(home / 'a', 'texlua', record + 'echo "row"')
+        program(home / 'a', 'pbpaste', 'echo "a,b"')
+        program(home / 'a', 'pbcopy', record + 'cat > /dev/null')
+        program(home / 'a', 'latex', record + 'for f; do :; done; echo dvi > "${f%.tex}.dvi"')
+        program(home / 'b', 'dvips', record + 'while [ $# -gt 0 ]; do [ "$1" = -o ] && { shift; echo ps > "$1"; }; shift; done')
+        program(home / 'gs2', 'ps2pdf', record + 'echo pdf > "$2"')
+        program(home / 'gs2', 'gs', 'exit 0')
+        # The PATH given to the scripts has only the plain tools they and the stand-ins use, not /usr/bin, so that the
+        # clipboard programs of the system (pbpaste, pbcopy) can never run, also when a mutation puts the settings last.
+        tools = temp / 'tools'
+        tools.mkdir()
+        for tool in ('dirname', 'basename', 'cat', 'tail', 'sed'):
+            (tools / tool).symlink_to(next(folder + '/' + tool for folder in ('/bin', '/usr/bin') if os.path.exists(folder + '/' + tool)))
+        settings_prefix = f'{home}/a:{home}/b/:'
+        for name, arguments, programs, prefix in (('csv2latex', [], ['texlua', 'pbcopy'], settings_prefix + f'{tools}:'),
+                                                  ('pdfselectc', ['a.pdf', '1'], ['texlua'], settings_prefix + f'{tools}:'),
+                                                  ('altpdflatexc', ['a.tex'], ['latex', 'dvips', 'ps2pdf'], settings_prefix + f'/gs1:{home}/gs2:{tools}:')):
             text = read(BIN / name, mutation)
-            head = text[:text.index('export PATH\n') + len('export PATH\n')]
-            copy = head.replace('/usr/bin/defaults read TeXShop', f'/usr/bin/defaults read "{plist.with_suffix("")}"')
-            expect(copy != head, name + ': the copy reads the temporary property list')
-            got = subprocess.run(['/bin/sh', '-c', copy + 'printf "%s" "$PATH"'], capture_output=True, text=True,
-                                 env={'PATH': '/usr/bin:/bin', 'HOME': str(home)}, timeout=30).stdout
-            expect(got.startswith(wanted), f'{name}: the folders of the settings in front of the PATH, in the order written ({got})')
+            assert '/usr/bin/pbcopy' not in text and '/usr/bin/pbpaste' not in text, name + ': the clipboard programs are found in the PATH'
+            copy = scripts / name
+            copy.write_text(text.replace('/usr/bin/defaults read TeXShop', f'/usr/bin/defaults read "{plist.with_suffix("")}"'), encoding='utf-8')
+            copy.chmod(0o755)
+            expect(copy.read_text(encoding='utf-8') != text, name + ': the copy reads the temporary property list')
+            work = temp / f'macro {name}'
+            work.mkdir()
+            (work / 'a.tex').write_text('x\n')
+            macro_log.unlink(missing_ok=True)
+            ran = subprocess.run(['/bin/sh', str(copy), *arguments], cwd=work, capture_output=True, text=True,
+                                 env={'PATH': str(tools), 'HOME': str(home), 'TMPDIR': str(private)}, timeout=60)
+            lines = macro_log.read_text().splitlines() if macro_log.exists() else []
+            seen = [line.split(' ', 1)[0] for line in lines]
+            good = ran.returncode == 0 and seen == programs and all(line.split(' ', 1)[1].startswith(prefix) for line in lines)
+            expect(good, f'{name}: run to the end, its commands get the folders of the settings in front of the PATH, in the order written'
+                   + ('' if good else f': {ran.returncode} {lines} {ran.stderr[-300:]}'))
     return ok
 
 
