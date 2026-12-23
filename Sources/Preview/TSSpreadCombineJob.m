@@ -545,6 +545,17 @@ NSString *TSSpreadCombineFileState(NSURL *url)
             (long long)info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec, (long long)info.st_ctimespec.tv_sec, info.st_ctimespec.tv_nsec];
 }
 
+NSURL *TSSpreadCombineFolderForPlace(NSURL *url)
+{
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSURL *folder = [files URLForDirectory:NSItemReplacementDirectory inDomain:NSUserDomainMask appropriateForURL:url create:YES error:NULL];
+    if (folder)
+        return folder;
+    folder = [url.URLByDeletingLastPathComponent URLByAppendingPathComponent:[NSString stringWithFormat:@".%@", NSUUID.UUID.UUIDString] isDirectory:YES];
+    const char *path = folder.path.fileSystemRepresentation;
+    return path && mkdir(path, 0700) == 0 ? folder : nil;
+}
+
 BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *))
 {
     const char *place = url.path.fileSystemRepresentation;
@@ -552,10 +563,10 @@ BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *))
         return NO;
     // Copied to the volume of the place first, then put there at once.
     NSFileManager *files = NSFileManager.defaultManager;
-    NSURL *folder = [files URLForDirectory:NSItemReplacementDirectory inDomain:NSUserDomainMask appropriateForURL:url create:YES error:NULL];
-    // A volume without such a folder: beside the place, under a name of its own.
-    NSURL *copy = [folder ?: url.URLByDeletingLastPathComponent URLByAppendingPathComponent:
-                   [NSString stringWithFormat:@".%@.pdf", NSUUID.UUID.UUIDString]];
+    NSURL *folder = TSSpreadCombineFolderForPlace(url);
+    if (folder == nil)
+        return NO;
+    NSURL *copy = [folder URLByAppendingPathComponent:@"ready.pdf"];
     const char *ready = copy.path.fileSystemRepresentation;
     BOOL put = NO;
     if (ready && TSSpreadCombineCopyPDF(pdf, copy)) {
@@ -583,10 +594,7 @@ BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *))
             }
         }
     }
-    if (folder)
-        [files removeItemAtURL:folder error:NULL];
-    else if (ready)
-        unlink(ready);
+    [files removeItemAtURL:folder error:NULL];
     return put;
 }
 

@@ -83,6 +83,10 @@ NSURL * _Nullable TSSpreadCombineTurnedPDF(NSURL *source, NSArray<NSNumber *> *t
 // Which file is at a place, its size and the times of its last changes; nil when there is none.
 NSString * _Nullable TSSpreadCombineFileState(NSURL *url);
 
+// A new folder on the volume of a place, only the user may enter, to make ready what is put there; the
+// caller removes it. The system's folder for that, or one beside the place on a volume without.
+NSURL * _Nullable TSSpreadCombineFolderForPlace(NSURL *url);
+
 // Puts a copy of a PDF at url, as PDFKit writes one there: a file replaced keeps its permissions, tags and
 // other attributes, and a file that may not be written, a link or a folder is not replaced. The file is
 // replaced whole or not at all. mayReplace is asked last, when the copy is ready beside its place; where

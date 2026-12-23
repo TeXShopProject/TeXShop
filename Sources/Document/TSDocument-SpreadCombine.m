@@ -566,7 +566,8 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
 
 - (BOOL)writeSpreadCombineResult:(PDFDocument *)model toURL:(NSURL *)url mayReplace:(BOOL (^)(NSURL *))mayReplace
 {
-    NSURL *folder = TSSpreadCombineNewWorkFolder(NULL);
+    // Without a folder of TeXShop's own (a full disk, say), one on the volume of the place.
+    NSURL *own = TSSpreadCombineNewWorkFolder(NULL), *folder = own ?: TSSpreadCombineFolderForPlace(url);
     if (folder == nil)
         return NO;
     NSUInteger generation = TSAnnotationEditGeneration(model);
@@ -575,7 +576,10 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     // A turned PDF is in a folder of its own.
     if (made)
         TSSpreadCombineRemoveWorkFolderOfURL(made);
-    TSSpreadCombineRemoveWorkFolderOfURL([folder URLByAppendingPathComponent:@"shown.pdf"]);
+    if (own)
+        TSSpreadCombineRemoveWorkFolderOfURL([own URLByAppendingPathComponent:@"shown.pdf"]);
+    else
+        [NSFileManager.defaultManager removeItemAtURL:folder error:NULL];
     if (written)
         TSAnnotationNoteFullSave(model, generation);
     return written;

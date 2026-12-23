@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <sys/xattr.h>
 #include <fcntl.h>
+#import <objc/runtime.h>
 #import "TSSpreadCombine.h"
 #import "TSSpreadCombineJob.h"
 
@@ -320,11 +321,14 @@ int main(int argc, const char *argv[])
         CHECK(!TSSpreadCombinePutPDF(copied, place(@"late.pdf"), appears) && !holds(place(@"late.pdf")), "a file that appeared replaced");
         NSString *state = TSSpreadCombineFileState(place(@"late.pdf"));
         CHECK(state && [state isEqualToString:TSSpreadCombineFileState(place(@"late.pdf"))] && TSSpreadCombineFileState(place(@"none.pdf")) == nil, "file state");
-        struct timespec times[2];
-        stat(place(@"late.pdf").path.fileSystemRepresentation, &info);
-        times[0] = info.st_atimespec; times[1] = info.st_mtimespec;
-        [@"MINE" writeToURL:place(@"late.pdf") atomically:NO encoding:NSUTF8StringEncoding error:NULL];
-        utimensat(AT_FDCWD, place(@"late.pdf").path.fileSystemRepresentation, times, 0);
+        struct stat then;
+        const char *late = place(@"late.pdf").path.fileSystemRepresentation;
+        BOOL same = stat(late, &then) == 0;
+        struct timespec times[2] = {then.st_atimespec, then.st_mtimespec};
+        int out = open(late, O_WRONLY);
+        same = same && write(out, "MINE", 4) == 4 && close(out) == 0 && utimensat(AT_FDCWD, late, times, 0) == 0 && stat(late, &info) == 0 &&
+            info.st_ino == then.st_ino && info.st_size == then.st_size && info.st_mtimespec.tv_sec == then.st_mtimespec.tv_sec && info.st_mtimespec.tv_nsec == then.st_mtimespec.tv_nsec;
+        CHECK(same, "setup of a change that keeps size and modification time");
         CHECK(![state isEqualToString:TSSpreadCombineFileState(place(@"late.pdf"))], "a change that keeps size and modification time has the same state");
         [@"other" writeToURL:place(@"late.pdf") atomically:YES encoding:NSUTF8StringEncoding error:NULL];
         CHECK(![state isEqualToString:TSSpreadCombineFileState(place(@"late.pdf"))], "a changed file has the same state");
@@ -333,6 +337,20 @@ int main(int argc, const char *argv[])
         TSSpreadCombinePutPDF([NSURL fileURLWithPath:@"/nonexistent.pdf"], place(@"none.pdf"), ^BOOL(NSURL *url) { ready = YES; return YES; });
         CHECK(!ready, "asked before the copy is ready");
         CHECK(EntriesOf(saves) == 5, "files left beside: %lu", (unsigned long)EntriesOf(saves));
+
+        // The folder to make a PDF ready in: the system's, or one beside the place; only the user may enter it.
+        for (NSNumber *without in @[@NO, @YES]) {
+            Method lookup = class_getInstanceMethod(NSFileManager.class, @selector(URLForDirectory:inDomain:appropriateForURL:create:error:));
+            IMP system = method_getImplementation(lookup);
+            if (without.boolValue)
+                method_setImplementation(lookup, imp_implementationWithBlock(^NSURL *(id me, NSUInteger d, NSUInteger m, NSURL *u, BOOL c, NSError **e) { return nil; }));
+            NSURL *staging = TSSpreadCombineFolderForPlace(place(@"new.pdf"));
+            CHECK(staging && stat(staging.path.fileSystemRepresentation, &info) == 0 && S_ISDIR(info.st_mode) && (info.st_mode & 0077) == 0, "folder for a place: mode %o", info.st_mode & 0777);
+            CHECK([staging.path hasPrefix:saves] == without.boolValue, "folder for a place: where");
+            [files removeItemAtURL:staging error:NULL];
+            CHECK(TSSpreadCombinePutPDF(copied, place(@"old.pdf"), yes) && holds(place(@"old.pdf")) && EntriesOf(saves) == 5, "put with it");
+            method_setImplementation(lookup, system);
+        }
 
         // Turning: failures leave nothing.
         TSSpreadCombineRemoveOwnFolders();
