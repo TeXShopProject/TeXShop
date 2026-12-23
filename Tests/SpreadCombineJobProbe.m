@@ -346,38 +346,48 @@ int main(int argc, const char *argv[])
         CHECK(!ready, "asked before the copy is ready");
         CHECK(EntriesOf(saves) == 5, "files left beside: %lu", (unsigned long)EntriesOf(saves));
 
-        // The folder to make a PDF ready in: the system's, or one beside the place; only the user may enter it.
-        for (NSNumber *without in @[@NO, @YES]) {
-            Method lookup = class_getInstanceMethod(NSFileManager.class, @selector(URLForDirectory:inDomain:appropriateForURL:create:error:));
-            IMP original = method_getImplementation(lookup);
-            if (without.boolValue)
-                method_setImplementation(lookup, imp_implementationWithBlock(^NSURL *(id me, NSUInteger d, NSUInteger m, NSURL *u, BOOL c, NSError **e) { return nil; }));
-            // The folder of the place gives what is made in it an access list for everyone.
-            if (without.boolValue)
-                CHECK(system([NSString stringWithFormat:@"/bin/chmod +a 'everyone allow list,search,read,file_inherit,directory_inherit' '%@'", saves].fileSystemRepresentation) == 0, "setup of an access list");
-            NSURL *staging = TSSpreadCombineFolderForPlace(place(@"new.pdf"));
-            acl_t list = staging ? acl_get_link_np(staging.path.fileSystemRepresentation, ACL_TYPE_EXTENDED) : NULL;
+        // Without the system's folder, a file beside the place: the user's alone while it is made ready, also
+        // where files take over an access list, and in a folder that cannot be listed.
+        Method lookup = class_getInstanceMethod(NSFileManager.class, @selector(URLForDirectory:inDomain:appropriateForURL:create:error:));
+        IMP original = method_setImplementation(lookup, imp_implementationWithBlock(^NSURL *(id me, NSUInteger d, NSUInteger m, NSURL *u, BOOL c, NSError **e) { return nil; }));
+        CHECK(system([NSString stringWithFormat:@"/bin/chmod +a 'everyone allow list,search,read,file_inherit,directory_inherit' '%@'", saves].fileSystemRepresentation) == 0, "setup of an access list");
+        NSString *(^beside)(void) = ^NSString *{
+            for (NSString *name in [files contentsOfDirectoryAtPath:saves error:NULL])
+                if ([name hasPrefix:@"."] && name.length == 41)
+                    return [saves stringByAppendingPathComponent:name];
+            return nil;
+        };
+        __block NSUInteger asked = 0;
+        BOOL (^private)(NSURL *) = ^BOOL(NSURL *url) {
+            asked++;
+            struct stat made;
+            const char *path = beside().fileSystemRepresentation;
+            CHECK(path && stat(path, &made) == 0 && (made.st_mode & 0777) == 0600, "file beside: mode");
+            errno = 0;
+            acl_t list = path ? acl_get_link_np(path, ACL_TYPE_EXTENDED) : NULL;
             acl_entry_t entry;
-            CHECK(!list || acl_get_entry(list, ACL_FIRST_ENTRY, &entry) != 0, "folder for a place: an access list");
+            CHECK(list ? acl_get_entry(list, ACL_FIRST_ENTRY, &entry) != 0 : errno == ENOENT, "file beside: an access list");
             if (list) acl_free(list);
-            CHECK(staging && stat(staging.path.fileSystemRepresentation, &info) == 0 && S_ISDIR(info.st_mode) && (info.st_mode & 0077) == 0, "folder for a place: mode %o", info.st_mode & 0777);
-            CHECK([staging.path hasPrefix:saves] == without.boolValue, "folder for a place: where");
-            [@"x" writeToURL:[staging URLByAppendingPathComponent:@"x"] atomically:NO encoding:NSUTF8StringEncoding error:NULL];
-            TSSpreadCombineRemoveFolderForPlace(staging);
-            CHECK(!Exists(staging), "folder for a place: not removed");
-            if (without.boolValue) {
-                // Another folder put under its name stays.
-                staging = TSSpreadCombineFolderForPlace(place(@"new.pdf"));
-                NSURL *aside = [NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@"aside"]], *kept = [staging URLByAppendingPathComponent:@"kept"];
-                CHECK(rename(staging.path.fileSystemRepresentation, aside.path.fileSystemRepresentation) == 0 && mkdir(staging.path.fileSystemRepresentation, 0700) == 0 &&
-                      [@"x" writeToURL:kept atomically:NO encoding:NSUTF8StringEncoding error:NULL], "setup of another folder");
-                TSSpreadCombineRemoveFolderForPlace(staging);
-                CHECK(Exists(kept), "another folder under its name removed");
-                [files removeItemAtURL:staging error:NULL];
-            }
-            CHECK(TSSpreadCombinePutPDF(copied, place(@"old.pdf"), yes) && holds(place(@"old.pdf")) && EntriesOf(saves) == 5, "put with it");
-            method_setImplementation(lookup, original);
-        }
+            return YES;
+        };
+        CHECK(TSSpreadCombinePutPDF(copied, place(@"old.pdf"), private) && holds(place(@"old.pdf")) && asked == 1, "file beside: replaces");
+        CHECK(EntriesOf(saves) == 5, "file beside: left after a save");
+        CHECK(!TSSpreadCombinePutPDF(copied, place(@"late.pdf"), ^BOOL(NSURL *url) { return NO; }) && EntriesOf(saves) == 5, "file beside: left after a refusal");
+        // Another file put under its name stays when the save is refused.
+        __block NSString *strangerFile = nil;
+        CHECK(!TSSpreadCombinePutPDF(copied, place(@"late.pdf"), ^BOOL(NSURL *url) {
+            strangerFile = beside();
+            unlink(strangerFile.fileSystemRepresentation);
+            [@"x" writeToFile:strangerFile atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+            return NO;
+        }) && strangerFile && [files fileExistsAtPath:strangerFile], "file beside: another file removed");
+        if (strangerFile)
+            [files removeItemAtPath:strangerFile error:NULL];
+        chmod(saves.fileSystemRepresentation, 0300);
+        BOOL blind = TSSpreadCombinePutPDF(copied, place(@"blind.pdf"), yes);
+        chmod(saves.fileSystemRepresentation, 0700);
+        CHECK(blind && holds(place(@"blind.pdf")) && EntriesOf(saves) == 6, "file beside: a folder that cannot be listed");
+        method_setImplementation(lookup, original);
 
         // Turning: failures leave nothing.
         TSSpreadCombineRemoveOwnFolders();
