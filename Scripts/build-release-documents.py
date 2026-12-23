@@ -28,6 +28,10 @@ def escaped(text):
                     '›': r'\guilsinglright{}', '−': r'\textminus{}', '⊗': r'\(\otimes\)',
                     # The Globe key (Globe-F of Enter Full Screen), as a plain globe like the one on the key.
                     '🌐': r'\faGlobe{}'}
+    # pdfLaTeX has no glyphs of the modifier keys: ⌃⌥⌘A is written Control-Option-Command-A.
+    keys = {'⌃': 'Control', '⌥': 'Option', '⇧': 'Shift', '⌘': 'Command'}
+    text = re.sub('[⌃⌥⇧⌘]+(?=[^\\s⌃⌥⇧⌘])', lambda match: '-'.join(keys[c] for c in match.group()) + '-', text)
+    text = text.replace('Command-←', 'Command-Left Arrow')
     return ''.join(replacements.get(c, c) for c in text)
 
 
@@ -103,7 +107,7 @@ def markdown(text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--notes-dir', type=Path, default=ROOT / 'Documentation/Releases')
-    parser.add_argument('--versions', nargs='+', default=['6.00', '5.59'])
+    parser.add_argument('--versions', nargs='+', default=['6.01', '6.00', '5.59'])
     parser.add_argument('--changes-only', action='store_true', help='Rebuild Changes without regenerating the unchanged About PDF')
     parser.add_argument('--latex', default='pdflatex')
     args = parser.parse_args()
@@ -129,6 +133,7 @@ def main():
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{.3em}
 \setlength{\emergencystretch}{2em}
+\hfuzz=.5pt
 \begin{document}
 ''' + '\n\\clearpage\n'.join(texts) + r'''
 \clearpage

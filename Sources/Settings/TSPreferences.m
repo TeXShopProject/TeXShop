@@ -2192,6 +2192,12 @@ A tag of 0 means don't save the window position, a tag of 1 to save the setting.
     [SUD setBool:sender.state == NSControlStateValueOn forKey:LinkPopupPageLabelKey];
 }
 
+// Whether the URLs, phone numbers and so on in the text of a PDF are links; open Previews follow at once (#120).
+- (IBAction)detectedLinksChanged:(NSButton *)sender
+{
+    [SUD setBool:sender.state == NSControlStateValueOn forKey:PreviewDetectedLinksKey];
+}
+
 - (IBAction)sourceAndPreviewInSameWindowChanged:sender
 {
     NSInteger myTag = [sender tag];

@@ -14,224 +14,338 @@
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{.3em}
 \setlength{\emergencystretch}{2em}
+\hfuzz=.5pt
 \begin{document}
+\section{TeXShop 6.01}
+
+\subsection{Main changes}
+
+\begin{itemize}
+\item \textbf{LaTeX Panel:} the LaTeX Panel has been redesigned, and its buttons can be customized in \texttt{Settings \guilsinglright{} LaTeX Panel}.
+\item \textbf{Page Box:} \texttt{Preview \guilsinglright{} Page Box} shows the MediaBox, CropBox, BleedBox, TrimBox and ArtBox as outlines, and chooses which of them the Preview displays.
+\item \textbf{Combined Spreads:} \texttt{Preview \guilsinglright{} Open Combined Spreads} joins a spread into one page, side by side or top to bottom, so that a picture across the spread can be displayed as one, without a gap.
+\item \textbf{Show in Finder button:} the console has a new \texttt{.log} button that reveals the log file in the Finder, and a \texttt{Show in Finder} button can be added to the toolbar of the source and Preview windows.
+\item \textbf{Customizable file drops:} the text inserted when a file is dropped onto the source can be configured per extension.
+\end{itemize}
+
+\subsection{Preview}
+
+\begin{itemize}
+\item Added \texttt{Preview \guilsinglright{} Page Box}, which shows the MediaBox, CropBox, BleedBox, TrimBox and ArtBox of the pages as outlines, and chooses which of them the Preview displays.
+\item \texttt{Source \guilsinglright{} Font \guilsinglright{} Bigger} and Smaller now zoom the PDF in and out while the Preview has keyboard focus. Suggested by Peter Dyballa.
+\item Illustrator files saved with “Create PDF Compatible File” can now be displayed in the Preview as PDF.
+\item \texttt{Preview \guilsinglright{} Drawer} now shows a checkmark while the drawer is open, and the Drawer button of the toolbar indicates the side on which the drawer opens. Suggested by \href{https://github.com/quark67}{quark67} (\href{https://github.com/TeXShopProject/TeXShop/issues/102}{\#102}).
+\item Added \texttt{Preview \guilsinglright{} Open Combined Spreads}, which joins a spread into one page, side by side or top to bottom, and opens it in a new window, so that a picture across the spread can be displayed as one, without a gap. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/81}{\#81}).
+\item Added \texttt{Turn URLs, phone numbers, etc. in the text into links} to \texttt{Settings \guilsinglright{} Preview}. When it is off, only the links in the PDF can be clicked. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/120}{\#120}).
+\end{itemize}
+
+\subsection{Toolbar}
+
+\begin{itemize}
+\item The plain TeX, LaTeX and other typesetting buttons of the toolbar are now rendered sharply on Retina displays and support Dark Mode. Suggested by \href{https://github.com/quark67}{quark67} (\href{https://github.com/TeXShopProject/TeXShop/issues/98}{\#98}).
+\item LaTeX Panel and Matrix Panel buttons can now be added to the toolbar of the source window and of the single window of the source and the Preview.
+\item Added \texttt{File \guilsinglright{} Show in Finder}, which reveals the file of the window in the Finder. A corresponding toolbar button is also available. Suggested by \href{https://github.com/quark67}{quark67} (\href{https://github.com/TeXShopProject/TeXShop/issues/106}{\#106}).
+\end{itemize}
+
+\subsection{LaTeX Panel}
+
+\begin{itemize}
+\item Redesigned the LaTeX Panel. It now contains more kinds of buttons by default, many of which offer alternative glyphs and related commands, and its contents can be freely customized in \texttt{Settings \guilsinglright{} LaTeX Panel}. Suggested by \href{https://github.com/quark67}{quark67} (\href{https://github.com/TeXShopProject/TeXShop/issues/100}{\#100}).
+\end{itemize}
+
+\subsection{Macros}
+
+\begin{itemize}
+\item Added a Try It field to the Macro Editor, where macros can be tested without modifying an actual document.
+\end{itemize}
+
+\subsection{Source}
+
+\begin{itemize}
+\item LaTeX-aware spell checking no longer flags Ancient Greek as misspelled. Reported by \href{https://github.com/gianlucagorni-stack}{gianlucagorni-stack} (\href{https://github.com/TeXShopProject/TeXShop/issues/104}{\#104}).
+\item The text inserted when a file is dropped onto the source can now be configured per extension in \texttt{Settings \guilsinglright{} Editor \guilsinglright{} Dropping Files}. Suggested by \href{https://github.com/zenitani}{Seiji Zenitani} (\href{https://github.com/TeXShopProject/TeXShop/issues/108}{\#108}).
+\item Command-Left Arrow can now be set in \texttt{Settings \guilsinglright{} Editor} to move first to the end of the indent and then to the start of the line, as in Xcode, or to each in turn, as in VS Code.
+\end{itemize}
+
+\subsection{Console}
+
+\begin{itemize}
+\item On macOS 26 and later, the buttons of the console are now rounded Liquid Glass buttons. Suggested by \href{https://github.com/quark67}{quark67} (\href{https://github.com/TeXShopProject/TeXShop/issues/109}{\#109}).
+\item Added a button to the console, labeled \texttt{.log}, that reveals the log file in the Finder. Suggested by \href{https://github.com/quark67}{quark67} (\href{https://github.com/TeXShopProject/TeXShop/issues/109}{\#109}).
+\item The field at the bottom of the console now displays the responses TeX accepts as keys. Suggested by \href{https://github.com/quark67}{quark67} (\href{https://github.com/TeXShopProject/TeXShop/issues/109}{\#109}).
+\item The Abort button of the console can now be set in \texttt{Settings \guilsinglright{} Console} to trash the auxiliary files as well.
+\end{itemize}
+
+\subsection{Changes in behavior from earlier versions}
+
+\begin{itemize}
+\item \textbf{Zoom In and Zoom Out:} these commands now step through standard magnifications such as 100, 110, 125, 150 and 200\%. Suggested by Peter Dyballa.
+\item \textbf{Source font:} new installations now use SF Mono, the font of Xcode and Terminal, at 13 points as the source font.
+\item \textbf{Abort Typesetting:} Abort Typesetting (Control-Option-Command-A) has moved from the \texttt{File} menu to the \texttt{Typeset} menu. Suggested by \href{https://github.com/quark67}{quark67} (\href{https://github.com/TeXShopProject/TeXShop/issues/109}{\#109}).
+\item \textbf{Appearance and FullPath:} the \texttt{Appearance} item of the Preview toolbar and the \texttt{FullPath} item of the source window toolbar now change only their own window. Their defaults are set in \texttt{Settings \guilsinglright{} Preview} and \texttt{Settings \guilsinglright{} General}. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/117}{\#117}).
+\end{itemize}
+
+\subsection{Fixes: preview}
+
+\begin{itemize}
+\item Fixed an issue where a password-protected PDF did not print correctly.
+\item Fixed an issue where the end of the divider showed through the title bar in the single window of the source and the Preview and in a Preview split side by side. Reported by \href{https://github.com/MaartenS11}{MaartenS11} (\href{https://github.com/TeXShopProject/TeXShop/issues/93}{\#93}).
+\item Fixed an issue on macOS 26 and later where the toolbar items of the single window of the source and the Preview were not placed above their own side.
+\item Fixed an issue on macOS 26 where Next Page and Previous Page in the Single Page and Double Page displays did not preserve the position on the page, as TeXShop 5.59 does. Reported by \href{https://github.com/lsusanka}{lsusanka} (\href{https://github.com/TeXShopProject/TeXShop/issues/96}{\#96}).
+\item Fixed an issue where the Magnification field of the single window did not display or set the magnification of the part of a split Preview in use. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/101}{\#101}).
+\item Fixed an issue on macOS 27 where right-clicking the title of a Preview window did not display the folders that contain the file. Reported by R. Vijay Krishna.
+\item Fixed an issue where commands of the \texttt{Preview} menu in the Experiment affected the document window behind the panels.
+\item Fixed an issue where TeXShop could crash when a document in the single window of the source and the Preview was closed. Reported by \href{https://github.com/vjalby}{vjalby} (\href{https://github.com/TeXShopProject/TeXShop/issues/107}{\#107}).
+\item Fixed an issue where a hyperref \texttt{\textbackslash{}href\{run:…\}} link in the Preview to a file relative to the PDF failed to open the file. Reported by Manfred Braun and \href{https://github.com/herbs}{herbs} (\href{https://github.com/TeXShopProject/TeXShop/issues/111}{\#111}).
+\end{itemize}
+
+\subsection{Fixes: keyboard shortcuts}
+
+\begin{itemize}
+\item Fixed an issue where the shortcut of Zoom In did not work with a French keyboard layout, and that of Zoom Out with a German one. Reported by Bruno Voisin and Peter Dyballa.
+\item Fixed an issue where the shortcut of Check Document Now was missing from the menu with a German keyboard layout.
+\end{itemize}
+
+\subsection{Fixes: macros}
+
+\begin{itemize}
+\item Fixed an issue where \texttt{Macros \guilsinglright{} Close Begin/End} did not work. Contributed by Ramón Figueroa-Centeno (\href{https://github.com/TeXShopProject/TeXShop/pull/99}{\#99}).
+\item \texttt{\#SEL\#}, \texttt{\#INS\#} and \texttt{\#PASTE\#} contained in the selected text or the clipboard are now inserted literally by macros, the LaTeX Panel and other features.
+\end{itemize}
+
+\subsection{Fixes: typesetting and external programs}
+
+\begin{itemize}
+\item Typesetting and the conversion of DVI and other files now detect Ghostscript and other programs installed with Homebrew or MacPorts. Reported by \href{https://github.com/miccal}{miccal} (\href{https://github.com/TeXShopProject/TeXShop/issues/97}{\#97}).
+\item \texttt{File \guilsinglright{} Convert TIFF} now converts every page of a multipage TIFF file.
+\item Synchronization from the Preview to an external editor now also searches for the \texttt{othereditor} script in \texttt{\textasciitilde{}/Library/TeXShop/bin}, and for \texttt{mate} in the Homebrew folders.
+\item \texttt{File \guilsinglright{} Trash Aux Files} now reports the files it could not move to the Trash, and the reason. Reported by \href{https://github.com/gianlucagorni-stack}{gianlucagorni-stack} (\href{https://github.com/TeXShopProject/TeXShop/issues/105}{\#105}).
+\end{itemize}
+
+\subsection{Bundled tools}
+
+\begin{itemize}
+\item Updated the bundled Sparkle, which checks for and installs updates, to 2.11.0, which includes security fixes.
+\item Updated the bundled SyncTeX parser to the latest version in TeX Live.
+\end{itemize}
+\clearpage
 \section{TeXShop 6.00}
 
-TeXShop 6.00 follows TeXShop 5.59. It adds a new Settings window, LaTeX-aware spell checking, a new Find panel and a status bar, and fixes many problems.
+TeXShop 6.00 is the first major version since development was taken over, and the first major update in four years, since TeXShop 5.00 in 2022. It introduces a new Settings window, LaTeX-aware spell checking, a new Find panel and a status bar, and fixes many issues.
 
 
 \subsection{Main changes}
 
 \begin{itemize}
-\item \textbf{Settings window:} a new Settings window with a sidebar and a search field.
-\item \textbf{Shortcuts and key bindings:} change the shortcut of any menu command and the key bindings.
-\item \textbf{LaTeX-aware spell checking:} check the spelling of the text alone, skipping TeX commands and mathematics.
-\item \textbf{Advanced Find panel:} a new Find panel with regular expressions lists every match, does multiple replacement, and finds and replaces in all files with the same root file.
-\item \textbf{Status bar:} the lines, characters and words are shown under the source, and Text Statistics counts the text without TeX commands in the way you choose.
-\item \textbf{Engine profiles and paths:} engine profiles set up typesetting for a TeX engine in one step, and Detect Paths… sets the TeX and Ghostscript installations automatically.
-\item \textbf{Dark Preview:} the Preview can show the pages of a PDF in dark colors.
-\item \textbf{Themes and app icon:} many new themes, and a new app icon.
+\item \textbf{Settings window:} a redesigned Settings window with a sidebar and a search field.
+\item \textbf{Shortcuts and key bindings:} the shortcut of any menu command and the key bindings can now be customized.
+\item \textbf{LaTeX-aware spell checking:} spell checking of the text only, excluding TeX commands and mathematics.
+\item \textbf{Advanced Find panel:} a new Find panel with regular expression support that lists every match, performs multiple replacement, and finds and replaces across all files with the same root file.
+\item \textbf{Status bar:} displays the line, character and word counts below the source; Text Statistics counts the text excluding TeX commands using the method of your choice.
+\item \textbf{Engine profiles and paths:} engine profiles configure typesetting for a TeX engine in a single step, and Detect Paths… configures the TeX and Ghostscript locations automatically.
+\item \textbf{Dark Preview:} the Preview can display the pages of a PDF in dark colors.
+\item \textbf{Themes and app icon:} many new bundled themes and a redesigned app icon.
 \end{itemize}
 
 \subsection{Advanced Find panel}
 
 \begin{itemize}
-\item A new find and replace panel with regular expressions, the Advanced Find panel. Find All lists every match, and Highlight All marks them in the text.
-\item Multiple Replace applies saved sets of find and replace pairs at once.
-\item Find and replace in all files with the same root file, from the Find submenu of the Edit menu. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/45}{\#45}).
+\item Added the Advanced Find panel, a new find and replace panel with regular expression support. Find All lists every match, and Highlight All highlights them in the text.
+\item Multiple Replace applies saved sets of find and replace pairs in a single operation.
+\item Added find and replace across all files with the same root file, available from the \texttt{Find} submenu of the \texttt{Edit} menu. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/45}{\#45}).
 \item The console, the log and the Experiment windows can now be searched with regular expressions.
 \end{itemize}
 
 \subsection{LaTeX-aware spell checking}
 
 \begin{itemize}
-\item Check the spelling of the text alone, skipping TeX commands, comments, mathematics and arguments that are not prose. The spelling panel and the choice of dictionaries are easier to use as well (\href{https://github.com/TeXShopProject/TeXShop/issues/32}{\#32}). Suggested and reported by \href{https://github.com/ralphrmartin}{Ralph Martin} and \href{https://github.com/herbs}{Herb Schulz}, and contributed by \href{https://github.com/ralphrmartin}{Ralph Martin}, also in \href{https://github.com/TeXShopProject/TeXShop/pull/40}{PR \#40}, \href{https://github.com/TeXShopProject/TeXShop/pull/51}{PR \#51} and \href{https://github.com/TeXShopProject/TeXShop/pull/57}{PR \#57}.
+\item Spell checking now covers the text only, excluding TeX commands, comments, mathematics and non-prose arguments. The usability of the spelling panel and of dictionary selection has also been improved (\href{https://github.com/TeXShopProject/TeXShop/issues/32}{\#32}). Suggested and reported by \href{https://github.com/ralphrmartin}{Ralph Martin} and \href{https://github.com/herbs}{Herb Schulz}, and contributed by \href{https://github.com/ralphrmartin}{Ralph Martin}, also in \href{https://github.com/TeXShopProject/TeXShop/pull/40}{PR \#40}, \href{https://github.com/TeXShopProject/TeXShop/pull/51}{PR \#51} and \href{https://github.com/TeXShopProject/TeXShop/pull/57}{PR \#57}.
 \end{itemize}
 
 \subsection{Preview}
 
 \begin{itemize}
-\item Link previews are easier to read and show the page number; pin one with the Option key, and turn previews on or off with the Control key. Suggested and reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/7}{\#7}, \href{https://github.com/TeXShopProject/TeXShop/issues/10}{\#10}, \href{https://github.com/TeXShopProject/TeXShop/issues/12}{\#12}, \href{https://github.com/TeXShopProject/TeXShop/issues/14}{\#14}, \href{https://github.com/TeXShopProject/TeXShop/issues/17}{\#17}, \href{https://github.com/TeXShopProject/TeXShop/issues/30}{\#30}, \href{https://github.com/TeXShopProject/TeXShop/issues/35}{\#35}).
-\item In a split Preview window, show a link’s target in the other part or switch the two parts. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/14}{\#14}, \href{https://github.com/TeXShopProject/TeXShop/issues/25}{\#25}, \href{https://github.com/TeXShopProject/TeXShop/issues/31}{\#31}, \href{https://github.com/TeXShopProject/TeXShop/issues/52}{\#52}, \href{https://github.com/TeXShopProject/TeXShop/issues/60}{\#60}, \href{https://github.com/TeXShopProject/TeXShop/issues/66}{\#66}, \href{https://github.com/TeXShopProject/TeXShop/issues/83}{\#83}). The single window of the source and the Preview opens with the divider where it was last, suggested by \href{https://github.com/felix-finster}{Felix Finster} (\href{https://github.com/TeXShopProject/TeXShop/issues/26}{\#26}), and dragging the divider to the edge folds that side away, as the sidebar of a Finder window.
-\item Annotate with the annotation toolbar of the Preview window (Preview \guilsinglright{} Show Annotation Toolbar). Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/49}{\#49}).
-\item Zoom to Content Width and Fit to Content Width, scrolling that does not turn pages and a magnifying glass at any magnification are added, and the outline in the drawer stays as it was after typesetting. Suggested and reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} and \href{https://github.com/svb-bit}{svb-bit} (\href{https://github.com/TeXShopProject/TeXShop/issues/9}{\#9}, \href{https://github.com/TeXShopProject/TeXShop/issues/19}{\#19}, \href{https://github.com/TeXShopProject/TeXShop/issues/33}{\#33}). When another application such as latexmk rewrites the PDF, the preview is updated at the same place. Press Return in the drawer to go to the entry chosen with the keyboard, suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/61}{\#61}).
-\item The preview toolbar has the icons of Apple’s Preview, tool tips and page layout menus. Suggested by Bruno Voisin and \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/28}{\#28}, \href{https://github.com/TeXShopProject/TeXShop/issues/34}{\#34}, \href{https://github.com/TeXShopProject/TeXShop/issues/54}{\#54}).
-\item Print from the Preview as Apple’s Preview does, with each page turned and made to fit the paper. Suggested by Bruno Voisin.
-\item Turn the pages shown from the Preview menu, without changing the PDF file. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/81}{\#81}).
+\item Link previews are more legible and display the page number; a preview can be pinned with the Option key, and previews can be toggled with the Control key. Suggested and reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/7}{\#7}, \href{https://github.com/TeXShopProject/TeXShop/issues/10}{\#10}, \href{https://github.com/TeXShopProject/TeXShop/issues/12}{\#12}, \href{https://github.com/TeXShopProject/TeXShop/issues/14}{\#14}, \href{https://github.com/TeXShopProject/TeXShop/issues/17}{\#17}, \href{https://github.com/TeXShopProject/TeXShop/issues/30}{\#30}, \href{https://github.com/TeXShopProject/TeXShop/issues/35}{\#35}).
+\item In a split Preview window, a link’s target can be displayed in the other part, and the two parts can be swapped. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/14}{\#14}, \href{https://github.com/TeXShopProject/TeXShop/issues/25}{\#25}, \href{https://github.com/TeXShopProject/TeXShop/issues/31}{\#31}, \href{https://github.com/TeXShopProject/TeXShop/issues/52}{\#52}, \href{https://github.com/TeXShopProject/TeXShop/issues/60}{\#60}, \href{https://github.com/TeXShopProject/TeXShop/issues/66}{\#66}, \href{https://github.com/TeXShopProject/TeXShop/issues/83}{\#83}). The single window of the source and the Preview opens with the divider at its last position, suggested by \href{https://github.com/felix-finster}{Felix Finster} (\href{https://github.com/TeXShopProject/TeXShop/issues/26}{\#26}), and dragging the divider to the edge collapses that side, as with the sidebar of a Finder window.
+\item Added an annotation toolbar to the Preview window (\texttt{Preview \guilsinglright{} Show Annotation Toolbar}). Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/49}{\#49}).
+\item Added Zoom to Content Width and Fit to Content Width, an option for scrolling without turning pages, and a magnifier that works at any magnification; the outline in the drawer is now preserved after typesetting. Suggested and reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} and \href{https://github.com/svb-bit}{svb-bit} (\href{https://github.com/TeXShopProject/TeXShop/issues/9}{\#9}, \href{https://github.com/TeXShopProject/TeXShop/issues/19}{\#19}, \href{https://github.com/TeXShopProject/TeXShop/issues/33}{\#33}). When another application such as \texttt{latexmk} rewrites the PDF, the preview is updated at the same position. Pressing Return in the drawer now jumps to the entry selected with the keyboard, suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/61}{\#61}).
+\item The preview toolbar now uses the icons of Apple’s Preview and adds tool tips and page layout menus. Suggested by Bruno Voisin and \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/28}{\#28}, \href{https://github.com/TeXShopProject/TeXShop/issues/34}{\#34}, \href{https://github.com/TeXShopProject/TeXShop/issues/54}{\#54}).
+\item Printing from the Preview now rotates and scales each page to fit the paper, as Apple’s Preview does. Suggested by Bruno Voisin.
+\item The displayed pages can be rotated from the \texttt{Preview} menu without modifying the PDF file. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/81}{\#81}).
 \end{itemize}
 
 \subsection{Editing}
 
 \begin{itemize}
-\item Command-0 shows the document’s console. Suggested by \href{https://github.com/martignoni}{Nicolas Martignoni} (\href{https://github.com/TeXShopProject/TeXShop/issues/2}{\#2}).
-\item Click or drag over the line numbers to select whole lines.
-\item The Edit menu has Character Type Conversion, Unicode Normalization, and Swap with Clipboard, which swaps the selection and the clipboard text.
-\item Copy with Style in the Edit menu makes a copy of the source as rich text with its syntax coloring; TeXShop 4.08 to 5.00 made a copy in rich text, without the syntax colors. Copy still makes a copy in plain text.
-\item The Macro Editor has a new design, and macros and key bindings can insert the clipboard text.
-\item Key bindings with the new Paste box checked apply to text you paste, as well as to typing.
-\item Fullwidth letters, digits and symbols can be shown in their own color.
-\item The encoding of a source file is detected automatically.
-\item Experiment typesets with the document’s pictures and references, and its source looks like the document’s source. Suggested and reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/8}{\#8}, \href{https://github.com/TeXShopProject/TeXShop/issues/20}{\#20}).
-\item Complete the reference names that the document defines, and BibDesk citations, with a new item in the Edit menu, and use command completion in Experiment as in the source window.
-\item Command completion can be turned off: choose None for Completion trigger in Settings \(\rightarrow\) Keyboard. Suggested by \href{https://github.com/marquinho78}{marquinho78} (\href{https://github.com/TeXShopProject/TeXShop/issues/75}{\#75}).
-\item The Tags menu is always up to date, and Character Info shows details of a character.
-\item The items of the Tags menu start at the left margin, without extra space.
-\item The Matrix panel is easier to use: type entries directly in its table, and copy and paste entries with other applications.
-\item Text Statistics in the status bar can count the characters in several ways.
-\item The status bar shows the encoding of the source; choose another encoding there to convert the document to it or to reinterpret the file in it. Suggested by \href{https://github.com/herbs}{herbs} (\href{https://github.com/TeXShopProject/TeXShop/issues/90}{\#90}).
+\item Command-0 now displays the document’s console. Suggested by \href{https://github.com/martignoni}{Nicolas Martignoni} (\href{https://github.com/TeXShopProject/TeXShop/issues/2}{\#2}).
+\item Clicking or dragging over the line numbers now selects whole lines.
+\item Added Character Type Conversion, Unicode Normalization and Swap with Clipboard, which exchanges the selection and the clipboard text, to the \texttt{Edit} menu.
+\item Added Copy with Style to the \texttt{Edit} menu, which copies the source as rich text with syntax coloring; TeXShop 4.08 to 5.00 copied rich text without syntax colors. Copy still copies plain text.
+\item Redesigned the Macro Editor; macros and key bindings can now insert the clipboard text.
+\item Key bindings with the new Paste option enabled also apply to pasted text.
+\item Fullwidth letters, digits and symbols can now be displayed in a separate color.
+\item The encoding of a source file is now detected automatically.
+\item Experiment now typesets with the document’s images and references, and its source is displayed in the same way as the document’s source. Suggested and reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/8}{\#8}, \href{https://github.com/TeXShopProject/TeXShop/issues/20}{\#20}).
+\item Added an \texttt{Edit} menu item that completes the labels defined in the document and BibDesk citation keys; command completion is now also available in Experiment.
+\item Command completion can now be disabled by setting Completion trigger to None in \texttt{Settings \guilsinglright{} Keyboard}. Suggested by \href{https://github.com/marquinho78}{marquinho78} (\href{https://github.com/TeXShopProject/TeXShop/issues/75}{\#75}).
+\item The \texttt{Tags} menu is now always up to date, and Character Info displays detailed information about a character.
+\item The items of the \texttt{Tags} menu are now aligned to the left margin without extra indentation.
+\item Improved the usability of the Matrix panel: entries can be typed directly in its table and copied to and from other applications.
+\item Text Statistics in the status bar can count characters using several methods.
+\item The status bar now displays the encoding of the source, from which the document can be converted to another encoding or the file reinterpreted in another encoding. Suggested by \href{https://github.com/herbs}{herbs} (\href{https://github.com/TeXShopProject/TeXShop/issues/90}{\#90}).
 \end{itemize}
 
 \subsection{Settings window}
 
 \begin{itemize}
-\item Settings has a sidebar of categories, and Search Settings finds a setting.
-\item Detect Paths… sets the TeX and Ghostscript installations automatically.
-\item The index program and MetaPost can be set.
-\item Change the shortcut of any menu command and the key bindings in Settings \(\rightarrow\) Keyboard; Duplicate and Close All, which macOS adds to the File menu, can also be changed. Reported by \href{https://github.com/herbs}{Herb Schulz} (\href{https://github.com/TeXShopProject/TeXShop/issues/46}{\#46}).
-\item Settings \(\rightarrow\) Updates can include betas.
-\item Settings \(\rightarrow\) General can keep the windows when TeXShop quits and open them again at the next launch, for TeXShop alone.
-\item Settings \(\rightarrow\) General chooses whether TeXShop creates a new document or shows the Open dialog when nothing is open.
+\item Settings is organized by category in a sidebar, and Search Settings locates a setting.
+\item Detect Paths… configures the TeX and Ghostscript locations automatically.
+\item The index program and the MetaPost command can now be configured.
+\item The shortcut of any menu command and the key bindings can now be customized in \texttt{Settings \guilsinglright{} Keyboard}, including Duplicate and Close All, which macOS adds to the \texttt{File} menu. Reported by \href{https://github.com/herbs}{Herb Schulz} (\href{https://github.com/TeXShopProject/TeXShop/issues/46}{\#46}).
+\item \texttt{Settings \guilsinglright{} Updates} can now include beta releases.
+\item \texttt{Settings \guilsinglright{} General} can now restore the windows open at quit on the next launch, for TeXShop only.
+\item \texttt{Settings \guilsinglright{} General} now specifies whether TeXShop creates a new document or displays the Open dialog when no document is open.
 \end{itemize}
 
 \subsection{App icon and appearance}
 
 \begin{itemize}
-\item A new app icon, and the Dock icon while TeXShop is running can be one of the earlier designs. Suggested by \href{https://github.com/LaTeX-fetishist}{LaTeX fetishist} and \href{https://github.com/martignoni}{Nicolas Martignoni} (\href{https://github.com/TeXShopProject/TeXShop/issues/3}{\#3}).
-\item On macOS 26 and later, TeXShop has the Liquid Glass appearance.
-\item The digits of line numbers line up, and the Matrix and LaTeX panels are easier to read in Dark Mode.
-\item Comments and other colors of the bundled themes are easier to read, and footnotes are easier to tell from commands.
-\item TeXShop comes with 25 new themes.
-\item Settings \(\rightarrow\) Themes shows a sample document in a theme.
-\item Settings \(\rightarrow\) Themes lists the themes: add, duplicate, rename, delete, restore, export and import them there.
-\item Settings \(\rightarrow\) Themes can set the color of the selection, and the cursor and the selection can use the system color.
-\item Source \(\rightarrow\) Theme gives a document a theme of its own. The two themes of Settings \(\rightarrow\) Themes are the default themes of Light and Dark Mode. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/84}{\#84}).
-\item The New from Stationery panel has a modern design.
+\item Redesigned the app icon; the Dock icon while TeXShop is running can be set to one of the earlier designs. Suggested by \href{https://github.com/LaTeX-fetishist}{LaTeX fetishist} and \href{https://github.com/martignoni}{Nicolas Martignoni} (\href{https://github.com/TeXShopProject/TeXShop/issues/3}{\#3}).
+\item On macOS 26 and later, TeXShop adopts the Liquid Glass appearance.
+\item Line numbers are now right-aligned by digit, and the legibility of the Matrix and LaTeX panels in Dark Mode has been improved.
+\item Improved the legibility of comments and other colors in the bundled themes, and made footnotes easier to distinguish from commands.
+\item Added 25 new bundled themes.
+\item \texttt{Settings \guilsinglright{} Themes} can display a sample document in a theme.
+\item \texttt{Settings \guilsinglright{} Themes} now lists the themes and supports adding, duplicating, renaming, deleting, restoring, exporting and importing them.
+\item \texttt{Settings \guilsinglright{} Themes} can now set the selection color, and the cursor and the selection can use the system color.
+\item \texttt{Source \guilsinglright{} Theme} assigns a separate theme to a document. The two themes of \texttt{Settings \guilsinglright{} Themes} are the default themes of Light and Dark Mode. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/84}{\#84}).
+\item Modernized the design of the New from Stationery panel.
 \end{itemize}
 
 \subsection{Changes in behavior from earlier versions}
 
 \begin{itemize}
-\item \textbf{Spell checking:} LaTeX-aware spell checking is on by default. The legacy method is in Settings \(\rightarrow\) Spell Checking.
-\item \textbf{Find:} the Advanced Find panel is used by default. The earlier panel can be chosen in Settings \(\rightarrow\) Editor \(\rightarrow\) Find interface.
-\item \textbf{Syntax highlighting:} the switch is no longer in Settings but a hidden setting.
-\item \textbf{Index highlighting:} the Color Index item of the source toolbar is now Highlight Index Entries in the Source menu.
-\item \textbf{Settings profiles:} settings profiles are replaced by engine profiles in Settings \(\rightarrow\) Typesetting. Choose a profile to set up typesetting for that TeX engine in one step.
-\item The Japanese profiles turn on key bindings, so that the ¥ key of a Japanese keyboard types a backslash.
-\item \textbf{Themes:} colors are saved as soon as they change, and the themes to edit are chosen in their list.
+\item \textbf{Spell checking:} LaTeX-aware spell checking is enabled by default. The legacy method can be selected in \texttt{Settings \guilsinglright{} Spell Checking}.
+\item \textbf{Find:} the Advanced Find panel is used by default. The earlier panel can be chosen in \texttt{Settings \guilsinglright{} Editor \guilsinglright{} Find interface}.
+\item \textbf{Syntax highlighting:} the switch has been removed from Settings and is now a hidden setting.
+\item \textbf{Index highlighting:} the Color Index item of the source toolbar is now Highlight Index Entries in the \texttt{Source} menu.
+\item \textbf{Settings profiles:} settings profiles are replaced by engine profiles in \texttt{Settings \guilsinglright{} Typesetting}. Selecting a profile configures typesetting for that TeX engine in a single step.
+\item The Japanese profiles enable key bindings, so that the ¥ key of a Japanese keyboard enters a backslash.
+\item \textbf{Themes:} colors are saved as soon as they are changed, and the theme to edit is selected in the list.
 \item \textbf{Typesetting settings:} Default Command is now Typeset New Documents With, and Command to use is now Engine File.
-\item \textbf{Arrow keys in the preview:} in single-page and two-page layouts, the Up and Down Arrow keys scroll within the page instead of turning it. Suggested by \href{https://github.com/svb-bit}{svb-bit} (\href{https://github.com/TeXShopProject/TeXShop/issues/9}{\#9}).
-\item \textbf{Rotation shortcuts:} Option-C and Option-Command-C turn the page shown.
-\item \textbf{Use One Window:} Window \guilsinglright{} Use One Window turns the single window of the source and the Preview on and off; Use Separate Windows is gone.
-\item \textbf{Menu shortcuts set in macOS:} shortcuts for TeXShop made in macOS System Settings may need to be set again in Settings \(\rightarrow\) Keyboard.
-\item \textbf{Macro Editor:} the Macro Editor saves each change and has no Save or Cancel button.
-\item \textbf{Earlier menu title:} a shortcut TeXShop saved with a menu title from 5.59 still works after the title changes.
-\item \textbf{Marks:} the mark commands are in Edit \(\rightarrow\) Marks.
-\item \textbf{Enter Full Screen:} its shortcut is now Globe-F (\faGlobe{}F), and Control-Command-F is only Next Mark.
-\item \textbf{Font menu:} the Font menu has Show Fonts, Bigger and Smaller.
-\item \textbf{Command completion:} the Command Completion submenu of the Source menu is now one item, Add to Command Completion List.
-\item \textbf{Open Style File:} it has moved from the Help menu to the File menu.
-\item \textbf{Demo movies:} the two movies in the Help menu are removed. Reported by \href{https://github.com/herbs}{Herb Schulz} (\href{https://github.com/TeXShopProject/TeXShop/issues/43}{\#43}).
-\item \textbf{Fullscreen (Old Method):} this item of the Window menu is removed. Use Window \(\rightarrow\) Enter Full Screen instead.
-\item \textbf{Full-screen Preview:} a Preview window in full screen is dark, as in Apple’s Preview, even when the system is light.
-\item \textbf{Smooth text and line art:} this setting is removed.
-\item \textbf{Save PostScript File and -dALLOWPSTRANSPARENCY:} these settings are removed.
-\item \textbf{Obsolete settings:} settings that had no effect are removed.
-\item \textbf{Themes from earlier color settings:} this button in Settings \(\rightarrow\) Themes and the macro Colored source are removed.
-\item \textbf{Clipboard conversion of ¥ and \texttt{\textbackslash{}}:} TeXShop removes these two items of the Edit menu. To make ¥ a backslash, use Key Bindings.
-\item \textbf{\texttt{\textbackslash{}UTF} commands:} \texttt{\textbackslash{}UTF} commands of the otf package are turned back into characters when a file is opened.
-\item \textbf{Line endings:} opening a file with Windows or other line endings tells you that they were changed to LF.
-\item \textbf{Statistics:} Edit \guilsinglright{} Statistics… opens Text Statistics in the status bar.
-\item \textbf{Bundled macro names:} bundled macros get names that tell their use. A shortcut set for an old name in System Settings must be set again for the new name.
-\item \textbf{Typesetting with a program by name:} a program chosen by name runs that program, also from a file with \texttt{\% !TEX root}.
+\item \textbf{Arrow keys in the preview:} in single-page and two-page layouts, the Up and Down Arrow keys now scroll within the page instead of moving to another page. Suggested by \href{https://github.com/svb-bit}{svb-bit} (\href{https://github.com/TeXShopProject/TeXShop/issues/9}{\#9}).
+\item \textbf{Rotation shortcuts:} Option-C and Option-Command-C now rotate the displayed page.
+\item \textbf{Use One Window:} \texttt{Window \guilsinglright{} Use One Window} toggles the single window of the source and the Preview; Use Separate Windows has been removed.
+\item \textbf{Menu shortcuts set in macOS:} shortcuts for TeXShop made in macOS System Settings may need to be set again in \texttt{Settings \guilsinglright{} Keyboard}.
+\item \textbf{Macro Editor:} the Macro Editor saves each change immediately; the Save and Cancel buttons have been removed.
+\item \textbf{Earlier menu title:} a shortcut saved with a TeXShop 5.59 menu title remains valid after the title is changed.
+\item \textbf{Marks:} the mark commands have moved to \texttt{Edit \guilsinglright{} Marks}.
+\item \textbf{Enter Full Screen:} its shortcut is now Globe-F (\faGlobe{}F), and Control-Command-F is now used only for Next Mark.
+\item \textbf{Font menu:} the \texttt{Font} menu now contains only Show Fonts, Bigger and Smaller.
+\item \textbf{Command completion:} the Command Completion submenu of the \texttt{Source} menu is now one item, Add to Command Completion List.
+\item \textbf{Open Style File:} it has moved from the \texttt{Help} menu to the \texttt{File} menu.
+\item \textbf{Demo movies:} the two movies in the \texttt{Help} menu have been removed. Reported by \href{https://github.com/herbs}{Herb Schulz} (\href{https://github.com/TeXShopProject/TeXShop/issues/43}{\#43}).
+\item \textbf{Fullscreen (Old Method):} this item of the \texttt{Window} menu has been removed. Use \texttt{Window \guilsinglright{} Enter Full Screen} instead.
+\item \textbf{Full-screen Preview:} a Preview window in full screen is displayed in dark mode, as in Apple’s Preview, even when the system appearance is light.
+\item \textbf{Smooth text and line art:} this setting has been removed.
+\item \textbf{Save PostScript File and -dALLOWPSTRANSPARENCY:} these settings have been removed.
+\item \textbf{Obsolete settings:} settings that had no effect have been removed.
+\item \textbf{Themes from earlier color settings:} this button in \texttt{Settings \guilsinglright{} Themes} and the macro Colored source have been removed.
+\item \textbf{Clipboard conversion of ¥ and \texttt{\textbackslash{}}:} these two items of the \texttt{Edit} menu have been removed. To convert ¥ to a backslash, use Key Bindings.
+\item \textbf{\texttt{\textbackslash{}UTF} commands:} \texttt{\textbackslash{}UTF} commands of the otf package are converted back into characters when a file is opened.
+\item \textbf{Line endings:} opening a file with Windows or other line endings now notifies you that they were converted to LF.
+\item \textbf{Statistics:} \texttt{Edit \guilsinglright{} Statistics…} opens Text Statistics in the status bar.
+\item \textbf{Bundled macro names:} bundled macros have been renamed to describe their purpose. A shortcut assigned to an old name in System Settings must be reassigned to the new name.
+\item \textbf{Typesetting with a program by name:} typesetting with a program specified by name runs that program, also from a file with \texttt{\% !TEX root}.
 \item \textbf{Bibliography macro:} the bundled macro Bibliography is now Run Typeset, BibTeX, Then Typeset Twice.
-\item \textbf{Reopening windows:} the hidden setting ApplePersistence is now RestoreWindows. A value written under the old name is carried over once.
+\item \textbf{Reopening windows:} the hidden setting ApplePersistence is now RestoreWindows. A value set under the old name is migrated once.
 \end{itemize}
 
 \subsection{Fixes: typesetting and the console}
 
 \begin{itemize}
-\item \textbf{Critical fix:} Stop now ends TeX; before, TeX kept running.
-\item Fix problems with the console and typesetting: console output can be copied while TeX runs, and broken characters in console output and logs are shown correctly.
-\item Typesetting is stopped when its document is closed or when you quit TeXShop.
+\item \textbf{Critical fix:} fixed an issue where TeX kept running after Stop was clicked.
+\item Fixed issues with the console and typesetting: console output can be copied while TeX runs, and garbled characters in console output and logs are displayed correctly.
+\item Typesetting is now stopped when its document is closed or when TeXShop quits.
 \item With the default settings, Trash Aux \& Typeset moves only the auxiliary files of the document to the Trash.
-\item With Show Preview and Return to Original Window in separate windows, typesetting a file that has \texttt{\% !TEX root} returns to the source window of that file.
-\item The console shows what TeX prints after you answer it, for example with s at its ? prompt.
-\item Experiment follows After Typesetting in Settings \(\rightarrow\) Typesetting.
+\item With Show Preview and Return to Original Window in separate windows, typesetting a file that has \texttt{\% !TEX root} now returns to the source window of that file.
+\item The console now displays TeX output after you respond to a prompt, for example with s at its ? prompt.
+\item Experiment now respects After Typesetting in \texttt{Settings \guilsinglright{} Typesetting}.
 \end{itemize}
 
 \subsection{Fixes: preview}
 
 \begin{itemize}
-\item Fix the position and display of the preview: it no longer moves after reloading, turning pages or splitting, pages take the theme’s color again, and a PDF with a password shows its pages in a split Preview window. Reported by \href{https://github.com/svb-bit}{svb-bit}, \href{https://github.com/Uwe-Schmock}{Uwe Schmock} and \href{https://github.com/ethanphil4-a11y}{ethanphil4-a11y} (\href{https://github.com/TeXShopProject/TeXShop/issues/5}{\#5}, \href{https://github.com/TeXShopProject/TeXShop/issues/9}{\#9}, \href{https://github.com/TeXShopProject/TeXShop/issues/21}{\#21}, \href{https://github.com/TeXShopProject/TeXShop/issues/23}{\#23}, \href{https://github.com/TeXShopProject/TeXShop/issues/24}{\#24}, \href{https://github.com/TeXShopProject/TeXShop/issues/39}{\#39}, \href{https://github.com/TeXShopProject/TeXShop/issues/55}{\#55}).
-\item SyncTeX goes to the place clicked, a crash while the preview reloads is fixed, and Space scrolls correctly through large pages.
-\item Clicking an entry of the outline in the drawer goes to its page again after the Preview window is closed and opened again. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/59}{\#59}).
-\item A closed Preview window opens again at the same place. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/70}{\#70}).
-\item When TeXShop is quit with its windows kept, the Preview and source windows come back as they were the next time TeXShop starts. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/71}{\#71}).
-\item Choosing a search result in the drawer of the Preview always brings the result into view. Reported by Bruno Voisin.
-\item In the single window, the arrow next to the document name and Command-click on the name work as in the source window. Reported by \href{https://github.com/zenitani}{Seiji Zenitani} (\href{https://github.com/TeXShopProject/TeXShop/issues/77}{\#77}).
-\item The drawer follows the Light or Dark choice of the Appearance item in the Preview toolbar. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/79}{\#79}).
-\item In Dark Mode, the scroll knob stays visible on a light Preview page.
-\item Holding Command with a dead key no longer makes the Preview crash.
-\item Fix opening a PDF file whose extension is written in capital letters, such as Only.PDF.
-\item Clicking Cancel in the dialog of Preview \guilsinglright{} Save Selection to File… no longer goes on to save the selection.
-\item Fix the page number box when the Preview counts pages after front matter, and problems with \texttt{\% !TEX numberingCorrection =}. Reported by Emilio Faro.
+\item Fixed issues with the position and display of the preview: it no longer shifts after reloading, turning pages or splitting, pages are rendered in the theme’s color, and a password-protected PDF is displayed in a split Preview window. Reported by \href{https://github.com/svb-bit}{svb-bit}, \href{https://github.com/Uwe-Schmock}{Uwe Schmock} and \href{https://github.com/ethanphil4-a11y}{ethanphil4-a11y} (\href{https://github.com/TeXShopProject/TeXShop/issues/5}{\#5}, \href{https://github.com/TeXShopProject/TeXShop/issues/9}{\#9}, \href{https://github.com/TeXShopProject/TeXShop/issues/21}{\#21}, \href{https://github.com/TeXShopProject/TeXShop/issues/23}{\#23}, \href{https://github.com/TeXShopProject/TeXShop/issues/24}{\#24}, \href{https://github.com/TeXShopProject/TeXShop/issues/39}{\#39}, \href{https://github.com/TeXShopProject/TeXShop/issues/55}{\#55}).
+\item Fixed issues where SyncTeX jumped to the wrong position, the preview crashed while reloading, and Space did not scroll correctly through large pages.
+\item Fixed an issue where clicking an outline entry in the drawer did not go to its page after the Preview window was closed and reopened. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/59}{\#59}).
+\item A closed Preview window now reopens at the same position. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/70}{\#70}).
+\item When TeXShop is quit with its windows kept, the Preview and source windows are now restored to their previous state at the next launch. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/71}{\#71}).
+\item Selecting a search result in the drawer of the Preview now always scrolls the result into view. Reported by Bruno Voisin.
+\item In the single window, the arrow next to the document name and Command-click on the name now work as in the source window. Reported by \href{https://github.com/zenitani}{Seiji Zenitani} (\href{https://github.com/TeXShopProject/TeXShop/issues/77}{\#77}).
+\item The drawer now follows the Light or Dark setting of the Appearance item in the Preview toolbar. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/79}{\#79}).
+\item In Dark Mode, the scroller now remains visible on a light Preview page.
+\item Fixed a crash of the Preview when a dead key was pressed with Command held.
+\item Fixed an issue where a PDF file with an uppercase extension, such as Only.PDF, did not open.
+\item Clicking Cancel in the dialog of \texttt{Preview \guilsinglright{} Save Selection to File…} no longer continues to save the selection.
+\item Fixed issues with the page number box when the Preview counts pages after the front matter, and with \texttt{\% !TEX numberingCorrection =}. Reported by Emilio Faro.
 \end{itemize}
 
 \subsection{Fixes: opening and saving documents}
 
 \begin{itemize}
-\item The cursor no longer jumps in files synced by OneDrive, Google Drive and similar services, document windows open again in Romanian, and TeXShop notices changes saved by other editors. Reported by \href{https://github.com/Steuard}{Steuard} and \href{https://github.com/yo3iti}{Tom} (\href{https://github.com/TeXShopProject/TeXShop/issues/29}{\#29}, \href{https://github.com/TeXShopProject/TeXShop/issues/42}{\#42}), with a contribution from \href{https://github.com/ddd3h}{Daisuke Nishihama} in \href{https://github.com/TeXShopProject/TeXShop/pull/1}{PR \#1}.
-\item Fix reading and saving in several encodings.
-\item Show Full Path in Window Title in the toolbar shows the full path in the title of every window, and it no longer goes back to the file name after an autosave.
-\item Opening a \texttt{.dvi}, \texttt{.ps} or \texttt{.eps} file no longer freezes TeXShop.
+\item Fixed issues where the cursor jumped in files synced by OneDrive, Google Drive and similar services, document windows did not open in Romanian, and TeXShop did not detect changes saved by other editors. Reported by \href{https://github.com/Steuard}{Steuard} and \href{https://github.com/yo3iti}{Tom} (\href{https://github.com/TeXShopProject/TeXShop/issues/29}{\#29}, \href{https://github.com/TeXShopProject/TeXShop/issues/42}{\#42}), with a contribution from \href{https://github.com/ddd3h}{Daisuke Nishihama} in \href{https://github.com/TeXShopProject/TeXShop/pull/1}{PR \#1}.
+\item Fixed issues with reading and saving in several encodings.
+\item Show Full Path in Window Title in the toolbar now shows the full path in the title of every window, and no longer reverts to the file name after an autosave.
+\item Opening a \texttt{.dvi}, \texttt{.ps} or \texttt{.eps} file no longer causes TeXShop to hang.
 \end{itemize}
 
 \subsection{Fixes: editing and other}
 
 \begin{itemize}
-\item Fix the coloring and display of the source, and long documents are faster to show and edit. Reported in part by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/16}{\#16}).
-\item Fix splitting the source in the single window, the Home URL of the HTML window, and a crash in the Matrix panel.
-\item On macOS 26, the default set at the bottom of the sheet that changes the toolbar no longer grows and shows twice when clicked. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/48}{\#48}).
-\item The buttons of the toolbars look and work better.
-\item When a file of TeXShop in \textasciitilde{}/Library/TeXShop, such as the macros or the themes, is missing or damaged, TeXShop replaces it with its own copy.
-\item In fonts without a fixed width, a tab in the source is no longer about twice the Tab Size set in Settings.
-\item When invisible characters are shown, the line break mark of a line with nothing else on it is at the same level as on lines with text, instead of lower.
-\item Fix the highlight of brackets: it no longer ends too early when you type one after another.
-\item Undo now works after you insert a mark or remove one, and line endings in text you paste are changed to LF.
-\item Fix a crash when a setting or file that TeXShop reads is missing or damaged, or when you sync from a page without SyncTeX information. The Previous Page and Next Page buttons of an image window turn its pages.
-\item Fix text that was cut off or drawn over other text, buttons and menus that did not work, texts left in English, and wrong names and words, in some languages.
-\item Fix the text color of a new window, which was not the theme color for a moment after it opened.
-\item The text on the mark left by a sync from the Preview can be read on a mark of any color.
+\item Fixed issues with the coloring and display of the source, and improved the display and editing performance for long documents. Reported in part by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/16}{\#16}).
+\item Fixed crashes when splitting the source in the single window, with the Home URL of the HTML window, and in the Matrix panel.
+\item On macOS 26, the default set at the bottom of the sheet that changes the toolbar no longer expands and appears twice when clicked. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/48}{\#48}).
+\item Improved the appearance and behavior of the toolbar buttons.
+\item When a file of TeXShop in \texttt{\textasciitilde{}/Library/TeXShop}, such as the macros or the themes, is missing or corrupted, TeXShop now replaces it with its bundled copy.
+\item Fixed an issue where a tab in the source was about twice the Tab Size set in Settings in proportional fonts.
+\item Fixed an issue where, with invisible characters shown, the line break mark of an empty line was drawn lower than on lines with text.
+\item Fixed bracket highlighting, which ended too early when brackets were typed in succession.
+\item Inserting and removing marks can now be undone, and line endings in pasted text are converted to LF.
+\item Fixed crashes when a setting or file that TeXShop reads is missing or corrupted, and when syncing from a page without SyncTeX information. The Previous Page and Next Page buttons of an image window now turn its pages.
+\item Fixed truncated or overlapping text, nonfunctional buttons and menus, untranslated text, and incorrect names and terms in some languages.
+\item Fixed an issue where the text of a new window was briefly not displayed in the theme color after opening.
+\item The text on the marker left by a sync from the Preview is now legible on markers of any color.
 \end{itemize}
 
 \subsection{Manual, help and bundled tools}
 
 \begin{itemize}
-\item Update the manual’s RaiseHook example for current hyperref, following \href{https://github.com/Uwe-Schmock}{Uwe Schmock}’s proposal (\href{https://github.com/TeXShopProject/TeXShop/issues/6}{\#6}).
-\item The manual and the help point to the current TeXShop web site, \href{https://texshop.app/}{texshop.app}. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/15}{\#15}).
-\item The help and the other documents no longer link to the old TeXShop web site, and bug reports go to \href{https://github.com/TeXShopProject/TeXShop/issues}{GitHub issues} (\href{https://github.com/TeXShopProject/TeXShop/issues/43}{\#43}).
-\item Remove Skype from the manual. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/11}{\#11}).
-\item The manual has the same version number as the TeXShop release it is written for, starting with 6.00. Suggested by Bruno Voisin.
-\item The contact information in the credits points to the current maintainer. Reported by \href{https://github.com/ralphrmartin}{Ralph Martin} (\href{https://github.com/TeXShopProject/TeXShop/issues/13}{\#13}).
-\item Links in the credits open the current web pages of the projects they name.
-\item About TeXShop opens the TeXShop web site from a link at the top of its credits. Suggested by \href{https://github.com/zenitani}{Seiji Zenitani} (\href{https://github.com/TeXShopProject/TeXShop/issues/69}{\#69}).
-\item The Help menu is reorganized: the older documents are in its Older Documents submenu, and the Short Course has a submenu of its own.
-\item The Help menu opens Command Completion Quick Start and Command Completion Full Documentation by Herbert Schulz, rewritten for TeXShop 6, with Japanese translations of both and the quick start in French, revised by Bruno Voisin.
-\item First Steps with TeXShop, About This Release, File Encoding and the manual describe TeXShop 6.00.
-\item The help in all five languages is rewritten for TeXShop 6.00 and follows dark mode, and the Korean help is now in Korean. The manual is revised for 6.00.
-\item TeXShop Help can be read in French, Italian, Dutch, Portuguese (Brazil and Portugal), Romanian and Simplified Chinese.
-\item The help in Japanese and two other languages is about TeX Live instead of older TeX systems, and languages without help show the English help.
-\item Show Help for Package tells why when it finds no documentation.
-\item The default commands and the profiles write TeX options in the form each engine uses.
-\item Help \(\rightarrow\) TeX Live Documentation opens the current documents on the web, in every language.
-\item Users of earlier versions also get the html engine that Help \(\rightarrow\) HTML Commands needs.
-\item Several bundled macros work better.
-\item TeXShop no longer comes with engine files and other files that do not work with a standard TeX Live and macOS.
-\item The Japanese help shows the backslash of TeX commands correctly.
-\item Update the bundled zlib to 1.4 and the SyncTeX parser to 1.21.
-\item Update the bundled latexmk to the latest version.
-\item The source zip can be extracted correctly with the unzip command, as MacPorts and others use (\href{https://github.com/TeXShopProject/TeXShop/issues/4}{\#4}).
-\item Remove files and code that TeXShop did not use from the application and its source.
+\item Updated the manual’s RaiseHook example for the current hyperref, following \href{https://github.com/Uwe-Schmock}{Uwe Schmock}’s proposal (\href{https://github.com/TeXShopProject/TeXShop/issues/6}{\#6}).
+\item The manual and the help now link to the current TeXShop web site, \href{https://texshop.app/}{texshop.app}. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/15}{\#15}).
+\item Removed links to the old TeXShop web site from the help and other documents, and bug reports are now directed to \href{https://github.com/TeXShopProject/TeXShop/issues}{GitHub issues} (\href{https://github.com/TeXShopProject/TeXShop/issues/43}{\#43}).
+\item Removed the mention of Skype from the manual. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/11}{\#11}).
+\item The manual now carries the version number of the TeXShop release it documents, starting with 6.00. Suggested by Bruno Voisin.
+\item The contact information in the credits now refers to the current maintainer. Reported by \href{https://github.com/ralphrmartin}{Ralph Martin} (\href{https://github.com/TeXShopProject/TeXShop/issues/13}{\#13}).
+\item Links in the credits now open the current web pages of the projects.
+\item About TeXShop now links to the TeXShop web site at the top of its credits. Suggested by \href{https://github.com/zenitani}{Seiji Zenitani} (\href{https://github.com/TeXShopProject/TeXShop/issues/69}{\#69}).
+\item Reorganized the \texttt{Help} menu: the older documents are now in its Older Documents submenu, and the Short Course has its own submenu.
+\item The \texttt{Help} menu now opens Command Completion Quick Start and Command Completion Full Documentation by Herbert Schulz, revised for TeXShop 6, with Japanese translations of both and a French translation of the quick start reviewed by Bruno Voisin.
+\item First Steps with TeXShop, About This Release, File Encoding and the manual have been revised for TeXShop 6.00.
+\item The help in all five languages has been revised for TeXShop 6.00 and supports Dark Mode, and the Korean help is now in Korean. The manual has been revised for 6.00.
+\item TeXShop Help is now available in French, Italian, Dutch, Portuguese (Brazil and Portugal), Romanian and Simplified Chinese.
+\item The help in Japanese and two other languages now covers TeX Live instead of older TeX systems, and languages without help display the English help.
+\item Show Help for Package now reports the reason when no documentation is found.
+\item The default commands and the profiles now specify TeX options in the syntax each engine uses.
+\item \texttt{Help \guilsinglright{} TeX Live Documentation} now opens the current online documentation in every language.
+\item The html engine required by \texttt{Help \guilsinglright{} HTML Commands} is now installed for users of earlier versions as well.
+\item Improved several bundled macros.
+\item Removed bundled engine files and other files that do not work with a standard TeX Live and macOS installation.
+\item Fixed an issue where the Japanese help displayed the backslash of TeX commands incorrectly.
+\item Updated the bundled zlib to 1.4 and the SyncTeX parser to 1.21.
+\item Updated the bundled \texttt{latexmk} to the latest version.
+\item The source zip can now be extracted correctly with the \texttt{unzip} command, as MacPorts and others use (\href{https://github.com/TeXShopProject/TeXShop/issues/4}{\#4}).
+\item Removed unused files and code from the application and its source.
 \end{itemize}
 \clearpage
 \section{TeXShop 5.59}

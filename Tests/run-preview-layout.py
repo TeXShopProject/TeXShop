@@ -40,6 +40,8 @@ program=r'''
 #import "TSPreviewAppearance.h"
 #import "TSLinkPreviewGeometry.h"
 #import "TSLinkPreviewView.h"
+// Links found in the text have a test of their own (run-preview-detected-links.py).
+static void TSPreviewApplyDetectedLinks(PDFView *view) { (void)view; }
 // The split buttons follow the display format (TSToolbarController.m); run-split-toggle-option.py checks them.
 static NSInteger splitButtonUpdates;
 static void TSSplitToggleItemsFollowSplit(void) { splitButtonUpdates++; }

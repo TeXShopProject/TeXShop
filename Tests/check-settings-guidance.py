@@ -320,11 +320,11 @@ for filename in ('Documentation/Releases/6.00.md','website/release-notes.html','
         assert retired not in text,('Retired redundant release explanation',filename,retired)
 
 # Release copies describe Search Settings briefly; details belong to the help and manual.
-# The release notes use the wording of the release notes; the help and Changes keep the shorter What's New wording.
+# The release notes use the wording of the release notes; Changes is made from them; the help keeps the shorter What's New wording.
 for filename,search_copy in (('Documentation/Releases/6.00.md','Search Settings locates a setting.'),
                              ('website/release-notes.html','Search Settings locates a setting.'),
                              ('Resources/Interfaces/en.lproj/TeXShopHelp/pgs/whatisnew.htm','Search Settings finds a setting.'),
-                             ('DocumentSources/ChangesDocument/Changes.tex','Search Settings finds a setting.')):
+                             ('DocumentSources/ChangesDocument/Changes.tex','Search Settings locates a setting.')):
     assert search_copy in (ROOT/filename).read_text(),('Release category and color-row guidance',filename)
 for filename,ja_copy in (('Documentation/Releases/6.00-ja.md','`設定を検索`で設定の項目を検索できるようにしました。'),
                          ('website/release-notes-ja.html','<code>設定を検索</code>で設定の項目を検索できるようにしました。')):

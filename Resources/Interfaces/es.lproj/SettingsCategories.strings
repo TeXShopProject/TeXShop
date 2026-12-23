@@ -264,6 +264,7 @@
 "catalog.preview.0.5.note" = "También cuando una página ampliada es más ancha que la ventana, las teclas de flecha izquierda y derecha pasan de página en lugar de desplazar en horizontal.";
 "catalog.preview.0.6.title" = "Desplegar enlaces";
 "catalog.preview.0.8.title" = "Mostrar el número de página al desplegar enlaces";
+"catalog.preview.0.10.title" = "Convertir en enlaces las URL, los números de teléfono, etc. del texto";
 "catalog.preview.0.7.title" = "Mantener el aumento, el formato de páginas y la división al usar pantalla completa";
 "catalog.preview.1.0.title" = "Dirección de las páginas";
 "catalog.preview.1.1.title" = "Mostrar la primera página sola como portada";

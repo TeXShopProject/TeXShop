@@ -360,6 +360,8 @@ program = r'''
 #import "TSPreviewAppearance.h"
 #import "TSPreviewAutoscroll.h"
 #import "TSDocumentWindowGlass.h"
+// Links found in the text have a test of their own (run-preview-detected-links.py).
+static void TSPreviewApplyDetectedLinks(PDFView *view) { (void)view; }
 #define SUD NSUserDefaults.standardUserDefaults
 #define FlashFixKey @"flash"
 #define FlashDelayKey @"delay"

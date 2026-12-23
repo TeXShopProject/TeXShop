@@ -264,6 +264,7 @@
 "catalog.preview.0.5.note" = "Même quand une page agrandie est plus large que la fenêtre, les touches fléchées gauche et droite changent de page au lieu de faire défiler horizontalement.";
 "catalog.preview.0.6.title" = "Pop-up pour les liens";
 "catalog.preview.0.8.title" = "Afficher le numéro de page dans les pop-up des liens";
+"catalog.preview.0.10.title" = "Convertir en liens les URL, numéros de téléphone, etc. du texte";
 "catalog.preview.0.7.title" = "Conserver l’agrandissement, le format d’affichage et la division en passant en plein écran";
 "catalog.preview.1.0.title" = "Sens des pages";
 "catalog.preview.1.1.title" = "Afficher la première page seule comme couverture";

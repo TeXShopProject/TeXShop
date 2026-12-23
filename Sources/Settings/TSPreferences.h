@@ -256,6 +256,8 @@
 // Settings › Console › Actions: Abort and Trash Aux Files as one button in the console.
 @property (strong) NSButton *consoleAbortTrashButton;
 @property (strong) NSPopUpButton *previewAppearancePopup;
+// Display and Navigation in Preview: links that PDFKit makes of what it finds in the text (Issue #120).
+@property (strong) NSButton *detectedLinksButton;
 @property (strong) id engineProfileWatcher;
 // The profile that the sheet asks about, shown in the menu until the sheet ends; 0 when none.
 @property NSInteger engineProfileAsked;
@@ -342,6 +344,7 @@
 - (IBAction)arrowKeysPageChanged:(NSButton *)sender;
 - (IBAction)fullScreenKeepsDisplayChanged:(NSButton *)sender;
 - (IBAction)linkPopupPageLabelChanged:(NSButton *)sender;
+- (IBAction)detectedLinksChanged:(NSButton *)sender;
 - (IBAction)dictionaryPressed: sender;
 - (IBAction)texProgramChanged:sender;
 - (IBAction)latexProgramChanged:sender;

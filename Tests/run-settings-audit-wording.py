@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-wording-audit-')as td:
   result=run();assert result.returncode==0,result.stderr
  cases=[]
  for filename in ['Documentation/Releases/6.00.md','website/release-notes.html','Resources/Interfaces/en.lproj/TeXShopHelp/pgs/whatisnew.htm','DocumentSources/ChangesDocument/Changes.tex','Documentation/Releases/6.00-ja.md','website/release-notes-ja.html']:
-  phrase={'Documentation/Releases/6.00.md':'Search Settings locates a setting.','website/release-notes.html':'Search Settings locates a setting.',
+  phrase={'Documentation/Releases/6.00.md':'Search Settings locates a setting.','website/release-notes.html':'Search Settings locates a setting.','DocumentSources/ChangesDocument/Changes.tex':'Search Settings locates a setting.',
           'Documentation/Releases/6.00-ja.md':'`設定を検索`で設定の項目を検索できるようにしました。','website/release-notes-ja.html':'<code>設定を検索</code>で設定の項目を検索できるようにしました。'}.get(filename,'Search Settings finds a setting.')
   cases.append(('release-search-'+filename,filename,phrase.encode(),b'REMOVED',guidance,'Release category and color-row guidance'))
  cases.append(('ko-category','Resources/Interfaces/ko.lproj/TeXShopHelp/pgs/basic_preferences.htm','범주'.encode(),'카테고리'.encode(),guidance,'Korean category terminology'))
