@@ -3,29 +3,185 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <item>
-      <title>TeXShop 6.01 RC5</title>
-      <pubDate>Tue, 22 Dec 2026 13:59:04 +0000</pubDate>
-      <sparkle:version>4739</sparkle:version>
-      <sparkle:shortVersionString>6.01 RC5</sparkle:shortVersionString>
+      <title>TeXShop 6.01</title>
+      <pubDate>Wed, 23 Dec 2026 18:07:31 +0000</pubDate>
+      <sparkle:version>4811</sparkle:version>
+      <sparkle:shortVersionString>6.01</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
-      <sparkle:channel>prerelease</sparkle:channel>
-      <description xml:lang="en" sparkle:format="markdown">This is the fifth **release candidate** of TeXShop 6.01, for testing before the release. TeXShop 6.00 remains the current release. Please keep a copy of 6.00 if you depend on TeXShop for daily work. See [What's New in TeXShop 6](https://texshop.app/whats-new.html) for an overview.
+      <description xml:lang="en" sparkle:format="markdown"># TeXShop 6.01
 
-## Installation
+## Main changes
 
-If you use TeXShop 6.00 or a 6.01 prerelease with `Settings › Updates › Update to prereleases when available` on, TeXShop offers this release candidate through its automatic updates. Otherwise download `TeXShop-6.01-rc.5.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
+- **LaTeX Panel:** the LaTeX Panel has been redesigned, and its buttons can be customized in `Settings › LaTeX Panel`.
+- **Page Box:** `Preview › Page Box` shows the MediaBox, CropBox, BleedBox, TrimBox and ArtBox as outlines, and chooses which of them the Preview displays.
+- **Combined Spreads:** `Preview › Open Combined Spreads` joins a spread into one page, side by side or top to bottom, so that a picture across the spread can be displayed as one, without a gap.
+- **Show in Finder button:** the console has a new `.log` button that reveals the log file in the Finder, and a `Show in Finder` button can be added to the toolbar of the source and Preview windows.
+- **Customizable file drops:** the text inserted when a file is dropped onto the source can be configured per extension.
 
-## Changes since 6.01 RC4
+## Preview
 
-- `TeX Engines` and `Ghostscript` in `Settings › Typesetting › Paths` can again list several folders separated by colons, such as `~/bin:/Library/TeX/texbin`. The earlier folders come first, both for engine files and latexmk and for LaTeX, BibTeX and the other programs that TeXShop runs itself. Reported by [jccollins](https://github.com/jccollins) ([#119](https://github.com/TeXShopProject/TeXShop/issues/119)).
-- Updated the bundled Sparkle, which checks for and installs updates, to 2.11.0, which includes security fixes.
-- Updated the bundled SyncTeX parser to the latest version in TeX Live.
-- Fixed an issue where `File › Open Style File...` could not open a style file whose path contains a space.
-- Fixed an issue where the AppleScript commands `latex` and `tex` did not create a PDF when `Settings › Typesetting › Typesetting Method` was `Via DVI`.
+- Added `Preview › Page Box`, which shows the MediaBox, CropBox, BleedBox, TrimBox and ArtBox of the pages as outlines, and chooses which of them the Preview displays.
+- `Source › Font › Bigger` and Smaller now zoom the PDF in and out while the Preview has keyboard focus. Suggested by Peter Dyballa.
+- Illustrator files saved with “Create PDF Compatible File” can now be displayed in the Preview as PDF.
+- `Preview › Drawer` now shows a checkmark while the drawer is open, and the Drawer button of the toolbar indicates the side on which the drawer opens. Suggested by [quark67](https://github.com/quark67) ([#102](https://github.com/TeXShopProject/TeXShop/issues/102)).
+- Added `Preview › Open Combined Spreads`, which joins a spread into one page, side by side or top to bottom, and opens it in a new window, so that a picture across the spread can be displayed as one, without a gap. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#81](https://github.com/TeXShopProject/TeXShop/issues/81)).
+- Added a setting to `Settings › Preview` that stops URLs, phone numbers, etc. in the text of a PDF from being turned into links automatically. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#120](https://github.com/TeXShopProject/TeXShop/issues/120)).
 
-See the [release notes](https://texshop.app/release-notes.html#v6.01) for all changes since 6.00.</description>
-      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-rc.5</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.01-rc.5/TeXShop-6.01-rc.5.zip" length="80958395" type="application/octet-stream" sparkle:edSignature="AHyYz7Qx1xbY0WIZVAGunJf3NX0bOc5WMCMxTUdTzW5fFFosk6vAjuOffe/Xik/y6441j3d4VENC96hRp7isAA=="></enclosure>
+## Toolbar
+
+- The plain TeX, LaTeX and other typesetting buttons of the toolbar are now rendered sharply on Retina displays and support Dark Mode. Suggested by [quark67](https://github.com/quark67) ([#98](https://github.com/TeXShopProject/TeXShop/issues/98)).
+- LaTeX Panel and Matrix Panel buttons can now be added to the toolbar of the source window and of the single window of the source and the Preview.
+- Added `File › Show in Finder`, which reveals the file of the window in the Finder. A corresponding toolbar button is also available. Suggested by [quark67](https://github.com/quark67) ([#106](https://github.com/TeXShopProject/TeXShop/issues/106)).
+
+## LaTeX Panel
+
+- Redesigned the LaTeX Panel. It now contains more kinds of buttons by default, many of which offer alternative glyphs and related commands, and its contents can be freely customized in `Settings › LaTeX Panel`. Suggested by [quark67](https://github.com/quark67) ([#100](https://github.com/TeXShopProject/TeXShop/issues/100)).
+
+## Macros
+
+- Added a Try It field to the Macro Editor, where macros can be tested without modifying an actual document.
+
+## Source
+
+- LaTeX-aware spell checking no longer flags Ancient Greek as misspelled. Reported by [gianlucagorni-stack](https://github.com/gianlucagorni-stack) ([#104](https://github.com/TeXShopProject/TeXShop/issues/104)).
+- The text inserted when a file is dropped onto the source can now be configured per extension in `Settings › Editor › Dropping Files`. Suggested by [Seiji Zenitani](https://github.com/zenitani) ([#108](https://github.com/TeXShopProject/TeXShop/issues/108)).
+- ⌘← can now be set in `Settings › Editor` to move first to the end of the indent and then to the start of the line, as in Xcode, or to each in turn, as in VS Code.
+
+## Console
+
+- On macOS 26 and later, the buttons of the console are now rounded Liquid Glass buttons. Suggested by [quark67](https://github.com/quark67) ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
+- Added a button to the console, labeled `.log`, that reveals the log file in the Finder. Suggested by [quark67](https://github.com/quark67) ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
+- The field at the bottom of the console now displays the responses TeX accepts as keys. Suggested by [quark67](https://github.com/quark67) ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
+- The Abort button of the console can now be set in `Settings › Console` to trash the auxiliary files as well.
+
+## Changes in behavior from earlier versions
+
+- **Zoom In and Zoom Out:** these commands now step through standard magnifications such as 100, 110, 125, 150 and 200%. Suggested by Peter Dyballa.
+- **Source font:** new installations now use SF Mono, the font of Xcode and Terminal, at 13 points as the source font.
+- **Abort Typesetting:** Abort Typesetting (⌃⌥⌘A) has moved from the `File` menu to the `Typeset` menu. Suggested by [quark67](https://github.com/quark67) ([#109](https://github.com/TeXShopProject/TeXShop/issues/109)).
+- **Appearance and FullPath:** the `Appearance` item of the Preview toolbar and the `FullPath` item of the source window toolbar now change only their own window. Their defaults are set in `Settings › Preview` and `Settings › General`. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#117](https://github.com/TeXShopProject/TeXShop/issues/117)).
+
+## Fixes: preview
+
+- Fixed an issue where a password-protected PDF did not print correctly.
+- Fixed an issue where the end of the divider showed through the title bar in the single window of the source and the Preview and in a Preview split side by side. Reported by [MaartenS11](https://github.com/MaartenS11) ([#93](https://github.com/TeXShopProject/TeXShop/issues/93)).
+- Fixed an issue on macOS 26 and later where the toolbar items of the single window of the source and the Preview were not placed above their own side.
+- Fixed an issue on macOS 26 where Next Page and Previous Page in the Single Page and Double Page displays did not preserve the position on the page, as TeXShop 5.59 does. Reported by [lsusanka](https://github.com/lsusanka) ([#96](https://github.com/TeXShopProject/TeXShop/issues/96)).
+- Fixed an issue where the Magnification field of the single window did not display or set the magnification of the part of a split Preview in use. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#101](https://github.com/TeXShopProject/TeXShop/issues/101)).
+- Fixed an issue on macOS 27 where right-clicking the title of a Preview window did not display the folders that contain the file. Reported by R. Vijay Krishna.
+- Fixed an issue where commands of the `Preview` menu in the Experiment affected the document window behind the panels.
+- Fixed an issue where TeXShop could crash when a document in the single window of the source and the Preview was closed. Reported by [vjalby](https://github.com/vjalby) ([#107](https://github.com/TeXShopProject/TeXShop/issues/107)).
+- Fixed an issue where a hyperref `\href{run:…}` link in the Preview to a file relative to the PDF failed to open the file. Reported by Manfred Braun and [herbs](https://github.com/herbs) ([#111](https://github.com/TeXShopProject/TeXShop/issues/111)).
+
+## Fixes: keyboard shortcuts
+
+- Fixed an issue where the shortcut of Zoom In did not work with a French keyboard layout, and that of Zoom Out with a German one. Reported by Bruno Voisin and Peter Dyballa.
+- Fixed an issue where the shortcut of Check Document Now was missing from the menu with a German keyboard layout.
+
+## Fixes: macros
+
+- Fixed an issue where `Macros › Close Begin/End` did not work. Contributed by Ramón Figueroa-Centeno ([#99](https://github.com/TeXShopProject/TeXShop/pull/99)).
+- `#SEL#`, `#INS#` and `#PASTE#` contained in the selected text or the clipboard are now inserted literally by macros, the LaTeX Panel and other features.
+
+## Fixes: typesetting and external programs
+
+- Typesetting and the conversion of DVI and other files now detect Ghostscript and other programs installed with Homebrew or MacPorts. Reported by [miccal](https://github.com/miccal) ([#97](https://github.com/TeXShopProject/TeXShop/issues/97)).
+- `File › Convert TIFF` now converts every page of a multipage TIFF file.
+- Synchronization from the Preview to an external editor now also searches for the `othereditor` script in `~/Library/TeXShop/bin`, and for `mate` in the Homebrew folders.
+- `File › Trash Aux Files` now reports the files it could not move to the Trash, and the reason. Reported by [gianlucagorni-stack](https://github.com/gianlucagorni-stack) ([#105](https://github.com/TeXShopProject/TeXShop/issues/105)).
+
+## Bundled tools
+
+- Updated the bundled Sparkle, which checks for and installs updates, to 2.11.1, which includes security fixes.
+- Updated the bundled SyncTeX parser to the latest version in TeX Live.</description>
+      <description xml:lang="ja" sparkle:format="markdown"># TeXShop 6.01
+
+## 主な変更
+
+- **LaTeXパネル**：LaTeXパネルを大幅に刷新し、`設定 › LaTeXパネル`でボタンをカスタマイズできるようになりました。
+- **ページボックス**：`プレビュー › ページボックス`で、MediaBox・CropBox・BleedBox・TrimBox・ArtBoxを枠線として表示したり、プレビューに表示する範囲を選択したりできるようになりました。
+- **見開きを結合して開く**：`プレビュー › 見開きを結合して開く`で、見開きを左右または上下に1ページに結合し、見開きにまたがる図を継ぎ目なく1枚の図として表示できるようになりました。
+- **「Finderに表示」ボタン**：コンソールに、ログファイルをFinderで選択する`.log`ボタンを設けました。また、ソースとプレビューのウインドウでも、ツールバーに`Finderに表示`ボタンを設置できるようになりました。
+- **ファイルドロップ時の挙動カスタマイズ**：ソースにファイルをドロップしたときに挿入する文字列を、拡張子ごとに設定できるようになりました。
+
+## プレビュー
+
+- `プレビュー › ページボックス`で、ページのMediaBox、CropBox、BleedBox、TrimBox、ArtBoxを枠線として表示したり、プレビューに表示する範囲をそれらから選択したりできるようになりました。
+- Peter Dyballa氏の提案により、プレビューを操作しているとき、`ソース › フォント › 大きく`・`小さく`でもPDFを拡大・縮小できるようになりました。
+- `PDF互換ファイルを作成`をオンにして保存したIllustratorファイル（.ai）を、PDFとしてプレビューに表示できるようになりました。
+- [quark67](https://github.com/quark67)氏の提案により、ドロワーを開いているとき`プレビュー › ドロワー`にチェックマークが表示され、ツールバーのドロワーのボタンがドロワーの開く側を表示するようになりました（[#102](https://github.com/TeXShopProject/TeXShop/issues/102)）。
+- [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、`プレビュー › 見開きを結合して開く`で、見開きを左右または上下に1ページに結合して、別のウインドウで開けるようになりました。見開きにまたがる図を、継ぎ目なく1枚の図として表示できます（[#81](https://github.com/TeXShopProject/TeXShop/issues/81)）。
+- [Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、PDFの文中のURLや電話番号などが自動的にリンク化されるのを無効にできる設定を、`設定 › プレビュー`に追加しました（[#120](https://github.com/TeXShopProject/TeXShop/issues/120)）。
+
+## ツールバー
+
+- [quark67](https://github.com/quark67)氏の提案により、ツールバーのplain TeX、LaTeXなどのボタンが、Retinaディスプレイでも鮮明に表示され、ダークモードにも対応しました（[#98](https://github.com/TeXShopProject/TeXShop/issues/98)）。
+- ソースウインドウと、ソースとプレビューを一つにしたウインドウのツールバーに、`LaTeXパネル`と`行列パネル`のボタンを追加できるようになりました。
+- [quark67](https://github.com/quark67)氏の提案により、`ファイル › Finderに表示`で、ウインドウのファイルをFinderで選択できるようになりました。同じボタンをツールバーにも追加できます（[#106](https://github.com/TeXShopProject/TeXShop/issues/106)）。
+
+## LaTeXパネル
+
+- LaTeXパネルを大幅に刷新しました。デフォルトで収録されるボタンの種類を拡充し、別の字形や同じ系統の命令も選択できるようになりました。さらに、`設定 › LaTeXパネル`から、パネルの収録内容を自由にカスタマイズできるようになりました（[quark67](https://github.com/quark67)氏の提案、[#100](https://github.com/TeXShopProject/TeXShop/issues/100)）。
+
+## マクロ
+
+- マクロエディタに`試し書き`の欄を設け、本物の書類を変更することなくマクロのテストができるようになりました。
+
+## ソース
+
+- [gianlucagorni-stack](https://github.com/gianlucagorni-stack)氏の報告により、LaTeX対応のスペルチェックが古典ギリシャ語を誤りと判定しないようにしました（[#104](https://github.com/TeXShopProject/TeXShop/issues/104)）。
+- [Seiji Zenitani](https://github.com/zenitani)氏の提案により、ソースにファイルをドロップしたときに挿入する文字列を、`設定 › エディタ › ファイルのドロップ`で拡張子ごとに設定できるようになりました（[#108](https://github.com/TeXShopProject/TeXShop/issues/108)）。
+- ⌘←で、まずインデントの直後に移動し、次に行頭に移動する（Xcode風）、または両者を交互に移動する（VS Code風）ように、`設定 › エディタ`で設定できるようになりました。
+
+## コンソール
+
+- [quark67](https://github.com/quark67)氏の提案により、macOS 26以降で、コンソールのボタンを角丸のLiquid Glassのボタンにしました（[#109](https://github.com/TeXShopProject/TeXShop/issues/109)）。
+- [quark67](https://github.com/quark67)氏の提案により、コンソールに、ログファイルをFinderで選択する`.log`ボタンを追加しました（[#109](https://github.com/TeXShopProject/TeXShop/issues/109)）。
+- [quark67](https://github.com/quark67)氏の提案により、コンソールの下の欄が、TeXが受け付ける返答をキーの形で表示するようになりました（[#109](https://github.com/TeXShopProject/TeXShop/issues/109)）。
+- `設定 › コンソール`で、コンソールの中断ボタンで作業ファイルも同時に削除するよう設定できるようになりました。
+
+## 以前の版からの動作の変更
+
+- **拡大・縮小**：Peter Dyballa氏の提案により、`拡大`・`縮小`が、100、110、125、150、200 %のような切りのよい倍率で段階的に変化するようになりました。
+- **ソースのフォント**：新規インストール時のソースのフォントが、XcodeやターミナルのSF Mono（13ポイント）になりました。
+- **タイプセットを中断**：[quark67](https://github.com/quark67)氏の提案により、`タイプセットを中断`（⌃⌥⌘A）が`ファイル`メニューから`タイプセット`メニューに移動しました（[#109](https://github.com/TeXShopProject/TeXShop/issues/109)）。
+- **外観とフルパス表示**：[Uwe Schmock](https://github.com/Uwe-Schmock)氏の提案により、プレビューのツールバーの`外観`とソースウインドウのツールバーの`フルパス表示`が、そのウインドウだけに作用するようになりました。デフォルトの状態は`設定 › プレビュー`と`設定 › 一般`で設定します（[#117](https://github.com/TeXShopProject/TeXShop/issues/117)）。
+
+## 不具合の修正：プレビュー
+
+- 開くのにパスワードが必要なPDFが、正常に印刷されるようになりました。
+- [MaartenS11](https://github.com/MaartenS11)氏の報告により、ソースとプレビューを一つにしたウインドウと左右に分割したプレビューで、仕切りの端がタイトルバーに透けて表示されなくなりました（[#93](https://github.com/TeXShopProject/TeXShop/issues/93)）。
+- macOS 26 以降で、ソースとプレビューを一つにしたウインドウのツールバーの項目が、ソースとプレビューのそれぞれの上に正しく配置されるようになりました。
+- [lsusanka](https://github.com/lsusanka)氏の報告により、macOS 26で、`単一ページ`・`見開きページ`の表示でページを移動しても、TeXShop 5.59と同じくページ内の位置を維持するようになりました（[#96](https://github.com/TeXShopProject/TeXShop/issues/96)）。
+- [Uwe Schmock](https://github.com/Uwe-Schmock)氏の報告により、ソースとプレビューを一つにしたウインドウでプレビューを分割したとき、ツールバーの倍率欄が使用中の部分の倍率を表示・設定するようになりました（[#101](https://github.com/TeXShopProject/TeXShop/issues/101)）。
+- R. Vijay Krishna氏の報告により、macOS 27で、プレビューのウインドウのタイトルを右クリックしたとき、ファイルを含むフォルダのメニューが表示されるようになりました。
+- `実験`で、`プレビュー`メニューの項目が、パネルの背後にある書類のウインドウに作用しないようにしました。
+- [vjalby](https://github.com/vjalby)氏の報告により、ソースとプレビューを一つにしたウインドウで書類を閉じたとき、TeXShopが異常終了することがある問題を修正しました（[#107](https://github.com/TeXShopProject/TeXShop/issues/107)）。
+- Manfred Braun氏と[herbs](https://github.com/herbs)氏の報告により、プレビューで、hyperref の `\href{run:…}` でPDFからの相対パスを指定したリンクがファイルを開けなかった問題を修正しました（[#111](https://github.com/TeXShopProject/TeXShop/issues/111)）。
+
+## 不具合の修正：キーボードショートカット
+
+- Bruno Voisin氏とPeter Dyballa氏の報告により、フランス語のキーボード配列で`拡大`の、ドイツ語の配列で`縮小`のショートカットが使用できなかった問題を修正しました。
+- ドイツ語のキーボード配列で、`書類を今すぐチェック`のショートカットがメニューに表示されなかった問題を修正しました。
+
+## 不具合の修正：マクロ
+
+- Ramón Figueroa-Centeno氏の提供により、`マクロ › Close Begin/End`が使用できなかった問題を修正しました（[#99](https://github.com/TeXShopProject/TeXShop/pull/99)）。
+- マクロやLaTeXパネルなどで、選択したテキストやクリップボードに含まれる`#SEL#`・`#INS#`・`#PASTE#`が、文字どおりに挿入されるようになりました。
+
+## 不具合の修正：タイプセットと外部プログラム
+
+- [miccal](https://github.com/miccal)氏の報告により、タイプセットとDVIなどの変換が、HomebrewやMacPortsでインストールしたGhostscriptなども検出するようになりました（[#97](https://github.com/TeXShopProject/TeXShop/issues/97)）。
+- `ファイル › TIFFファイルを変換`が、複数ページのTIFFファイルのすべてのページを変換するようになりました。
+- プレビューから外部エディタへの同期で、`othereditor`スクリプトを`~/Library/TeXShop/bin`でも、`mate`をHomebrewのフォルダでも検索するようになりました。
+- [gianlucagorni-stack](https://github.com/gianlucagorni-stack)氏の報告により、`ファイル › 作業ファイルを削除`が、ゴミ箱に移動できなかったファイルとその理由を通知するようにしました（[#105](https://github.com/TeXShopProject/TeXShop/issues/105)）。
+
+## 同梱ツール
+
+- アップデートの確認とインストールに使用する同梱のSparkleを、セキュリティ修正を含む2.11.1に更新しました。
+- 同梱のSyncTeXパーサーをTeX Liveの最新版に更新しました。</description>
+      <sparkle:fullReleaseNotesLink>https://texshop.app/release-notes.html#v6.01</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.01/TeXShop-6.01.zip" length="80990876" type="application/octet-stream" sparkle:edSignature="0/MfEbjjwB57+2ItTkhZhJpRJzx2/yWaxaZJrSKimj0hbCGq8t/Kb49yHqxwbIO9B3ivpzp9VAySyu5bGK4gBg=="></enclosure>
     </item>
     <item>
       <title>TeXShop 6.00</title>
@@ -432,6 +588,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい設定画面、LaTeX
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: fdcpFSPyN1kszeUAsxmTS1E9hyJZmvJG8T7AI2UP5OjrCwzB9aFQmnuOln3pCKh9vOWQJaozCdwDOAza7KuYAA==
-length: 60174
+edSignature: NaQQF454/4VG/r/bcM6o06HRrI4OgEBrObEonrIac/KfioFTcTW1M+JqhMc0Nqolw3buhin4TbdWklZ3TFfDBA==
+length: 79207
 -->
