@@ -186,7 +186,7 @@
 #endif
     [_autoPDFButton setState:[defaults boolForKey:PdfRefreshKey]];
     [_linkPopupsButton setState:[defaults boolForKey:LinkPopupsKey] ? NSControlStateValueOn : NSControlStateValueOff];
-    [_scrollPageTurnButton setState:[defaults boolForKey:NoScrollPageTurnKey] ? NSControlStateValueOn : NSControlStateValueOff];
+    [_scrollPageTurnButton setState:[defaults boolForKey:NoScrollPageTurnKey] ? NSControlStateValueOff : NSControlStateValueOn];
     [_arrowKeysPageButton setState:[defaults boolForKey:LeftRightArrowsAlwaysPageKey] ? NSControlStateValueOn : NSControlStateValueOff];
     [_fullScreenKeepsDisplayButton setState:[defaults boolForKey:KeepPreviewDisplayInFullScreenKey] ? NSControlStateValueOn : NSControlStateValueOff];
     [_linkPopupPageLabelButton setState:[defaults boolForKey:LinkPopupPageLabelKey] ? NSControlStateValueOn : NSControlStateValueOff];

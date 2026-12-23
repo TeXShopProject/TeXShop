@@ -258,8 +258,8 @@
 "catalog.preview.0.9.system" = "System";
 "catalog.preview.0.9.light" = "Light";
 "catalog.preview.0.9.dark" = "Dark";
-"catalog.preview.0.4.title" = "Do not turn pages by scrolling";
-"catalog.preview.0.4.note" = "With Single Page and Double Page, scrolling with the mouse wheel or the trackpad stops at the top and bottom of the page.";
+"catalog.preview.0.4.title" = "Turn pages by scrolling";
+"catalog.preview.0.4.note" = "When this is off, scrolling with the mouse wheel or the trackpad stops at the top and bottom of the page with Single Page and Double Page.";
 "catalog.preview.0.5.title" = "Always turn pages with the left and right arrow keys";
 "catalog.preview.0.5.note" = "Also when a zoomed page is wider than the window, the left and right arrow keys turn the page instead of scrolling sideways.";
 "catalog.preview.0.6.title" = "Link Popups";

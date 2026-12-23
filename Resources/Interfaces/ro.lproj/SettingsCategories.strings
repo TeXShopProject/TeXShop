@@ -258,8 +258,8 @@
 "catalog.preview.0.9.system" = "Sistem";
 "catalog.preview.0.9.light" = "Luminos";
 "catalog.preview.0.9.dark" = "Întunecat";
-"catalog.preview.0.4.title" = "Nu schimbați pagina la derulare";
-"catalog.preview.0.4.note" = "La „O singură pagină” și „Două pagini”, derularea cu rotița mouse-ului sau cu trackpadul se oprește la marginea de sus și de jos a paginii.";
+"catalog.preview.0.4.title" = "Schimbați pagina la derulare";
+"catalog.preview.0.4.note" = "Când este dezactivat, la „O singură pagină” și „Două pagini” derularea cu rotița mouse-ului sau cu trackpadul se oprește la marginea de sus și de jos a paginii.";
 "catalog.preview.0.5.title" = "Schimbați mereu pagina cu tastele săgeată stânga și dreapta";
 "catalog.preview.0.5.note" = "Și când o pagină mărită este mai lată decât fereastra, tastele săgeată stânga și dreapta schimbă pagina în loc să deruleze pe orizontală.";
 "catalog.preview.0.6.title" = "Ferestre pop-up";

@@ -258,8 +258,8 @@
 "catalog.preview.0.9.system" = "시스템";
 "catalog.preview.0.9.light" = "라이트";
 "catalog.preview.0.9.dark" = "다크";
-"catalog.preview.0.4.title" = "스크롤로 페이지를 넘기지 않음";
-"catalog.preview.0.4.note" = "‘단일 페이지’와 ‘두 페이지’에서 마우스 휠이나 트랙패드로 스크롤하면 페이지의 위아래 끝에서 멈춥니다.";
+"catalog.preview.0.4.title" = "스크롤로 페이지를 넘김";
+"catalog.preview.0.4.note" = "끄면 ‘단일 페이지’와 ‘두 페이지’에서 마우스 휠이나 트랙패드로 스크롤할 때 페이지의 위아래 끝에서 멈춥니다.";
 "catalog.preview.0.5.title" = "왼쪽·오른쪽 화살표 키로 항상 페이지를 넘김";
 "catalog.preview.0.5.note" = "확대한 페이지가 윈도우보다 넓을 때도 왼쪽·오른쪽 화살표 키로 가로로 스크롤하지 않고 페이지를 넘깁니다.";
 "catalog.preview.0.6.title" = "링크 팝업";

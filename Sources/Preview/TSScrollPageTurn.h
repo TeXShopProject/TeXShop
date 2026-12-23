@@ -1,4 +1,4 @@
-// The scroll event that AppKit is handling, for "Do not turn pages by scrolling"
+// The scroll event that AppKit is handling, for "Turn pages by scrolling"
 // (NoScrollPageTurnKey). NSApplication's sendEvent: passes the event to local
 // monitors and then to the view under the pointer; the event counts as being
 // handled from then until the main run loop turns. A page turn that PDFKit asks
