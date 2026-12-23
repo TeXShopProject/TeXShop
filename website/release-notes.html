@@ -10,14 +10,14 @@
 <h3 id="v6.01-main-changes">Main changes</h3>
 <ul>
 <li><strong>LaTeX Panel:</strong> the LaTeX Panel has been redesigned, and its buttons can be customized in <code>Settings › LaTeX Panel</code>.</li>
-<li><strong>Page Box:</strong> <code>Preview › Page Box</code> displays and prints the MediaBox, CropBox and other boxes of the pages.</li>
-<li><strong>Show in Finder:</strong> the file of a window and the log file can be revealed in the Finder.</li>
-<li><strong>Dropping files:</strong> the text inserted when a file is dropped onto the source can be configured per extension.</li>
-<li><strong>Try It for macros:</strong> macros can be tested in the Macro Editor without modifying an actual document.</li>
+<li><strong>Page Box:</strong> <code>Preview › Page Box</code> shows the MediaBox, CropBox, BleedBox, TrimBox and ArtBox as outlines, and chooses which of them the Preview displays.</li>
+<li><strong>Combined Spreads:</strong> <code>Preview › Open Combined Spreads</code> joins a spread into one page, side by side or top to bottom, so that a picture across the spread can be displayed as one, without a gap.</li>
+<li><strong>Show in Finder button:</strong> the console has a new <code>.log</code> button that reveals the log file in the Finder, and a <code>Show in Finder</code> button can be added to the toolbar of the source and Preview windows.</li>
+<li><strong>Customizable file drops:</strong> the text inserted when a file is dropped onto the source can be configured per extension.</li>
 </ul>
 <h3 id="v6.01-preview">Preview</h3>
 <ul>
-<li>Added <code>Preview › Page Box</code>, which displays and prints the MediaBox, CropBox, BleedBox, TrimBox or ArtBox of the pages.</li>
+<li>Added <code>Preview › Page Box</code>, which shows the MediaBox, CropBox, BleedBox, TrimBox and ArtBox of the pages as outlines, and chooses which of them the Preview displays.</li>
 <li><code>Source › Font › Bigger</code> and Smaller now zoom the PDF in and out while the Preview has keyboard focus. Suggested by Peter Dyballa.</li>
 <li>Illustrator files saved with “Create PDF Compatible File” can now be displayed in the Preview as PDF.</li>
 <li><code>Preview › Drawer</code> now shows a checkmark while the drawer is open, and the Drawer button of the toolbar indicates the side on which the drawer opens. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/102">#102</a>).</li>
@@ -31,18 +31,7 @@
 </ul>
 <h3 id="v6.01-latex-panel">LaTeX Panel</h3>
 <ul>
-<li>Redesigned the LaTeX Panel. Added the Arrows &amp; Logic page, and replaced the Custom page with the Document page, which contains the sectioning commands and more.</li>
-<li>Many buttons of the LaTeX Panel now offer alternative glyphs and related commands.</li>
-<li>The symbol buttons of the LaTeX Panel now display what they insert as typeset by TeX, rendered sharply on Retina displays. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/100">#100</a>).</li>
-<li>The <code>\emptyset</code> button of the LaTeX Panel now also offers <code>\varnothing</code>. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/100">#100</a>).</li>
-<li>The brackets on the Symbols page of the LaTeX Panel, previously shown as abbreviations, are now displayed as symbols, and angle brackets have been added. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/100">#100</a>).</li>
-<li>The brackets on the Symbols page of the LaTeX Panel are now grouped into one key for each type of bracket.</li>
-<li>Fixed an issue where <code>\epsilon</code>, <code>\varepsilon</code>, <code>\vartheta</code>, <code>\varrho</code> and <code>\varsigma</code> were displayed as other letters in the LaTeX Panel. Reported by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/100">#100</a>).</li>
-<li>The environment and typeface buttons of the LaTeX Panel now display the names of the environments and commands they insert.</li>
-<li>Added <code>Settings › LaTeX Panel</code>, where the content and icon of the buttons of the LaTeX Panel can be changed and custom buttons can be placed in its empty slots.</li>
-<li>VoiceOver now reads each button of the LaTeX Panel by the name of what it inserts.</li>
-<li><code>Window › LaTeX Panel…</code> now opens the panel even when no document is open.</li>
-<li>Some button images that were displayed at low resolution are now rendered sharply. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/113">#113</a>).</li>
+<li>Redesigned the LaTeX Panel. It now contains more kinds of buttons by default, many of which offer alternative glyphs and related commands, and its contents can be freely customized in <code>Settings › LaTeX Panel</code>. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/100">#100</a>).</li>
 </ul>
 <h3 id="v6.01-macros">Macros</h3>
 <ul>
@@ -59,18 +48,14 @@
 <li>On macOS 26 and later, the buttons of the console are now rounded Liquid Glass buttons. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
 <li>Added a button to the console, labeled <code>.log</code>, that reveals the log file in the Finder. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
 <li>The field at the bottom of the console now displays the responses TeX accepts as keys. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
-<li>In French, the Trash Aux Files button of the console and the corresponding item of the <code>File</code> menu are now labeled Fichiers auxiliaires à la corbeille instead of Fichiers AUX à la corbeille. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
-<li>In German, Spanish, Dutch, Portuguese (Portugal), Romanian and Simplified Chinese, the Trash Aux Files command and button of the console now say auxiliary files in words instead of the abbreviation Aux.</li>
 <li>The Abort button of the console can now be set in <code>Settings › Console</code> to trash the auxiliary files as well.</li>
 </ul>
 <h3 id="v6.01-changes-in-behavior-from-earlier-versions">Changes in behavior from earlier versions</h3>
 <ul>
 <li><strong>Zoom In and Zoom Out:</strong> these commands now step through standard magnifications such as 100, 110, 125, 150 and 200%. Suggested by Peter Dyballa.</li>
 <li><strong>Source font:</strong> new installations now use SF Mono, the font of Xcode and Terminal, at 13 points as the source font.</li>
-<li><strong>Switch Between Source and Preview:</strong> the <code>Window</code> menu item that switches between the source and the Preview (⌘1) is now labeled with words instead of arrows. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/103">#103</a>).</li>
 <li><strong>Abort Typesetting:</strong> Abort Typesetting (⌃⌥⌘A) has moved from the <code>File</code> menu to the <code>Typeset</code> menu. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
-<li><strong>Open Log File:</strong> <code>File › Show Log File</code>, which opens the log file in TeXShop, is now labeled <code>File › Open Log File</code> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
-<li><strong>Appearance and FullPath:</strong> these toolbar items now follow one rule: Settings set the default, and a toolbar item changes only the document of its own window, while it is open. The <code>Appearance</code> item of the Preview toolbar and the <code>FullPath</code> item of the source window toolbar no longer change other windows or the documents opened later. Their defaults are <code>Appearance</code> in <code>Settings › Preview</code> and <code>Show full path in window titles</code> in <code>Settings › General</code>. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/117">#117</a>).</li>
+<li><strong>Appearance and FullPath:</strong> the <code>Appearance</code> item of the Preview toolbar and the <code>FullPath</code> item of the source window toolbar now change only their own window. Their defaults are set in <code>Settings › Preview</code> and <code>Settings › General</code>. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/117">#117</a>).</li>
 </ul>
 <h3 id="v6.01-fixes-preview">Fixes: preview</h3>
 <ul>
