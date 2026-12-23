@@ -432,7 +432,8 @@ with tempfile.TemporaryDirectory(prefix='TeXShop-toolbar-item-views-') as tmp:
         shutil.copy(tmp/'out.nib', app/f'Contents/Resources/{language}.lproj/TSDocument.nib/keyedobjects.nib')
     source = tmp/'Test.m'; source.write_text(program)
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-w', *include_args(root), '-I'+str(root/'Tests'),
-                    '-framework', 'Cocoa', str(source), '-o', str(mac/'ToolbarItemViewsTest')], check=True)
+                    # The nib holds PDFViews: without the framework of their class AppKit cannot read it.
+                    '-framework', 'Cocoa', '-framework', 'Quartz', str(source), '-o', str(mac/'ToolbarItemViewsTest')], check=True)
     home = tmp/'Home'; (home/'Library/Preferences').mkdir(parents=True)
     failed = 0
     try:

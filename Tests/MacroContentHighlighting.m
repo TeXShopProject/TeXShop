@@ -17,6 +17,7 @@
 #import "TSAdvancedFindPanelController.h"
 #import "TSTextView.h"
 #import "TSMacroContentTokens.h"
+#import "NSText-Extras.h"
 #import "globals.h"
 // The source's text view and the Advanced Find controller are not needed here, only their classes.
 @implementation TSTextView
@@ -26,6 +27,8 @@
 @implementation TSAdvancedFindPanelController
 @end
 #define REQUIRE(...) do { if (!(__VA_ARGS__)) { fprintf(stderr,"FAIL %d: %s\n",__LINE__,#__VA_ARGS__); exit(1); } } while(0)
+// As in TSMacroEditor.m, where -openMacroEditor: sets it.
+static NSFont *seenSourceFont = nil;
 @implementation TSMacroEditor
 #include "MacroContentHighlighting.inc"
 - (void)setValue:(id)v forUndefinedKey:(NSString *)k {}
