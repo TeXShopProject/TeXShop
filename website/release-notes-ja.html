@@ -31,6 +31,7 @@
 <ul>
 <li><strong>LaTeXパネル</strong>：LaTeXパネルを大幅に刷新し、<code>設定 › LaTeXパネル</code>でボタンをカスタマイズできるようになりました。</li>
 <li><strong>ページボックス</strong>：<code>プレビュー › ページボックス</code>で、ページのMediaBoxやCropBoxなどを表示・印刷できるようになりました。</li>
+<li><strong>見開きを結合して開く</strong>：<code>プレビュー › 見開きを結合して開く</code>で、見開きにまたがる図を1枚の図として表示できるようになりました。</li>
 <li><strong>Finderに表示</strong>：ウインドウのファイルやログファイルを、Finderで選択できるようになりました。</li>
 <li><strong>ファイルのドロップ</strong>：ソースにファイルをドロップしたときに挿入する文字列を、拡張子ごとに設定できるようになりました。</li>
 <li><strong>マクロの試し書き</strong>：本物の書類を変更することなくマクロのテストができるようになりました。</li>
@@ -79,8 +80,7 @@
 <li><a href="https://github.com/quark67">quark67</a>氏の提案により、macOS 26以降で、コンソールのボタンを角丸のLiquid Glassのボタンにしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>）。</li>
 <li><a href="https://github.com/quark67">quark67</a>氏の提案により、コンソールに、ログファイルをFinderで選択する<code>.log</code>ボタンを追加しました（<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>）。</li>
 <li><a href="https://github.com/quark67">quark67</a>氏の提案により、コンソールの下の欄が、TeXが受け付ける返答をキーの形で表示するようになりました（<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>）。</li>
-<li><a href="https://github.com/quark67">quark67</a>氏の提案により、フランス語の表示で、コンソールの<code>作業ファイルを削除</code>ボタンと<code>ファイル</code>メニューの同じ項目の名前を、<code>Fichiers AUX à la corbeille</code>から<code>Fichiers auxiliaires à la corbeille</code>に変更しました（<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>）。</li>
-<li>ドイツ語・スペイン語・オランダ語・ポルトガル語（ポルトガル）・ルーマニア語・中国語（簡体字）の表示で、<code>作業ファイルを削除</code>のコマンドとコンソールのボタンの名前を、略語の<code>Aux</code>ではなく「補助ファイル」の語で表記するようにしました。</li>
+<li><a href="https://github.com/quark67">quark67</a>氏の提案により、フランス語・ドイツ語・スペイン語・オランダ語・ポルトガル語（ポルトガル）・ルーマニア語・中国語（簡体字）の表示で、<code>作業ファイルを削除</code>のコマンドとコンソールのボタンの名前を、略語の<code>Aux</code>ではなく「補助ファイル」の語で表記するようにしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>）。</li>
 <li><code>設定 › コンソール</code>で、コンソールの中断ボタンで作業ファイルも同時に削除するよう設定できるようになりました。</li>
 </ul>
 <h3 id="v6.01-changes-in-behavior-from-earlier-versions">以前の版からの動作の変更</h3>
@@ -90,7 +90,7 @@
 <li><strong>ソース／プレビューを切り替え</strong>：<a href="https://github.com/quark67">quark67</a>氏の提案により、英語などのメニューで、ソースとプレビューを切り替える<code>ウインドウ</code>メニューの項目（⌘1）の名前を、矢印の記号ではなく語句で表記するようにしました（<a href="https://github.com/TeXShopProject/TeXShop/issues/103">#103</a>）。</li>
 <li><strong>タイプセットを中断</strong>：<a href="https://github.com/quark67">quark67</a>氏の提案により、<code>タイプセットを中断</code>（⌃⌥⌘A）が<code>ファイル</code>メニューから<code>タイプセット</code>メニューに移動しました（<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>）。</li>
 <li><strong>ログファイルを開く</strong>：TeXShopでログファイルを開く<code>ファイル › ログを表示</code>の名前を、<code>ファイル › ログファイルを開く</code>に変更しました（<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>）。</li>
-<li><strong>外観とフルパス表示</strong>：<a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の提案により、「<code>設定</code>でデフォルトの状態を定め、ツールバーの項目はそのウインドウの書類だけを開いているあいだ変更する」という設計に統一しました。プレビューのツールバーの<code>外観</code>とソースウインドウのツールバーの<code>フルパス表示</code>は、ほかのウインドウやあとで開く書類を変更しません。デフォルトの状態は、<code>設定 › プレビュー</code>の<code>外観</code>と<code>設定 › 一般</code>の<code>ウインドウのタイトルにフルパスを表示</code>で設定します（<a href="https://github.com/TeXShopProject/TeXShop/issues/117">#117</a>）。</li>
+<li><strong>外観とフルパス表示</strong>：<a href="https://github.com/Uwe-Schmock">Uwe Schmock</a>氏の提案により、プレビューのツールバーの<code>外観</code>とソースウインドウのツールバーの<code>フルパス表示</code>が、そのウインドウだけに作用するようになりました。デフォルトの状態は<code>設定 › プレビュー</code>と<code>設定 › 一般</code>で設定します（<a href="https://github.com/TeXShopProject/TeXShop/issues/117">#117</a>）。</li>
 </ul>
 <h3 id="v6.01-fixes-preview">不具合の修正：プレビュー</h3>
 <ul>

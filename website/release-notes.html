@@ -11,6 +11,7 @@
 <ul>
 <li><strong>LaTeX Panel:</strong> the LaTeX Panel has been redesigned, and its buttons can be customized in <code>Settings › LaTeX Panel</code>.</li>
 <li><strong>Page Box:</strong> <code>Preview › Page Box</code> displays and prints the MediaBox, CropBox and other boxes of the pages.</li>
+<li><strong>Combined Spreads:</strong> <code>Preview › Open Combined Spreads</code> joins a spread into one page, so that a picture across the spread can be displayed as one.</li>
 <li><strong>Show in Finder:</strong> the file of a window and the log file can be revealed in the Finder.</li>
 <li><strong>Dropping files:</strong> the text inserted when a file is dropped onto the source can be configured per extension.</li>
 <li><strong>Try It for macros:</strong> macros can be tested in the Macro Editor without modifying an actual document.</li>
@@ -59,8 +60,7 @@
 <li>On macOS 26 and later, the buttons of the console are now rounded Liquid Glass buttons. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
 <li>Added a button to the console, labeled <code>.log</code>, that reveals the log file in the Finder. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
 <li>The field at the bottom of the console now displays the responses TeX accepts as keys. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
-<li>In French, the Trash Aux Files button of the console and the corresponding item of the <code>File</code> menu are now labeled Fichiers auxiliaires à la corbeille instead of Fichiers AUX à la corbeille. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
-<li>In German, Spanish, Dutch, Portuguese (Portugal), Romanian and Simplified Chinese, the Trash Aux Files command and button of the console now say auxiliary files in words instead of the abbreviation Aux.</li>
+<li>In French, German, Spanish, Dutch, Portuguese (Portugal), Romanian and Simplified Chinese, the Trash Aux Files command and button of the console now say auxiliary files in words instead of the abbreviation Aux. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
 <li>The Abort button of the console can now be set in <code>Settings › Console</code> to trash the auxiliary files as well.</li>
 </ul>
 <h3 id="v6.01-changes-in-behavior-from-earlier-versions">Changes in behavior from earlier versions</h3>
@@ -70,7 +70,7 @@
 <li><strong>Switch Between Source and Preview:</strong> the <code>Window</code> menu item that switches between the source and the Preview (⌘1) is now labeled with words instead of arrows. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/103">#103</a>).</li>
 <li><strong>Abort Typesetting:</strong> Abort Typesetting (⌃⌥⌘A) has moved from the <code>File</code> menu to the <code>Typeset</code> menu. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
 <li><strong>Open Log File:</strong> <code>File › Show Log File</code>, which opens the log file in TeXShop, is now labeled <code>File › Open Log File</code> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
-<li><strong>Appearance and FullPath:</strong> these toolbar items now follow one rule: Settings set the default, and a toolbar item changes only the document of its own window, while it is open. The <code>Appearance</code> item of the Preview toolbar and the <code>FullPath</code> item of the source window toolbar no longer change other windows or the documents opened later. Their defaults are <code>Appearance</code> in <code>Settings › Preview</code> and <code>Show full path in window titles</code> in <code>Settings › General</code>. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/117">#117</a>).</li>
+<li><strong>Appearance and FullPath:</strong> the <code>Appearance</code> item of the Preview toolbar and the <code>FullPath</code> item of the source window toolbar now change only their own window. Their defaults are set in <code>Settings › Preview</code> and <code>Settings › General</code>. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/117">#117</a>).</li>
 </ul>
 <h3 id="v6.01-fixes-preview">Fixes: preview</h3>
 <ul>
