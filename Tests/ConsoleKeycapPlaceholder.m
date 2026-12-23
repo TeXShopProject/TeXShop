@@ -110,6 +110,42 @@ static void CheckKeyHeights(NSString *language, NSString *placeholder, NSFont *f
         highTop - lowTop, highBottom - lowBottom], highTop - lowTop < 0.05 && highBottom - lowBottom < 0.05);
 }
 
+// The lowest row, in points from the top of the field, where the placeholder is drawn; -1 for none.
+static CGFloat LowestInk(NSString *placeholder, CGFloat width, CGFloat height, BOOL editing)
+{
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, width + 40, height + 20) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(20, 10, width, height)];
+    NSTextFieldCell *cell = field.cell;
+    cell.controlSize = NSControlSizeSmall; cell.wraps = YES; cell.lineBreakMode = NSLineBreakByWordWrapping;
+    cell.bezeled = YES; cell.bezelStyle = NSTextFieldRoundedBezel; cell.editable = YES; cell.selectable = YES;
+    field.font = [NSFont messageFontOfSize:11];
+    field.placeholderString = placeholder;
+    [window.contentView addSubview:field];
+    TSConfigureConsoleInput(field);
+    if (editing) [window makeFirstResponder:field];
+    NSBitmapImageRep *rep = Snapshot(window.contentView);
+    CGFloat scale = rep.pixelsHigh / NSHeight(window.contentView.bounds), lowest = -1;
+    // Inside the frame of the field, clear of its rounded corners.
+    for (NSInteger y = (NSInteger)(14 * scale); y < (NSInteger)((height + 6.5) * scale); y++)
+        for (NSInteger x = (NSInteger)(26 * scale); x < (NSInteger)((width + 10) * scale); x++) {
+            NSColor *color = [[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            if (color.alphaComponent > 0.3 && color.brightnessComponent < 0.75) { lowest = y / scale - 10; break; }
+        }
+    [window makeFirstResponder:nil];
+    return lowest;
+}
+
+// The second line of a wrapped placeholder is drawn whole in the field, as in one with room to spare.
+static void CheckWrappedLine(NSString *language, CGFloat width, NSString *placeholder)
+{
+    for (NSNumber *editing in @[@NO, @YES]) {
+        CGFloat shown = LowestInk(placeholder, width, 36, editing.boolValue), whole = LowestInk(placeholder, width, 80, editing.boolValue);
+        Require([NSString stringWithFormat:@"%@ %.0f%@: last line kept (drawn down to %.1f of %.1f)", language, width,
+            editing.boolValue ? @" editing" : @"", shown, whole], whole > 10 && fabs(shown - whole) <= 1);
+    }
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
@@ -124,6 +160,8 @@ int main(int argc, const char *argv[])
                                    [NSFont fontWithName:@"Times New Roman" size:14]])
                 CheckKeyHeights(parts[0], parts[2], font);
             for (NSNumber *width in @[@(parts[1].doubleValue), @320])
+                CheckWrappedLine(parts[0], width.doubleValue, parts[2]);
+            for (NSNumber *width in @[@(parts[1].doubleValue), @320])
                 for (NSAppearanceName appearance in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
                     CheckField(parts[0], width.doubleValue, parts[2], appearance);
         }
@@ -133,7 +171,7 @@ int main(int argc, const char *argv[])
         TSConfigureConsoleInput(plain);
         Require(@"no keys: no attributed placeholder", plain.placeholderAttributedString == nil);
         if (failures) { printf("FAIL: %d problems\n", failures); return 1; }
-        printf("PASS: in %d cases the keys of the console placeholder are 10 pt in 11 pt text, at one height, and the top of ↩⃣ is kept while the empty field has the keyboard\n", checked);
+        printf("PASS: in %d cases the keys of the console placeholder are 10 pt in 11 pt text, at one height, a wrapped second line is kept, and the top of ↩⃣ is kept while the empty field has the keyboard\n", checked);
     }
     return 0;
 }

@@ -101,6 +101,12 @@ static inline NSAttributedString *TSConsolePlaceholderWithSmallerKeys(NSString *
                 [text addAttributes:@{NSFontAttributeName: keyFont,
                     NSBaselineOffsetAttributeName: @(TSConsoleKeyBaselineOffset(character, keyFont, textFont))} range:range];
         }];
+    // The moved keys must not make the lines taller, or the second line of a wrapped placeholder no longer fits the field.
+    NSMutableAttributedString *unmoved = [text mutableCopy];
+    [unmoved removeAttribute:NSBaselineOffsetAttributeName range:NSMakeRange(0, unmoved.length)];
+    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+    style.maximumLineHeight = unmoved.size.height;
+    [text addAttribute:NSParagraphStyleAttributeName value:style range:NSMakeRange(0, text.length)];
     return text;
 }
 
