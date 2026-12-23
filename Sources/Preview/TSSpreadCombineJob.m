@@ -545,15 +545,67 @@ NSString *TSSpreadCombineFileState(NSURL *url)
             (long long)info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec, (long long)info.st_ctimespec.tv_sec, info.st_ctimespec.tv_nsec];
 }
 
+// The folders made beside a place, each with the device and inode it was made with.
+static NSMutableDictionary<NSString *, NSArray<NSNumber *> *> *TSSpreadCombinePlaceFolders;
+
 NSURL *TSSpreadCombineFolderForPlace(NSURL *url)
 {
     NSFileManager *files = NSFileManager.defaultManager;
     NSURL *folder = [files URLForDirectory:NSItemReplacementDirectory inDomain:NSUserDomainMask appropriateForURL:url create:YES error:NULL];
     if (folder)
         return folder;
-    folder = [url.URLByDeletingLastPathComponent URLByAppendingPathComponent:[NSString stringWithFormat:@".%@", NSUUID.UUID.UUIDString] isDirectory:YES];
-    const char *path = folder.path.fileSystemRepresentation;
-    return path && mkdir(path, 0700) == 0 ? folder : nil;
+    NSString *beside = url.URLByDeletingLastPathComponent.path, *name = [@"." stringByAppendingString:NSUUID.UUID.UUIDString];
+    int parent = beside ? open(beside.fileSystemRepresentation, O_RDONLY | O_DIRECTORY) : -1;
+    if (parent < 0)
+        return nil;
+    // mkdirat fails on a name that is there. An access list the folder takes from the one it is in goes.
+    struct stat made;
+    BOOL known = NO, private = NO;
+    if (mkdirat(parent, name.fileSystemRepresentation, 0700) == 0) {
+        int opened = TSSpreadCombineOpenOwnFolder(parent, name.fileSystemRepresentation, NO);
+        known = opened >= 0 && fstat(opened, &made) == 0;
+        private = known && TSSpreadCombineMakePrivate(opened, YES);
+        if (opened >= 0)
+            close(opened);
+        if (!private)
+            unlinkat(parent, name.fileSystemRepresentation, AT_REMOVEDIR);
+    }
+    close(parent);
+    if (!private)
+        return nil;
+    folder = [NSURL fileURLWithPath:[beside stringByAppendingPathComponent:name] isDirectory:YES];
+    NSString *path = folder.path;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ TSSpreadCombinePlaceFolders = [NSMutableDictionary dictionary]; });
+    if (path)
+        @synchronized (TSSpreadCombinePlaceFolders) { TSSpreadCombinePlaceFolders[path] = @[@((long long)made.st_dev), @((unsigned long long)made.st_ino)]; }
+    return folder;
+}
+
+void TSSpreadCombineRemoveFolderForPlace(NSURL *folder)
+{
+    NSString *path = folder.path;
+    if (path == nil)
+        return;
+    NSArray<NSNumber *> *identity = nil;
+    if (TSSpreadCombinePlaceFolders)
+        @synchronized (TSSpreadCombinePlaceFolders) {
+            identity = TSSpreadCombinePlaceFolders[path];
+            [TSSpreadCombinePlaceFolders removeObjectForKey:path];
+        }
+    if (identity == nil) {
+        // The system's.
+        [NSFileManager.defaultManager removeItemAtURL:folder error:NULL];
+        return;
+    }
+    int parent = open(path.stringByDeletingLastPathComponent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY);
+    if (parent < 0)
+        return;
+    struct stat expected;
+    expected.st_dev = (dev_t)identity[0].longLongValue;
+    expected.st_ino = (ino_t)identity[1].unsignedLongLongValue;
+    TSSpreadCombineRemoveFolderAt(parent, path.lastPathComponent.fileSystemRepresentation, &expected);
+    close(parent);
 }
 
 BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *))
@@ -594,7 +646,7 @@ BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *))
             }
         }
     }
-    [files removeItemAtURL:folder error:NULL];
+    TSSpreadCombineRemoveFolderForPlace(folder);
     return put;
 }
 

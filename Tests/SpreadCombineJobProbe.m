@@ -7,6 +7,7 @@
 #import <PDFKit/PDFKit.h>
 #include <sys/stat.h>
 #include <sys/xattr.h>
+#include <sys/acl.h>
 #include <fcntl.h>
 #import <objc/runtime.h>
 #import "TSSpreadCombine.h"
@@ -324,9 +325,16 @@ int main(int argc, const char *argv[])
         struct stat then;
         const char *late = place(@"late.pdf").path.fileSystemRepresentation;
         BOOL same = stat(late, &then) == 0;
-        struct timespec times[2] = {then.st_atimespec, then.st_mtimespec};
+        struct timespec times[2] = {{0, 0}, {0, 0}};
+        if (same) {
+            times[0] = then.st_atimespec;
+            times[1] = then.st_mtimespec;
+        }
         int out = open(late, O_WRONLY);
-        same = same && write(out, "MINE", 4) == 4 && close(out) == 0 && utimensat(AT_FDCWD, late, times, 0) == 0 && stat(late, &info) == 0 &&
+        same = same && out >= 0 && write(out, "MINE", 4) == 4;
+        if (out >= 0 && close(out) != 0)
+            same = NO;
+        same = same && utimensat(AT_FDCWD, late, times, 0) == 0 && stat(late, &info) == 0 &&
             info.st_ino == then.st_ino && info.st_size == then.st_size && info.st_mtimespec.tv_sec == then.st_mtimespec.tv_sec && info.st_mtimespec.tv_nsec == then.st_mtimespec.tv_nsec;
         CHECK(same, "setup of a change that keeps size and modification time");
         CHECK(![state isEqualToString:TSSpreadCombineFileState(place(@"late.pdf"))], "a change that keeps size and modification time has the same state");
@@ -341,15 +349,34 @@ int main(int argc, const char *argv[])
         // The folder to make a PDF ready in: the system's, or one beside the place; only the user may enter it.
         for (NSNumber *without in @[@NO, @YES]) {
             Method lookup = class_getInstanceMethod(NSFileManager.class, @selector(URLForDirectory:inDomain:appropriateForURL:create:error:));
-            IMP system = method_getImplementation(lookup);
+            IMP original = method_getImplementation(lookup);
             if (without.boolValue)
                 method_setImplementation(lookup, imp_implementationWithBlock(^NSURL *(id me, NSUInteger d, NSUInteger m, NSURL *u, BOOL c, NSError **e) { return nil; }));
+            // The folder of the place gives what is made in it an access list for everyone.
+            if (without.boolValue)
+                CHECK(system([NSString stringWithFormat:@"/bin/chmod +a 'everyone allow list,search,read,file_inherit,directory_inherit' '%@'", saves].fileSystemRepresentation) == 0, "setup of an access list");
             NSURL *staging = TSSpreadCombineFolderForPlace(place(@"new.pdf"));
+            acl_t list = staging ? acl_get_link_np(staging.path.fileSystemRepresentation, ACL_TYPE_EXTENDED) : NULL;
+            acl_entry_t entry;
+            CHECK(!list || acl_get_entry(list, ACL_FIRST_ENTRY, &entry) != 0, "folder for a place: an access list");
+            if (list) acl_free(list);
             CHECK(staging && stat(staging.path.fileSystemRepresentation, &info) == 0 && S_ISDIR(info.st_mode) && (info.st_mode & 0077) == 0, "folder for a place: mode %o", info.st_mode & 0777);
             CHECK([staging.path hasPrefix:saves] == without.boolValue, "folder for a place: where");
-            [files removeItemAtURL:staging error:NULL];
+            [@"x" writeToURL:[staging URLByAppendingPathComponent:@"x"] atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+            TSSpreadCombineRemoveFolderForPlace(staging);
+            CHECK(!Exists(staging), "folder for a place: not removed");
+            if (without.boolValue) {
+                // Another folder put under its name stays.
+                staging = TSSpreadCombineFolderForPlace(place(@"new.pdf"));
+                NSURL *aside = [NSURL fileURLWithPath:[Folder stringByAppendingPathComponent:@"aside"]], *kept = [staging URLByAppendingPathComponent:@"kept"];
+                CHECK(rename(staging.path.fileSystemRepresentation, aside.path.fileSystemRepresentation) == 0 && mkdir(staging.path.fileSystemRepresentation, 0700) == 0 &&
+                      [@"x" writeToURL:kept atomically:NO encoding:NSUTF8StringEncoding error:NULL], "setup of another folder");
+                TSSpreadCombineRemoveFolderForPlace(staging);
+                CHECK(Exists(kept), "another folder under its name removed");
+                [files removeItemAtURL:staging error:NULL];
+            }
             CHECK(TSSpreadCombinePutPDF(copied, place(@"old.pdf"), yes) && holds(place(@"old.pdf")) && EntriesOf(saves) == 5, "put with it");
-            method_setImplementation(lookup, system);
+            method_setImplementation(lookup, original);
         }
 
         // Turning: failures leave nothing.

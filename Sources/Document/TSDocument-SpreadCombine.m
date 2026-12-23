@@ -579,7 +579,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     if (own)
         TSSpreadCombineRemoveWorkFolderOfURL([own URLByAppendingPathComponent:@"shown.pdf"]);
     else
-        [NSFileManager.defaultManager removeItemAtURL:folder error:NULL];
+        TSSpreadCombineRemoveFolderForPlace(folder);
     if (written)
         TSAnnotationNoteFullSave(model, generation);
     return written;
