@@ -7,9 +7,7 @@
 10
 100
 1000
-109
 11
-117
 12
 13
 14
@@ -144,6 +142,7 @@ alan
 alarming
 align
 all
+allow
 allowing
 allows
 almost
@@ -363,6 +362,7 @@ comment
 comments
 commercial
 common
+commonly
 compare
 compilation
 compiled
@@ -556,7 +556,6 @@ during
 dutch
 dvi
 dvipath
-dyballa
 e
 each
 earlier
@@ -587,6 +586,7 @@ embarrassing
 emilio
 emphasize
 empire
+employ
 empty
 enable
 encoding
@@ -615,6 +615,7 @@ etc
 ethanphil4
 european
 even
+events
 eventually
 everything
 exact
@@ -1139,7 +1140,6 @@ module
 mojave
 moment
 monitor
-mono
 more
 moreover
 most
@@ -1359,6 +1359,7 @@ previously
 primitive
 print
 printed
+privacy
 probably
 problem
 problems
@@ -1397,11 +1398,11 @@ push
 pushed
 pushing
 put
-quark67
 quick
 quickly
 quit
 quitting
+quotation
 quoted
 r
 rails
@@ -1570,6 +1571,7 @@ seconds
 section
 sections
 secure
+security
 see
 seems
 seen
@@ -1597,7 +1599,6 @@ settings
 seven
 several
 severely
-sf
 sharp
 sharpe
 sharpe's
@@ -1633,7 +1634,6 @@ single
 site
 situation
 size
-sizes
 sizing
 sketch
 skim
