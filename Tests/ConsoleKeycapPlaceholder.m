@@ -70,6 +70,11 @@ static void CheckField(NSString *language, CGFloat width, NSString *placeholder,
             }
         }];
     Require([name stringByAppendingString:@": four keys"], keys == 4);
+    // The lines are held at their height; nothing else of their layout is set.
+    NSMutableParagraphStyle *layout = [[shown attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL] mutableCopy];
+    Require([name stringByAppendingString:@": height of the lines held"], layout.maximumLineHeight > 0);
+    layout.maximumLineHeight = 0;
+    Require([name stringByAppendingString:@": layout of the lines unchanged"], [layout isEqual:NSParagraphStyle.defaultParagraphStyle]);
     Require([name stringByAppendingString:@": placeholder colour"],
         [[shown attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:NSColor.placeholderTextColor]);
 
@@ -146,6 +151,35 @@ static void CheckWrappedLine(NSString *language, CGFloat width, NSString *placeh
     }
 }
 
+// With larger or bolder text too, the top edges of the keys are kept while the empty field has the keyboard.
+static void CheckTopEdges(NSString *language, NSString *placeholder, NSFont *font)
+{
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 504, 46) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(20, 5, 464, 36)];
+    NSTextFieldCell *cell = field.cell;
+    cell.controlSize = NSControlSizeSmall; cell.wraps = YES; cell.lineBreakMode = NSLineBreakByWordWrapping;
+    cell.bezeled = YES; cell.bezelStyle = NSTextFieldRoundedBezel; cell.editable = YES; cell.selectable = YES;
+    field.font = font;
+    field.placeholderString = placeholder;
+    [window.contentView addSubview:field];
+    TSConfigureConsoleInput(field);
+    NSBitmapImageRep *before = Snapshot(window.contentView);
+    [window makeFirstResponder:field];
+    NSBitmapImageRep *after = Snapshot(window.contentView);
+    // Inside the frame of the field and right of the insertion point.
+    CGFloat scale = after.pixelsHigh / NSHeight(window.contentView.bounds);
+    NSInteger worst = 0;
+    for (NSInteger y = (NSInteger)(8 * scale); y < (NSInteger)(16 * scale); y++)
+        for (NSInteger x = (NSInteger)(35 * scale); x < (NSInteger)(474 * scale); x++) {
+            NSColor *p = [[before colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            NSColor *q = [[after colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            worst = MAX(worst, (NSInteger)lround(255 * fabs(p.brightnessComponent - q.brightnessComponent)));
+        }
+    Require([NSString stringWithFormat:@"%@ %@ %.0f: top edges kept while editing (difference %ld)", language, font.fontName, font.pointSize, (long)worst], worst <= 15);
+    [window makeFirstResponder:nil];
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
@@ -159,6 +193,9 @@ int main(int argc, const char *argv[])
                                    [NSFont systemFontOfSize:18 weight:NSFontWeightHeavy], [NSFont fontWithName:@"Menlo" size:11],
                                    [NSFont fontWithName:@"Times New Roman" size:14]])
                 CheckKeyHeights(parts[0], parts[2], font);
+            for (NSNumber *size in @[@11, @12, @14, @18, @24])
+                for (NSNumber *weight in @[@(NSFontWeightRegular), @(NSFontWeightBold)])
+                    CheckTopEdges(parts[0], parts[2], [NSFont systemFontOfSize:size.doubleValue weight:weight.doubleValue]);
             for (NSNumber *width in @[@(parts[1].doubleValue), @320])
                 CheckWrappedLine(parts[0], width.doubleValue, parts[2]);
             for (NSNumber *width in @[@(parts[1].doubleValue), @320])
