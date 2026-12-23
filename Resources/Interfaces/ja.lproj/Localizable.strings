@@ -690,7 +690,7 @@
 
 /* Illustrator files shown as PDFs */
 "“%@” cannot be opened as a PDF." = "“%@”はPDFとして開けません。";
-"TeXShop shows Illustrator files that hold PDF content. In Illustrator, “Create PDF Compatible File” in the Illustrator Options when saving keeps it." = "TeXShopはPDFの内容を含むIllustratorファイルを表示します。Illustratorで保存するときの「Illustratorオプション」の「PDF互換ファイルを作成」を確かめてください。";
+"TeXShop shows Illustrator files that hold PDF content. In Illustrator, “Create PDF Compatible File” in the Illustrator Options when saving keeps it." = "TeXShopはPDFの内容を含むIllustratorファイルを表示します。Illustratorで保存するときの「Illustratorオプション」の「PDF互換ファイルを作成」を確認してください。";
 "The PDF content of “%@” cannot be read." = "“%@”のPDFの内容を読み込めません。";
 "“%@” is an Illustrator file open in TeXShop, or holds one. Choose another name." = "“%@”はTeXShopで開いているIllustratorファイルか、それを含むフォルダです。別の名前を選んでください。";
 "“%@” is an Illustrator file shown as a PDF, and TeXShop does not save it." = "“%@”はPDFとして表示しているIllustratorファイルなので、TeXShopでは保存しません。";
@@ -792,8 +792,8 @@
 /* Combine Spreads: progress, spreads done and in all */
 "Combining Spreads %lu / %lu" = "見開きを結合中　%lu / %lu";
 /* Combine Spreads: pdfTeX could not write the combined PDF */
-"The combined PDF could not be created." = "結合した PDF を作成できませんでした。";
+"The combined PDF could not be created." = "結合したPDFを作成できませんでした。";
 /* Combine Spreads: the PDF was changed on disk after it was shown */
-"The PDF has changed since it was shown." = "表示してから PDF が更新されています。";
+"The PDF has changed since it was shown." = "表示してからPDFが更新されています。";
 /* Combine Spreads: Save As of a combined PDF refuses the place */
-"The PDF cannot be saved here." = "この場所には PDF を保存できません。";
+"The PDF cannot be saved here." = "この場所にはPDFを保存できません。";
