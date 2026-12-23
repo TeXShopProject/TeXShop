@@ -41,7 +41,8 @@ typedef struct {
 // One page of the combined PDF.
 @interface TSSpreadCombineSheet : NSObject
 @property (nonatomic, readonly) NSUInteger pairIndex;           // 0-based, among all pairs of the PDF
-@property (nonatomic, readonly) CGSize size;                    // in bp
+@property (nonatomic, readonly) CGSize size;                    // in bp, before its turn
+@property (nonatomic, readonly) NSInteger turn;                 // the /Rotate the sheet is written with
 @property (nonatomic, readonly, copy) NSArray<TSSpreadCombinePlacement *> *placements;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
@@ -65,6 +66,10 @@ CGAffineTransform TSSpreadCombineTurnTransform(CGRect box, NSInteger turn);
 // centred; a page alone leaves a space of its own size. Returns nil when a size is not usable.
 NSArray<TSSpreadCombineSheet *> * _Nullable TSSpreadCombineSheets(const TSSpreadCombinePage *pages, NSUInteger pageCount,
     TSSpreadCombineDirection direction, BOOL cover, BOOL rightToLeft, NSUInteger onlyPair);
+
+// Every page on a sheet of its own, its whole MediaBox as the file has it, the sheet turned by the turn
+// shown: a PDF saved with the turns given in TeXShop. nil when a size is not usable.
+NSArray<TSSpreadCombineSheet *> * _Nullable TSSpreadCombineTurnedSheets(const TSSpreadCombinePage *pages, NSUInteger pageCount);
 
 // The plain pdfTeX source (for pdftex -ini) that writes the sheets from ./input.pdf. After each sheet it
 // writes the line "TSCOMBINE <n>" to the terminal. A page pdfTeX imports at another size than expected

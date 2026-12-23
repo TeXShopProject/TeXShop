@@ -53,6 +53,10 @@ typedef NS_ENUM(NSInteger, TSSpreadCombineOutcome) {
                     outputName:(NSString *)outputName NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
+// Asked once, on the main thread, when pdfTeX could not make the PDF from input.pdf: puts another
+// input.pdf in the work folder and returns the sheets for it, which are then tried; nil gives up.
+@property (nonatomic, copy, nullable) NSArray<TSSpreadCombineSheet *> * _Nullable (^otherInput)(void);
+
 // Sheets written so far, as pdfTeX tells them.
 @property (nonatomic, copy, nullable) void (^progress)(NSUInteger done, NSUInteger total);
 @property (nonatomic, readonly) NSUInteger sheetCount;
@@ -66,6 +70,20 @@ typedef NS_ENUM(NSInteger, TSSpreadCombineOutcome) {
 - (void)stopNow;
 
 @end
+
+// Copies a PDF to a new file only the user may read, as a clone where the volume can: the same bytes.
+// NO, with no file left, when it cannot, or when there is a file already.
+BOOL TSSpreadCombineCopyPDF(NSURL *source, NSURL *copy);
+
+// The PDF with its pages turned by the given degrees (clockwise, for each page: the turn it is to show),
+// written by pdfTeX, which copies the pages as they are. It waits for pdfTeX, at most a minute. The PDF is in
+// a work folder of its own, for TSSpreadCombineRemoveWorkFolderOfURL; nil, with nothing left, on failure.
+NSURL * _Nullable TSSpreadCombineTurnedPDF(NSURL *source, NSArray<NSNumber *> *turns, NSString *pdftex, NSString *searchPath);
+
+// Puts a copy of a PDF at url, as PDFKit writes one there: a file replaced keeps its permissions, tags and
+// other attributes, and a file that may not be written, a link or a folder is not replaced. The file is
+// replaced whole or not at all.
+BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url);
 
 // The first error line of a TeX log, its wrapped lines joined: nil when there is none.
 NSString * _Nullable TSSpreadCombineFirstError(NSString *log);

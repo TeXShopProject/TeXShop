@@ -10,6 +10,8 @@
 #include <fcntl.h>
 #include <dirent.h>
 #include <sys/acl.h>
+#include <sys/clonefile.h>
+#include <copyfile.h>
 #import <PDFKit/PDFKit.h>
 
 // The jobs running: a job lives until it has finished, also when its document has gone.
@@ -412,6 +414,153 @@ NSString *TSSpreadCombineFirstError(NSString *log)
     return nil;
 }
 
+// pdfTeX for the job.tex of a work folder.
+static NSTask *TSSpreadCombineTask(NSString *pdftex, NSURL *folder, NSString *searchPath)
+{
+    NSTask *task = [[NSTask alloc] init];
+    task.executableURL = [NSURL fileURLWithPath:pdftex];
+    task.arguments = @[@"-ini", @"-interaction=nonstopmode", @"-halt-on-error", @"-no-shell-escape", @"./job.tex"];
+    task.currentDirectoryURL = folder;
+    // Only what pdfTeX needs: no TEXINPUTS or other settings of TeX from TeXShop's environment.
+    NSDictionary<NSString *, NSString *> *inherited = NSProcessInfo.processInfo.environment;
+    NSMutableDictionary<NSString *, NSString *> *environment = [NSMutableDictionary dictionary];
+    environment[@"PATH"] = searchPath;
+    environment[@"HOME"] = inherited[@"HOME"] ?: NSHomeDirectory();
+    environment[@"TMPDIR"] = inherited[@"TMPDIR"] ?: NSTemporaryDirectory();
+    environment[@"LANG"] = @"C";
+    task.environment = environment;
+    task.standardInput = [NSFileHandle fileHandleWithNullDevice];
+    return task;
+}
+
+// The PDF pdfTeX wrote in this job: a file of its own, a page for each sheet, at the size and the turn of
+// the sheet.
+static BOOL TSSpreadCombineCheckPDF(NSURL *url, NSArray<TSSpreadCombineSheet *> *sheets)
+{
+    struct stat info;
+    if (lstat(url.path.fileSystemRepresentation, &info) != 0 || !S_ISREG(info.st_mode) || info.st_uid != getuid() || info.st_nlink != 1)
+        return NO;
+    // PDFKit, which shows it, reads it with the same pages.
+    PDFDocument *shown = [[PDFDocument alloc] initWithURL:url];
+    if (shown == nil || shown.pageCount != sheets.count)
+        return NO;
+    CGPDFDocumentRef document = CGPDFDocumentCreateWithURL((__bridge CFURLRef)url);
+    if (document == NULL)
+        return NO;
+    BOOL good = (NSUInteger)CGPDFDocumentGetNumberOfPages(document) == sheets.count;
+    for (NSUInteger i = 0; good && i < sheets.count; i++) {
+        CGPDFPageRef page = CGPDFDocumentGetPage(document, i + 1);
+        CGRect box = page ? CGPDFPageGetBoxRect(page, kCGPDFMediaBox) : CGRectNull;
+        CGSize want = sheets[i].size;
+        good = page != NULL && CGPDFPageGetRotationAngle(page) == sheets[i].turn &&
+            fabs(box.size.width - want.width) <= 0.01 && fabs(box.size.height - want.height) <= 0.01;
+    }
+    CGPDFDocumentRelease(document);
+    return good;
+}
+
+#pragma mark - A PDF as it is
+
+BOOL TSSpreadCombineCopyPDF(NSURL *source, NSURL *copy)
+{
+    const char *from = source.path.fileSystemRepresentation, *to = copy.path.fileSystemRepresentation;
+    if (from == NULL || to == NULL)
+        return NO;
+    int in = open(from, O_RDONLY);
+    if (in < 0)
+        return NO;
+    struct stat info;
+    BOOL copied = NO;
+    if (fstat(in, &info) == 0 && S_ISREG(info.st_mode)) {
+        // Only the bytes: not the permissions, a lock or the attributes of the file.
+        if (fclonefileat(in, AT_FDCWD, to, CLONE_NOOWNERCOPY) == 0) {
+            copied = lchflags(to, 0) == 0 && chmod(to, 0600) == 0;
+            if (!copied)
+                unlink(to);
+        } else if (errno != EEXIST) {
+            int out = open(to, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+            if (out >= 0) {
+                copied = fcopyfile(in, out, NULL, COPYFILE_DATA) == 0;
+                if (close(out) != 0)
+                    copied = NO;
+                if (!copied)
+                    unlink(to);
+            }
+        }
+    }
+    close(in);
+    return copied;
+}
+
+NSURL *TSSpreadCombineTurnedPDF(NSURL *source, NSArray<NSNumber *> *turns, NSString *pdftex, NSString *searchPath)
+{
+    NSURL *folder = TSSpreadCombineNewWorkFolder(NULL);
+    if (folder == nil)
+        return nil;
+    NSURL *input = [folder URLByAppendingPathComponent:@"input.pdf"], *written = [folder URLByAppendingPathComponent:@"job.pdf"];
+    NSArray<TSSpreadCombineSheet *> *sheets = nil;
+    CGPDFDocumentRef file = TSSpreadCombineCopyPDF(source, input) ? CGPDFDocumentCreateWithURL((__bridge CFURLRef)input) : NULL;
+    size_t count = file ? CGPDFDocumentGetNumberOfPages(file) : 0;
+    if (count > 0 && count == turns.count) {
+        NSMutableData *data = [NSMutableData dataWithLength:count * sizeof(TSSpreadCombinePage)];
+        TSSpreadCombinePage *pages = data.mutableBytes;
+        for (size_t i = 0; i < count; i++) {
+            CGPDFPageRef page = CGPDFDocumentGetPage(file, i + 1);
+            pages[i].mediaBox = page ? CGPDFPageGetBoxRect(page, kCGPDFMediaBox) : CGRectZero;
+            pages[i].fileTurn = page ? CGPDFPageGetRotationAngle(page) : 0;
+            pages[i].shownTurn = turns[i].integerValue;
+        }
+        sheets = TSSpreadCombineTurnedSheets(pages, count);
+    }
+    CGPDFDocumentRelease(file);
+    BOOL good = NO;
+    if (sheets && [TSSpreadCombineTeXSource(sheets) writeToURL:[folder URLByAppendingPathComponent:@"job.tex"] atomically:NO
+                                                     encoding:NSUTF8StringEncoding error:NULL]) {
+        NSTask *task = TSSpreadCombineTask(pdftex, folder, searchPath);
+        task.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+        task.standardError = [NSFileHandle fileHandleWithNullDevice];
+        dispatch_semaphore_t ended = dispatch_semaphore_create(0);
+        task.terminationHandler = ^(NSTask *done) { dispatch_semaphore_signal(ended); };
+        if ([task launchAndReturnError:NULL]) {
+            if (dispatch_semaphore_wait(ended, dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC)) == 0)
+                good = task.terminationReason == NSTaskTerminationReasonExit && task.terminationStatus == 0 &&
+                    TSSpreadCombineCheckPDF(written, sheets);
+            else
+                kill(task.processIdentifier, SIGKILL);
+        }
+    }
+    if (good)
+        return written;
+    TSSpreadCombineRemoveWorkFolderOfURL(input);
+    return nil;
+}
+
+BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url)
+{
+    const char *place = url.path.fileSystemRepresentation;
+    struct stat info;
+    BOOL replaces = place != NULL && lstat(place, &info) == 0;
+    if (place == NULL || (replaces && (!S_ISREG(info.st_mode) || access(place, W_OK) != 0)))
+        return NO;
+    // Copied to the volume of the place first, then put there at once.
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSURL *folder = [files URLForDirectory:NSItemReplacementDirectory inDomain:NSUserDomainMask appropriateForURL:url create:YES error:NULL];
+    if (folder == nil)
+        return NO;
+    NSURL *copy = [folder URLByAppendingPathComponent:url.lastPathComponent ?: @"PDF.pdf"];
+    BOOL put = TSSpreadCombineCopyPDF(pdf, copy);
+    if (put && replaces) {
+        put = [files replaceItemAtURL:url withItemAtURL:copy backupItemName:nil options:0 resultingItemURL:NULL error:NULL];
+    } else if (put) {
+        // A new file, with the permissions new files get.
+        mode_t mask = umask(0);
+        umask(mask);
+        put = chmod(copy.path.fileSystemRepresentation, 0666 & ~mask) == 0 && [files moveItemAtURL:copy toURL:url error:NULL];
+    }
+    [files removeItemAtURL:folder error:NULL];
+    return put;
+}
+
 @interface TSSpreadCombineJob ()
 @property (nonatomic, readwrite) BOOL finished;
 @end
@@ -429,7 +578,6 @@ NSString *TSSpreadCombineFirstError(NSString *log)
     dispatch_group_t _reading;
     NSUInteger _reported;
     BOOL _checking;         // the result is being read
-    BOOL _ended;            // the end of pdfTeX was taken
 }
 
 - (instancetype)initWithPDFTeX:(NSString *)pdftex workFolder:(NSURL *)workFolder sheets:(NSArray<TSSpreadCombineSheet *> *)sheets
@@ -462,6 +610,7 @@ NSString *TSSpreadCombineFirstError(NSString *log)
     void (^completion)(TSSpreadCombineOutcome, NSURL *, NSString *) = _completion;
     _completion = nil;
     self.progress = nil;
+    self.otherInput = nil;
     if (completion)
         completion(outcome, output, detail);
     [TSSpreadCombineRunningJobs removeObject:self];
@@ -473,29 +622,40 @@ NSString *TSSpreadCombineFirstError(NSString *log)
     if (TSSpreadCombineRunningJobs == nil)
         TSSpreadCombineRunningJobs = [NSMutableSet set];
     [TSSpreadCombineRunningJobs addObject:self];
-    NSURL *source = [_workFolder URLByAppendingPathComponent:@"job.tex"];
-    NSError *error = nil;
     if (_cancelled) {
         [self finishWithOutcome:TSSpreadCombineCancelled output:nil detail:nil];
         return;
     }
+    [self run];
+}
+
+// pdfTeX did not make the PDF: once more from another input.pdf, when there is one.
+- (void)runWithOtherInputOrFail:(NSString *)detail
+{
+    NSArray<TSSpreadCombineSheet *> *(^otherInput)(void) = self.otherInput;
+    self.otherInput = nil;
+    NSArray<TSSpreadCombineSheet *> *sheets = otherInput ? otherInput() : nil;
+    if (sheets.count == 0) {
+        [self finishWithOutcome:TSSpreadCombineFailed output:nil detail:detail];
+        return;
+    }
+    _sheets = [sheets copy];
+    _pending.length = 0;
+    _reported = 0;
+    _checking = NO;
+    [NSFileManager.defaultManager removeItemAtURL:[_workFolder URLByAppendingPathComponent:@"job.pdf"] error:NULL];
+    [self run];
+}
+
+- (void)run
+{
+    NSURL *source = [_workFolder URLByAppendingPathComponent:@"job.tex"];
+    NSError *error = nil;
     if (![TSSpreadCombineTeXSource(_sheets) writeToURL:source atomically:NO encoding:NSUTF8StringEncoding error:&error]) {
         [self finishWithOutcome:TSSpreadCombineFailed output:nil detail:nil];
         return;
     }
-    NSTask *task = [[NSTask alloc] init];
-    task.executableURL = [NSURL fileURLWithPath:_pdftex];
-    task.arguments = @[@"-ini", @"-interaction=nonstopmode", @"-halt-on-error", @"-no-shell-escape", @"./job.tex"];
-    task.currentDirectoryURL = _workFolder;
-    // Only what pdfTeX needs: no TEXINPUTS or other settings of TeX from TeXShop's environment.
-    NSDictionary<NSString *, NSString *> *inherited = NSProcessInfo.processInfo.environment;
-    NSMutableDictionary<NSString *, NSString *> *environment = [NSMutableDictionary dictionary];
-    environment[@"PATH"] = _searchPath;
-    environment[@"HOME"] = inherited[@"HOME"] ?: NSHomeDirectory();
-    environment[@"TMPDIR"] = inherited[@"TMPDIR"] ?: NSTemporaryDirectory();
-    environment[@"LANG"] = @"C";
-    task.environment = environment;
-    task.standardInput = [NSFileHandle fileHandleWithNullDevice];
+    NSTask *task = TSSpreadCombineTask(_pdftex, _workFolder, _searchPath);
     NSPipe *output = [NSPipe pipe], *errors = [NSPipe pipe];
     task.standardOutput = output;
     task.standardError = errors;
@@ -574,9 +734,9 @@ NSString *TSSpreadCombineFirstError(NSString *log)
 
 - (void)taskEnded:(NSTask *)task
 {
-    if (self.finished || _ended)
+    // Told more than once of the same end, also after pdfTeX was started again.
+    if (self.finished || task == nil || task != _task)
         return;
-    _ended = YES;
     _task = nil;
     if (_cancelled) {
         [self finishWithOutcome:TSSpreadCombineCancelled output:nil detail:nil];
@@ -594,16 +754,17 @@ NSString *TSSpreadCombineFirstError(NSString *log)
         [handle closeAndReturnError:NULL];
         NSString *text = data ? ([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?:
                                  [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding]) : nil;
-        [self finishWithOutcome:TSSpreadCombineFailed output:nil detail:text ? TSSpreadCombineFirstError(text) : nil];
+        [self runWithOtherInputOrFail:text ? TSSpreadCombineFirstError(text) : nil];
         return;
     }
     NSURL *written = [_workFolder URLByAppendingPathComponent:@"job.pdf"];
     NSURL *final = [_workFolder URLByAppendingPathComponent:_outputName];
     NSString *folder = _workFolder.path ?: @"";
+    NSArray<TSSpreadCombineSheet *> *sheets = _sheets;
     _checking = YES;
     // The PDF is read away from the main thread; a cancel meanwhile still counts.
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        BOOL good = [self checkPDF:written] &&
+        BOOL good = TSSpreadCombineCheckPDF(written, sheets) &&
             rename(written.path.fileSystemRepresentation, final.path.fileSystemRepresentation) == 0;
         if (good)
             for (NSString *name in @[@"input.pdf", @"job.tex", @"job.log"])
@@ -611,36 +772,12 @@ NSString *TSSpreadCombineFirstError(NSString *log)
         dispatch_async(dispatch_get_main_queue(), ^{
             if (self->_cancelled)
                 [self finishWithOutcome:TSSpreadCombineCancelled output:nil detail:nil];
+            else if (good)
+                [self finishWithOutcome:TSSpreadCombineSucceeded output:final detail:nil];
             else
-                [self finishWithOutcome:good ? TSSpreadCombineSucceeded : TSSpreadCombineFailed output:good ? final : nil detail:nil];
+                [self runWithOtherInputOrFail:nil];
         });
     });
-}
-
-// The PDF pdfTeX wrote in this job: a file of its own, a page for each sheet, at the size of the sheet,
-// not turned.
-- (BOOL)checkPDF:(NSURL *)url
-{
-    struct stat info;
-    if (lstat(url.path.fileSystemRepresentation, &info) != 0 || !S_ISREG(info.st_mode) || info.st_uid != getuid() || info.st_nlink != 1)
-        return NO;
-    // PDFKit, which shows it, reads it with the same pages.
-    PDFDocument *shown = [[PDFDocument alloc] initWithURL:url];
-    if (shown == nil || shown.pageCount != _sheets.count)
-        return NO;
-    CGPDFDocumentRef document = CGPDFDocumentCreateWithURL((__bridge CFURLRef)url);
-    if (document == NULL)
-        return NO;
-    BOOL good = (NSUInteger)CGPDFDocumentGetNumberOfPages(document) == _sheets.count;
-    for (NSUInteger i = 0; good && i < _sheets.count; i++) {
-        CGPDFPageRef page = CGPDFDocumentGetPage(document, i + 1);
-        CGRect box = page ? CGPDFPageGetBoxRect(page, kCGPDFMediaBox) : CGRectNull;
-        CGSize want = _sheets[i].size;
-        good = page != NULL && CGPDFPageGetRotationAngle(page) == 0 &&
-            fabs(box.size.width - want.width) <= 0.01 && fabs(box.size.height - want.height) <= 0.01;
-    }
-    CGPDFDocumentRelease(document);
-    return good;
 }
 
 - (void)stopNow

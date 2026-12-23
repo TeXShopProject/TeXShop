@@ -4,7 +4,9 @@
 //
 //   SpreadCombineJobProbe <real pdftex or ->
 #import <Cocoa/Cocoa.h>
+#import <PDFKit/PDFKit.h>
 #include <sys/stat.h>
+#include <sys/xattr.h>
 #import "TSSpreadCombine.h"
 #import "TSSpreadCombineJob.h"
 
@@ -59,6 +61,9 @@ static NSArray<TSSpreadCombineSheet *> *Sheets(void)
     return TSSpreadCombineSheets(pages, 3, TSSpreadCombineSideBySide, NO, NO, NSNotFound);   // 200x200, 200x200
 }
 
+static NSArray<TSSpreadCombineSheet *> *(^OtherInput)(NSURL *folder);
+static NSUInteger OtherInputAsked;
+
 static Result Run(NSString *pdftex, double cancelAfter)
 {
     Result result = {TSSpreadCombineFailed, nil, nil, 0, nil, 0};
@@ -67,6 +72,9 @@ static Result Run(NSString *pdftex, double cancelAfter)
     WritePDF([folder URLByAppendingPathComponent:@"input.pdf"].path, @[@[@100, @200], @[@100, @200], @[@100, @200]]);
     TSSpreadCombineJob *job = [[TSSpreadCombineJob alloc] initWithPDFTeX:pdftex workFolder:folder sheets:Sheets()
                                                               searchPath:@"/usr/bin:/bin" outputName:@"out.pdf"];
+    OtherInputAsked = 0;
+    if (OtherInput)
+        job.otherInput = ^NSArray<TSSpreadCombineSheet *> *{ OtherInputAsked++; return OtherInput(folder); };
     __block BOOL done = NO;
     __block Result *r = &result;
     job.progress = ^(NSUInteger n, NSUInteger total) { r->progress = n; };
@@ -84,6 +92,38 @@ static Result Run(NSString *pdftex, double cancelAfter)
     result.seconds = -start.timeIntervalSinceNow;
     return result;
 }
+
+// The turns and sizes of the pages of a PDF, as "WxH/turn ...".
+static NSString *Pages(NSURL *url)
+{
+    CGPDFDocumentRef file = CGPDFDocumentCreateWithURL((__bridge CFURLRef)url);
+    NSMutableArray *parts = [NSMutableArray array];
+    for (size_t i = 1; i <= (file ? CGPDFDocumentGetNumberOfPages(file) : 0); i++) {
+        CGPDFPageRef page = CGPDFDocumentGetPage(file, i);
+        CGRect box = CGPDFPageGetBoxRect(page, kCGPDFMediaBox);
+        [parts addObject:[NSString stringWithFormat:@"%.0fx%.0f/%d", box.size.width, box.size.height, CGPDFPageGetRotationAngle(page)]];
+    }
+    CGPDFDocumentRelease(file);
+    return [parts componentsJoinedByString:@" "];
+}
+
+// A page as PDFKit draws it, one pixel a point.
+static NSData *Drawn(NSURL *url, NSUInteger index, NSInteger turn)
+{
+    PDFPage *page = [[[PDFDocument alloc] initWithURL:url] pageAtIndex:index];
+    page.rotation = turn;
+    NSRect box = [page boundsForBox:kPDFDisplayBoxMediaBox];
+    BOOL side = page.rotation % 180 != 0;
+    NSInteger w = side ? NSHeight(box) : NSWidth(box), h = side ? NSWidth(box) : NSHeight(box);
+    NSBitmapImageRep *map = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:w pixelsHigh:h bitsPerSample:8 samplesPerPixel:4
+                                                                      hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:w * 4 bitsPerPixel:32];
+    NSGraphicsContext *context = [NSGraphicsContext graphicsContextWithBitmapImageRep:map];
+    [page drawWithBox:kPDFDisplayBoxMediaBox toContext:context.CGContext];
+    [context flushGraphics];
+    return [NSData dataWithBytes:map.bitmapData length:w * h * 4];
+}
+
+static NSUInteger EntriesOf(NSString *folder) { return [NSFileManager.defaultManager contentsOfDirectoryAtPath:folder error:NULL].count; }
 
 static BOOL Exists(NSURL *url) { return [NSFileManager.defaultManager fileExistsAtPath:url.path]; }
 
@@ -208,6 +248,88 @@ int main(int argc, const char *argv[])
         CHECK(r.outcome == TSSpreadCombineCancelled && !Exists(r.folder) && r.seconds < 6, "cancel: %ld after %.1f s", (long)r.outcome, r.seconds);
         r = Run(FakeTeX(@"slow2", @"sleep 20\n"), 0.3);
         CHECK(r.outcome == TSSpreadCombineCancelled && r.seconds < 2, "cancel at once: %.1f s", r.seconds);
+        // Another input, asked for once, when pdfTeX fails or its PDF is not good; not after a cancel nor a success.
+        NSString *second = [Folder stringByAppendingPathComponent:@"second"];
+        NSString *needsOther = [NSString stringWithFormat:@"[ -f other ] || { echo TSCOMBINE 1; echo '! bad' > job.log; exit 1; }; echo TSCOMBINE 1; echo TSCOMBINE 2; cp '%@' job.pdf\n", goodPDF];
+        OtherInput = ^NSArray<TSSpreadCombineSheet *> *(NSURL *work) {
+            [@"" writeToURL:[work URLByAppendingPathComponent:@"other"] atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+            return Sheets();
+        };
+        r = Run(FakeTeX(@"other", needsOther), -1);
+        CHECK(r.outcome == TSSpreadCombineSucceeded && OtherInputAsked == 1 && r.progress == 2 && Exists(r.output), "other input: %ld asked %lu", (long)r.outcome, (unsigned long)OtherInputAsked);
+        // The second run outlasts what is told again of the end of the first (two seconds).
+        r = Run(FakeTeX(@"otherslow", [needsOther stringByReplacingOccurrencesOfString:@"; cp " withString:@"; sleep 3; cp "]), -1);
+        CHECK(r.outcome == TSSpreadCombineSucceeded, "a slow second run: %ld", (long)r.outcome);
+        r = Run(FakeTeX(@"otherbad", [NSString stringWithFormat:@"[ -f other ] && cp '%@' job.pdf || cp '%@' job.pdf\n", goodPDF, onePage]), -1);
+        CHECK(r.outcome == TSSpreadCombineSucceeded && OtherInputAsked == 1, "other input after a bad PDF");
+        r = Run(FakeTeX(@"otherfails", @"echo '! bad' > job.log; exit 1\n"), -1);
+        CHECK(r.outcome == TSSpreadCombineFailed && OtherInputAsked == 1 && !Exists(r.folder), "other input asked %lu times", (unsigned long)OtherInputAsked);
+        r = Run(FakeTeX(@"othercancel", @"sleep 20\n"), 0.3);
+        CHECK(r.outcome == TSSpreadCombineCancelled && OtherInputAsked == 0, "other input after a cancel");
+        r = Run(FakeTeX(@"othergood", [NSString stringWithFormat:copy, goodPDF]), -1);
+        CHECK(r.outcome == TSSpreadCombineSucceeded && OtherInputAsked == 0, "other input after a success");
+        OtherInput = ^NSArray<TSSpreadCombineSheet *> *(NSURL *work) { return nil; };
+        r = Run(FakeTeX(@"othernone", @"printf '! bad\n' > job.log; exit 1\n"), -1);
+        CHECK(r.outcome == TSSpreadCombineFailed && [r.detail isEqualToString:@"bad"] && !Exists(r.folder), "no other input");
+        OtherInput = nil;
+
+        // Copying a PDF: its bytes, in a file of the user's alone, unlocked; nothing replaced.
+        NSFileManager *files = NSFileManager.defaultManager;
+        [files createDirectoryAtPath:second withIntermediateDirectories:YES attributes:nil error:NULL];
+        NSURL *locked = [NSURL fileURLWithPath:[second stringByAppendingPathComponent:@"locked.pdf"]], *copied = [NSURL fileURLWithPath:[second stringByAppendingPathComponent:@"copy.pdf"]];
+        WritePDF(locked.path, @[@[@100, @200], @[@200, @100, @90], @[@120, @80]]);
+        NSData *bytes = [NSData dataWithContentsOfURL:locked];
+        chmod(locked.path.fileSystemRepresentation, 0444);
+        chflags(locked.path.fileSystemRepresentation, UF_IMMUTABLE);
+        CHECK(TSSpreadCombineCopyPDF(locked, copied) && [[NSData dataWithContentsOfURL:copied] isEqualToData:bytes], "copy of a locked PDF");
+        CHECK(stat(copied.path.fileSystemRepresentation, &info) == 0 && (info.st_mode & 0777) == 0600 && info.st_flags == 0, "copy: mode %o flags %x", info.st_mode & 0777, info.st_flags);
+        CHECK(!TSSpreadCombineCopyPDF([NSURL fileURLWithPath:goodPDF], copied) && [[NSData dataWithContentsOfURL:copied] isEqualToData:bytes], "a copy over a file");
+        CHECK(!TSSpreadCombineCopyPDF([NSURL fileURLWithPath:@"/nonexistent.pdf"], [NSURL fileURLWithPath:[second stringByAppendingPathComponent:@"none.pdf"]]), "copy of nothing");
+        chflags(locked.path.fileSystemRepresentation, 0);
+
+        // Putting a PDF in its place, as PDFKit writes one there.
+        NSString *saves = [Folder stringByAppendingPathComponent:@"saves"];
+        [files createDirectoryAtPath:saves withIntermediateDirectories:YES attributes:nil error:NULL];
+        NSURL *(^place)(NSString *) = ^NSURL *(NSString *name) { return [NSURL fileURLWithPath:[saves stringByAppendingPathComponent:name]]; };
+        BOOL (^holds)(NSURL *) = ^BOOL(NSURL *url) { return [[NSData dataWithContentsOfURL:url] isEqualToData:bytes]; };
+        mode_t mask = umask(0); umask(mask);
+        CHECK(TSSpreadCombinePutPDF(copied, place(@"new.pdf")) && holds(place(@"new.pdf")), "a new file");
+        CHECK(stat(place(@"new.pdf").path.fileSystemRepresentation, &info) == 0 && (info.st_mode & 0777) == (0666 & ~mask), "a new file: mode %o", info.st_mode & 0777);
+        const char *old = place(@"old.pdf").path.fileSystemRepresentation;
+        [@"old" writeToURL:place(@"old.pdf") atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+        setxattr(old, "com.example.tag", "abc", 3, 0, 0);
+        chmod(old, 0640);
+        CHECK(TSSpreadCombinePutPDF(copied, place(@"old.pdf")) && holds(place(@"old.pdf")), "a file replaced");
+        char tag[8];
+        CHECK(stat(old, &info) == 0 && (info.st_mode & 0777) == 0640 && getxattr(old, "com.example.tag", tag, 8, 0, 0) == 3, "its attributes: mode %o", info.st_mode & 0777);
+        const char *readOnly = place(@"ro.pdf").path.fileSystemRepresentation;
+        [@"old" writeToURL:place(@"ro.pdf") atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+        chmod(readOnly, 0444);
+        CHECK(!TSSpreadCombinePutPDF(copied, place(@"ro.pdf")) && !holds(place(@"ro.pdf")), "a read-only file replaced");
+        symlink(readOnly, place(@"link.pdf").path.fileSystemRepresentation);
+        CHECK(!TSSpreadCombinePutPDF(copied, place(@"link.pdf")) && lstat(place(@"link.pdf").path.fileSystemRepresentation, &info) == 0 && S_ISLNK(info.st_mode), "a link replaced");
+        CHECK(!TSSpreadCombinePutPDF([NSURL fileURLWithPath:@"/nonexistent.pdf"], place(@"old.pdf")) && holds(place(@"old.pdf")), "a file lost");
+        CHECK(!TSSpreadCombinePutPDF(copied, place(@"no/such.pdf")), "a folder that is not there");
+        CHECK(EntriesOf(saves) == 4, "files left beside: %lu", (unsigned long)EntriesOf(saves));
+
+        // Turning: failures leave nothing.
+        TSSpreadCombineRemoveOwnFolders();
+        NSUInteger before = EntriesOf(root.path);
+        NSArray *turns = @[@90, @0, @270];
+        CHECK(TSSpreadCombineTurnedPDF(copied, turns, FakeTeX(@"turnfail", @"exit 1\n"), @"/usr/bin:/bin") == nil, "turn: failure");
+        CHECK(TSSpreadCombineTurnedPDF(copied, turns, FakeTeX(@"turnsame", @"cp input.pdf job.pdf\n"), @"/usr/bin:/bin") == nil, "turn: pages not turned");
+        CHECK(TSSpreadCombineTurnedPDF(copied, @[@90], FakeTeX(@"turncount", @"cp input.pdf job.pdf\n"), @"/usr/bin:/bin") == nil, "turn: count");
+        CHECK(TSSpreadCombineTurnedPDF(copied, turns, @"/nonexistent/pdftex", @"/usr/bin:/bin") == nil, "turn: no pdftex");
+        CHECK(EntriesOf(root.path) == before, "turn: folders left");
+        if (real) {
+            NSURL *turnedPDF = TSSpreadCombineTurnedPDF(copied, turns, real, @"/usr/bin:/bin");
+            CHECK([Pages(turnedPDF) isEqualToString:@"100x200/90 200x100/0 120x80/270"], "turned: %s", Pages(turnedPDF).UTF8String);
+            for (NSUInteger i = 0; turnedPDF && i < 3; i++)
+                CHECK([Drawn(turnedPDF, i, [turns[i] integerValue]) isEqualToData:Drawn(copied, i, [turns[i] integerValue])], "turned: page %lu looks different", (unsigned long)i + 1);
+            CHECK(turnedPDF && TSSpreadCombineURLIsTemporary(turnedPDF), "turned: in a work folder");
+            TSSpreadCombineRemoveWorkFolderOfURL(turnedPDF);
+            CHECK(EntriesOf(root.path) == before, "turned: folder left");
+        }
         // The environment: no TEXINPUTS from TeXShop.
         setenv("TEXINPUTS", "/nowhere:", 1);
         r = Run(FakeTeX(@"env", [NSString stringWithFormat:@"[ -z \"$TEXINPUTS\" ] || exit 3; [ \"$LANG\" = C ] || exit 4; [ \"$1\" = -ini ] || exit 5; [ \"$5\" = ./job.tex ] || exit 6; [ -f job.tex ] || exit 7; cp '%@' job.pdf\n", goodPDF]), -1);
