@@ -71,6 +71,22 @@ static inline BOOL TSWriteConsoleInput(NSFileHandle *handle, NSData *data, NSErr
 // ↩⃣ rises above the area the field editor draws in, and its top edge was cut off
 // while the empty field had the keyboard. All keys get the smaller size, so that
 // their frames stay alike.
+//
+// The font places the frame around the middle of its character, so the frames of
+// ↩⃣, s⃣ and i⃣ would be at different heights. Each key is moved up or down so that
+// its frame is centred on the capital letters of the text, whatever the font is.
+static inline CGFloat TSConsoleKeyBaselineOffset(NSString *key, NSFont *keyFont, NSFont *textFont)
+{
+    NSAttributedString *text = [[NSAttributedString alloc] initWithString:key attributes:@{NSFontAttributeName: keyFont}];
+    CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
+    if (line == NULL)
+        return 0;
+    // The frame encloses the character, so the outline of the line is that of the frame.
+    CGRect frame = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
+    CFRelease(line);
+    return CGRectIsEmpty(frame) ? 0 : textFont.capHeight / 2 - CGRectGetMidY(frame);
+}
+
 static inline NSAttributedString *TSConsolePlaceholderWithSmallerKeys(NSString *placeholder, NSFont *font)
 {
     if (placeholder.length == 0 || [placeholder rangeOfString:@"\u20E3"].location == NSNotFound)
@@ -82,7 +98,8 @@ static inline NSAttributedString *TSConsolePlaceholderWithSmallerKeys(NSString *
     [placeholder enumerateSubstringsInRange:NSMakeRange(0, placeholder.length) options:NSStringEnumerationByComposedCharacterSequences
         usingBlock:^(NSString *character, NSRange range, NSRange enclosingRange, BOOL *stop) {
             if ([character rangeOfString:@"\u20E3"].location != NSNotFound)
-                [text addAttribute:NSFontAttributeName value:keyFont range:range];
+                [text addAttributes:@{NSFontAttributeName: keyFont,
+                    NSBaselineOffsetAttributeName: @(TSConsoleKeyBaselineOffset(character, keyFont, textFont))} range:range];
         }];
     return text;
 }

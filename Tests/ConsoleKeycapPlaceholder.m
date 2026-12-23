@@ -1,6 +1,7 @@
 // The keys in the placeholder of the console's input field (↩⃣ s⃣ x⃣ i⃣) are drawn
 // smaller than its text, so that the top edge of ↩⃣ is not cut off once the empty
-// field has the keyboard. No window is shown.
+// field has the keyboard. Their frames are at one height, whatever the font.
+// No window is shown.
 // Usage: ConsoleKeycapPlaceholder <file of lines "language<TAB>width<TAB>placeholder">
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
@@ -89,6 +90,26 @@ static void CheckField(NSString *language, CGFloat width, NSString *placeholder,
     checked++;
 }
 
+// The keys as the placeholder draws them: the tops and the bottoms of their frames are level.
+static void CheckKeyHeights(NSString *language, NSString *placeholder, NSFont *font)
+{
+    NSAttributedString *shown = TSConsolePlaceholderWithSmallerKeys(placeholder, font);
+    __block CGFloat lowTop = CGFLOAT_MAX, highTop = -CGFLOAT_MAX, lowBottom = CGFLOAT_MAX, highBottom = -CGFLOAT_MAX;
+    [placeholder enumerateSubstringsInRange:NSMakeRange(0, placeholder.length) options:NSStringEnumerationByComposedCharacterSequences
+        usingBlock:^(NSString *character, NSRange range, NSRange enclosing, BOOL *stop) {
+            if ([character rangeOfString:@"\u20E3"].location == NSNotFound) return;
+            NSDictionary *attributes = [shown attributesAtIndex:range.location effectiveRange:NULL];
+            NSAttributedString *key = [[NSAttributedString alloc] initWithString:character attributes:@{NSFontAttributeName: attributes[NSFontAttributeName]}];
+            CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)key);
+            CGRect frame = CGRectOffset(CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds), 0, [attributes[NSBaselineOffsetAttributeName] doubleValue]);
+            CFRelease(line);
+            lowTop = MIN(lowTop, CGRectGetMaxY(frame)); highTop = MAX(highTop, CGRectGetMaxY(frame));
+            lowBottom = MIN(lowBottom, CGRectGetMinY(frame)); highBottom = MAX(highBottom, CGRectGetMinY(frame));
+        }];
+    Require([NSString stringWithFormat:@"%@ %@ %.0f: keys level (tops differ by %.2f, bottoms by %.2f)", language, font.fontName, font.pointSize,
+        highTop - lowTop, highBottom - lowBottom], highTop - lowTop < 0.05 && highBottom - lowBottom < 0.05);
+}
+
 int main(int argc, const char *argv[])
 {
     @autoreleasepool {
@@ -98,6 +119,10 @@ int main(int argc, const char *argv[])
         for (NSString *line in [list componentsSeparatedByString:@"\n"]) {
             NSArray<NSString *> *parts = [line componentsSeparatedByString:@"\t"];
             if (parts.count != 3) continue;
+            for (NSFont *font in @[[NSFont messageFontOfSize:11], [NSFont messageFontOfSize:18], [NSFont boldSystemFontOfSize:11],
+                                   [NSFont systemFontOfSize:18 weight:NSFontWeightHeavy], [NSFont fontWithName:@"Menlo" size:11],
+                                   [NSFont fontWithName:@"Times New Roman" size:14]])
+                CheckKeyHeights(parts[0], parts[2], font);
             for (NSNumber *width in @[@(parts[1].doubleValue), @320])
                 for (NSAppearanceName appearance in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
                     CheckField(parts[0], width.doubleValue, parts[2], appearance);
@@ -108,7 +133,7 @@ int main(int argc, const char *argv[])
         TSConfigureConsoleInput(plain);
         Require(@"no keys: no attributed placeholder", plain.placeholderAttributedString == nil);
         if (failures) { printf("FAIL: %d problems\n", failures); return 1; }
-        printf("PASS: in %d cases the keys of the console placeholder are 10 pt in 11 pt text and the top of ↩⃣ is kept while the empty field has the keyboard\n", checked);
+        printf("PASS: in %d cases the keys of the console placeholder are 10 pt in 11 pt text, at one height, and the top of ↩⃣ is kept while the empty field has the keyboard\n", checked);
     }
     return 0;
 }
