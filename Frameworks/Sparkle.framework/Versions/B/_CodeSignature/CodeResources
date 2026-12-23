@@ -10,7 +10,7 @@
 		</data>
 		<key>Resources/Info.plist</key>
 		<data>
-		pLH0Hx4vmPbkFWmhc6nusM+f1LI=
+		82BDupAlp592n38tGowpsoDxKVU=
 		</data>
 		<key>Resources/ReleaseNotesColorStyle.css</key>
 		<data>
@@ -22,7 +22,7 @@
 		</data>
 		<key>Resources/SUUpdatePermissionPrompt.nib</key>
 		<data>
-		G8eOjQUTFIOj7ExP2MX2PoUb1rE=
+		9gl0bDWTU2acybnF4GiqxaGMXjk=
 		</data>
 		<key>Resources/ar.lproj/Sparkle.strings</key>
 		<dict>
@@ -346,10 +346,10 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			QlGSu+/mc+WbciU2OAFDO5aT3ww=
+			WWpqtnlKA+JAX7zA0fokLrm8fjc=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"425192bbefe673e59b7225363801433b9693df0c" or cdhash H"a5730f75abbf9f42dcad1a81235000755caf4d23"</string>
+			<string>cdhash H"596a6ab6794a03e2405fbcc0d1fa242eb9bc7e37" or cdhash H"9ce5062bfc7e890bd11cc24e5945a28e782f6a2c"</string>
 		</dict>
 		<key>Headers/SPUAppcastSigningValidationStatus.h</key>
 		<dict>
@@ -586,7 +586,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			vituZKyncjM7lJgW5GJEjFIqVIAyohOn7s8VQVz7X+k=
+			2YLnJCd5/CnISoznZDiJ33Jz5XfS3YPOw0oSd9Y3q70=
 			</data>
 		</dict>
 		<key>Resources/ReleaseNotesColorStyle.css</key>
@@ -607,7 +607,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			LmK51ac21TseryF0MsTQrQUhfol3h88b3xBx/yIwjUY=
+			ZLdS8WMscZ0plHRscWctC2AwdsAmglbv+17c5rb8viM=
 			</data>
 		</dict>
 		<key>Resources/ar.lproj/Sparkle.strings</key>
@@ -929,28 +929,28 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			hSokJklihWyi6l2CnbKZGtuMi40=
+			GKp7l98tzjGHmHEHKrGI0IXZaDg=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"852a24264962856ca2ea5d829db2991adb8c8b8d" or cdhash H"a51ed67200e5ba3f3ff3ac1d2f43646f95c6b6ce"</string>
+			<string>cdhash H"18aa7b97df2dce31879871072ab188d085d96838" or cdhash H"4d7ad69e2b4f1f8f5a06f2934fc11dea0488a9fa"</string>
 		</dict>
 		<key>XPCServices/Downloader.xpc</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			/XXDKbBZgleQRhxxuDXamMXx8z8=
+			Eo9JKjUnwOT+3DAhoPc/dWmxlik=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"fd75c329b059825790461c71b835da98c5f1f33f" or cdhash H"a57149625660a7411e7daea03bee066e7a8fb371"</string>
+			<string>cdhash H"128f492a3527c0e4fedc3021a0f73f7569b19629" or cdhash H"642839b16209a1c6fe17f4165d77fe43a733cc7f"</string>
 		</dict>
 		<key>XPCServices/Installer.xpc</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			Yb7II21HOOl6VHMgiuWE4s5wos8=
+			S2KirCInMusWCZ7SZW338aP5wx4=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"61bec8236d4738e97a5473208ae584e2ce70a2cf" or cdhash H"af05da1786b3cc6200acf499dc176af343d8bfd2"</string>
+			<string>cdhash H"4b62a2ac222732eb16099ed2656df7f1a3f9c31e" or cdhash H"ce13f8234e33c0a202b307d6acedfa42e1d5e8c3"</string>
 		</dict>
 	</dict>
 	<key>rules</key>
