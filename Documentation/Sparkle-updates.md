@@ -28,7 +28,9 @@ Before every final release, bring the bundled documents to its version; none of 
 - **Changes and About This Release:** put the version first in the default `--versions` of `Scripts/build-release-documents.py`, add a “Changes in” section to `About This Release.tex` and change the version in its title, then run the script.
 - **What’s new in the English help:** add the version to `Resources/Interfaces/en.lproj/TeXShopHelp/pgs/whatisnew.htm` and run `Scripts/build-help-indexes.sh en`.
 
-`Tests/test-release-documents.py` fails while one of them is behind the newest release notes.
+`Tests/test-release-documents.py` fails while the version written in one of these sources is behind the newest release notes. It does not check that the PDF files and the indexes were rebuilt.
+
+The index keeps at most 2000 words of the What’s new page: list only the main changes there, and check it with `Tests/check-whatsnew-index-terms.py`.
 
 1. Build the universal Release application. Run `python3 Scripts/sign-release.py /path/to/TeXShop.app --identity "Developer ID Application: Your Name (TEAMID)"` to sign nested code inside out with secure timestamps, preserving required entitlements but removing `get-task-allow`. Then notarize the ZIP with `xcrun notarytool submit /path/to/TeXShop.zip --keychain-profile TeXShop --wait` and staple the ticket with `xcrun stapler staple /path/to/TeXShop.app`. Check the release on supported macOS versions.
 2. Run `python3 Scripts/prepare-sparkle-release.py /path/to/TeXShop.app /path/to/new-staging-directory --tools /path/to/Sparkle/bin`. The script checks the application's feed, public key, code signature, Gatekeeper assessment and stapled ticket, creates the ZIP, signs and verifies it, and prepares a signed appcast preserving earlier items. It never uploads anything.
