@@ -1802,8 +1802,7 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 	NSString *name = [self confirmationNameOf:button];
 	if (custom) {
 		alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"Delete the button “%@”?", @"Settings › LaTeX Panel: asks before deleting a custom button"), name];
-		NSButton *delete = [alert addButtonWithTitle:NSLocalizedString(@"Delete", @"Delete")];
-		delete.hasDestructiveAction = YES;
+		[alert addButtonWithTitle:NSLocalizedString(@"Delete", @"Delete")];
 	} else {
 		alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"Restore the button “%@” to its default?", @"Settings › LaTeX Panel: asks before putting a button back as TeXShop comes with it"), name];
 		[alert addButtonWithTitle:NSLocalizedString(@"Restore Default", @"Restore Default")];

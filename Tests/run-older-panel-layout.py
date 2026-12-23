@@ -69,6 +69,7 @@ OLD_BEZELS = re.compile(r'NSBezelStyle(ShadowlessSquare|SmallSquare|TexturedSqua
 KNOWN_BEZELS = {
     'Sources/Typesetting/TSExperimentConsoleController.m': 1,  # Stop Experiment (console work)
     'Sources/Windows/TSToolbarController.m': 1,                 # toolbar items before macOS 26 (document window work)
+    'Sources/Settings/TSLaTeXPanelPaneController.m': 1,         # the well that shows the icon of a button (Settings › LaTeX Panel)
 }
 XIB_OLD_BEZELS = re.compile(r'bezelStyle="(shadowlessSquare|smallSquare|texturedSquare|thickSquare|thickerSquare|texturedRounded)"')
 NAMED_FONT = re.compile(r'fontWithName:\s*@"')
