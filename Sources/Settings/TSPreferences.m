@@ -2168,10 +2168,10 @@ A tag of 0 means don't save the window position, a tag of 1 to save the setting.
     [SUD setBool:sender.state == NSControlStateValueOn forKey:LinkPopupsKey];
 }
 
-// Whether scrolling stops at the edge of the page in single and double page display.
+// Whether scrolling turns pages in single and double page display. The stored value says the opposite: YES stops it.
 - (IBAction)scrollPageTurnChanged:(NSButton *)sender
 {
-    [SUD setBool:sender.state == NSControlStateValueOn forKey:NoScrollPageTurnKey];
+    [SUD setBool:sender.state != NSControlStateValueOn forKey:NoScrollPageTurnKey];
 }
 
 // Whether the left and right arrow keys turn pages also when a zoomed page can scroll sideways.

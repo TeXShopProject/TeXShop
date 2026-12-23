@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check "Do not turn pages by scrolling" with the production methods in hidden PDFKit views:
+"""Check "Turn pages by scrolling" turned off with the production methods in hidden PDFKit views:
 scrolling stops at the edge of the page in single and double page display, while keys,
 menus and the page buttons still turn pages."""
 import argparse

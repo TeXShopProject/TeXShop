@@ -1618,8 +1618,8 @@ failed. If you change the code below, be sure to test carefully!
 		[self updateCurrentPage];
 }
 
-// Scrolling up or down past the end of a page turns it in Single Page and Two Pages, unless "Do not turn pages by
-// scrolling" is on (NoScrollPageTurn), as in the Preview window. The end is measured before the scroll, which AppKit
+// Scrolling up or down past the end of a page turns it in Single Page and Two Pages, unless "Turn pages by
+// scrolling" is off (NoScrollPageTurn), as in the Preview window. The end is measured before the scroll, which AppKit
 // may carry out later.
 - (void)scrollWheel: (NSEvent *)theEvent
 {

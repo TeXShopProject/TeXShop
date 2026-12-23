@@ -258,8 +258,8 @@
 "catalog.preview.0.9.system" = "Systeem";
 "catalog.preview.0.9.light" = "Licht";
 "catalog.preview.0.9.dark" = "Donker";
-"catalog.preview.0.4.title" = "Niet bladeren door te scrollen";
-"catalog.preview.0.4.note" = "Bij ‘Enkele pagina’ en ‘Twee pagina’s’ stopt scrollen met het muiswiel of het trackpad aan de boven- en onderkant van de pagina.";
+"catalog.preview.0.4.title" = "Bladeren door te scrollen";
+"catalog.preview.0.4.note" = "Als dit uit staat, stopt scrollen met het muiswiel of het trackpad bij ‘Enkele pagina’ en ‘Twee pagina’s’ aan de boven- en onderkant van de pagina.";
 "catalog.preview.0.5.title" = "Altijd bladeren met de pijltoetsen links en rechts";
 "catalog.preview.0.5.note" = "Ook als een vergrote pagina breder is dan het venster, bladeren de pijltoetsen links en rechts in plaats van zijwaarts te scrollen.";
 "catalog.preview.0.6.title" = "Pop-ups van links";

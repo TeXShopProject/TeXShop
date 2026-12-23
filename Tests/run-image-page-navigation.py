@@ -34,7 +34,7 @@ assert 'shown.origin.y = TSImageEndY(clip.documentRect, shown.size.height, clip.
 assert 'return TSImageAtEnd(clip.bounds, clip.documentRect, clip.isFlipped, downward);' in method(view, '- (BOOL)showsEndGoingDown: (BOOL)downward')
 scroll = method(view, '- (void)scrollByScreens: (NSInteger)screens')
 assert 'TSImageScreenStep(clip.bounds.size.height, VERTICAL_SCROLL_OVERLAP)' in scroll and '(screens < 0) == clip.isFlipped ? step : -step' in scroll and 'visibleRect' not in scroll
-# Scrolling past a page turns it in Single Page and Two Pages, unless "Do not turn pages by scrolling" is on; the end
+# Scrolling past a page turns it in Single Page and Two Pages, unless "Turn pages by scrolling" is off; the end
 # is measured before the scroll, and a turn does not scroll as well.
 wheel = method(view, '- (void)scrollWheel: (NSEvent *)theEvent')
 assert '![SUD boolForKey: NoScrollPageTurnKey]' in wheel and '[self showsOnePageAtATime]' in wheel

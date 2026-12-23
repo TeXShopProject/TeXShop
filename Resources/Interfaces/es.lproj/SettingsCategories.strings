@@ -258,8 +258,8 @@
 "catalog.preview.0.9.system" = "Sistema";
 "catalog.preview.0.9.light" = "Claro";
 "catalog.preview.0.9.dark" = "Oscuro";
-"catalog.preview.0.4.title" = "No pasar de página al desplazar";
-"catalog.preview.0.4.note" = "Con «Página simple» y «Página doble», el desplazamiento con la rueda del ratón o el trackpad se detiene en los bordes superior e inferior de la página.";
+"catalog.preview.0.4.title" = "Pasar de página al desplazar";
+"catalog.preview.0.4.note" = "Si está desactivado, con «Página simple» y «Página doble» el desplazamiento con la rueda del ratón o el trackpad se detiene en los bordes superior e inferior de la página.";
 "catalog.preview.0.5.title" = "Pasar siempre de página con las teclas de flecha izquierda y derecha";
 "catalog.preview.0.5.note" = "También cuando una página ampliada es más ancha que la ventana, las teclas de flecha izquierda y derecha pasan de página en lugar de desplazar en horizontal.";
 "catalog.preview.0.6.title" = "Desplegar enlaces";

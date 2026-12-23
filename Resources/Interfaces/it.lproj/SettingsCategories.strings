@@ -258,8 +258,8 @@
 "catalog.preview.0.9.system" = "Sistema";
 "catalog.preview.0.9.light" = "Chiaro";
 "catalog.preview.0.9.dark" = "Scuro";
-"catalog.preview.0.4.title" = "Non cambiare pagina scorrendo";
-"catalog.preview.0.4.note" = "Con «Pagina singola» e «Pagine affiancate», lo scorrimento con la rotella del mouse o il trackpad si ferma all’inizio e alla fine della pagina.";
+"catalog.preview.0.4.title" = "Cambia pagina scorrendo";
+"catalog.preview.0.4.note" = "Se è disattivata, con «Pagina singola» e «Pagine affiancate» lo scorrimento con la rotella del mouse o il trackpad si ferma all’inizio e alla fine della pagina.";
 "catalog.preview.0.5.title" = "Cambia sempre pagina con i tasti freccia sinistra e destra";
 "catalog.preview.0.5.note" = "Anche quando una pagina ingrandita è più larga della finestra, i tasti freccia sinistra e destra cambiano pagina invece di scorrere in orizzontale.";
 "catalog.preview.0.6.title" = "Popup dei collegamenti";
