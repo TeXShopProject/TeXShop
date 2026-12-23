@@ -2,10 +2,18 @@
 // smaller than its text, so that the top edge of ↩⃣ is not cut off once the empty
 // field has the keyboard. Their frames are at one height, whatever the font.
 // No window is shown.
-// Usage: ConsoleKeycapPlaceholder <file of lines "language<TAB>width<TAB>placeholder">
+// Usage: ConsoleKeycapPlaceholder <file of lines "language<TAB>width<TAB>placeholder<TAB>nib">
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "TSConsoleOutput.h"
+
+// Stands for the document as the owner of its nib; only the input field is kept.
+@interface NibOwner : NSObject
+@property (strong) NSTextField *texCommand;
+@end
+@implementation NibOwner
+- (void)setValue:(id)value forUndefinedKey:(NSString *)key {}
+@end
 
 static int failures, checked;
 static void Require(NSString *name, BOOL condition)
@@ -151,17 +159,15 @@ static void CheckWrappedLine(NSString *language, CGFloat width, NSString *placeh
     }
 }
 
-// With larger or bolder text too, the top edges of the keys are kept while the empty field has the keyboard.
-static void CheckTopEdges(NSString *language, NSString *placeholder, NSFont *font)
+// With the input field of the document nib, and larger or bolder text too, the top edges of the keys are kept while the empty field has the keyboard.
+static void CheckTopEdges(NSString *language, NSTextField *nibField, CGFloat width, NSFont *font)
 {
-    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 504, 46) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, width + 40, 46) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
-    NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(20, 5, 464, 36)];
-    NSTextFieldCell *cell = field.cell;
-    cell.controlSize = NSControlSizeSmall; cell.wraps = YES; cell.lineBreakMode = NSLineBreakByWordWrapping;
-    cell.bezeled = YES; cell.bezelStyle = NSTextFieldRoundedBezel; cell.editable = YES; cell.selectable = YES;
+    NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(20, 5, width, 36)];
+    field.cell = [nibField.cell copy];
+    field.stringValue = @"";
     field.font = font;
-    field.placeholderString = placeholder;
     [window.contentView addSubview:field];
     TSConfigureConsoleInput(field);
     NSBitmapImageRep *before = Snapshot(window.contentView);
@@ -171,12 +177,12 @@ static void CheckTopEdges(NSString *language, NSString *placeholder, NSFont *fon
     CGFloat scale = after.pixelsHigh / NSHeight(window.contentView.bounds);
     NSInteger worst = 0;
     for (NSInteger y = (NSInteger)(8 * scale); y < (NSInteger)(16 * scale); y++)
-        for (NSInteger x = (NSInteger)(35 * scale); x < (NSInteger)(474 * scale); x++) {
+        for (NSInteger x = (NSInteger)(35 * scale); x < (NSInteger)((width + 10) * scale); x++) {
             NSColor *p = [[before colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
             NSColor *q = [[after colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
             worst = MAX(worst, (NSInteger)lround(255 * fabs(p.brightnessComponent - q.brightnessComponent)));
         }
-    Require([NSString stringWithFormat:@"%@ %@ %.0f: top edges kept while editing (difference %ld)", language, font.fontName, font.pointSize, (long)worst], worst <= 15);
+    Require([NSString stringWithFormat:@"%@ %.0f %@ %.0f: top edges kept while editing (difference %ld)", language, width, font.fontName, font.pointSize, (long)worst], worst <= 15);
     [window makeFirstResponder:nil];
 }
 
@@ -188,14 +194,19 @@ int main(int argc, const char *argv[])
         NSString *list = [NSString stringWithContentsOfFile:@(argv[1]) encoding:NSUTF8StringEncoding error:NULL];
         for (NSString *line in [list componentsSeparatedByString:@"\n"]) {
             NSArray<NSString *> *parts = [line componentsSeparatedByString:@"\t"];
-            if (parts.count != 3) continue;
+            if (parts.count != 4) continue;
             for (NSFont *font in @[[NSFont messageFontOfSize:11], [NSFont messageFontOfSize:18], [NSFont boldSystemFontOfSize:11],
                                    [NSFont systemFontOfSize:18 weight:NSFontWeightHeavy], [NSFont fontWithName:@"Menlo" size:11],
                                    [NSFont fontWithName:@"Times New Roman" size:14]])
                 CheckKeyHeights(parts[0], parts[2], font);
+            NibOwner *owner __attribute__((objc_precise_lifetime)) = [NibOwner new];
+            NSArray *objects __attribute__((objc_precise_lifetime)) = nil;
+            [[[NSNib alloc] initWithNibData:[NSData dataWithContentsOfFile:parts[3]] bundle:nil] instantiateWithOwner:owner topLevelObjects:&objects];
+            Require([parts[0] stringByAppendingString:@": input field of the nib"], [owner.texCommand.placeholderString isEqualToString:parts[2]]);
             for (NSNumber *size in @[@11, @12, @14, @18, @24])
                 for (NSNumber *weight in @[@(NSFontWeightRegular), @(NSFontWeightBold)])
-                    CheckTopEdges(parts[0], parts[2], [NSFont systemFontOfSize:size.doubleValue weight:weight.doubleValue]);
+                    for (NSNumber *width in @[@(parts[1].doubleValue), @320])
+                        CheckTopEdges(parts[0], owner.texCommand, width.doubleValue, [NSFont systemFontOfSize:size.doubleValue weight:weight.doubleValue]);
             for (NSNumber *width in @[@(parts[1].doubleValue), @320])
                 CheckWrappedLine(parts[0], width.doubleValue, parts[2]);
             for (NSNumber *width in @[@(parts[1].doubleValue), @320])

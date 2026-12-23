@@ -104,23 +104,23 @@ static inline NSAttributedString *TSConsolePlaceholderWithSmallerKeys(NSString *
     return text;
 }
 
-// The moved keys make their line taller. Where the area of the field has just the
-// room for two lines, the lines keep the height they have without the moves, so
-// that a wrapped placeholder keeps its second line. Larger text shows one line in
-// any case, and the taller line leaves room for the top edges of the keys.
-static inline NSAttributedString *TSConsolePlaceholderFittingTwoLines(NSAttributedString *placeholder, CGFloat height)
+// The moved keys make their line taller. Where the field has just the room for two
+// lines, the lines keep the height they have without the moves, so that a wrapped
+// placeholder keeps its second line. Larger text shows one line in any case, and
+// the taller line leaves room for the top edges of the keys.
+static inline void TSShowConsolePlaceholder(NSTextField *field, NSAttributedString *placeholder)
 {
     NSMutableAttributedString *text = [placeholder mutableCopy];
     NSRange whole = NSMakeRange(0, text.length);
     [text removeAttribute:NSBaselineOffsetAttributeName range:whole];
-    CGFloat lineHeight = text.size.height;
-    if (2 * lineHeight > height)
-        return placeholder;
     NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
-    style.maximumLineHeight = lineHeight;
+    style.maximumLineHeight = text.size.height;
     text = [placeholder mutableCopy];
     [text addAttribute:NSParagraphStyleAttributeName value:style range:whole];
-    return text;
+    field.placeholderAttributedString = text;
+    CGFloat oneLine = [field.cell cellSizeForBounds:NSMakeRect(0, 0, 10000, 10000)].height;
+    if (oneLine + style.maximumLineHeight > NSHeight(field.bounds))
+        field.placeholderAttributedString = placeholder;
 }
 
 // Moving the focus away from the input field, for example to select output,
@@ -131,7 +131,7 @@ static inline void TSConfigureConsoleInput(NSTextField *field)
     [(NSTextFieldCell *)field.cell setSendsActionOnEndEditing:NO];
     NSAttributedString *placeholder = TSConsolePlaceholderWithSmallerKeys(field.placeholderString, field.font);
     if (placeholder != nil)
-        field.placeholderAttributedString = TSConsolePlaceholderFittingTwoLines(placeholder, NSHeight([field.cell drawingRectForBounds:field.bounds]));
+        TSShowConsolePlaceholder(field, placeholder);
 }
 
 // Return in the console output answers TeX as Return in an empty input field
