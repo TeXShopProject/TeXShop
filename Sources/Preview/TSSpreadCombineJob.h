@@ -88,6 +88,8 @@ NSString * _Nullable TSSpreadCombineFileState(NSURL *url);
 // replaced whole or not at all. mayReplace is asked last, when the copy is ready beside its place; where
 // there was no file then, one that appears is not replaced.
 BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *url));
+// The same with the data of a PDF.
+BOOL TSSpreadCombinePutPDFData(NSData *data, NSURL *url, BOOL (^mayReplace)(NSURL *url));
 
 // The first error line of a TeX log, its wrapped lines joined: nil when there is none.
 NSString * _Nullable TSSpreadCombineFirstError(NSString *log);

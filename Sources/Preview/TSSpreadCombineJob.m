@@ -545,65 +545,64 @@ NSString *TSSpreadCombineFileState(NSURL *url)
             (long long)info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec, (long long)info.st_ctimespec.tv_sec, info.st_ctimespec.tv_nsec];
 }
 
-// Removes a file while its name still is that of the file made.
-static void TSSpreadCombineRemoveFile(const char *path, const struct stat *made)
+// A new file only the user may open, from the moment it is made: without the access list files take over
+// from their folder. Open to write, or -1; a file that is there is not opened.
+static int TSSpreadCombineOpenNewFile(const char *path)
 {
-    struct stat now;
-    if (lstat(path, &now) == 0 && now.st_dev == made->st_dev && now.st_ino == made->st_ino)
-        unlink(path);
+    const int how = O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW;
+    int file = -1;
+    mode_t mode = 0600;
+    filesec_t security = filesec_init();
+    acl_t none = acl_init(1);
+    acl_flagset_t flags;
+    errno = EINVAL;
+    if (security && none && acl_get_flagset_np(none, &flags) == 0 && acl_add_flag_np(flags, ACL_FLAG_NO_INHERIT) == 0 &&
+        filesec_set_property(security, FILESEC_MODE, &mode) == 0 && filesec_set_property(security, FILESEC_ACL, &none) == 0)
+        file = openx_np(path, how, security);
+    // A volume without access lists.
+    if (file < 0 && (errno == EINVAL || errno == ENOTSUP || errno == EOPNOTSUPP))
+        file = open(path, how, mode);
+    if (none)
+        acl_free(none);
+    if (security)
+        filesec_free(security);
+    return file;
 }
 
-// A copy of a PDF beside the place it goes to, on a volume where the system has no folder for that. Made
-// for the user alone and written through the file as opened: whatever is put under its name meanwhile gets
-// none of it. An access list taken over from the folder goes first.
-static BOOL TSSpreadCombineCopyBeside(NSURL *source, const char *to, struct stat *made)
-{
-    const char *from = source.path.fileSystemRepresentation;
-    int in = from ? open(from, O_RDONLY) : -1;
-    if (in < 0)
-        return NO;
-    int out = open(to, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
-    BOOL copied = NO;
-    if (out >= 0) {
-        acl_t none = acl_init(0);
-        if (none) {
-            acl_set_fd(out, none);
-            acl_free(none);
-        }
-        errno = 0;
-        acl_t list = acl_get_fd_np(out, ACL_TYPE_EXTENDED);
-        acl_entry_t entry;
-        // A volume may have no access lists at all.
-        BOOL listed = list ? acl_get_entry(list, ACL_FIRST_ENTRY, &entry) == 0 : errno != ENOENT && errno != ENOTSUP && errno != EOPNOTSUPP;
-        if (list)
-            acl_free(list);
-        BOOL known = fstat(out, made) == 0;
-        copied = known && !listed && fcopyfile(in, out, NULL, COPYFILE_DATA) == 0;
-        if (close(out) != 0)
-            copied = NO;
-        if (known && !copied)
-            TSSpreadCombineRemoveFile(to, made);
-    }
-    close(in);
-    return copied;
-}
-
-BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *))
+// Puts a PDF, a file or the data of one, at url.
+static BOOL TSSpreadCombinePut(NSURL *pdf, NSData *data, NSURL *url, BOOL (^mayReplace)(NSURL *))
 {
     const char *place = url.path.fileSystemRepresentation;
     if (place == NULL)
         return NO;
-    // Copied to the volume of the place first, then put there at once.
+    // Made ready on the volume of the place first, then put there at once: in the system's folder for that, or on
+    // a volume without one beside the place. Written, and given its permissions, through the file as opened:
+    // whatever is put under its name meanwhile gets neither.
     NSFileManager *files = NSFileManager.defaultManager;
     NSURL *folder = [files URLForDirectory:NSItemReplacementDirectory inDomain:NSUserDomainMask appropriateForURL:url create:YES error:NULL];
     NSURL *copy = folder ? [folder URLByAppendingPathComponent:@"ready.pdf"]
         : [url.URLByDeletingLastPathComponent URLByAppendingPathComponent:[NSString stringWithFormat:@".%@.pdf", NSUUID.UUID.UUIDString]];
-    const char *ready = copy.path.fileSystemRepresentation;
-    BOOL put = NO;
-    struct stat made;
-    BOOL copied = ready && (folder ? TSSpreadCombineCopyPDF(pdf, copy) : TSSpreadCombineCopyBeside(pdf, ready, &made));
-    if (copied) {
-        struct stat old, now;
+    const char *ready = copy.path.fileSystemRepresentation, *from = pdf.path.fileSystemRepresentation;
+    int file = -1;
+    BOOL copied = NO, put = NO;
+    if (ready && folder && pdf && TSSpreadCombineCopyPDF(pdf, copy)) {
+        // In the folder of the user's alone, a clone when it can be.
+        file = open(ready, O_RDONLY | O_NOFOLLOW);
+        copied = file >= 0;
+    } else if (ready && (file = TSSpreadCombineOpenNewFile(ready)) >= 0) {
+        if (data) {
+            NSFileHandle *handle = [[NSFileHandle alloc] initWithFileDescriptor:file closeOnDealloc:NO];
+            copied = [handle writeData:data error:NULL];
+        } else {
+            int in = from ? open(from, O_RDONLY) : -1;
+            copied = in >= 0 && fcopyfile(in, file, NULL, COPYFILE_DATA) == 0;
+            if (in >= 0)
+                close(in);
+        }
+    }
+    struct stat made, old, now;
+    BOOL known = file >= 0 && fstat(file, &made) == 0;
+    if (copied && known) {
         BOOL replaces = lstat(place, &old) == 0;
         if (replaces) {
             put = S_ISREG(old.st_mode) && access(place, W_OK) == 0 && mayReplace(url) &&
@@ -615,23 +614,36 @@ BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *))
                 if (now.st_uid == old.st_uid && now.st_gid == old.st_gid && (now.st_mode & 0777) != (old.st_mode & 0777))
                     lchmod(place, old.st_mode & 0777);
             }
-        } else {
-            // A new file, with the permissions new files get.
+        } else if (mayReplace(url)) {
+            put = renamex_np(ready, place, RENAME_EXCL) == 0;
+            // A volume without such a rename: a file that is there is not replaced by this either.
+            if (!put && (errno == ENOTSUP || errno == EINVAL))
+                put = [files moveItemAtURL:copy toURL:url error:NULL];
+            // Once it is in its place, the permissions new files get.
             mode_t mask = umask(0);
             umask(mask);
-            if (chmod(ready, 0666 & ~mask) == 0 && mayReplace(url)) {
-                put = renamex_np(ready, place, RENAME_EXCL) == 0;
-                // A volume without such a rename: a file that is there is not replaced by this either.
-                if (!put && (errno == ENOTSUP || errno == EINVAL))
-                    put = [files moveItemAtURL:copy toURL:url error:NULL];
-            }
+            if (put)
+                fchmod(file, 0666 & ~mask);
         }
     }
+    if (file >= 0)
+        close(file);
     if (folder)
         [files removeItemAtURL:folder error:NULL];
-    else if (copied && !put)
-        TSSpreadCombineRemoveFile(ready, &made);
+    else if (known && !put && lstat(ready, &now) == 0 && now.st_dev == made.st_dev && now.st_ino == made.st_ino)
+        // Only while the name still is that of the file made.
+        unlink(ready);
     return put;
+}
+
+BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *))
+{
+    return TSSpreadCombinePut(pdf, nil, url, mayReplace);
+}
+
+BOOL TSSpreadCombinePutPDFData(NSData *data, NSURL *url, BOOL (^mayReplace)(NSURL *))
+{
+    return data.length > 0 && TSSpreadCombinePut(nil, data, url, mayReplace);
 }
 
 @interface TSSpreadCombineJob ()

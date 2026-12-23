@@ -373,6 +373,23 @@ int main(int argc, const char *argv[])
         CHECK(TSSpreadCombinePutPDF(copied, place(@"old.pdf"), private) && holds(place(@"old.pdf")) && asked == 1, "file beside: replaces");
         CHECK(EntriesOf(saves) == 5, "file beside: left after a save");
         CHECK(!TSSpreadCombinePutPDF(copied, place(@"late.pdf"), ^BOOL(NSURL *url) { return NO; }) && EntriesOf(saves) == 5, "file beside: left after a refusal");
+        // A new place: the user's alone until it is in its place, refused or not.
+        CHECK(!TSSpreadCombinePutPDF(copied, place(@"fresh.pdf"), ^BOOL(NSURL *url) { private(url); return NO; }) && asked == 2 && EntriesOf(saves) == 5, "file beside: a new place refused");
+        mode_t usualMask = umask(022);
+        CHECK(TSSpreadCombinePutPDFData([NSData dataWithContentsOfURL:copied], place(@"fresh.pdf"), private) && asked == 3 && holds(place(@"fresh.pdf")) &&
+              stat(place(@"fresh.pdf").path.fileSystemRepresentation, &info) == 0 && (info.st_mode & 0777) == 0644, "file beside: a new place, from data");
+        // A link put under its name: the file it leads to keeps its permissions.
+        NSString *outside = [Folder stringByAppendingPathComponent:@"outside"];
+        [@"x" writeToFile:outside atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+        chmod(outside.fileSystemRepresentation, 0600);
+        TSSpreadCombinePutPDF(copied, place(@"linked.pdf"), ^BOOL(NSURL *url) {
+            NSString *made = beside();
+            return made && unlink(made.fileSystemRepresentation) == 0 && symlink(outside.fileSystemRepresentation, made.fileSystemRepresentation) == 0;
+        });
+        CHECK(stat(outside.fileSystemRepresentation, &info) == 0 && (info.st_mode & 0777) == 0600, "file beside: permissions of another file changed");
+        umask(usualMask);
+        [files removeItemAtURL:place(@"linked.pdf") error:NULL];
+        [files removeItemAtURL:place(@"fresh.pdf") error:NULL];
         // Another file put under its name stays when the save is refused.
         __block NSString *strangerFile = nil;
         CHECK(!TSSpreadCombinePutPDF(copied, place(@"late.pdf"), ^BOOL(NSURL *url) {
@@ -383,7 +400,8 @@ int main(int argc, const char *argv[])
         }) && strangerFile && [files fileExistsAtPath:strangerFile], "file beside: another file removed");
         if (strangerFile)
             [files removeItemAtPath:strangerFile error:NULL];
-        chmod(saves.fileSystemRepresentation, 0300);
+        CHECK(system([NSString stringWithFormat:@"/bin/chmod -N '%@'", saves].fileSystemRepresentation) == 0 && chmod(saves.fileSystemRepresentation, 0300) == 0 &&
+              open(saves.fileSystemRepresentation, O_RDONLY) < 0, "setup of a folder that cannot be listed");
         BOOL blind = TSSpreadCombinePutPDF(copied, place(@"blind.pdf"), yes);
         chmod(saves.fileSystemRepresentation, 0700);
         CHECK(blind && holds(place(@"blind.pdf")) && EntriesOf(saves) == 6, "file beside: a folder that cannot be listed");

@@ -566,21 +566,21 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
 
 - (BOOL)writeSpreadCombineResult:(PDFDocument *)model toURL:(NSURL *)url mayReplace:(BOOL (^)(NSURL *))mayReplace
 {
-    // Without a folder of TeXShop's own (a full disk, say), the system's one for the volume of the place.
-    NSURL *own = TSSpreadCombineNewWorkFolder(NULL);
-    NSURL *folder = own ?: [NSFileManager.defaultManager URLForDirectory:NSItemReplacementDirectory inDomain:NSUserDomainMask appropriateForURL:url create:YES error:NULL];
-    if (folder == nil)
-        return NO;
     NSUInteger generation = TSAnnotationEditGeneration(model);
-    NSURL *made = [self spreadCombineResultToSave:model inFolder:folder];
-    BOOL written = made && TSSpreadCombinePutPDF(made, url, mayReplace);
-    // A turned PDF is in a folder of its own.
-    if (made)
-        TSSpreadCombineRemoveWorkFolderOfURL(made);
-    if (own)
-        TSSpreadCombineRemoveWorkFolderOfURL([own URLByAppendingPathComponent:@"shown.pdf"]);
-    else
-        [NSFileManager.defaultManager removeItemAtURL:folder error:NULL];
+    NSURL *folder = TSSpreadCombineNewWorkFolder(NULL);
+    BOOL written = NO;
+    if (folder) {
+        NSURL *made = [self spreadCombineResultToSave:model inFolder:folder];
+        written = made && TSSpreadCombinePutPDF(made, url, mayReplace);
+        // A turned PDF is in a folder of its own.
+        if (made)
+            TSSpreadCombineRemoveWorkFolderOfURL(made);
+        TSSpreadCombineRemoveWorkFolderOfURL([folder URLByAppendingPathComponent:@"shown.pdf"]);
+    } else {
+        // Without a folder to work in (a full disk, say), as PDFKit gives it.
+        NSData *data = [model dataRepresentation];
+        written = data && TSSpreadCombinePutPDFData(data, url, mayReplace);
+    }
     if (written)
         TSAnnotationNoteFullSave(model, generation);
     return written;
