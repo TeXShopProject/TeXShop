@@ -555,13 +555,22 @@ static int TSSpreadCombineOpenNewFile(const char *path)
     filesec_t security = filesec_init();
     acl_t none = acl_init(1);
     acl_flagset_t flags;
-    errno = EINVAL;
     if (security && none && acl_get_flagset_np(none, &flags) == 0 && acl_add_flag_np(flags, ACL_FLAG_NO_INHERIT) == 0 &&
-        filesec_set_property(security, FILESEC_MODE, &mode) == 0 && filesec_set_property(security, FILESEC_ACL, &none) == 0)
+        filesec_set_property(security, FILESEC_MODE, &mode) == 0 && filesec_set_property(security, FILESEC_ACL, &none) == 0) {
         file = openx_np(path, how, security);
-    // A volume without access lists.
-    if (file < 0 && (errno == EINVAL || errno == ENOTSUP || errno == EOPNOTSUPP))
-        file = open(path, how, mode);
+        // Refused by a volume without access lists: a file with one after all is not used.
+        if (file < 0 && (errno == EINVAL || errno == ENOTSUP || errno == EOPNOTSUPP) && (file = open(path, how, mode)) >= 0) {
+            acl_t list = acl_get_fd_np(file, ACL_TYPE_EXTENDED);
+            acl_entry_t entry;
+            if (list && acl_get_entry(list, ACL_FIRST_ENTRY, &entry) == 0) {
+                close(file);
+                unlink(path);
+                file = -1;
+            }
+            if (list)
+                acl_free(list);
+        }
+    }
     if (none)
         acl_free(none);
     if (security)
@@ -619,7 +628,7 @@ static BOOL TSSpreadCombinePut(NSURL *pdf, NSData *data, NSURL *url, BOOL (^mayR
             // A volume without such a rename: a file that is there is not replaced by this either.
             if (!put && (errno == ENOTSUP || errno == EINVAL))
                 put = [files moveItemAtURL:copy toURL:url error:NULL];
-            // Once it is in its place, the permissions new files get.
+            // Once it is in its place, the permissions new files get. It is saved also when they cannot be set.
             mode_t mask = umask(0);
             umask(mask);
             if (put)

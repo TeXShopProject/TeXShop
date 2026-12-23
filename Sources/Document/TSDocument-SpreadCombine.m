@@ -577,9 +577,24 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
             TSSpreadCombineRemoveWorkFolderOfURL(made);
         TSSpreadCombineRemoveWorkFolderOfURL([folder URLByAppendingPathComponent:@"shown.pdf"]);
     } else {
-        // Without a folder to work in (a full disk, say), as PDFKit gives it.
-        NSData *data = [model dataRepresentation];
-        written = data && TSSpreadCombinePutPDFData(data, url, mayReplace);
+        // Without a folder to work in (a full disk, say): the PDF itself when nothing was added to it or turned,
+        // else as PDFKit gives it.
+        BOOL plain = ![self spreadCombinePagesTurned];
+        for (NSUInteger i = 0; plain && i < model.pageCount; i++)
+            plain = [model pageAtIndex:i] && [model pageAtIndex:i].annotations.count == 0;
+        BOOL (^changed)(void) = nil;
+        NSURL *file = plain ? [self spreadCombineFileOfModel:model changed:&changed] : nil;
+        __block BOOL asked = NO;
+        if (file && !changed())
+            written = TSSpreadCombinePutPDF(file, url, ^BOOL(NSURL *place) {
+                if (changed())
+                    return NO;
+                asked = YES;
+                return mayReplace(place);
+            });
+        NSData *data = written || asked ? nil : [model dataRepresentation];
+        if (data)
+            written = TSSpreadCombinePutPDFData(data, url, mayReplace);
     }
     if (written)
         TSAnnotationNoteFullSave(model, generation);
