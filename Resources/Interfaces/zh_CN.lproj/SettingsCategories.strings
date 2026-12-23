@@ -264,6 +264,7 @@
 "catalog.preview.0.5.note" = "页面放大后比窗口宽时，左右方向键也会翻页，而不是横向滚动。";
 "catalog.preview.0.6.title" = "链接预览";
 "catalog.preview.0.8.title" = "在链接预览中显示页码";
+"catalog.preview.0.10.title" = "将文本中的URL、电话号码等变为链接";
 "catalog.preview.0.7.title" = "进入全屏幕时保持放大率、显示样式和分割状态";
 "catalog.preview.1.0.title" = "页面方向";
 "catalog.preview.1.1.title" = "将第一页单独显示为封面";

@@ -72,6 +72,7 @@
 #import "TSPreviewWindowFocus.h"
 #import "TSPreviewSplitDivider.h"
 #import "TSPreviewAutoscroll.h"
+#import "TSPreviewDetectedLinks.h"
 #import "TSMagnificationFieldWatcher.h"
 
 // PDFView's own handling of a link click, which delegates may replace (see PDFView.h).
@@ -10551,6 +10552,7 @@ else
     if (self.myDocument && self.displayBox != self.myDocument.previewDisplayBox)
         self.displayBox = self.myDocument.previewDisplayBox;
     TSPreviewSetDocument(self, ^{ [super setDocument:document]; });
+    TSPreviewApplyDetectedLinks(self);
     // A new document view: the outlines go over its pages.
     [self updateBoxOutlines];
     [TSPreviewScrollerKeeper installInView:self];
@@ -10677,6 +10679,7 @@ else
 - (void)previewAppearanceDefaultsChanged:(NSNotification *)notification
 {
     if (TSPreferenceProfileIsApplying()) return;
+    TSPreviewApplyDetectedLinks(self);
     [self updateDarkModeInversion];
 }
 

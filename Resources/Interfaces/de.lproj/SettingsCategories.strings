@@ -264,6 +264,7 @@
 "catalog.preview.0.5.note" = "Auch wenn eine vergrößerte Seite breiter als das Fenster ist, blättern die Pfeiltasten links und rechts um, statt seitlich zu scrollen.";
 "catalog.preview.0.6.title" = "Link-Popups";
 "catalog.preview.0.8.title" = "Seitenzahl in Link-Popups anzeigen";
+"catalog.preview.0.10.title" = "URLs, Telefonnummern usw. im Text als Links behandeln";
 "catalog.preview.0.7.title" = "Vergrößerung, PDF-Darstellung und Teilung beim Wechsel ins Vollbild beibehalten";
 "catalog.preview.1.0.title" = "Seitenrichtung";
 "catalog.preview.1.1.title" = "Erste Seite einzeln als Deckblatt anzeigen";

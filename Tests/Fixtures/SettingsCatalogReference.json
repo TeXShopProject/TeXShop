@@ -1546,6 +1546,14 @@
       },
       {
        "kind": "switch",
+       "title": "文中のURLや電話番号などをリンクにする",
+       "on": true,
+       "src": [
+        "new:preview-detected-links"
+       ]
+      },
+      {
+       "kind": "switch",
        "title": "フルスクリーンにするとき、倍率・ページレイアウト・分割状態を保つ",
        "src": [
         "preview-full-screen-keeps-display-button"

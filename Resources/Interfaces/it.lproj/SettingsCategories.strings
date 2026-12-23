@@ -264,6 +264,7 @@
 "catalog.preview.0.5.note" = "Anche quando una pagina ingrandita è più larga della finestra, i tasti freccia sinistra e destra cambiano pagina invece di scorrere in orizzontale.";
 "catalog.preview.0.6.title" = "Popup dei collegamenti";
 "catalog.preview.0.8.title" = "Mostra il numero di pagina nei popup dei collegamenti";
+"catalog.preview.0.10.title" = "Trasforma in collegamenti gli URL, i numeri di telefono ecc. nel testo";
 "catalog.preview.0.7.title" = "Mantieni ingrandimento, vista documento e divisione passando a tutto schermo";
 "catalog.preview.1.0.title" = "Direzione delle pagine";
 "catalog.preview.1.1.title" = "Mostra la prima pagina da sola come copertina";

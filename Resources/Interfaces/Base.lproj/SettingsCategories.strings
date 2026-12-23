@@ -264,6 +264,7 @@
 "catalog.preview.0.5.note" = "Also when a zoomed page is wider than the window, the left and right arrow keys turn the page instead of scrolling sideways.";
 "catalog.preview.0.6.title" = "Link Popups";
 "catalog.preview.0.8.title" = "Show page number in link popups";
+"catalog.preview.0.10.title" = "Turn URLs, phone numbers, etc. in the text into links";
 "catalog.preview.0.7.title" = "Keep magnification, display format and split when entering full screen";
 "catalog.preview.1.0.title" = "Page direction";
 "catalog.preview.1.1.title" = "Show first page alone as cover";
