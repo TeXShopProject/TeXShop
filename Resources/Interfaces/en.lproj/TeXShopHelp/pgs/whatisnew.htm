@@ -13,6 +13,93 @@
 <main id="content" class="wide">
 <h1>What's new?</h1>
 <P>
+<P><h5>TeXShop Changes 6.01</h5></P>
+<h4>Main changes</h4>
+<ul>
+<li><strong>LaTeX Panel:</strong> the LaTeX Panel has been redesigned, and its buttons can be customized in Settings › LaTeX Panel.</li>
+<li><strong>Page Box:</strong> Preview › Page Box shows the MediaBox, CropBox, BleedBox, TrimBox and ArtBox as outlines, and chooses which of them the Preview displays.</li>
+<li><strong>Combined Spreads:</strong> Preview › Open Combined Spreads joins a spread into one page, side by side or top to bottom, so that a picture across the spread can be displayed as one, without a gap.</li>
+<li><strong>Show in Finder button:</strong> the console has a new <code>.log</code> button that reveals the log file in the Finder, and a Show in Finder button can be added to the toolbar of the source and Preview windows.</li>
+<li><strong>Customizable file drops:</strong> the text inserted when a file is dropped onto the source can be configured per extension.</li>
+</ul>
+<h4>Preview</h4>
+<ul>
+<li>Added Preview › Page Box, which shows the MediaBox, CropBox, BleedBox, TrimBox and ArtBox of the pages as outlines, and chooses which of them the Preview displays.</li>
+<li>Source › Font › Bigger and Smaller now zoom the PDF in and out while the Preview has keyboard focus. Suggested by Peter Dyballa.</li>
+<li>Illustrator files saved with “Create PDF Compatible File” can now be displayed in the Preview as PDF.</li>
+<li>Preview › Drawer now shows a checkmark while the drawer is open, and the Drawer button of the toolbar indicates the side on which the drawer opens. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/102">#102</a>).</li>
+<li>Added Preview › Open Combined Spreads, which joins a spread into one page, side by side or top to bottom, and opens it in a new window, so that a picture across the spread can be displayed as one, without a gap. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/81">#81</a>).</li>
+<li>Added Turn URLs, phone numbers, etc. in the text into links to Settings › Preview. When it is off, only the links in the PDF can be clicked. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/120">#120</a>).</li>
+</ul>
+<h4>Toolbar</h4>
+<ul>
+<li>The plain TeX, LaTeX and other typesetting buttons of the toolbar are now rendered sharply on Retina displays and support Dark Mode. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/98">#98</a>).</li>
+<li>LaTeX Panel and Matrix Panel buttons can now be added to the toolbar of the source window and of the single window of the source and the Preview.</li>
+<li>Added File › Show in Finder, which reveals the file of the window in the Finder. A corresponding toolbar button is also available. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/106">#106</a>).</li>
+</ul>
+<h4>LaTeX Panel</h4>
+<ul>
+<li>Redesigned the LaTeX Panel. It now contains more kinds of buttons by default, many of which offer alternative glyphs and related commands, and its contents can be freely customized in Settings › LaTeX Panel. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/100">#100</a>).</li>
+</ul>
+<h4>Macros</h4>
+<ul>
+<li>Added a Try It field to the Macro Editor, where macros can be tested without modifying an actual document.</li>
+</ul>
+<h4>Source</h4>
+<ul>
+<li>LaTeX-aware spell checking no longer flags Ancient Greek as misspelled. Reported by <a href="https://github.com/gianlucagorni-stack">gianlucagorni-stack</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/104">#104</a>).</li>
+<li>The text inserted when a file is dropped onto the source can now be configured per extension in Settings › Editor › Dropping Files. Suggested by <a href="https://github.com/zenitani">Seiji Zenitani</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/108">#108</a>).</li>
+<li>⌘← can now be set in Settings › Editor to move first to the end of the indent and then to the start of the line, as in Xcode, or to each in turn, as in VS Code.</li>
+</ul>
+<h4>Console</h4>
+<ul>
+<li>On macOS 26 and later, the buttons of the console are now rounded Liquid Glass buttons. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
+<li>Added a button to the console, labeled <code>.log</code>, that reveals the log file in the Finder. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
+<li>The field at the bottom of the console now displays the responses TeX accepts as keys. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
+<li>The Abort button of the console can now be set in Settings › Console to trash the auxiliary files as well.</li>
+</ul>
+<h4>Changes in behavior from earlier versions</h4>
+<ul>
+<li><strong>Zoom In and Zoom Out:</strong> these commands now step through standard magnifications such as 100, 110, 125, 150 and 200%. Suggested by Peter Dyballa.</li>
+<li><strong>Source font:</strong> new installations now use SF Mono, the font of Xcode and Terminal, at 13 points as the source font.</li>
+<li><strong>Abort Typesetting:</strong> Abort Typesetting (⌃⌥⌘A) has moved from the File menu to the Typeset menu. Suggested by <a href="https://github.com/quark67">quark67</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/109">#109</a>).</li>
+<li><strong>Appearance and FullPath:</strong> the Appearance item of the Preview toolbar and the FullPath item of the source window toolbar now change only their own window. Their defaults are set in Settings › Preview and Settings › General. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/117">#117</a>).</li>
+</ul>
+<h4>Fixes: preview</h4>
+<ul>
+<li>Fixed an issue where a password-protected PDF did not print correctly.</li>
+<li>Fixed an issue where the end of the divider showed through the title bar in the single window of the source and the Preview and in a Preview split side by side. Reported by <a href="https://github.com/MaartenS11">MaartenS11</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/93">#93</a>).</li>
+<li>Fixed an issue on macOS 26 and later where the toolbar items of the single window of the source and the Preview were not placed above their own side.</li>
+<li>Fixed an issue on macOS 26 where Next Page and Previous Page in the Single Page and Double Page displays did not preserve the position on the page, as TeXShop 5.59 does. Reported by <a href="https://github.com/lsusanka">lsusanka</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/96">#96</a>).</li>
+<li>Fixed an issue where the Magnification field of the single window did not display or set the magnification of the part of a split Preview in use. Reported by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/101">#101</a>).</li>
+<li>Fixed an issue on macOS 27 where right-clicking the title of a Preview window did not display the folders that contain the file. Reported by R. Vijay Krishna.</li>
+<li>Fixed an issue where commands of the Preview menu in the Experiment affected the document window behind the panels.</li>
+<li>Fixed an issue where TeXShop could crash when a document in the single window of the source and the Preview was closed. Reported by <a href="https://github.com/vjalby">vjalby</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/107">#107</a>).</li>
+<li>Fixed an issue where a hyperref <code>\href{run:…}</code> link in the Preview to a file relative to the PDF failed to open the file. Reported by Manfred Braun and <a href="https://github.com/herbs">herbs</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/111">#111</a>).</li>
+</ul>
+<h4>Fixes: keyboard shortcuts</h4>
+<ul>
+<li>Fixed an issue where the shortcut of Zoom In did not work with a French keyboard layout, and that of Zoom Out with a German one. Reported by Bruno Voisin and Peter Dyballa.</li>
+<li>Fixed an issue where the shortcut of Check Document Now was missing from the menu with a German keyboard layout.</li>
+</ul>
+<h4>Fixes: macros</h4>
+<ul>
+<li>Fixed an issue where Macros › Close Begin/End did not work. Contributed by Ramón Figueroa-Centeno (<a href="https://github.com/TeXShopProject/TeXShop/pull/99">#99</a>).</li>
+<li><code>#SEL#</code>, <code>#INS#</code> and <code>#PASTE#</code> contained in the selected text or the clipboard are now inserted literally by macros, the LaTeX Panel and other features.</li>
+</ul>
+<h4>Fixes: typesetting and external programs</h4>
+<ul>
+<li>Typesetting and the conversion of DVI and other files now detect Ghostscript and other programs installed with Homebrew or MacPorts. Reported by <a href="https://github.com/miccal">miccal</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/97">#97</a>).</li>
+<li>File › Convert TIFF now converts every page of a multipage TIFF file.</li>
+<li>Synchronization from the Preview to an external editor now also searches for the <code>othereditor</code> script in <code>~/Library/TeXShop/bin</code>, and for <code>mate</code> in the Homebrew folders.</li>
+<li>File › Trash Aux Files now reports the files it could not move to the Trash, and the reason. Reported by <a href="https://github.com/gianlucagorni-stack">gianlucagorni-stack</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/105">#105</a>).</li>
+</ul>
+<h4>Bundled tools</h4>
+<ul>
+<li>Updated the bundled Sparkle, which checks for and installs updates, to 2.11.0, which includes security fixes.</li>
+<li>Updated the bundled SyncTeX parser to the latest version in TeX Live.</li>
+</ul>
+
 <P><h5>TeXShop Changes 6.00</h5></P>
 <p>TeXShop 6.00 follows TeXShop 5.59. It adds a new Settings window, LaTeX-aware spell checking, a new Find panel and a status bar, and fixes many problems.</p>
 <h4>Main changes</h4>

@@ -62,7 +62,7 @@
 
 \usepackage[all]{hypcap}				% well-positioned anchors for floats
 
-\title{TeXShop Manual \\ Version 6.00}
+\title{TeXShop Manual \\ Version 6.01}
 \author{Yusuke Terada\\[0.5ex]{\normalsize based on the original manual by}\\[0.5ex]Richard Koch}
 
 \begin{document}
@@ -72,7 +72,7 @@
 \setcounter{page}{2}
 
 \section*{Preface}
-This manual describes TeXShop 6.00, a \TeX\ and \LaTeX\ editor and previewer for macOS: installing it,
+This manual describes TeXShop 6.01, a \TeX\ and \LaTeX\ editor and previewer for macOS: installing it,
 writing and typesetting documents, and the features and settings of the program in detail.
 New users should read the first chapters and then turn to the others as they need them.
 Problems and suggestions can be reported at \url{https://github.com/TeXShopProject/TeXShop/issues};
@@ -865,7 +865,7 @@ An engine profile sets all the commands that one way of typesetting needs. Choos
 
 {\bf When a Document Opens} sets how new Preview windows show a document: the \mnu{Default Display Format} (Single Page, Double Page, MultiPage or Double MultiPage), what happens to the magnification \mnu{After resizing the window}, the \mnu{Magnification}, the \mnu{Default Mouse Mode}, the \mnu{Appearance} of the pages (\cref{PreviewAppearanceSection}), whether \mnu{Link Popups} are shown, and, for the formats with two pages side by side, the \mnu{Page direction} and \mnu{Show first page alone as cover}. Magic comment lines in a document take precedence over the last two (\cref{MagicCommentsChapter}), and the reading direction stored in a PDF file over the page direction.
 
-{\bf Display and Navigation} \mnu{Do not turn pages by scrolling} keeps scrolling within the page in the Single Page and Double Page formats. \mnu{Always turn pages with the left and right arrow keys} makes these keys turn pages even when a zoomed page is wider than the window. \mnu{Show page number in link popups} and \mnu{Keep magnification, display format and split when entering full screen} do what they say.
+{\bf Display and Navigation} \mnu{Do not turn pages by scrolling} keeps scrolling within the page in the Single Page and Double Page formats. \mnu{Always turn pages with the left and right arrow keys} makes these keys turn pages even when a zoomed page is wider than the window. \mnu{Show page number in link popups} and \mnu{Keep magnification, display format and split when entering full screen} do what they say. Turn off \mnu{Turn URLs, phone numbers, etc. in the text into links} so that only the links in the PDF, such as those made by hyperref, can be clicked.
 
 {\bf Refresh} With \mnu{Always Watch for PDF Changes by Other Apps} on, the preview reloads as soon as another application, such as an external editor or latexmk, rewrites the PDF file, even while TeXShop is in the background.
 
