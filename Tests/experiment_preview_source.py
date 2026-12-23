@@ -14,7 +14,9 @@ def prelude(root):
     root = Path(root)
     header = (root/'Sources/App/globals.h').read_bytes().decode('latin-1')
     body = (root/'Sources/App/globals.m').read_bytes().decode('latin-1')
-    parts = ['#import <Cocoa/Cocoa.h>']
+    parts = ['#import <Cocoa/Cocoa.h>', '#import <Quartz/Quartz.h>']
+    # Links found in the text have a test of their own (run-preview-detected-links.py); their header takes globals.h.
+    parts.append('static void TSPreviewApplyDetectedLinks(PDFView *view) { (void)view; }')
     for name in ('_NewMouseMode', 'ImageCopyType'):
         match = re.search(r'(typedef\s+)?enum\s+' + name + r'\s*\{.*?\}\s*\w*\s*;', header, re.S)
         assert match, 'globals.h enum ' + name

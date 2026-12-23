@@ -20,7 +20,7 @@ responder = '#import "TSExperimentPanelResponder.h"\n#import "TSDrawerSide.h"\n'
     source[source.index('@interface TSExperimentSourceResponder'):source.index('@end', source.index('@implementation TSExperimentSourceResponder')) + 4]
 source = source[source.index('- (void)updateExperimentColors:'):source.index('- (void)awakeFromNib')]
 pdf = (root/'Sources/Preview/ScrapPDFKitView.m').read_text()
-for header in ['globals.h', 'TSDocument.h', 'TSEncodingSupport.h']:
+for header in ['globals.h', 'TSDocument.h', 'TSEncodingSupport.h', 'TSPreviewDetectedLinks.h']:
     pdf = pdf.replace(f'#import "{header}"', '')
 if args.mutation == 'empty-appearance':
     old = '    if (scroll) return scroll;\n    for (NSView *subview in self.subviews)\n        if ([subview isKindOfClass:NSScrollView.class]) return (NSScrollView *)subview;\n    return nil;\n'
