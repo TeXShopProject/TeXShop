@@ -7,6 +7,7 @@
 #import <PDFKit/PDFKit.h>
 #include <sys/stat.h>
 #include <sys/xattr.h>
+#include <fcntl.h>
 #import "TSSpreadCombine.h"
 #import "TSSpreadCombineJob.h"
 
@@ -319,6 +320,12 @@ int main(int argc, const char *argv[])
         CHECK(!TSSpreadCombinePutPDF(copied, place(@"late.pdf"), appears) && !holds(place(@"late.pdf")), "a file that appeared replaced");
         NSString *state = TSSpreadCombineFileState(place(@"late.pdf"));
         CHECK(state && [state isEqualToString:TSSpreadCombineFileState(place(@"late.pdf"))] && TSSpreadCombineFileState(place(@"none.pdf")) == nil, "file state");
+        struct timespec times[2];
+        stat(place(@"late.pdf").path.fileSystemRepresentation, &info);
+        times[0] = info.st_atimespec; times[1] = info.st_mtimespec;
+        [@"MINE" writeToURL:place(@"late.pdf") atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+        utimensat(AT_FDCWD, place(@"late.pdf").path.fileSystemRepresentation, times, 0);
+        CHECK(![state isEqualToString:TSSpreadCombineFileState(place(@"late.pdf"))], "a change that keeps size and modification time has the same state");
         [@"other" writeToURL:place(@"late.pdf") atomically:YES encoding:NSUTF8StringEncoding error:NULL];
         CHECK(![state isEqualToString:TSSpreadCombineFileState(place(@"late.pdf"))], "a changed file has the same state");
         CHECK(!TSSpreadCombinePutPDF(copied, place(@"late.pdf"), ^BOOL(NSURL *url) { return NO; }) && !holds(place(@"late.pdf")), "a refused file replaced");

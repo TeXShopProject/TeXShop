@@ -535,37 +535,47 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     return NO;
 }
 
-// Without annotations, the combined PDF is saved as pdfTeX wrote it, or with its pages turned by pdfTeX:
-// PDFKit may write it many times larger (combineSpreadsOfKind:). pdfTeX writes no annotation, so one on a
-// page was added in the window; then, and when this fails, PDFKit writes the PDF.
-- (BOOL)writeSpreadCombineResult:(PDFDocument *)model toURL:(NSURL *)url mayReplace:(BOOL (^)(NSURL *))mayReplace
+// The PDF to save for a combined PDF, made in the folder. Without annotations, it is as pdfTeX wrote it, or
+// with its pages turned by pdfTeX: PDFKit may write it many times larger (combineSpreadsOfKind:). pdfTeX
+// writes no annotation, so one on a page was added in the window; then, and when this fails, PDFKit writes it.
+- (NSURL *)spreadCombineResultToSave:(PDFDocument *)model inFolder:(NSURL *)folder
 {
+    BOOL annotated = NO;
     NSUInteger count = model.pageCount;
     NSMutableArray<NSNumber *> *turns = [NSMutableArray arrayWithCapacity:count];
     for (NSUInteger i = 0; i < count; i++) {
         PDFPage *page = [model pageAtIndex:i];
-        if (page == nil || page.annotations.count > 0)
-            return NO;
+        annotated = annotated || page == nil || page.annotations.count > 0;
         [turns addObject:@(((page.rotation % 360) + 360) % 360)];
     }
     BOOL (^changed)(void) = nil;
-    NSURL *file = [self spreadCombineFileOfModel:model changed:&changed];
-    NSURL *folder = file ? TSSpreadCombineNewWorkFolder(NULL) : nil;
-    if (folder == nil)
-        return NO;
+    NSURL *file = annotated ? nil : [self spreadCombineFileOfModel:model changed:&changed];
     // A copy known to be the PDF shown, which nothing changes while it is turned and saved.
     NSURL *copy = [folder URLByAppendingPathComponent:@"shown.pdf"];
-    NSURL *combined = !changed() && TSSpreadCombineCopyPDF(file, copy) && !changed() ? copy : nil, *turned = nil;
-    if (combined && [self spreadCombinePagesTurned]) {
+    if (file && !changed() && TSSpreadCombineCopyPDF(file, copy) && !changed()) {
+        if (![self spreadCombinePagesTurned])
+            return copy;
         NSString *pdftex = TSSpreadCombinePDFTeX(YES);
-        turned = pdftex ? TSSpreadCombineTurnedPDF(combined, turns, pdftex, [self subTaskSearchPath]) : nil;
-        combined = turned;
+        NSURL *turned = pdftex ? TSSpreadCombineTurnedPDF(copy, turns, pdftex, [self subTaskSearchPath]) : nil;
+        if (turned)
+            return turned;
     }
+    NSURL *written = [folder URLByAppendingPathComponent:@"written.pdf"];
+    return [model writeToURL:written] ? written : nil;
+}
+
+- (BOOL)writeSpreadCombineResult:(PDFDocument *)model toURL:(NSURL *)url mayReplace:(BOOL (^)(NSURL *))mayReplace
+{
+    NSURL *folder = TSSpreadCombineNewWorkFolder(NULL);
+    if (folder == nil)
+        return NO;
     NSUInteger generation = TSAnnotationEditGeneration(model);
-    BOOL written = combined && TSSpreadCombinePutPDF(combined, url, mayReplace);
-    if (turned)
-        TSSpreadCombineRemoveWorkFolderOfURL(turned);
-    TSSpreadCombineRemoveWorkFolderOfURL(copy);
+    NSURL *made = [self spreadCombineResultToSave:model inFolder:folder];
+    BOOL written = made && TSSpreadCombinePutPDF(made, url, mayReplace);
+    // A turned PDF is in a folder of its own.
+    if (made)
+        TSSpreadCombineRemoveWorkFolderOfURL(made);
+    TSSpreadCombineRemoveWorkFolderOfURL([folder URLByAppendingPathComponent:@"shown.pdf"]);
     if (written)
         TSAnnotationNoteFullSave(model, generation);
     return written;
@@ -613,7 +623,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
             NSString *now = TSSpreadCombineFileState(place);
             return (now == chosen || [now isEqualToString:chosen ?: @""]) && ![weakSelf spreadCombineRefusesURL:place];
         };
-        BOOL saved = [self writeSpreadCombineResult:model toURL:url mayReplace:mayReplace] || TSAnnotationWriteAllPages(model, url, mayReplace);
+        BOOL saved = [self writeSpreadCombineResult:model toURL:url mayReplace:mayReplace];
         if (!saved) {
             NSAlert *alert = [[NSAlert alloc] init];
             alert.messageText = NSLocalizedString(@"The PDF cannot be saved here.", @"Combine Spreads: a place Save As refuses");

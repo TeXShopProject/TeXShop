@@ -80,7 +80,7 @@ BOOL TSSpreadCombineCopyPDF(NSURL *source, NSURL *copy);
 // a work folder of its own, for TSSpreadCombineRemoveWorkFolderOfURL; nil, with nothing left, on failure.
 NSURL * _Nullable TSSpreadCombineTurnedPDF(NSURL *source, NSArray<NSNumber *> *turns, NSString *pdftex, NSString *searchPath);
 
-// Which file is at a place, and its size and modification time; nil when there is none.
+// Which file is at a place, its size and the times of its last changes; nil when there is none.
 NSString * _Nullable TSSpreadCombineFileState(NSURL *url);
 
 // Puts a copy of a PDF at url, as PDFKit writes one there: a file replaced keeps its permissions, tags and

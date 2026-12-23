@@ -541,8 +541,8 @@ NSString *TSSpreadCombineFileState(NSURL *url)
     struct stat info;
     if (path == NULL || lstat(path, &info) != 0)
         return nil;
-    return [NSString stringWithFormat:@"%d:%llu:%lld:%lld:%ld", info.st_dev, (unsigned long long)info.st_ino, (long long)info.st_size,
-            (long long)info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec];
+    return [NSString stringWithFormat:@"%d:%llu:%lld:%lld.%ld:%lld.%ld", info.st_dev, (unsigned long long)info.st_ino, (long long)info.st_size,
+            (long long)info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec, (long long)info.st_ctimespec.tv_sec, info.st_ctimespec.tv_nsec];
 }
 
 BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *))
@@ -553,9 +553,9 @@ BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *))
     // Copied to the volume of the place first, then put there at once.
     NSFileManager *files = NSFileManager.defaultManager;
     NSURL *folder = [files URLForDirectory:NSItemReplacementDirectory inDomain:NSUserDomainMask appropriateForURL:url create:YES error:NULL];
-    if (folder == nil)
-        return NO;
-    NSURL *copy = [folder URLByAppendingPathComponent:url.lastPathComponent ?: @"PDF.pdf"];
+    // A volume without such a folder: beside the place, under a name of its own.
+    NSURL *copy = [folder ?: url.URLByDeletingLastPathComponent URLByAppendingPathComponent:
+                   [NSString stringWithFormat:@".%@.pdf", NSUUID.UUID.UUIDString]];
     const char *ready = copy.path.fileSystemRepresentation;
     BOOL put = NO;
     if (ready && TSSpreadCombineCopyPDF(pdf, copy)) {
@@ -583,7 +583,10 @@ BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *))
             }
         }
     }
-    [files removeItemAtURL:folder error:NULL];
+    if (folder)
+        [files removeItemAtURL:folder error:NULL];
+    else if (ready)
+        unlink(ready);
     return put;
 }
 
