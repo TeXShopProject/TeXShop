@@ -777,3 +777,15 @@
 "The PDF has changed since it was shown." = "Il PDF è cambiato da quando è stato mostrato.";
 /* Combine Spreads: Save As of a combined PDF refuses the place */
 "The PDF cannot be saved here." = "Impossibile salvare il PDF qui.";
+
+/* Illustrator files shown as PDFs */
+"“%@” cannot be opened as a PDF." = "Impossibile aprire «%@» come PDF.";
+"TeXShop shows Illustrator files that hold PDF content. In Illustrator, “Create PDF Compatible File” in the Illustrator Options when saving keeps it." = "TeXShop mostra i file Illustrator che contengono dati PDF. Per includerli, attiva «Crea file compatibile PDF» nelle opzioni di Illustrator al momento del salvataggio.";
+"The PDF content of “%@” cannot be read." = "Impossibile leggere il contenuto PDF di «%@».";
+"“%@” is an Illustrator file open in TeXShop, or holds one. Choose another name." = "«%@» è un file Illustrator aperto in TeXShop o ne contiene uno. Scegli un altro nome.";
+"“%@” is an Illustrator file shown as a PDF, and TeXShop does not save it." = "«%@» è un file Illustrator mostrato come PDF e TeXShop non lo salva.";
+"An Illustrator file shown as a PDF has no text to change." = "Un file Illustrator mostrato come PDF non contiene testo da modificare.";
+"The conversion would write over “%@”, an Illustrator file open in TeXShop, or a folder that holds one." = "La conversione sovrascriverebbe «%@», un file Illustrator aperto in TeXShop o una cartella che ne contiene uno.";
+
+/* A script asked to read again an Illustrator file shown as a PDF that is missing; %@ is its name */
+"“%@” is not found." = "Impossibile trovare «%@».";

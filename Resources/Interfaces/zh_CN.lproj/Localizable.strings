@@ -769,11 +769,20 @@
 /* Combine Spreads: progress, spreads done and in all */
 "Combining Spreads %lu / %lu" = "正在合并跨页 %lu / %lu";
 /* Combine Spreads: pdfTeX could not write the combined PDF */
-"The combined PDF could not be created." = "无法创建合并的 PDF。";
+"The combined PDF could not be created." = "无法创建合并的PDF。";
 /* Combine Spreads: the PDF was changed on disk after it was shown */
-"The PDF has changed since it was shown." = "PDF 在显示后已更改。";
+"The PDF has changed since it was shown." = "PDF在显示后已更改。";
 /* Combine Spreads: Save As of a combined PDF refuses the place */
-"The PDF cannot be saved here." = "无法将 PDF 存储在此处。";
+"The PDF cannot be saved here." = "无法将PDF存储在此处。";
 
-/* Cancel button */
-"Cancel" = "取消";
+/* Illustrator files shown as PDFs */
+"“%@” cannot be opened as a PDF." = "无法将“%@”作为PDF打开。";
+"TeXShop shows Illustrator files that hold PDF content. In Illustrator, “Create PDF Compatible File” in the Illustrator Options when saving keeps it." = "TeXShop可显示包含PDF内容的Illustrator文件。在Illustrator中存储时，请在“Illustrator选项”中选择“创建PDF兼容文件”。";
+"The PDF content of “%@” cannot be read." = "无法读取“%@”的PDF内容。";
+"“%@” is an Illustrator file open in TeXShop, or holds one. Choose another name." = "“%@”是在TeXShop中打开的Illustrator文件，或包含此类文件的文件夹。请选择其他名称。";
+"“%@” is an Illustrator file shown as a PDF, and TeXShop does not save it." = "“%@”是作为PDF显示的Illustrator文件，TeXShop不会存储它。";
+"An Illustrator file shown as a PDF has no text to change." = "作为PDF显示的Illustrator文件没有可更改的文本。";
+"The conversion would write over “%@”, an Illustrator file open in TeXShop, or a folder that holds one." = "转换会覆盖“%@”，它是在TeXShop中打开的Illustrator文件，或包含此类文件的文件夹。";
+
+/* A script asked to read again an Illustrator file shown as a PDF that is missing; %@ is its name */
+"“%@” is not found." = "找不到“%@”。";

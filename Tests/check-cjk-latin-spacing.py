@@ -73,6 +73,8 @@ for language in ('ja', 'zh_CN'):
         for match in spaced.finditer(text):
             if path.suffix == '.strings' and after_escape(text, match):
                 continue
+            if '.keywords" = ' in text[text.rfind('\n', 0, match.start()) + 1:match.start()]:
+                continue  # words that Search Settings finds, never shown, separated by spaces
             line = text.count('\n', 0, match.start()) + 1
             failures.append(f'{path.relative_to(root)}:{line}: {text[max(0, match.start() - 12):match.end() + 12]!r}')
 
