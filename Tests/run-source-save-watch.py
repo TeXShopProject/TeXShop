@@ -198,7 +198,7 @@ static void ExtWrite(NSString *path, NSString *text, int how){
 - (BOOL)isBeingReplacedIn;
 @end
 // TeXShop's own text files are not opened in these tests (run-texshop-own-files.py).
-typedef NS_ENUM(NSInteger, TSOwnTextFileKind) { TSOwnTextFileNone = 0, TSOwnTextFileSpellingRules, TSOwnTextFileCommandCompletion };
+typedef NS_ENUM(NSInteger, TSOwnTextFileKind) { TSOwnTextFileNone = 0, TSOwnTextFileSpellingRules, TSOwnTextFileCommandCompletion, TSOwnTextFileLaTeXPanel };
 static TSOwnTextFileKind TSOwnTextFileForURL(NSURL *url) { return TSOwnTextFileNone; }
 static TSOwnTextFileKind TSRecordedOwnTextFileKind(NSURL *url) { return TSOwnTextFileNone; }
 static void TSRecordOwnTextFileKind(NSURL *url, TSOwnTextFileKind kind) {}
