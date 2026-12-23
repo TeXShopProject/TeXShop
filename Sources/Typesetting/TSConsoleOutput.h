@@ -71,6 +71,22 @@ static inline BOOL TSWriteConsoleInput(NSFileHandle *handle, NSData *data, NSErr
 // ↩⃣ rises above the area the field editor draws in, and its top edge was cut off
 // while the empty field had the keyboard. All keys get the smaller size, so that
 // their frames stay alike.
+//
+// The font places the frame around the middle of its character, so the frames of
+// ↩⃣, s⃣ and i⃣ would be at different heights. Each key is moved up or down so that
+// its frame is centred on the capital letters of the text, whatever the font is.
+static inline CGFloat TSConsoleKeyBaselineOffset(NSString *key, NSFont *keyFont, NSFont *textFont)
+{
+    NSAttributedString *text = [[NSAttributedString alloc] initWithString:key attributes:@{NSFontAttributeName: keyFont}];
+    CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
+    if (line == NULL)
+        return 0;
+    // The frame encloses the character, so the outline of the line is that of the frame.
+    CGRect frame = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
+    CFRelease(line);
+    return CGRectIsEmpty(frame) ? 0 : textFont.capHeight / 2 - CGRectGetMidY(frame);
+}
+
 static inline NSAttributedString *TSConsolePlaceholderWithSmallerKeys(NSString *placeholder, NSFont *font)
 {
     if (placeholder.length == 0 || [placeholder rangeOfString:@"\u20E3"].location == NSNotFound)
@@ -82,9 +98,29 @@ static inline NSAttributedString *TSConsolePlaceholderWithSmallerKeys(NSString *
     [placeholder enumerateSubstringsInRange:NSMakeRange(0, placeholder.length) options:NSStringEnumerationByComposedCharacterSequences
         usingBlock:^(NSString *character, NSRange range, NSRange enclosingRange, BOOL *stop) {
             if ([character rangeOfString:@"\u20E3"].location != NSNotFound)
-                [text addAttribute:NSFontAttributeName value:keyFont range:range];
+                [text addAttributes:@{NSFontAttributeName: keyFont,
+                    NSBaselineOffsetAttributeName: @(TSConsoleKeyBaselineOffset(character, keyFont, textFont))} range:range];
         }];
     return text;
+}
+
+// The moved keys make their line taller. Where the field has just the room for two
+// lines, the lines keep the height they have without the moves, so that a wrapped
+// placeholder keeps its second line. Larger text shows one line in any case, and
+// the taller line leaves room for the top edges of the keys.
+static inline void TSShowConsolePlaceholder(NSTextField *field, NSAttributedString *placeholder)
+{
+    NSMutableAttributedString *text = [placeholder mutableCopy];
+    NSRange whole = NSMakeRange(0, text.length);
+    [text removeAttribute:NSBaselineOffsetAttributeName range:whole];
+    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+    style.maximumLineHeight = text.size.height;
+    text = [placeholder mutableCopy];
+    [text addAttribute:NSParagraphStyleAttributeName value:style range:whole];
+    field.placeholderAttributedString = text;
+    CGFloat oneLine = [field.cell cellSizeForBounds:NSMakeRect(0, 0, 10000, 10000)].height;
+    if (oneLine + style.maximumLineHeight > NSHeight(field.bounds))
+        field.placeholderAttributedString = placeholder;
 }
 
 // Moving the focus away from the input field, for example to select output,
@@ -95,7 +131,7 @@ static inline void TSConfigureConsoleInput(NSTextField *field)
     [(NSTextFieldCell *)field.cell setSendsActionOnEndEditing:NO];
     NSAttributedString *placeholder = TSConsolePlaceholderWithSmallerKeys(field.placeholderString, field.font);
     if (placeholder != nil)
-        field.placeholderAttributedString = placeholder;
+        TSShowConsolePlaceholder(field, placeholder);
 }
 
 // Return in the console output answers TeX as Return in an empty input field
