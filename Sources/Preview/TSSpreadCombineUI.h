@@ -53,8 +53,9 @@ NSMenu *TSSpreadCombineSubmenu(void);
 void TSInstallSpreadCombineMenu(NSMenu * _Nullable mainMenu);
 
 // The pages of a PDF shown in a Preview, for TSSpreadCombineSheets: the boxes and turns as the model
-// shows them, the MediaBox and turn of each page as the PDF written from the model (input) has them.
-// NO when the written PDF does not have the pages of the model.
+// shows them, the MediaBox and turn of each page as the PDF given to pdfTeX (input) has them: the PDF the
+// model was read from, whose pages may be turned since, or one written from the model.
+// NO when that PDF does not have the pages of the model.
 BOOL TSSpreadCombineReadPages(PDFDocument *model, PDFDisplayBox box, NSURL *input, TSSpreadCombinePage *pages);
 
 NS_ASSUME_NONNULL_END

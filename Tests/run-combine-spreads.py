@@ -17,7 +17,9 @@ the order of a pair swapped) must fail.
 Needs pdftex (TeX Live). Prints PASS or FAIL lines; exits 1 on failure.
 """
 import os, re, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Lock
 
 ROOT = Path(__file__).resolve().parent.parent
 PREVIEW = ROOT / 'Sources/Preview'
@@ -98,16 +100,20 @@ def main():
                             cases.append((direction, cover, rtl, box, turns, 'all'))
         cases += [('lr', '1', '0', 'crop', turn_sets[1], '2'), ('tb', '0', '1', 'crop', turn_sets[2], '1')]
         counter = 0
+        lock = Lock()
 
-        def combine(case, mutate=None):
+        def combine(case, mutate=None, written=False):
             nonlocal counter
-            counter += 1
+            with lock:
+                counter += 1
+                number = counter
             direction, cover, rtl, box, turns, pair = case
-            job = temp / f'job{counter}'
+            job = temp / f'job{number}'
             job.mkdir()
             shutil.copy(source, job / 'source.pdf')
+            env = dict(os.environ, COMBINE_WRITTEN='1') if written else None
             r = run([str(probe), 'make', str(job / 'source.pdf'), direction, cover, rtl, box, turns, pair,
-                     str(job / 'input.pdf'), str(job / 'job.tex'), str(job / 'layout.json')], job)
+                     str(job / 'input.pdf'), str(job / 'job.tex'), str(job / 'layout.json')], job, env)
             if r.returncode:
                 return f'make: {r.stdout.strip()} {r.stderr.strip()}'
             if mutate:
@@ -132,14 +138,17 @@ def main():
             return None if v.returncode == 0 else v.stdout.strip()[-600:]
 
         passed = 0
-        for case in cases:
-            problem = combine(case)
+        # As the app does with the file the Preview read; the last ones with the PDF written by PDFKit.
+        work = [(case, False) for case in cases] + [(case, True) for case in cases[::9]]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            problems = list(pool.map(lambda w: combine(w[0], None, w[1]), work))
+        for (case, written), problem in zip(work, problems):
             if problem:
                 failures += 1
-                print('FAIL', ' '.join(case), '\n   ', problem.replace('\n', '\n    '))
+                print('FAIL', ' '.join(case), 'written by PDFKit' if written else '', '\n   ', problem.replace('\n', '\n    '))
             else:
                 passed += 1
-        print(f'{passed} of {len(cases)} cases combine the pages as they are seen')
+        print(f'{passed} of {len(work)} cases combine the pages as they are seen')
 
         def shift(text):   # the first placement moved by 1 bp
             return re.sub(r'(re W n \S+ \S+ \S+ \S+ )(\S+)', lambda m: m.group(1) + f'{float(m.group(2)) + 1:.5f}', text, count=1)

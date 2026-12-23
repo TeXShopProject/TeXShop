@@ -206,10 +206,9 @@ BOOL TSSpreadCombineReadPages(PDFDocument *model, PDFDisplayBox box, NSURL *inpu
         NSRect shownMedia = [page boundsForBox:kPDFDisplayBoxMediaBox];
         NSInteger fileTurn = ((CGPDFPageGetRotationAngle(filePage) % 360) + 360) % 360;
         NSInteger shownTurn = ((page.rotation % 360) + 360) % 360;
-        // The written PDF has the pages of the model: the same MediaBox, turned as they are seen.
+        // The PDF has the pages of the model: the same MediaBox. Its turns may be others than those seen.
         good = fabs(CGRectGetMinX(media) - NSMinX(shownMedia)) <= 0.01 && fabs(CGRectGetMinY(media) - NSMinY(shownMedia)) <= 0.01 &&
-            fabs(CGRectGetWidth(media) - NSWidth(shownMedia)) <= 0.01 && fabs(CGRectGetHeight(media) - NSHeight(shownMedia)) <= 0.01 &&
-            fileTurn == shownTurn;
+            fabs(CGRectGetWidth(media) - NSWidth(shownMedia)) <= 0.01 && fabs(CGRectGetHeight(media) - NSHeight(shownMedia)) <= 0.01;
         pages[i].mediaBox = media;
         pages[i].fileTurn = fileTurn;
         pages[i].shownBox = TSPageBoxEffectiveBounds(page, box);
