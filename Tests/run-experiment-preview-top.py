@@ -34,7 +34,7 @@ if args.mutation:
     old, new = MUTATIONS[args.mutation]
     assert pdf.count(old) == 1, args.mutation
     pdf = pdf.replace(old, new)
-for header in ['globals.h', 'TSDocument.h', 'TSEncodingSupport.h']:
+for header in ['globals.h', 'TSDocument.h', 'TSEncodingSupport.h', 'TSPreviewDetectedLinks.h']:
     pdf = pdf.replace(f'#import "{header}"', '')
 pdf = pdf.replace('#import "TSPreviewAppearance.h"', (root/'Sources/Preview/TSPreviewAppearance.h').read_text())
 pdf = experiment_preview_prelude(root) + pdf
