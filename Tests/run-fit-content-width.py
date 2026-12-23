@@ -89,6 +89,8 @@ program = r'''
 #import "TSPreviewScrollerKeeper.h"
 #import "TSPreviewAppearance.h"
 #import "TSPreviewHorizontalPosition.h"
+// Links found in the text have a test of their own (run-preview-detected-links.py).
+static void TSPreviewApplyDetectedLinks(PDFView *view) { (void)view; }
 #import "TSPageBoxGeometry.h"
 ZOOMHEADER
 #define PDF_MAX_SCALE 2000

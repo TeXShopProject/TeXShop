@@ -40,6 +40,8 @@ static inline BOOL TSContentAllMeasured(PDFDocument *document, PDFDisplayBox box
 static NSInteger screenUpdates=0;
 #define NSDisableScreenUpdates() (screenUpdates++)
 #define NSEnableScreenUpdates() (screenUpdates--)
+// Links found in the text have a test of their own (run-preview-detected-links.py).
+static void TSPreviewApplyDetectedLinks(PDFView *view) { (void)view; }
 #import "HideView.h"
 // Exercise the production close/order methods without displaying a real window.
 @interface WindowOrdering:NSObject
