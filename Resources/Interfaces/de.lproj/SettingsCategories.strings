@@ -258,8 +258,8 @@
 "catalog.preview.0.9.system" = "System";
 "catalog.preview.0.9.light" = "Hell";
 "catalog.preview.0.9.dark" = "Dunkel";
-"catalog.preview.0.4.title" = "Beim Scrollen nicht umblättern";
-"catalog.preview.0.4.note" = "Bei „Einzelseite“ und „Doppelseite“ hält das Scrollen mit dem Mausrad oder dem Trackpad am oberen und unteren Rand der Seite an.";
+"catalog.preview.0.4.title" = "Beim Scrollen umblättern";
+"catalog.preview.0.4.note" = "Wenn dies ausgeschaltet ist, hält das Scrollen mit dem Mausrad oder dem Trackpad bei „Einzelseite“ und „Doppelseite“ am oberen und unteren Rand der Seite an.";
 "catalog.preview.0.5.title" = "Mit den Pfeiltasten links und rechts immer umblättern";
 "catalog.preview.0.5.note" = "Auch wenn eine vergrößerte Seite breiter als das Fenster ist, blättern die Pfeiltasten links und rechts um, statt seitlich zu scrollen.";
 "catalog.preview.0.6.title" = "Link-Popups";

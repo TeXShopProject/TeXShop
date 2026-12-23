@@ -297,7 +297,14 @@ int main(int argc,char **argv){@autoreleasepool{
  for(NSArray<NSString *> *entry in reviewedCases){
   NSString *category=entry[0],*key=entry[1];id cell=[owner valueForKey:entry[2]];Check(cell!=nil,@"Refresh fixture names a real outlet");
   id original=[TSIsolatedAppKitDefaults objectForKey:key];BOOL wanted=![[cell valueForKey:@"state"] boolValue];
-  [TSIsolatedAppKitDefaults setBool:wanted forKey:key];NSDictionary *baseline=[TSIsolatedAppKitDefaults dictionaryRepresentation];
+  // Turn pages by scrolling shows the opposite of the value it stores.
+  BOOL opposite=[key isEqual:@"NoScrollPageTurn"];
+  if(opposite){
+   Check([[cell valueForKey:@"state"]boolValue],@"Turn pages by scrolling is on by default");
+   [cell setState:NSControlStateValueOff];[owner scrollPageTurnChanged:cell];Check([TSIsolatedAppKitDefaults boolForKey:key],@"Turning off Turn pages by scrolling stops scrolling at the edge");
+   [cell setState:NSControlStateValueOn];[owner scrollPageTurnChanged:cell];Check(![TSIsolatedAppKitDefaults boolForKey:key],@"Turning on Turn pages by scrolling lets scrolling turn pages");
+  }
+  [TSIsolatedAppKitDefaults setBool:opposite?!wanted:wanted forKey:key];NSDictionary *baseline=[TSIsolatedAppKitDefaults dictionaryRepresentation];
   [owner updateSettingsCategory:[category isEqual:@"general"]?@"documents":@"general" fromDefaults:TSIsolatedAppKitDefaults];
   Check([[cell valueForKey:@"state"]boolValue]!=wanted,@"Unrelated category refresh preserves this category's controls");
   [owner updateSettingsCategory:category fromDefaults:TSIsolatedAppKitDefaults];

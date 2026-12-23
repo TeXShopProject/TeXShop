@@ -324,7 +324,7 @@ static PDFSelection *TSSelectionInDocument(PDFSelection *selection, PDFDocument 
 {
     // The link popup takes the place of PDFKit's "Go to page" tool tip (#17).
     if (self == [MyPDFKitView class]) TSLinkPreviewInstallToolTipFilter();
-    // Notes the scroll being handled, for "Do not turn pages by scrolling".
+    // Notes the scroll being handled, for "Turn pages by scrolling".
     if (self == [MyPDFKitView class]) TSScrollPageTurnInstallMonitor();
 }
 
@@ -3412,7 +3412,7 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     if (isfinite(origin) && fabs(origin - x) > 0.5) TSPreviewScrollHorizontally(scroll, origin);
 }
 
-// "Do not turn pages by scrolling" (NoScrollPageTurnKey): in single and double page
+// "Turn pages by scrolling" turned off (NoScrollPageTurnKey): in single and double page
 // display, scrolling with the mouse wheel or the trackpad stops at the edge of the page.
 // While it handles a scroll, PDFKit turns the page by asking the view to perform
 // goToNextPage: or goToPreviousPage: after a delay. Only a page turn asked for while
