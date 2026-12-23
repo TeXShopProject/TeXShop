@@ -418,7 +418,7 @@ enum { OgreLfNewlineCharacter = 0 };
 - (BOOL)takeEncoding:(NSStringEncoding *)encoding chosenForURL:(NSURL *)url { return NO; }
 @end
 // TeXShop's own text files have their own test (run-texshop-own-files.py); only their rule is used here.
-typedef NS_ENUM(NSInteger, TSOwnTextFileKind) { TSOwnTextFileNone = 0, TSOwnTextFileSpellingRules, TSOwnTextFileCommandCompletion };
+typedef NS_ENUM(NSInteger, TSOwnTextFileKind) { TSOwnTextFileNone = 0, TSOwnTextFileSpellingRules, TSOwnTextFileCommandCompletion, TSOwnTextFileLaTeXPanel };
 static TSOwnTextFileKind TSOwnTextFileForURL(NSURL *url) { return TSOwnTextFileNone; }
 static TSOwnTextFileKind TSRecordedOwnTextFileKind(NSURL *url) { return TSOwnTextFileNone; }
 static NSStringEncoding gUnmarked;
@@ -695,14 +695,30 @@ int main(int argc, char **argv) { @autoreleasepool {
  NSStringEncoding L9 = NSISOLatin9StringEncoding;
 
  // Under ThreadSanitizer: another process reads the file under coordination again and again, which asks the document to
- // save on the file presenter queue, while the main thread starts and cancels choices.
+ // save on the file presenter queue, and so do requests made here, while the main thread starts and cancels choices.
  if (argc > 2 && !strcmp(argv[2], "stress")) {
   TSDocument *d = OpenAs(TSAutosavingDocument.class, @"stress.tex", Latin1("cafe\n"), L1);
   [[NSDocumentController sharedDocumentController] addDocument:d];
   NSTask *reader = Launch(@[@"read-coordinated", PathFor(@"stress.tex"), @"3000"]);
   int choices = 0;
+  // Requests one after another on the queue of the file presenter as well, each when the one before is answered: those of
+  // the reader alone seldom come just as a choice begins or ends.
+  __block _Atomic(BOOL) stop = NO;
+  dispatch_group_t asking = dispatch_group_create();
+  dispatch_group_async(asking, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+   while (!stop) { @autoreleasepool {
+    dispatch_semaphore_t answered = dispatch_semaphore_create(0);
+    [d.presentedItemOperationQueue addOperationWithBlock:^{
+     [d savePresentedItemChangesWithCompletionHandler:^(NSError *error) { dispatch_semaphore_signal(answered); }];
+    }];
+    dispatch_semaphore_wait(answered, DISPATCH_TIME_FOREVER);
+   }}
+  });
   while (reader.running && choices < 600) { Choose(d, MR, @[@2]); choices++; }
   int status = Reap(reader, 30);
+  stop = YES;
+  for (int i = 0; i < 1000 && dispatch_group_wait(asking, DISPATCH_TIME_NOW); i++) Pump(.01);
+  Check(dispatch_group_wait(asking, DISPATCH_TIME_NOW) == 0, @"stress: the last request is answered");
   Pump(.2);
   Check(status == 0, [NSString stringWithFormat:@"stress: the reader ends (%d)", status]);
   Check(gPresenterSavesDeclined > 0 && gPresenterSavesDone > 0 && gPresenterSavesDeclined + gPresenterSavesDone == gPresenterSaveRequests,

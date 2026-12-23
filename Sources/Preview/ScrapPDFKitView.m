@@ -46,6 +46,7 @@
 #import "TSPreviewAppearance.h"
 #import "TSPreviewWindowFocus.h"
 #import "TSPreviewAutoscroll.h"
+#import "TSPreviewDetectedLinks.h"
 #import "TSExperimentTheme.h"
 #import "TSMagnifyingGlass.h"
 #import "TSFontKeyZoom.h"
@@ -252,6 +253,7 @@ static const NSInteger TSExperimentToolCount = 4;
 
 - (void)experimentDefaultsChanged:(NSNotification *)notification
 {
+    TSPreviewApplyDetectedLinks(self);
     [self updateExperimentAppearance:notification];
     [self syncExperimentToolSelection];
 }
@@ -275,6 +277,7 @@ static const NSInteger TSExperimentToolCount = 4;
     [self clearExperimentSelection];
     [self hideExperimentMagnifier];
     TSPreviewSetDocument(self, ^{ [super setDocument:document]; });
+    TSPreviewApplyDetectedLinks(self);
     [self updateExperimentAppearance:nil];
     // PDFKit may create its document scroll view on the following run-loop turn.
     __weak ScrapPDFKitView *weakSelf = self;

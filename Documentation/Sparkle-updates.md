@@ -1,6 +1,6 @@
 # TeXShopProject updates
 
-TeXShop uses Sparkle 2.11.0, with the framework kept in `Frameworks/Sparkle.framework`. TeXShop 5.59 through 6.01 RC4 shipped Sparkle 2.10.1.
+TeXShop uses Sparkle 2.11.1, with the framework kept in `Frameworks/Sparkle.framework`. TeXShop 5.59 through 6.01 RC4 shipped Sparkle 2.10.1, and 6.01 RC5 shipped 2.11.0.
 
 The feed is https://texshop.app/appcast.xml. It is part of the website deployed from `website/` by the manual **Publish website** GitHub Actions workflow. Edit website sources in this repository, commit and push after review, then run that workflow. GitHub Pages must be configured to use GitHub Actions. Site URL: https://texshop.app/.
 
@@ -16,11 +16,21 @@ Prepare a beta with `--prerelease NOTES.md`, where the notes are the Markdown bo
 
 The new EdDSA public key is embedded in `Resources/Info.plist`. Its private key is stored in the maintainer's login Keychain under account `TeXShopProject`; an owner-only backup is kept outside the repository. Never commit or upload that backup. No signing private key is required for website deployment.
 
-Use the official Sparkle 2.11.0 tools from https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0. The release archive `Sparkle-2.11.0.tar.xz` has SHA-256 `34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e`.
+Use the official Sparkle 2.11.1 tools from https://github.com/sparkle-project/Sparkle/releases/tag/2.11.1. The release archive `Sparkle-2.11.1.tar.xz` has SHA-256 `d1ab0b72bb04127d1bc3c530a65521a69399149c772d18937e4b5a18a73ade98`.
 
 ## Prepare a release
 
 Before every release, including betas and release candidates, check the bundled libraries against upstream as described in [Bundled libraries](Bundled-libraries.md#before-each-release), and update any that have a newer release before building.
+
+Before every final release, bring the bundled documents to its version; none of them changes by itself:
+
+- **Manual:** the version on the title page and in the first sentence of the preface of `DocumentSources/Manual Source/Manual.tex`. Typeset it with XeLaTeX (three times) and copy `Manual.pdf` beside the source and to `Resources/Interfaces/Base.lproj`.
+- **Changes and About This Release:** put the version first in the default `--versions` of `Scripts/build-release-documents.py`, add a “Changes in” section to `About This Release.tex` and change the version in its title, then run the script.
+- **What’s new in the English help:** add the version to `Resources/Interfaces/en.lproj/TeXShopHelp/pgs/whatisnew.htm` and run `Scripts/build-help-indexes.sh en`.
+
+`Tests/test-release-documents.py` fails while the version written in one of these sources is behind the newest release notes. It does not check that the PDF files and the indexes were rebuilt.
+
+The index keeps at most 2000 words of the What’s new page: list only the main changes there, and check it with `Tests/check-whatsnew-index-terms.py`.
 
 1. Build the universal Release application. Run `python3 Scripts/sign-release.py /path/to/TeXShop.app --identity "Developer ID Application: Your Name (TEAMID)"` to sign nested code inside out with secure timestamps, preserving required entitlements but removing `get-task-allow`. Then notarize the ZIP with `xcrun notarytool submit /path/to/TeXShop.zip --keychain-profile TeXShop --wait` and staple the ticket with `xcrun stapler staple /path/to/TeXShop.app`. Check the release on supported macOS versions.
 2. Run `python3 Scripts/prepare-sparkle-release.py /path/to/TeXShop.app /path/to/new-staging-directory --tools /path/to/Sparkle/bin`. The script checks the application's feed, public key, code signature, Gatekeeper assessment and stapled ticket, creates the ZIP, signs and verifies it, and prepares a signed appcast preserving earlier items. It never uploads anything.

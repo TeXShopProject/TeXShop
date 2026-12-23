@@ -264,6 +264,7 @@
 "catalog.preview.0.5.note" = "확대한 페이지가 윈도우보다 넓을 때도 왼쪽·오른쪽 화살표 키로 가로로 스크롤하지 않고 페이지를 넘깁니다.";
 "catalog.preview.0.6.title" = "링크 팝업";
 "catalog.preview.0.8.title" = "링크 팝업에 페이지 번호 표시";
+"catalog.preview.0.10.title" = "본문의 URL, 전화번호 등을 링크로 만들기";
 "catalog.preview.0.7.title" = "전체 화면 시작 시 배율, 보기 형식, 분할 상태 유지";
 "catalog.preview.1.0.title" = "페이지 방향";
 "catalog.preview.1.1.title" = "첫 페이지를 표지로 따로 표시";

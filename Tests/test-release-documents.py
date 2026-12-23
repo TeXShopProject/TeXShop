@@ -29,6 +29,20 @@ def plain_html(text):
 
 
 class ReleaseDocuments(unittest.TestCase):
+    def test_bundled_documents_have_the_version_of_the_newest_notes(self):
+        # None of them changes by itself when a release is prepared.
+        version = max((path.stem for path in (ROOT / 'Documentation/Releases').glob('[0-9]*.md') if '-' not in path.stem),
+                      key=lambda text: [int(part) for part in text.split('.')])
+        sources = ROOT / 'DocumentSources'
+        pages = ROOT / 'Resources/Interfaces/en.lproj/TeXShopHelp/pgs'
+        for path, text in ((sources / 'Manual Source/Manual.tex', rf'\title{{TeXShop Manual \\ Version {version}}}'),
+                           (sources / 'Manual Source/Manual.tex', f'This manual describes TeXShop {version},'),
+                           (sources / 'First Steps Source/About-This-Release/About This Release.tex', rf'\title{{About TeXShop {version}}}'),
+                           (sources / 'ChangesDocument/Changes.tex', rf'\section{{TeXShop {version}}}'),
+                           (pages / 'whatisnew.htm', f'TeXShop Changes {version}<')):
+            with self.subTest(document=path.name, text=text):
+                self.assertIn(text, path.read_text(encoding='utf-8'))
+
     def test_hand_written_copies_contain_every_item(self):
         # The web pages are written by hand; each item of the Markdown notes
         # must appear in the copy of the same language. The What's New help

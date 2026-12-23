@@ -10,12 +10,15 @@ the same items every time. Each width runs in a process of its own, as AppKit ca
 window to the next. The checks also cover the priorities themselves and when they are given. Each rule
 is then broken in turn in the production source, and the test must notice.
 
-The widths are those where AppKit 27.2 oscillates without the priorities; after a major update of
-macOS, run the test with --find-bands to see where they now lie, and check whether the priorities are
-still needed (TeXShop-audit Future Tasks, "new macOS")."""
+The widths are those where AppKit 27.2 oscillates without the priorities. AppKit 27.3 settles without
+them (--find-bands finds no width between 150 and 900 points), while macOS 26 to 27.2 still need them:
+there the first three mutations must be seen as toolbars that do not settle; from macOS 27.3 on, when the
+toolbars settle without the priorities, they must be noticed by the checks of the priorities. After a
+major update of macOS, run the test with --find-bands to see where the widths now lie, and check whether
+the priorities are still needed (TeXShop-audit Future Tasks, "new macOS")."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import argparse, re, subprocess, sys, tempfile
+import argparse, platform, re, subprocess, sys, tempfile
 from source_tree import include_args, source_file
 
 R = Path(__file__).resolve().parents[1]
@@ -44,6 +47,8 @@ MUTATIONS = {
 }
 
 SEEN_IN_THE_SWEEP = {'no priorities', 'rising everywhere', 'standard without a flexible space'}
+# The first macOS whose AppKit settles the toolbars without the priorities.
+SETTLES_WITHOUT_PRIORITIES = (27, 3)
 
 
 def build(tmp, source, name):
@@ -133,6 +138,14 @@ def run():
         count = sum(len(widths) for _, widths in CONFIGS.values())
         print(f'PASS: {len(CONFIGS)} arrangements of items settle at {count} widths around the places where items go to the overflow menu')
         missed = []
+        swept = SEEN_IN_THE_SWEEP
+        if tuple(int(part) for part in platform.mac_ver()[0].split('.')[:2]) >= SETTLES_WITHOUT_PRIORITIES:
+            old, new = MUTATIONS['no priorities']
+            assert source.count(old) == 1, 'no priorities'
+            without = sweep(build(tmp, source.replace(old, new), 'ToolbarOverflowWithout'), home, CONFIGS)
+            if not any('OSCILLATES' in line for _, line in without):
+                swept = set()
+                print(f'NOTE: macOS {platform.mac_ver()[0]} settles the toolbars without the priorities; the mutations are noticed by the checks alone')
         for name, (old, new) in MUTATIONS.items():
             if source.count(old) != 1:
                 print(f'FAIL: mutation "{name}" does not apply')
@@ -142,8 +155,8 @@ def run():
             except subprocess.CalledProcessError as error:
                 print(f'FAIL: mutation "{name}" does not compile: {error.stderr[-500:]}')
                 return 1
-            # The first three must be seen as toolbars that do not settle, not only in the checks.
-            if name in SEEN_IN_THE_SWEEP:
+            # The first three must be seen as toolbars that do not settle, not only in the checks, where AppKit needs the priorities.
+            if name in swept:
                 noticed = any('OSCILLATES' in line for _, line in sweep(mutated, home, CONFIGS))
             else:
                 noticed = checks(mutated, home).returncode != 0

@@ -1,12 +1,12 @@
 # Bundled libraries
 
-Checked against upstream on December 22, 2026. The entries below describe the
+Checked against upstream on December 24, 2026. The entries below describe the
 libraries actually linked by the TeXShop target, not every historical copy kept
 in `3rdparty/`.
 
 | Component | Version | Used files | Upstream |
 | --- | --- | --- | --- |
-| Sparkle | 2.11.0 (2068) | `Frameworks/Sparkle.framework` | [2.11.0](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0) |
+| Sparkle | 2.11.1 (2070) | `Frameworks/Sparkle.framework` | [2.11.1](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.1) |
 | OgreKit | 2.1.12 | `Frameworks/OgreKit.framework` | [2.1.12](https://github.com/sonoisa/OgreKit/tree/2.1.12) |
 | Onigmo | 6.2.0 | Embedded in OgreKit | [6.2.0](https://github.com/k-takata/Onigmo/releases/tag/Onigmo-6.2.0) |
 | zlib | 1.4 | `3rdparty/zlib/libz.a` | [1.4](https://github.com/madler/zlib/releases/tag/v1.4) |

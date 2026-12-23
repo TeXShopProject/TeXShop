@@ -777,3 +777,15 @@
 "The PDF has changed since it was shown." = "표시된 후 PDF가 변경되었습니다.";
 /* Combine Spreads: Save As of a combined PDF refuses the place */
 "The PDF cannot be saved here." = "이 위치에 PDF를 저장할 수 없습니다.";
+
+/* Illustrator files shown as PDFs */
+"“%@” cannot be opened as a PDF." = "‘%@’을(를) PDF로 열 수 없습니다.";
+"TeXShop shows Illustrator files that hold PDF content. In Illustrator, “Create PDF Compatible File” in the Illustrator Options when saving keeps it." = "TeXShop은 PDF 내용이 포함된 Illustrator 파일을 표시합니다. Illustrator에서 저장할 때 Illustrator 옵션의 ‘PDF 호환 파일 만들기’를 켜십시오.";
+"The PDF content of “%@” cannot be read." = "‘%@’의 PDF 내용을 읽을 수 없습니다.";
+"“%@” is an Illustrator file open in TeXShop, or holds one. Choose another name." = "‘%@’은(는) TeXShop에서 열려 있는 Illustrator 파일이거나 그러한 파일이 들어 있는 폴더입니다. 다른 이름을 선택하십시오.";
+"“%@” is an Illustrator file shown as a PDF, and TeXShop does not save it." = "‘%@’은(는) PDF로 표시된 Illustrator 파일이므로 TeXShop에서 저장하지 않습니다.";
+"An Illustrator file shown as a PDF has no text to change." = "PDF로 표시된 Illustrator 파일에는 변경할 텍스트가 없습니다.";
+"The conversion would write over “%@”, an Illustrator file open in TeXShop, or a folder that holds one." = "변환하면 TeXShop에서 열려 있는 Illustrator 파일 또는 그러한 파일이 들어 있는 폴더인 ‘%@’을(를) 덮어쓰게 됩니다.";
+
+/* A script asked to read again an Illustrator file shown as a PDF that is missing; %@ is its name */
+"“%@” is not found." = "‘%@’을(를) 찾을 수 없습니다.";

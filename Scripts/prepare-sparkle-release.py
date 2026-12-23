@@ -123,7 +123,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('app', type=Path)
     parser.add_argument('output', type=Path, help='New staging directory')
-    parser.add_argument('--tools', required=True, type=Path, help='Sparkle 2.11.0 bin directory')
+    parser.add_argument('--tools', required=True, type=Path, help='Sparkle 2.11.1 bin directory')
     parser.add_argument('--replace-existing', action='store_true',
                         help='Replace the existing item for this build version in the staged feed')
     parser.add_argument('--prerelease', type=Path, metavar='NOTES',

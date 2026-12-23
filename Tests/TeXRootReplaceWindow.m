@@ -50,10 +50,13 @@ static NSTimeInterval LongestPause(void (^start)(void), BOOL (^done)(void))
 
 #pragma mark Documents
 
-/// An open document: a text view whose undo manager is its own, as a document's is.
+/// An open document: a text view whose undo manager is its own, as a document's is, in a window as in TeXShop (never
+/// shown). AppKit offers Writing Tools for a text view that has no window as if the pointer were over them, and copies
+/// the whole text for that: some 100 ms on the main thread for 10 MB, which no part of Replace All takes.
 @interface TestDocument : NSObject <NSTextViewDelegate>
 @property (nonatomic, strong) NSTextView *view;
 @property (nonatomic, strong) NSUndoManager *undo;
+@property (nonatomic, strong) NSWindow *window;
 /// The identity of its file as the collector found it, kept while it is open (as TeXShop keeps it).
 @property (nonatomic, strong, nullable) id<NSObject, NSCopying> identifier;
 @end
@@ -90,6 +93,11 @@ static TestDocument *Open(NSString *relative)
     document.undo = [NSUndoManager new];
     document.view = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 500, 400)];
     document.view.layoutManager.allowsNonContiguousLayout = YES;
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:document.view.frame];
+    scroll.documentView = document.view;
+    document.window = [[NSWindow alloc] initWithContentRect:scroll.frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    document.window.releasedWhenClosed = NO;
+    document.window.contentView = scroll;
     document.view.allowsUndo = YES;
     document.view.delegate = document;
     [document.view.textStorage replaceCharactersInRange:NSMakeRange(0, 0) withString:Read(relative)];

@@ -241,6 +241,7 @@ add(TSSettingsCategoryPreview, @"row.catalog.preview.0.4", @"SettingsCategories"
 add(TSSettingsCategoryPreview, @"row.catalog.preview.0.5", @"SettingsCategories", @"catalog.preview.0.5.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.0.5", @"SettingsCategories", @"catalog.preview.0.5.note", TSSettingsSearchWeightDescription);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.0.8", @"SettingsCategories", @"catalog.preview.0.8.title", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryPreview, @"row.catalog.preview.0.10", @"SettingsCategories", @"catalog.preview.0.10.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.0.7", @"SettingsCategories", @"catalog.preview.0.7.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryPreview, @"heading.group.preview.2", @"SettingsCategories", @"group.preview.2.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.2.0", @"SettingsCategories", @"catalog.preview.2.0.title", TSSettingsSearchWeightLabel);

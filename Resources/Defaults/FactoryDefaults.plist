@@ -155,6 +155,8 @@
 	<string>NO</string>
 	<key>LinkPopupPageLabel</key>
 	<string>YES</string>
+	<key>PreviewDetectedLinks</key>
+	<string>YES</string>
 	<key>LineBreakMode</key>
 	<string>1</string>
 	<key>LineNumberEnabled</key>
