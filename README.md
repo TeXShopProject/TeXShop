@@ -8,8 +8,7 @@ The history in this repository begins with an import of Richard Koch's TeXShop 5
 
 ## Release status
 
-- **Current release: TeXShop 6.00**. Download the signed and notarized application from [GitHub Releases](https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.00). Later versions can be installed with the app's built-in automatic updates (Sparkle); prereleases are offered too when Settings › Updates › “Update to prereleases when available” is on. The changes are listed in the 6.00 release notes ([English](Documentation/Releases/6.00.md), [Japanese](Documentation/Releases/6.00-ja.md)) and in [What's New in TeXShop 6](https://texshop.app/whats-new.html).
-- **Release candidate: TeXShop 6.01 RC5**, for testing, from [GitHub Releases](https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01-rc.5). Its changes are listed in the 6.01 release notes ([English](Documentation/Releases/6.01.md), [Japanese](Documentation/Releases/6.01-ja.md)).
+- **Current release: TeXShop 6.01**. Download the signed and notarized application from [GitHub Releases](https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.01). Later versions can be installed with the app's built-in automatic updates (Sparkle); prereleases are offered too when Settings › Updates › “Update to prereleases when available” is on. The changes are listed in the 6.01 release notes ([English](Documentation/Releases/6.01.md), [Japanese](Documentation/Releases/6.01-ja.md)) and in [What's New in TeXShop 6](https://texshop.app/whats-new.html).
 
 The official website is [texshop.app](https://texshop.app/).
 
