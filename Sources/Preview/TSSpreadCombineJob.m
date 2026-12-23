@@ -514,8 +514,8 @@ NSURL *TSSpreadCombineTurnedPDF(NSURL *source, NSArray<NSNumber *> *turns, NSStr
     }
     CGPDFDocumentRelease(file);
     BOOL good = NO;
-    if (sheets && [TSSpreadCombineTeXSource(sheets) writeToURL:[folder URLByAppendingPathComponent:@"job.tex"] atomically:NO
-                                                     encoding:NSUTF8StringEncoding error:NULL]) {
+    NSURL *tex = [folder URLByAppendingPathComponent:@"job.tex"];
+    if (sheets && tex && [TSSpreadCombineTeXSource(sheets) writeToURL:tex atomically:NO encoding:NSUTF8StringEncoding error:NULL]) {
         NSTask *task = TSSpreadCombineTask(pdftex, folder, searchPath);
         task.standardOutput = [NSFileHandle fileHandleWithNullDevice];
         task.standardError = [NSFileHandle fileHandleWithNullDevice];
@@ -535,12 +535,20 @@ NSURL *TSSpreadCombineTurnedPDF(NSURL *source, NSArray<NSNumber *> *turns, NSStr
     return nil;
 }
 
-BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url)
+NSString *TSSpreadCombineFileState(NSURL *url)
+{
+    const char *path = url.path.fileSystemRepresentation;
+    struct stat info;
+    if (path == NULL || lstat(path, &info) != 0)
+        return nil;
+    return [NSString stringWithFormat:@"%d:%llu:%lld:%lld:%ld", info.st_dev, (unsigned long long)info.st_ino, (long long)info.st_size,
+            (long long)info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec];
+}
+
+BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *))
 {
     const char *place = url.path.fileSystemRepresentation;
-    struct stat info;
-    BOOL replaces = place != NULL && lstat(place, &info) == 0;
-    if (place == NULL || (replaces && (!S_ISREG(info.st_mode) || access(place, W_OK) != 0)))
+    if (place == NULL)
         return NO;
     // Copied to the volume of the place first, then put there at once.
     NSFileManager *files = NSFileManager.defaultManager;
@@ -548,14 +556,32 @@ BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url)
     if (folder == nil)
         return NO;
     NSURL *copy = [folder URLByAppendingPathComponent:url.lastPathComponent ?: @"PDF.pdf"];
-    BOOL put = TSSpreadCombineCopyPDF(pdf, copy);
-    if (put && replaces) {
-        put = [files replaceItemAtURL:url withItemAtURL:copy backupItemName:nil options:0 resultingItemURL:NULL error:NULL];
-    } else if (put) {
-        // A new file, with the permissions new files get.
-        mode_t mask = umask(0);
-        umask(mask);
-        put = chmod(copy.path.fileSystemRepresentation, 0666 & ~mask) == 0 && [files moveItemAtURL:copy toURL:url error:NULL];
+    const char *ready = copy.path.fileSystemRepresentation;
+    BOOL put = NO;
+    if (ready && TSSpreadCombineCopyPDF(pdf, copy)) {
+        struct stat old, now;
+        BOOL replaces = lstat(place, &old) == 0;
+        if (replaces) {
+            put = S_ISREG(old.st_mode) && access(place, W_OK) == 0 && mayReplace(url) &&
+                [files replaceItemAtURL:url withItemAtURL:copy backupItemName:nil options:0 resultingItemURL:NULL error:NULL];
+            // The permissions as they were, for the same owner and group only.
+            if (put && lstat(place, &now) == 0 && S_ISREG(now.st_mode)) {
+                if (now.st_gid != old.st_gid && lchown(place, (uid_t)-1, old.st_gid) == 0)
+                    now.st_gid = old.st_gid;
+                if (now.st_uid == old.st_uid && now.st_gid == old.st_gid && (now.st_mode & 0777) != (old.st_mode & 0777))
+                    lchmod(place, old.st_mode & 0777);
+            }
+        } else {
+            // A new file, with the permissions new files get.
+            mode_t mask = umask(0);
+            umask(mask);
+            if (chmod(ready, 0666 & ~mask) == 0 && mayReplace(url)) {
+                put = renamex_np(ready, place, RENAME_EXCL) == 0;
+                // A volume without such a rename: a file that is there is not replaced by this either.
+                if (!put && (errno == ENOTSUP || errno == EINVAL))
+                    put = [files moveItemAtURL:copy toURL:url error:NULL];
+            }
+        }
     }
     [files removeItemAtURL:folder error:NULL];
     return put;
@@ -643,7 +669,9 @@ BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url)
     _pending.length = 0;
     _reported = 0;
     _checking = NO;
-    [NSFileManager.defaultManager removeItemAtURL:[_workFolder URLByAppendingPathComponent:@"job.pdf"] error:NULL];
+    NSURL *failed = [_workFolder URLByAppendingPathComponent:@"job.pdf"];
+    if (failed)
+        [NSFileManager.defaultManager removeItemAtURL:failed error:NULL];
     [self run];
 }
 
@@ -662,6 +690,7 @@ BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url)
     dispatch_group_t reading = dispatch_group_create();
     _reading = reading;
     __weak TSSpreadCombineJob *weakSelf = self;
+    __weak NSTask *weakTask = task;
     // Both pipes are read to their end, so that pdfTeX never waits on a full pipe; only the lines
     // of the progress are kept.
     dispatch_group_enter(reading);
@@ -672,7 +701,7 @@ BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url)
             dispatch_group_leave(reading);
             return;
         }
-        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf takeOutput:data]; });
+        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf takeOutput:data ofTask:weakTask]; });
     };
     dispatch_group_enter(reading);
     errors.fileHandleForReading.readabilityHandler = ^(NSFileHandle *handle) {
@@ -705,9 +734,10 @@ BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url)
     }
 }
 
-- (void)takeOutput:(NSData *)data
+- (void)takeOutput:(NSData *)data ofTask:(NSTask *)task
 {
-    if (self.finished)
+    // Not of a pdfTeX that ended before this one was started.
+    if (self.finished || task == nil || task != _task)
         return;
     [_pending appendData:data];
     const char *bytes = _pending.bytes;

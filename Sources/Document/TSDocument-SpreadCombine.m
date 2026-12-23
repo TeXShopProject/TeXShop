@@ -211,6 +211,26 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         [alert runModal];
 }
 
+// The file the pages of the model are read from: the Preview's own clone of the PDF, or the PDF itself; nil
+// when there is none. changed tells whether that file is no longer the one shown: an overwrite in place
+// changes the change time of the file, even one that keeps its size and modification time. To be asked
+// before and after the file is read.
+- (NSURL *)spreadCombineFileOfModel:(PDFDocument *)model changed:(BOOL (^ __strong *)(void))changed
+{
+    NSURL *clone = TSExternalPDFCloneURL(model);
+    NSString *path = self.loadedPDFPath ?: [self previewPDFPath];
+    BOOL readsFile = model.documentURL.isFileURL && path &&
+        [model.documentURL.path.stringByStandardizingPath isEqualToString:path.stringByStandardizingPath];
+    NSString *shown = self.shownPDFSignature, *shownTime = self.shownPDFChangeTime;
+    *changed = ^BOOL{
+        if (clone || !readsFile)
+            return NO;
+        NSString *time = nil, *state = TSExternalPDFState(path, &time);
+        return !(shown && shownTime && [shown isEqualToString:state ?: @""] && [shownTime isEqualToString:time ?: @""]);
+    };
+    return clone ?: (readsFile ? model.documentURL : nil);
+}
+
 - (void)combineSpreadsOfKind:(TSSpreadCombineKind)kind sender:(id)sender
 {
     CFAbsoluteTime started = CFAbsoluteTimeGetCurrent();
@@ -256,21 +276,11 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
     NSURL *input = [folder URLByAppendingPathComponent:@"input.pdf"];
     // The PDF the Preview read (the name of the source may have changed since).
     NSString *sourcePath = self.loadedPDFPath ?: [self previewPDFPath];
-    // pdfTeX gets the file the pages are read from, as it is: the Preview's own clone of the PDF, or the PDF
-    // itself. Written by PDFKit instead, a PDF may take a minute and become many times larger, on the
-    // macOS versions that write its images uncompressed. The turns given in TeXShop are in the sheets.
-    BOOL readsFile = model.documentURL.isFileURL && sourcePath &&
-        [model.documentURL.path.stringByStandardizingPath isEqualToString:sourcePath.stringByStandardizingPath];
-    NSURL *original = TSExternalPDFCloneURL(model) ?: (readsFile ? model.documentURL : nil);
-    // An overwrite in place changes the change time of the file, even one that keeps its size and
-    // modification time: the file must be the one shown, before and after it is read.
-    NSString *shown = self.shownPDFSignature, *shownTime = self.shownPDFChangeTime;
-    BOOL (^sourceChanged)(void) = ^BOOL{
-        if (!readsFile)
-            return NO;
-        NSString *time = nil, *state = TSExternalPDFState(sourcePath, &time);
-        return !(shown && shownTime && [shown isEqualToString:state ?: @""] && [shownTime isEqualToString:time ?: @""]);
-    };
+    // pdfTeX gets the file the pages are read from, as it is. Written by PDFKit instead, a PDF may take a
+    // minute and become many times larger, on the macOS versions that write its images uncompressed. The
+    // turns given in TeXShop are in the sheets.
+    BOOL (^sourceChanged)(void) = nil;
+    NSURL *original = [self spreadCombineFileOfModel:model changed:&sourceChanged];
     NSMutableData *shownPages = [NSMutableData dataWithLength:count * sizeof(TSSpreadCombinePage)];
     NSArray<TSSpreadCombineSheet *> *(^sheetsOfPages)(NSData *) = ^NSArray<TSSpreadCombineSheet *> *(NSData *pages) {
         return TSSpreadCombineSheets(pages.bytes, count, direction, cover, rightToLeft, all ? NSNotFound : currentPair);
@@ -324,7 +334,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         job.otherInput = ^NSArray<TSSpreadCombineSheet *> *{
             NSMutableData *pages = [NSMutableData dataWithLength:shownPages.length];
             [NSFileManager.defaultManager removeItemAtURL:input error:NULL];
-            if (sourceChanged() || ![model writeToURL:input] || !TSSpreadCombineReadPages(model, box, input, pages.mutableBytes) || sourceChanged())
+            if (model.pageCount != count || sourceChanged() || ![model writeToURL:input] || !TSSpreadCombineReadPages(model, box, input, pages.mutableBytes) || sourceChanged())
                 return nil;
             TSSpreadCombinePage *now = pages.mutableBytes;
             const TSSpreadCombinePage *then = shownPages.bytes;
@@ -538,20 +548,24 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
             return NO;
         [turns addObject:@(((page.rotation % 360) + 360) % 360)];
     }
-    NSURL *combined = TSExternalPDFCloneURL(model) ?: model.documentURL;
-    if (!combined.isFileURL)
+    BOOL (^changed)(void) = nil;
+    NSURL *file = [self spreadCombineFileOfModel:model changed:&changed];
+    NSURL *folder = file ? TSSpreadCombineNewWorkFolder(NULL) : nil;
+    if (folder == nil)
         return NO;
-    NSURL *turned = nil;
-    if ([self spreadCombinePagesTurned]) {
+    // A copy known to be the PDF shown, which nothing changes while it is turned and saved.
+    NSURL *copy = [folder URLByAppendingPathComponent:@"shown.pdf"];
+    NSURL *combined = !changed() && TSSpreadCombineCopyPDF(file, copy) && !changed() ? copy : nil, *turned = nil;
+    if (combined && [self spreadCombinePagesTurned]) {
         NSString *pdftex = TSSpreadCombinePDFTeX(YES);
         turned = pdftex ? TSSpreadCombineTurnedPDF(combined, turns, pdftex, [self subTaskSearchPath]) : nil;
-        if (turned == nil)
-            return NO;
+        combined = turned;
     }
     NSUInteger generation = TSAnnotationEditGeneration(model);
-    BOOL written = mayReplace(url) && TSSpreadCombinePutPDF(turned ?: combined, url);
+    BOOL written = combined && TSSpreadCombinePutPDF(combined, url, mayReplace);
     if (turned)
         TSSpreadCombineRemoveWorkFolderOfURL(turned);
+    TSSpreadCombineRemoveWorkFolderOfURL(copy);
     if (written)
         TSAnnotationNoteFullSave(model, generation);
     return written;
@@ -578,6 +592,8 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         if (directory)
             panel.directoryURL = directory;
         NSURL *url = [panel runModal] == NSModalResponseOK ? panel.URL : nil;
+        // The file the user agreed to replace, or none.
+        NSString *chosen = url ? TSSpreadCombineFileState(url) : nil;
         [panel orderOut:nil];
         if (url == nil)
             return;
@@ -593,7 +609,10 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
         // As annotations are saved: checked before it takes the place of the file, which keeps its
         // permissions; the place is checked once more just before.
         __weak TSDocument *weakSelf = self;
-        BOOL (^mayReplace)(NSURL *) = ^BOOL(NSURL *place) { return ![weakSelf spreadCombineRefusesURL:place]; };
+        BOOL (^mayReplace)(NSURL *) = ^BOOL(NSURL *place) {
+            NSString *now = TSSpreadCombineFileState(place);
+            return (now == chosen || [now isEqualToString:chosen ?: @""]) && ![weakSelf spreadCombineRefusesURL:place];
+        };
         BOOL saved = [self writeSpreadCombineResult:model toURL:url mayReplace:mayReplace] || TSAnnotationWriteAllPages(model, url, mayReplace);
         if (!saved) {
             NSAlert *alert = [[NSAlert alloc] init];

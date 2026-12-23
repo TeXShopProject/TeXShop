@@ -80,10 +80,14 @@ BOOL TSSpreadCombineCopyPDF(NSURL *source, NSURL *copy);
 // a work folder of its own, for TSSpreadCombineRemoveWorkFolderOfURL; nil, with nothing left, on failure.
 NSURL * _Nullable TSSpreadCombineTurnedPDF(NSURL *source, NSArray<NSNumber *> *turns, NSString *pdftex, NSString *searchPath);
 
+// Which file is at a place, and its size and modification time; nil when there is none.
+NSString * _Nullable TSSpreadCombineFileState(NSURL *url);
+
 // Puts a copy of a PDF at url, as PDFKit writes one there: a file replaced keeps its permissions, tags and
 // other attributes, and a file that may not be written, a link or a folder is not replaced. The file is
-// replaced whole or not at all.
-BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url);
+// replaced whole or not at all. mayReplace is asked last, when the copy is ready beside its place; where
+// there was no file then, one that appears is not replaced.
+BOOL TSSpreadCombinePutPDF(NSURL *pdf, NSURL *url, BOOL (^mayReplace)(NSURL *url));
 
 // The first error line of a TeX log, its wrapped lines joined: nil when there is none.
 NSString * _Nullable TSSpreadCombineFirstError(NSString *log);

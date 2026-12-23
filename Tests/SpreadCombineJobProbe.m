@@ -260,6 +260,9 @@ int main(int argc, const char *argv[])
         // The second run outlasts what is told again of the end of the first (two seconds).
         r = Run(FakeTeX(@"otherslow", [needsOther stringByReplacingOccurrencesOfString:@"; cp " withString:@"; sleep 3; cp "]), -1);
         CHECK(r.outcome == TSSpreadCombineSucceeded, "a slow second run: %ld", (long)r.outcome);
+        // Late words of a process the first run left behind are not the progress of the second.
+        r = Run(FakeTeX(@"otherlate", @"[ -f other ] || { (sleep 3; echo TSCOMBINE 1; echo TSCOMBINE 2) & exit 1; }; sleep 3; exit 1\n"), -1);
+        CHECK(r.outcome == TSSpreadCombineFailed && r.progress == 0, "progress of an ended run: %lu", (unsigned long)r.progress);
         r = Run(FakeTeX(@"otherbad", [NSString stringWithFormat:@"[ -f other ] && cp '%@' job.pdf || cp '%@' job.pdf\n", goodPDF, onePage]), -1);
         CHECK(r.outcome == TSSpreadCombineSucceeded && OtherInputAsked == 1, "other input after a bad PDF");
         r = Run(FakeTeX(@"otherfails", @"echo '! bad' > job.log; exit 1\n"), -1);
@@ -292,25 +295,37 @@ int main(int argc, const char *argv[])
         [files createDirectoryAtPath:saves withIntermediateDirectories:YES attributes:nil error:NULL];
         NSURL *(^place)(NSString *) = ^NSURL *(NSString *name) { return [NSURL fileURLWithPath:[saves stringByAppendingPathComponent:name]]; };
         BOOL (^holds)(NSURL *) = ^BOOL(NSURL *url) { return [[NSData dataWithContentsOfURL:url] isEqualToData:bytes]; };
+        BOOL (^yes)(NSURL *) = ^BOOL(NSURL *url) { return YES; };
         mode_t mask = umask(0); umask(mask);
-        CHECK(TSSpreadCombinePutPDF(copied, place(@"new.pdf")) && holds(place(@"new.pdf")), "a new file");
+        CHECK(TSSpreadCombinePutPDF(copied, place(@"new.pdf"), yes) && holds(place(@"new.pdf")), "a new file");
         CHECK(stat(place(@"new.pdf").path.fileSystemRepresentation, &info) == 0 && (info.st_mode & 0777) == (0666 & ~mask), "a new file: mode %o", info.st_mode & 0777);
         const char *old = place(@"old.pdf").path.fileSystemRepresentation;
         [@"old" writeToURL:place(@"old.pdf") atomically:NO encoding:NSUTF8StringEncoding error:NULL];
         setxattr(old, "com.example.tag", "abc", 3, 0, 0);
-        chmod(old, 0640);
-        CHECK(TSSpreadCombinePutPDF(copied, place(@"old.pdf")) && holds(place(@"old.pdf")), "a file replaced");
+        CHECK(lchown(old, (uid_t)-1, getegid()) == 0 && chmod(old, 0640) == 0, "setup of old.pdf");
+        CHECK(TSSpreadCombinePutPDF(copied, place(@"old.pdf"), yes) && holds(place(@"old.pdf")), "a file replaced");
         char tag[8];
         CHECK(stat(old, &info) == 0 && (info.st_mode & 0777) == 0640 && getxattr(old, "com.example.tag", tag, 8, 0, 0) == 3, "its attributes: mode %o", info.st_mode & 0777);
         const char *readOnly = place(@"ro.pdf").path.fileSystemRepresentation;
         [@"old" writeToURL:place(@"ro.pdf") atomically:NO encoding:NSUTF8StringEncoding error:NULL];
         chmod(readOnly, 0444);
-        CHECK(!TSSpreadCombinePutPDF(copied, place(@"ro.pdf")) && !holds(place(@"ro.pdf")), "a read-only file replaced");
+        CHECK(!TSSpreadCombinePutPDF(copied, place(@"ro.pdf"), yes) && !holds(place(@"ro.pdf")), "a read-only file replaced");
         symlink(readOnly, place(@"link.pdf").path.fileSystemRepresentation);
-        CHECK(!TSSpreadCombinePutPDF(copied, place(@"link.pdf")) && lstat(place(@"link.pdf").path.fileSystemRepresentation, &info) == 0 && S_ISLNK(info.st_mode), "a link replaced");
-        CHECK(!TSSpreadCombinePutPDF([NSURL fileURLWithPath:@"/nonexistent.pdf"], place(@"old.pdf")) && holds(place(@"old.pdf")), "a file lost");
-        CHECK(!TSSpreadCombinePutPDF(copied, place(@"no/such.pdf")), "a folder that is not there");
-        CHECK(EntriesOf(saves) == 4, "files left beside: %lu", (unsigned long)EntriesOf(saves));
+        CHECK(!TSSpreadCombinePutPDF(copied, place(@"link.pdf"), yes) && lstat(place(@"link.pdf").path.fileSystemRepresentation, &info) == 0 && S_ISLNK(info.st_mode), "a link replaced");
+        CHECK(!TSSpreadCombinePutPDF([NSURL fileURLWithPath:@"/nonexistent.pdf"], place(@"old.pdf"), yes) && holds(place(@"old.pdf")), "a file lost");
+        CHECK(!TSSpreadCombinePutPDF(copied, place(@"no/such.pdf"), yes), "a folder that is not there");
+        // A file that comes to the place, or changes there, while the PDF is made ready is not replaced.
+        BOOL (^appears)(NSURL *) = ^BOOL(NSURL *url) { [@"mine" writeToURL:url atomically:NO encoding:NSUTF8StringEncoding error:NULL]; return YES; };
+        CHECK(!TSSpreadCombinePutPDF(copied, place(@"late.pdf"), appears) && !holds(place(@"late.pdf")), "a file that appeared replaced");
+        NSString *state = TSSpreadCombineFileState(place(@"late.pdf"));
+        CHECK(state && [state isEqualToString:TSSpreadCombineFileState(place(@"late.pdf"))] && TSSpreadCombineFileState(place(@"none.pdf")) == nil, "file state");
+        [@"other" writeToURL:place(@"late.pdf") atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        CHECK(![state isEqualToString:TSSpreadCombineFileState(place(@"late.pdf"))], "a changed file has the same state");
+        CHECK(!TSSpreadCombinePutPDF(copied, place(@"late.pdf"), ^BOOL(NSURL *url) { return NO; }) && !holds(place(@"late.pdf")), "a refused file replaced");
+        __block BOOL ready = NO;
+        TSSpreadCombinePutPDF([NSURL fileURLWithPath:@"/nonexistent.pdf"], place(@"none.pdf"), ^BOOL(NSURL *url) { ready = YES; return YES; });
+        CHECK(!ready, "asked before the copy is ready");
+        CHECK(EntriesOf(saves) == 5, "files left beside: %lu", (unsigned long)EntriesOf(saves));
 
         // Turning: failures leave nothing.
         TSSpreadCombineRemoveOwnFolders();
