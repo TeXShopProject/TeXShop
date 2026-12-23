@@ -136,7 +136,7 @@ int main(void) { @autoreleasepool {
   NSUInteger unit=(mode.integerValue==kPDFDisplayTwoUp||mode.integerValue==kPDFDisplayTwoUpContinuous)?2:1;
   check(page/unit==native/unit,@"the wheel behaves as in PDFKit alone");
   if(paginated) { check(native!=4,@"Fixture: PDFKit turns the page when the wheel passes the edge"); nativeTurns++; }
-  // On: the wheel stops at the edge in single and double page display.
+  // Turned off (NoScrollPageTurn YES): the wheel stops at the edge in single and double page display.
   context=[NSString stringWithFormat:@"setting on, mode=%@ down=%@",mode,down];
   [SUD setBool:YES forKey:NoScrollPageTurnKey];
   check(((PreviewView *)v).scrollingKeepsPage==paginated,@"the setting applies to single and double page display only");
@@ -180,7 +180,7 @@ int main(void) { @autoreleasepool {
   v.document=nil;control.document=nil;[w close];[cw close];
  }
  check(nativeTurns==4,@"PDFKit turned the page from the wheel in every paginated case");
- printf("PASS: scrolling page turn off by default; on: the wheel stops at the page edge in single and double page display, continuous display and keys unchanged (%lu checks)\n",(unsigned long)checks);
+ printf("PASS: scrolling turns pages by default; with NoScrollPageTurn: the wheel stops at the page edge in single and double page display, continuous display and keys unchanged (%lu checks)\n",(unsigned long)checks);
 }return 0;}
 '''.replace('METHODS', methods)
 with tempfile.TemporaryDirectory(prefix='texshop-scroll-page-turn-') as directory:

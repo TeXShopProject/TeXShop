@@ -20,6 +20,9 @@ static void check(BOOL ok,const char *why){if(!ok){fprintf(stderr,"FAIL: %s\n",w
 - (void)setObject:(id)value forKey:(NSString *)key {[super setObject:value forKey:key];[NSNotificationCenter.defaultCenter postNotificationName:NSUserDefaultsDidChangeNotification object:self];}
 - (void)removeObjectForKey:(NSString *)key {[super removeObjectForKey:key];[NSNotificationCenter.defaultCenter postNotificationName:NSUserDefaultsDidChangeNotification object:self];}
 @end
+// The links found in the text (run-preview-detected-links.py) are applied by the same observer.
+static NSUInteger links;
+static void TSPreviewApplyDetectedLinks(id view) {check(!TSPreferenceProfileIsApplying(),"the links must not follow an intermediate profile");links++;}
 @interface Probe:NSObject
 @property NSUInteger appearances,observations;
 @property NSTimer *pdfRefreshTimer;
@@ -35,7 +38,7 @@ int main(void){@autoreleasepool{
  id token=[NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:memory queue:nil usingBlock:^(NSNotification *n){notes++;[p previewAppearanceDefaultsChanged:n];[p externalPDFSettingsChanged:n];}];
  NSMutableDictionary *values=[TSEngineProfileValues(TSEngineProfileUpLaTeXDvipdfmx,YES) mutableCopy];values[@"TetexBinPath"]=@"/test";values[@"GSBinPath"]=@"/gs";
  TSEngineProfileApply(memory,values);
- check(notes==values.count+1 && p.appearances==1 && p.observations==1,"each observer reconciles exactly once after all profile writes");
+ check(notes==values.count+1 && p.appearances==1 && p.observations==1 && links==1,"each observer reconciles exactly once after all profile writes");
  [NSNotificationCenter.defaultCenter removeObserver:token];puts("PASS: real appearance and external PDF observers defer intermediate profile notifications");
 }return 0;}
 '''.replace('METHODS',a+'\n'+b)
