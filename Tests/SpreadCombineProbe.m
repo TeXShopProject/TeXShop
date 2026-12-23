@@ -3,7 +3,8 @@
 //
 //   SpreadCombineProbe make <source.pdf> <direction lr|tb> <cover 0|1> <rtl 0|1> <box media|crop> <turns> <pair|all> <input.pdf> <out.tex> <out.json>
 //       As the app does: shows the source PDF with each page turned by TeXShop's turn (turns: comma
-//       separated degrees per page, clockwise, on top of its /Rotate), writes that model to input.pdf,
+//       separated degrees per page, clockwise, on top of its /Rotate), copies the source to input.pdf (or, with
+//       COMBINE_WRITTEN set, writes the model there, as when there is no file to copy),
 //       reads the pages back (TSSpreadCombineReadPages) and writes the pdfTeX source and the layout.
 //   SpreadCombineProbe verify <source.pdf> <combined.pdf> <layout.json> <box media|crop> <turns> <direction> <cover> <rtl> <pair|all>
 //       Works out on its own what the combined PDF must be, from a two-page PDFView of the model (its
@@ -44,10 +45,12 @@ static int Make(NSArray<NSString *> *a)
     PDFDisplayBox box = [a[6] isEqualToString:@"media"] ? kPDFDisplayBoxMediaBox : kPDFDisplayBoxCropBox;
     PDFDocument *shown = ShownDocument(a[2], a[7]);
     NSURL *input = [NSURL fileURLWithPath:a[9]];
-    if (![shown writeToURL:input]) { printf("FAIL the model was not written\n"); return 1; }
+    BOOL made = getenv("COMBINE_WRITTEN") ? [shown writeToURL:input]
+                                          : [NSFileManager.defaultManager copyItemAtPath:a[2] toPath:a[9] error:NULL];
+    if (!made) { printf("FAIL no input\n"); return 1; }
     NSUInteger count = shown.pageCount;
     TSSpreadCombinePage *pages = calloc(count, sizeof(TSSpreadCombinePage));
-    if (!TSSpreadCombineReadPages(shown, box, input, pages)) { printf("FAIL the written PDF does not have the pages of the model\n"); return 1; }
+    if (!TSSpreadCombineReadPages(shown, box, input, pages)) { printf("FAIL input.pdf does not have the pages of the model\n"); return 1; }
     NSUInteger onlyPair = [a[8] isEqualToString:@"all"] ? NSNotFound : (NSUInteger)a[8].integerValue;
     NSArray<TSSpreadCombineSheet *> *sheets = TSSpreadCombineSheets(pages, count, direction, cover, rtl, onlyPair);
     free(pages);

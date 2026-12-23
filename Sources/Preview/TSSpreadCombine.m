@@ -25,15 +25,16 @@ const CGFloat TSSpreadCombineLargestLength = 16000.0;
 @end
 
 @interface TSSpreadCombineSheet ()
-- (instancetype)initWithPair:(NSUInteger)pairIndex size:(CGSize)size placements:(NSArray<TSSpreadCombinePlacement *> *)placements NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithPair:(NSUInteger)pairIndex size:(CGSize)size turn:(NSInteger)turn placements:(NSArray<TSSpreadCombinePlacement *> *)placements NS_DESIGNATED_INITIALIZER;
 @end
 
 @implementation TSSpreadCombineSheet
-- (instancetype)initWithPair:(NSUInteger)pairIndex size:(CGSize)size placements:(NSArray<TSSpreadCombinePlacement *> *)placements
+- (instancetype)initWithPair:(NSUInteger)pairIndex size:(CGSize)size turn:(NSInteger)turn placements:(NSArray<TSSpreadCombinePlacement *> *)placements
 {
     if ((self = [super init])) {
         _pairIndex = pairIndex;
         _size = size;
+        _turn = turn;
         _placements = [placements copy];
     }
     return self;
@@ -161,9 +162,26 @@ NSArray<TSSpreadCombineSheet *> *TSSpreadCombineSheets(const TSSpreadCombinePage
                 [placements addObject:TSSpreadCombinePlace(pages, second, CGPointMake((size.width - secondSize.width) / 2, 0))];
         }
         if (!TSSpreadCombineUsable(size.width) || !TSSpreadCombineUsable(size.height)) return nil;
-        [sheets addObject:[[TSSpreadCombineSheet alloc] initWithPair:pair size:size placements:placements]];
+        [sheets addObject:[[TSSpreadCombineSheet alloc] initWithPair:pair size:size turn:0 placements:placements]];
     }
     return sheets;
+}
+
+NSArray<TSSpreadCombineSheet *> *TSSpreadCombineTurnedSheets(const TSSpreadCombinePage *pages, NSUInteger pageCount)
+{
+    NSMutableArray<TSSpreadCombineSheet *> *sheets = [NSMutableArray array];
+    for (NSUInteger i = 0; i < pageCount; i++) {
+        TSSpreadCombinePage page = pages[i];
+        NSInteger turn = TSSpreadCombineQuarterTurn(page.shownTurn);
+        // The page upright on its sheet; the sheet has the turn.
+        page.shownBox = page.mediaBox;
+        page.shownTurn = 0;
+        if (!TSSpreadCombinePageUsable(page)) return nil;
+        TSSpreadCombinePlacement *placement = TSSpreadCombinePlace(&page, 0, CGPointZero);
+        placement = [[TSSpreadCombinePlacement alloc] initWithPage:i frame:placement.frame transform:placement.transform importedSize:placement.importedSize];
+        [sheets addObject:[[TSSpreadCombineSheet alloc] initWithPair:i size:page.mediaBox.size turn:turn placements:@[placement]]];
+    }
+    return sheets.count ? sheets : nil;
 }
 
 static NSString *TSSpreadCombineNumber(CGFloat value)
@@ -188,8 +206,14 @@ NSString *TSSpreadCombineTeXSource(NSArray<TSSpreadCombineSheet *> *sheets)
                       @" \\dimen0=#3bp \\advance\\dimen0 by -\\ht#1 \\ifdim\\dimen0<0pt \\dimen0=-\\dimen0 \\fi"
                       @" \\ifdim\\dimen0>0.01bp \\errmessage{TSCOMBINE size}\\fi}\n"];
     NSUInteger number = 0;
+    NSInteger turn = 0;
     for (TSSpreadCombineSheet *sheet in sheets) {
         number++;
+        // Kept by pdfTeX for the pages that follow, until it is set again.
+        if (sheet.turn != turn) {
+            turn = sheet.turn;
+            [tex appendFormat:@"\\pdfpageattr{/Rotate %ld}\n", (long)turn];
+        }
         NSMutableString *body = [NSMutableString string];
         NSUInteger box = 1;
         for (TSSpreadCombinePlacement *placement in sheet.placements) {
