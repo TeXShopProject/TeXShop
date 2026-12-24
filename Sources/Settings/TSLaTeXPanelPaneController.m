@@ -1954,9 +1954,10 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 - (nullable NSUndoManager *)undoManagerForPage
 {
 	NSWindow *window = self.view.window;
-	NSUndoManager *undo = window.undoManager;
+	// While Settings shows another category the pane is in no window, but its undo is still there.
+	NSUndoManager *undo = window != nil ? window.undoManager : self.pageUndoManager;
 	// Text with an undo of its own (the trial text, after Test) must not take the ⌘Z meant for the page.
-	if (undo != nil && window.firstResponder.undoManager != undo)
+	if (window != nil && undo != nil && window.firstResponder.undoManager != undo)
 		[window makeFirstResponder:nil];
 	self.pageUndoManager = undo;
 	return undo;

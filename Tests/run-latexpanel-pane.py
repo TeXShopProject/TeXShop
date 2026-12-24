@@ -42,11 +42,12 @@ MUTATIONS = {
     'user page: its tab always on the panel': (panel_source, 'BOOL wanted = [[store placedButtonsOfGroup:TSLaTeXPanelGroupUser] count] > 0;', 'BOOL wanted = YES;'),
     'user page: the panel keeps the former title': (panel_source, '	if (wanted == shownNow && (!wanted || [[item label] isEqualToString:title]))', '	if (wanted == shownNow)'),
     'user page: the former page after Reset All': (pane_source, '== TSLaTeXPanelChangeOriginReplacement)\n		[self.page', '== -1)\n		[self.page'),
+    'user page: the undo lost in another category': (pane_source, 'window != nil ? window.undoManager : self.pageUndoManager', 'window.undoManager'),
     'user page: the edits lost with undo': (pane_source, '[pane registerUndoOfPage:before ?: current name:name]', '[pane registerUndoOfPage:previous name:name]'),
     'user page: a page changed during the question is written over': (pane_source, 'replaceUserPage:page expecting:asked', 'replaceUserPage:page expecting:pane.store.userPageContents'),
     'user page: the title short in a wide panel': (panel_source, '		labelUserPage(chosen - 2 * margin);\n', ''),
     'user page: the names whole though they do not fit': (pane_source, 'length-- > 1 && chooser', 'length-- > 1 && NO && chooser'),
-    'user page: undo stays with the trial text': (pane_source, 'if (window.firstResponder.undoManager != undo)', 'if (NO)'),
+    'user page: undo stays with the trial text': (pane_source, 'if (window != nil && undo != nil && window.firstResponder.undoManager != undo)', 'if (NO)'),
     '+ and - overlap the list of shapes': (pane_source, 'NSMaxY(tableScroll.frame) + 6', 'NSMaxY(tableScroll.frame) - 1'),
     # Keep the LaTeX Panel and the Matrix Panel on top: at the top, setting PanelsFloat, following it, found by the search.
     'the card of the switches below the test document': (pane_source, 'NSMakeRect(TSGridLeft, TSSwitchCardTop,', 'NSMakeRect(TSGridLeft, TSTop + 700,'),

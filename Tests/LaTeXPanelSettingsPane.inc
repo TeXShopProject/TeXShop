@@ -755,6 +755,39 @@ static void CheckSettingsPaneUserPage(void)
 		[undo undo];
 		[undo undo];
 	}
+	// Settings shows another category: the pane is out of the window, its undo and redo are not lost, nor does Reset All
+	// leave them.
+	[undo removeAllActions];
+	NSDictionary *atFirst = store.userPageContents;
+	doing(^{ load(file); });
+	NSString *only = [store placedButtonOfTag:1 inGroup:@"User"].identifier;
+	[store moveButton:only toTag:12];
+	NSDictionary *moved = store.userPageContents;
+	NSView *shownPane = pane.view, *parent = shownPane.superview;
+	BOOL isContent = window.contentView == shownPane;
+	if (isContent)
+		window.contentView = [[NSView alloc] initWithFrame:shownPane.frame];
+	else
+		[shownPane removeFromSuperview];
+	Check(shownPane.window == nil, @"user page: (the pane out of the window)");
+	[undo undo];
+	Check(TSLaTeXPanelPropertyListsEqual(store.userPageContents, atFirst) && [undo canRedo], @"user page: undone while another category is shown");
+	[undo redo];
+	Check(TSLaTeXPanelPropertyListsEqual(store.userPageContents, moved), @"user page: and redone, the button where it was moved");
+	[undo undo];
+	id kept = [defaults objectForKey:TSLaTeXPanelButtonsKey];
+	[store commitReplacement:[store replacementResettingAll] backupURL:NULL write:NULL];
+	while ([undo canRedo])
+		[undo redo];
+	while ([undo canUndo])
+		[undo undo];
+	Check(count() == 0 && [title() isEqual:@"Custom"], @"user page: Reset All ends the undo while another category is shown");
+	[defaults setObject:kept forKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	if (isContent)
+		window.contentView = shownPane;
+	else
+		[parent addSubview:shownPane];
 	// A button just added is something too: asked about, and still there after Cancel.
 	[store replaceUserPage:nil expecting:store.userPageContents previous:NULL];
 	[store renameUserPage:@"Notes"];
