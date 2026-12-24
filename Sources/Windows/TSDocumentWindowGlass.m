@@ -7,6 +7,7 @@
 #import <objc/runtime.h>
 
 static const void *TSDrawerBaseOffsetKey = &TSDrawerBaseOffsetKey;
+static const void *TSDrawerWidthHandleKey = &TSDrawerWidthHandleKey;
 static const void *TSPreparedWindowKey = &TSPreparedWindowKey;
 static const void *TSLeavingFullScreenKey = &TSLeavingFullScreenKey;
 static const void *TSPaneBandKey = &TSPaneBandKey;
@@ -96,6 +97,112 @@ static CGFloat TSHiddenTopBand(NSWindow *window)
 
 @end
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+// AppKit resizes a drawer at the edge away from its window. In full screen that edge lies at the edge of
+// the screen, where the drawer cannot be made wider (#122). This view, on the frame of the drawer
+// beside the pages, resizes it there. It is hidden out of full screen.
+@interface TSDrawerWidthHandle : NSView
+@property (weak, nullable) NSDrawer *drawer;
+@end
+
+@implementation TSDrawerWidthHandle
+{
+    CGFloat startWidth, startX;
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+    return YES;
+}
+
+- (BOOL)mouseDownCanMoveWindow
+{
+    return NO;
+}
+
+- (void)updateTrackingAreas
+{
+    [super updateTrackingAreas];
+    for (NSTrackingArea *area in self.trackingAreas.copy)
+        [self removeTrackingArea:area];
+    // The window of a drawer is seldom the key window, so cursor rectangles would not do.
+    [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                       options:NSTrackingCursorUpdate | NSTrackingMouseMoved | NSTrackingActiveInActiveApp | NSTrackingInVisibleRect
+                                                         owner:self userInfo:nil]];
+}
+
+- (void)cursorUpdate:(NSEvent *)event
+{
+    [NSCursor.resizeLeftRightCursor set];
+}
+
+// AppKit sends no cursorUpdate: after the drawer was resized.
+- (void)mouseMoved:(NSEvent *)event
+{
+    [NSCursor.resizeLeftRightCursor set];
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    startWidth = NSWidth(self.window.frame);
+    startX = [self.window convertPointToScreen:event.locationInWindow].x;
+}
+
+// The edge at the side of the screen stays where it is. The limits of the drawer apply, and it takes at
+// most half of its window.
+- (void)mouseDragged:(NSEvent *)event
+{
+    NSDrawer *drawer = self.drawer;
+    NSWindow *drawerWindow = self.window, *window = drawer.parentWindow;
+    if (!drawerWindow || !window || self.hidden)
+        return;
+    [NSCursor.resizeLeftRightCursor set];
+    BOOL right = drawer.edge == NSMaxXEdge;
+    CGFloat moved = [drawerWindow convertPointToScreen:event.locationInWindow].x - startX;
+    CGFloat border = NSWidth(drawerWindow.frame) - NSWidth(drawer.contentView.frame);
+    CGFloat least = drawer.minContentSize.width + border;
+    CGFloat most = MIN(drawer.maxContentSize.width + border, floor(NSWidth(window.frame) / 2));
+    // A drawer that was narrower or wider before does not jump.
+    CGFloat width = round(MAX(MIN(least, startWidth), MIN(startWidth + (right ? -moved : moved), MAX(most, startWidth))));
+    NSRect frame = drawerWindow.frame;
+    if (right)
+        frame.origin.x = NSMaxX(frame) - width;
+    frame.size.width = width;
+    if (!NSEqualRects(frame, drawerWindow.frame))
+        [drawerWindow setFrame:frame display:YES];
+}
+
+@end
+
+// Puts the handle on the frame of the drawer beside the pages.
+static void TSShowDrawerWidthHandle(NSDrawer *drawer)
+{
+    NSView *content = drawer.contentView, *around = content.superview;
+    if (!around)
+        return;
+    TSDrawerWidthHandle *handle = objc_getAssociatedObject(drawer, TSDrawerWidthHandleKey);
+    if (!handle) {
+        handle = [[TSDrawerWidthHandle alloc] initWithFrame:NSZeroRect];
+        handle.drawer = drawer;
+        objc_setAssociatedObject(drawer, TSDrawerWidthHandleKey, handle, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (handle.superview != around)
+        [around addSubview:handle positioned:NSWindowAbove relativeTo:nil];
+    BOOL right = drawer.edge == NSMaxXEdge;
+    CGFloat inner = right ? NSMinX(content.frame) : NSMaxX(content.frame);
+    handle.frame = NSMakeRect(right ? 0 : inner, 0, right ? inner : NSWidth(around.bounds) - inner, NSHeight(around.bounds));
+    handle.autoresizingMask = NSViewHeightSizable | (right ? NSViewMaxXMargin : NSViewMinXMargin);
+    handle.hidden = NO;
+}
+
+static void TSHideDrawerWidthHandle(NSDrawer *drawer)
+{
+    TSDrawerWidthHandle *handle = objc_getAssociatedObject(drawer, TSDrawerWidthHandleKey);
+    handle.hidden = YES;
+}
+#pragma clang diagnostic pop
+
 // On macOS 26 and later the top corners of a document window, with a title bar and an
 // Expanded toolbar or with the toolbar hidden, have a radius of 16 points (measured on macOS 26
 // and 27; macOS 27 reports the same through -[NSView effectiveCornerRadii]). They are
@@ -137,13 +244,13 @@ static BOOL TSDrawerLiesOverWindow(NSDrawer *drawer)
 }
 
 // The bottom of the toolbar in full screen, which is a child window as wide as the window. It stays above the
-// screen until the menu bar comes down. Without a toolbar the title bar comes down the same way. A child window
-// that reaches into the lower half, as a wide sheet does, is not the toolbar.
+// screen, transparent, until the menu bar comes down. Without a toolbar the title bar comes down the same
+// way. A child window that reaches into the lower half, as a wide sheet does, is not the toolbar.
 static CGFloat TSFullScreenToolbarBottom(NSWindow *window, NSWindow *drawerWindow)
 {
     CGFloat bottom = NSMaxY(window.frame);
     for (NSWindow *child in window.childWindows)
-        if (child != drawerWindow && child.isVisible && NSWidth(child.frame) >= NSWidth(window.frame) &&
+        if (child != drawerWindow && child.isVisible && child.alphaValue > 0 && NSWidth(child.frame) >= NSWidth(window.frame) &&
             NSMinY(child.frame) > NSMidY(window.frame))
             bottom = MIN(bottom, NSMinY(child.frame));
     return bottom;
@@ -163,6 +270,7 @@ static void TSPlaceDrawerOverWindow(NSDrawer *drawer)
     NSWindow *drawerWindow = drawer.contentView.window, *window = drawer.parentWindow;
     if (drawer.state != NSDrawerOpenState || !drawerWindow || !TSDrawerLiesOverWindow(drawer))
         return;
+    TSShowDrawerWidthHandle(drawer);
     NSRect old = drawerWindow.frame, frame = old;
     frame.origin.x = drawer.edge == NSMaxXEdge ? NSMaxX(window.frame) - NSWidth(old) : NSMinX(window.frame);
     frame.origin.y = NSMinY(window.frame);
@@ -210,9 +318,11 @@ static void TSWindowWillExitFullScreen(NSWindow *window)
     if (!objc_getAssociatedObject(window, TSPreparedWindowKey))
         return;
     objc_setAssociatedObject(window, TSLeavingFullScreenKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    for (NSDrawer *drawer in window.drawers)
+    for (NSDrawer *drawer in window.drawers) {
+        TSHideDrawerWidthHandle(drawer);
         if (drawer.state == NSDrawerOpenState && drawer.contentView.window)
             TSOrderDrawerWindow(drawer.contentView.window, window, NSWindowBelow);
+    }
 }
 
 void TSDocumentWindowDidFailToExitFullScreen(NSWindow *window)
@@ -237,6 +347,7 @@ static void TSDrawerWillOpen(NSNotification *notification)
     if (![drawer isKindOfClass:NSDrawer.class] || !window || !objc_getAssociatedObject(window, TSPreparedWindowKey))
         return;
     TSPlaceDrawer(drawer, window);
+    TSHideDrawerWidthHandle(drawer);
     if (TSDrawerLiesOverWindow(drawer))
         drawer.contentView.window.alphaValue = 0;
     // The frame of the drawer takes the window's colors. The backing lies below the drawer's
