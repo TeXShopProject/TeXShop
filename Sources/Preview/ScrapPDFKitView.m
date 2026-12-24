@@ -46,6 +46,7 @@
 #import "TSPreviewAppearance.h"
 #import "TSPreviewWindowFocus.h"
 #import "TSPreviewAutoscroll.h"
+#import "TSExternalPDFReload.h"
 #import "TSPreviewDetectedLinks.h"
 #import "TSExperimentTheme.h"
 #import "TSMagnifyingGlass.h"
@@ -368,7 +369,7 @@ static const NSInteger TSExperimentToolCount = 4;
     
     NSDisableScreenUpdates();
 	
-    pdfDoc = [[PDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
+    pdfDoc = [[TSLivePDFDocument alloc] initWithURL: [NSURL fileURLWithPath: imagePath]];
     [self setDocument: pdfDoc];
 
 /*
@@ -391,7 +392,7 @@ static const NSInteger TSExperimentToolCount = 4;
 
 - (void) reShowWithPath: (NSString *)imagePath
 {
-    PDFDocument *pdfDoc = [[PDFDocument alloc] initWithData:[NSData dataWithContentsOfFile:imagePath]];
+    PDFDocument *pdfDoc = [[TSLivePDFDocument alloc] initWithData:[NSData dataWithContentsOfFile:imagePath]];
     if (!pdfDoc || pdfDoc.pageCount == 0) return;
 	BOOL            needsInitialization;
     NSRect          tempRect;

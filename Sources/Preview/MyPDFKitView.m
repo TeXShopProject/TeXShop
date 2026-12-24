@@ -4735,8 +4735,8 @@ TeXShop supports search through the drawer in the Preview Window using sample co
         PDFSelection    *instance;
         NSDictionary    *infoDictionary = notification.userInfo;
         instance = (PDFSelection *)[infoDictionary objectForKey: @"PDFDocumentFoundSelection"];
-        // Add page label to our array.
-        if (_searchResults != NULL){
+        // Add page label to our array. A match without a page cannot be shown (TSLivePDFPage).
+        if (_searchResults != NULL && instance.pages.count > 0){
             [_searchResults addObject: [instance copy]];
             // Force a reload.
             [_searchTable reloadData];
