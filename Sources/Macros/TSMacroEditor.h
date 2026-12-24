@@ -97,9 +97,9 @@ NSImage *TSMacroSeparatorImage(CGFloat width);
 @property (retain) NSPopUpButton *insertPlaceholderButton;
 @property (retain) NSButton *placeholdersButton;
 @property (retain) NSPopover *placeholdersPopover;
-// Between the row of Insert and Test: the test document Test inserts a text macro into, in a box with its title.
+// Between the row of Insert and Test: the test document Test inserts a text macro into, under its title.
 @property (retain) TSTestDocumentView *testDocument;
-@property (retain) NSBox *testDocumentBox;
+@property (retain) NSView *testDocumentBox;
 // The nib's title of Test, which the button has while the macro is not an AppleScript one.
 @property (copy) NSString *testButtonTitle;
 // The shortcut of the selected macro, as the macros store it (for example @"M+ShiftKey"); it is

@@ -746,16 +746,20 @@ static void CheckTestDocumentSelectionVisible(TSMacroEditor *owner) {
     REQUIRE(NSHeight(visible)>0 && NSContainsRect(visible,selection));
 }
 static void CheckTestDocument(TSMacroEditor *owner) {
-    NSBox *box=owner.testDocumentBox; NSView *main=owner.editorView; NSButton *test=[owner valueForKey:@"testButton"];
-    REQUIRE(box && box.superview==main && !box.hidden && box.titlePosition==NSAtTop && owner.testDocument.superview==box && [box.title isEqual:NSLocalizedString(@"Test Document",@"")]);
+    NSView *box=owner.testDocumentBox; NSView *main=owner.editorView; NSButton *test=[owner valueForKey:@"testButton"];
+    // Under its title in a view that draws nothing, since the text has an edge of its own.
+    REQUIRE(box && box.superview==main && !box.hidden && ![box isKindOfClass:NSBox.class] && box.subviews.count==2 && owner.testDocument.superview==box);
+    NSTextField *title=(NSTextField *)box.subviews.firstObject;
+    REQUIRE([title isKindOfClass:NSTextField.class] && [title.stringValue isEqual:NSLocalizedString(@"Test Document",@"")] && NSWidth(title.frame)>=title.fittingSize.width);
     REQUIRE(owner.testDocument.textView.accessibilityLabel.length>0 && [owner.testDocument.textView.string isEqual:TSTestDocumentView.sampleText]);
     CGFloat insertBottom=MIN(NSMinY(owner.insertPlaceholderButton.frame),NSMinY(owner.placeholdersButton.frame));
     if(fabs(NSMaxY(box.frame)-(insertBottom-TSMacroTestDocumentGap))>=.5 || fabs(NSMinY(box.frame)-(NSMaxY(test.frame)+TSMacroTestDocumentGap))>=.5) fprintf(stderr,"TEST DOCUMENT %s, Insert bottom %.1f, Test %s\n",NSStringFromRect(box.frame).UTF8String,insertBottom,NSStringFromRect(test.frame).UTF8String);
     REQUIRE(owner.shortcutStatusMark.hidden && fabs(NSMaxY(box.frame)-(insertBottom-TSMacroTestDocumentGap))<.5 && fabs(NSMinY(box.frame)-(NSMaxY(test.frame)+TSMacroTestDocumentGap))<.5);
     REQUIRE(NSHeight(box.frame)>=TSMacroTestDocumentHeight-2*TSMacroTestDocumentGap+NSHeight(owner.shortcutStatus.frame));
     REQUIRE(fabs(NSMinX(box.frame)-TSDialogMargin)<.5 && fabs(NSMaxX(box.frame)-(NSWidth(main.bounds)-TSDialogMargin))<.5);
-    // The text keeps some room below the box's title, not right against it.
-    REQUIRE(box.contentViewMargins.height>=4);
+    // The title at the top, and the text over the whole width with some room below the title.
+    REQUIRE(fabs(NSMaxY(title.frame)-NSHeight(box.bounds))<.5 && NSMinY(title.frame)-NSMaxY(owner.testDocument.frame)>=4);
+    REQUIRE(fabs(NSMinX(owner.testDocument.frame))<.5 && fabs(NSMinY(owner.testDocument.frame))<.5 && fabs(NSWidth(owner.testDocument.frame)-NSWidth(box.bounds))<.5);
     CheckTestDocumentSelectionVisible(owner);
 }
 // What Insert offers and does, and what the help button lists: the placeholders of a TeX macro

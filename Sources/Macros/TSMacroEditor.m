@@ -637,7 +637,9 @@ static const NSSize TSMacroContentsInset = {8, 8};
 // What the contents give the test document in height, and the space around it.
 static const CGFloat TSMacroTestDocumentHeight = 100;
 static const CGFloat TSMacroTestDocumentGap = 8;
-// The test document, in a box with its title, takes the space between the row of Insert and Test, and as much again
+// Between the title of the test document and its text, as in Settings › LaTeX Panel.
+static const CGFloat TSMacroTestDocumentTitleGap = 6;
+// The test document, under its title, takes the space between the row of Insert and Test, and as much again
 // of the contents: the message about the shortcut, when there is one, takes the top of that space
 // (layoutTestDocument). The window is fresh each time the editor opens, and so is the test document.
 - (void)installTestDocument
@@ -657,21 +659,24 @@ static const CGFloat TSMacroTestDocumentGap = 8;
         frame.origin.y += taken; frame.size.height -= taken;
         contents.frame = frame;
     }
-    NSBox *box = [[NSBox alloc] initWithFrame:NSMakeRect(TSDialogMargin, buttonTop, NSWidth(main.bounds) - 2 * TSDialogMargin, taken)];
+    // A plain view: the text has an edge of its own, and a box around it would show as a second one.
+    NSView *box = [[NSView alloc] initWithFrame:NSMakeRect(TSDialogMargin, buttonTop, NSWidth(main.bounds) - 2 * TSDialogMargin, taken)];
     box.identifier = @"macro.testDocument";
-    box.boxType = NSBoxPrimary;
-    box.titlePosition = NSAtTop;
-    box.title = NSLocalizedString(@"Test Document", @"Macro editor › the title of the text Test inserts a macro into");
-    // A little room between the title and the text, as in Settings › LaTeX Panel.
-    box.contentViewMargins = NSMakeSize(0, 6);
     box.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
-    TSTestDocumentView *document = [[TSTestDocumentView alloc] initWithFrame:box.contentView.bounds];
+    NSTextField *title = [NSTextField labelWithString:NSLocalizedString(@"Test Document", @"Macro editor › the title of the text Test inserts a macro into")];
+    title.identifier = @"macro.testDocument.title";
+    title.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    CGFloat titleHeight = ceil(title.fittingSize.height);
+    title.frame = NSMakeRect(0, taken - titleHeight, NSWidth(box.bounds), titleHeight);
+    title.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+    [box addSubview:title];
+    TSTestDocumentView *document = [[TSTestDocumentView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(box.bounds), taken - titleHeight - TSMacroTestDocumentTitleGap)];
     document.identifier = @"macro.testDocument.text";
     document.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    document.textView.accessibilityLabel = box.title;
+    document.textView.accessibilityLabel = title.stringValue;
     // Edged as a text area, so that a theme's background that is the window's still shows where the text is.
     document.scrollView.borderType = NSBezelBorder;
-    box.contentView = document;
+    [box addSubview:document];
     [main addSubview:box];
     self.testDocument = document;
     self.testDocumentBox = box;
@@ -691,7 +696,7 @@ static const CGFloat TSMacroTestDocumentGap = 8;
 // From above Test up to the row of Insert, or to the message about the shortcut while one shows.
 - (void)layoutTestDocument
 {
-    NSBox *box = self.testDocumentBox;
+    NSView *box = self.testDocumentBox;
     NSView *main = self.editorView;
     if (box == nil || main == nil) return;
     CGFloat bottom = NSMaxY(testButton.frame) + TSMacroTestDocumentGap, top = CGFLOAT_MAX;

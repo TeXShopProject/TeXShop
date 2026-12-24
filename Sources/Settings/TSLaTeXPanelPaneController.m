@@ -558,7 +558,7 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 	table.doubleAction = @selector(testClickedShape:);
 	[table registerForDraggedTypes:@[TSShapeRowType]];
 	table.draggingDestinationFeedbackStyle = NSTableViewDraggingDestinationFeedbackStyleGap;
-	NSScrollView *tableScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 4, width, 150)];
+	NSScrollView *tableScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 4, width, 144)];
 	tableScroll.hasVerticalScroller = YES;
 	tableScroll.borderType = NSBezelBorder;
 	tableScroll.documentView = table;
@@ -576,7 +576,8 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 	[addRemove setWidth:26 forSegment:1];
 	[addRemove setToolTip:NSLocalizedString(@"Add Shape", @"Settings › LaTeX Panel: + below the list of shapes") forSegment:0];
 	[addRemove setToolTip:NSLocalizedString(@"Remove Shape", @"Settings › LaTeX Panel: − below the list of shapes") forSegment:1];
-	addRemove.frame = NSMakeRect(0, 153, 54, 22);
+	// As tall as it is drawn, which differs between versions of macOS, clear of the list above and the fields below.
+	addRemove.frame = NSMakeRect(0, NSMaxY(tableScroll.frame) + 6, 54, ceil(addRemove.fittingSize.height));
 	addRemove.identifier = @"latexpanel.shapes.add-remove";
 	[editor addSubview:addRemove];
 	self.addRemoveControl = addRemove;

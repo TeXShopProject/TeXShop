@@ -131,7 +131,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-macro-layout-') as td:
             # The test document between Insert and Test, under the message while one shows.
             'the test document stays under Insert while a message shows': ('    [self placeRemoveMenuShortcutButton:[self removableMenuShortcutForStatus:message] != nil];\n    [self layoutTestDocument];\n', '    [self placeRemoveMenuShortcutButton:[self removableMenuShortcutForStatus:message] != nil];\n'),
             'the contents keep the test document\'s height': ('        frame.origin.y += taken; frame.size.height -= taken;\n', '        frame.size.height -= 0;\n'),
-            'the test document has no title': ('    box.titlePosition = NSAtTop;\n', '    box.titlePosition = NSNoTitle;\n'),
+            'the test document has no title': ('    [box addSubview:title];\n', ''),
+            'the title of the test document touches the text': ('taken - titleHeight - TSMacroTestDocumentTitleGap)', 'taken - titleHeight)'),
             'what #SEL# takes is out of sight under a message': ('    [self.testDocument scrollSelectionToVisible];\n', ''),
             # Test says Run Script for an AppleScript macro, in full.
             'Test stays Test for an AppleScript macro': ('    if (testButton.isEnabled && TSMacroContentKindForString([contentTextView string]) != TSMacroContentKindTeX)\n', '    if (NO)\n'),
