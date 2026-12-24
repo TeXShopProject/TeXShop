@@ -344,6 +344,9 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     _colorButton = TSAnnotationIconButton(TSAnnotationSymbol(@"paintpalette", colorsName), colorsName, self, @selector(showColors:));
     _fontButton = TSAnnotationIconButton(TSAnnotationSymbol(@"textformat", fontsName), fontsName, self, @selector(showFonts:));
     _textButton = TSAnnotationIconButton(TSAnnotationSymbol(@"text.bubble", textName), textName, self, @selector(editText:));
+    // The gray AppKit gives a symbol without a border looks like that of a button that is off.
+    for (NSButton *button in @[_colorButton, _fontButton, _textButton])
+        button.contentTintColor = NSColor.labelColor;
 
     NSString *moreName = NSLocalizedString(@"More", @"Annotation toolbar: menu of less used commands");
     _moreButton = [self pullDownWithSymbol:@"ellipsis.circle" name:moreName];
