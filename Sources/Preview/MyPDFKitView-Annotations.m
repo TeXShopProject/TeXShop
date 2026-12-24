@@ -1001,17 +1001,6 @@ static NSString *TSNewTextAnnotationContents(void)
 // parts at once; see -[TSDocument setAnnotationEditMode:].
 - (void) applyAnnotationEditMode: (BOOL)edit
 {
-    PDFPage *aPage, *firstPage;
-    
-    firstPage = [[self document] pageAtIndex: 0];
-    aPage = self.currentPage;
-    
-    if ((self.firstTime) && (aPage == firstPage))
-    {
-        self.firstTime = NO;
-        [self goToPage: aPage];
-    }
-    
     if (_editMode == edit)
         return;
     

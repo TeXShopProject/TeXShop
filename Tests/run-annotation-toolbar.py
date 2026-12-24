@@ -32,6 +32,7 @@ from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import source_file
 
 MUTATIONS = {
+    'text-button-pale': ('TSAnnotationBar.m', '    for (NSButton *button in @[_colorButton, _fontButton, _textButton])\n', '    for (NSButton *button in @[_colorButton, _fontButton])\n'),
     'click-commits-at-once': ('TSAnnotationTextPopover.m',
         '    [self performSelector:@selector(outsideClickIsOver) withObject:nil afterDelay:0\n                  inModes:@[NSDefaultRunLoopMode]];\n',
         '    [self outsideClickIsOver];\n'),
@@ -480,6 +481,9 @@ static void TestEditModeAndTargets(void) {
     second.selected = square; [bar updateControls]; Check(!bar.textButton.enabled, @"a square is not text");
     PDFAnnotation *text = AddText(page, @"Hello");
     second.selected = text; [bar updateControls]; Check(bar.textButton.enabled, @"a text annotation can be edited");
+    // Available, the three are drawn in the color of a label (#123).
+    for (NSButton *button in @[bar.colorButton, bar.fontButton, bar.textButton])
+        Check(button.enabled && [button.contentTintColor isEqual:NSColor.labelColor], [NSString stringWithFormat:@"%@ does not look turned off", button.toolTip]);
     // The Text tool selects what it makes: Edit Text is on right after the click, before any other event.
     second.selected = nil; [bar updateControls]; Check(!bar.textButton.enabled, @"no selection again");
     second.selectOnCommand = text; [bar.toolButtons[8] performClick:nil]; second.selectOnCommand = nil;
