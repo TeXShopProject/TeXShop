@@ -14068,6 +14068,12 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
     return useFullSplitWindow;
 }
 
+// The single window; for the Preview window, its delegate MyPDFKitView does this.
+- (void)windowDidFailToExitFullScreen:(NSWindow *)window
+{
+    TSDocumentWindowDidFailToExitFullScreen(window);
+}
+
 // Combined window only. The source editor is not a field editor, so this does not change its Find commands.
 // A search field of the source, the console or the separate source window keeps the ordinary editor.
 - (id)windowWillReturnFieldEditor:(NSWindow *)sender toObject:(id)client

@@ -19,13 +19,17 @@ MUTATIONS = {
     'beside-the-window': ('    frame.origin.x = drawer.edge == NSMaxXEdge ? NSMaxX(window.frame) - NSWidth(old) : NSMinX(window.frame);\n', ''),
     'right-side-only': ('drawer.edge == NSMaxXEdge ? NSMaxX(window.frame) - NSWidth(old) : NSMinX(window.frame);', 'NSMaxX(window.frame) - NSWidth(old);'),
     'over-the-toolbar': ('TSFullScreenToolbarBottom(window, drawerWindow) - NSMinY(window.frame)', 'NSHeight(window.frame)'),
-    'any-child-is-the-toolbar': (' && NSWidth(child.frame) >= NSWidth(window.frame)', ''),
+    'any-child-is-the-toolbar': (' && NSWidth(child.frame) >= NSWidth(window.frame) &&', ' &&'),
+    'sheet-is-the-toolbar': (' &&\n            NSMinY(child.frame) > NSMidY(window.frame))', ')'),
+    'never-in-front': ('        TSOrderDrawerWindow(drawerWindow, window, NSWindowAbove);\n', '            ;\n'),
+    'behind-after-failing': ('            TSOrderDrawerWindow(drawer.contentView.window, window, NSWindowAbove);\n', ''),
+    'beside-after-failing': ('            TSPlaceDrawerOverWindow(drawer);\n            // Where', '            // Where'),
     'not-placed-again': ('usingBlock:^(NSNotification *notification) { TSChildWindowDidMove(notification.object); }', 'usingBlock:^(NSNotification *notification) { (void)TSChildWindowDidMove; }'),
     'slide-shown': ('    if (TSDrawerLiesOverWindow(drawer))\n        drawer.contentView.window.alphaValue = 0;\n    // The frame of', '    // The frame of'),
     'stays-hidden': ('    TSPlaceDrawerOverWindow(drawer);\n    drawer.contentView.window.alphaValue = 1;\n', '    TSPlaceDrawerOverWindow(drawer);\n'),
     'hidden-after-closing': ('static void TSDrawerDidClose(NSDrawer *drawer)\n{\n    drawer.contentView.window.alphaValue = 1;\n', 'static void TSDrawerDidClose(NSDrawer *drawer)\n{\n'),
     'held-while-leaving': ('    objc_setAssociatedObject(window, TSLeavingFullScreenKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n', ''),
-    'never-over-again': ('                objc_setAssociatedObject(notification.object, TSLeavingFullScreenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n', ''),
+    'never-over-again': ('                objc_setAssociatedObject(changed, TSLeavingFullScreenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n', ''),
     'in-front-after-leaving': ('            TSOrderDrawerWindow(drawer.contentView.window, window, NSWindowBelow);\n', '            ;\n'),
     'order-not-changed': ('    [window removeChildWindow:drawerWindow];\n', ''),
     'open-drawer-not-moved-in': ('            TSPlaceDrawer(drawer, window);\n            TSPlaceDrawerOverWindow(drawer);\n', '            TSPlaceDrawer(drawer, window);\n'),
@@ -47,12 +51,12 @@ program = r'''
 // Tells that it is in full screen and what its drawers are.
 @interface Window : NSWindow
 @property BOOL full;
-@property (copy) NSArray *itsDrawers;
+@property (copy) NSArray<NSDrawer *> *itsDrawers;
 @property NSWindowOrderingMode lastPlace;
 @end
 @implementation Window
 // As AppKit does on the screen: a window that is a child already keeps its place.
-- (void)addChildWindow:(NSWindow *)child ordered:(NSWindowOrderingMode)place { if (![self.childWindows containsObject:child]) self.lastPlace = place; [super addChildWindow:child ordered:place]; }
+- (void)addChildWindow:(NSWindow *)child ordered:(NSWindowOrderingMode)place { if (child == self.itsDrawers.firstObject.contentView.window && ![self.childWindows containsObject:child]) self.lastPlace = place; [super addChildWindow:child ordered:place]; }
 - (NSWindowStyleMask)styleMask { return super.styleMask | (self.full ? NSWindowStyleMaskFullScreen : 0); }
 - (NSArray *)drawers { return self.itsDrawers; }
 - (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen { return frame; }
@@ -106,7 +110,7 @@ int main(void) { @autoreleasepool {
         // Where AppKit puts the drawer: beside the window, all but 6 points.
         const NSRect beside = NSMakeRect(right ? 1094 : -94, 50, 200, 785);
         const NSRect over = NSMakeRect(right ? 900 : 100, 50, 200, 800);
-        Child *drawerWindow = MakeChild(beside), *toolbar = MakeChild(NSMakeRect(100, 850, 1000, 76)), *popup = MakeChild(NSMakeRect(300, 200, 100, 100));
+        Child *drawerWindow = MakeChild(beside), *toolbar = MakeChild(NSMakeRect(100, 850, 1000, 76)), *popup = MakeChild(NSMakeRect(300, 600, 100, 100)), *sheet = MakeChild(NSMakeRect(100, 200, 1000, 600));
         Drawer *drawer = [[Drawer alloc] init];
         drawer.itsWindow = window; drawer.itsEdge = side.integerValue; drawer.itsContent = drawerWindow.contentView;
         window.itsDrawers = @[drawer];
@@ -142,6 +146,11 @@ int main(void) { @autoreleasepool {
         Post(NSWindowDidMoveNotification, toolbar);
         CheckFrame(drawerWindow, over, [name stringByAppendingString:@": it goes to the top again without the toolbar"]);
 
+        [window addChildWindow:sheet ordered:NSWindowAbove];
+        Post(NSWindowDidMoveNotification, sheet);
+        CheckFrame(drawerWindow, over, [name stringByAppendingString:@": a sheet as wide as the window is not taken for the toolbar"]);
+        [window removeChildWindow:sheet];
+
         // Closed and opened in full screen: the slide off the screen and back is not shown.
         drawer.itsState = NSDrawerClosingState; Post(NSDrawerWillCloseNotification, drawer);
         Check(drawerWindow.alphaValue == 0, [name stringByAppendingString:@": the drawer is gone as it starts to close"]);
@@ -156,6 +165,15 @@ int main(void) { @autoreleasepool {
         Check(drawerWindow.alphaValue == 1, [name stringByAppendingString:@": the open drawer is shown"]);
         CheckFrame(drawerWindow, over, [name stringByAppendingString:@": opened in full screen it lies over the edge of the window"]);
 
+        // The window cannot leave full screen: with the drawer where it was, and moved by AppKit on the way.
+        for (NSNumber *moved in @[@NO, @YES]) {
+            Post(NSWindowWillExitFullScreenNotification, window);
+            if (moved.boolValue) { [drawerWindow setFrame:beside display:NO]; Post(NSWindowDidMoveNotification, drawerWindow); }
+            TSDocumentWindowDidFailToExitFullScreen(window);
+            CheckFrame(drawerWindow, over, [name stringByAppendingString:@": the window stays in full screen, and the drawer over its edge"]);
+            Check(window.lastPlace == NSWindowAbove, [name stringByAppendingString:@": the window stays in full screen, and the drawer in front"]);
+        }
+
         // Out of full screen: AppKit puts it beside the window while the window still tells it is in full screen.
         Post(NSWindowWillExitFullScreenNotification, window);
         [drawerWindow setFrame:beside display:NO];
@@ -169,6 +187,7 @@ int main(void) { @autoreleasepool {
         window.full = YES;
         Post(NSWindowDidEnterFullScreenNotification, window);
         CheckFrame(drawerWindow, over, [name stringByAppendingString:@": in full screen again it lies over the edge of the window"]);
+        Check(window.lastPlace == NSWindowAbove, [name stringByAppendingString:@": in full screen again it lies in front of the pages"]);
         Check(!window.isVisible, [name stringByAppendingString:@": nothing is shown on screen"]);
         for (NSWindow *child in window.childWindows.copy) [window removeChildWindow:child];
         window.itsDrawers = @[];

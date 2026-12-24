@@ -137,12 +137,14 @@ static BOOL TSDrawerLiesOverWindow(NSDrawer *drawer)
 }
 
 // The bottom of the toolbar in full screen, which is a child window as wide as the window. It stays above the
-// screen until the menu bar comes down. Without a toolbar the title bar comes down the same way.
+// screen until the menu bar comes down. Without a toolbar the title bar comes down the same way. A child window
+// that reaches into the lower half, as a wide sheet does, is not the toolbar.
 static CGFloat TSFullScreenToolbarBottom(NSWindow *window, NSWindow *drawerWindow)
 {
     CGFloat bottom = NSMaxY(window.frame);
     for (NSWindow *child in window.childWindows)
-        if (child != drawerWindow && child.isVisible && NSWidth(child.frame) >= NSWidth(window.frame))
+        if (child != drawerWindow && child.isVisible && NSWidth(child.frame) >= NSWidth(window.frame) &&
+            NSMinY(child.frame) > NSMidY(window.frame))
             bottom = MIN(bottom, NSMinY(child.frame));
     return bottom;
 }
@@ -213,6 +215,19 @@ static void TSWindowWillExitFullScreen(NSWindow *window)
             TSOrderDrawerWindow(drawer.contentView.window, window, NSWindowBelow);
 }
 
+void TSDocumentWindowDidFailToExitFullScreen(NSWindow *window)
+{
+    if (!window || !objc_getAssociatedObject(window, TSPreparedWindowKey))
+        return;
+    objc_setAssociatedObject(window, TSLeavingFullScreenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    for (NSDrawer *drawer in window.drawers)
+        if (drawer.state == NSDrawerOpenState && drawer.contentView.window && TSDrawerLiesOverWindow(drawer)) {
+            TSPlaceDrawerOverWindow(drawer);
+            // Where it lies already, only its place behind the window changed.
+            TSOrderDrawerWindow(drawer.contentView.window, window, NSWindowAbove);
+        }
+}
+
 #pragma clang diagnostic pop
 
 static void TSDrawerWillOpen(NSNotification *notification)
@@ -272,6 +287,8 @@ static void TSDocumentWindowPrepareChrome(NSWindow *window, BOOL underToolbar)
     objc_setAssociatedObject(window, TSPreparedWindowKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     static dispatch_once_t once;
     dispatch_once(&once, ^{
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
         [center addObserverForName:NSDrawerWillOpenNotification object:nil queue:nil
                         usingBlock:^(NSNotification *notification) { TSDrawerWillOpen(notification); }];
@@ -290,9 +307,13 @@ static void TSDocumentWindowPrepareChrome(NSWindow *window, BOOL underToolbar)
         // otherwise: out of full screen it would stay at the top, beside the rounded corner (#67).
         for (NSNotificationName name in @[NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification])
             [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *notification) {
-                objc_setAssociatedObject(notification.object, TSLeavingFullScreenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                TSDocumentWindowPlaceDrawers(notification.object);
+                NSWindow *changed = notification.object;
+                if (!changed)
+                    return;
+                objc_setAssociatedObject(changed, TSLeavingFullScreenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                TSDocumentWindowPlaceDrawers(changed);
             }];
+#pragma clang diagnostic pop
     });
     BOOL hasFullSize = (window.styleMask & NSWindowStyleMaskFullSizeContentView) != 0;
     if (hasFullSize != underToolbar) {

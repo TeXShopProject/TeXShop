@@ -10473,6 +10473,12 @@ else
 }
 
 
+- (void)windowDidFailToExitFullScreen:(NSWindow *)window
+{
+    TSDocumentWindowDidFailToExitFullScreen(window);
+}
+
+
 - (NSDrawer *)drawer
 {
     return _drawer;
