@@ -197,7 +197,6 @@
 @property BOOL                                      oldUsed;
 @property BOOL                                      skipLinks;
 
-@property BOOL                                      firstTime;
 
 
 
