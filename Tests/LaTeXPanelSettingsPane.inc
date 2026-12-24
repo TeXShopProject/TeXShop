@@ -698,13 +698,84 @@ static void CheckSettingsPaneUserPage(void)
 	void (^presenter)(NSAlert *, void (^)(NSModalResponse)) = pane.alertPresenter;
 	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) {
 		if (++AlertsShown == 1)
-			[store addButtonAtTag:20 inGroup:@"User" button:NULL];
+			[store moveButton:[store placedButtonOfTag:1 inGroup:@"User"].identifier toTag:20];
 		completion(AlertsShown == 1 ? NSAlertFirstButtonReturn : NSAlertSecondButtonReturn);
 	};
 	AlertsShown = 0;
 	doing(^{ load(file); });
-	Check(AlertsShown == 2 && [tags() isEqual:(@[@1, @20])], @"user page: a page changed during the question is asked about again");
+	Check(AlertsShown == 2 && [tags() isEqual:(@[@20])], @"user page: a page changed during the question is asked about again");
+	[store moveButton:[store placedButtonOfTag:20 inGroup:@"User"].identifier toTag:1];
+	// So it is when the change has not been told of yet, for loading and for clearing.
+	for (NSNumber *clears in @[@NO, @YES]) {
+		pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) {
+			if (++AlertsShown == 1) {
+				NSMutableDictionary *value = [[defaults dictionaryForKey:TSLaTeXPanelButtonsKey] mutableCopy], *placed = [value[@"Placed"] mutableCopy];
+				placed[@"User.30"] = placed[@"User.1"];
+				value[@"Placed"] = placed;
+				[defaults setObject:value forKey:TSLaTeXPanelButtonsKey];
+			}
+			completion(AlertsShown == 1 ? NSAlertFirstButtonReturn : NSAlertSecondButtonReturn);
+		};
+		AlertsShown = 0;
+		doing(^{
+			if ([clears boolValue])
+				[pane performSelector:NSSelectorFromString(@"clearPage:") withObject:nil];
+			else
+				load(file);
+		});
+		Check(AlertsShown == 2 && [defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Placed"][@"User.30"] != nil, [NSString stringWithFormat:@"user page: what was stored during the question is asked about too (%@)", clears]);
+		NSMutableDictionary *value = [[defaults dictionaryForKey:TSLaTeXPanelButtonsKey] mutableCopy], *placed = [value[@"Placed"] mutableCopy];
+		[placed removeObjectForKey:@"User.30"];
+		value[@"Placed"] = placed;
+		[defaults setObject:value forKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
+	}
 	pane.alertPresenter = presenter;
+
+	// A title given after loading or clearing is undone even when the loading no longer can be.
+	for (NSNumber *clears in @[@NO, @YES]) {
+		[undo removeAllActions];
+		doing(^{
+			if ([clears boolValue])
+				[pane performSelector:NSSelectorFromString(@"clearPage:") withObject:nil];
+			else
+				load(file);
+		});
+		NSString *given = title();
+		rename(@"Independent");
+		[store addButtonAtTag:25 inGroup:@"User" button:NULL];
+		NSArray *kept = tags();
+		Check([undo canUndo], @"user page: a title given after the page was loaded can be undone");
+		[undo undo];
+		Check([title() isEqual:given] && [tags() isEqual:kept], [NSString stringWithFormat:@"user page: the title undone alone after loading (%@, %@)", clears, title()]);
+		while ([undo canUndo])
+			[undo undo];
+		Check([title() isEqual:given] && [tags() isEqual:kept], @"user page: the loading is not undone");
+	}
+	// Titles across a loading, all undone and redone in turn; Reset All leaves none of them, the page as it was or not.
+	[undo removeAllActions];
+	rename(@"First");
+	doing(^{ load(file); });
+	NSString *loaded = title();
+	rename(@"Second");
+	[undo undo];
+	[undo undo];
+	Check([title() isEqual:@"First"], @"user page: back to the title before loading");
+	[undo redo];
+	[undo redo];
+	Check([title() isEqual:@"Second"], @"user page: and forth again");
+	[undo undo];
+	Check([title() isEqual:loaded], @"user page: the title loaded");
+	[undo removeAllActions];
+	doing(^{ [pane performSelector:NSSelectorFromString(@"clearPage:") withObject:nil]; });
+	[undo removeAllActions];
+	rename(@"Revived");
+	rename(@"");
+	[store commitReplacement:[store replacementResettingAll] backupURL:NULL write:NULL];
+	while ([undo canUndo])
+		[undo undo];
+	Check([title() isEqual:@"Custom"], @"user page: Reset All ends the undo of a title although the page is as it was");
+	doing(^{ load(file); });
 
 	// A long title is shortened, the other tabs whole; the title itself stays.
 	NSString *lengthy = [@"" stringByPaddingToLength:512 withString:@"W" startingAtIndex:0];
@@ -712,6 +783,30 @@ static void CheckSettingsPaneUserPage(void)
 	Check(chooser.intrinsicContentSize.width <= NSWidth(chooser.frame) + 1 && [[chooser labelForSegment:4] hasSuffix:@"…"] && [[chooser toolTipForSegment:4] isEqual:lengthy]
 		  && [title() isEqual:lengthy], [NSString stringWithFormat:@"user page: a long title does not take the room of the other tabs (%g in %g)", chooser.intrinsicContentSize.width, NSWidth(chooser.frame)]);
 	[store renameUserPage:@"Mine"];
+	// In every language the row fits in the narrowest window, while searching too: the names shortened, the counts whole.
+	[window setContentSize:NSMakeSize(880, 770)];
+	[window layoutIfNeeded];
+	doing(^{ load(file); });
+	NSSearchField *search = [pane valueForKey:@"searchField"];
+	NSString *language = pane.language;
+	for (NSString *code in Catalog.languages)
+		for (NSString *query in @[@"", @"\\"])
+			for (NSString *name in @[@"plain TeX", lengthy, @""]) {
+				pane.language = code;
+				search.stringValue = query;
+				[store renameUserPage:name];
+				[pane performSelector:NSSelectorFromString(@"updateGroupLabels")];
+				BOOL counted = YES;
+				for (NSInteger segment = 0; segment < 5; segment++)
+					counted = counted && (query.length == 0 || [[chooser labelForSegment:segment] hasSuffix:@")"]);
+				Check(chooser.intrinsicContentSize.width <= NSWidth(chooser.frame) && counted, [NSString stringWithFormat:@"user page: the tabs fit in %@, searching “%@”: %g in %g, %@ … %@",
+					code, query, chooser.intrinsicContentSize.width, NSWidth(chooser.frame), [chooser labelForSegment:1], [chooser labelForSegment:4]]);
+			}
+	pane.language = language;
+	search.stringValue = @"";
+	[store renameUserPage:@"Mine"];
+	[pane performSelector:NSSelectorFromString(@"updateGroupLabels")];
+	Check([[chooser labelForSegment:1] hasPrefix:@"Env"] && [chooser toolTipForSegment:1] == nil, @"user page: the names whole again");
 
 	// The page keeps its five tabs whole in the narrowest window.
 	[window setContentSize:NSMakeSize(880, 770)];

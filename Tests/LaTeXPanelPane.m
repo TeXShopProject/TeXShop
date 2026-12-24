@@ -2275,7 +2275,7 @@ static void CheckUserPageOnPanel(NSString *nib)
 	NSData *data = [NSData dataWithContentsOfURL:[NSBundle.mainBundle URLForResource:@"plain TeX" withExtension:@"json" subdirectory:@"LaTeXPanel/Pages"]];
 	TSLaTeXPanelPage *page = [[TSLaTeXPanelPage alloc] initWithJSONData:data group:@"User" rows:6 columns:6 error:NULL];
 	NSDictionary *previous = nil;
-	Check([store replaceUserPage:page previous:&previous] != nil && chooser.segmentCount == 5 && [[chooser labelForSegment:4] isEqual:@"plain TeX"] && pages.numberOfTabViewItems == 5
+	Check([store replaceUserPage:page expecting:store.userPageContents previous:&previous] != nil && chooser.segmentCount == 5 && [[chooser labelForSegment:4] isEqual:@"plain TeX"] && pages.numberOfTabViewItems == 5
 		  && chooser.selectedSegment == 2 && [pages indexOfTabViewItem:pages.selectedTabViewItem] == 2, @"user page: loaded, its tab is the last, and the page shown stays");
 	Check(NSWidth(panel.window.frame) == width && NSMaxX(chooser.frame) < NSMinX([[panel valueForKey:@"settingsButton"] frame]) + 1,
 		  [NSString stringWithFormat:@"user page: five tabs fit beside the gear in the width of the panel (%g, %g)", width, NSWidth(panel.window.frame)]);
@@ -2289,7 +2289,7 @@ static void CheckUserPageOnPanel(NSString *nib)
 	Check([[chooser labelForSegment:4] hasSuffix:@"…"] && NSWidth(panel.window.frame) == width, [NSString stringWithFormat:@"user page: a long title does not widen the panel (%g, %g)", width, NSWidth(panel.window.frame)]);
 	[store renameUserPage:@"Mine"];
 	Check([[chooser labelForSegment:4] isEqual:@"Mine"] && chooser.selectedSegment == 4, @"user page: renamed on the panel");
-	[store replaceUserPage:nil previous:&previous];
+	[store replaceUserPage:nil expecting:store.userPageContents previous:&previous];
 	Check(chooser.segmentCount == 4 && pages.numberOfTabViewItems == 4 && chooser.selectedSegment == 0 && [pages indexOfTabViewItem:pages.selectedTabViewItem] == 0,
 		  @"user page: emptied while shown, its tab goes and the first page shows");
 	[store restoreUserPage:previous expecting:store.userPageContents previous:NULL];

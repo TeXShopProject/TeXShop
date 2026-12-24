@@ -1843,14 +1843,14 @@ static BOOL TSSharedStoreSet;
 	return write;
 }
 
-- (TSLaTeXPanelStoreWrite *)replaceUserPage:(TSLaTeXPanelPage *)page previous:(NSDictionary **)previous
+- (TSLaTeXPanelStoreWrite *)replaceUserPage:(TSLaTeXPanelPage *)page expecting:(NSDictionary *)expected previous:(NSDictionary **)previous
 {
 	NSMutableDictionary *part = [NSMutableDictionary dictionary], *items = [NSMutableDictionary dictionary];
 	for (NSNumber *tag in page.buttons)
 		items[TSPlaceKey(TSLaTeXPanelGroupUser, [tag integerValue])] = [self entryOfButton:page.buttons[tag] old:nil];
 	part[TSPlacedKey] = items;
 	part[TSTitleKey] = [self keptPageTitle:page.title];
-	return [self writeUserPart:^(NSDictionary *before) { return part; } origin:TSLaTeXPanelChangeOriginSettings previous:previous];
+	return [self writeUserPart:^NSDictionary *(NSDictionary *before) { return TSLaTeXPanelPropertyListsEqual(before, expected) ? part : nil; } origin:TSLaTeXPanelChangeOriginSettings previous:previous];
 }
 
 - (TSLaTeXPanelStoreWrite *)restoreUserPage:(NSDictionary *)stored expecting:(NSDictionary *)expected previous:(NSDictionary **)previous

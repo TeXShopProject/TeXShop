@@ -251,7 +251,8 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 /// The user's page as it is now, for exporting (nothing in a button left empty).
 @property (readonly) TSLaTeXPanelPage *userPage;
 /// Puts a page in place of the user's page, or empties it (nil), in one write; `previous`, what undoes it.
-- (nullable TSLaTeXPanelStoreWrite *)replaceUserPage:(nullable TSLaTeXPanelPage *)page previous:(NSDictionary *_Nullable *_Nullable)previous;
+- (nullable TSLaTeXPanelStoreWrite *)replaceUserPage:(nullable TSLaTeXPanelPage *)page expecting:(NSDictionary *)expected
+											previous:(NSDictionary *_Nullable *_Nullable)previous;
 /// What is stored in the places of the user's page, shown or not, and its title: to tell whether the page is still as it was.
 @property (readonly, copy) NSDictionary *userPageContents;
 /// Whether something is stored in a place of the user's page, shown or not: what replaceUserPage: would delete.

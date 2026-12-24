@@ -74,6 +74,8 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelOpenDidChangeNotification
 /// segments would be wider than `width` together; the whole title is then the segment's tooltip.
 + (void)labelSegment:(NSInteger)segment ofControl:(NSSegmentedControl *)control title:(NSString *)title width:(CGFloat)width
 			   using:(NSString *(NS_NOESCAPE ^)(NSString *title))label;
+/// The first `length` characters of a longer title and "…"; the title itself when it is not longer.
++ (NSString *)title:(NSString *)title shortenedToLength:(NSUInteger)length;
 
 /// The space between the panel's edges and what it holds.
 + (CGFloat)panelMargin;

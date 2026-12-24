@@ -101,24 +101,25 @@ NSNotificationName const TSLaTeXPanelOpenDidChangeNotification = @"TSLaTeXPanelO
 	[control setToolTip:fits ? nil : title forSegment:segment];
 	if (fits)
 		return;
-	NSString *(^shortened)(NSUInteger) = ^(NSUInteger length) {
-		NSRange kept = [title rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, length)];
-		return [[title substringToIndex:NSMaxRange(kept)] stringByAppendingString:@"…"];
-	};
 	// The longest beginning that fits, of three characters or more.
 	NSUInteger least = MIN((NSUInteger)3, [title length]), most = [title length];
 	while (least < most) {
 		NSUInteger middle = (least + most + 1) / 2;
-		[control setLabel:label(shortened(middle)) forSegment:segment];
+		[control setLabel:label([self title:title shortenedToLength:middle]) forSegment:segment];
 		if ([control intrinsicContentSize].width <= width)
 			least = middle;
 		else
 			most = middle - 1;
 	}
-	if (least < [title length])
-		[control setLabel:label(shortened(least)) forSegment:segment];
-	else
-		[control setLabel:label(title) forSegment:segment];
+	[control setLabel:label([self title:title shortenedToLength:least]) forSegment:segment];
+}
+
++ (NSString *)title:(NSString *)title shortenedToLength:(NSUInteger)length
+{
+	if (length >= [title length])
+		return title;
+	NSRange kept = [title rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, length)];
+	return [[title substringToIndex:NSMaxRange(kept)] stringByAppendingString:@"…"];
 }
 
 + (CGFloat)panelMargin

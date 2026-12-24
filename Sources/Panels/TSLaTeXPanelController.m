@@ -2058,17 +2058,15 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		}
 	};
 	measure();
-	// A long title of the user's page does not widen the panel: its end is left out, unless there is hardly room for a
-	// title at all.
-	NSUInteger userSegment = self.userItem != nil ? [[pages[1] tabViewItems] indexOfObject:self.userItem] : NSNotFound;
+	// A long title of the user's page does not widen the panel: its end is left out.
+	NSTabViewItem *userItem = self.userItem;
+	NSUInteger userSegment = userItem != nil ? [[pages[1] tabViewItems] indexOfObject:userItem] : NSNotFound;
 	if (userSegment != NSNotFound) {
 		NSSegmentedControl *lower = choosers[1];
 		CGFloat widestRow = MAX(MAX([pageSizes[0] sizeValue].width, [pageSizes[1] sizeValue].width), [controls[0] sizeValue].width);
 		CGFloat beside = [controls[1] sizeValue].width - NSWidth([lower frame]);
-		[lower setLabel:@"" forSegment:(NSInteger)userSegment];
-		CGFloat least = [lower intrinsicContentSize].width + 80;
 		[TSLaTeXPanelLayout labelSegment:(NSInteger)userSegment ofControl:lower title:[[pages[1] tabViewItemAtIndex:(NSInteger)userSegment] label]
-								   width:MAX(widestRow - beside, least) using:^(NSString *part) { return part; }];
+								   width:widestRow - beside using:^(NSString *part) { return part; }];
 		[lower sizeToFit];
 		measure();
 	}
