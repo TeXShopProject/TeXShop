@@ -2245,6 +2245,101 @@ static void CheckStageThree(NSString *nib)
 // at every size: Keep the LaTeX Panel and the Matrix Panel on top (PanelsFloat), then Show LaTeX Panel Button Outlines
 // (LPanelOutlines the other way round), each title whole at the left of its row and its switch at the right end. Each
 // switch shows its setting, sets it and follows a change made elsewhere; the search of the whole settings finds both.
+static void SendTo(id target, NSString *selector, id argument) { ((void (*)(id, SEL, id))objc_msgSend)(target, NSSelectorFromString(selector), argument); }
+
+// The tab of the user's page: in the lower row of the panel while the page has a button, with the title given it, the
+// page shown staying shown; its buttons insert, without the triangle of the user's buttons on the other pages.
+static void CheckUserPageOnPanel(NSString *nib)
+{
+	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	TSLaTeXPanelStore *store = TSLaTeXPanelStore.sharedStore;
+	[store takeInStoredValue];
+	Listener *listener = [Listener new];
+	listener.posted = [NSMutableArray array];
+	[NSNotificationCenter.defaultCenter addObserver:listener selector:@selector(got:) name:@"completionpanel" object:nil];
+	TSLaTeXPanelController *panel = [[TSLaTeXPanelController alloc] initWithWindow:nil];
+	NSArray *objects = nil;
+	if (![[[NSNib alloc] initWithNibData:[NSData dataWithContentsOfFile:nib] bundle:nil] instantiateWithOwner:panel topLevelObjects:&objects]) {
+		Check(NO, @"user page: the panel loads again");
+		return;
+	}
+	[panel windowDidLoad];
+	NSSegmentedControl *chooser = [[panel valueForKey:@"pageChoosers"] lastObject];
+	NSTabView *pages = [[panel valueForKey:@"buttonPages"] lastObject];
+	NSMatrix *matrix = [panel valueForKey:@"userMatrix"];
+	CGFloat width = NSWidth(panel.window.frame);
+	Check(chooser.segmentCount == 4 && pages.numberOfTabViewItems == 4 && matrix != nil, @"user page: no tab while the page is empty");
+	chooser.selectedSegment = 2;
+	SendTo(panel, @"choosePage:", chooser);
+	NSData *data = [NSData dataWithContentsOfURL:[NSBundle.mainBundle URLForResource:@"plain TeX" withExtension:@"json" subdirectory:@"LaTeXPanel/Pages"]];
+	TSLaTeXPanelPage *page = [[TSLaTeXPanelPage alloc] initWithJSONData:data group:@"User" rows:6 columns:6 error:NULL];
+	NSDictionary *previous = nil;
+	Check([store replaceUserPage:page expecting:store.userPageContents previous:&previous] != nil && chooser.segmentCount == 5 && [[chooser labelForSegment:4] isEqual:@"plain TeX"] && pages.numberOfTabViewItems == 5
+		  && chooser.selectedSegment == 2 && [pages indexOfTabViewItem:pages.selectedTabViewItem] == 2, @"user page: loaded, its tab is the last, and the page shown stays");
+	Check(NSWidth(panel.window.frame) == width && NSMaxX(chooser.frame) < NSMinX([[panel valueForKey:@"settingsButton"] frame]) + 1,
+		  [NSString stringWithFormat:@"user page: five tabs fit beside the gear in the width of the panel (%g, %g)", width, NSWidth(panel.window.frame)]);
+	chooser.selectedSegment = 4;
+	SendTo(panel, @"choosePage:", chooser);
+	Press(panel, matrix, 0);
+	Check([[[matrix cellWithTag:0] title] isEqual:@"\\bf"] && listener.posted.count == 1 && [[listener.posted.lastObject description] containsString:@"\\bf"],
+		  [@"user page: its button inserts its content: " stringByAppendingString:listener.posted.description]);
+	Check(![[matrix toolTipForCell:[matrix cellWithTag:0]] containsString:@"Custom"] && [[matrix toolTipForCell:[matrix cellWithTag:0]] containsString:@"\\bf"], @"user page: its tooltips do not tell that each button is the user's");
+	[store renameUserPage:[@"" stringByPaddingToLength:512 withString:@"W" startingAtIndex:0]];
+	Check([[chooser labelForSegment:4] hasSuffix:@"…"] && NSWidth(panel.window.frame) == width, [NSString stringWithFormat:@"user page: a long title does not widen the panel (%g, %g)", width, NSWidth(panel.window.frame)]);
+	// A wider panel shows more of it, a narrower one less again.
+	NSString *(^shown)(CGFloat) = ^NSString *(CGFloat wider) {
+		[panel.window setContentSize:NSMakeSize(width + wider, NSHeight(panel.window.contentView.bounds))];
+		return [chooser labelForSegment:4];
+	};
+	NSString *narrow = [chooser labelForSegment:4], *wide = shown(120);
+	Check(wide.length > narrow.length && NSMaxX(chooser.frame) < NSMinX([[panel valueForKey:@"settingsButton"] frame]) + 1 && [shown(0) isEqual:narrow],
+		  [NSString stringWithFormat:@"user page: the title takes the room of a wider panel (%@, %@, %g)", narrow, wide, NSWidth(panel.window.frame)]);
+	NSString *middling = [narrow stringByReplacingOccurrencesOfString:@"…" withString:@"WWW"];
+	[store renameUserPage:middling];
+	Check([shown(120) isEqual:middling] && [chooser toolTipForSegment:4] == nil && ![shown(0) isEqual:middling], @"user page: the whole title in a panel wide enough");
+	// In every language the title of the catalog and that of the page for plain TeX are whole, in a panel as wide as with
+	// a short one; in French a little wider for the catalog's.
+	NSString *interfaces = nib.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
+	Method current = class_getInstanceMethod(Catalog.class, @selector(currentLanguage));
+	IMP ordinary = method_getImplementation(current);
+	for (NSString *language in Catalog.languages) {
+		method_setImplementation(current, imp_implementationWithBlock(^NSString *(id catalog) { return language; }));
+		NSString *folder = [[interfaces stringByAppendingPathComponent:[language stringByAppendingPathExtension:@"lproj"]] stringByAppendingPathComponent:@"completionpanel1.2.nib"];
+		NSString *path = [folder stringByAppendingPathComponent:@"keyedobjects-101300.nib"];
+		if (![NSFileManager.defaultManager fileExistsAtPath:path])
+			path = [folder stringByAppendingPathComponent:@"keyedobjects.nib"];
+		TSLaTeXPanelController *other = [[TSLaTeXPanelController alloc] initWithWindow:nil];
+		NSArray *loaded = nil;
+		BOOL opened = [[[NSNib alloc] initWithNibData:[NSData dataWithContentsOfFile:path] ?: NSData.data bundle:nil] instantiateWithOwner:other topLevelObjects:&loaded];
+		Check(opened, [@"user page: the panel loads in " stringByAppendingString:language]);
+		if (!opened)
+			continue;
+		[other windowDidLoad];
+		NSSegmentedControl *tabs = [[other valueForKey:@"pageChoosers"] lastObject];
+		[store renameUserPage:@"x"];
+		CGFloat narrowest = NSWidth(other.window.frame);
+		for (NSString *name in @[[Catalog titleOfGroup:@"User" language:language], @"plain TeX"]) {
+			[store renameUserPage:name];
+			NSString *label = [tabs labelForSegment:4];
+			NSString *whole = [store titleOfGroup:@"User" language:Catalog.currentLanguage];
+			CGFloat allowed = [language isEqual:@"fr"] && ![name isEqual:@"plain TeX"] ? 10 : 0;
+			Check([label isEqual:whole] && NSWidth(other.window.frame) <= narrowest + allowed, [NSString stringWithFormat:@"user page: the whole title in %@: %@ for %@ (%g in %g)", language, label, whole, NSWidth(tabs.frame), NSWidth(other.window.frame)]);
+		}
+	}
+	method_setImplementation(current, ordinary);
+	[store renameUserPage:@"Mine"];
+	Check([[chooser labelForSegment:4] isEqual:@"Mine"] && chooser.selectedSegment == 4, @"user page: renamed on the panel");
+	[store replaceUserPage:nil expecting:store.userPageContents previous:&previous];
+	Check(chooser.segmentCount == 4 && pages.numberOfTabViewItems == 4 && chooser.selectedSegment == 0 && [pages indexOfTabViewItem:pages.selectedTabViewItem] == 0,
+		  @"user page: emptied while shown, its tab goes and the first page shows");
+	[store restoreUserPage:previous previous:NULL];
+	Check(chooser.segmentCount == 5 && [[chooser labelForSegment:4] isEqual:@"Mine"], @"user page: its tab comes back with undo");
+	[NSNotificationCenter.defaultCenter removeObserver:listener];
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+}
+
 static void CheckSwitchCard(void)
 {
 	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
@@ -2339,6 +2434,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 	CheckPanel(@(argv[1]));
 	CheckInsertionOutcome(@(argv[1]));
 	CheckStageThree(@(argv[1]));
+	CheckUserPageOnPanel(@(argv[1]));
 	if (failures) {
 		printf("FAIL: %d of %d checks\n", failures, failures + passes);
 		return 1;

@@ -1,0 +1,40 @@
+/* The descriptions of the buttons of the pages of the LaTeX Panel that TeXShop comes with (Resources/LaTeXPanel/Pages/*.json).
+   The keys are the English descriptions in the files; a page is loaded with its descriptions translated. */
+
+/* plain TeX */
+"Bold" = "Vet";
+"Italic" = "Cursief";
+"Slanted" = "Schuin";
+"Typewriter" = "Schrijfmachine";
+"Roman" = "Romein";
+"Define a font" = "Lettertype definiëren";
+"Centered line" = "Gecentreerde regel";
+"Right-aligned line" = "Rechts uitgelijnde regel";
+"Left-aligned line" = "Links uitgelijnde regel";
+"No indentation" = "Geen inspringing";
+"Paragraph indentation" = "Alinea-inspringing";
+"Indented on both sides" = "Aan beide zijden ingesprongen";
+"Small vertical space" = "Kleine verticale ruimte";
+"Medium vertical space" = "Middelgrote verticale ruimte";
+"Large vertical space" = "Grote verticale ruimte";
+"Vertical space" = "Verticale ruimte";
+"Horizontal space" = "Horizontale ruimte";
+"Stretchable space" = "Rekbare ruimte";
+"Section heading" = "Sectiekop";
+"List item" = "Lijstonderdeel";
+"Nested list item" = "Genest lijstonderdeel";
+"Footnote" = "Voetnoot";
+"Table" = "Tabel";
+"Horizontal rule" = "Horizontale lijn";
+"Page break" = "Pagina-einde";
+"Page header" = "Koptekst";
+"Page footer" = "Voettekst";
+"Page number" = "Paginanummer";
+"No page numbers" = "Geen paginanummers";
+"Read a file" = "Bestand inlezen";
+"Fraction" = "Breuk";
+"Equation number" = "Vergelijkingsnummer";
+"Aligned equations" = "Uitgelijnde vergelijkingen";
+"Cases" = "Gevalsonderscheiding";
+"Magnification" = "Vergroting";
+"End of the document" = "Einde van het document";

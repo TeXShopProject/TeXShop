@@ -65,10 +65,11 @@ MUTATIONS = {
     # The marks of the buttons.
     'no triangle on the buttons of the user\'s': (panel_source, '	if (TSIsUserButton(self)) {', '	if (NO) {'),
     'the triangle on every button in use of the custom page and in empty places': (panel_source,
-        '			objc_setAssociatedObject(cell, TSUserButtonKey, TSLaTeXPanelIsUserIdentifier(button.identifier) ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);',
-        '			objc_setAssociatedObject(cell, TSUserButtonKey, custom || placed ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);'),
+        '			objc_setAssociatedObject(cell, TSUserButtonKey, TSLaTeXPanelIsUserIdentifier(button.identifier) && ![group isEqualToString:TSLaTeXPanelGroupUser] ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);',
+        '			objc_setAssociatedObject(cell, TSUserButtonKey, button != nil ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);'),
+    'the triangle on the Custom page': (panel_source, 'TSLaTeXPanelIsUserIdentifier(button.identifier) && ![group isEqualToString:TSLaTeXPanelGroupUser] ? @YES', 'TSLaTeXPanelIsUserIdentifier(button.identifier) ? @YES'),
     # The titles.
-    'a button of the user\'s not told as Custom': (panel_source, '	if (TSLaTeXPanelIsUserIdentifier(button.identifier))\n		[lines addObject:', '	if (NO)\n		[lines addObject:'),
+    'a button of the user\'s not told as Custom': (panel_source, '	if (TSLaTeXPanelIsUserIdentifier(button.identifier) && ![button.group isEqualToString:TSLaTeXPanelGroupUser])\n		[lines addObject:', '	if (NO)\n		[lines addObject:'),
 }
 
 

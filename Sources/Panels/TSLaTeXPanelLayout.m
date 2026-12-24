@@ -57,7 +57,7 @@ NSNotificationName const TSLaTeXPanelOpenDidChangeNotification = @"TSLaTeXPanelO
 
 + (CGFloat)floorWidthOfGroup:(NSString *)group catalog:(TSLaTeXPanelCatalog *)catalog
 {
-	if ([group isEqualToString:TSLaTeXPanelGroupCustomized] || ![[self groupsOfWords] containsObject:group])
+	if ([group isEqualToString:TSLaTeXPanelGroupCustomized] || [group isEqualToString:TSLaTeXPanelGroupUser] || ![[self groupsOfWords] containsObject:group])
 		return 0;
 	NSFont *font = [NSFont systemFontOfSize:[NSFont systemFontSize]];
 	CGFloat width = 0;
@@ -91,6 +91,35 @@ NSNotificationName const TSLaTeXPanelOpenDidChangeNotification = @"TSLaTeXPanelO
 + (CGFloat)groupWidthOfCellWidth:(CGFloat)cellWidth columns:(NSInteger)columns
 {
 	return columns * cellWidth + MAX(0, columns - 1) * TSLaTeXPanelCellSpacing;
+}
+
++ (void)labelSegment:(NSInteger)segment ofControl:(NSSegmentedControl *)control title:(NSString *)title width:(CGFloat)width
+			   using:(NSString *(NS_NOESCAPE ^)(NSString *))label
+{
+	[control setLabel:label(title) forSegment:segment];
+	BOOL fits = [control intrinsicContentSize].width <= width;
+	[control setToolTip:fits ? nil : title forSegment:segment];
+	if (fits)
+		return;
+	// The longest beginning that fits, of three characters or more.
+	NSUInteger least = MIN((NSUInteger)3, [title length]), most = [title length];
+	while (least < most) {
+		NSUInteger middle = (least + most + 1) / 2;
+		[control setLabel:label([self title:title shortenedToLength:middle]) forSegment:segment];
+		if ([control intrinsicContentSize].width <= width)
+			least = middle;
+		else
+			most = middle - 1;
+	}
+	[control setLabel:label([self title:title shortenedToLength:least]) forSegment:segment];
+}
+
++ (NSString *)title:(NSString *)title shortenedToLength:(NSUInteger)length
+{
+	if (length >= [title length])
+		return title;
+	NSRange kept = [title rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, length)];
+	return [[title substringToIndex:NSMaxRange(kept)] stringByAppendingString:@"…"];
 }
 
 + (CGFloat)panelMargin
@@ -272,7 +301,7 @@ static NSValue *TSVisibleFrameForChecks;
 + (NSSet<NSString *> *)groupsOfWords
 {
 	return [NSSet setWithArray:@[TSLaTeXPanelGroupFunctions, TSLaTeXPanelGroupEnvironments, TSLaTeXPanelGroupTypeface,
-								 TSLaTeXPanelGroupCustomized, @"Chemistry", @"Numbering"]];
+								 TSLaTeXPanelGroupCustomized, TSLaTeXPanelGroupUser, @"Chemistry", @"Numbering"]];
 }
 
 + (NSDictionary<NSString *, NSValue *> *)cellSizesForCandidates:(NSDictionary<NSString *, NSArray<NSNumber *> *> *)candidates
@@ -293,7 +322,7 @@ static NSValue *TSVisibleFrameForChecks;
 		sizes[group] = [NSValue valueWithSize:NSMakeSize(width, least.height)];
 	}
 	if (sizes[TSLaTeXPanelGroupFunctions] != nil)
-		sizes[TSLaTeXPanelGroupCustomized] = sizes[TSLaTeXPanelGroupFunctions];
+		sizes[TSLaTeXPanelGroupCustomized] = sizes[TSLaTeXPanelGroupUser] = sizes[TSLaTeXPanelGroupFunctions];
 	return sizes;
 }
 

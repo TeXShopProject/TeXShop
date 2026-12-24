@@ -70,6 +70,13 @@ FOUNDATION_EXPORT NSNotificationName const TSLaTeXPanelOpenDidChangeNotification
 /// The width of a group of cells.
 + (CGFloat)groupWidthOfCellWidth:(CGFloat)cellWidth columns:(NSInteger)columns;
 
+/// Labels a segment with `title` as `label` puts it (with a count of buttons, say), the end of the title left out when the
+/// segments would be wider than `width` together; the whole title is then the segment's tooltip.
++ (void)labelSegment:(NSInteger)segment ofControl:(NSSegmentedControl *)control title:(NSString *)title width:(CGFloat)width
+			   using:(NSString *(NS_NOESCAPE ^)(NSString *title))label;
+/// The first `length` characters of a longer title and "…"; the title itself when it is not longer.
++ (NSString *)title:(NSString *)title shortenedToLength:(NSUInteger)length;
+
 /// The space between the panel's edges and what it holds.
 + (CGFloat)panelMargin;
 /// The panel's window, kept weakly while it is made (the panel sets it): the screen the panel and the settings measure by.

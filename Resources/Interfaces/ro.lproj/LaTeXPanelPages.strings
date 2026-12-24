@@ -1,0 +1,40 @@
+/* The descriptions of the buttons of the pages of the LaTeX Panel that TeXShop comes with (Resources/LaTeXPanel/Pages/*.json).
+   The keys are the English descriptions in the files; a page is loaded with its descriptions translated. */
+
+/* plain TeX */
+"Bold" = "Aldin";
+"Italic" = "Cursiv";
+"Slanted" = "Înclinat";
+"Typewriter" = "Mașină de scris";
+"Roman" = "Roman";
+"Define a font" = "Definirea unui font";
+"Centered line" = "Linie centrată";
+"Right-aligned line" = "Linie aliniată la dreapta";
+"Left-aligned line" = "Linie aliniată la stânga";
+"No indentation" = "Fără indentare";
+"Paragraph indentation" = "Indentarea paragrafului";
+"Indented on both sides" = "Indentare pe ambele părți";
+"Small vertical space" = "Spațiu vertical mic";
+"Medium vertical space" = "Spațiu vertical mediu";
+"Large vertical space" = "Spațiu vertical mare";
+"Vertical space" = "Spațiu vertical";
+"Horizontal space" = "Spațiu orizontal";
+"Stretchable space" = "Spațiu extensibil";
+"Section heading" = "Titlu de secțiune";
+"List item" = "Element de listă";
+"Nested list item" = "Element de listă imbricat";
+"Footnote" = "Notă de subsol";
+"Table" = "Tabel";
+"Horizontal rule" = "Linie orizontală";
+"Page break" = "Întrerupere de pagină";
+"Page header" = "Antet de pagină";
+"Page footer" = "Subsol de pagină";
+"Page number" = "Număr de pagină";
+"No page numbers" = "Fără numere de pagină";
+"Read a file" = "Citirea unui fișier";
+"Fraction" = "Fracție";
+"Equation number" = "Număr de ecuație";
+"Aligned equations" = "Ecuații aliniate";
+"Cases" = "Cazuri";
+"Magnification" = "Mărire";
+"End of the document" = "Sfârșitul documentului";

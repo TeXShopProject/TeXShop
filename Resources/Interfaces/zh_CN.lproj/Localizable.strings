@@ -727,6 +727,23 @@
 "Title:" = "标题：";
 "You can’t undo this action." = "此操作无法撤销。";
 
+/* Settings › LaTeX Panel: the menu of the user's own page, and what it asks; %@ is the name of its tab or of a file */
+"Page Actions" = "页面操作";
+"Load" = "载入";
+"From File…" = "从文件…";
+"Rename Tab…" = "重新命名标签页…";
+"Clear Page…" = "清空页面…";
+"“%@” could not be loaded." = "无法载入“%@”。";
+"The file was exported by a newer version of TeXShop." = "此文件由较新版本的TeXShop导出。";
+"The file is damaged or is not a page of the LaTeX Panel." = "文件已损坏，或不是LaTeX面板的页面。";
+"Load Page" = "载入页面";
+"Overwrite the existing “%@” tab?" = "要覆盖现有的标签页“%@”吗？";
+"Overwrite" = "覆盖";
+"Name of the Tab" = "标签页名称";
+"Rename Tab" = "重新命名标签页";
+"Clear Page" = "清空页面";
+"Delete all buttons of “%@”?" = "要删除“%@”的所有按钮吗？";
+
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "未能迁移LaTeX面板的按钮。";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "未能将LaTeX面板的设置备份到“%@”。设置未作更改。请确认可以写入该文件夹，然后重新打开TeXShop。";

@@ -661,7 +661,7 @@ static NSString *ChildName(id child) {
 static NSDictionary<NSString *, NSString *> *Outlets(void) {
     return @{@"Math": @"mathbuttonmatrix", @"Greek": @"greekbuttonmatrix", @"Symbols": @"symbolsbuttonmatrix", @"ArrowsLogic": @"arrowsbuttonmatrix",
              @"International": @"intlbuttonmatrix", @"Functions": @"functionsbuttonmatrix", @"Environments": @"environbuttonmatrix",
-             @"Typeface": @"typefacebuttonmatrix", @"Customized": @"custombuttonmatrix"};
+             @"Typeface": @"typefacebuttonmatrix", @"Customized": @"custombuttonmatrix", @"User": @"userMatrix"};
 }
 
 // The pages of the panel as the catalog has them (§4.6, §6 stage 1), in a language of the compiled panels: the
@@ -692,9 +692,11 @@ static void CheckPanelArrangement(NSString *language, TSLaTeXPanelController *pa
     NSArray<NSSegmentedControl *> *choosers = [panel valueForKey:@"pageChoosers"];
     NSDictionary<NSString *, NSString *> *outlets = Outlets();
     if (pages.count != 2 || choosers.count != 2) { Expect(NO, name(@"two rows of pages")); return; }
-    // The segments: five above, four below, in the catalog's order, each opening its group's page.
+    // The segments: five above, four below, in the catalog's order, each opening its group's page. The user's page has
+    // no segment while it is empty.
     for (NSUInteger row = 0; row < 2; row++) {
-        NSArray<NSString *> *groups = [catalog groupsOfTier:row == 0 ? TSLaTeXPanelTierUpper : TSLaTeXPanelTierLower];
+        NSArray<NSString *> *groups = [[catalog groupsOfTier:row == 0 ? TSLaTeXPanelTierUpper : TSLaTeXPanelTierLower]
+            filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF != %@", TSLaTeXPanelGroupUser]];
         NSSegmentedControl *chooser = choosers[row];
         Expect(groups.count == (row == 0 ? 5 : 4) && chooser.segmentCount == (NSInteger)groups.count && pages[row].numberOfTabViewItems == (NSInteger)groups.count,
                name([NSString stringWithFormat:@"the %@ row has %lu segments (%ld)", row == 0 ? @"upper" : @"lower", (unsigned long)groups.count, (long)chooser.segmentCount]));
@@ -1874,6 +1876,7 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         CGFloat widthBefore = NSWidth(w.frame), heightBefore = NSHeight(w.frame);
         NSDictionary *placed = @{
             @"Customized.20": mineAt,
+            @"User.0": @{@"ID": @"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B74", @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B75", @"\\custom")]},
             @"Greek.30": @{@"ID": digamma, @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B71", @"\\digamma ")]},
             @"Functions.34": @{@"ID": longer, @"Title": longTitle, @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B72", @"\\one"),
                                                                                   Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B73", @"\\two")]}};
@@ -1926,6 +1929,9 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         NSUInteger functionsInk = inkAt(functions, 34);
         show(custom);
         NSUInteger mineInk = inkAt(custom, 20), bundledInk = inkAt(custom, 0);
+        NSMatrix *userPage = [panel valueForKey:@"userMatrix"];
+        show(userPage);
+        Expect([[userPage cellWithTag:0].title isEqual:@"\\custom"] && inkAt(userPage, 0) == 0, @"no triangle on the Custom page, where every button is the user's");
         Expect(placedInk > 0 && functionsInk > 0 && mineInk > 0 && plainInk == 0 && changedInk == 0 && bundledInk == 0,
                [NSString stringWithFormat:@"the triangle on the buttons of the user's only, no dot on a changed one (placed %lu, %lu, on the Document page %lu; TeXShop's %lu, changed %lu, Document page %lu)",
                 (unsigned long)placedInk, (unsigned long)functionsInk, (unsigned long)mineInk, (unsigned long)plainInk, (unsigned long)changedInk, (unsigned long)bundledInk]);

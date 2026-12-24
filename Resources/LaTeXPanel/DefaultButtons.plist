@@ -51,6 +51,11 @@
 				<integer>84</integer>
 				<integer>31</integer>
 			</array>
+			<key>User</key>
+			<array>
+				<integer>57</integer>
+				<integer>35</integer>
+			</array>
 		</dict>
 		<key>de</key>
 		<dict>
@@ -98,6 +103,11 @@
 			<array>
 				<integer>78</integer>
 				<integer>32</integer>
+			</array>
+			<key>User</key>
+			<array>
+				<integer>57</integer>
+				<integer>35</integer>
 			</array>
 		</dict>
 		<key>es</key>
@@ -147,6 +157,11 @@
 				<integer>84</integer>
 				<integer>31</integer>
 			</array>
+			<key>User</key>
+			<array>
+				<integer>57</integer>
+				<integer>35</integer>
+			</array>
 		</dict>
 		<key>fr</key>
 		<dict>
@@ -194,6 +209,11 @@
 			<array>
 				<integer>84</integer>
 				<integer>31</integer>
+			</array>
+			<key>User</key>
+			<array>
+				<integer>57</integer>
+				<integer>35</integer>
 			</array>
 		</dict>
 		<key>it</key>
@@ -243,6 +263,11 @@
 				<integer>78</integer>
 				<integer>32</integer>
 			</array>
+			<key>User</key>
+			<array>
+				<integer>57</integer>
+				<integer>35</integer>
+			</array>
 		</dict>
 		<key>ja</key>
 		<dict>
@@ -290,6 +315,11 @@
 			<array>
 				<integer>78</integer>
 				<integer>32</integer>
+			</array>
+			<key>User</key>
+			<array>
+				<integer>57</integer>
+				<integer>35</integer>
 			</array>
 		</dict>
 		<key>ko</key>
@@ -339,6 +369,11 @@
 				<integer>78</integer>
 				<integer>32</integer>
 			</array>
+			<key>User</key>
+			<array>
+				<integer>57</integer>
+				<integer>35</integer>
+			</array>
 		</dict>
 		<key>nl</key>
 		<dict>
@@ -386,6 +421,11 @@
 			<array>
 				<integer>84</integer>
 				<integer>31</integer>
+			</array>
+			<key>User</key>
+			<array>
+				<integer>57</integer>
+				<integer>35</integer>
 			</array>
 		</dict>
 		<key>pt</key>
@@ -435,6 +475,11 @@
 				<integer>84</integer>
 				<integer>31</integer>
 			</array>
+			<key>User</key>
+			<array>
+				<integer>57</integer>
+				<integer>35</integer>
+			</array>
 		</dict>
 		<key>pt-PT</key>
 		<dict>
@@ -482,6 +527,11 @@
 			<array>
 				<integer>84</integer>
 				<integer>31</integer>
+			</array>
+			<key>User</key>
+			<array>
+				<integer>57</integer>
+				<integer>35</integer>
 			</array>
 		</dict>
 		<key>ro</key>
@@ -531,6 +581,11 @@
 				<integer>84</integer>
 				<integer>31</integer>
 			</array>
+			<key>User</key>
+			<array>
+				<integer>57</integer>
+				<integer>35</integer>
+			</array>
 		</dict>
 		<key>zh_CN</key>
 		<dict>
@@ -578,6 +633,11 @@
 			<array>
 				<integer>84</integer>
 				<integer>31</integer>
+			</array>
+			<key>User</key>
+			<array>
+				<integer>57</integer>
+				<integer>35</integer>
 			</array>
 		</dict>
 	</dict>
@@ -846,6 +906,8 @@
 			<string>Relations &amp; Operators</string>
 			<key>Typeface</key>
 			<string>Typeface</string>
+			<key>User</key>
+			<string>Custom</string>
 		</dict>
 		<key>de</key>
 		<dict>
@@ -867,6 +929,8 @@
 			<string>Relationen &amp; Operatoren</string>
 			<key>Typeface</key>
 			<string>Typographie</string>
+			<key>User</key>
+			<string>Eigene</string>
 		</dict>
 		<key>es</key>
 		<dict>
@@ -888,6 +952,8 @@
 			<string>Relaciones y operadores</string>
 			<key>Typeface</key>
 			<string>Tipografía</string>
+			<key>User</key>
+			<string>Personalizado</string>
 		</dict>
 		<key>fr</key>
 		<dict>
@@ -909,6 +975,8 @@
 			<string>Relations et opérateurs</string>
 			<key>Typeface</key>
 			<string>Typographie</string>
+			<key>User</key>
+			<string>Personnalisé</string>
 		</dict>
 		<key>it</key>
 		<dict>
@@ -930,6 +998,8 @@
 			<string>Relazioni e operatori</string>
 			<key>Typeface</key>
 			<string>Aspetto</string>
+			<key>User</key>
+			<string>Personalizzato</string>
 		</dict>
 		<key>ja</key>
 		<dict>
@@ -951,6 +1021,8 @@
 			<string>関係・演算</string>
 			<key>Typeface</key>
 			<string>書体</string>
+			<key>User</key>
+			<string>カスタム</string>
 		</dict>
 		<key>ko</key>
 		<dict>
@@ -972,6 +1044,8 @@
 			<string>관계·연산</string>
 			<key>Typeface</key>
 			<string>서체</string>
+			<key>User</key>
+			<string>사용자 설정</string>
 		</dict>
 		<key>nl</key>
 		<dict>
@@ -993,6 +1067,8 @@
 			<string>Relaties en operatoren</string>
 			<key>Typeface</key>
 			<string>Lettertype</string>
+			<key>User</key>
+			<string>Aangepast</string>
 		</dict>
 		<key>pt</key>
 		<dict>
@@ -1014,6 +1090,8 @@
 			<string>Relações e operadores</string>
 			<key>Typeface</key>
 			<string>Tipo</string>
+			<key>User</key>
+			<string>Personalizado</string>
 		</dict>
 		<key>pt-PT</key>
 		<dict>
@@ -1035,6 +1113,8 @@
 			<string>Relações e operadores</string>
 			<key>Typeface</key>
 			<string>Tipo</string>
+			<key>User</key>
+			<string>Personalizado</string>
 		</dict>
 		<key>ro</key>
 		<dict>
@@ -1056,6 +1136,8 @@
 			<string>Relații și operatori</string>
 			<key>Typeface</key>
 			<string>Tipografie</string>
+			<key>User</key>
+			<string>Personalizat</string>
 		</dict>
 		<key>zh_CN</key>
 		<dict>
@@ -1077,6 +1159,8 @@
 			<string>关系与运算</string>
 			<key>Typeface</key>
 			<string>字样</string>
+			<key>User</key>
+			<string>自定义</string>
 		</dict>
 	</dict>
 	<key>Groups</key>
@@ -24245,6 +24329,57 @@
 			<string>Customized</string>
 			<key>Name</key>
 			<string>Customized</string>
+			<key>Rows</key>
+			<integer>6</integer>
+			<key>Tier</key>
+			<string>Lower</string>
+		</dict>
+		<dict>
+			<key>Buttons</key>
+			<array/>
+			<key>Columns</key>
+			<integer>6</integer>
+			<key>EmptyTags</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+				<integer>3</integer>
+				<integer>4</integer>
+				<integer>5</integer>
+				<integer>6</integer>
+				<integer>7</integer>
+				<integer>8</integer>
+				<integer>9</integer>
+				<integer>10</integer>
+				<integer>11</integer>
+				<integer>12</integer>
+				<integer>13</integer>
+				<integer>14</integer>
+				<integer>15</integer>
+				<integer>16</integer>
+				<integer>17</integer>
+				<integer>18</integer>
+				<integer>19</integer>
+				<integer>20</integer>
+				<integer>21</integer>
+				<integer>22</integer>
+				<integer>23</integer>
+				<integer>24</integer>
+				<integer>25</integer>
+				<integer>26</integer>
+				<integer>27</integer>
+				<integer>28</integer>
+				<integer>29</integer>
+				<integer>30</integer>
+				<integer>31</integer>
+				<integer>32</integer>
+				<integer>33</integer>
+				<integer>34</integer>
+				<integer>35</integer>
+			</array>
+			<key>Name</key>
+			<string>User</string>
 			<key>Rows</key>
 			<integer>6</integer>
 			<key>Tier</key>

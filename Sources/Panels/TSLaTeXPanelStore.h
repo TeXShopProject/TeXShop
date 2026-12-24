@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 #import "TSLaTeXPanelButton.h"
 #import "TSLaTeXPanelCatalog.h"
+#import "TSLaTeXPanelPage.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -242,6 +243,25 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 /// Whether deleting a button of the user's loses nothing written: nothing in any shape of every recognized item of its
 /// identifier in Placed, the ones not shown too.
 - (BOOL)isBlankToDelete:(NSString *)identifier;
+
+#pragma mark The user's page
+
+/// The title of a page's tab: for the user's page the one given it, else the catalog's.
+- (NSString *)titleOfGroup:(NSString *)group language:(nullable NSString *)language;
+/// The user's page as it is now, for exporting (nothing in a button left empty).
+@property (readonly) TSLaTeXPanelPage *userPage;
+/// Puts a page in place of the user's page, or empties it (nil), in one write, only while what is stored is as `expected`
+/// (userPageContents); `previous`, what undoes it.
+- (nullable TSLaTeXPanelStoreWrite *)replaceUserPage:(nullable TSLaTeXPanelPage *)page expecting:(NSDictionary *)expected
+											previous:(NSDictionary *_Nullable *_Nullable)previous;
+/// What is stored in the places of the user's page, shown or not, and its title: to tell whether the page is still as it was.
+@property (readonly, copy) NSDictionary *userPageContents;
+/// Whether something is stored in a place of the user's page, shown or not: what replaceUserPage: would delete.
+@property (readonly, getter=isUserPageOccupied) BOOL userPageOccupied;
+/// Puts back what replaceUserPage: gave as `previous`; `previous`, what undoes that.
+- (nullable TSLaTeXPanelStoreWrite *)restoreUserPage:(NSDictionary *)stored previous:(NSDictionary *_Nullable *_Nullable)previous;
+/// Gives the tab a title (empty for the catalog's); the buttons stay as they are.
+- (nullable TSLaTeXPanelStoreWrite *)renameUserPage:(NSString *)title;
 
 #pragma mark Changes
 

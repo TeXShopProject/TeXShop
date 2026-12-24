@@ -17,7 +17,7 @@ def key_binding_sources(root):
 # document with what it inserts by (the source's look comes with theme_preview_sources).
 def latexpanel_sources(root):
     return [root/'Sources/Settings/TSLaTeXPanelPaneController.m', root/'Sources/Settings/TSLaTeXPanelButtonGrid.m', root/'Sources/Settings/TSLaTeXPanelIconPicker.m',
-            *(root/'Sources/Panels'/(n+'.m') for n in ['TSLaTeXPanelStore','TSLaTeXPanelCatalog','TSLaTeXPanelButton','TSLaTeXPanelLayout']),
+            *(root/'Sources/Panels'/(n+'.m') for n in ['TSLaTeXPanelStore','TSLaTeXPanelCatalog','TSLaTeXPanelButton','TSLaTeXPanelPage','TSLaTeXPanelLayout']),
             root/'Sources/Editor/TSTestDocumentView.m', *(root/'Sources/Utilities'/n for n in ['TSSpecialInsertion.m','NSMutableString-Extras.m','NSText-Extras.m'])]
 
 def bundles(root, temp, names=NAMES, product=None, dock=False):

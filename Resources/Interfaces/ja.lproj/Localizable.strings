@@ -750,6 +750,23 @@
 "Title:" = "タイトル：";
 "You can’t undo this action." = "この操作は取り消せません。";
 
+/* Settings › LaTeX Panel: the menu of the user's own page, and what it asks; %@ is the name of its tab or of a file */
+"Page Actions" = "ページの操作";
+"Load" = "読み込む";
+"From File…" = "ファイルから…";
+"Rename Tab…" = "タブの名前を変更…";
+"Clear Page…" = "ページを空にする…";
+"“%@” could not be loaded." = "“%@”を読み込めませんでした。";
+"The file was exported by a newer version of TeXShop." = "新しいバージョンのTeXShopで書き出されたファイルです。";
+"The file is damaged or is not a page of the LaTeX Panel." = "ファイルが壊れているか、LaTeXパネルのページではありません。";
+"Load Page" = "ページの読み込み";
+"Overwrite the existing “%@” tab?" = "既存の“%@”タブを上書きしますか？";
+"Overwrite" = "上書き";
+"Name of the Tab" = "タブの名前";
+"Rename Tab" = "タブの名前の変更";
+"Clear Page" = "ページを空にする";
+"Delete all buttons of “%@”?" = "“%@”のボタンをすべて削除しますか？";
+
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "LaTeXパネルのボタンを引き継げませんでした。";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "LaTeXパネルの設定を「%@」にバックアップできませんでした。設定はそのままです。このフォルダに書き込めることを確かめてから、TeXShopを開き直してください。";
