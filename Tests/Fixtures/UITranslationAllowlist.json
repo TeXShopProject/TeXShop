@@ -222,6 +222,9 @@
    ],
    "AdvancedFind.strings": [
     "Description"
+   ],
+   "LaTeXPanelPages.strings": [
+    "Fraction"
    ]
   },
   "it": {
@@ -383,6 +386,9 @@
     "Roman",
     "Sans",
     "log"
+   ],
+   "LaTeXPanelPages.strings": [
+    "Roman"
    ]
   },
   "zh_CN": {

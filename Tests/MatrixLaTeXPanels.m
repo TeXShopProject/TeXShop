@@ -661,7 +661,7 @@ static NSString *ChildName(id child) {
 static NSDictionary<NSString *, NSString *> *Outlets(void) {
     return @{@"Math": @"mathbuttonmatrix", @"Greek": @"greekbuttonmatrix", @"Symbols": @"symbolsbuttonmatrix", @"ArrowsLogic": @"arrowsbuttonmatrix",
              @"International": @"intlbuttonmatrix", @"Functions": @"functionsbuttonmatrix", @"Environments": @"environbuttonmatrix",
-             @"Typeface": @"typefacebuttonmatrix", @"Customized": @"custombuttonmatrix"};
+             @"Typeface": @"typefacebuttonmatrix", @"Customized": @"custombuttonmatrix", @"User": @"userMatrix"};
 }
 
 // The pages of the panel as the catalog has them (§4.6, §6 stage 1), in a language of the compiled panels: the
@@ -692,9 +692,11 @@ static void CheckPanelArrangement(NSString *language, TSLaTeXPanelController *pa
     NSArray<NSSegmentedControl *> *choosers = [panel valueForKey:@"pageChoosers"];
     NSDictionary<NSString *, NSString *> *outlets = Outlets();
     if (pages.count != 2 || choosers.count != 2) { Expect(NO, name(@"two rows of pages")); return; }
-    // The segments: five above, four below, in the catalog's order, each opening its group's page.
+    // The segments: five above, four below, in the catalog's order, each opening its group's page. The user's page has
+    // no segment while it is empty.
     for (NSUInteger row = 0; row < 2; row++) {
-        NSArray<NSString *> *groups = [catalog groupsOfTier:row == 0 ? TSLaTeXPanelTierUpper : TSLaTeXPanelTierLower];
+        NSArray<NSString *> *groups = [[catalog groupsOfTier:row == 0 ? TSLaTeXPanelTierUpper : TSLaTeXPanelTierLower]
+            filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF != %@", TSLaTeXPanelGroupUser]];
         NSSegmentedControl *chooser = choosers[row];
         Expect(groups.count == (row == 0 ? 5 : 4) && chooser.segmentCount == (NSInteger)groups.count && pages[row].numberOfTabViewItems == (NSInteger)groups.count,
                name([NSString stringWithFormat:@"the %@ row has %lu segments (%ld)", row == 0 ? @"upper" : @"lower", (unsigned long)groups.count, (long)chooser.segmentCount]));

@@ -534,6 +534,139 @@ static void CheckSettingsPaneKeeping(void)
 	[window close];
 }
 
+// A text whose undo is not the window's, as the trial text's.
+@interface OwnUndoTextDelegate : NSObject <NSTextViewDelegate>
+@property (nonatomic, readonly) NSUndoManager *manager;
+@end
+
+@implementation OwnUndoTextDelegate
+- (instancetype)init
+{
+	if ((self = [super init]))
+		_manager = [NSUndoManager new];
+	return self;
+}
+
+- (NSUndoManager *)undoManagerForTextView:(NSTextView *)view
+{
+	return self.manager;
+}
+@end
+
+// The user's page as a whole: its menu, loading a page TeXShop comes with and one of a file, the question before buttons
+// are written over, files that cannot be loaded, renaming, emptying, and undo and redo of each.
+static void CheckSettingsPaneUserPage(void)
+{
+	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	TSLaTeXPanelStore *store = TSLaTeXPanelStore.sharedStore;
+	[store takeInStoredValue];
+	NSWindow *window = nil;
+	TSLaTeXPanelPaneController *pane = MakeCountingPane(store, defaults, NSAlertFirstButtonReturn, &window);
+	__block NSModalResponse answer = NSAlertFirstButtonReturn;
+	__block NSString *typed = nil;
+	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) {
+		AlertsShown++;
+		LastAlertText = [NSString stringWithFormat:@"%@|%@|%@", alert.messageText, alert.informativeText, [[alert.buttons valueForKey:@"title"] componentsJoinedByString:@","]];
+		if (typed != nil && [alert.accessoryView isKindOfClass:NSTextField.class])
+			((NSTextField *)alert.accessoryView).stringValue = typed;
+		completion(answer);
+	};
+	NSUndoManager *undo = window.undoManager;
+	undo.groupsByEvent = NO;
+	void (^doing)(void (^)(void)) = ^(void (^act)(void)) {
+		[undo beginUndoGrouping];
+		act();
+		[undo endUndoGrouping];
+	};
+	NSPopUpButton *button = [pane valueForKey:@"pageButton"];
+	[pane selectGroup:@"Customized"];
+	Check(button.hidden, @"user page: no menu on the other pages");
+	[pane selectGroup:@"User"];
+	Check(!button.hidden, @"user page: the menu beside the tabs while the page is shown");
+	NSArray<NSMenuItem *> *(^items)(void) = ^NSArray<NSMenuItem *> *{
+		[button.menu.delegate menuNeedsUpdate:button.menu];
+		return button.menu.itemArray;
+	};
+	NSArray<NSMenuItem *> *menu = items();
+	Check(menu.count == 6 && menu[1].submenu.numberOfItems == 3 && [[menu[1].submenu itemAtIndex:0].title isEqual:@"plain TeX"] && menu[1].submenu.itemArray[1].separatorItem
+		  && !menu[2].enabled && menu[3].separatorItem && menu[4].enabled && !menu[5].enabled,
+		  @"user page: Load with the pages TeXShop comes with and From File…, Export…, Rename Tab…, Clear Page…; nothing to export or clear while it is empty");
+	NSMenuItem *plain = [menu[1].submenu itemAtIndex:0];
+	NSUInteger (^count)(void) = ^NSUInteger { return [store placedButtonsOfGroup:@"User"].count; };
+	NSString *(^title)(void) = ^NSString *{ return [store titleOfGroup:@"User" language:@"en"]; };
+	NSSegmentedControl *chooser = [[pane valueForKey:@"groupChoosers"] lastObject];
+	AlertsShown = 0;
+	doing(^{ [pane performSelector:NSSelectorFromString(@"loadIncludedPage:") withObject:plain]; });
+	Check(AlertsShown == 0 && count() == 36 && [title() isEqual:@"plain TeX"] && [[chooser labelForSegment:4] isEqual:@"plain TeX"], @"user page: plain TeX loaded into the empty page without a question, its tab renamed");
+	Check([[store placedButtonOfTag:0 inGroup:@"User"].displayedShape.usage isEqual:@"ボールド体"], @"user page: the descriptions of a page TeXShop comes with are translated");
+	TSLaTeXPanelGridItem *item = ((id (*)(id, SEL, id))objc_msgSend)(pane, NSSelectorFromString(@"itemOf:"), [store placedButtonOfTag:0 inGroup:@"User"]);
+	Check(!item.userButton && item.movable, @"user page: its buttons have no triangle and can be moved");
+	menu = items();
+	Check(menu[2].enabled && menu[5].enabled, @"user page: with buttons it can be exported and cleared");
+
+	// A file of the user's: asked before the buttons there are written over, its descriptions as they are.
+	NSURL *folder = [NSURL fileURLWithPath:Work], *file = [folder URLByAppendingPathComponent:@"mine.json"], *bad = [folder URLByAppendingPathComponent:@"bad.json"], *newer = [folder URLByAppendingPathComponent:@"newer.json"];
+	NSString *format = @"{\"format\":\"TeXShop LaTeX Panel Page\",\"version\":%d,\"title\":\"Mine\",\"buttons\":[{\"row\":1,\"column\":2,\"shapes\":[{\"content\":\"\\\\mine\",\"description\":\"Bold\"}]}]}";
+	[[NSString stringWithFormat:format, 1] writeToURL:file atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+	[[NSString stringWithFormat:format, 2] writeToURL:newer atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+	[@"{" writeToURL:bad atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+	void (^load)(NSURL *) = ^(NSURL *url) {
+		((void (*)(id, SEL, id, BOOL))objc_msgSend)(pane, NSSelectorFromString(@"loadPageAtURL:included:"), url, NO);
+	};
+	answer = NSAlertSecondButtonReturn;
+	id before = [defaults objectForKey:TSLaTeXPanelButtonsKey];
+	doing(^{ load(file); });
+	Check(AlertsShown == 1 && [LastAlertText hasPrefix:@"Overwrite the existing “plain TeX” tab?|"] && [LastAlertText hasSuffix:@"|Overwrite,Cancel"] && [[defaults objectForKey:TSLaTeXPanelButtonsKey] isEqual:before],
+		  [@"user page: asked before it is written over; Cancel leaves it: " stringByAppendingString:LastAlertText ?: @""]);
+	answer = NSAlertFirstButtonReturn;
+	for (NSURL *url in @[bad, newer, [folder URLByAppendingPathComponent:@"none.json"]]) {
+		AlertsShown = 0;
+		doing(^{ load(url); });
+		Check(AlertsShown == 1 && [LastAlertText hasPrefix:[NSString stringWithFormat:@"“%@” could not be loaded.|", url.lastPathComponent]] && [LastAlertText containsString:@"newer version"] == (url == newer)
+			  && [[defaults objectForKey:TSLaTeXPanelButtonsKey] isEqual:before], [@"user page: a file that cannot be loaded changes nothing: " stringByAppendingString:LastAlertText ?: @""]);
+	}
+	doing(^{ load(file); });
+	Check(count() == 1 && [title() isEqual:@"Mine"] && [[store placedButtonOfTag:1 inGroup:@"User"].displayedShape.usage isEqual:@"Bold"], @"user page: the file in place of the page, its descriptions not translated");
+	[undo undo];
+	Check(count() == 36 && [title() isEqual:@"plain TeX"], @"user page: Undo puts back the page written over, with its title");
+	[undo redo];
+	Check(count() == 1 && [title() isEqual:@"Mine"], @"user page: Redo loads it again");
+
+	// After Test the insertion point is in the trial text, which has an undo of its own.
+	NSTextView *trial = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 50, 20)];
+	OwnUndoTextDelegate *own = [OwnUndoTextDelegate new];
+	trial.allowsUndo = YES;
+	trial.delegate = own;
+	[pane.view addSubview:trial];
+	Check([window makeFirstResponder:trial] && window.firstResponder.undoManager != undo, @"user page: (the text has an undo of its own)");
+	typed = @"  Other ";
+	doing(^{ [pane performSelector:NSSelectorFromString(@"renamePage:") withObject:nil]; });
+	Check([title() isEqual:@"Other"] && [[chooser labelForSegment:4] isEqual:@"Other"] && count() == 1, @"user page: Rename Tab…");
+	Check(window.firstResponder.undoManager == undo, @"user page: ⌘Z after an operation on the page is the page's, not the trial text's");
+	[trial removeFromSuperview];
+	[undo undo];
+	Check([title() isEqual:@"Mine"] && [[chooser labelForSegment:4] isEqual:@"Mine"], @"user page: renaming undone");
+	typed = @"";
+	doing(^{ [pane performSelector:NSSelectorFromString(@"renamePage:") withObject:nil]; });
+	Check([title() isEqual:@"Custom"], @"user page: with no name the tab has its first one");
+	[undo undo];
+	AlertsShown = 0;
+	doing(^{ [pane performSelector:NSSelectorFromString(@"clearPage:") withObject:nil]; });
+	Check(AlertsShown == 1 && [LastAlertText hasPrefix:@"Delete all buttons of “Mine”?|"] && count() == 0 && [title() isEqual:@"Custom"], @"user page: Clear Page… asks, and empties it");
+	[undo undo];
+	Check(count() == 1 && [title() isEqual:@"Mine"], @"user page: clearing undone, with its title");
+
+	// The page keeps its five tabs whole in the narrowest window.
+	[window setContentSize:NSMakeSize(880, 770)];
+	[window layoutIfNeeded];
+	Check(chooser.segmentCount == 5 && chooser.intrinsicContentSize.width <= NSWidth(chooser.frame) + 1 && NSMinX(button.frame) >= NSMaxX(chooser.frame),
+		  [NSString stringWithFormat:@"user page: the five tabs fit in the narrowest window (%g in %g)", chooser.intrinsicContentSize.width, NSWidth(chooser.frame)]);
+	[window close];
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+}
+
 static void CheckSettingsPane(void)
 {
 	CheckGridMouse();
@@ -541,4 +674,5 @@ static void CheckSettingsPane(void)
 	CheckSettingsPaneShapes();
 	CheckSettingsPaneIconPicker();
 	CheckSettingsPaneKeeping();
+	CheckSettingsPaneUserPage();
 }

@@ -1,0 +1,40 @@
+/* The descriptions of the buttons of the pages of the LaTeX Panel that TeXShop comes with (Resources/LaTeXPanel/Pages/*.json).
+   The keys are the English descriptions in the files; a page is loaded with its descriptions translated. */
+
+/* plain TeX */
+"Bold" = "Bold";
+"Italic" = "Italic";
+"Slanted" = "Slanted";
+"Typewriter" = "Typewriter";
+"Roman" = "Roman";
+"Define a font" = "Define a font";
+"Centered line" = "Centered line";
+"Right-aligned line" = "Right-aligned line";
+"Left-aligned line" = "Left-aligned line";
+"No indentation" = "No indentation";
+"Paragraph indentation" = "Paragraph indentation";
+"Indented on both sides" = "Indented on both sides";
+"Small vertical space" = "Small vertical space";
+"Medium vertical space" = "Medium vertical space";
+"Large vertical space" = "Large vertical space";
+"Vertical space" = "Vertical space";
+"Horizontal space" = "Horizontal space";
+"Stretchable space" = "Stretchable space";
+"Section heading" = "Section heading";
+"List item" = "List item";
+"Nested list item" = "Nested list item";
+"Footnote" = "Footnote";
+"Table" = "Table";
+"Horizontal rule" = "Horizontal rule";
+"Page break" = "Page break";
+"Page header" = "Page header";
+"Page footer" = "Page footer";
+"Page number" = "Page number";
+"No page numbers" = "No page numbers";
+"Read a file" = "Read a file";
+"Fraction" = "Fraction";
+"Equation number" = "Equation number";
+"Aligned equations" = "Aligned equations";
+"Cases" = "Cases";
+"Magnification" = "Magnification";
+"End of the document" = "End of the document";

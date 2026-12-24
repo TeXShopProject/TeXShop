@@ -1,0 +1,40 @@
+/* The descriptions of the buttons of the pages of the LaTeX Panel that TeXShop comes with (Resources/LaTeXPanel/Pages/*.json).
+   The keys are the English descriptions in the files; a page is loaded with its descriptions translated. */
+
+/* plain TeX */
+"Bold" = "볼드체";
+"Italic" = "이탤릭체";
+"Slanted" = "기울임체";
+"Typewriter" = "타자기체";
+"Roman" = "로만체";
+"Define a font" = "서체 정의";
+"Centered line" = "가운데 정렬된 행";
+"Right-aligned line" = "오른쪽 정렬된 행";
+"Left-aligned line" = "왼쪽 정렬된 행";
+"No indentation" = "들여쓰기 없음";
+"Paragraph indentation" = "단락 들여쓰기";
+"Indented on both sides" = "양쪽 들여쓰기";
+"Small vertical space" = "작은 세로 간격";
+"Medium vertical space" = "중간 세로 간격";
+"Large vertical space" = "큰 세로 간격";
+"Vertical space" = "세로 간격";
+"Horizontal space" = "가로 간격";
+"Stretchable space" = "늘어나는 간격";
+"Section heading" = "절 제목";
+"List item" = "목록 항목";
+"Nested list item" = "하위 목록 항목";
+"Footnote" = "각주";
+"Table" = "표";
+"Horizontal rule" = "가로 괘선";
+"Page break" = "페이지 나누기";
+"Page header" = "머리말";
+"Page footer" = "꼬리말";
+"Page number" = "페이지 번호";
+"No page numbers" = "페이지 번호 없음";
+"Read a file" = "파일 읽기";
+"Fraction" = "분수";
+"Equation number" = "수식 번호";
+"Aligned equations" = "정렬된 수식";
+"Cases" = "경우 나누기";
+"Magnification" = "전체 확대율";
+"End of the document" = "문서의 끝";

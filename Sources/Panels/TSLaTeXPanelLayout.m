@@ -57,7 +57,7 @@ NSNotificationName const TSLaTeXPanelOpenDidChangeNotification = @"TSLaTeXPanelO
 
 + (CGFloat)floorWidthOfGroup:(NSString *)group catalog:(TSLaTeXPanelCatalog *)catalog
 {
-	if ([group isEqualToString:TSLaTeXPanelGroupCustomized] || ![[self groupsOfWords] containsObject:group])
+	if ([group isEqualToString:TSLaTeXPanelGroupCustomized] || [group isEqualToString:TSLaTeXPanelGroupUser] || ![[self groupsOfWords] containsObject:group])
 		return 0;
 	NSFont *font = [NSFont systemFontOfSize:[NSFont systemFontSize]];
 	CGFloat width = 0;
@@ -272,7 +272,7 @@ static NSValue *TSVisibleFrameForChecks;
 + (NSSet<NSString *> *)groupsOfWords
 {
 	return [NSSet setWithArray:@[TSLaTeXPanelGroupFunctions, TSLaTeXPanelGroupEnvironments, TSLaTeXPanelGroupTypeface,
-								 TSLaTeXPanelGroupCustomized, @"Chemistry", @"Numbering"]];
+								 TSLaTeXPanelGroupCustomized, TSLaTeXPanelGroupUser, @"Chemistry", @"Numbering"]];
 }
 
 + (NSDictionary<NSString *, NSValue *> *)cellSizesForCandidates:(NSDictionary<NSString *, NSArray<NSNumber *> *> *)candidates
@@ -293,7 +293,7 @@ static NSValue *TSVisibleFrameForChecks;
 		sizes[group] = [NSValue valueWithSize:NSMakeSize(width, least.height)];
 	}
 	if (sizes[TSLaTeXPanelGroupFunctions] != nil)
-		sizes[TSLaTeXPanelGroupCustomized] = sizes[TSLaTeXPanelGroupFunctions];
+		sizes[TSLaTeXPanelGroupCustomized] = sizes[TSLaTeXPanelGroupUser] = sizes[TSLaTeXPanelGroupFunctions];
 	return sizes;
 }
 

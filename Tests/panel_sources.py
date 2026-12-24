@@ -9,7 +9,7 @@ DEFINE = '-DTS_PANEL_CONTROLLERS=1'
 
 def panel_controller_sources(root):
     return [str(source_file(root, name)) for name in ('TSMatrixPanelController.m', 'TSMatrixTableView.m', 'TSLaTeXPanelController.m',
-                                                     'TSLaTeXPanelStore.m', 'TSLaTeXPanelCatalog.m', 'TSLaTeXPanelButton.m',
+                                                     'TSLaTeXPanelStore.m', 'TSLaTeXPanelCatalog.m', 'TSLaTeXPanelButton.m', 'TSLaTeXPanelPage.m',
                                                      'TSLaTeXPanelLayout.m', 'TSLibraryRepair.m', 'globals.m',
                                                      'TSSpecialInsertion.m', 'NSMutableString-Extras.m')]
 

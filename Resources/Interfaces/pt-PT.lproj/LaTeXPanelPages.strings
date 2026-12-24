@@ -1,0 +1,40 @@
+/* The descriptions of the buttons of the pages of the LaTeX Panel that TeXShop comes with (Resources/LaTeXPanel/Pages/*.json).
+   The keys are the English descriptions in the files; a page is loaded with its descriptions translated. */
+
+/* plain TeX */
+"Bold" = "Negrito";
+"Italic" = "Itálico";
+"Slanted" = "Inclinado";
+"Typewriter" = "Máquina de escrever";
+"Roman" = "Romano";
+"Define a font" = "Definir um tipo de letra";
+"Centered line" = "Linha centrada";
+"Right-aligned line" = "Linha alinhada à direita";
+"Left-aligned line" = "Linha alinhada à esquerda";
+"No indentation" = "Sem avanço";
+"Paragraph indentation" = "Avanço de parágrafo";
+"Indented on both sides" = "Avanço nos dois lados";
+"Small vertical space" = "Espaço vertical pequeno";
+"Medium vertical space" = "Espaço vertical médio";
+"Large vertical space" = "Espaço vertical grande";
+"Vertical space" = "Espaço vertical";
+"Horizontal space" = "Espaço horizontal";
+"Stretchable space" = "Espaço elástico";
+"Section heading" = "Título de secção";
+"List item" = "Elemento de lista";
+"Nested list item" = "Elemento de lista secundário";
+"Footnote" = "Nota de rodapé";
+"Table" = "Tabela";
+"Horizontal rule" = "Linha horizontal";
+"Page break" = "Quebra de página";
+"Page header" = "Cabeçalho da página";
+"Page footer" = "Rodapé da página";
+"Page number" = "Número da página";
+"No page numbers" = "Sem números de página";
+"Read a file" = "Ler um ficheiro";
+"Fraction" = "Fração";
+"Equation number" = "Número da equação";
+"Aligned equations" = "Equações alinhadas";
+"Cases" = "Casos";
+"Magnification" = "Ampliação";
+"End of the document" = "Fim do documento";

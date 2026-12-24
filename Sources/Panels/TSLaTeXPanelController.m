@@ -231,6 +231,9 @@ static NSRect TSVariantCorner(NSRect frame, BOOL flipped)
 // segmented control above it.
 @property (strong) NSArray<NSTabView *> *buttonPages;
 @property (strong) NSArray<NSSegmentedControl *> *pageChoosers;
+// The user's page, in the lower row while it has a button.
+@property (strong, nullable) NSMatrix *userMatrix;
+@property (strong, nullable) NSTabViewItem *userItem;
 // The owners of the tracking areas of the matrices of buttons.
 @property (strong) NSMutableArray<TSLaTeXPanelPointerWatcher *> *pointerWatchers;
 // The button that opens the LaTeX Panel settings, beside the segmented control of the lower group.
@@ -349,6 +352,8 @@ static id _sharedInstance = nil;
 		return typefacebuttonmatrix;
 	if ([group isEqualToString:TSLaTeXPanelGroupCustomized])
 		return custombuttonmatrix;
+	if ([group isEqualToString:TSLaTeXPanelGroupUser])
+		return self.userMatrix;
 	return nil;
 }
 
@@ -477,6 +482,32 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 			arrowsbuttonmatrix = arrows;
 			items[TSLaTeXPanelGroupArrowsLogic] = item;
 		}
+	}
+	// The user's page: a matrix as the Document page's, of cells made from its first one.
+	NSTabViewItem *documentItem = items[TSLaTeXPanelGroupCustomized];
+	NSButtonCell *userPrototype = [[custombuttonmatrix cellWithTag:0] copy];
+	if (documentItem != nil && userPrototype != nil && [catalog.groups containsObject:TSLaTeXPanelGroupUser]) {
+		[userPrototype setTitle:@""];
+		[userPrototype setImage:nil];
+		NSInteger userRows = [catalog rowsOfGroup:TSLaTeXPanelGroupUser], columns = [catalog columnsOfGroup:TSLaTeXPanelGroupUser];
+		NSMatrix *user = [[NSMatrix alloc] initWithFrame:[custombuttonmatrix frame] mode:[custombuttonmatrix mode] prototype:userPrototype
+											 numberOfRows:userRows numberOfColumns:columns];
+		[user setCellSize:[custombuttonmatrix cellSize]];
+		[user setAllowsEmptySelection:[custombuttonmatrix allowsEmptySelection]];
+		[user setAutosizesCells:[custombuttonmatrix autosizesCells]];
+		[user setDrawsBackground:[custombuttonmatrix drawsBackground]];
+		[user setAutoresizingMask:NSViewNotSizable];
+		for (NSInteger row = 0; row < userRows; row++)
+			for (NSInteger column = 0; column < columns; column++)
+				[[user cellAtRow:row column:column] setTag:row * columns + column];
+		[user setTarget:self];
+		[user setAction:@selector(putcustomized:)];
+		NSView *view = [[NSView alloc] initWithFrame:[[documentItem view] frame]];
+		[view addSubview:user];
+		NSTabViewItem *item = [[NSTabViewItem alloc] initWithIdentifier:TSLaTeXPanelGroupUser];
+		[item setView:view];
+		self.userMatrix = user;
+		self.userItem = item;
 	}
 	// The compiled International page has headings over the gaps of its former layout ("Generics", the accents); the
 	// catalog's grid fills those places, so a page shows its matrix alone.
@@ -655,7 +686,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 				objc_setAssociatedObject(cell, TSOutlineOnHoverKey, onHover ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 			}
 			objc_setAssociatedObject(cell, TSPlacedButtonKey, placed ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-			objc_setAssociatedObject(cell, TSUserButtonKey, TSLaTeXPanelIsUserIdentifier(button.identifier) ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+			objc_setAssociatedObject(cell, TSUserButtonKey, TSLaTeXPanelIsUserIdentifier(button.identifier) && ![group isEqualToString:TSLaTeXPanelGroupUser] ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 			TSLaTeXPanelFace *face = [catalog faceOfButton:button language:language];
 			NSString *pictureName = face.pictureName;
 			NSImage *picture = [TSLaTeXPanelPictures pictureNamed:pictureName];
@@ -929,7 +960,8 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	// Choosing a shape changes a picture, not the sizes: the panel is laid out again only when a title or a chevron
 	// changed.
 	NSArray<NSString *> *faces = [self faces];
-	if (![faces isEqualToArray:self.laidOutFaces ?: @[]])
+	BOOL userPageChanged = [self followUserPage];
+	if (userPageChanged || ![faces isEqualToArray:self.laidOutFaces ?: @[]])
 		[self layoutPagesKeepingTop:YES];
 }
 
@@ -1761,6 +1793,43 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	return all;
 }
 
+// The tab of the user's page is in the lower row while the page has a button, with the title the user gave it. Returns
+// whether the tabs changed.
+- (BOOL)followUserPage
+{
+	TSLaTeXPanelStore *store = [TSLaTeXPanelStore sharedStore];
+	NSTabViewItem *item = self.userItem;
+	NSTabView *row = self.buttonPages.lastObject;
+	NSSegmentedControl *chooser = self.pageChoosers.lastObject;
+	if (item == nil || row == nil || chooser == nil)
+		return NO;
+	NSString *title = [store titleOfGroup:TSLaTeXPanelGroupUser language:store.catalog.currentLanguage];
+	BOOL wanted = [[store placedButtonsOfGroup:TSLaTeXPanelGroupUser] count] > 0;
+	BOOL shownNow = [[row tabViewItems] containsObject:item];
+	if (wanted == shownNow && (!wanted || [[item label] isEqualToString:title]))
+		return NO;
+	NSTabViewItem *selected = [row selectedTabViewItem];
+	[item setLabel:title];
+	if (wanted && !shownNow)
+		[row addTabViewItem:item];
+	else if (!wanted && shownNow) {
+		if (selected == item)
+			selected = [row tabViewItemAtIndex:0];
+		[row removeTabViewItem:item];
+	}
+	NSArray<NSTabViewItem *> *items = [row tabViewItems];
+	[chooser setSegmentCount:(NSInteger)[items count]];
+	[items enumerateObjectsUsingBlock:^(NSTabViewItem *one, NSUInteger index, BOOL *stop) {
+		[chooser setLabel:[one label] forSegment:(NSInteger)index];
+		[chooser setWidth:0 forSegment:(NSInteger)index];
+	}];
+	[chooser sizeToFit];
+	NSUInteger index = selected != nil ? [items indexOfObject:selected] : 0;
+	[row selectTabViewItemAtIndex:index == NSNotFound ? 0 : (NSInteger)index];
+	[chooser setSelectedSegment:index == NSNotFound ? 0 : (NSInteger)index];
+	return YES;
+}
+
 // Choosing a page with the segmented control above it.
 - (void)choosePage:(NSSegmentedControl *)sender
 {
@@ -1850,6 +1919,7 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	[self applyOutlines];
 	self.buttonPages = pages;
 	self.pageChoosers = choosers;
+	[self followUserPage];
 	[self layoutPagesKeepingTop:NO];
 	for (NSUInteger i = 0; i < [pages count]; i++) {
 		[pages[i] selectTabViewItemAtIndex:0];
@@ -1934,7 +2004,7 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	NSMutableArray<NSMatrix *> *words = [NSMutableArray array];
 	for (NSString *group in catalog.groups) {
 		NSMatrix *matrix = [self matrixOfGroup:group];
-		if (matrix != nil && matrix != custombuttonmatrix && [[TSLaTeXPanelLayout groupsOfWords] containsObject:group])
+		if (matrix != nil && matrix != custombuttonmatrix && matrix != self.userMatrix && [[TSLaTeXPanelLayout groupsOfWords] containsObject:group])
 			[words addObject:matrix];
 	}
 	NSFont *wordFont = [NSFont systemFontOfSize:[NSFont systemFontSize]];
@@ -1965,6 +2035,7 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		[matrix setCellSize:NSMakeSize(width, [matrix cellSize].height)];
 	}
 	[custombuttonmatrix setCellSize:[functionsbuttonmatrix cellSize]];
+	[self.userMatrix setCellSize:[functionsbuttonmatrix cellSize]];
 	[self styleTitles];
 	for (NSMatrix *matrix in [self allMatrices])
 		[matrix sizeToCells];
@@ -2010,6 +2081,8 @@ static NSRect TSUnionOfSubviews(NSView *view)
 			NSMutableArray<NSMatrix *> *candidates = [words mutableCopy];
 			if (custombuttonmatrix != nil)
 				[candidates addObject:custombuttonmatrix];
+			if (self.userMatrix != nil)
+				[candidates addObject:self.userMatrix];
 			for (NSMatrix *matrix in candidates)
 				for (NSTabViewItem *item in [pages[1] tabViewItems]) {
 					NSView *view = [item view];
@@ -2017,7 +2090,7 @@ static NSRect TSUnionOfSubviews(NSView *view)
 						[grown addObject:matrix];
 				}
 			for (NSMatrix *matrix in grown) {
-				if (matrix == custombuttonmatrix)
+				if (matrix == custombuttonmatrix || matrix == self.userMatrix)
 					continue;
 				NSInteger columns = MAX(1, [matrix numberOfColumns]);
 				CGFloat group = [TSLaTeXPanelLayout groupWidthOfCellWidth:[matrix cellSize].width columns:columns];
@@ -2025,6 +2098,7 @@ static NSRect TSUnionOfSubviews(NSView *view)
 				[matrix setCellSize:NSMakeSize(MAX([matrix cellSize].width, width), [matrix cellSize].height)];
 			}
 			[custombuttonmatrix setCellSize:[functionsbuttonmatrix cellSize]];
+			[self.userMatrix setCellSize:[functionsbuttonmatrix cellSize]];
 			[self styleTitles];
 			for (NSMatrix *matrix in grown)
 				[matrix sizeToCells];

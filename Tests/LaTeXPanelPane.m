@@ -2245,6 +2245,57 @@ static void CheckStageThree(NSString *nib)
 // at every size: Keep the LaTeX Panel and the Matrix Panel on top (PanelsFloat), then Show LaTeX Panel Button Outlines
 // (LPanelOutlines the other way round), each title whole at the left of its row and its switch at the right end. Each
 // switch shows its setting, sets it and follows a change made elsewhere; the search of the whole settings finds both.
+static void SendTo(id target, NSString *selector, id argument) { ((void (*)(id, SEL, id))objc_msgSend)(target, NSSelectorFromString(selector), argument); }
+
+// The tab of the user's page: in the lower row of the panel while the page has a button, with the title given it, the
+// page shown staying shown; its buttons insert, without the triangle of the user's buttons on the other pages.
+static void CheckUserPageOnPanel(NSString *nib)
+{
+	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	TSLaTeXPanelStore *store = TSLaTeXPanelStore.sharedStore;
+	[store takeInStoredValue];
+	Listener *listener = [Listener new];
+	listener.posted = [NSMutableArray array];
+	[NSNotificationCenter.defaultCenter addObserver:listener selector:@selector(got:) name:@"completionpanel" object:nil];
+	TSLaTeXPanelController *panel = [[TSLaTeXPanelController alloc] initWithWindow:nil];
+	NSArray *objects = nil;
+	if (![[[NSNib alloc] initWithNibData:[NSData dataWithContentsOfFile:nib] bundle:nil] instantiateWithOwner:panel topLevelObjects:&objects]) {
+		Check(NO, @"user page: the panel loads again");
+		return;
+	}
+	[panel windowDidLoad];
+	NSSegmentedControl *chooser = [[panel valueForKey:@"pageChoosers"] lastObject];
+	NSTabView *pages = [[panel valueForKey:@"buttonPages"] lastObject];
+	NSMatrix *matrix = [panel valueForKey:@"userMatrix"];
+	CGFloat width = NSWidth(panel.window.frame);
+	Check(chooser.segmentCount == 4 && pages.numberOfTabViewItems == 4 && matrix != nil, @"user page: no tab while the page is empty");
+	chooser.selectedSegment = 2;
+	SendTo(panel, @"choosePage:", chooser);
+	NSData *data = [NSData dataWithContentsOfURL:[NSBundle.mainBundle URLForResource:@"plain TeX" withExtension:@"json" subdirectory:@"LaTeXPanel/Pages"]];
+	TSLaTeXPanelPage *page = [[TSLaTeXPanelPage alloc] initWithJSONData:data group:@"User" rows:6 columns:6 error:NULL];
+	NSDictionary *previous = nil;
+	Check([store replaceUserPage:page previous:&previous] != nil && chooser.segmentCount == 5 && [[chooser labelForSegment:4] isEqual:@"plain TeX"] && pages.numberOfTabViewItems == 5
+		  && chooser.selectedSegment == 2 && [pages indexOfTabViewItem:pages.selectedTabViewItem] == 2, @"user page: loaded, its tab is the last, and the page shown stays");
+	Check(NSWidth(panel.window.frame) == width && NSMaxX(chooser.frame) < NSMinX([[panel valueForKey:@"settingsButton"] frame]) + 1,
+		  [NSString stringWithFormat:@"user page: five tabs fit beside the gear in the width of the panel (%g, %g)", width, NSWidth(panel.window.frame)]);
+	chooser.selectedSegment = 4;
+	SendTo(panel, @"choosePage:", chooser);
+	Press(panel, matrix, 0);
+	Check([[[matrix cellWithTag:0] title] isEqual:@"\\bf"] && listener.posted.count == 1 && [[listener.posted.lastObject description] containsString:@"\\bf"],
+		  [@"user page: its button inserts its content: " stringByAppendingString:listener.posted.description]);
+	[store renameUserPage:@"Mine" previous:NULL];
+	Check([[chooser labelForSegment:4] isEqual:@"Mine"] && chooser.selectedSegment == 4, @"user page: renamed on the panel");
+	[store replaceUserPage:nil previous:&previous];
+	Check(chooser.segmentCount == 4 && pages.numberOfTabViewItems == 4 && chooser.selectedSegment == 0 && [pages indexOfTabViewItem:pages.selectedTabViewItem] == 0,
+		  @"user page: emptied while shown, its tab goes and the first page shows");
+	[store restoreUserPage:previous previous:NULL];
+	Check(chooser.segmentCount == 5 && [[chooser labelForSegment:4] isEqual:@"Mine"], @"user page: its tab comes back with undo");
+	[NSNotificationCenter.defaultCenter removeObserver:listener];
+	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+}
+
 static void CheckSwitchCard(void)
 {
 	NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
@@ -2339,6 +2390,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 	CheckPanel(@(argv[1]));
 	CheckInsertionOutcome(@(argv[1]));
 	CheckStageThree(@(argv[1]));
+	CheckUserPageOnPanel(@(argv[1]));
 	if (failures) {
 		printf("FAIL: %d of %d checks\n", failures, failures + passes);
 		return 1;

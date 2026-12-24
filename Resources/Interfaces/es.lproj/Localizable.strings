@@ -730,6 +730,23 @@
 "Title:" = "Título:";
 "You can’t undo this action." = "Esta acción no se puede deshacer.";
 
+/* Settings › LaTeX Panel: the menu of the user's own page, and what it asks; %@ is the name of its tab or of a file */
+"Page Actions" = "Acciones de la página";
+"Load" = "Cargar";
+"From File…" = "Desde un archivo…";
+"Rename Tab…" = "Renombrar pestaña…";
+"Clear Page…" = "Vaciar página…";
+"“%@” could not be loaded." = "No se ha podido cargar “%@”.";
+"The file was exported by a newer version of TeXShop." = "El archivo se exportó con una versión más reciente de TeXShop.";
+"The file is damaged or is not a page of the LaTeX Panel." = "El archivo está dañado o no es una página del panel LaTeX.";
+"Load Page" = "Cargar página";
+"Overwrite the existing “%@” tab?" = "¿Sobrescribir la pestaña “%@” existente?";
+"Overwrite" = "Sobrescribir";
+"Name of the Tab" = "Nombre de la pestaña";
+"Rename Tab" = "Renombrar pestaña";
+"Clear Page" = "Vaciar página";
+"Delete all buttons of “%@”?" = "¿Eliminar todos los botones de “%@”?";
+
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "No se han podido traspasar los botones del panel LaTeX.";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "No se ha podido guardar una copia de seguridad de los ajustes del panel LaTeX en «%@». Sus ajustes no se han modificado. Compruebe que puede escribir en esa carpeta y vuelva a abrir TeXShop.";

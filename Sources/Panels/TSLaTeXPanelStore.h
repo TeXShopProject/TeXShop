@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 #import "TSLaTeXPanelButton.h"
 #import "TSLaTeXPanelCatalog.h"
+#import "TSLaTeXPanelPage.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -242,6 +243,19 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 /// Whether deleting a button of the user's loses nothing written: nothing in any shape of every recognized item of its
 /// identifier in Placed, the ones not shown too.
 - (BOOL)isBlankToDelete:(NSString *)identifier;
+
+#pragma mark The user's page
+
+/// The title of a page's tab: for the user's page the one given it, else the catalog's.
+- (NSString *)titleOfGroup:(NSString *)group language:(nullable NSString *)language;
+/// The user's page as it is now, for exporting (nothing in a button left empty).
+@property (readonly) TSLaTeXPanelPage *userPage;
+/// Puts a page in place of the user's page, or empties it (nil), in one write; `previous`, what undoes it.
+- (nullable TSLaTeXPanelStoreWrite *)replaceUserPage:(nullable TSLaTeXPanelPage *)page previous:(NSDictionary *_Nullable *_Nullable)previous;
+/// Puts back what replaceUserPage: or renameUserPage: gave as `previous`; `previous`, what undoes that.
+- (nullable TSLaTeXPanelStoreWrite *)restoreUserPage:(NSDictionary *)stored previous:(NSDictionary *_Nullable *_Nullable)previous;
+/// Gives the tab a title (empty for the catalog's).
+- (nullable TSLaTeXPanelStoreWrite *)renameUserPage:(NSString *)title previous:(NSDictionary *_Nullable *_Nullable)previous;
 
 #pragma mark Changes
 

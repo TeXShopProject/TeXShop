@@ -10,7 +10,7 @@ Add Button… and the gear.
 
   --mutations   also check that the checks find deliberate faults"""
 from pathlib import Path
-import importlib.util, json, os, subprocess, sys, tempfile
+import importlib.util, json, os, shutil, subprocess, sys, tempfile
 from source_tree import include_args, source_file, theme_preview_sources
 from pane_fixtures import latexpanel_sources, key_binding_sources
 from panel_sources import DEFINE, panel_controller_sources, panel_environment
@@ -34,6 +34,14 @@ layout_source = source_file(root, 'TSLaTeXPanelLayout.m')
 catalog_source = source_file(root, 'TSLaTeXPanelCatalog.m')
 picker_source = source_file(root, 'TSLaTeXPanelIconPicker.m')
 MUTATIONS = {
+    'user page: loaded over the buttons without asking': (pane_source, '	if ([[self.store placedButtonsOfGroup:TSLaTeXPanelGroupUser] count] == 0) {\n		[self replacePage', '	if (YES) {\n		[self replacePage'),
+    'user page: Cancel loads too': (pane_source, '		if (response == NSAlertFirstButtonReturn)\n			act();', '		act();'),
+    'user page: a file of the user is translated': (pane_source, '	if (included)\n		page =', '	if (YES)\n		page ='),
+    'user page: its menu on every page': (pane_source, '	self.pageButton.hidden = ![group isEqualToString:TSLaTeXPanelGroupUser];', '	self.pageButton.hidden = NO;'),
+    'user page: the triangle in the settings': (pane_source, 'userButton:user && ![group isEqualToString:TSLaTeXPanelGroupUser]', 'userButton:user'),
+    'user page: its tab always on the panel': (panel_source, 'BOOL wanted = [[store placedButtonsOfGroup:TSLaTeXPanelGroupUser] count] > 0;', 'BOOL wanted = YES;'),
+    'user page: the panel keeps the former title': (panel_source, '	if (wanted == shownNow && (!wanted || [[item label] isEqualToString:title]))', '	if (wanted == shownNow)'),
+    'user page: undo stays with the trial text': (pane_source, 'if (window.firstResponder.undoManager != undo)', 'if (NO)'),
     '+ and - overlap the list of shapes': (pane_source, 'NSMaxY(tableScroll.frame) + 6', 'NSMaxY(tableScroll.frame) - 1'),
     # Keep the LaTeX Panel and the Matrix Panel on top: at the top, setting PanelsFloat, following it, found by the search.
     'the card of the switches below the test document': (pane_source, 'NSMakeRect(TSGridLeft, TSSwitchCardTop,', 'NSMakeRect(TSGridLeft, TSTop + 700,'),
@@ -220,6 +228,10 @@ def run(replaced=None):
         binary = tmp / 'LaTeXPanelPane'
         subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'UniformTypeIdentifiers', DEFINE,
                         '-I', str(root / 'Tests'), *include_args(root), str(root / 'Tests/LaTeXPanelPane.m'), *sources, '-o', str(binary)], check=True)
+        # The pages TeXShop comes with, beside the program as in an application's resources, and one table of their
+        # descriptions, the Japanese one, whatever the language of the Mac.
+        shutil.copytree(root / 'Resources/LaTeXPanel/Pages', tmp / 'LaTeXPanel/Pages')
+        shutil.copy(root / 'Resources/Interfaces/ja.lproj/LaTeXPanelPages.strings', tmp / 'LaTeXPanelPages.strings')
         private = tmp / 'tmp'; private.mkdir()
         work = tmp / 'work'; work.mkdir()
         env = dict(panel_environment(root, tmp / 'home'), HOME=str(tmp / 'home'), TMPDIR=str(private) + '/', LATEX_PANEL_GROUPS=GROUPS)

@@ -14,6 +14,10 @@ from source_tree import include_args, source_file
 root = Path(__file__).resolve().parents[1]
 store_source = source_file(root, 'TSLaTeXPanelStore.m')
 MUTATIONS = {
+    'user page: another page goes with it': ('		if ([key hasPrefix:prefix])\n			items[key]', '		if (YES)\n			items[key]'),
+    'user page: the title is not put back': ('		titles[TSLaTeXPanelGroupUser] = part[TSTitleKey];\n', '		if (part[TSTitleKey] != nil) titles[TSLaTeXPanelGroupUser] = part[TSTitleKey];\n'),
+    'user page: the title of the catalog is kept': ('part[TSTitleKey] = [self keptPageTitle:page.title];', 'part[TSTitleKey] = page.title;'),
+    'user page: Reset All leaves its title': ('	[candidate removeObjectForKey:TSPageTitlesKey];\n	candidate[TSVersionKey]', '	candidate[TSVersionKey]'),
     'audit 7-1: new identifiers by the identifier as it is written': ('		NSString *normalized = TSLaTeXPanelNormalizedIdentifier(identifier);\n		NSMutableDictionary *renamedShape', '		NSString *normalized = identifier;\n		NSMutableDictionary *renamedShape'),
     'audit 7-1: a shape of no kind renamed': ('		if (shape == nil || identifier == nil || !TSLaTeXPanelIsUserIdentifier(identifier)) {', '		if (shape == nil || identifier == nil) {'),
     'audit 6-1: an item kept unread stands for a former custom button': ('		if (TSIsRecognizedPlaced(key, placed[key], self.places) && TSLaTeXPanelPropertyListsEqual(placed[key], item))', '		if (TSLaTeXPanelPropertyListsEqual(placed[key], item))'),
@@ -142,12 +146,12 @@ def run(store_text, button_text=None):
         binary = tmp / 'LaTeXPanelStoreChecks'
         subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wno-unused-function', '-framework', 'Cocoa', '-I', str(root / 'Tests'), *include_args(root),
                         str(root / 'Tests/LaTeXPanelStoreChecks.m'), str(source), str(source_file(root, 'TSLaTeXPanelCatalog.m')),
-                        str(button), str(source_file(root, 'TSLibraryRepair.m')), '-o', str(binary)], check=True)
+                        str(button), str(source_file(root, 'TSLaTeXPanelPage.m')), str(source_file(root, 'TSLibraryRepair.m')), '-o', str(binary)], check=True)
         home = tmp / 'home'; home.mkdir()
         private = tmp / 'tmp'; private.mkdir()
         env = dict(os.environ, CFFIXED_USER_HOME=str(home), HOME=str(home), TMPDIR=str(private) + '/')
         return subprocess.run([str(binary), str(root / 'Resources/LaTeXPanel/DefaultButtons.plist'),
-                               str(root / 'Tests/Fixtures/LaTeXPanelBundledCompletion.plist'), str(tmp / 'work')],
+                               str(root / 'Tests/Fixtures/LaTeXPanelBundledCompletion.plist'), str(tmp / 'work'), str(root / 'Resources/LaTeXPanel/Pages')],
                               capture_output=True, text=True, timeout=120, env=env)
 
 
@@ -177,6 +181,36 @@ delegate = (root / 'Sources/App/TSAppDelegate.m').read_text(encoding='utf-8')
 assert delegate.count('migrateIfNeeded] == TSLaTeXPanelMigrationResultHeld') == 1 and delegate.count('TSLaTeXPanelHeldMigrationAlert(') == 1, \
     'the app says once at launch that the migration is held'
 print('PASS: the alert of a migration held is in the 12 languages')
+
+
+def check_pages():
+    """The pages TeXShop comes with (Resources/LaTeXPanel/Pages): written as the panel exports a page, with every
+    description in LaTeXPanelPages.strings of every language, and nothing else there; bundled with the application."""
+    folder = root / 'Resources/LaTeXPanel/Pages'
+    files = sorted(folder.glob('*.json'))
+    assert [f.name for f in files] == ['plain TeX.json'], files
+    described = set()
+    for file in files:
+        page = _json.loads(file.read_text(encoding='utf-8'))
+        assert page['format'] == 'TeXShop LaTeX Panel Page' and page['version'] == 1 and page['title'] == file.stem, file.name
+        places = [(b['row'], b['column']) for b in page['buttons']]
+        assert places == [(r, c) for r in range(1, 7) for c in range(1, 7)], '%s: a button in each of the 36 places, in order' % file.name
+        shapes = [s for b in page['buttons'] for s in b['shapes']]
+        assert all(s['title'] and s['content'] and s['description'] and s['description'].isascii() for s in shapes), file.name
+        described |= {s['description'] for s in shapes}
+    for strings in sorted((root / 'Resources/Interfaces').glob('*.lproj/LaTeXPanelPages.strings')):
+        table = _json.loads(subprocess.run(['plutil', '-convert', 'json', '-o', '-', str(strings)], capture_output=True, check=True).stdout)
+        name = strings.parent.name
+        assert set(table) == described, '%s: %s' % (name, set(table) ^ described)
+        assert all(table.values()) and (name != 'en.lproj' or all(k == v for k, v in table.items())), name
+    assert len(list((root / 'Resources/Interfaces').glob('*.lproj/LaTeXPanelPages.strings'))) == 12
+    project = (root / 'TeXShop.xcodeproj/project.pbxproj').read_text(encoding='utf-8')
+    assert project.count('/* LaTeXPanelPages.strings in Resources */,') == 1 and project.count('/* TSLaTeXPanelPage.m in Sources */,') == 1
+    assert project.count('.lproj/LaTeXPanelPages.strings;') == 12 and 'lastKnownFileType = folder; path = Resources/LaTeXPanel;' in project
+    print('PASS: the pages TeXShop comes with, and their descriptions in 12 languages')
+
+
+check_pages()
 if '--mutations' in sys.argv:
     only = [o for a in sys.argv if a.startswith('--only=') for o in a[len('--only='):].split(',')]
     for name, (before, after) in MUTATIONS.items():
