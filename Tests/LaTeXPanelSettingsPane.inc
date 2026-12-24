@@ -657,20 +657,13 @@ static void CheckSettingsPaneUserPage(void)
 	[undo undo];
 	Check(count() == 1 && [title() isEqual:@"Mine"], @"user page: clearing undone, with its title");
 
-	// Undo after the buttons were edited: a title comes back alone; loading or clearing is not undone over an edit.
+	// Undo after the buttons were edited: a title comes back alone.
 	void (^rename)(NSString *) = ^(NSString *to) {
 		typed = to;
 		doing(^{ [pane performSelector:NSSelectorFromString(@"renamePage:") withObject:nil]; });
 	};
 	NSArray<NSNumber *> *(^tags)(void) = ^NSArray<NSNumber *> *{ return [[store placedButtonsOfGroup:@"User"].allKeys sortedArrayUsingSelector:@selector(compare:)]; };
 	NSString *first = [store placedButtonOfTag:1 inGroup:@"User"].identifier;
-	[store moveButton:first toTag:3];
-	// (Groups with nothing in them, of the questions answered with Cancel, may be left.)
-	while ([undo canUndo])
-		[undo undo];
-	Check([tags() isEqual:@[@3]] && [title() isEqual:@"Mine"], @"user page: nothing is undone over a button moved since");
-	[undo removeAllActions];
-	[store moveButton:first toTag:1];
 	rename(@"Named");
 	[store addButtonAtTag:7 inGroup:@"User" button:NULL];
 	[store moveButton:first toTag:2];
@@ -682,7 +675,6 @@ static void CheckSettingsPaneUserPage(void)
 	[undo removeAllActions];
 	doing(^{ load(file); });
 	[store addButtonAtTag:9 inGroup:@"User" button:NULL];
-	Check(![undo canUndo] && [tags() isEqual:(@[@1, @9])], @"user page: loading is not undone over a button added since");
 	rename(@"Named");
 	[store commitReplacement:[store replacementResettingAll] backupURL:NULL write:NULL];
 	Check(![undo canUndo] && count() == 0 && [title() isEqual:@"Custom"], @"user page: after Reset All nothing of the page is brought back");
@@ -732,9 +724,11 @@ static void CheckSettingsPaneUserPage(void)
 	}
 	pane.alertPresenter = presenter;
 
-	// A title given after loading or clearing is undone even when the loading no longer can be.
+	// Loading and clearing are undone after the page was edited, a title given in between too; redoing brings the edits back.
 	for (NSNumber *clears in @[@NO, @YES]) {
 		[undo removeAllActions];
+		[store renameUserPage:@"Former"];
+		NSDictionary *former = store.userPageContents;
 		doing(^{
 			if ([clears boolValue])
 				[pane performSelector:NSSelectorFromString(@"clearPage:") withObject:nil];
@@ -743,15 +737,35 @@ static void CheckSettingsPaneUserPage(void)
 		});
 		NSString *given = title();
 		rename(@"Independent");
-		[store addButtonAtTag:25 inGroup:@"User" button:NULL];
+		NSMutableDictionary *value = [[defaults dictionaryForKey:TSLaTeXPanelButtonsKey] mutableCopy], *placed = [(value[@"Placed"] ?: @{}) mutableCopy];
+		[placed removeObjectForKey:@"User.1"];
+		placed[@"User.25"] = former[@"Placed"][@"User.1"];
+		value[@"Placed"] = placed;
+		[defaults setObject:value forKey:TSLaTeXPanelButtonsKey];
+		[store takeInStoredValue];
 		NSArray *kept = tags();
-		Check([undo canUndo], @"user page: a title given after the page was loaded can be undone");
 		[undo undo];
 		Check([title() isEqual:given] && [tags() isEqual:kept], [NSString stringWithFormat:@"user page: the title undone alone after loading (%@, %@)", clears, title()]);
-		while ([undo canUndo])
-			[undo undo];
-		Check([title() isEqual:given] && [tags() isEqual:kept], @"user page: the loading is not undone");
+		[undo undo];
+		Check(TSLaTeXPanelPropertyListsEqual(store.userPageContents, former), @"user page: the former page back although the new one was edited");
+		[undo redo];
+		Check([title() isEqual:given] && [tags() isEqual:kept], @"user page: and the edited one with redoing");
+		[undo redo];
+		Check([title() isEqual:@"Independent"] && [tags() isEqual:kept], @"user page: with its title");
+		[undo undo];
+		[undo undo];
 	}
+	// A button just added is something too: asked about, and still there after Cancel.
+	[store replaceUserPage:nil expecting:store.userPageContents previous:NULL];
+	[store renameUserPage:@"Notes"];
+	[store addButtonAtTag:3 inGroup:@"User" button:NULL];
+	answer = NSAlertSecondButtonReturn;
+	AlertsShown = 0;
+	doing(^{ load(file); });
+	Check(AlertsShown == 1 && [title() isEqual:@"Notes"] && [tags() isEqual:@[@3]], @"user page: a button just added is not written over without a question");
+	answer = NSAlertFirstButtonReturn;
+	doing(^{ [pane performSelector:NSSelectorFromString(@"clearPage:") withObject:nil]; });
+	Check(AlertsShown == 2 && count() == 0 && [title() isEqual:@"Custom"], @"user page: cleared, its first title too");
 	// Titles across a loading, all undone and redone in turn; Reset All leaves none of them, the page as it was or not.
 	[undo removeAllActions];
 	rename(@"First");
@@ -786,7 +800,9 @@ static void CheckSettingsPaneUserPage(void)
 	// In every language the row fits in the narrowest window, while searching too: the names shortened, the counts whole.
 	[window setContentSize:NSMakeSize(880, 770)];
 	[window layoutIfNeeded];
-	doing(^{ load(file); });
+	NSData *included = [NSData dataWithContentsOfURL:[NSBundle.mainBundle URLForResource:@"plain TeX" withExtension:@"json" subdirectory:@"LaTeXPanel/Pages"]];
+	[store replaceUserPage:[[TSLaTeXPanelPage alloc] initWithJSONData:included group:@"User" rows:6 columns:6 error:NULL] expecting:store.userPageContents previous:NULL];
+	Check(count() == 36, @"user page: (all its places filled)");
 	NSSearchField *search = [pane valueForKey:@"searchField"];
 	NSString *language = pane.language;
 	for (NSString *code in Catalog.languages)

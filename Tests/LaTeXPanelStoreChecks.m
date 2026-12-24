@@ -2460,24 +2460,25 @@ static void CheckUserPage(void)
 	Check([[NSSet setWithArray:[now()[@"Placed"] allKeys]] isEqual:([NSSet setWithArray:@[@"Greek.30", @"User.0", @"User.35", @"User.99"]])] && TSLaTeXPanelPropertyListsEqual(now()[@"Placed"][@"Greek.30"], value[@"Placed"][@"Greek.30"])
 		  && [now()[@"PageTitles"] isEqual:(@{@"User": @"New", @"Later": @"kept"})] && [now()[@"Later"] isEqual:@[@1]] && [now()[@"Version"] isEqual:@1],
 		  @"user page: the new page in place of the old one, the rest as it was");
-	Check([store restoreUserPage:previous expecting:store.userPageContents previous:&next] != nil && TSLaTeXPanelPropertyListsEqual(now(), value), @"user page: undo puts back all that was there, what is not read too");
-	Check([store restoreUserPage:next expecting:store.userPageContents previous:&previous] != nil && [store.userPage.title isEqual:@"New"] && store.userPage.buttons.count == 2, @"user page: redo");
-	[store restoreUserPage:previous expecting:store.userPageContents previous:NULL];
+	Check([store restoreUserPage:previous previous:&next] != nil && TSLaTeXPanelPropertyListsEqual(now(), value), @"user page: undo puts back all that was there, what is not read too");
+	Check([store restoreUserPage:next previous:&previous] != nil && [store.userPage.title isEqual:@"New"] && store.userPage.buttons.count == 2, @"user page: redo");
+	[store restoreUserPage:previous previous:NULL];
 	Check([store replaceUserPage:nil expecting:store.userPageContents previous:&previous] != nil && store.userPage.buttons.count == 0 && [store.userPage.title isEqual:catalogTitle] && [now()[@"Placed"] count] == 2,
 		  @"user page: emptied, with its first title");
-	[store restoreUserPage:previous expecting:store.userPageContents previous:NULL];
+	[store restoreUserPage:previous previous:NULL];
 	Check(TSLaTeXPanelPropertyListsEqual(now(), value), @"user page: emptying undone, with its title");
 	[store renameUserPage:@"Other"];
 	Check([store.userPage.title isEqual:@"Other"] && store.userPage.buttons.count == 1, @"user page: renamed");
 	[store renameUserPage:@"Mine"];
 	Check(TSLaTeXPanelPropertyListsEqual(now(), value), @"user page: renaming changes the title alone");
-	// Put back only over what the operation left; what is not shown is in the page all the same.
-	NSDictionary *after = nil;
-	[store replaceUserPage:page expecting:store.userPageContents previous:&previous];
-	after = store.userPageContents;
+	// Written over only while it is what was asked about; put back with what was done since kept for redoing.
+	NSDictionary *asked = store.userPageContents;
 	[store addButtonAtTag:7 inGroup:@"User" button:NULL];
-	id edited = now();
-	Check([store restoreUserPage:previous expecting:after previous:&next] == nil && next == nil && TSLaTeXPanelPropertyListsEqual(now(), edited), @"user page: not put back over a later change");
+	NSDictionary *edited = now();
+	Check([store replaceUserPage:page expecting:asked previous:&previous] == nil && previous == nil && TSLaTeXPanelPropertyListsEqual(now(), edited), @"user page: not written over when it has changed");
+	[store restoreUserPage:asked previous:&next];
+	[store restoreUserPage:next previous:NULL];
+	Check(TSLaTeXPanelPropertyListsEqual(now()[@"Placed"], edited[@"Placed"]), @"user page: what was done since comes back with redoing");
 	store = storeWith(V(@{@"Placed": @{@"User.0": @{@"ID": @"bad", @"Shapes": @[@{@"Command": @"keep"}]}}}));
 	Check(store.userPageOccupied && [store placedButtonsOfGroup:@"User"].count == 0, @"user page: an item that is not shown occupies the page");
 	store = storeWith(V(@{@"Placed": @{@"User.99": @"later"}}));

@@ -1853,9 +1853,9 @@ static BOOL TSSharedStoreSet;
 	return [self writeUserPart:^NSDictionary *(NSDictionary *before) { return TSLaTeXPanelPropertyListsEqual(before, expected) ? part : nil; } origin:TSLaTeXPanelChangeOriginSettings previous:previous];
 }
 
-- (TSLaTeXPanelStoreWrite *)restoreUserPage:(NSDictionary *)stored expecting:(NSDictionary *)expected previous:(NSDictionary **)previous
+- (TSLaTeXPanelStoreWrite *)restoreUserPage:(NSDictionary *)stored previous:(NSDictionary **)previous
 {
-	return [self writeUserPart:^NSDictionary *(NSDictionary *before) { return TSLaTeXPanelPropertyListsEqual(before, expected) ? stored : nil; } origin:TSLaTeXPanelChangeOriginUndo previous:previous];
+	return [self writeUserPart:^(NSDictionary *before) { return stored; } origin:TSLaTeXPanelChangeOriginUndo previous:previous];
 }
 
 - (TSLaTeXPanelStoreWrite *)renameUserPage:(NSString *)title

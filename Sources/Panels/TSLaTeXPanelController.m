@@ -2061,15 +2061,17 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	// A long title of the user's page does not widen the panel: its end is left out.
 	NSTabViewItem *userItem = self.userItem;
 	NSUInteger userSegment = userItem != nil ? [[pages[1] tabViewItems] indexOfObject:userItem] : NSNotFound;
-	if (userSegment != NSNotFound) {
+	void (^labelUserPage)(CGFloat) = ^(CGFloat rowWidth) {
+		if (userSegment == NSNotFound)
+			return;
 		NSSegmentedControl *lower = choosers[1];
-		CGFloat widestRow = MAX(MAX([pageSizes[0] sizeValue].width, [pageSizes[1] sizeValue].width), [controls[0] sizeValue].width);
 		CGFloat beside = [controls[1] sizeValue].width - NSWidth([lower frame]);
 		[TSLaTeXPanelLayout labelSegment:(NSInteger)userSegment ofControl:lower title:[[pages[1] tabViewItemAtIndex:(NSInteger)userSegment] label]
-								   width:widestRow - beside using:^(NSString *part) { return part; }];
+								   width:rowWidth - beside using:^(NSString *part) { return part; }];
 		[lower sizeToFit];
 		measure();
-	}
+	};
+	labelUserPage(MAX(MAX([pageSizes[0] sizeValue].width, [pageSizes[1] sizeValue].width), [controls[0] sizeValue].width));
 	const CGFloat margin = TSLaTeXPanelMargin;
 	// A group wider than the screen allows scrolls sideways; a window larger than the screen even so scrolls whole.
 	NSRect visible = [TSLaTeXPanelLayout visibleFrameOfScreen:screen];
@@ -2118,6 +2120,8 @@ static NSRect TSUnionOfSubviews(NSView *view)
 				[matrix sizeToCells];
 			measure();
 		}
+		// The title takes the room the panel now has.
+		labelUserPage(chosen - 2 * margin);
 		fit = [TSLaTeXPanelLayout fitGroups:pageSizes controls:controls spacing:12 margin:margin
 									  frame:frameSize visible:visible.size leastContentWidth:chosen];
 	}

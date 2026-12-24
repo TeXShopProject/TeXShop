@@ -2287,12 +2287,23 @@ static void CheckUserPageOnPanel(NSString *nib)
 	Check(![[matrix toolTipForCell:[matrix cellWithTag:0]] containsString:@"Custom"] && [[matrix toolTipForCell:[matrix cellWithTag:0]] containsString:@"\\bf"], @"user page: its tooltips do not tell that each button is the user's");
 	[store renameUserPage:[@"" stringByPaddingToLength:512 withString:@"W" startingAtIndex:0]];
 	Check([[chooser labelForSegment:4] hasSuffix:@"…"] && NSWidth(panel.window.frame) == width, [NSString stringWithFormat:@"user page: a long title does not widen the panel (%g, %g)", width, NSWidth(panel.window.frame)]);
+	// A wider panel shows more of it, a narrower one less again.
+	NSString *(^shown)(CGFloat) = ^NSString *(CGFloat wider) {
+		[panel.window setContentSize:NSMakeSize(width + wider, NSHeight(panel.window.contentView.bounds))];
+		return [chooser labelForSegment:4];
+	};
+	NSString *narrow = [chooser labelForSegment:4], *wide = shown(120);
+	Check(wide.length > narrow.length && NSMaxX(chooser.frame) < NSMinX([[panel valueForKey:@"settingsButton"] frame]) + 1 && [shown(0) isEqual:narrow],
+		  [NSString stringWithFormat:@"user page: the title takes the room of a wider panel (%@, %@, %g)", narrow, wide, NSWidth(panel.window.frame)]);
+	NSString *middling = [narrow stringByReplacingOccurrencesOfString:@"…" withString:@"WWW"];
+	[store renameUserPage:middling];
+	Check([shown(120) isEqual:middling] && [chooser toolTipForSegment:4] == nil && ![shown(0) isEqual:middling], @"user page: the whole title in a panel wide enough");
 	[store renameUserPage:@"Mine"];
 	Check([[chooser labelForSegment:4] isEqual:@"Mine"] && chooser.selectedSegment == 4, @"user page: renamed on the panel");
 	[store replaceUserPage:nil expecting:store.userPageContents previous:&previous];
 	Check(chooser.segmentCount == 4 && pages.numberOfTabViewItems == 4 && chooser.selectedSegment == 0 && [pages indexOfTabViewItem:pages.selectedTabViewItem] == 0,
 		  @"user page: emptied while shown, its tab goes and the first page shows");
-	[store restoreUserPage:previous expecting:store.userPageContents previous:NULL];
+	[store restoreUserPage:previous previous:NULL];
 	Check(chooser.segmentCount == 5 && [[chooser labelForSegment:4] isEqual:@"Mine"], @"user page: its tab comes back with undo");
 	[NSNotificationCenter.defaultCenter removeObserver:listener];
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];
