@@ -163,9 +163,10 @@ static CGFloat TSHiddenTopBand(NSWindow *window)
     CGFloat border = NSWidth(drawerWindow.frame) - NSWidth(drawer.contentView.frame);
     CGFloat least = drawer.minContentSize.width + border;
     CGFloat most = MIN(drawer.maxContentSize.width + border, floor(NSWidth(window.frame) / 2));
-    // A drawer that was narrower or wider before does not jump.
-    CGFloat width = round(MAX(MIN(least, startWidth), MIN(startWidth + (right ? -moved : moved), MAX(most, startWidth))));
     NSRect frame = drawerWindow.frame;
+    // A drawer that is narrower or wider than that does not jump, but once within the limits it stays there.
+    CGFloat now = NSWidth(frame);
+    CGFloat width = round(MAX(MIN(least, now), MIN(startWidth + (right ? -moved : moved), MAX(most, now))));
     if (right)
         frame.origin.x = NSMaxX(frame) - width;
     frame.size.width = width;
@@ -292,6 +293,7 @@ static void TSDrawerDidOpen(NSDrawer *drawer)
 
 static void TSDrawerWillClose(NSDrawer *drawer)
 {
+    TSHideDrawerWidthHandle(drawer);
     if (TSDrawerLiesOverWindow(drawer))
         drawer.contentView.window.alphaValue = 0;
 }
@@ -347,7 +349,6 @@ static void TSDrawerWillOpen(NSNotification *notification)
     if (![drawer isKindOfClass:NSDrawer.class] || !window || !objc_getAssociatedObject(window, TSPreparedWindowKey))
         return;
     TSPlaceDrawer(drawer, window);
-    TSHideDrawerWidthHandle(drawer);
     if (TSDrawerLiesOverWindow(drawer))
         drawer.contentView.window.alphaValue = 0;
     // The frame of the drawer takes the window's colors. The backing lies below the drawer's

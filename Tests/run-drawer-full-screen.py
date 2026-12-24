@@ -37,7 +37,7 @@ MUTATIONS = {
     'no-handle': ('    TSShowDrawerWidthHandle(drawer);\n', ''),
     'handle-at-the-screen-edge': ('right ? 0 : inner, 0, right ? inner : NSWidth(around.bounds) - inner', 'right ? NSMaxX(content.frame) : 0, 0, 8'),
     'handle-left-when-leaving': ('        TSHideDrawerWidthHandle(drawer);\n        if (drawer.state', '        if (drawer.state'),
-    'handle-left-when-opening': ('    TSHideDrawerWidthHandle(drawer);\n    if (TSDrawerLies', '    if (TSDrawerLies'),
+    'handle-left-when-closing': ('    TSHideDrawerWidthHandle(drawer);\n    if (TSDrawerLies', '    if (TSDrawerLies'),
     'cursor-not-shown': ('- (void)mouseMoved:(NSEvent *)event\n{\n    [NSCursor.resizeLeftRightCursor set];', '- (void)mouseMoved:(NSEvent *)event\n{'),
     'wrong-way': ('(right ? -moved : moved)', '(right ? moved : -moved)'),
     'inner-edge-stays': ('        frame.origin.x = NSMaxX(frame) - width;\n', '            ;\n'),
@@ -45,8 +45,10 @@ MUTATIONS = {
     'frame-not-counted': ('drawer.minContentSize.width + border', 'drawer.minContentSize.width'),
     'wider-than-the-drawer-allows': ('MIN(drawer.maxContentSize.width + border, floor(NSWidth(window.frame) / 2))', 'floor(NSWidth(window.frame) / 2)'),
     'too-wide': ('floor(NSWidth(window.frame) / 2)', 'NSWidth(window.frame)'),
-    'jumps-to-the-widest': ('MAX(most, startWidth)', 'most'),
-    'jumps-to-the-narrowest': ('MIN(least, startWidth)', 'least'),
+    'jumps-to-the-widest': ('MAX(most, now)', 'most'),
+    'jumps-to-the-narrowest': ('MIN(least, now)', 'least'),
+    'past-the-limit-again': ('MAX(most, now)', 'MAX(most, startWidth)'),
+    'under-the-limit-again': ('MIN(least, now)', 'MIN(least, startWidth)'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
@@ -105,8 +107,8 @@ static void Post(NSString *name, id object) { [NSNotificationCenter.defaultCente
 static void CheckFrame(NSWindow *window, NSRect frame, NSString *what) {
     Check(NSEqualRects(window.frame, frame), [NSString stringWithFormat:@"%@ (%@, expected %@)", what, NSStringFromRect(window.frame), NSStringFromRect(frame)]);
 }
-// Drags the point of the drawer's window, all the way over by that distance.
-static NSView *DragBy(NSWindow *window, NSPoint point, CGFloat distance) {
+// Drags the point of the drawer's window by the first distance and, with the button still down, to the other.
+static NSView *DragTo(NSWindow *window, NSPoint point, CGFloat first, CGFloat distance) {
     NSView *around = window.contentView, *hit = [around hitTest:point];
     NSPoint start = [window convertPointToScreen:point];
     NSEvent *(^event)(NSEventType, CGFloat) = ^(NSEventType type, CGFloat x) {
@@ -115,6 +117,7 @@ static NSView *DragBy(NSWindow *window, NSPoint point, CGFloat distance) {
     };
     if (![hit isKindOfClass:NSClassFromString(@"TSDrawerWidthHandle")]) return nil;
     [hit mouseDown:event(NSEventTypeLeftMouseDown, start.x)];
+    if (first != distance) [hit mouseDragged:event(NSEventTypeLeftMouseDragged, start.x + first)];
     for (int step = 1; step <= 4; step++) [hit mouseDragged:event(NSEventTypeLeftMouseDragged, start.x + distance * step / 4)];
     [NSCursor.arrowCursor set];
     [hit mouseMoved:event(NSEventTypeMouseMoved, start.x)];
@@ -122,6 +125,7 @@ static NSView *DragBy(NSWindow *window, NSPoint point, CGFloat distance) {
     [hit mouseUp:event(NSEventTypeLeftMouseUp, start.x + distance)];
     return hit;
 }
+static NSView *DragBy(NSWindow *window, NSPoint point, CGFloat distance) { return DragTo(window, point, distance, distance); }
 static Child *MakeChild(NSRect frame) {
     Child *child = [[Child alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:YES];
     child.releasedWhenClosed = NO;
@@ -213,6 +217,13 @@ int main(void) { @autoreleasepool {
             DragBy(drawerWindow, pagesEdge(), 0);
             CheckFrame(drawerWindow, wide(width.doubleValue), [name stringByAppendingString:@": a drawer beyond the limits does not jump"]);
         }
+        // Out of the limits, into them and back without letting go.
+        [drawerWindow setFrame:wide(700) display:NO];
+        DragTo(drawerWindow, pagesEdge(), away * -400, 0);
+        CheckFrame(drawerWindow, wide(500), [name stringByAppendingString:@": back within the limits the drawer gets no wider than half of the window"]);
+        [drawerWindow setFrame:wide(60) display:NO];
+        DragTo(drawerWindow, pagesEdge(), away * 200, 0);
+        CheckFrame(drawerWindow, wide(66), [name stringByAppendingString:@": back within the limits the drawer gets no narrower than it allows"]);
         [drawerWindow setFrame:over display:NO];
 
         [window addChildWindow:sheet ordered:NSWindowAbove];
@@ -223,6 +234,7 @@ int main(void) { @autoreleasepool {
         // Closed and opened in full screen: the slide off the screen and back is not shown.
         drawer.itsState = NSDrawerClosingState; Post(NSDrawerWillCloseNotification, drawer);
         Check(drawerWindow.alphaValue == 0, [name stringByAppendingString:@": the drawer is gone as it starts to close"]);
+        Check(DragBy(drawerWindow, pagesEdge(), 0) == nil, [name stringByAppendingString:@": a closing drawer is not resized"]);
         [drawerWindow setFrame:beside display:NO];
         Post(NSWindowDidMoveNotification, drawerWindow);
         CheckFrame(drawerWindow, beside, [name stringByAppendingString:@": a closing drawer is left to AppKit"]);
@@ -259,7 +271,8 @@ int main(void) { @autoreleasepool {
         CheckFrame(drawerWindow, over, [name stringByAppendingString:@": in full screen again it lies over the edge of the window"]);
         Check(window.lastPlace == NSWindowAbove, [name stringByAppendingString:@": in full screen again it lies in front of the pages"]);
         // Closed in full screen and opened out of it.
-        drawer.itsState = NSDrawerClosedState;
+        drawer.itsState = NSDrawerClosingState; Post(NSDrawerWillCloseNotification, drawer);
+        drawer.itsState = NSDrawerClosedState; Post(NSDrawerDidCloseNotification, drawer);
         window.full = NO;
         open(); opened();
         Check(DragBy(drawerWindow, pagesEdge(), 0) == nil, [name stringByAppendingString:@": opened out of full screen the drawer has no handle"]);
