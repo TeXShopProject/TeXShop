@@ -61,6 +61,19 @@ static TSSpecialInsertionTemplate *T(NSString *s) { return [TSSpecialInsertionTe
 @end
 
 // A text view with its own undo manager, never in a window.
+// Tells whether the target of the last action registered with a handler is still there.
+@interface TargetWatchingUndoManager : NSUndoManager
+@property (weak) id target;
+@property NSUInteger registered;
+@end
+@implementation TargetWatchingUndoManager
+- (void)registerUndoWithTarget:(id)target handler:(void (^)(id))handler {
+    self.target = target;
+    self.registered++;
+    [super registerUndoWithTarget:target handler:handler];
+}
+@end
+
 @interface UndoTextView : NSTextView
 @property (strong) NSUndoManager *ownUndo;
 @property BOOL refuse;
@@ -174,6 +187,25 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSString *(^longer)(NSString *) = ^NSString *(NSString *s) { return [s stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"]; };
     y = Expand(T(@"\\a#INS#\\b"), @"", nil, longer);
     Expect([y.text isEqual:@"\\\\a\\\\b"] && y.insertionPoint == 3, @"the insertion point is placed in the text filtered");
+
+    // What is registered for Undo is there when Undo calls it, and is freed with the action.
+    {
+        TargetWatchingUndoManager *watching = [TargetWatchingUndoManager new];
+        watching.groupsByEvent = NO;
+        @autoreleasepool {
+            UndoTextView *watched = [[UndoTextView alloc] initWithFrame:NSMakeRect(0, 0, 200, 100)];
+            watched.ownUndo = watching;
+            watched.allowsUndo = YES;
+            [watching beginUndoGrouping];
+            TSInsertSpecialIntoTextView(watched, T(@"x"), nil, nil);
+            [watching endUndoGrouping];
+        }
+        @autoreleasepool {
+            Expect(watching.registered == 1 && watching.target != nil, @"the target registered for Undo is still there after the insertion");
+            [watching removeAllActions];
+        }
+        Expect(watching.target == nil, @"the target is freed with the action");
+    }
 
     // Into a text view: one change to undo, the selection replaced, YES when inserted (even nothing).
     UndoTextView *view = [[UndoTextView alloc] initWithFrame:NSMakeRect(0, 0, 200, 100)];
