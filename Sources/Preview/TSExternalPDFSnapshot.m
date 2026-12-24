@@ -147,6 +147,23 @@ NSNotificationName const TSLivePDFPagesChangedNotification = @"TSLivePDFPagesCha
 @end
 
 @implementation TSLivePDFPage
+// Some characters of a page may belong to no line of its text, as seen in columns of text from right to left. PDFKit
+// asks for the text of each URL, phone number and so on that it finds under the pointer, and CoreGraphics crashes on
+// the bounds of a selection with such a character. A selection of it alone has no range: an empty one is given then.
+- (nullable PDFSelection *)selectionForRange:(NSRange)range
+{
+    PDFSelection *selection = [super selectionForRange:range];
+    NSString *text = selection ? self.string : nil;
+    if (range.location >= text.length) return selection;
+    NSUInteger end = range.location + MIN(range.length, text.length - range.location);
+    for (NSUInteger i = range.location; i < end; i++) {
+        unichar c = [text characterAtIndex:i];
+        if (c == '\n' || c == '\r') continue; // between the lines
+        if ([[super selectionForRange:NSMakeRange(i, 1)] numberOfTextRangesOnPage:self] == 0)
+            return [[PDFSelection alloc] initWithDocument:self.document];
+    }
+    return selection;
+}
 - (void)addAnnotation:(PDFAnnotation *)annotation
 {
     [super addAnnotation:annotation];
