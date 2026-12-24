@@ -211,7 +211,7 @@ NSString *TSAnnotationCopyName(NSString *name, BOOL allPages, NSURL *directory)
     });
     NSTextCheckingResult *match = [copy firstMatchInString:base options:0 range:NSMakeRange(0, base.length)];
     if (match == nil)
-        return [[base stringByAppendingString:suffix] stringByAppendingPathExtension:@"pdf"];
+        return [NSString stringWithFormat:@"%@%@.pdf", base, suffix];
     NSString *stem = [base substringWithRange:[match rangeAtIndex:1]];
     BOOL copyOfPages = [match rangeAtIndex:3].location != NSNotFound;
     NSInteger number = 0;
@@ -224,7 +224,7 @@ NSString *TSAnnotationCopyName(NSString *name, BOOL allPages, NSURL *directory)
     for (;;) {
         number++;
         NSString *numbered = number == 1 ? @"" : [NSString stringWithFormat:@"-%ld", (long)number];
-        NSString *candidate = [[NSString stringWithFormat:@"%@%@%@", stem, suffix, numbered] stringByAppendingPathExtension:@"pdf"];
+        NSString *candidate = [NSString stringWithFormat:@"%@%@%@.pdf", stem, suffix, numbered];
         NSString *path = [directory URLByAppendingPathComponent:candidate].path;
         if (path == nil || ![NSFileManager.defaultManager fileExistsAtPath:path])
             return candidate;

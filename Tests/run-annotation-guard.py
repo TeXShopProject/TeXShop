@@ -400,6 +400,7 @@ static void TestDocument(void)
     CHECK([TSAnnotationCopyName(@"a-Annotated-draft.pdf", YES, names) isEqual:@"a-Annotated-draft-Annotated.pdf"], "another name that holds the word");
     CHECK([TSAnnotationCopyName(@"-Annotated.pdf", YES, names) isEqual:@"-Annotated-Annotated.pdf"], "a name that is only the word");
     CHECK([TSAnnotationCopyName(@"a-Annotated.pdf", YES, nil) isEqual:@"a-Annotated-2.pdf"], "without a folder");
+    CHECK([TSAnnotationCopyName(@"a-Annotated-20261225.pdf", YES, names) isEqual:@"a-Annotated-20261225-Annotated.pdf"], "a date is not a number of a copy");
     Touch(In(@"names/a-Annotated-2.pdf")); Touch(In(@"names/a-Annotated-3.pdf")); Touch(In(@"names/a-AnnotatedPages.pdf"));
     CHECK([TSAnnotationCopyName(@"a-Annotated.pdf", YES, names) isEqual:@"a-Annotated-4.pdf"], "numbers taken are passed over");
     CHECK([TSAnnotationCopyName(@"a-Annotated.pdf", NO, names) isEqual:@"a-AnnotatedPages-2.pdf"], "pages exported before are not proposed to be replaced");
