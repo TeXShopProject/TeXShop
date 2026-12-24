@@ -777,11 +777,7 @@ static void CheckSettingsPaneUserPage(void)
 	[undo undo];
 	id kept = [defaults objectForKey:TSLaTeXPanelButtonsKey];
 	[store commitReplacement:[store replacementResettingAll] backupURL:NULL write:NULL];
-	while ([undo canRedo])
-		[undo redo];
-	while ([undo canUndo])
-		[undo undo];
-	Check(count() == 0 && [title() isEqual:@"Custom"], @"user page: Reset All ends the undo while another category is shown");
+	Check(![undo canUndo] && ![undo canRedo] && count() == 0 && [title() isEqual:@"Custom"], @"user page: Reset All ends the undo while another category is shown");
 	[defaults setObject:kept forKey:TSLaTeXPanelButtonsKey];
 	[store takeInStoredValue];
 	if (isContent)
