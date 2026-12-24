@@ -115,6 +115,9 @@ def run(text):
         return subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=60)
 
 source = SOURCE.read_text(encoding='utf-8')
+# Every document that a Preview or the Preview of the Experiment window opens has these pages.
+for name in ('MyPDFKitView.m', 'ScrapPDFKitView.m'):
+    assert '[PDFDocument alloc]' not in (root / 'Sources/Preview' / name).read_text(encoding='utf-8'), f'{name}: a PDFDocument without TSLivePDFPage'
 result = run(source)
 print(result.stdout[:3000], end='')
 if result.returncode:
