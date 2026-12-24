@@ -156,20 +156,33 @@ static TSPDFTextSpan TSPDFSelectionSpan(PDFDocument *document, PDFSelection *_Nu
     return [TSLivePDFPage class];
 }
 // A match that TSLivePDFPage gives as an empty selection has no place to go to, and PDFKit cannot go on from it: the next
-// match that has one is taken from all of them.
+// match that has one is looked for in the text of the pages, beside the selection and not over it.
 - (nullable PDFSelection *)findString:(NSString *)string fromSelection:(nullable PDFSelection *)selection withOptions:(NSStringCompareOptions)options
 {
     PDFSelection *found = [super findString:string fromSelection:selection withOptions:options];
     if (found == nil || found.pages.count > 0) return found;
     BOOL backwards = (options & NSBackwardsSearch) != 0;
-    NSArray<PDFSelection *> *matches = [self findString:string withOptions:options & ~NSBackwardsSearch];
-    TSPDFTextSpan from = TSPDFSelectionSpan(self, selection);
-    for (PDFSelection *match in backwards ? matches.reverseObjectEnumerator : matches.objectEnumerator) {
-        TSPDFTextSpan span = TSPDFSelectionSpan(self, match);
-        if (span.start.page == NSNotFound) continue;
-        if (from.start.page == NSNotFound
-            || (backwards ? TSPDFTextPlaceIsBefore(span.start, from.start) : !TSPDFTextPlaceIsBefore(span.start, from.end)))
-            return match;
+    TSPDFTextSpan span = TSPDFSelectionSpan(self, selection);
+    TSPDFTextPlace from = backwards ? span.start : span.end;
+    NSInteger count = (NSInteger)self.pageCount, step = backwards ? -1 : 1;
+    NSInteger first = from.page != NSNotFound ? (NSInteger)from.page : backwards ? count - 1 : 0;
+    for (NSInteger number = first; number >= 0 && number < count; number += step) {
+        PDFPage *page = [self pageAtIndex:(NSUInteger)number];
+        NSString *text = page.string;
+        if (text.length == 0) continue;
+        NSUInteger start = 0, end = text.length; // the text left to search
+        if ((NSUInteger)number == from.page) {
+            if (backwards) end = MIN(end, from.index);
+            else start = MIN(end, from.index);
+        }
+        while (start < end) {
+            NSRange match = [text rangeOfString:string options:options range:NSMakeRange(start, end - start) locale:NSLocale.currentLocale];
+            if (match.length == 0) break;
+            PDFSelection *shown = [page selectionForRange:match];
+            if (shown.pages.count > 0) return shown;
+            if (backwards) end = NSMaxRange(match) - 1;
+            else start = match.location + 1;
+        }
     }
     return nil;
 }

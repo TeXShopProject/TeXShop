@@ -21,8 +21,9 @@ MUTATIONS = {
     'line-ends-too': ("if (c == '\\n' || c == '\\r') continue;", ''),
     'nil': ('return document ? [[PDFSelection alloc] initWithDocument:document] : nil;', 'return nil;'),
     'search-stops': ('if (found == nil || found.pages.count > 0) return found;', 'return found;'),
-    'search-repeats': ('!TSPDFTextPlaceIsBefore(span.start, from.end)', '!TSPDFTextPlaceIsBefore(span.start, from.start)'),
-    'backwards-ignored': ('for (PDFSelection *match in backwards ? matches.reverseObjectEnumerator : matches.objectEnumerator)', 'for (PDFSelection *match in matches)'),
+    'search-repeats': ('else start = MIN(end, from.index);', ''),
+    'over-the-selection': ('if (backwards) end = MIN(end, from.index);', 'if (backwards) end = MIN(end, from.index + 1);'),
+    'no-overlaps': ('end = NSMaxRange(match) - 1;', 'end = match.location;'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutations', action='store_true')
@@ -42,14 +43,13 @@ static PDFSelection *Selection(PDFPage *self, SEL _cmd, NSRange range) {
         return [[PDFSelection alloc] initWithDocument:self.document];
     return original(self, _cmd, range);
 }
-static NSData *PDF(void) {
+static NSData *PDF(NSArray<NSString *> *lines) {
     NSMutableData *data = [NSMutableData data];
     CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
     CGRect box = CGRectMake(0, 0, 400, 300);
     CGContextRef context = CGPDFContextCreate(consumer, &box, NULL);
     CGPDFContextBeginPage(context, NULL);
     NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:context flipped:NO];
-    NSArray *lines = @[@"01234 56 78", @"name@fam.tuwien.ac.at", @"https://example.org/abc"];
     for (NSUInteger i = 0; i < lines.count; i++)
         [lines[i] drawAtPoint:NSMakePoint(40, 240 - 50.0 * i) withAttributes:@{NSFontAttributeName: [NSFont fontWithName:@"Helvetica" size:14]}];
     CGPDFContextEndPage(context); CGPDFContextClose(context); CGContextRelease(context); CGDataConsumerRelease(consumer);
@@ -103,12 +103,43 @@ static void CheckSearch(TSLivePDFDocument *document, NSString *string, NSArray<N
             Check([value length] > 0, [NSString stringWithFormat:@"search for %@: the %@ of row %ld", string, column, (long)row]);
         }
 }
+// From every selection of one or two characters, in both directions and with every character outside the lines: the nearest
+// match that has a place and is not over the selection. Without such a character that is what PDFKit finds.
+static void CheckEveryStart(NSArray<NSString *> *lines, NSString *string) {
+    TSLivePDFDocument *document = [[TSLivePDFDocument alloc] initWithData:PDF(lines)];
+    PDFPage *page = [document pageAtIndex:0];
+    NSString *text = page.string;
+    NSUInteger length = string.length, wrong = 0;
+    for (NSUInteger bad = 0; bad <= text.length; bad++) {
+        if (bad < text.length && [text characterAtIndex:bad] == '\n') continue;
+        for (NSUInteger start = 0; start < text.length; start++)
+            for (NSUInteger size = 1; size <= 2 && start + size <= text.length; size++)
+                for (int backwards = 0; backwards < 2; backwards++) {
+                    if ([[text substringWithRange:NSMakeRange(start, size)] containsString:@"\n"]) continue;
+                    outside = NSNotFound - 1;
+                    PDFSelection *from = [page selectionForRange:NSMakeRange(start, size)];
+                    outside = bad == text.length ? NSNotFound - 1 : bad;
+                    NSUInteger expected = NSNotFound;
+                    for (NSUInteger i = 0; i + length <= text.length; i++) {
+                        if (![[text substringWithRange:NSMakeRange(i, length)] isEqualToString:string] || NSLocationInRange(outside, NSMakeRange(i, length))) continue;
+                        if (backwards) { if (i + length <= start) expected = i; }
+                        else if (i >= start + size) { expected = i; break; }
+                    }
+                    PDFSelection *found = [document findString:string fromSelection:from withOptions:backwards ? NSBackwardsSearch : 0];
+                    NSUInteger place = !found ? NSNotFound : found.pages.count ? [found rangeAtIndex:0 onPage:page].location : NSNotFound - 1;
+                    if (place != expected && wrong++ < 5)
+                        Check(NO, [NSString stringWithFormat:@"\"%@\" %@ from {%lu, %lu} with %lu outside: %ld, not %ld", string, backwards ? @"backwards" : @"forwards",
+                            start, size, bad, (long)place, (long)expected]);
+                }
+    }
+    Check(wrong == 0, [NSString stringWithFormat:@"%lu starts of a search for \"%@\"", wrong, string]);
+}
 int main(void) { @autoreleasepool {
     [NSApplication sharedApplication];
     [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
     Method method = class_getInstanceMethod(PDFPage.class, @selector(selectionForRange:));
     original = (PDFSelection *(*)(id, SEL, NSRange))method_setImplementation(method, (IMP)Selection);
-    NSData *data = PDF();
+    NSData *data = PDF(@[@"01234 56 78", @"name@fam.tuwien.ac.at", @"https://example.org/abc"]);
     PDFDocument *document = [[TSLivePDFDocument alloc] initWithData:data];
     PDFPage *page = [document pageAtIndex:0], *plain = [[[PDFDocument alloc] initWithData:data] pageAtIndex:0];
     NSString *text = page.string;
@@ -140,6 +171,14 @@ int main(void) { @autoreleasepool {
     }
     outside = at;
     CheckSearch((TSLivePDFDocument *)document, @"@", @[]); // the only match
+    outside = NSNotFound - 1;
+    NSUInteger firstLineEnd = lineEnd;
+    lineEnd = NSNotFound;
+    CheckEveryStart(@[@"ababa zz", @"aba zz", @"xyz"], @"aba");
+    CheckEveryStart(@[@"aba bla aba bla aba zz"], @"aba");
+    CheckEveryStart(@[@"aaaa b aaa"], @"aa");
+    outside = at;
+    lineEnd = firstLineEnd;
     // PDFKit looks for links only in a window that is shown: far outside the screens, and nothing is saved.
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(-20000, -20000, 500, 400) styleMask:0 backing:NSBackingStoreBuffered defer:NO];
     window.restorable = NO;
@@ -179,7 +218,7 @@ def run(text, view=view):
         (tmp / 'probe.m').write_text(PROGRAM.replace('LIST_METHODS', list_methods(view)), encoding='utf-8')
         subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wno-nullability-completeness', '-framework', 'Cocoa', '-framework', 'Quartz',
                         '-I', str(root / 'Tests'), *include_args(root), str(tmp / 'probe.m'), str(tmp / SOURCE.name), '-o', str(tmp / 'probe')], check=True)
-        return subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=60)
+        return subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=40)
 
 source = SOURCE.read_text(encoding='utf-8')
 # Every document that a Preview or the Preview of the Experiment window opens has these pages.
