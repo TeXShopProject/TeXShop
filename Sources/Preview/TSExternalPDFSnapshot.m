@@ -124,10 +124,54 @@ static NSString *TSCreateSnapshotDirectory(NSString *path, dev_t device)
 NSNotificationName const TSLivePDFAnnotationsChangedNotification = @"TSLivePDFAnnotationsChanged";
 NSNotificationName const TSLivePDFPagesChangedNotification = @"TSLivePDFPagesChanged";
 
+// Where a selection starts and ends in the text of a document. The page is NSNotFound when it has no text.
+typedef struct { NSUInteger page, index; } TSPDFTextPlace;
+typedef struct { TSPDFTextPlace start, end; } TSPDFTextSpan;
+
+static BOOL TSPDFTextPlaceIsBefore(TSPDFTextPlace a, TSPDFTextPlace b)
+{
+    return a.page != b.page ? a.page < b.page : a.index < b.index;
+}
+
+static TSPDFTextSpan TSPDFSelectionSpan(PDFDocument *document, PDFSelection *_Nullable selection)
+{
+    TSPDFTextSpan span = {{NSNotFound, 0}, {NSNotFound, 0}};
+    for (PDFPage *page in selection.pages) {
+        NSUInteger number = page.document == document ? [document indexForPage:page] : NSNotFound;
+        if (number == NSNotFound) continue;
+        NSUInteger count = [selection numberOfTextRangesOnPage:page];
+        for (NSUInteger i = 0; i < count; i++) {
+            NSRange range = [selection rangeAtIndex:i onPage:page];
+            TSPDFTextPlace start = {number, range.location}, end = {number, NSMaxRange(range)};
+            if (span.start.page == NSNotFound || TSPDFTextPlaceIsBefore(start, span.start)) span.start = start;
+            if (span.end.page == NSNotFound || TSPDFTextPlaceIsBefore(span.end, end)) span.end = end;
+        }
+    }
+    return span;
+}
+
 @implementation TSLivePDFDocument
 - (Class)pageClass
 {
     return [TSLivePDFPage class];
+}
+// A match that TSLivePDFPage gives as an empty selection has no place to go to, and PDFKit cannot go on from it: the next
+// match that has one is taken from all of them.
+- (nullable PDFSelection *)findString:(NSString *)string fromSelection:(nullable PDFSelection *)selection withOptions:(NSStringCompareOptions)options
+{
+    PDFSelection *found = [super findString:string fromSelection:selection withOptions:options];
+    if (found == nil || found.pages.count > 0) return found;
+    BOOL backwards = (options & NSBackwardsSearch) != 0;
+    NSArray<PDFSelection *> *matches = [self findString:string withOptions:options & ~NSBackwardsSearch];
+    TSPDFTextSpan from = TSPDFSelectionSpan(self, selection);
+    for (PDFSelection *match in backwards ? matches.reverseObjectEnumerator : matches.objectEnumerator) {
+        TSPDFTextSpan span = TSPDFSelectionSpan(self, match);
+        if (span.start.page == NSNotFound) continue;
+        if (from.start.page == NSNotFound
+            || (backwards ? TSPDFTextPlaceIsBefore(span.start, from.start) : !TSPDFTextPlaceIsBefore(span.start, from.end)))
+            return match;
+    }
+    return nil;
 }
 - (void)insertPage:(PDFPage *)page atIndex:(NSUInteger)index
 {
@@ -154,13 +198,14 @@ NSNotificationName const TSLivePDFPagesChangedNotification = @"TSLivePDFPagesCha
 {
     PDFSelection *selection = [super selectionForRange:range];
     NSString *text = selection ? self.string : nil;
+    PDFDocument *document = self.document;
     if (range.location >= text.length) return selection;
     NSUInteger end = range.location + MIN(range.length, text.length - range.location);
     for (NSUInteger i = range.location; i < end; i++) {
         unichar c = [text characterAtIndex:i];
         if (c == '\n' || c == '\r') continue; // between the lines
         if ([[super selectionForRange:NSMakeRange(i, 1)] numberOfTextRangesOnPage:self] == 0)
-            return [[PDFSelection alloc] initWithDocument:self.document];
+            return document ? [[PDFSelection alloc] initWithDocument:document] : nil;
     }
     return selection;
 }

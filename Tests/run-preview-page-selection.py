@@ -5,6 +5,8 @@ CoreGraphics crashes on the bounds of such a selection, which PDFKit asks for wh
 so on under the pointer. The production page class (TSLivePDFPage) is used with a PDFPage in which a selection of one
 chosen character has no range, as in the PDFs that crash. Selections with that character are empty, all others are
 those of PDFKit, and the links that PDFKit finds in the rest of the page stay, in a real PDFView off the screen.
+A search passes over a match with that character in both directions, and the list of the matches (the production methods
+of MyPDFKitView) leaves it out.
 """
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -17,7 +19,10 @@ MUTATIONS = {
     'no-check': ('numberOfTextRangesOnPage:self] == 0)', 'numberOfTextRangesOnPage:self] == 99)'),
     'first-character-only': ('i < end; i++', 'i < range.location + 1; i++'),
     'line-ends-too': ("if (c == '\\n' || c == '\\r') continue;", ''),
-    'nil': ('return [[PDFSelection alloc] initWithDocument:self.document];', 'return nil;'),
+    'nil': ('return document ? [[PDFSelection alloc] initWithDocument:document] : nil;', 'return nil;'),
+    'search-stops': ('if (found == nil || found.pages.count > 0) return found;', 'return found;'),
+    'search-repeats': ('!TSPDFTextPlaceIsBefore(span.start, from.end)', '!TSPDFTextPlaceIsBefore(span.start, from.start)'),
+    'backwards-ignored': ('for (PDFSelection *match in backwards ? matches.reverseObjectEnumerator : matches.objectEnumerator)', 'for (PDFSelection *match in matches)'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutations', action='store_true')
@@ -58,6 +63,46 @@ static BOOL IsLink(PDFView *view, NSUInteger index) {
         windowNumber:view.window.windowNumber context:nil eventNumber:0 clickCount:0 pressure:0];
     return ([view areaOfInterestForMouse:event] & kPDFLinkArea) != 0;
 }
+// The list of the matches in the drawer.
+static BOOL atLeastHighSierra = YES;
+@interface ListOwner : NSObject @property (weak) id topView; @end
+@implementation ListOwner @end
+@interface List : NSObject { @public NSMutableArray *_searchResults; NSTableView *_searchTable; BOOL protectFind; }
+@property BOOL toolbarFind; @property id outline; @property ListOwner *myDocument; @property PDFDocument *document;
+@end
+@implementation List
+LIST_METHODS
+@end
+static void CheckSearch(TSLivePDFDocument *document, NSString *string, NSArray<NSNumber *> *expected) {
+    PDFPage *page = [document pageAtIndex:0];
+    for (int backwards = 0; backwards < 2; backwards++) {
+        NSMutableArray *found = [NSMutableArray array];
+        PDFSelection *selection = nil;
+        while (found.count < 20 && (selection = [document findString:string fromSelection:selection
+                withOptions:NSCaseInsensitiveSearch | (backwards ? NSBackwardsSearch : 0)])) {
+            if (selection.pages.count == 0) { [found addObject:@-1]; break; }
+            [found addObject:@([selection rangeAtIndex:0 onPage:page].location)];
+        }
+        NSArray *order = backwards ? expected.reverseObjectEnumerator.allObjects : expected;
+        Check([found isEqual:order], [NSString stringWithFormat:@"search for %@ %@: %@, not %@", string, backwards ? @"backwards" : @"forwards",
+            [found componentsJoinedByString:@" "], [order componentsJoinedByString:@" "]]);
+    }
+    List *list = [List new];
+    ListOwner *owner = [ListOwner new];
+    owner.topView = list; list.myDocument = owner; list.document = document;
+    list->_searchResults = [NSMutableArray array];
+    for (PDFSelection *match in [document findString:string withOptions:NSCaseInsensitiveSearch])
+        [list documentDidFindMatch:[NSNotification notificationWithName:PDFDocumentDidFindMatchNotification object:document
+            userInfo:@{@"PDFDocumentFoundSelection": match}]];
+    Check([list numberOfRowsInTableView:nil] == (NSInteger)expected.count, [NSString stringWithFormat:@"search for %@: rows of the list", string]);
+    for (NSInteger row = 0; row < [list numberOfRowsInTableView:nil]; row++)
+        for (NSString *column in @[@"page", @"section"]) {
+            id value = nil;
+            @try { value = [list tableView:nil objectValueForTableColumn:[[NSTableColumn alloc] initWithIdentifier:column] row:row]; }
+            @catch (NSException *exception) { }
+            Check([value length] > 0, [NSString stringWithFormat:@"search for %@: the %@ of row %ld", string, column, (long)row]);
+        }
+}
 int main(void) { @autoreleasepool {
     [NSApplication sharedApplication];
     [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
@@ -82,6 +127,19 @@ int main(void) { @autoreleasepool {
             [selection boundsForPage:page];
         }
     Check([page selectionForRange:NSMakeRange(url, text.length)].string.length > 0, @"a range past the end of the text");
+    NSMutableArray<NSNumber *> *places = [NSMutableArray array];
+    for (NSUInteger i = 0; i < text.length; i++) if ([text characterAtIndex:i] == 'a') [places addObject:@(i)];
+    NSUInteger at = outside;
+    outside = NSNotFound - 1;
+    CheckSearch((TSLivePDFDocument *)document, @"a", places);
+    for (NSNumber *place in [places copy]) { // also the first and the last match
+        outside = place.unsignedIntegerValue;
+        NSMutableArray *rest = [places mutableCopy];
+        [rest removeObject:place];
+        CheckSearch((TSLivePDFDocument *)document, @"a", rest);
+    }
+    outside = at;
+    CheckSearch((TSLivePDFDocument *)document, @"@", @[]); // the only match
     // PDFKit looks for links only in a window that is shown: far outside the screens, and nothing is saved.
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(-20000, -20000, 500, 400) styleMask:0 backing:NSBackingStoreBuffered defer:NO];
     window.restorable = NO;
@@ -96,7 +154,7 @@ int main(void) { @autoreleasepool {
     [view display];
     NSDate *end = [NSDate dateWithTimeIntervalSinceNow:10];
     do [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
-    while (!(IsLink(view, url + 9) & IsLink(view, phone + 2)) && end.timeIntervalSinceNow > 0);
+    while (!(IsLink(view, url + 9) && IsLink(view, phone + 2)) && end.timeIntervalSinceNow > 0);
     Check(IsLink(view, url + 9) && IsLink(view, phone + 2), @"the other links of the page stay");
     Check(!IsLink(view, mail + 8), @"the text with the character is no link");
     if (!failures) printf("PASS: selections on a page\n");
@@ -105,11 +163,20 @@ int main(void) { @autoreleasepool {
 } }
 """
 
-def run(text):
+view = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
+def method(text, signature):
+    start = text.rindex(signature)
+    return text[start:text.index('\n}', start) + 2]
+def list_methods(text):
+    return '\n'.join(method(text, signature) for signature in (
+        '- (void) documentDidFindMatch: (NSNotification *) notification', '- (NSInteger) numberOfRowsInTableView:',
+        '- (id) tableView: (NSTableView *) aTableView objectValueForTableColumn:')).encode('latin1').decode('utf-8')
+
+def run(text, view=view):
     with tempfile.TemporaryDirectory(prefix='texshop-page-selection-') as name:
         tmp = Path(name)
         (tmp / SOURCE.name).write_text(text, encoding='utf-8')
-        (tmp / 'probe.m').write_text(PROGRAM, encoding='utf-8')
+        (tmp / 'probe.m').write_text(PROGRAM.replace('LIST_METHODS', list_methods(view)), encoding='utf-8')
         subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Wno-nullability-completeness', '-framework', 'Cocoa', '-framework', 'Quartz',
                         '-I', str(root / 'Tests'), *include_args(root), str(tmp / 'probe.m'), str(tmp / SOURCE.name), '-o', str(tmp / 'probe')], check=True)
         return subprocess.run([str(tmp / 'probe')], capture_output=True, text=True, timeout=60)
@@ -127,6 +194,9 @@ if args.mutations:
         assert source.count(old) == 1, name
     with ThreadPoolExecutor() as pool:
         results = pool.map(run, [source.replace(old, new) for old, new in MUTATIONS.values()])
-    for name, result in zip(MUTATIONS, results):
+    filter_ = ' && instance.pages.count > 0'
+    assert view.count(filter_) == 1
+    MUTATIONS['list-keeps-it'] = None
+    for name, result in zip(MUTATIONS, [*results, run(source, view.replace(filter_, ''))]):
         assert result.returncode, f'mutation {name} was not detected'
         print(f'detected: {name}')
