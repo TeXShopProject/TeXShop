@@ -8,6 +8,7 @@
 
 static const void *TSDrawerBaseOffsetKey = &TSDrawerBaseOffsetKey;
 static const void *TSPreparedWindowKey = &TSPreparedWindowKey;
+static const void *TSLeavingFullScreenKey = &TSLeavingFullScreenKey;
 static const void *TSPaneBandKey = &TSPaneBandKey;
 static const void *TSPaneBandPanesKey = &TSPaneBandPanesKey;
 
@@ -121,6 +122,99 @@ static void TSPlaceDrawer(NSDrawer *drawer, NSWindow *window)
         drawer.leadingOffset = offset;
 }
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+// A window in full screen fills the screen, so a drawer beside it would be off the screen (#122).
+// YES for a drawer that lies over the edge of its window instead. While the window leaves full
+// screen the drawer already belongs beside it.
+static BOOL TSDrawerLiesOverWindow(NSDrawer *drawer)
+{
+    NSWindow *window = drawer.parentWindow;
+    if (!(window.styleMask & NSWindowStyleMaskFullScreen) || !objc_getAssociatedObject(window, TSPreparedWindowKey) ||
+        objc_getAssociatedObject(window, TSLeavingFullScreenKey))
+        return NO;
+    return drawer.edge == NSMinXEdge || drawer.edge == NSMaxXEdge;
+}
+
+// The bottom of the toolbar in full screen, which is a child window as wide as the window. It stays above the
+// screen until the menu bar comes down. Without a toolbar the title bar comes down the same way.
+static CGFloat TSFullScreenToolbarBottom(NSWindow *window, NSWindow *drawerWindow)
+{
+    CGFloat bottom = NSMaxY(window.frame);
+    for (NSWindow *child in window.childWindows)
+        if (child != drawerWindow && child.isVisible && NSWidth(child.frame) >= NSWidth(window.frame))
+            bottom = MIN(bottom, NSMinY(child.frame));
+    return bottom;
+}
+
+// A window that is a child already keeps its place in front of or behind its parent when it is added again.
+static void TSOrderDrawerWindow(NSWindow *drawerWindow, NSWindow *window, NSWindowOrderingMode place)
+{
+    [window removeChildWindow:drawerWindow];
+    [window addChildWindow:drawerWindow ordered:place];
+}
+
+// Puts an open drawer over the edge of its window in full screen, in front of the pages. It ends below the toolbar,
+// which would cover the top of the outline.
+static void TSPlaceDrawerOverWindow(NSDrawer *drawer)
+{
+    NSWindow *drawerWindow = drawer.contentView.window, *window = drawer.parentWindow;
+    if (drawer.state != NSDrawerOpenState || !drawerWindow || !TSDrawerLiesOverWindow(drawer))
+        return;
+    NSRect old = drawerWindow.frame, frame = old;
+    frame.origin.x = drawer.edge == NSMaxXEdge ? NSMaxX(window.frame) - NSWidth(old) : NSMinX(window.frame);
+    frame.origin.y = NSMinY(window.frame);
+    frame.size.height = TSFullScreenToolbarBottom(window, drawerWindow) - NSMinY(window.frame);
+    if (NSEqualRects(frame, old))
+        return;
+    [drawerWindow setFrame:frame display:YES];
+    if (NSMinX(frame) != NSMinX(old))
+        TSOrderDrawerWindow(drawerWindow, window, NSWindowAbove);
+}
+
+// AppKit slides a drawer from behind its window to the place beside it and back. In full screen
+// the drawer is not shown while it does that.
+static void TSDrawerDidOpen(NSDrawer *drawer)
+{
+    TSPlaceDrawerOverWindow(drawer);
+    drawer.contentView.window.alphaValue = 1;
+}
+
+static void TSDrawerWillClose(NSDrawer *drawer)
+{
+    if (TSDrawerLiesOverWindow(drawer))
+        drawer.contentView.window.alphaValue = 0;
+}
+
+static void TSDrawerDidClose(NSDrawer *drawer)
+{
+    drawer.contentView.window.alphaValue = 1;
+}
+
+// AppKit puts an open drawer beside its window again when its offsets or its size change, and the toolbar
+// comes down and goes up.
+static void TSChildWindowDidMove(NSWindow *child)
+{
+    NSWindow *window = child.parentWindow;
+    if (!(window.styleMask & NSWindowStyleMaskFullScreen))
+        return;
+    for (NSDrawer *drawer in window.drawers)
+        TSPlaceDrawerOverWindow(drawer);
+}
+
+// Leaving full screen, an open drawer goes behind its window again, and beside it.
+static void TSWindowWillExitFullScreen(NSWindow *window)
+{
+    if (!objc_getAssociatedObject(window, TSPreparedWindowKey))
+        return;
+    objc_setAssociatedObject(window, TSLeavingFullScreenKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    for (NSDrawer *drawer in window.drawers)
+        if (drawer.state == NSDrawerOpenState && drawer.contentView.window)
+            TSOrderDrawerWindow(drawer.contentView.window, window, NSWindowBelow);
+}
+
+#pragma clang diagnostic pop
+
 static void TSDrawerWillOpen(NSNotification *notification)
 {
     NSDrawer *drawer = notification.object;
@@ -128,6 +222,8 @@ static void TSDrawerWillOpen(NSNotification *notification)
     if (![drawer isKindOfClass:NSDrawer.class] || !window || !objc_getAssociatedObject(window, TSPreparedWindowKey))
         return;
     TSPlaceDrawer(drawer, window);
+    if (TSDrawerLiesOverWindow(drawer))
+        drawer.contentView.window.alphaValue = 0;
     // The frame of the drawer takes the window's colors. The backing lies below the drawer's
     // content and, as the content does not clip, also covers the frame around it.
     NSView *content = drawer.contentView;
@@ -152,8 +248,10 @@ void TSDocumentWindowPlaceDrawers(NSWindow *window)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
     for (NSDrawer *drawer in window.drawers)
-        if (drawer.state == NSDrawerOpenState || drawer.state == NSDrawerOpeningState)
+        if (drawer.state == NSDrawerOpenState || drawer.state == NSDrawerOpeningState) {
             TSPlaceDrawer(drawer, window);
+            TSPlaceDrawerOverWindow(drawer);
+        }
 #pragma clang diagnostic pop
 }
 
@@ -174,13 +272,27 @@ static void TSDocumentWindowPrepareChrome(NSWindow *window, BOOL underToolbar)
     objc_setAssociatedObject(window, TSPreparedWindowKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        [NSNotificationCenter.defaultCenter addObserverForName:NSDrawerWillOpenNotification object:nil queue:nil
-                                                    usingBlock:^(NSNotification *notification) { TSDrawerWillOpen(notification); }];
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+        [center addObserverForName:NSDrawerWillOpenNotification object:nil queue:nil
+                        usingBlock:^(NSNotification *notification) { TSDrawerWillOpen(notification); }];
+        [center addObserverForName:NSDrawerDidOpenNotification object:nil queue:nil
+                        usingBlock:^(NSNotification *notification) { TSDrawerDidOpen(notification.object); }];
+        [center addObserverForName:NSDrawerWillCloseNotification object:nil queue:nil
+                        usingBlock:^(NSNotification *notification) { TSDrawerWillClose(notification.object); }];
+        [center addObserverForName:NSDrawerDidCloseNotification object:nil queue:nil
+                        usingBlock:^(NSNotification *notification) { TSDrawerDidClose(notification.object); }];
+        for (NSNotificationName name in @[NSWindowDidMoveNotification, NSWindowDidResizeNotification])
+            [center addObserverForName:name object:nil queue:nil
+                            usingBlock:^(NSNotification *notification) { TSChildWindowDidMove(notification.object); }];
+        [center addObserverForName:NSWindowWillExitFullScreenNotification object:nil queue:nil
+                        usingBlock:^(NSNotification *notification) { TSWindowWillExitFullScreen(notification.object); }];
         // A drawer left open while the window goes into or out of full screen keeps its place
         // otherwise: out of full screen it would stay at the top, beside the rounded corner (#67).
         for (NSNotificationName name in @[NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification])
-            [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil
-                                                        usingBlock:^(NSNotification *notification) { TSDocumentWindowPlaceDrawers(notification.object); }];
+            [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *notification) {
+                objc_setAssociatedObject(notification.object, TSLeavingFullScreenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                TSDocumentWindowPlaceDrawers(notification.object);
+            }];
     });
     BOOL hasFullSize = (window.styleMask & NSWindowStyleMaskFullSizeContentView) != 0;
     if (hasFullSize != underToolbar) {
