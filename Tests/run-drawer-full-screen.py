@@ -39,6 +39,7 @@ MUTATIONS = {
     'handle-left-when-leaving': ('        TSHideDrawerWidthHandle(drawer);\n        if (drawer.state', '        if (drawer.state'),
     'handle-left-when-closing': ('    TSHideDrawerWidthHandle(drawer);\n    if (TSDrawerLies', '    if (TSDrawerLies'),
     'cursor-not-shown': ('- (void)mouseMoved:(NSEvent *)event\n{\n    [NSCursor.resizeLeftRightCursor set];', '- (void)mouseMoved:(NSEvent *)event\n{'),
+    'closing-still-dragged': ('|| self.hidden)', ')'),
     'wrong-way': ('(right ? -moved : moved)', '(right ? moved : -moved)'),
     'inner-edge-stays': ('        frame.origin.x = NSMaxX(frame) - width;\n', '            ;\n'),
     'too-narrow': ('drawer.minContentSize.width + border', 'border'),
@@ -232,7 +233,14 @@ int main(void) { @autoreleasepool {
         [window removeChildWindow:sheet];
 
         // Closed and opened in full screen: the slide off the screen and back is not shown.
+        // The handle was pressed before that.
+        NSView *held = DragBy(drawerWindow, pagesEdge(), 0);
         drawer.itsState = NSDrawerClosingState; Post(NSDrawerWillCloseNotification, drawer);
+        NSRect closing = drawerWindow.frame;
+        [held mouseDragged:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDragged location:NSMakePoint(pagesEdge().x + away * 60, 400) modifierFlags:0
+                                             timestamp:0 windowNumber:drawerWindow.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1]];
+        CheckFrame(drawerWindow, closing, [name stringByAppendingString:@": a drag going on does not resize a closing drawer"]);
+        Check(held != nil, [name stringByAppendingString:@": the handle was pressed as the drawer started to close"]);
         Check(drawerWindow.alphaValue == 0, [name stringByAppendingString:@": the drawer is gone as it starts to close"]);
         Check(DragBy(drawerWindow, pagesEdge(), 0) == nil, [name stringByAppendingString:@": a closing drawer is not resized"]);
         [drawerWindow setFrame:beside display:NO];
