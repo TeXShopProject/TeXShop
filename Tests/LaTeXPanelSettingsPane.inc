@@ -657,6 +657,62 @@ static void CheckSettingsPaneUserPage(void)
 	[undo undo];
 	Check(count() == 1 && [title() isEqual:@"Mine"], @"user page: clearing undone, with its title");
 
+	// Undo after the buttons were edited: a title comes back alone; loading or clearing is not undone over an edit.
+	void (^rename)(NSString *) = ^(NSString *to) {
+		typed = to;
+		doing(^{ [pane performSelector:NSSelectorFromString(@"renamePage:") withObject:nil]; });
+	};
+	NSArray<NSNumber *> *(^tags)(void) = ^NSArray<NSNumber *> *{ return [[store placedButtonsOfGroup:@"User"].allKeys sortedArrayUsingSelector:@selector(compare:)]; };
+	NSString *first = [store placedButtonOfTag:1 inGroup:@"User"].identifier;
+	[store moveButton:first toTag:3];
+	// (Groups with nothing in them, of the questions answered with Cancel, may be left.)
+	while ([undo canUndo])
+		[undo undo];
+	Check([tags() isEqual:@[@3]] && [title() isEqual:@"Mine"], @"user page: nothing is undone over a button moved since");
+	[undo removeAllActions];
+	[store moveButton:first toTag:1];
+	rename(@"Named");
+	[store addButtonAtTag:7 inGroup:@"User" button:NULL];
+	[store moveButton:first toTag:2];
+	[undo undo];
+	Check([title() isEqual:@"Mine"] && [tags() isEqual:(@[@2, @7])], [NSString stringWithFormat:@"user page: undoing the title leaves the buttons added and moved since: %@", tags()]);
+	[store addButtonAtTag:8 inGroup:@"User" button:NULL];
+	[undo redo];
+	Check([title() isEqual:@"Named"] && [tags() isEqual:(@[@2, @7, @8])], @"user page: so does redoing it");
+	[undo removeAllActions];
+	doing(^{ load(file); });
+	[store addButtonAtTag:9 inGroup:@"User" button:NULL];
+	Check(![undo canUndo] && [tags() isEqual:(@[@1, @9])], @"user page: loading is not undone over a button added since");
+	rename(@"Named");
+	[store commitReplacement:[store replacementResettingAll] backupURL:NULL write:NULL];
+	Check(![undo canUndo] && count() == 0 && [title() isEqual:@"Custom"], @"user page: after Reset All nothing of the page is brought back");
+	// What is stored in the page without being shown is asked about too, and what was asked about is what is written over.
+	[defaults setObject:@{@"Version": @1, @"Placed": @{@"User.0": @{@"ID": @"bad", @"Shapes": @[@{@"Command": @"keep"}]}}} forKey:TSLaTeXPanelButtonsKey];
+	[store takeInStoredValue];
+	AlertsShown = 0;
+	answer = NSAlertSecondButtonReturn;
+	doing(^{ load(file); });
+	Check(AlertsShown == 1 && [defaults dictionaryForKey:TSLaTeXPanelButtonsKey][@"Placed"][@"User.0"] != nil && items()[5].enabled, @"user page: an item that is not shown is not written over without a question");
+	answer = NSAlertFirstButtonReturn;
+	doing(^{ load(file); });
+	void (^presenter)(NSAlert *, void (^)(NSModalResponse)) = pane.alertPresenter;
+	pane.alertPresenter = ^(NSAlert *alert, void (^completion)(NSModalResponse)) {
+		if (++AlertsShown == 1)
+			[store addButtonAtTag:20 inGroup:@"User" button:NULL];
+		completion(AlertsShown == 1 ? NSAlertFirstButtonReturn : NSAlertSecondButtonReturn);
+	};
+	AlertsShown = 0;
+	doing(^{ load(file); });
+	Check(AlertsShown == 2 && [tags() isEqual:(@[@1, @20])], @"user page: a page changed during the question is asked about again");
+	pane.alertPresenter = presenter;
+
+	// A long title is shortened, the other tabs whole; the title itself stays.
+	NSString *lengthy = [@"" stringByPaddingToLength:512 withString:@"W" startingAtIndex:0];
+	[store renameUserPage:lengthy];
+	Check(chooser.intrinsicContentSize.width <= NSWidth(chooser.frame) + 1 && [[chooser labelForSegment:4] hasSuffix:@"…"] && [[chooser toolTipForSegment:4] isEqual:lengthy]
+		  && [title() isEqual:lengthy], [NSString stringWithFormat:@"user page: a long title does not take the room of the other tabs (%g in %g)", chooser.intrinsicContentSize.width, NSWidth(chooser.frame)]);
+	[store renameUserPage:@"Mine"];
+
 	// The page keeps its five tabs whole in the narrowest window.
 	[window setContentSize:NSMakeSize(880, 770)];
 	[window layoutIfNeeded];

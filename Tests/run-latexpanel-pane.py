@@ -34,13 +34,15 @@ layout_source = source_file(root, 'TSLaTeXPanelLayout.m')
 catalog_source = source_file(root, 'TSLaTeXPanelCatalog.m')
 picker_source = source_file(root, 'TSLaTeXPanelIconPicker.m')
 MUTATIONS = {
-    'user page: loaded over the buttons without asking': (pane_source, '	if ([[self.store placedButtonsOfGroup:TSLaTeXPanelGroupUser] count] == 0) {\n		[self replacePage', '	if (YES) {\n		[self replacePage'),
+    'user page: loaded over the buttons without asking': (pane_source, '	if (!self.store.userPageOccupied) {\n		[self replacePage', '	if (YES) {\n		[self replacePage'),
     'user page: Cancel loads too': (pane_source, '		if (response == NSAlertFirstButtonReturn)\n			act();', '		act();'),
     'user page: a file of the user is translated': (pane_source, '	if (included)\n		page =', '	if (YES)\n		page ='),
     'user page: its menu on every page': (pane_source, '	self.pageButton.hidden = ![group isEqualToString:TSLaTeXPanelGroupUser];', '	self.pageButton.hidden = NO;'),
     'user page: the triangle in the settings': (pane_source, 'userButton:user && ![group isEqualToString:TSLaTeXPanelGroupUser]', 'userButton:user'),
     'user page: its tab always on the panel': (panel_source, 'BOOL wanted = [[store placedButtonsOfGroup:TSLaTeXPanelGroupUser] count] > 0;', 'BOOL wanted = YES;'),
     'user page: the panel keeps the former title': (panel_source, '	if (wanted == shownNow && (!wanted || [[item label] isEqualToString:title]))', '	if (wanted == shownNow)'),
+    'user page: loading undone over an edit': (pane_source, '	[self followChangesOfPage];\n', ''),
+    'user page: a page changed during the question is written over': (pane_source, 'TSLaTeXPanelPropertyListsEqual(asked, pane.store.userPageContents))\n			[pane replacePage:page', 'YES)\n			[pane replacePage:page'),
     'user page: undo stays with the trial text': (pane_source, 'if (window.firstResponder.undoManager != undo)', 'if (NO)'),
     '+ and - overlap the list of shapes': (pane_source, 'NSMaxY(tableScroll.frame) + 6', 'NSMaxY(tableScroll.frame) - 1'),
     # Keep the LaTeX Panel and the Matrix Panel on top: at the top, setting PanelsFloat, following it, found by the search.

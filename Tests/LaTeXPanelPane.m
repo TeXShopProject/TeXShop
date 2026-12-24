@@ -2284,12 +2284,15 @@ static void CheckUserPageOnPanel(NSString *nib)
 	Press(panel, matrix, 0);
 	Check([[[matrix cellWithTag:0] title] isEqual:@"\\bf"] && listener.posted.count == 1 && [[listener.posted.lastObject description] containsString:@"\\bf"],
 		  [@"user page: its button inserts its content: " stringByAppendingString:listener.posted.description]);
-	[store renameUserPage:@"Mine" previous:NULL];
+	Check(![[matrix toolTipForCell:[matrix cellWithTag:0]] containsString:@"Custom"] && [[matrix toolTipForCell:[matrix cellWithTag:0]] containsString:@"\\bf"], @"user page: its tooltips do not tell that each button is the user's");
+	[store renameUserPage:[@"" stringByPaddingToLength:512 withString:@"W" startingAtIndex:0]];
+	Check([[chooser labelForSegment:4] hasSuffix:@"…"] && NSWidth(panel.window.frame) == width, [NSString stringWithFormat:@"user page: a long title does not widen the panel (%g, %g)", width, NSWidth(panel.window.frame)]);
+	[store renameUserPage:@"Mine"];
 	Check([[chooser labelForSegment:4] isEqual:@"Mine"] && chooser.selectedSegment == 4, @"user page: renamed on the panel");
 	[store replaceUserPage:nil previous:&previous];
 	Check(chooser.segmentCount == 4 && pages.numberOfTabViewItems == 4 && chooser.selectedSegment == 0 && [pages indexOfTabViewItem:pages.selectedTabViewItem] == 0,
 		  @"user page: emptied while shown, its tab goes and the first page shows");
-	[store restoreUserPage:previous previous:NULL];
+	[store restoreUserPage:previous expecting:store.userPageContents previous:NULL];
 	Check(chooser.segmentCount == 5 && [[chooser labelForSegment:4] isEqual:@"Mine"], @"user page: its tab comes back with undo");
 	[NSNotificationCenter.defaultCenter removeObserver:listener];
 	[defaults removeObjectForKey:TSLaTeXPanelButtonsKey];

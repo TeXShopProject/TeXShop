@@ -2392,13 +2392,34 @@ static void CheckPageFiles(NSString *folder)
 	Check([translated.buttons[@8].shapes[0].usage isEqual:@"FIRST"] && translated.buttons[@8].shapes[1].usage == nil && [translated.buttons[@8].shapes[0].title isEqual:@"A"],
 		  @"page: only the descriptions are translated");
 	NSMutableDictionary *lines = [PageFile(@[]) mutableCopy];
-	lines[@"title"] = @" My\n page ";
-	Check([Page(JSON(lines), NULL).title isEqual:@"My page"] && Page(JSON(lines), NULL).buttons.count == 0, @"page: the title on one line; a page of no buttons is a page");
+	lines[@"title"] = @" My  own\n page ";
+	Check([Page(JSON(lines), NULL).title isEqual:@"My  own page"] && Page(JSON(lines), NULL).buttons.count == 0, @"page: the title on one line; a page of no buttons is a page");
 	NSMutableDictionary *newer = [PageFile(@[one]) mutableCopy], *format = [PageFile(@[one]) mutableCopy], *title = [PageFile(@[one]) mutableCopy], *none = [PageFile(@[one]) mutableCopy];
 	newer[@"version"] = @2;
 	format[@"format"] = @"another";
 	title[@"title"] = @3;
 	[none removeObjectForKey:@"buttons"];
+	NSString *(^raw)(NSString *, NSString *) = ^(NSString *version, NSString *row) {
+		return [NSString stringWithFormat:@"{\"format\":\"TeXShop LaTeX Panel Page\",\"version\":%@,\"title\":\"x\",\"buttons\":[{\"row\":%@,\"column\":1,\"shapes\":[{\"content\":\"x\"}]}]}", version, row];
+	};
+	__block NSInteger code = 0;
+	TSLaTeXPanelPage *(^read)(NSString *, NSString *) = ^(NSString *version, NSString *row) {
+		NSError *why = nil;
+		TSLaTeXPanelPage *made = Page([raw(version, row) dataUsingEncoding:NSUTF8StringEncoding], &why);
+		code = why.code;
+		return made;
+	};
+	Check(read(@"1", @"1") != nil && read(@"1.0", @"2") != nil, @"page: (whole numbers)");
+	for (NSString *large in @[@"18446744073709551617", @"9223372036854775808", @"1e300", @"4294967297"]) {
+		Check(read(large, @"1") == nil && code == TSLaTeXPanelPageErrorNewer, [@"page: a very large version is a newer one: " stringByAppendingString:large]);
+		Check(read(@"1", large) == nil && code == TSLaTeXPanelPageErrorBroken, [@"page: a very large row is refused: " stringByAppendingString:large]);
+	}
+	Check(read(@"1", @"1.5") == nil && read(@"-1", @"1") == nil, @"page: a fraction and a negative version are refused");
+	// An icon kept by a shape that shows its title goes with it.
+	TSLaTeXPanelPage *starred = Page(JSON(PageFile(@[@{@"row": @1, @"column": @1, @"shapes": @[@{@"content": @"abc", @"title": @"T", @"icon": @"sf:star", @"display": @"title"}, b]}])), NULL);
+	starred = Page(starred.JSONData, NULL);
+	TSLaTeXPanelShape *kept = starred.buttons[@0].shapes[0], *shownIcon = starred.buttons[@0].shapes[1];
+	Check([kept.iconName isEqual:@"sf:star"] && kept.prefersTitle && [kept.title isEqual:@"T"] && !shownIcon.prefersTitle, @"page: the icon a shape keeps and which of the two it shows");
 	Check(Page(JSON(newer), &error) == nil && [error.domain isEqual:TSLaTeXPanelPageErrorDomain] && error.code == TSLaTeXPanelPageErrorNewer, @"page: a newer version is told apart");
 	NSArray<NSData *> *broken = @[[@"{" dataUsingEncoding:NSUTF8StringEncoding], [NSData data], JSON(@[]), JSON(format), JSON(title), JSON(none),
 		JSON(PageFile(@[one, one])), JSON(PageFile(@[@3])),
@@ -2436,22 +2457,34 @@ static void CheckUserPage(void)
 	NSDictionary *previous = nil, *next = nil;
 	Check([store replaceUserPage:page previous:&previous] != nil, @"user page: replaced");
 	NSDictionary *(^now)(void) = ^NSDictionary *{ return defaults.values[TSLaTeXPanelButtonsKey]; };
-	Check([[NSSet setWithArray:[now()[@"Placed"] allKeys]] isEqual:([NSSet setWithArray:@[@"Greek.30", @"User.0", @"User.35"]])] && TSLaTeXPanelPropertyListsEqual(now()[@"Placed"][@"Greek.30"], value[@"Placed"][@"Greek.30"])
+	Check([[NSSet setWithArray:[now()[@"Placed"] allKeys]] isEqual:([NSSet setWithArray:@[@"Greek.30", @"User.0", @"User.35", @"User.99"]])] && TSLaTeXPanelPropertyListsEqual(now()[@"Placed"][@"Greek.30"], value[@"Placed"][@"Greek.30"])
 		  && [now()[@"PageTitles"] isEqual:(@{@"User": @"New", @"Later": @"kept"})] && [now()[@"Later"] isEqual:@[@1]] && [now()[@"Version"] isEqual:@1],
 		  @"user page: the new page in place of the old one, the rest as it was");
-	Check([store restoreUserPage:previous previous:&next] != nil && TSLaTeXPanelPropertyListsEqual(now(), value), @"user page: undo puts back all that was there, what is not read too");
-	Check([store restoreUserPage:next previous:&previous] != nil && [store.userPage.title isEqual:@"New"] && store.userPage.buttons.count == 2, @"user page: redo");
-	[store restoreUserPage:previous previous:NULL];
-	Check([store replaceUserPage:nil previous:&previous] != nil && store.userPage.buttons.count == 0 && [store.userPage.title isEqual:catalogTitle] && [now()[@"Placed"] count] == 1,
+	Check([store restoreUserPage:previous expecting:store.userPageContents previous:&next] != nil && TSLaTeXPanelPropertyListsEqual(now(), value), @"user page: undo puts back all that was there, what is not read too");
+	Check([store restoreUserPage:next expecting:store.userPageContents previous:&previous] != nil && [store.userPage.title isEqual:@"New"] && store.userPage.buttons.count == 2, @"user page: redo");
+	[store restoreUserPage:previous expecting:store.userPageContents previous:NULL];
+	Check([store replaceUserPage:nil previous:&previous] != nil && store.userPage.buttons.count == 0 && [store.userPage.title isEqual:catalogTitle] && [now()[@"Placed"] count] == 2,
 		  @"user page: emptied, with its first title");
-	[store restoreUserPage:previous previous:NULL];
+	[store restoreUserPage:previous expecting:store.userPageContents previous:NULL];
 	Check(TSLaTeXPanelPropertyListsEqual(now(), value), @"user page: emptying undone, with its title");
-	[store renameUserPage:@"Other" previous:&previous];
+	[store renameUserPage:@"Other"];
 	Check([store.userPage.title isEqual:@"Other"] && store.userPage.buttons.count == 1, @"user page: renamed");
-	[store restoreUserPage:previous previous:NULL];
-	Check(TSLaTeXPanelPropertyListsEqual(now(), value), @"user page: renaming undone");
+	[store renameUserPage:@"Mine"];
+	Check(TSLaTeXPanelPropertyListsEqual(now(), value), @"user page: renaming changes the title alone");
+	// Put back only over what the operation left; what is not shown is in the page all the same.
+	NSDictionary *after = nil;
+	[store replaceUserPage:page previous:&previous];
+	after = store.userPageContents;
+	[store addButtonAtTag:7 inGroup:@"User" button:NULL];
+	id edited = now();
+	Check([store restoreUserPage:previous expecting:after previous:&next] == nil && next == nil && TSLaTeXPanelPropertyListsEqual(now(), edited), @"user page: not put back over a later change");
+	store = storeWith(V(@{@"Placed": @{@"User.0": @{@"ID": @"bad", @"Shapes": @[@{@"Command": @"keep"}]}}}));
+	Check(store.userPageOccupied && [store placedButtonsOfGroup:@"User"].count == 0, @"user page: an item that is not shown occupies the page");
+	store = storeWith(V(@{@"Placed": @{@"User.99": @"later"}}));
+	Check(!store.userPageOccupied && [store replaceUserPage:page previous:NULL] != nil && [now()[@"Placed"][@"User.99"] isEqual:@"later"], @"user page: an item of a place there is not is left as it is");
+	store = storeWith(value);
 	for (NSString *title in @[@"", catalogTitle]) {
-		[store renameUserPage:title previous:NULL];
+		[store renameUserPage:title];
 		Check([now()[@"PageTitles"] isEqual:@{@"Later": @"kept"}] && [[store titleOfGroup:@"User" language:@"ja"] isEqual:@"カスタム"], @"user page: no title, or the first one, follows the language");
 	}
 	page = [[TSLaTeXPanelPage alloc] initWithTitle:catalogTitle buttons:page.buttons columns:6];
@@ -2461,14 +2494,14 @@ static void CheckUserPage(void)
 	store = storeWith(nil);
 	Check([store replaceUserPage:page previous:&previous] != nil && [store placedButtonsOfGroup:@"User"].count == 2 && now()[@"PageTitles"] == nil, @"user page: into a stored value not there yet");
 	store = storeWith(V(@{@"PageTitles": @"broken"}));
-	Check([[store titleOfGroup:@"User" language:@"ja"] isEqual:@"カスタム"] && [store renameUserPage:@"Other" previous:NULL] != nil && [store.userPage.title isEqual:@"Other"], @"user page: titles not of their kind are written anew");
+	Check([[store titleOfGroup:@"User" language:@"ja"] isEqual:@"カスタム"] && [store renameUserPage:@"Other"] != nil && [store.userPage.title isEqual:@"Other"], @"user page: titles not of their kind are written anew");
 	store = storeWith(value);
 	TSLaTeXPanelReplacement *reset = [store replacementResettingAll];
 	Check(((NSDictionary *)[reset valueForKey:@"candidate"])[@"PageTitles"] == nil, @"user page: Reset All takes its title too");
 	NSMutableDictionary *later = [value mutableCopy];
 	later[@"Version"] = @99;
 	store = storeWith(later);
-	Check([store replaceUserPage:page previous:&previous] == nil && previous == nil && [store renameUserPage:@"x" previous:NULL] == nil && TSLaTeXPanelPropertyListsEqual(now(), later),
+	Check([store replaceUserPage:page previous:&previous] == nil && previous == nil && [store renameUserPage:@"x"] == nil && TSLaTeXPanelPropertyListsEqual(now(), later),
 		  @"user page: a value of a newer version stays as it is");
 }
 

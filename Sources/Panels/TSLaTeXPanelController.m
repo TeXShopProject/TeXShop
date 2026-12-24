@@ -612,7 +612,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 }
 
 // What the tooltip and VoiceOver's help of a button tell after its name (§3.4, §4.7): what the shape it shows is for,
-// and "Custom" for a button of the user's. Nil when neither.
+// and "Custom" for a button of the user's outside the user's page (where every button is). Nil when neither.
 - (nullable NSString *)helpOfButton:(TSLaTeXPanelButton *)button
 {
 	TSLaTeXPanelCatalog *catalog = [TSLaTeXPanelStore sharedStore].catalog;
@@ -621,7 +621,7 @@ static NSTabViewItem *TSItemHolding(NSArray<NSTabView *> *tabViews, NSMatrix *ma
 	NSString *usage = shape != nil ? [catalog usageOfShape:shape language:catalog.currentLanguage] : nil;
 	if ([usage length])
 		[lines addObject:usage];
-	if (TSLaTeXPanelIsUserIdentifier(button.identifier))
+	if (TSLaTeXPanelIsUserIdentifier(button.identifier) && ![button.group isEqualToString:TSLaTeXPanelGroupUser])
 		[lines addObject:NSLocalizedString(@"Custom", @"LaTeX Panel: what VoiceOver and the tooltip tell of a button the user made")];
 	return [lines count] ? [lines componentsJoinedByString:@"\n"] : nil;
 }
@@ -1821,6 +1821,7 @@ static NSRect TSUnionOfSubviews(NSView *view)
 	[chooser setSegmentCount:(NSInteger)[items count]];
 	[items enumerateObjectsUsingBlock:^(NSTabViewItem *one, NSUInteger index, BOOL *stop) {
 		[chooser setLabel:[one label] forSegment:(NSInteger)index];
+		[chooser setToolTip:nil forSegment:(NSInteger)index];
 		[chooser setWidth:0 forSegment:(NSInteger)index];
 	}];
 	[chooser sizeToFit];
@@ -2057,6 +2058,20 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		}
 	};
 	measure();
+	// A long title of the user's page does not widen the panel: its end is left out, unless there is hardly room for a
+	// title at all.
+	NSUInteger userSegment = self.userItem != nil ? [[pages[1] tabViewItems] indexOfObject:self.userItem] : NSNotFound;
+	if (userSegment != NSNotFound) {
+		NSSegmentedControl *lower = choosers[1];
+		CGFloat widestRow = MAX(MAX([pageSizes[0] sizeValue].width, [pageSizes[1] sizeValue].width), [controls[0] sizeValue].width);
+		CGFloat beside = [controls[1] sizeValue].width - NSWidth([lower frame]);
+		[lower setLabel:@"" forSegment:(NSInteger)userSegment];
+		CGFloat least = [lower intrinsicContentSize].width + 80;
+		[TSLaTeXPanelLayout labelSegment:(NSInteger)userSegment ofControl:lower title:[[pages[1] tabViewItemAtIndex:(NSInteger)userSegment] label]
+								   width:MAX(widestRow - beside, least) using:^(NSString *part) { return part; }];
+		[lower sizeToFit];
+		measure();
+	}
 	const CGFloat margin = TSLaTeXPanelMargin;
 	// A group wider than the screen allows scrolls sideways; a window larger than the screen even so scrolls whole.
 	NSRect visible = [TSLaTeXPanelLayout visibleFrameOfScreen:screen];
@@ -2081,8 +2096,9 @@ static NSRect TSUnionOfSubviews(NSView *view)
 			NSMutableArray<NSMatrix *> *candidates = [words mutableCopy];
 			if (custombuttonmatrix != nil)
 				[candidates addObject:custombuttonmatrix];
-			if (self.userMatrix != nil)
-				[candidates addObject:self.userMatrix];
+			NSMatrix *user = self.userMatrix;
+			if (user != nil)
+				[candidates addObject:user];
 			for (NSMatrix *matrix in candidates)
 				for (NSTabViewItem *item in [pages[1] tabViewItems]) {
 					NSView *view = [item view];

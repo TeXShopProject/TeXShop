@@ -89,6 +89,12 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 @property (readwrite, copy, nullable) NSString *shapeIdentifier;
 // The pane is writing: the store's notices of it are not changes from elsewhere.
 @property NSInteger writing;
+// An undoable change to the user's page is being made; the page as the last one left it, and what can still undo it.
+@property NSInteger changingPage;
+@property (copy, nullable) NSDictionary *pageContents;
+@property (weak, nullable) NSUndoManager *pageUndoManager;
+// Loading or clearing the page is among what can be undone.
+@property BOOL pageReplacementUndoable;
 // The list of shapes is being shown again: its selection changing is not a choice.
 @property NSInteger syncing;
 
@@ -233,7 +239,7 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 	for (NSArray<NSString *> *row in rows) {
 		NSMutableArray<NSString *> *labels = [NSMutableArray array];
 		for (NSString *group in row)
-			[labels addObject:[self.store titleOfGroup:group language:[self language]]];
+			[labels addObject:[group isEqualToString:TSLaTeXPanelGroupUser] ? @"" : [catalog titleOfGroup:group language:[self language]] ?: @""];
 		NSSegmentedControl *chooser = [NSSegmentedControl segmentedControlWithLabels:labels trackingMode:NSSegmentSwitchTrackingSelectOne
 																			  target:self action:@selector(chooseGroup:)];
 		chooser.identifier = [choosers count] == 0 ? @"latexpanel.groups.upper" : @"latexpanel.groups.lower";
@@ -425,6 +431,8 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 		chooser.frame = frame;
 	}
 	self.pageButton.frame = NSMakeRect(TSGridLeft + gridWidth + 2, TSTop + 47, 22, 22);
+	if (gridChanged)
+		[self updateGroupLabels];
 	// The grid as tall as its tallest page needs at this width, within what leaves the test document its least height;
 	// the test document takes the rest of the height.
 	const CGFloat tallest = TSGridHeight + TSTestDocumentHeight - TSLeastTestDocumentHeight + dy;
@@ -1357,9 +1365,16 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 	[self.groupsOfChoosers enumerateObjectsUsingBlock:^(NSArray<NSString *> *groups, NSUInteger row, BOOL *stop) {
 		[groups enumerateObjectsUsingBlock:^(NSString *group, NSUInteger segment, BOOL *innerStop) {
 			NSString *name = [self.store titleOfGroup:group language:[self language]];
-			NSString *label = searching ? [NSString localizedStringWithFormat:NSLocalizedString(@"%@ (%lu)", @"Settings › LaTeX Panel: a page and the number of its buttons the search finds"),
-				name, (unsigned long)[[self matchingButtonsOfGroup:group] count]] : name;
-			[self.groupChoosers[row] setLabel:label forSegment:(NSInteger)segment];
+			NSUInteger found = searching ? [[self matchingButtonsOfGroup:group] count] : 0;
+			NSString *(^label)(NSString *) = ^(NSString *title) {
+				return searching ? [NSString localizedStringWithFormat:NSLocalizedString(@"%@ (%lu)", @"Settings › LaTeX Panel: a page and the number of its buttons the search finds"),
+					title, (unsigned long)found] : title;
+			};
+			NSSegmentedControl *chooser = self.groupChoosers[row];
+			if ([group isEqualToString:TSLaTeXPanelGroupUser])
+				[TSLaTeXPanelLayout labelSegment:(NSInteger)segment ofControl:chooser title:name width:NSWidth(chooser.frame) using:label];
+			else
+				[chooser setLabel:label(name) forSegment:(NSInteger)segment];
 		}];
 	}];
 }
@@ -1913,7 +1928,7 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 	add(menu, NSLocalizedString(@"Export…", @"Settings › LaTeX Panel: exports the user's page"), @selector(exportPage:), filled);
 	[menu addItem:[NSMenuItem separatorItem]];
 	add(menu, NSLocalizedString(@"Rename Tab…", @"Settings › LaTeX Panel: renames the tab of the user's page"), @selector(renamePage:), change);
-	add(menu, NSLocalizedString(@"Clear Page…", @"Settings › LaTeX Panel: deletes every button of the user's page"), @selector(clearPage:), change && filled);
+	add(menu, NSLocalizedString(@"Clear Page…", @"Settings › LaTeX Panel: deletes every button of the user's page"), @selector(clearPage:), change && self.store.userPageOccupied);
 }
 
 - (NSString *)pageTitle
@@ -1921,40 +1936,84 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 	return [self.store titleOfGroup:TSLaTeXPanelGroupUser language:[self language]];
 }
 
-// Undo and redo put back the page as it was, with its title.
-- (void)registerUndoOfPage:(nullable NSDictionary *)stored name:(NSString *)name
+// The undo manager of the window, for an operation on the page.
+- (nullable NSUndoManager *)undoManagerForPage
 {
 	NSWindow *window = self.view.window;
 	NSUndoManager *undo = window.undoManager;
-	if (stored == nil || undo == nil)
-		return;
 	// Text with an undo of its own (the trial text, after Test) must not take the ⌘Z meant for the page.
-	if (window.firstResponder.undoManager != undo)
+	if (undo != nil && window.firstResponder.undoManager != undo)
 		[window makeFirstResponder:nil];
-	NSDictionary *previous = stored;
+	self.pageUndoManager = undo;
+	return undo;
+}
+
+// Makes a change to the page that can be undone, and shows the page.
+- (nullable TSLaTeXPanelStoreWrite *)changePage:(TSLaTeXPanelStoreWrite *_Nullable (^)(void))make
+{
+	self.changingPage++;
+	TSLaTeXPanelStoreWrite *write = [self writing:make];
+	self.changingPage--;
+	self.pageContents = self.store.userPageContents;
+	if (write == nil)
+		NSBeep();
+	return write;
+}
+
+// The page was changed otherwise: loading or clearing cannot be undone over it, nor can a title be put back in place of
+// another one. A title given to the tab can still be undone after its buttons are edited.
+- (void)followChangesOfPage
+{
+	if (self.changingPage > 0 || self.pageUndoManager == nil)
+		return;
+	NSDictionary *before = self.pageContents, *now = self.store.userPageContents;
+	if (before == nil || TSLaTeXPanelPropertyListsEqual(before, now))
+		return;
+	NSMutableDictionary *titled = [before mutableCopy];
+	titled[@"Placed"] = now[@"Placed"];
+	self.pageContents = now;
+	if (self.pageReplacementUndoable || !TSLaTeXPanelPropertyListsEqual(titled, now))
+		[self.pageUndoManager removeAllActionsWithTarget:self];
+	self.pageReplacementUndoable = NO;
+}
+
+// Undo and redo put back the whole page, its title too.
+- (void)registerUndoOfPage:(nullable NSDictionary *)previous name:(NSString *)name
+{
+	NSUndoManager *undo = [self undoManagerForPage];
+	NSDictionary *expected = self.pageContents;
+	if (previous == nil || expected == nil || undo == nil)
+		return;
+	NSDictionary *stored = previous;
 	[undo registerUndoWithTarget:self handler:^(TSLaTeXPanelPaneController *pane) {
-		NSDictionary *before = nil;
-		pane.writing++;
-		TSLaTeXPanelStoreWrite *write = [pane.store restoreUserPage:previous previous:&before];
-		pane.writing--;
-		if (write == nil)
-			NSBeep();
+		[pane commitPendingEdit];
+		__block NSDictionary *before = nil;
+		if ([pane changePage:^{ return [pane.store restoreUserPage:stored expecting:expected previous:&before]; }] != nil)
+			[pane registerUndoOfPage:before name:name];
 		[pane setGroup:TSLaTeXPanelGroupUser buttonIdentifier:nil];
-		[pane registerUndoOfPage:before name:name];
 	}];
 	[undo setActionName:name];
+	self.pageReplacementUndoable = YES;
 }
 
 - (void)replacePage:(nullable TSLaTeXPanelPage *)page name:(NSString *)name
 {
-	NSDictionary *previous = nil;
-	self.writing++;
-	TSLaTeXPanelStoreWrite *write = [self.store replaceUserPage:page previous:&previous];
-	self.writing--;
-	if (write == nil)
-		NSBeep();
+	__block NSDictionary *previous = nil;
+	[self changePage:^{ return [self.store replaceUserPage:page previous:&previous]; }];
 	[self setGroup:TSLaTeXPanelGroupUser buttonIdentifier:nil];
 	[self registerUndoOfPage:previous name:name];
+}
+
+// Undo and redo put back the title alone, whatever was done to the buttons since.
+- (void)renamePageTo:(NSString *)title
+{
+	NSString *old = [self pageTitle];
+	if ([self changePage:^{ return [self.store renameUserPage:title]; }] != nil) {
+		NSUndoManager *undo = [self undoManagerForPage];
+		[undo registerUndoWithTarget:self handler:^(TSLaTeXPanelPaneController *pane) { [pane renamePageTo:old]; }];
+		[undo setActionName:NSLocalizedString(@"Rename Tab", @"Settings › LaTeX Panel: undo of renaming the tab")];
+	}
+	[self reloadAll];
 }
 
 - (void)askThen:(void (^)(void))act question:(NSString *)question button:(NSString *)button
@@ -1993,12 +2052,25 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 	if (included)
 		page = [page pageByTranslating:^(NSString *text) { return [[NSBundle mainBundle] localizedStringForKey:text value:text table:@"LaTeXPanelPages"]; }];
 	NSString *name = NSLocalizedString(@"Load Page", @"Settings › LaTeX Panel: undo of loading a page");
-	__weak TSLaTeXPanelPaneController *weakSelf = self;
-	if ([[self.store placedButtonsOfGroup:TSLaTeXPanelGroupUser] count] == 0) {
+	[self replacePageAskingFirst:page name:name];
+}
+
+// Asks before what is in the page is written over. A page changed while the question was shown is asked about again.
+- (void)replacePageAskingFirst:(TSLaTeXPanelPage *)page name:(NSString *)name
+{
+	if (!self.store.userPageOccupied) {
 		[self replacePage:page name:name];
 		return;
 	}
-	[self askThen:^{ [weakSelf replacePage:page name:name]; }
+	NSDictionary *asked = self.store.userPageContents;
+	__weak TSLaTeXPanelPaneController *weakSelf = self;
+	[self askThen:^{
+		TSLaTeXPanelPaneController *pane = weakSelf;
+		if (pane == nil || TSLaTeXPanelPropertyListsEqual(asked, pane.store.userPageContents))
+			[pane replacePage:page name:name];
+		else
+			[pane replacePageAskingFirst:page name:name];
+	}
 		 question:[NSString stringWithFormat:NSLocalizedString(@"Overwrite the existing “%@” tab?", @"Settings › LaTeX Panel: asks before loading a page over the user's"), [self pageTitle]]
 		   button:NSLocalizedString(@"Overwrite", @"Settings › LaTeX Panel: the button that loads a page over the user's")];
 }
@@ -2057,23 +2129,24 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 		TSLaTeXPanelPaneController *pane = weakSelf;
 		if (pane == nil || response != NSAlertFirstButtonReturn)
 			return;
-		NSString *title = [field.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-		if ([title isEqualToString:[pane pageTitle]])
-			return;
-		NSDictionary *previous = nil;
-		pane.writing++;
-		[pane.store renameUserPage:title previous:&previous];
-		pane.writing--;
-		[pane reloadAll];
-		[pane registerUndoOfPage:previous name:NSLocalizedString(@"Rename Tab", @"Settings › LaTeX Panel: undo of renaming the tab")];
+		NSString *title = [TSLaTeXPanelPage titleOnOneLine:field.stringValue];
+		if (![title isEqualToString:[pane pageTitle]])
+			[pane renamePageTo:title];
 	});
 }
 
 - (void)clearPage:(id)sender
 {
 	[self commitPendingEdit];
+	NSDictionary *asked = self.store.userPageContents;
 	__weak TSLaTeXPanelPaneController *weakSelf = self;
-	[self askThen:^{ [weakSelf replacePage:nil name:NSLocalizedString(@"Clear Page", @"Settings › LaTeX Panel: undo of clearing the page")]; }
+	[self askThen:^{
+		TSLaTeXPanelPaneController *pane = weakSelf;
+		if (pane == nil || TSLaTeXPanelPropertyListsEqual(asked, pane.store.userPageContents))
+			[pane replacePage:nil name:NSLocalizedString(@"Clear Page", @"Settings › LaTeX Panel: undo of clearing the page")];
+		else if (pane.store.userPageOccupied)
+			[pane clearPage:nil];
+	}
 		 question:[NSString stringWithFormat:NSLocalizedString(@"Delete all buttons of “%@”?", @"Settings › LaTeX Panel: asks before clearing the user's page"), [self pageTitle]]
 		   button:NSLocalizedString(@"Delete", @"Delete")];
 }
@@ -2139,6 +2212,7 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 
 - (void)storeDidChange:(NSNotification *)notification
 {
+	[self followChangesOfPage];
 	if (self.writing > 0 || ![self isViewLoaded])
 		return;
 	// The field being edited keeps what is typed; the rest shows the store.

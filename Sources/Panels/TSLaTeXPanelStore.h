@@ -252,10 +252,16 @@ typedef NS_ENUM(NSInteger, TSLaTeXPanelCommitResult) {
 @property (readonly) TSLaTeXPanelPage *userPage;
 /// Puts a page in place of the user's page, or empties it (nil), in one write; `previous`, what undoes it.
 - (nullable TSLaTeXPanelStoreWrite *)replaceUserPage:(nullable TSLaTeXPanelPage *)page previous:(NSDictionary *_Nullable *_Nullable)previous;
-/// Puts back what replaceUserPage: or renameUserPage: gave as `previous`; `previous`, what undoes that.
-- (nullable TSLaTeXPanelStoreWrite *)restoreUserPage:(NSDictionary *)stored previous:(NSDictionary *_Nullable *_Nullable)previous;
-/// Gives the tab a title (empty for the catalog's).
-- (nullable TSLaTeXPanelStoreWrite *)renameUserPage:(NSString *)title previous:(NSDictionary *_Nullable *_Nullable)previous;
+/// What is stored in the places of the user's page, shown or not, and its title: to tell whether the page is still as it was.
+@property (readonly, copy) NSDictionary *userPageContents;
+/// Whether something is stored in a place of the user's page, shown or not: what replaceUserPage: would delete.
+@property (readonly, getter=isUserPageOccupied) BOOL userPageOccupied;
+/// Puts back what replaceUserPage: gave as `previous`, only while the page is as `expected` (userPageContents); `previous`,
+/// what undoes that.
+- (nullable TSLaTeXPanelStoreWrite *)restoreUserPage:(NSDictionary *)stored expecting:(NSDictionary *)expected
+											previous:(NSDictionary *_Nullable *_Nullable)previous;
+/// Gives the tab a title (empty for the catalog's); the buttons stay as they are.
+- (nullable TSLaTeXPanelStoreWrite *)renameUserPage:(NSString *)title;
 
 #pragma mark Changes
 

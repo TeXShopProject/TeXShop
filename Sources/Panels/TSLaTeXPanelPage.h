@@ -20,6 +20,8 @@ typedef NS_ERROR_ENUM(TSLaTeXPanelPageErrorDomain, TSLaTeXPanelPageError) {
 - (nullable instancetype)initWithJSONData:(NSData *)data group:(NSString *)group rows:(NSInteger)rows columns:(NSInteger)columns
 									error:(NSError *_Nullable *_Nullable)error;
 - (instancetype)init NS_UNAVAILABLE;
+/// A title as a tab shows it: on one line, with no space around it.
++ (NSString *)titleOnOneLine:(NSString *)title;
 /// The title of the tab; empty for none.
 @property (readonly, copy) NSString *title;
 /// The buttons by the tags of their places.

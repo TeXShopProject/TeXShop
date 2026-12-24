@@ -1799,27 +1799,39 @@ static BOOL TSSharedStoreSet;
 {
 	NSMutableDictionary *items = [NSMutableDictionary dictionary], *part = [NSMutableDictionary dictionary];
 	NSDictionary *placed = TSAs(current[TSPlacedKey], [NSDictionary class]);
-	NSString *prefix = [TSLaTeXPanelGroupUser stringByAppendingString:@"."];
+	// An item of a place this version does not have is not the page's.
 	for (NSString *key in placed)
-		if ([key hasPrefix:prefix])
+		if ([self.groupOfPlace[key] isEqualToString:TSLaTeXPanelGroupUser])
 			items[key] = placed[key];
 	part[TSPlacedKey] = items;
 	part[TSTitleKey] = TSAs(current[TSPageTitlesKey], [NSDictionary class])[TSLaTeXPanelGroupUser];
 	return part;
 }
 
-- (nullable TSLaTeXPanelStoreWrite *)writeUserPart:(NSDictionary *(^)(NSDictionary *part))change origin:(TSLaTeXPanelChangeOrigin)origin
+- (NSDictionary *)userPageContents
+{
+	return [self userPartOf:[self storedDictionary] ?: @{}];
+}
+
+- (BOOL)isUserPageOccupied
+{
+	return [(NSDictionary *)self.userPageContents[TSPlacedKey] count] > 0;
+}
+
+- (nullable TSLaTeXPanelStoreWrite *)writeUserPart:(NSDictionary *_Nullable (^)(NSDictionary *part))change origin:(TSLaTeXPanelChangeOrigin)origin
 										  previous:(NSDictionary *_Nullable *_Nullable)previous
 {
 	__block NSDictionary *before = nil;
 	TSLaTeXPanelStoreWrite *write = [self writeWithOrigin:origin exhausted:NULL make:^NSDictionary *(NSDictionary *current) {
 		if (!TSContainerIsSound(current, TSPlacedKey))
 			return nil;
-		before = [self userPartOf:current];
-		NSDictionary *part = change(before);
+		NSDictionary *old = [self userPartOf:current], *part = change(old);
+		if (part == nil)
+			return nil;
+		before = old;
 		NSMutableDictionary *placed = [TSAs(current[TSPlacedKey], [NSDictionary class]) mutableCopy] ?: [NSMutableDictionary dictionary];
-		[placed removeObjectsForKeys:[(NSDictionary *)before[TSPlacedKey] allKeys]];
-		[placed addEntriesFromDictionary:part[TSPlacedKey]];
+		[placed removeObjectsForKeys:[(NSDictionary *)old[TSPlacedKey] allKeys]];
+		[placed addEntriesFromDictionary:part[TSPlacedKey] ?: @{}];
 		NSMutableDictionary *next = [[self value:current settingPlaced:placed] mutableCopy];
 		NSMutableDictionary *titles = [TSAs(current[TSPageTitlesKey], [NSDictionary class]) mutableCopy] ?: [NSMutableDictionary dictionary];
 		titles[TSLaTeXPanelGroupUser] = part[TSTitleKey];
@@ -1841,18 +1853,18 @@ static BOOL TSSharedStoreSet;
 	return [self writeUserPart:^(NSDictionary *before) { return part; } origin:TSLaTeXPanelChangeOriginSettings previous:previous];
 }
 
-- (TSLaTeXPanelStoreWrite *)restoreUserPage:(NSDictionary *)stored previous:(NSDictionary **)previous
+- (TSLaTeXPanelStoreWrite *)restoreUserPage:(NSDictionary *)stored expecting:(NSDictionary *)expected previous:(NSDictionary **)previous
 {
-	return [self writeUserPart:^(NSDictionary *before) { return stored; } origin:TSLaTeXPanelChangeOriginUndo previous:previous];
+	return [self writeUserPart:^NSDictionary *(NSDictionary *before) { return TSLaTeXPanelPropertyListsEqual(before, expected) ? stored : nil; } origin:TSLaTeXPanelChangeOriginUndo previous:previous];
 }
 
-- (TSLaTeXPanelStoreWrite *)renameUserPage:(NSString *)title previous:(NSDictionary **)previous
+- (TSLaTeXPanelStoreWrite *)renameUserPage:(NSString *)title
 {
 	return [self writeUserPart:^(NSDictionary *before) {
 		NSMutableDictionary *part = [before mutableCopy];
 		part[TSTitleKey] = [self keptPageTitle:title];
 		return part;
-	} origin:TSLaTeXPanelChangeOriginSettings previous:previous];
+	} origin:TSLaTeXPanelChangeOriginSettings previous:NULL];
 }
 
 #pragma mark Replacing

@@ -13,7 +13,16 @@ static NSString *_Nullable TSPageString(id _Nullable value)
 static BOOL TSPageInteger(id _Nullable value, NSInteger *integer)
 {
 	NSNumber *number = [value isKindOfClass:[NSNumber class]] ? value : nil;
-	if (number == nil || CFGetTypeID((__bridge CFTypeRef)number) == CFBooleanGetTypeID() || [number doubleValue] != floor([number doubleValue]))
+	if (number == nil || CFGetTypeID((__bridge CFTypeRef)number) == CFBooleanGetTypeID())
+		return NO;
+	// Compared as the number read: converted first, a large one would wrap round and one just over an integer be rounded.
+	if (fabs([number doubleValue]) >= 1e15) {
+		*integer = [number doubleValue] > 0 ? NSIntegerMax : NSIntegerMin;
+		return YES;
+	}
+	NSDecimal exact = [number decimalValue], rounded;
+	NSDecimalRound(&rounded, &exact, 0, NSRoundPlain);
+	if (NSDecimalCompare(&rounded, &exact) != NSOrderedSame)
 		return NO;
 	*integer = [number integerValue];
 	return YES;
@@ -68,15 +77,17 @@ static BOOL TSPageInteger(id _Nullable value, NSInteger *integer)
 			NSDictionary *shape = [shapeItem isKindOfClass:[NSDictionary class]] ? shapeItem : nil;
 			NSString *content = TSPageString(shape[@"content"]);
 			BOOL kinds = YES;
-			for (NSString *key in @[@"title", @"icon", @"description"])
+			for (NSString *key in @[@"title", @"icon", @"display", @"description"])
 				kinds = kinds && (shape[key] == nil || TSPageString(shape[key]) != nil);
 			if ([content length] == 0 || !kinds) {
 				sound = NO;
 				break;
 			}
 			NSString *icon = TSPageString(shape[@"icon"]);
+			// A shape with an icon shows it, unless the file says that it shows its title.
+			BOOL showsTitle = icon == nil || [TSPageString(shape[@"display"]) isEqualToString:@"title"];
 			[shapes addObject:[[TSLaTeXPanelShape alloc] initWithIdentifier:TSLaTeXPanelNewUserIdentifier() command:content defaultCommand:nil
-				pictureName:nil title:TSPageString(shape[@"title"]) usage:TSPageString(shape[@"description"]) iconName:icon prefersTitle:icon == nil]];
+				pictureName:nil title:TSPageString(shape[@"title"]) usage:TSPageString(shape[@"description"]) iconName:icon prefersTitle:showsTitle]];
 		}
 		if (!sound || buttons[tag] != nil) {
 			sound = NO;
@@ -89,10 +100,19 @@ static BOOL TSPageInteger(id _Nullable value, NSInteger *integer)
 			*error = failure(TSLaTeXPanelPageErrorBroken);
 		return nil;
 	}
-	// A tab has one line.
-	NSArray<NSString *> *words = [title ?: @"" componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-	title = [[words filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"length > 0"]] componentsJoinedByString:@" "];
-	return [self initWithTitle:title buttons:buttons columns:columns];
+	return [self initWithTitle:[TSLaTeXPanelPage titleOnOneLine:title ?: @""] buttons:buttons columns:columns];
+}
+
++ (NSString *)titleOnOneLine:(NSString *)title
+{
+	NSCharacterSet *spaces = [NSCharacterSet whitespaceCharacterSet];
+	NSMutableArray<NSString *> *lines = [NSMutableArray array];
+	for (NSString *line in [title componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+		NSString *trimmed = [line stringByTrimmingCharactersInSet:spaces];
+		if ([trimmed length])
+			[lines addObject:trimmed];
+	}
+	return [lines componentsJoinedByString:@" "];
 }
 
 - (TSLaTeXPanelPage *)pageByTranslating:(NSString *(NS_NOESCAPE ^)(NSString *))translate
@@ -125,7 +145,8 @@ static BOOL TSPageInteger(id _Nullable value, NSInteger *integer)
 		for (TSLaTeXPanelShape *shape in ordered) {
 			NSMutableDictionary *entry = [@{@"content": shape.command} mutableCopy];
 			entry[@"title"] = shape.title;
-			entry[@"icon"] = shape.prefersTitle ? nil : shape.iconName;
+			entry[@"icon"] = shape.iconName;
+			entry[@"display"] = shape.iconName != nil && shape.prefersTitle ? @"title" : nil;
 			entry[@"description"] = [shape.usage length] ? shape.usage : nil;
 			[shapes addObject:entry];
 		}

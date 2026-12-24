@@ -14,7 +14,8 @@ from source_tree import include_args, source_file
 root = Path(__file__).resolve().parents[1]
 store_source = source_file(root, 'TSLaTeXPanelStore.m')
 MUTATIONS = {
-    'user page: another page goes with it': ('		if ([key hasPrefix:prefix])\n			items[key]', '		if (YES)\n			items[key]'),
+    'user page: another page goes with it': ('		if ([self.groupOfPlace[key] isEqualToString:TSLaTeXPanelGroupUser])\n			items[key]', '		if (YES)\n			items[key]'),
+    'user page: put back over a later change': ('TSLaTeXPanelPropertyListsEqual(before, expected) ? stored : nil', 'stored'),
     'user page: the title is not put back': ('		titles[TSLaTeXPanelGroupUser] = part[TSTitleKey];\n', '		if (part[TSTitleKey] != nil) titles[TSLaTeXPanelGroupUser] = part[TSTitleKey];\n'),
     'user page: the title of the catalog is kept': ('part[TSTitleKey] = [self keptPageTitle:page.title];', 'part[TSTitleKey] = page.title;'),
     'user page: Reset All leaves its title': ('	[candidate removeObjectForKey:TSPageTitlesKey];\n	candidate[TSVersionKey]', '	candidate[TSVersionKey]'),
