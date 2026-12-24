@@ -32,6 +32,7 @@ MUTATIONS = {
     'refusal inserts': ('TSSpecialInsertion.m', '	if (![textView shouldChangeTextInRange:oldRange replacementString:result.text]) {',
                         '	if (![textView shouldChangeTextInRange:oldRange replacementString:result.text] && NO) {'),
     'undo keeps the insertion point': ('TSSpecialInsertion.m', '		[textView setSelectedRange:oldRange];\n', ''),
+    'the target of undo freed at once': ('TSSpecialInsertion.m', '		(void)selectionToken;\n', ''),
     'refusal leaves an undo': ('TSSpecialInsertion.m', '		[undo removeAllActionsWithTarget:selectionToken];\n', ''),
     'empty is no success': ('TSSpecialInsertion.m', '	[textView didChangeText];\n', '	[textView didChangeText];\n	if ([result.text length] == 0)\n		return NO;\n'),
     'drop rows not read': ('TSTextView.m', 'TSDroppedFileInsertionForExtension(rows, fileExt) ?: TSDroppedFileOtherInsertion(rows)', 'TSDroppedFileOtherInsertion(rows)'),

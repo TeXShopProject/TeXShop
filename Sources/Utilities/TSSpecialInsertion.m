@@ -220,8 +220,10 @@ BOOL TSInsertSpecialIntoTextView(NSTextView *textView, TSSpecialInsertionTemplat
 	// One undo puts back the selection too: the text view's own undo leaves the insertion point after the text it puts
 	// back, and the actions of a change are undone last to first, so the selection is registered before the text.
 	NSUndoManager *undo = [textView allowsUndo] ? [textView undoManager] : nil;
+	// The undo manager does not retain the target: the handler does, for as long as the action is kept.
 	NSObject *selectionToken = [NSObject new];
-	[undo registerUndoWithTarget:selectionToken handler:^(NSObject *token) {
+	[undo registerUndoWithTarget:selectionToken handler:^(NSObject *target) {
+		(void)selectionToken;
 		[textView setSelectedRange:oldRange];
 	}];
 	// Apple's guideline "Subclassing NSTextView/Notifying About Changes to the Text": each change between
