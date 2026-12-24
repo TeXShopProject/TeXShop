@@ -41,7 +41,7 @@ root = Path(__file__).resolve().parents[1]
 guard = (root / 'Sources/Preview/TSAnnotationGuard.m').read_text(encoding='utf-8')
 category = (root / 'Sources/Document/TSDocument-AnnotationGuard.m').read_text(encoding='utf-8')
 names = ['static NSURL *TSAnnotationExistingFolder(NSURL *folder)', '- (NSArray<NSURL *> *)annotationForbiddenURLs', '- (NSString *)annotationShownName',
-         '- (NSURL *)annotationDefaultDirectory', '- (NSString *)annotationDefaultNameWithSuffix:',
+         '- (NSURL *)annotationDefaultDirectory', '- (NSString *)annotationDefaultNameForAllPages:',
          '- (void)noteAnnotationSaveToURL:', '- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive\n{',
          '- (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive cancellable:',
          '- (BOOL)annotationModelMayBeDiscardedWithToken:', '- (void)revokeAnnotationDiscardWithToken:',
@@ -388,6 +388,26 @@ static void TestDocument(void)
     [e saveAnnotationsOfModel:e.annotationModel output:e.annotationModel allPages:YES];
     CHECK([user.lastName isEqual:@"full.pdf"], "all pages remembers its own file");
     CHECK(!TSAnnotationIsBusy(e.annotationModel), "nothing stays busy");
+
+    // The copy of a copy gets the next number that is free, not a second suffix (#123).
+    NSURL *names = In(@"names");
+    CHECK([TSAnnotationCopyName(@"a.pdf", YES, names) isEqual:@"a-Annotated.pdf"], "a first copy");
+    CHECK([TSAnnotationCopyName(@"a-Annotated.pdf", YES, names) isEqual:@"a-Annotated-2.pdf"], "a second copy");
+    CHECK([TSAnnotationCopyName(@"a-annotated-2.pdf", YES, names) isEqual:@"a-annotated-3.pdf"], "a third copy, spelled as it was");
+    CHECK([TSAnnotationCopyName(@"a-AnnotatedPages.pdf", NO, names) isEqual:@"a-AnnotatedPages-2.pdf"], "a second copy of the pages");
+    CHECK([TSAnnotationCopyName(@"a-AnnotatedPages-2.pdf", YES, names) isEqual:@"a-AnnotatedPages-3.pdf"], "all the pages of a copy of some pages are still some pages");
+    CHECK([TSAnnotationCopyName(@"a-Annotated-2.pdf", NO, names) isEqual:@"a-AnnotatedPages.pdf"], "the pages of a full copy");
+    CHECK([TSAnnotationCopyName(@"a-Annotated-draft.pdf", YES, names) isEqual:@"a-Annotated-draft-Annotated.pdf"], "another name that holds the word");
+    CHECK([TSAnnotationCopyName(@"-Annotated.pdf", YES, names) isEqual:@"-Annotated-Annotated.pdf"], "a name that is only the word");
+    CHECK([TSAnnotationCopyName(@"a-Annotated.pdf", YES, nil) isEqual:@"a-Annotated-2.pdf"], "without a folder");
+    Touch(In(@"names/a-Annotated-2.pdf")); Touch(In(@"names/a-Annotated-3.pdf")); Touch(In(@"names/a-AnnotatedPages.pdf"));
+    CHECK([TSAnnotationCopyName(@"a-Annotated.pdf", YES, names) isEqual:@"a-Annotated-4.pdf"], "numbers taken are passed over");
+    CHECK([TSAnnotationCopyName(@"a-Annotated.pdf", NO, names) isEqual:@"a-AnnotatedPages-2.pdf"], "pages exported before are not proposed to be replaced");
+    TSDocument *copied = [TSDocument new];
+    copied.annotationModel = MakePDF(); copied.pdfPath = In(@"names/a-Annotated.pdf").path; copied.displayName = @"a-Annotated.pdf";
+    [user.choices addObject:In(@"names/out.pdf")];
+    [copied saveAnnotationsOfModel:copied.annotationModel output:copied.annotationModel allPages:YES];
+    CHECK([user.lastName isEqual:@"a-Annotated-4.pdf"], "the panel proposes the next number");
 
     // A PDF opened by itself may be saved over its own file; its private copy never.
     TSDocument *p = [TSDocument new];

@@ -61,6 +61,10 @@ BOOL TSAnnotationEditingAllowed(PDFDocument *_Nullable model);
 
 // The same file, also through a symbolic link or another case of the name.
 BOOL TSAnnotationSameFile(NSURL *a, NSURL *b);
+// The name proposed for the annotated copy of the PDF named `name`: "paper-Annotated.pdf", or
+// "paper-AnnotatedPages.pdf" for the pages with annotations only. The copy of a copy gets a
+// number instead of a second suffix, the next one not taken in `directory`: "paper-Annotated-2.pdf".
+NSString *TSAnnotationCopyName(NSString *name, BOOL allPages, NSURL *_Nullable directory);
 // `directory` holds `file`, at any depth: removing it removes the file.
 BOOL TSAnnotationDirectoryHoldsFile(NSURL *directory, NSURL *file);
 // The paths of `candidates` that neither are nor hold one of `protectedFiles`. NO when a

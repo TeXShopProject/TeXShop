@@ -199,6 +199,38 @@ BOOL TSAnnotationSameFile(NSURL *a, NSURL *b)
     return ca.count == cb.count && TSSameComponents(ca, cb, ca.count);
 }
 
+NSString *TSAnnotationCopyName(NSString *name, BOOL allPages, NSURL *directory)
+{
+    NSString *base = name.stringByDeletingPathExtension;
+    NSString *suffix = allPages ? @"-Annotated" : @"-AnnotatedPages";
+    static NSRegularExpression *copy;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        copy = [NSRegularExpression regularExpressionWithPattern:@"^(.+?)(-Annotated(Pages)?)(?:-([1-9][0-9]{0,5}))?$"
+                                                         options:NSRegularExpressionCaseInsensitive | NSRegularExpressionDotMatchesLineSeparators error:NULL];
+    });
+    NSTextCheckingResult *match = [copy firstMatchInString:base options:0 range:NSMakeRange(0, base.length)];
+    if (match == nil)
+        return [[base stringByAppendingString:suffix] stringByAppendingPathExtension:@"pdf"];
+    NSString *stem = [base substringWithRange:[match rangeAtIndex:1]];
+    BOOL copyOfPages = [match rangeAtIndex:3].location != NSNotFound;
+    NSInteger number = 0;
+    // A copy of some pages stays one; the pages taken from a full copy start a series of their own.
+    if (copyOfPages || allPages) {
+        suffix = [base substringWithRange:[match rangeAtIndex:2]];
+        NSRange digits = [match rangeAtIndex:4];
+        number = digits.location == NSNotFound ? 1 : [base substringWithRange:digits].integerValue;
+    }
+    for (;;) {
+        number++;
+        NSString *numbered = number == 1 ? @"" : [NSString stringWithFormat:@"-%ld", (long)number];
+        NSString *candidate = [[NSString stringWithFormat:@"%@%@%@", stem, suffix, numbered] stringByAppendingPathExtension:@"pdf"];
+        NSString *path = [directory URLByAppendingPathComponent:candidate].path;
+        if (path == nil || ![NSFileManager.defaultManager fileExistsAtPath:path])
+            return candidate;
+    }
+}
+
 BOOL TSAnnotationDirectoryHoldsFile(NSURL *directory, NSURL *file)
 {
     NSArray<NSString *> *cd = TSResolvedComponents(directory), *cf = TSResolvedComponents(file);
