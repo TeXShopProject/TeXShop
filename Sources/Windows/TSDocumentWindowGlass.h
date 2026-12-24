@@ -33,8 +33,13 @@ void TSDocumentWindowPrepareTrio(NSWindow * _Nullable textWindow, NSWindow * _Nu
 // Places the open drawers of a document window again after the band under its toolbar
 // changed height, as when the annotation toolbar is shown or hidden; the window does this
 // itself when it goes into or out of full screen. A drawer never starts above that band
-// where the band is lower than the rounding of the window's corner, as in full screen.
+// where the band is lower than the rounding of the window's corner, as in full screen. In full
+// screen an open drawer lies over the edge of the window, as there is no room beside it (#122).
 void TSDocumentWindowPlaceDrawers(NSWindow * _Nullable window);
+
+// For windowDidFailToExitFullScreen: of the window's delegate, as AppKit posts no notification then:
+// the window stays in full screen, and an open drawer lies over its edge again.
+void TSDocumentWindowDidFailToExitFullScreen(NSWindow * _Nullable window);
 
 // The height of the band at the top of a view that lies under the title bar and the
 // toolbar, or 0 in a window whose content does not run under them.
