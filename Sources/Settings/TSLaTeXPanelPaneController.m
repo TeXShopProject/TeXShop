@@ -2123,6 +2123,8 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 		if (pane == nil || response != NSAlertFirstButtonReturn)
 			return;
 		NSString *title = [TSLaTeXPanelPage titleOnOneLine:field.stringValue];
+		if ([title length] == 0)
+			title = [pane.store.catalog titleOfGroup:TSLaTeXPanelGroupUser language:[pane language]] ?: @"";
 		if (![title isEqualToString:[pane pageTitle]])
 			[pane renamePageTo:title];
 	});

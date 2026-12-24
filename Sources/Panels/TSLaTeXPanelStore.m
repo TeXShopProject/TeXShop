@@ -1775,6 +1775,8 @@ static BOOL TSSharedStoreSet;
 {
 	if ([group isEqualToString:TSLaTeXPanelGroupUser]) {
 		NSString *title = TSAs(TSAs([self storedDictionary][TSPageTitlesKey], [NSDictionary class])[group], [NSString class]);
+		// One written outside TeXShop may have lines.
+		title = title != nil ? [TSLaTeXPanelPage titleOnOneLine:title] : nil;
 		if ([title length])
 			return title;
 	}
@@ -1784,7 +1786,8 @@ static BOOL TSSharedStoreSet;
 - (TSLaTeXPanelPage *)userPage
 {
 	NSString *group = TSLaTeXPanelGroupUser;
-	return [[TSLaTeXPanelPage alloc] initWithTitle:[self titleOfGroup:group language:self.catalog.currentLanguage]
+	// The catalog's title is not the page's: loaded in another language, the page has the title of that language.
+	return [[TSLaTeXPanelPage alloc] initWithTitle:[self keptPageTitle:[self titleOfGroup:group language:self.catalog.currentLanguage]] ?: @""
 										   buttons:[self placedButtonsOfGroup:group] columns:[self.catalog columnsOfGroup:group]];
 }
 
@@ -1832,7 +1835,7 @@ static BOOL TSSharedStoreSet;
 		NSMutableDictionary *placed = [TSAs(current[TSPlacedKey], [NSDictionary class]) mutableCopy] ?: [NSMutableDictionary dictionary];
 		[placed removeObjectsForKeys:[(NSDictionary *)old[TSPlacedKey] allKeys]];
 		[placed addEntriesFromDictionary:part[TSPlacedKey] ?: @{}];
-		NSMutableDictionary *next = [[self value:current settingPlaced:placed] mutableCopy];
+		NSMutableDictionary *next = [[self value:current settingPlaced:[placed count] ? placed : nil] mutableCopy];
 		NSMutableDictionary *titles = [TSAs(current[TSPageTitlesKey], [NSDictionary class]) mutableCopy] ?: [NSMutableDictionary dictionary];
 		titles[TSLaTeXPanelGroupUser] = part[TSTitleKey];
 		next[TSPageTitlesKey] = [titles count] ? titles : nil;

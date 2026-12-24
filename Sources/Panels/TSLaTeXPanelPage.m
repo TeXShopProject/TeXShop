@@ -7,7 +7,9 @@ static const NSInteger TSPageVersion = 1;
 
 static NSString *_Nullable TSPageString(id _Nullable value)
 {
-	return [value isKindOfClass:[NSString class]] ? value : nil;
+	NSString *string = [value isKindOfClass:[NSString class]] ? value : nil;
+	// The settings with a null character in them could not be written to a file, a backup for one.
+	return [string rangeOfString:@"\0"].location == NSNotFound ? string : nil;
 }
 
 static BOOL TSPageInteger(id _Nullable value, NSInteger *integer)

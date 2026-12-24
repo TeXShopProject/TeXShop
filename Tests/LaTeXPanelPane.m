@@ -2298,6 +2298,32 @@ static void CheckUserPageOnPanel(NSString *nib)
 	NSString *middling = [narrow stringByReplacingOccurrencesOfString:@"…" withString:@"WWW"];
 	[store renameUserPage:middling];
 	Check([shown(120) isEqual:middling] && [chooser toolTipForSegment:4] == nil && ![shown(0) isEqual:middling], @"user page: the whole title in a panel wide enough");
+	// In every language the title of the catalog and that of the page for plain TeX are whole.
+	NSString *interfaces = nib.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
+	Method current = class_getInstanceMethod(Catalog.class, @selector(currentLanguage));
+	IMP ordinary = method_getImplementation(current);
+	for (NSString *language in Catalog.languages) {
+		method_setImplementation(current, imp_implementationWithBlock(^NSString *(id catalog) { return language; }));
+		NSString *folder = [[interfaces stringByAppendingPathComponent:[language stringByAppendingPathExtension:@"lproj"]] stringByAppendingPathComponent:@"completionpanel1.2.nib"];
+		NSString *path = [folder stringByAppendingPathComponent:@"keyedobjects-101300.nib"];
+		if (![NSFileManager.defaultManager fileExistsAtPath:path])
+			path = [folder stringByAppendingPathComponent:@"keyedobjects.nib"];
+		TSLaTeXPanelController *other = [[TSLaTeXPanelController alloc] initWithWindow:nil];
+		NSArray *loaded = nil;
+		BOOL opened = [[[NSNib alloc] initWithNibData:[NSData dataWithContentsOfFile:path] ?: NSData.data bundle:nil] instantiateWithOwner:other topLevelObjects:&loaded];
+		Check(opened, [@"user page: the panel loads in " stringByAppendingString:language]);
+		if (!opened)
+			continue;
+		[other windowDidLoad];
+		NSSegmentedControl *tabs = [[other valueForKey:@"pageChoosers"] lastObject];
+		for (NSString *name in @[[Catalog titleOfGroup:@"User" language:language], @"plain TeX"]) {
+			[store renameUserPage:name];
+			NSString *label = [tabs labelForSegment:4];
+			NSString *whole = [store titleOfGroup:@"User" language:Catalog.currentLanguage];
+			Check([label isEqual:whole], [NSString stringWithFormat:@"user page: the whole title in %@: %@ for %@ (%g in %g)", language, label, whole, NSWidth(tabs.frame), NSWidth(other.window.frame)]);
+		}
+	}
+	method_setImplementation(current, ordinary);
 	[store renameUserPage:@"Mine"];
 	Check([[chooser labelForSegment:4] isEqual:@"Mine"] && chooser.selectedSegment == 4, @"user page: renamed on the panel");
 	[store replaceUserPage:nil expecting:store.userPageContents previous:&previous];

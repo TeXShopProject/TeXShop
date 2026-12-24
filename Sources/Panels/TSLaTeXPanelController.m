@@ -2058,7 +2058,7 @@ static NSRect TSUnionOfSubviews(NSView *view)
 		}
 	};
 	measure();
-	// A long title of the user's page does not widen the panel: its end is left out.
+	// A long title given to the user's page does not widen the panel: its end is left out. The catalog's is always whole.
 	NSTabViewItem *userItem = self.userItem;
 	NSUInteger userSegment = userItem != nil ? [[pages[1] tabViewItems] indexOfObject:userItem] : NSNotFound;
 	void (^labelUserPage)(CGFloat) = ^(CGFloat rowWidth) {
@@ -2066,8 +2066,10 @@ static NSRect TSUnionOfSubviews(NSView *view)
 			return;
 		NSSegmentedControl *lower = choosers[1];
 		CGFloat beside = [controls[1] sizeValue].width - NSWidth([lower frame]);
-		[TSLaTeXPanelLayout labelSegment:(NSInteger)userSegment ofControl:lower title:[[pages[1] tabViewItemAtIndex:(NSInteger)userSegment] label]
-								   width:rowWidth - beside using:^(NSString *part) { return part; }];
+		NSString *title = [[pages[1] tabViewItemAtIndex:(NSInteger)userSegment] label];
+		BOOL whole = [title isEqualToString:[catalog titleOfGroup:TSLaTeXPanelGroupUser language:catalog.currentLanguage]];
+		[TSLaTeXPanelLayout labelSegment:(NSInteger)userSegment ofControl:lower title:title width:whole ? CGFLOAT_MAX : rowWidth - beside
+								   using:^(NSString *part) { return part; }];
 		[lower sizeToFit];
 		measure();
 	};

@@ -2415,6 +2415,12 @@ static void CheckPageFiles(NSString *folder)
 		Check(read(@"1", large) == nil && code == TSLaTeXPanelPageErrorBroken, [@"page: a very large row is refused: " stringByAppendingString:large]);
 	}
 	Check(read(@"1", @"1.5") == nil && read(@"-1", @"1") == nil, @"page: a fraction and a negative version are refused");
+	for (NSString *key in @[@"content", @"title", @"description", @"icon"]) {
+		NSMutableDictionary *withNull = [@{@"content": @"x"} mutableCopy];
+		withNull[key] = @"a\0b";
+		error = nil;
+		Check(Page(JSON(PageFile(@[@{@"row": @1, @"column": @1, @"shapes": @[withNull]}])), &error) == nil && error.code == TSLaTeXPanelPageErrorBroken, [@"page: a null character is refused: " stringByAppendingString:key]);
+	}
 	// An icon kept by a shape that shows its title goes with it.
 	TSLaTeXPanelPage *starred = Page(JSON(PageFile(@[@{@"row": @1, @"column": @1, @"shapes": @[@{@"content": @"abc", @"title": @"T", @"icon": @"sf:star", @"display": @"title"}, b]}])), NULL);
 	starred = Page(starred.JSONData, NULL);
@@ -2463,7 +2469,7 @@ static void CheckUserPage(void)
 	Check([store restoreUserPage:previous previous:&next] != nil && TSLaTeXPanelPropertyListsEqual(now(), value), @"user page: undo puts back all that was there, what is not read too");
 	Check([store restoreUserPage:next previous:&previous] != nil && [store.userPage.title isEqual:@"New"] && store.userPage.buttons.count == 2, @"user page: redo");
 	[store restoreUserPage:previous previous:NULL];
-	Check([store replaceUserPage:nil expecting:store.userPageContents previous:&previous] != nil && store.userPage.buttons.count == 0 && [store.userPage.title isEqual:catalogTitle] && [now()[@"Placed"] count] == 2,
+	Check([store replaceUserPage:nil expecting:store.userPageContents previous:&previous] != nil && store.userPage.buttons.count == 0 && [[store titleOfGroup:@"User" language:nil] isEqual:catalogTitle] && [now()[@"Placed"] count] == 2,
 		  @"user page: emptied, with its first title");
 	[store restoreUserPage:previous previous:NULL];
 	Check(TSLaTeXPanelPropertyListsEqual(now(), value), @"user page: emptying undone, with its title");
@@ -2481,6 +2487,14 @@ static void CheckUserPage(void)
 	Check(TSLaTeXPanelPropertyListsEqual(now()[@"Placed"], edited[@"Placed"]), @"user page: what was done since comes back with redoing");
 	store = storeWith(V(@{@"Placed": @{@"User.0": @{@"ID": @"bad", @"Shapes": @[@{@"Command": @"keep"}]}}}));
 	Check(store.userPageOccupied && [store placedButtonsOfGroup:@"User"].count == 0, @"user page: an item that is not shown occupies the page");
+	// Nothing is written when nothing changes, and undoing leaves no empty container.
+	store = storeWith(V(@{}));
+	Check([store renameUserPage:@""] == nil && [store replaceUserPage:nil expecting:store.userPageContents previous:NULL] == nil, @"user page: nothing to write for an empty page");
+	[store replaceUserPage:page expecting:store.userPageContents previous:&previous];
+	Check([store restoreUserPage:previous previous:NULL] != nil && now()[@"Placed"] == nil && now()[@"PageTitles"] == nil, @"user page: undone, nothing is left of the page");
+	Check([store.userPage.title isEqual:@""], @"user page: exported without a title of its own");
+	store = storeWith(V(@{@"PageTitles": @{@"User": @"One\ntwo  "}}));
+	Check([[store titleOfGroup:@"User" language:nil] isEqual:@"One two"], @"user page: a title on one line whatever is stored");
 	store = storeWith(V(@{@"Placed": @{@"User.99": @"later"}}));
 	Check(!store.userPageOccupied && [store replaceUserPage:page expecting:store.userPageContents previous:NULL] != nil && [now()[@"Placed"][@"User.99"] isEqual:@"later"], @"user page: an item of a place there is not is left as it is");
 	store = storeWith(value);
