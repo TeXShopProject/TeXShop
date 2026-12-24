@@ -1876,6 +1876,7 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         CGFloat widthBefore = NSWidth(w.frame), heightBefore = NSHeight(w.frame);
         NSDictionary *placed = @{
             @"Customized.20": mineAt,
+            @"User.0": @{@"ID": @"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B74", @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B75", @"\\custom")]},
             @"Greek.30": @{@"ID": digamma, @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B71", @"\\digamma ")]},
             @"Functions.34": @{@"ID": longer, @"Title": longTitle, @"Shapes": @[Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B72", @"\\one"),
                                                                                   Shape(@"u:6B1F2D3A-0C4E-4F5A-9B7C-1D2E3F4A5B73", @"\\two")]}};
@@ -1928,6 +1929,9 @@ static void CheckStoredButtons(NSString *path, Listener *listener) {
         NSUInteger functionsInk = inkAt(functions, 34);
         show(custom);
         NSUInteger mineInk = inkAt(custom, 20), bundledInk = inkAt(custom, 0);
+        NSMatrix *userPage = [panel valueForKey:@"userMatrix"];
+        show(userPage);
+        Expect([[userPage cellWithTag:0].title isEqual:@"\\custom"] && inkAt(userPage, 0) == 0, @"no triangle on the Custom page, where every button is the user's");
         Expect(placedInk > 0 && functionsInk > 0 && mineInk > 0 && plainInk == 0 && changedInk == 0 && bundledInk == 0,
                [NSString stringWithFormat:@"the triangle on the buttons of the user's only, no dot on a changed one (placed %lu, %lu, on the Document page %lu; TeXShop's %lu, changed %lu, Document page %lu)",
                 (unsigned long)placedInk, (unsigned long)functionsInk, (unsigned long)mineInk, (unsigned long)plainInk, (unsigned long)changedInk, (unsigned long)bundledInk]);

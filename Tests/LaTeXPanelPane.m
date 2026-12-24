@@ -2298,7 +2298,8 @@ static void CheckUserPageOnPanel(NSString *nib)
 	NSString *middling = [narrow stringByReplacingOccurrencesOfString:@"…" withString:@"WWW"];
 	[store renameUserPage:middling];
 	Check([shown(120) isEqual:middling] && [chooser toolTipForSegment:4] == nil && ![shown(0) isEqual:middling], @"user page: the whole title in a panel wide enough");
-	// In every language the title of the catalog and that of the page for plain TeX are whole.
+	// In every language the title of the catalog and that of the page for plain TeX are whole, in a panel as wide as with
+	// a short one; in French a little wider for the catalog's.
 	NSString *interfaces = nib.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
 	Method current = class_getInstanceMethod(Catalog.class, @selector(currentLanguage));
 	IMP ordinary = method_getImplementation(current);
@@ -2316,11 +2317,14 @@ static void CheckUserPageOnPanel(NSString *nib)
 			continue;
 		[other windowDidLoad];
 		NSSegmentedControl *tabs = [[other valueForKey:@"pageChoosers"] lastObject];
+		[store renameUserPage:@"x"];
+		CGFloat narrowest = NSWidth(other.window.frame);
 		for (NSString *name in @[[Catalog titleOfGroup:@"User" language:language], @"plain TeX"]) {
 			[store renameUserPage:name];
 			NSString *label = [tabs labelForSegment:4];
 			NSString *whole = [store titleOfGroup:@"User" language:Catalog.currentLanguage];
-			Check([label isEqual:whole], [NSString stringWithFormat:@"user page: the whole title in %@: %@ for %@ (%g in %g)", language, label, whole, NSWidth(tabs.frame), NSWidth(other.window.frame)]);
+			CGFloat allowed = [language isEqual:@"fr"] && ![name isEqual:@"plain TeX"] ? 10 : 0;
+			Check([label isEqual:whole] && NSWidth(other.window.frame) <= narrowest + allowed, [NSString stringWithFormat:@"user page: the whole title in %@: %@ for %@ (%g in %g)", language, label, whole, NSWidth(tabs.frame), NSWidth(other.window.frame)]);
 		}
 	}
 	method_setImplementation(current, ordinary);

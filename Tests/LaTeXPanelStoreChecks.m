@@ -2493,6 +2493,9 @@ static void CheckUserPage(void)
 	[store replaceUserPage:page expecting:store.userPageContents previous:&previous];
 	Check([store restoreUserPage:previous previous:NULL] != nil && now()[@"Placed"] == nil && now()[@"PageTitles"] == nil, @"user page: undone, nothing is left of the page");
 	Check([store.userPage.title isEqual:@""], @"user page: exported without a title of its own");
+	// A title given in another language is the page's, though it is the catalog's in this one.
+	store = storeWith(V(@{@"PageTitles": @{@"User": catalogTitle}}));
+	Check([store.userPage.title isEqual:catalogTitle], @"user page: exported with the title given to it");
 	store = storeWith(V(@{@"PageTitles": @{@"User": @"One\ntwo  "}}));
 	Check([[store titleOfGroup:@"User" language:nil] isEqual:@"One two"], @"user page: a title on one line whatever is stored");
 	store = storeWith(V(@{@"Placed": @{@"User.99": @"later"}}));

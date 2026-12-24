@@ -1773,21 +1773,22 @@ static BOOL TSSharedStoreSet;
 
 - (NSString *)titleOfGroup:(NSString *)group language:(NSString *)language
 {
-	if ([group isEqualToString:TSLaTeXPanelGroupUser]) {
-		NSString *title = TSAs(TSAs([self storedDictionary][TSPageTitlesKey], [NSDictionary class])[group], [NSString class]);
-		// One written outside TeXShop may have lines.
-		title = title != nil ? [TSLaTeXPanelPage titleOnOneLine:title] : nil;
-		if ([title length])
-			return title;
-	}
-	return [self.catalog titleOfGroup:group language:language];
+	NSString *given = [group isEqualToString:TSLaTeXPanelGroupUser] ? [self givenPageTitle] : @"";
+	return [given length] ? given : [self.catalog titleOfGroup:group language:language];
+}
+
+// The title given to the user's page; empty for none. One written outside TeXShop may have lines.
+- (NSString *)givenPageTitle
+{
+	NSString *title = TSAs(TSAs([self storedDictionary][TSPageTitlesKey], [NSDictionary class])[TSLaTeXPanelGroupUser], [NSString class]);
+	return title != nil ? [TSLaTeXPanelPage titleOnOneLine:title] : @"";
 }
 
 - (TSLaTeXPanelPage *)userPage
 {
 	NSString *group = TSLaTeXPanelGroupUser;
-	// The catalog's title is not the page's: loaded in another language, the page has the title of that language.
-	return [[TSLaTeXPanelPage alloc] initWithTitle:[self keptPageTitle:[self titleOfGroup:group language:self.catalog.currentLanguage]] ?: @""
+	// Without one given, none: loaded in another language, the page has the title of that language.
+	return [[TSLaTeXPanelPage alloc] initWithTitle:[self givenPageTitle]
 										   buttons:[self placedButtonsOfGroup:group] columns:[self.catalog columnsOfGroup:group]];
 }
 
