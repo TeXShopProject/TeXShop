@@ -122,7 +122,9 @@ if layout.get('Version') not in EXPECTED:
 EXPECT = EXPECTED[layout['Version']]
 EMPTY = EXPECT['Empty']
 UPPER = ['Math', 'Symbols', 'ArrowsLogic', 'Greek', 'International']
-LOWER = ['Functions', 'Environments', 'Typeface', 'Customized']
+LOWER = ['Functions', 'Environments', 'Typeface', 'Customized', 'User']
+# The user's own page, which the layout file has not: every place is empty.
+USER = {'Matrix': [6, 6], 'Empty': list(range(36))}
 TOKEN = re.compile(r'#(?:SEL|INS|PASTE)#|•')
 MARK = '•'
 
@@ -294,6 +296,12 @@ def check_plist(catalog):
     check([g['Name'] for g in groups if g['Tier'] == 'Upper'] == UPPER and [g['Name'] for g in groups if g['Tier'] == 'Lower'] == LOWER,
           'groups: the rows of the panel')
     by_name = {g['Name']: g for g in groups}
+    user = by_name.get('User', {})
+    check(user.get('Buttons') == [] and [user.get('Columns'), user.get('Rows')] == USER['Matrix'] and user.get('EmptyTags') == USER['Empty'],
+          'User: 6 columns by 6 rows, with no button TeXShop comes with')
+    check(all(titles.get('User') for titles in catalog['GroupTitles'].values()) and catalog['GroupTitles']['Base']['User'] == 'Custom'
+          and catalog['GroupTitles']['ja']['User'] == 'カスタム', 'User: a title in every language')
+    check(all(sizes.get('User') == sizes['Customized'] for sizes in catalog['CellSizes'].values()), 'User: the cells of the Document page')
     buttons = shapes = 0
     for group in layout['Groups']:
         mine = by_name.get(group['Name'], {})
@@ -387,7 +395,7 @@ def run_objc(catalog_path, catalog_source=None, button_source=None):
         home = tmp / 'home'; home.mkdir()
         private = tmp / 'tmp'; private.mkdir()
         env = dict(os.environ, CFFIXED_USER_HOME=str(home), HOME=str(home), TMPDIR=str(private) + '/',
-                   TS_LATEXPANEL_EXPECTED=json.dumps(EXPECT))
+                   TS_LATEXPANEL_EXPECTED=json.dumps(dict(EXPECT, Matrices=dict(EXPECT['Matrices'], User=USER['Matrix']), Empty=dict(EMPTY, User=USER['Empty']))))
         return subprocess.run([str(binary), str(catalog_path)], capture_output=True, text=True, timeout=120, env=env)
 
 

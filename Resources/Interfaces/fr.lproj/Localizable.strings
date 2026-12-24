@@ -730,6 +730,23 @@
 "Title:" = "Titre :";
 "You can’t undo this action." = "Cette action est irréversible.";
 
+/* Settings › LaTeX Panel: the menu of the user's own page, and what it asks; %@ is the name of its tab or of a file */
+"Page Actions" = "Actions de la page";
+"Load" = "Charger";
+"From File…" = "Depuis un fichier…";
+"Rename Tab…" = "Renommer l’onglet…";
+"Clear Page…" = "Vider la page…";
+"“%@” could not be loaded." = "Impossible de charger « %@ ».";
+"The file was exported by a newer version of TeXShop." = "Le fichier a été exporté par une version plus récente de TeXShop.";
+"The file is damaged or is not a page of the LaTeX Panel." = "Le fichier est endommagé ou n’est pas une page de la palette LaTeX.";
+"Load Page" = "Charger la page";
+"Overwrite the existing “%@” tab?" = "Écraser l’onglet « %@ » existant ?";
+"Overwrite" = "Écraser";
+"Name of the Tab" = "Nom de l’onglet";
+"Rename Tab" = "Renommer l’onglet";
+"Clear Page" = "Vider la page";
+"Delete all buttons of “%@”?" = "Supprimer tous les boutons de « %@ » ?";
+
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "Les boutons de la palette LaTeX n’ont pas pu être repris.";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "Impossible d’enregistrer une sauvegarde des réglages de la palette LaTeX dans « %@ ». Vos réglages n’ont pas été modifiés. Vérifiez que vous pouvez écrire dans ce dossier, puis rouvrez TeXShop.";

@@ -726,6 +726,23 @@
 "Title:" = "Title:";
 "You can’t undo this action." = "You can’t undo this action.";
 
+/* Settings › LaTeX Panel: the menu of the user's own page, and what it asks; %@ is the name of its tab or of a file */
+"Page Actions" = "Page Actions";
+"Load" = "Load";
+"From File…" = "From File…";
+"Rename Tab…" = "Rename Tab…";
+"Clear Page…" = "Clear Page…";
+"“%@” could not be loaded." = "“%@” could not be loaded.";
+"The file was exported by a newer version of TeXShop." = "The file was exported by a newer version of TeXShop.";
+"The file is damaged or is not a page of the LaTeX Panel." = "The file is damaged or is not a page of the LaTeX Panel.";
+"Load Page" = "Load Page";
+"Overwrite the existing “%@” tab?" = "Overwrite the existing “%@” tab?";
+"Overwrite" = "Overwrite";
+"Name of the Tab" = "Name of the Tab";
+"Rename Tab" = "Rename Tab";
+"Clear Page" = "Clear Page";
+"Delete all buttons of “%@”?" = "Delete all buttons of “%@”?";
+
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "The LaTeX Panel’s buttons could not be carried over.";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again.";

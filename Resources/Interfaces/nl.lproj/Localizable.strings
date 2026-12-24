@@ -730,6 +730,23 @@
 "Title:" = "Titel:";
 "You can’t undo this action." = "Je kunt deze actie niet ongedaan maken.";
 
+/* Settings › LaTeX Panel: the menu of the user's own page, and what it asks; %@ is the name of its tab or of a file */
+"Page Actions" = "Pagina-acties";
+"Load" = "Laad";
+"From File…" = "Uit bestand…";
+"Rename Tab…" = "Wijzig naam van tabblad…";
+"Clear Page…" = "Maak pagina leeg…";
+"“%@” could not be loaded." = "‘%@’ kan niet worden geladen.";
+"The file was exported by a newer version of TeXShop." = "Het bestand is geëxporteerd met een nieuwere versie van TeXShop.";
+"The file is damaged or is not a page of the LaTeX Panel." = "Het bestand is beschadigd of is geen pagina van het LaTeX-venster.";
+"Load Page" = "Laad pagina";
+"Overwrite the existing “%@” tab?" = "Bestaand tabblad ‘%@’ overschrijven?";
+"Overwrite" = "Overschrijf";
+"Name of the Tab" = "Naam van tabblad";
+"Rename Tab" = "Wijzig naam van tabblad";
+"Clear Page" = "Maak pagina leeg";
+"Delete all buttons of “%@”?" = "Alle knoppen van ‘%@’ verwijderen?";
+
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "De knoppen van het LaTeX-venster konden niet worden overgenomen.";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "De instellingen van het LaTeX-venster konden niet als reservekopie worden bewaard in ‘%@’. Je instellingen zijn niet gewijzigd. Controleer of je naar die map kunt schrijven en open TeXShop daarna opnieuw.";

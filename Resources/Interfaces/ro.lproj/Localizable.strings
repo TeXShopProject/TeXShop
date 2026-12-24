@@ -730,6 +730,23 @@
 "Title:" = "Titlu:";
 "You can’t undo this action." = "Nu puteți anula această acțiune.";
 
+/* Settings › LaTeX Panel: the menu of the user's own page, and what it asks; %@ is the name of its tab or of a file */
+"Page Actions" = "Acțiuni pentru pagină";
+"Load" = "Încărcați";
+"From File…" = "Din fișier…";
+"Rename Tab…" = "Redenumiți fila…";
+"Clear Page…" = "Goliți pagina…";
+"“%@” could not be loaded." = "„%@” nu a putut fi încărcat.";
+"The file was exported by a newer version of TeXShop." = "Fișierul a fost exportat de o versiune mai nouă a TeXShop.";
+"The file is damaged or is not a page of the LaTeX Panel." = "Fișierul este deteriorat sau nu este o pagină a panoului LaTeX.";
+"Load Page" = "Încărcarea paginii";
+"Overwrite the existing “%@” tab?" = "Suprascrieți fila „%@” existentă?";
+"Overwrite" = "Suprascrieți";
+"Name of the Tab" = "Numele filei";
+"Rename Tab" = "Redenumirea filei";
+"Clear Page" = "Golirea paginii";
+"Delete all buttons of “%@”?" = "Ștergeți toate butoanele din „%@”?";
+
 /* Alert at launch when the LaTeX Panel's buttons of an earlier version could not be taken in, because they could not be kept in Backups first; %@ is the folder of the backups */
 "The LaTeX Panel’s buttons could not be carried over." = "Butoanele panoului LaTeX nu au putut fi preluate.";
 "TeXShop could not save a backup of the LaTeX Panel’s settings in “%@”. Your settings have not been changed. Make sure that you can write to that folder, then open TeXShop again." = "Configurările panoului LaTeX nu au putut fi salvate ca rezervă în „%@”. Configurările dvs. nu au fost modificate. Verificați dacă puteți scrie în acest dosar, apoi redeschideți TeXShop.";

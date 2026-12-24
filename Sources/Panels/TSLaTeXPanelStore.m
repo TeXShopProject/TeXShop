@@ -20,6 +20,8 @@ static NSString *const TSButtonsKey = @"Buttons";
 // (migrateIfNeeded), and kept while some of them find no place.
 static NSString *const TSCustomKey = @"Custom";
 static NSString *const TSPlacedKey = @"Placed";
+// The titles the user gave the tabs, by group (the user's page only). 6.01 keeps the key as it is.
+static NSString *const TSPageTitlesKey = @"PageTitles";
 static NSString *const TSImportedKey = @"ImportedCompletion";
 static NSString *const TSShapesKey = @"Shapes";
 static NSString *const TSRemovedKey = @"Removed";
@@ -1767,6 +1769,108 @@ static BOOL TSSharedStoreSet;
 	return [self write:[restored copy] origin:TSLaTeXPanelChangeOriginUndo];
 }
 
+#pragma mark The user's page
+
+- (NSString *)titleOfGroup:(NSString *)group language:(NSString *)language
+{
+	NSString *given = [group isEqualToString:TSLaTeXPanelGroupUser] ? [self givenPageTitle] : @"";
+	return [given length] ? given : [self.catalog titleOfGroup:group language:language];
+}
+
+// The title given to the user's page; empty for none. One written outside TeXShop may have lines.
+- (NSString *)givenPageTitle
+{
+	NSString *title = TSAs(TSAs([self storedDictionary][TSPageTitlesKey], [NSDictionary class])[TSLaTeXPanelGroupUser], [NSString class]);
+	return title != nil ? [TSLaTeXPanelPage titleOnOneLine:title] : @"";
+}
+
+- (TSLaTeXPanelPage *)userPage
+{
+	NSString *group = TSLaTeXPanelGroupUser;
+	// Without one given, none: loaded in another language, the page has the title of that language.
+	return [[TSLaTeXPanelPage alloc] initWithTitle:[self givenPageTitle]
+										   buttons:[self placedButtonsOfGroup:group] columns:[self.catalog columnsOfGroup:group]];
+}
+
+// The title to keep for the user's page: none for an empty one or the catalog's, which then follows the language.
+- (nullable NSString *)keptPageTitle:(nullable NSString *)title
+{
+	return [title length] && ![title isEqualToString:[self.catalog titleOfGroup:TSLaTeXPanelGroupUser language:self.catalog.currentLanguage]] ? title : nil;
+}
+
+// What the stored value has of the user's page: its items of Placed and its title.
+- (NSDictionary *)userPartOf:(NSDictionary *)current
+{
+	NSMutableDictionary *items = [NSMutableDictionary dictionary], *part = [NSMutableDictionary dictionary];
+	NSDictionary *placed = TSAs(current[TSPlacedKey], [NSDictionary class]);
+	// An item of a place this version does not have is not the page's.
+	for (NSString *key in placed)
+		if ([self.groupOfPlace[key] isEqualToString:TSLaTeXPanelGroupUser])
+			items[key] = placed[key];
+	part[TSPlacedKey] = items;
+	part[TSTitleKey] = TSAs(current[TSPageTitlesKey], [NSDictionary class])[TSLaTeXPanelGroupUser];
+	return part;
+}
+
+- (NSDictionary *)userPageContents
+{
+	return [self userPartOf:[self storedDictionary] ?: @{}];
+}
+
+- (BOOL)isUserPageOccupied
+{
+	return [(NSDictionary *)self.userPageContents[TSPlacedKey] count] > 0;
+}
+
+- (nullable TSLaTeXPanelStoreWrite *)writeUserPart:(NSDictionary *_Nullable (^)(NSDictionary *part))change origin:(TSLaTeXPanelChangeOrigin)origin
+										  previous:(NSDictionary *_Nullable *_Nullable)previous
+{
+	__block NSDictionary *before = nil;
+	TSLaTeXPanelStoreWrite *write = [self writeWithOrigin:origin exhausted:NULL make:^NSDictionary *(NSDictionary *current) {
+		if (!TSContainerIsSound(current, TSPlacedKey))
+			return nil;
+		NSDictionary *old = [self userPartOf:current], *part = change(old);
+		if (part == nil)
+			return nil;
+		before = old;
+		NSMutableDictionary *placed = [TSAs(current[TSPlacedKey], [NSDictionary class]) mutableCopy] ?: [NSMutableDictionary dictionary];
+		[placed removeObjectsForKeys:[(NSDictionary *)old[TSPlacedKey] allKeys]];
+		[placed addEntriesFromDictionary:part[TSPlacedKey] ?: @{}];
+		NSMutableDictionary *next = [[self value:current settingPlaced:[placed count] ? placed : nil] mutableCopy];
+		NSMutableDictionary *titles = [TSAs(current[TSPageTitlesKey], [NSDictionary class]) mutableCopy] ?: [NSMutableDictionary dictionary];
+		titles[TSLaTeXPanelGroupUser] = part[TSTitleKey];
+		next[TSPageTitlesKey] = [titles count] ? titles : nil;
+		return next;
+	}];
+	if (previous)
+		*previous = write != nil ? before : nil;
+	return write;
+}
+
+- (TSLaTeXPanelStoreWrite *)replaceUserPage:(TSLaTeXPanelPage *)page expecting:(NSDictionary *)expected previous:(NSDictionary **)previous
+{
+	NSMutableDictionary *part = [NSMutableDictionary dictionary], *items = [NSMutableDictionary dictionary];
+	for (NSNumber *tag in page.buttons)
+		items[TSPlaceKey(TSLaTeXPanelGroupUser, [tag integerValue])] = [self entryOfButton:page.buttons[tag] old:nil];
+	part[TSPlacedKey] = items;
+	part[TSTitleKey] = [self keptPageTitle:page.title];
+	return [self writeUserPart:^NSDictionary *(NSDictionary *before) { return TSLaTeXPanelPropertyListsEqual(before, expected) ? part : nil; } origin:TSLaTeXPanelChangeOriginSettings previous:previous];
+}
+
+- (TSLaTeXPanelStoreWrite *)restoreUserPage:(NSDictionary *)stored previous:(NSDictionary **)previous
+{
+	return [self writeUserPart:^(NSDictionary *before) { return stored; } origin:TSLaTeXPanelChangeOriginUndo previous:previous];
+}
+
+- (TSLaTeXPanelStoreWrite *)renameUserPage:(NSString *)title
+{
+	return [self writeUserPart:^(NSDictionary *before) {
+		NSMutableDictionary *part = [before mutableCopy];
+		part[TSTitleKey] = [self keptPageTitle:title];
+		return part;
+	} origin:TSLaTeXPanelChangeOriginSettings previous:NULL];
+}
+
 #pragma mark Replacing
 
 // The record of completion.plist a replacement keeps: the present one; from a newer version's value only a sound
@@ -1827,7 +1931,7 @@ static BOOL TSSharedStoreSet;
 				add([place stringByAppendingString:@".Removed"], item);
 	};
 	for (NSString *key in dictionary)
-		if (![@[TSVersionKey, TSButtonsKey, TSPlacedKey, TSImportedKey] containsObject:key])
+		if (![@[TSVersionKey, TSButtonsKey, TSPlacedKey, TSPageTitlesKey, TSImportedKey] containsObject:key])
 			add([@"T:" stringByAppendingString:[key description]], dictionary[key]);
 	id buttonsValue = dictionary[TSButtonsKey];
 	NSDictionary *buttons = TSAs(buttonsValue, [NSDictionary class]);
@@ -1911,6 +2015,7 @@ static BOOL TSSharedStoreSet;
 	[candidate removeObjectForKey:TSButtonsKey];
 	[candidate removeObjectForKey:TSCustomKey];
 	[candidate removeObjectForKey:TSPlacedKey];
+	[candidate removeObjectForKey:TSPageTitlesKey];
 	candidate[TSVersionKey] = @(TSLaTeXPanelButtonsVersion);
 	candidate[TSImportedKey] = [self recordKeptFrom:self.storedValue state:state];
 	return [self replacementWithCandidate:candidate];
@@ -1930,6 +2035,7 @@ static BOOL TSSharedStoreSet;
 	[candidate removeObjectForKey:TSButtonsKey];
 	[candidate removeObjectForKey:TSCustomKey];
 	[candidate removeObjectForKey:TSPlacedKey];
+	[candidate removeObjectForKey:TSPageTitlesKey];
 	for (NSString *key in file)
 		if (![key isEqualToString:TSVersionKey] && ![key isEqualToString:TSImportedKey])
 			candidate[key] = file[key];

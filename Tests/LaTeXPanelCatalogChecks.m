@@ -72,14 +72,14 @@ static NSString *Describe(id value)
 static void CheckGroups(void)
 {
 	NSArray *upper = @[@"Math", @"Symbols", @"ArrowsLogic", @"Greek", @"International"];
-	NSArray *lower = @[@"Functions", @"Environments", @"Typeface", @"Customized"];
+	NSArray *lower = @[@"Functions", @"Environments", @"Typeface", @"Customized", @"User"];
 	Check([Catalog.groups isEqual:[upper arrayByAddingObjectsFromArray:lower]], [@"groups: in the order of the pages: " stringByAppendingString:Describe(Catalog.groups)]);
 	Check([[Catalog groupsOfTier:TSLaTeXPanelTierUpper] isEqual:upper] && [[Catalog groupsOfTier:TSLaTeXPanelTierLower] isEqual:lower],
-		  @"groups: Formulas, Relations & Operators, Arrows & Logic, Greek and International above; Functions, Environments, Typeface and Customized below");
+		  @"groups: Formulas, Relations & Operators, Arrows & Logic, Greek and International above; Functions, Environments, Typeface, Customized and User below");
 	Check([Catalog tierOfGroup:TSLaTeXPanelGroupArrowsLogic] == TSLaTeXPanelTierUpper && [Catalog tierOfGroup:TSLaTeXPanelGroupFunctions] == TSLaTeXPanelTierLower,
 		  @"groups: the row of a group");
 	NSDictionary<NSString *, NSArray<NSNumber *> *> *matrices = Expected[@"Matrices"];
-	Check([matrices count] == 9, @"matrices: the columns and rows of the nine pages are expected");
+	Check([matrices count] == 10, @"matrices: the columns and rows of the ten pages are expected");
 	for (NSString *group in matrices) {
 		NSInteger columns = [matrices[group][0] integerValue], rows = [matrices[group][1] integerValue];
 		NSArray<NSNumber *> *tags = [Catalog tagsOfGroup:group];

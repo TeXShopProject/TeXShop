@@ -1,0 +1,403 @@
+{
+  "buttons": [
+    {
+      "column": 1,
+      "row": 1,
+      "shapes": [
+        {
+          "content": "{\\bf #SEL##INS#}",
+          "description": "Bold",
+          "title": "\\bf"
+        }
+      ]
+    },
+    {
+      "column": 2,
+      "row": 1,
+      "shapes": [
+        {
+          "content": "{\\it #SEL##INS#\\/}",
+          "description": "Italic",
+          "title": "\\it"
+        }
+      ]
+    },
+    {
+      "column": 3,
+      "row": 1,
+      "shapes": [
+        {
+          "content": "{\\sl #SEL##INS#\\/}",
+          "description": "Slanted",
+          "title": "\\sl"
+        }
+      ]
+    },
+    {
+      "column": 4,
+      "row": 1,
+      "shapes": [
+        {
+          "content": "{\\tt #SEL##INS#}",
+          "description": "Typewriter",
+          "title": "\\tt"
+        }
+      ]
+    },
+    {
+      "column": 5,
+      "row": 1,
+      "shapes": [
+        {
+          "content": "{\\rm #SEL##INS#}",
+          "description": "Roman",
+          "title": "\\rm"
+        }
+      ]
+    },
+    {
+      "column": 6,
+      "row": 1,
+      "shapes": [
+        {
+          "content": "\\font\\#INS#=cmr10 scaled \\magstep1",
+          "description": "Define a font",
+          "title": "\\font"
+        }
+      ]
+    },
+    {
+      "column": 1,
+      "row": 2,
+      "shapes": [
+        {
+          "content": "\\centerline{#SEL##INS#}",
+          "description": "Centered line",
+          "title": "\\centerline"
+        }
+      ]
+    },
+    {
+      "column": 2,
+      "row": 2,
+      "shapes": [
+        {
+          "content": "\\rightline{#SEL##INS#}",
+          "description": "Right-aligned line",
+          "title": "\\rightline"
+        }
+      ]
+    },
+    {
+      "column": 3,
+      "row": 2,
+      "shapes": [
+        {
+          "content": "\\line{#SEL##INS#\\hfil}",
+          "description": "Left-aligned line",
+          "title": "\\line"
+        }
+      ]
+    },
+    {
+      "column": 4,
+      "row": 2,
+      "shapes": [
+        {
+          "content": "\\noindent ",
+          "description": "No indentation",
+          "title": "\\noindent"
+        }
+      ]
+    },
+    {
+      "column": 5,
+      "row": 2,
+      "shapes": [
+        {
+          "content": "\\parindent=#INS#pt\n",
+          "description": "Paragraph indentation",
+          "title": "\\parindent"
+        }
+      ]
+    },
+    {
+      "column": 6,
+      "row": 2,
+      "shapes": [
+        {
+          "content": "{\\narrower\\smallskip\\noindent\n#SEL##INS#\\smallskip}",
+          "description": "Indented on both sides",
+          "title": "\\narrower"
+        }
+      ]
+    },
+    {
+      "column": 1,
+      "row": 3,
+      "shapes": [
+        {
+          "content": "\\smallskip\n",
+          "description": "Small vertical space",
+          "title": "\\smallskip"
+        }
+      ]
+    },
+    {
+      "column": 2,
+      "row": 3,
+      "shapes": [
+        {
+          "content": "\\medskip\n",
+          "description": "Medium vertical space",
+          "title": "\\medskip"
+        }
+      ]
+    },
+    {
+      "column": 3,
+      "row": 3,
+      "shapes": [
+        {
+          "content": "\\bigskip\n",
+          "description": "Large vertical space",
+          "title": "\\bigskip"
+        }
+      ]
+    },
+    {
+      "column": 4,
+      "row": 3,
+      "shapes": [
+        {
+          "content": "\\vskip #INS#pt",
+          "description": "Vertical space",
+          "title": "\\vskip"
+        }
+      ]
+    },
+    {
+      "column": 5,
+      "row": 3,
+      "shapes": [
+        {
+          "content": "\\hskip #INS#pt",
+          "description": "Horizontal space",
+          "title": "\\hskip"
+        }
+      ]
+    },
+    {
+      "column": 6,
+      "row": 3,
+      "shapes": [
+        {
+          "content": "\\hfil ",
+          "description": "Stretchable space",
+          "title": "\\hfil"
+        }
+      ]
+    },
+    {
+      "column": 1,
+      "row": 4,
+      "shapes": [
+        {
+          "content": "\\beginsection #SEL##INS#\\par\n",
+          "description": "Section heading",
+          "title": "section"
+        }
+      ]
+    },
+    {
+      "column": 2,
+      "row": 4,
+      "shapes": [
+        {
+          "content": "\\item{#INS#} #SEL#",
+          "description": "List item",
+          "title": "\\item"
+        }
+      ]
+    },
+    {
+      "column": 3,
+      "row": 4,
+      "shapes": [
+        {
+          "content": "\\itemitem{#INS#} #SEL#",
+          "description": "Nested list item",
+          "title": "\\itemitem"
+        }
+      ]
+    },
+    {
+      "column": 4,
+      "row": 4,
+      "shapes": [
+        {
+          "content": "\\footnote{#INS#}{#SEL#}",
+          "description": "Footnote",
+          "title": "\\footnote"
+        }
+      ]
+    },
+    {
+      "column": 5,
+      "row": 4,
+      "shapes": [
+        {
+          "content": "\\halign{#\\hfil&&\\quad#\\hfil\\cr\n#SEL##INS#&•\\cr\n}",
+          "description": "Table",
+          "title": "\\halign"
+        }
+      ]
+    },
+    {
+      "column": 6,
+      "row": 4,
+      "shapes": [
+        {
+          "content": "\\hrule\n",
+          "description": "Horizontal rule",
+          "title": "\\hrule"
+        }
+      ]
+    },
+    {
+      "column": 1,
+      "row": 5,
+      "shapes": [
+        {
+          "content": "\\vfill\\eject\n",
+          "description": "Page break",
+          "title": "\\eject"
+        }
+      ]
+    },
+    {
+      "column": 2,
+      "row": 5,
+      "shapes": [
+        {
+          "content": "\\headline={#SEL##INS#\\hfil}\n",
+          "description": "Page header",
+          "title": "\\headline"
+        }
+      ]
+    },
+    {
+      "column": 3,
+      "row": 5,
+      "shapes": [
+        {
+          "content": "\\footline={\\hfil #SEL##INS#\\folio\\hfil}\n",
+          "description": "Page footer",
+          "title": "\\footline"
+        }
+      ]
+    },
+    {
+      "column": 4,
+      "row": 5,
+      "shapes": [
+        {
+          "content": "\\pageno=#INS#",
+          "description": "Page number",
+          "title": "\\pageno"
+        }
+      ]
+    },
+    {
+      "column": 5,
+      "row": 5,
+      "shapes": [
+        {
+          "content": "\\nopagenumbers\n",
+          "description": "No page numbers",
+          "title": "no folio"
+        }
+      ]
+    },
+    {
+      "column": 6,
+      "row": 5,
+      "shapes": [
+        {
+          "content": "\\input #SEL##INS#",
+          "description": "Read a file",
+          "title": "\\input"
+        }
+      ]
+    },
+    {
+      "column": 1,
+      "row": 6,
+      "shapes": [
+        {
+          "content": "{#SEL##INS# \\over •}",
+          "description": "Fraction",
+          "title": "\\over"
+        }
+      ]
+    },
+    {
+      "column": 2,
+      "row": 6,
+      "shapes": [
+        {
+          "content": "\\eqno(#SEL##INS#)",
+          "description": "Equation number",
+          "title": "\\eqno"
+        }
+      ]
+    },
+    {
+      "column": 3,
+      "row": 6,
+      "shapes": [
+        {
+          "content": "\\eqalign{\n#SEL##INS#&=•\\cr\n}",
+          "description": "Aligned equations",
+          "title": "\\eqalign"
+        }
+      ]
+    },
+    {
+      "column": 4,
+      "row": 6,
+      "shapes": [
+        {
+          "content": "\\cases{#SEL##INS#&•\\cr\n•&•\\cr}",
+          "description": "Cases",
+          "title": "\\cases"
+        }
+      ]
+    },
+    {
+      "column": 5,
+      "row": 6,
+      "shapes": [
+        {
+          "content": "\\magnification=\\magstep#INS#",
+          "description": "Magnification",
+          "title": "\\mag"
+        }
+      ]
+    },
+    {
+      "column": 6,
+      "row": 6,
+      "shapes": [
+        {
+          "content": "\\bye\n",
+          "description": "End of the document",
+          "title": "\\bye"
+        }
+      ]
+    }
+  ],
+  "format": "TeXShop LaTeX Panel Page",
+  "title": "plain TeX",
+  "version": 1
+}

@@ -10,6 +10,7 @@ NSString *const TSLaTeXPanelGroupFunctions = @"Functions";
 NSString *const TSLaTeXPanelGroupEnvironments = @"Environments";
 NSString *const TSLaTeXPanelGroupTypeface = @"Typeface";
 NSString *const TSLaTeXPanelGroupCustomized = @"Customized";
+NSString *const TSLaTeXPanelGroupUser = @"User";
 
 // Values of the catalog, read with their types checked: a catalog that is not as made gives nil.
 static id _Nullable TSValueOfClass(id _Nullable value, Class class)
@@ -549,7 +550,7 @@ static NSString *TSEmptyTitle(void)
 
 - (BOOL)groupHasVariableWidth:(NSString *)group
 {
-	return [@[TSLaTeXPanelGroupFunctions, TSLaTeXPanelGroupEnvironments, TSLaTeXPanelGroupTypeface, TSLaTeXPanelGroupCustomized,
+	return [@[TSLaTeXPanelGroupFunctions, TSLaTeXPanelGroupEnvironments, TSLaTeXPanelGroupTypeface, TSLaTeXPanelGroupCustomized, TSLaTeXPanelGroupUser,
 			  @"Chemistry", @"Numbering"] containsObject:group];
 }
 

@@ -98,6 +98,12 @@ RENAMED_PAGE_TITLES = {
                 'nl': 'Relaties en operatoren', 'pt': 'Relações e operadores', 'pt-PT': 'Relações e operadores',
                 'ro': 'Relații și operatori', 'ko': '관계·연산', 'zh_CN': '关系与运算'},
 }
+# The user's own page (international edition): it has no button TeXShop comes with, so the layout file has not it. It is
+# the last of the lower row, laid out as the Document page.
+USER_PAGE = {'Name': 'User', 'Tier': 'Lower', 'Columns': 6, 'Rows': 6}
+USER_PAGE_TITLES = {'Base': 'Custom', 'ja': 'カスタム', 'de': 'Eigene', 'fr': 'Personnalisé', 'es': 'Personalizado',
+                    'it': 'Personalizzato', 'nl': 'Aangepast', 'pt': 'Personalizado', 'pt-PT': 'Personalizado',
+                    'ro': 'Personalizat', 'ko': '사용자 설정', 'zh_CN': '自定义'}
 # The page whose cell size a page the compiled panels do not have yet takes.
 CELL_SIZE_OF = {'ArrowsLogic': 'Math', 'Customized': 'Functions', 'Chemistry': 'Functions', 'Numbering': 'Functions'}
 # The pages the compiled panels have.
@@ -330,6 +336,10 @@ def make(layout, edition='international'):
     catalog = {'Version': 2, 'Survey': SURVEY, 'Source': {'Layout': layout['Version'], 'BaseCommit': layout['BaseCommit']},
                'Groups': groups, 'GroupTitles': pages, 'CellSizes': sizes}
     if international:
+        groups.append(dict(USER_PAGE, Buttons=[], EmptyTags=list(range(USER_PAGE['Columns'] * USER_PAGE['Rows']))))
+        for language in languages:
+            pages[language][USER_PAGE['Name']] = USER_PAGE_TITLES[language]
+            sizes[language][USER_PAGE['Name']] = sizes[language]['Customized']
         catalog['LegacyCustom'], catalog['LegacyShapes'] = legacy, legacy_shapes
         catalog['FormerCustom'] = former_custom()
     return catalog

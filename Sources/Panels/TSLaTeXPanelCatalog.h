@@ -20,6 +20,8 @@ FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupEnvironments;
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupTypeface;
 /// The Document page (the Custom page of the former versions, whose key it keeps).
 FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupCustomized;
+/// The user's own page: every place is empty, and its tab has a title of the user's.
+FOUNDATION_EXPORT NSString *const TSLaTeXPanelGroupUser;
 
 /// The two rows of the panel, each showing one of its pages.
 typedef NS_ENUM(NSInteger, TSLaTeXPanelTier) {
