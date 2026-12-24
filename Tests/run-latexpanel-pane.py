@@ -34,6 +34,7 @@ layout_source = source_file(root, 'TSLaTeXPanelLayout.m')
 catalog_source = source_file(root, 'TSLaTeXPanelCatalog.m')
 picker_source = source_file(root, 'TSLaTeXPanelIconPicker.m')
 MUTATIONS = {
+    '+ and - overlap the list of shapes': (pane_source, 'NSMaxY(tableScroll.frame) + 6', 'NSMaxY(tableScroll.frame) - 1'),
     # Keep the LaTeX Panel and the Matrix Panel on top: at the top, setting PanelsFloat, following it, found by the search.
     'the card of the switches below the test document': (pane_source, 'NSMakeRect(TSGridLeft, TSSwitchCardTop,', 'NSMakeRect(TSGridLeft, TSTop + 700,'),
     'the floating switch sets nothing': (pane_source, '	[self.defaults setBool:self.floatingSwitch.state == NSControlStateValueOn forKey:TSPanelsFloatKey];', '	(void)self.floatingSwitch;'),
