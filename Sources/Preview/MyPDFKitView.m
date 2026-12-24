@@ -1008,7 +1008,6 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
     double tempDelay;
     
     _editMode = NO;
-    self.firstTime = YES;
     
     protectFind = NO;
     if (self.handlingLink || pinnedLinkPreview) [self doKillPopup];

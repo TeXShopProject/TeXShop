@@ -238,13 +238,12 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     return path ? [NSURL fileURLWithPath:path.stringByDeletingLastPathComponent isDirectory:YES] : nil;
 }
 
-- (NSString *)annotationDefaultNameWithSuffix:(NSString *)suffix
+- (NSString *)annotationDefaultNameForAllPages:(BOOL)allPages
 {
     // A combined PDF is kept under its own name.
     if (self.isSpreadCombineResult)
         return [self annotationShownName];
-    NSString *base = [self annotationShownName].stringByDeletingPathExtension;
-    return [[base stringByAppendingString:suffix] stringByAppendingPathExtension:@"pdf"];
+    return TSAnnotationCopyName([self annotationShownName], allPages, [self annotationDefaultDirectory]);
 }
 
 - (void)noteAnnotationSaveToURL:(NSURL *)url
@@ -286,7 +285,7 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     [self annotationsWillBeSaved];
     TSAnnotationSaveTarget *target = [[TSAnnotationSaveTarget alloc] init];
     target.shownName = [self annotationShownName];
-    target.fileName = _annotationSaveURL.lastPathComponent ?: [self annotationDefaultNameWithSuffix:@"-Annotated"];
+    target.fileName = _annotationSaveURL.lastPathComponent ?: [self annotationDefaultNameForAllPages:YES];
     target.directory = TSAnnotationExistingFolder(_annotationSaveURL.URLByDeletingLastPathComponent) ?: [self annotationDefaultDirectory];
     target.forbiddenURLs = [self annotationForbiddenURLs];
     __weak TSDocument *weakSelf = self;
@@ -318,7 +317,7 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
 {
     id<TSAnnotationGuardUI> ui = TSAnnotationGuardUI();
     NSURL *last = allPages ? _annotationSaveURL : _annotationExportURL;
-    NSString *name = last.lastPathComponent ?: [self annotationDefaultNameWithSuffix:allPages ? @"-Annotated" : @"-AnnotatedPages"];
+    NSString *name = last.lastPathComponent ?: [self annotationDefaultNameForAllPages:allPages];
     NSURL *directory = TSAnnotationExistingFolder(last.URLByDeletingLastPathComponent) ?: [self annotationDefaultDirectory];
     NSArray<NSURL *> *forbidden = [self annotationForbiddenURLs];
     TSAnnotationSetBusy(model, YES);

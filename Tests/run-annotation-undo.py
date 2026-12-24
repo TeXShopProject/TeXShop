@@ -79,6 +79,7 @@ MUTATIONS = {
     'delete-not-recorded': ('s', '        TSAnnotationHistoryRecordDelete(self, removed, page, order, contentBefore);\n', ''),
     'add-not-recorded': ('s', '        TSAnnotationHistoryRecordAdd(self, annotation, contentBefore);\n', '        ;\n'),
     'text-not-recorded': ('TSAnnotationTextPopover.m', '            [(id<TSAnnotationSelecting>)view annotationTextChanged:annotation from:before content:contentBefore];', ';'),
+    'edit-mode-jumps': ('s', '    _editMode = edit;\n    \n    if (! _editMode)\n', '    _editMode = edit;\n    [self goToPage: self.currentPage];\n    if (! _editMode)\n'),
     'font-not-recorded': ('s', '            TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeFont, contentBefore);\n', ''),
 }
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
@@ -192,14 +193,15 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;
-@property BOOL firstTime;
 - (void)selectAnnotation:(PDFAnnotation *)annotation;
 - (void)deSelectAll;
 - (void)noteAnnotationEdit;
 - (void)annotationAppearanceChanged:(PDFAnnotation *)annotation;
 - (BOOL)mayUndoOrRedo:(BOOL)redo;
 @end
+static int jumps;
 @implementation Probe
+- (void)goToPage:(PDFPage *)page { jumps++; [super goToPage:page]; }
 - (NSRect)safeAreaRect { return self.bounds; }
 - (NSUndoManager *)rotationUndoManager { return self.myDocument.undo; }
 - (PDFAnnotation *)selectedAnnotationForEditing { return _activeAnnotation; }
@@ -667,6 +669,10 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next), @"Undo puts it back, saved");
     Undo();
     C(rotated == 1, @"and Undo of a page turn follows (%d)", rotated);
+    // Edit mode on and off leaves the pages where they are, also on the first page (#123).
+    jumps = 0;
+    [first applyAnnotationEditMode:YES]; [first applyAnnotationEditMode:NO];
+    C(jumps == 0, @"edit mode does not scroll the Preview (%d)", jumps);
     first->_editMode = YES; second->_editMode = YES;
 
     // A drag left over from a PDF that is no longer shown does not stop Undo.
