@@ -734,7 +734,11 @@ int main(int argc,char **argv){@autoreleasepool{
  NSArray<NSButton *> *dockButtons=[dock valueForKey:@"buttons"];Check(dockButtons.count==6,@"General installs exactly six Dock choices once");
  if(argc>2){[shell selectCategoryIdentifier:TSSettingsCategoryGeneral];Save([shell viewForCategoryIdentifier:TSSettingsCategoryGeneral],[@(argv[2]) stringByAppendingPathComponent:@"general-with-dock.png"]);}
  NSArray *expectedDockYears=@[@"2000–2001",@"2001–2013",@"2013–2014",@"2014–2026",@"2026",@"2026–"];
+ NSArray *expectedDockNames=@[@"Original",@"Classic Triangle",@"Retina Triangle",@"Classic Circle",@"White Frame",@"Current (Default)"];
+ NSArray *expectedDockVersions=@[@"Before 1.0",@"1.0–3.13",@"3.14–3.38",@"3.39–5.58",@"6.00–6.01",@"6.02–"];
  for(NSUInteger index=0;index<dockButtons.count;index++){
+  NSString *dockName=[fixture localizedStringForKey:expectedDockNames[index] value:nil table:@"SettingsDock"],*dockVersion=[fixture localizedStringForKey:expectedDockVersions[index] value:nil table:@"SettingsDock"];
+  Check([dockButtons[index].accessibilityLabel isEqual:dockName] && [dockButtons[index].toolTip containsString:dockName] && [dockButtons[index].toolTip containsString:dockVersion],@"Each Dock choice has its own name and versions");
   NSTextField *caption=(NSTextField *)Find(dockButtons[index].superview,@"dock.years");
   Check(dockButtons[index].superview.subviews.count==2 && dockButtons[index].accessibilityLabel.length>0 && [caption.stringValue isEqual:expectedDockYears[index]],@"Dock options have an accessible image and the approved year-only caption");
   Check(TSDockIconImage(fixture,TSDockIconNames()[index])!=nil,@"Dock artwork exists");[dockButtons[index]performClick:nil];

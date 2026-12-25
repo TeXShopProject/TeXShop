@@ -3371,14 +3371,14 @@ The option \texttt{bookmarksnumbered} numbers the chapters and sections in the o
 typing its number while the drawer is active: type 2 and 0 for Chapter 20, or, with the sections of Chapter 1 shown,
 1.5 for Section 5 of Chapter 1. Press Return to go there.
 
-Click \mnu{Annotations} at the top of the drawer to list the annotations of the PDF file instead of the outline, by page, by
-date or by author; click one to go there. See \cref{chap:annotations}.
-
-The lower part of the drawer is a search field. Type a word and press Return: every occurrence is listed below the
+Below the outline is a search field. Type a word and press Return: every occurrence is listed below the
 field with its page and the text around it. Click one to go there.
 
 The \mnu{Search PDF} field of the toolbar searches too: type a word and press Return to select its first occurrence,
 and press \cmdkey-G for the next one. While the Preview window is in front, \cmdkey-F goes to this field.
+
+Click \mnu{Annotations} at the top of the drawer to list the annotations of the PDF file instead of the outline, by page, by
+date or by author; click one to go there. See \cref{chap:annotations}.
 
 \section{Links}\label{LinksSection}
 
@@ -3829,7 +3829,7 @@ When the window is too narrow for the whole toolbar, the buttons from \mnu{Show 
 
 \subsection{Edit Mode}
 
-Annotations are created, moved, resized and changed only in Edit Mode. Click \mnu{Edit Mode} at the left end of the annotation toolbar to turn it on; the button stays highlighted while Edit Mode is on, and the other tools are available only then. Click it again to turn Edit Mode off. Outside Edit Mode the Preview works as usual: annotations are shown, and clicking a popup note or a marked text with a comment opens its text.
+Annotations are created, moved, resized and changed only in Edit Mode. Click \mnu{Edit Mode} at the left end of the annotation toolbar to turn it on; the button stays highlighted while Edit Mode is on, and the other tools are available only then. Click it again to turn Edit Mode off. Outside Edit Mode the Preview works as usual: annotations are shown, and clicking a popup note, or the comment icon beside marked text, opens its text.
 
 When the Preview is split, both parts are in the same mode, and the tools act on the part you last clicked in.
 
@@ -3839,7 +3839,7 @@ In Edit Mode, Control-click in the Preview opens a contextual menu for annotatio
 
 \paragraph{Strikeout, Highlight and Underline.} Select one or several lines of text in the Preview, then click \mnu{Strikeout}, \mnu{Highlight} or \mnu{Underline}. When the selection spans several lines, each line becomes a separate annotation. Click an annotated line to select it, and drag to move the marked part left or right. Drag the small red box at its right end to make the marked part shorter or longer.
 
-\paragraph{Shapes, text and popups.} Click one of the other tools. If text is selected, the new annotation appears near the selection; otherwise it appears near the lower left corner of the page shown. Drag the annotation to its place, and drag the small red box at its lower right corner to resize it. Resizing turns squares into rectangles and circles into ovals; hold down \optkey\ while resizing to keep a square or a circle.
+\paragraph{Shapes, text and popups.} Click one of the other tools. If text is selected, the new annotation appears near the selection; otherwise it appears in the middle of the part of the page shown. Drag the annotation to its place, and drag the small red box at its lower right corner to resize it. Resizing turns squares into rectangles and circles into ovals; hold down \optkey\ while resizing to keep a square or a circle.
 
 \paragraph{Arrows.} An arrow starts at one corner of its bounding rectangle and ends at the opposite corner. Drag the new arrow until its tail is where the arrow should start. Then drag its head, which serves as the resize box, to where the arrow should point; the tail stays in place. To move an arrow later, first click it to select it without moving the mouse, and only then drag it. If an arrow jumps when you click it, drag it back; nothing is lost.
 
@@ -3847,7 +3847,7 @@ In Edit Mode, Control-click in the Preview opens a contextual menu for annotatio
 
 \paragraph{Popup.} This tool creates a popup note, shown as a small icon; it is often useful to drag it into the margin. Outside Edit Mode, clicking the icon displays the text of the note. In Edit Mode, \optkey-click the icon, or select it and click \mnu{Edit Text…}, to type its text. The font of this field is set in the \mnu{Preview} category of Settings and its colors in the \mnu{Themes} category; they are not saved in the PDF file.
 
-\paragraph{Comments.} Strikeouts, highlights and underlines can have a comment. Write and read it in the same way as the text of a popup note.
+\paragraph{Comments.} A strikeout, highlight or underline made in another application can have a comment, shown as a small icon beside the text. Click the icon to read the comment or, in Edit Mode, to edit it.
 
 \paragraph{Selecting and deleting.} A new square, circle, arrow, text or popup note is selected as soon as it is created. Click an annotation to select it. With an annotation selected, the \tabkey\ key selects the next one on the page. Press Delete to remove the selected annotation.
 
@@ -3863,13 +3863,13 @@ Click \mnu{Show Colors} to open the Colors panel; moving it near the bottom of t
 
 For a popup note, the color is the color of its icon.
 
-Click \mnu{Show Fonts} to open the Fonts panel. Select a Text or Bordered Text annotation and choose a font and size in the panel.
+Select a Text or Bordered Text annotation and click \mnu{Show Fonts} to choose its font and size in the Fonts panel.
 
-Each annotation tool remembers the color and font you last used with it.
+Each annotation tool remembers the color you last used with it; Text and Bordered Text also remember the font.
 
 \section{Saving Annotated PDF Files}\label{sec:saving-annotations}
 
-Typesetting replaces the PDF file with a new one, so save your annotations in a separate PDF file with \mnu{Save Annotations…} in the annotation toolbar. A Save dialog appears. It proposes the folder of the document and the document name followed by \texttt{-Annotated}: for \texttt{Fourier.tex}, or for a PDF file \texttt{Fourier.pdf} opened by itself, the name is \texttt{Fourier-Annotated.pdf}. You can change the name and the folder; the dialog proposes your last choice the next time you save annotations of the same document. When an annotated copy is opened and annotated further, the dialog proposes the next number, such as \texttt{Fourier-Annotated-2.pdf}. If a file with the name you choose exists, the dialog asks before replacing it.
+Typesetting replaces the PDF file with a new one, so save your annotations in a separate PDF file with \mnu{Save Annotations…} in the annotation toolbar. A Save dialog appears. It proposes the folder of the document and the document name followed by \texttt{-Annotated}: for \texttt{Fourier.tex}, or for a PDF file \texttt{Fourier.pdf} opened by itself, the name is \texttt{Fourier-Annotated.pdf}. You can change the name and the folder; the dialog proposes your last choice the next time you save annotations of the same document. For \texttt{Fourier-Annotated.pdf}, the dialog proposes a numbered name such as \texttt{Fourier-Annotated-2.pdf}. If a file with the name you choose exists, the dialog asks before replacing it.
 
 When \mnu{All Pages} is checked, the whole PDF file is saved, with or without annotations on each page. Uncheck it to save only the pages that have annotations; if no page has annotations, TeXShop says so and saves nothing. \mnu{All Pages} is checked when a document is opened, and your choice is kept while the document stays open.
 
@@ -3877,7 +3877,7 @@ Once the PDF file has been saved with \mnu{All Pages} checked, TeXShop saves fur
 
 \subsection{Protection Against Losing Annotations}
 
-Annotations changed since the whole PDF file was last saved are unsaved. Before TeXShop typesets the document again, closes its Preview window, closes the document, quits or reloads the PDF file when you ask it to, it asks whether to save them. \mnu{Save} opens the Save dialog; this save always writes the whole PDF file, whatever the setting of \mnu{All Pages}. \mnu{Don't Save} goes on and the changes are lost; \mnu{Cancel} stops the action. Saving with \mnu{All Pages} unchecked does not count as saving the annotations. While annotations, or the text being typed for one, are unsaved, the Preview is not reloaded when another program changes the PDF file, and TeXShop does not ask.
+Annotations changed since the whole PDF file was last saved are unsaved. Before TeXShop typesets the document again, closes its Preview window, closes the document, quits or reloads the PDF file when you ask it to, it saves them if automatic saving has started; otherwise, or if they cannot be saved, it asks whether to save them. \mnu{Save} opens the Save dialog; this save always writes the whole PDF file, whatever the setting of \mnu{All Pages}. \mnu{Don't Save} goes on and the changes are lost; \mnu{Cancel} stops the action. Saving with \mnu{All Pages} unchecked does not count as saving the annotations. While annotations, or the text being typed for one, are unsaved, the Preview is not reloaded when another program changes the PDF file, and TeXShop does not ask.
 
 Annotations taken back with Undo or Redo to how they were last saved count as saved, and TeXShop does not ask; any other Undo or Redo makes them unsaved.
 

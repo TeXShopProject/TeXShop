@@ -74,6 +74,16 @@ def inline(text, links=True):
     return ''.join(result)
 
 
+BLOCK = r'#{1,}(\s|$)|#{3,}|>|`{3,}|~{3,}|[-+*]( |$)|\d+[.)]( |$)|[-*_]{3,}\s*$'
+
+
+def item(line, number):
+    # The text of an item: another list, heading, quotation or code there is not supported.
+    if line[:1].isspace() or line.endswith('  ') or '|' in line or re.match(BLOCK, line):
+        raise ValueError(f'Unsupported block Markdown on line {number}: {line!r}')
+    return r'\item ' + inline(line)
+
+
 def markdown(text):
     output, listing, nested = [], False, False
     for number, line in enumerate(text.splitlines(), 1):
@@ -85,10 +95,7 @@ def markdown(text):
             if not nested:
                 output.append(r'\begin{itemize}')
                 nested = True
-            line = line[4:]
-            if line[:1].isspace() or line.endswith('  ') or '|' in line:
-                raise ValueError(f'Unsupported block Markdown on line {number}: {line!r}')
-            output.append(r'\item ' + inline(line))
+            output.append(item(line[4:], number))
             continue
         if nested:
             output.append(r'\end{itemize}')
@@ -107,7 +114,7 @@ def markdown(text):
             if not listing:
                 output.append(r'\begin{itemize}')
                 listing = True
-            output.append(r'\item ' + inline(line[2:]))
+            output.append(item(line[2:], number))
         elif line:
             output.append(inline(line) + '\n')
         else:

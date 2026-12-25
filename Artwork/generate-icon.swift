@@ -136,9 +136,8 @@ func png(_ pixels:Int, inset:CGFloat = 100)->Data {
 }
 let preview=png(1024)
 try preview.write(to:root.appendingPathComponent("Resources/DockIcons/framed.png"))
-try png(512).write(to:root.appendingPathComponent("website/assets/texshop.png"))
 try png(1024,inset:24).write(to:root.appendingPathComponent("Artwork/GitHub-avatar.png"))
-print("Optically centered TeX outline; Icon Composer layers, Dock icon, website icon, and avatar generated.")
+print("Optically centered TeX outline; Icon Composer layers, Dock icon and avatar generated.")
 
 let composerURL=root.appendingPathComponent("Artwork/TeXShop-6.01.icon/icon.json")
 var composer=try JSONSerialization.jsonObject(with:Data(contentsOf:composerURL)) as! [String:Any]

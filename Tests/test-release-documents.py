@@ -100,6 +100,7 @@ class ReleaseDocuments(unittest.TestCase):
     def test_unsupported_markdown_is_rejected(self):
         for text in ('[site](texshop.app)', '[site](https://example.org/a%20b)', '*emphasis*', '_emphasis_',
                      '**[site](https://texshop.app/)**', '  - nested', '- item\n    - nested', '- item\n  - nested\n    - deeper', '- item\n\n  - nested',
+                     '- item\n  - 1. ordered', '- item\n  - ### heading', '- item\n  - - deeper', '- 1. ordered', '- # heading', '- > quote',
                      '### Subheading', '1. ordered', '> quote', '```code```',
                      '| a | b |', '<!-- hidden -->', '**unclosed', 'text  ',
                      'https://example.org/{unsafe}'):

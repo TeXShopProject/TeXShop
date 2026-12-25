@@ -9,7 +9,8 @@ edge and the shadows. The Xcode target uses it under the app-icon name `TeXShop`
 `Resources/DockIcons/current.png` (the choice in `Settings › General`) and
 `Icon-preview.png` are its default appearance, 824 pixels wide on a canvas of 1024
 pixels; the icons of the help, `texshop-icon.png` and `texshop-icon-small.png`,
-come from the same picture. Export it with Icon Composer's `ictool`:
+come from the same picture. Export it with Icon Composer's `ictool`, then scale it
+to 824 pixels and center it on the canvas (228 of 240 and 76 of 80 pixels for the help):
 
 ```sh
 "/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool" \
@@ -23,7 +24,7 @@ come from the same picture. Export it with Icon Composer's `ictool`:
 # The icon of 6.00 and 6.01, with a white frame
 
 It can still be chosen in `Settings › General` (`Resources/DockIcons/framed.png`),
-and the website and the avatar use it.
+and the avatar uses it.
 
 The gray-green background and subtle relief continue the existing artwork.
 The lettering is traced from the classic round icon in
@@ -58,8 +59,7 @@ Regenerate the white-frame design on macOS 13 or later from the repository root:
 swift Artwork/generate-icon.swift
 ```
 
-The command also writes `Resources/DockIcons/framed.png`
-and the 512-pixel website icon `website/assets/texshop.png`. If a new macOS changes the icon shape, run
+The command also writes `Resources/DockIcons/framed.png`. If a new macOS changes the icon shape, run
 `python3 Artwork/trace-icon-mask.py` (Xcode 26 or later, Pillow, NumPy and SciPy)
 before the Swift command.
 
