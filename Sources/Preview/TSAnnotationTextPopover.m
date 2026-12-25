@@ -429,11 +429,8 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
         TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation:annotation];
         NSUInteger contentBefore = TSAnnotationContent(_boundDocument);
         if (![_textView.string isEqualToString:_shownText]) {
-            [before keepStyledTextOfAnnotation:annotation];
+            [before takeStyledTextOffAnnotation:annotation];
             annotation.contents = [_textView.string copy];
-            // Other apps also keep the text with its style (/RC), which PDFKit leaves as it was: they
-            // would go on showing the old text.
-            [annotation removeValueForAnnotationKey:(PDFAnnotationKey)@"/RC"];
         }
         if (!_note)
             annotation.alignment = TSAlignmentForSegment(_alignmentControl.selectedSegment);

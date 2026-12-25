@@ -71,30 +71,45 @@ static NSString *TSWithOneLineEnd(NSString *_Nullable text)
 }
 
 // The text with its style that another app wrote (/RC). PDFKit keeps it but does not give it: it is read from the
-// PDF, where the annotation is known by its text and its author, and by its place where some have the same.
-static BOOL TSHasBounds(CGPDFDictionaryRef dictionary, NSRect bounds)
+// PDF before the first change of the annotation, while the annotation is still there as the PDF has it.
+@interface TSStyledText : NSObject
+@property (nonatomic, copy, nullable) NSString *text;
+/// Several annotations of the PDF may be this one, and their styled texts differ.
+@property (nonatomic) BOOL uncertain;
+@end
+
+@implementation TSStyledText
+@end
+
+static char TSStyledTextOfPDFKey;
+
+static BOOL TSIsAtPlace(CGPDFDictionaryRef dictionary, PDFAnnotation *annotation)
 {
     CGPDFArrayRef corners = NULL;
     CGPDFReal x1 = 0, y1 = 0, x2 = 0, y2 = 0;
     if (!CGPDFDictionaryGetArray(dictionary, "Rect", &corners) || !CGPDFArrayGetNumber(corners, 0, &x1) || !CGPDFArrayGetNumber(corners, 1, &y1)
         || !CGPDFArrayGetNumber(corners, 2, &x2) || !CGPDFArrayGetNumber(corners, 3, &y2))
         return NO;
-    return fabs(MIN(x1, x2) - NSMinX(bounds)) < 0.5 && fabs(MIN(y1, y2) - NSMinY(bounds)) < 0.5
-        && fabs(MAX(x1, x2) - NSMaxX(bounds)) < 0.5 && fabs(MAX(y1, y2) - NSMaxY(bounds)) < 0.5;
+    NSRect bounds = annotation.bounds;
+    if (fabs(MIN(x1, x2) - NSMinX(bounds)) >= 0.5 || fabs(MAX(y1, y2) - NSMaxY(bounds)) >= 0.5)
+        return NO;
+    // PDFKit gives the icon of a note its own size, from the top left corner.
+    if ([annotation.type isEqualToString:@"Text"])
+        return YES;
+    return fabs(MAX(x1, x2) - NSMaxX(bounds)) < 0.5 && fabs(MIN(y1, y2) - NSMinY(bounds)) < 0.5;
 }
 
-static NSString *_Nullable TSStyledTextOfAnnotation(PDFAnnotation *annotation)
+static TSStyledText *TSStyledTextInPDF(PDFAnnotation *annotation)
 {
-    NSObject *known = [annotation valueForAnnotationKey:TSStyledTextKey];
-    if ([known isKindOfClass:NSString.class])
-        return (NSString *)known;
+    TSStyledText *result = [[TSStyledText alloc] init];
     CGPDFPageRef page = annotation.page.pageRef;
     CGPDFDictionaryRef dictionary = page != NULL ? CGPDFPageGetDictionary(page) : NULL;
     CGPDFArrayRef annotations = NULL;
     if (dictionary == NULL || !CGPDFDictionaryGetArray(dictionary, "Annots", &annotations))
-        return nil;
-    NSMutableArray<NSString *> *styles = [NSMutableArray array], *stylesHere = [NSMutableArray array];
-    NSUInteger here = 0, others = 0;
+        return result;
+    NSObject *name = [annotation valueForAnnotationKey:(PDFAnnotationKey)@"/NM"];
+    // The styled text of each that may be this one, empty where there is none.
+    NSMutableArray<NSString *> *named = [NSMutableArray array], *here = [NSMutableArray array], *elsewhere = [NSMutableArray array];
     for (size_t index = 0; index < CGPDFArrayGetCount(annotations); index++) {
         CGPDFDictionaryRef each = NULL;
         const char *type = NULL;
@@ -103,19 +118,41 @@ static NSString *_Nullable TSStyledTextOfAnnotation(PDFAnnotation *annotation)
         if (![annotation.type isEqualToString:@(type)] || !TSSame(TSStringInDictionary(each, "T") ?: @"", annotation.userName ?: @"")
             || ![TSWithOneLineEnd(TSStringInDictionary(each, "Contents")) isEqualToString:TSWithOneLineEnd(annotation.contents)])
             continue;
-        NSString *styled = TSStringInDictionary(each, "RC");
-        BOOL atPlace = TSHasBounds(each, annotation.bounds);
-        if (atPlace)
-            here++;
-        else
-            others++;
-        if (styled != nil)
-            [atPlace ? stylesHere : styles addObject:styled];
+        NSString *styled = TSStringInDictionary(each, "RC") ?: @"";
+        if ([name isKindOfClass:NSString.class] && [(NSString *)name isEqualToString:TSStringInDictionary(each, "NM") ?: @""])
+            [named addObject:styled];
+        [TSIsAtPlace(each, annotation) ? here : elsewhere addObject:styled];
     }
-    // Where it cannot be told which one is this annotation, none: never the style of another.
-    if (here > 0)
-        return here == 1 ? stylesHere.firstObject : nil;
-    return others == 1 ? styles.firstObject : nil;
+    NSArray<NSString *> *candidates = named.count == 1 ? named : here;
+    NSSet<NSString *> *different = [NSSet setWithArray:candidates];
+    if (different.count == 1)
+        result.text = candidates.firstObject.length > 0 ? candidates.firstObject : nil;
+    else if (different.count > 1)
+        result.uncertain = YES;
+    else
+        result.uncertain = [NSSet setWithArray:elsewhere].count > ([elsewhere containsObject:@""] ? 1 : 0);
+    return result;
+}
+
+static TSStyledText *TSStyledTextOfAnnotation(PDFAnnotation *annotation)
+{
+    TSStyledText *known = objc_getAssociatedObject(annotation, &TSStyledTextOfPDFKey);
+    if (known == nil) {
+        known = TSStyledTextInPDF(annotation);
+        objc_setAssociatedObject(annotation, &TSStyledTextOfPDFKey, known, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return known;
+}
+
+static void TSSetStyledText(PDFAnnotation *annotation, NSString *_Nullable text)
+{
+    TSStyledText *now = [[TSStyledText alloc] init];
+    now.text = text;
+    objc_setAssociatedObject(annotation, &TSStyledTextOfPDFKey, now, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (text != nil)
+        [annotation setValue:text forAnnotationKey:TSStyledTextKey];
+    else
+        [annotation removeValueForAnnotationKey:TSStyledTextKey];
 }
 
 @interface TSAnnotationLook ()
@@ -141,6 +178,8 @@ static NSString *_Nullable TSStyledTextOfAnnotation(PDFAnnotation *annotation)
 + (instancetype)lookOfAnnotation:(PDFAnnotation *)annotation
 {
     TSAnnotationLook *look = [[TSAnnotationLook alloc] init];
+    // Read before any change: the annotation is known by its place in the PDF.
+    (void)TSStyledTextOfAnnotation(annotation);
     look.bounds = annotation.bounds;
     look.line = TSIsLine(annotation);
     if (look.line) {
@@ -165,9 +204,13 @@ static NSString *_Nullable TSStyledTextOfAnnotation(PDFAnnotation *annotation)
     return look;
 }
 
-- (void)keepStyledTextOfAnnotation:(PDFAnnotation *)annotation
+- (void)takeStyledTextOffAnnotation:(PDFAnnotation *)annotation
 {
-    self.styledText = TSStyledTextOfAnnotation(annotation);
+    TSStyledText *styled = TSStyledTextOfAnnotation(annotation);
+    self.styledText = styled.text;
+    if (styled.uncertain)
+        TSAnnotationNoteLoss(annotation.page.document);
+    TSSetStyledText(annotation, nil);
 }
 
 - (BOOL)isEqualToLook:(TSAnnotationLook *)other
@@ -406,12 +449,8 @@ static void TSApplyChange(TSAnnotationChange *record, BOOL after)
     if (document == nil)
         return;
     [(after ? record.after : record.before) applyToAnnotation:record.annotation];
-    if (record.before.styledText != nil) {
-        if (after)
-            [record.annotation removeValueForAnnotationKey:TSStyledTextKey];
-        else
-            [record.annotation setValue:record.before.styledText forAnnotationKey:TSStyledTextKey];
-    }
+    if (record.before.styledText != nil)
+        TSSetStyledText(record.annotation, after ? nil : record.before.styledText);
     record.annotation.modificationDate = after ? record.dateAfter : record.dateBefore;
     TSAnnotationRestoreContent(document, after ? record.contentAfter : record.contentBefore);
     [TSViewFor(record.view) annotationHistoryShow:record.annotation];

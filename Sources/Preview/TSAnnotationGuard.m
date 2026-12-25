@@ -89,6 +89,16 @@ void TSAnnotationRestoreContent(PDFDocument *model, NSUInteger content)
     [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:model];
 }
 
+void TSAnnotationNoteLoss(PDFDocument *model)
+{
+    TSAnnotationState *state = TSStateOf(model, YES);
+    if (state == nil)
+        return;
+    // A save started before the edit does not count either.
+    state.savedGeneration = state.editGeneration;
+    state.savedContent = NSNotFound;
+}
+
 NSUInteger TSAnnotationEditGeneration(PDFDocument *model)
 {
     return TSStateOf(model, NO).editGeneration;

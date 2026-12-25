@@ -17,8 +17,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// quadrilateral of a markup, the text, its alignment, the colors and the font.
 @interface TSAnnotationLook : NSObject
 + (instancetype)lookOfAnnotation:(PDFAnnotation *)annotation;
-/// Another app may also keep the text with its style (/RC), which goes when the text is changed here: Undo puts it back.
-- (void)keepStyledTextOfAnnotation:(PDFAnnotation *)annotation;
+/// Another app may also keep the text with its style (/RC), and would go on showing the old text: it goes when the text
+/// is changed here, and Undo puts it back. Where it cannot be told which one it was, the PDF counts as changed until it is saved.
+- (void)takeStyledTextOffAnnotation:(PDFAnnotation *)annotation;
 - (BOOL)isEqualToLook:(nullable TSAnnotationLook *)other;
 /// Only the bounds differ.
 - (BOOL)differsOnlyInPlaceFrom:(TSAnnotationLook *)other;

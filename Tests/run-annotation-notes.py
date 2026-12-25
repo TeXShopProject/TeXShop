@@ -21,14 +21,18 @@ MUTATIONS = {
     'double-click-closes': (KIT, '[theEvent clickCount] > 1 || ', ''),
     'double-click-is-outside': (POPOVER, ' && event.clickCount < 2', ''),
     'stays-while-scrolling': (POPOVER, '    if (readOnly)\n        [self followPlaceInView:view];\n', ''),
-    'styled-text-of-another': (HISTORY, 'BOOL atPlace = TSHasBounds(each, annotation.bounds);', 'BOOL atPlace = YES;'),
-    'styled-text-of-the-first': (HISTORY, 'return here == 1 ? stylesHere.firstObject : nil;', 'return stylesHere.firstObject;'),
+    'styled-text-of-another': (HISTORY, '[TSIsAtPlace(each, annotation) ? here : elsewhere addObject:styled];', '[here addObject:styled];'),
+    'styled-text-of-the-first': (HISTORY, '    if (different.count == 1)\n', '    if (different.count > 0)\n'),
     'closes-when-settling': (POPOVER, 'fabs(NSMinX(now) - NSMinX(_notePlace)) < 1', 'NO'),
     'reads-without-window': (POPOVER, 'view.window == nil || ', ''),
-    'styled-text-not-undone': (POPOVER, '            [before keepStyledTextOfAnnotation:annotation];\n', ''),
+    'styled-text-not-undone': (HISTORY, '    self.styledText = styled.text;\n', ''),
     'reading-writes': (POPOVER, '    if (_readOnly)\n        return NO;\n', ''),
     'reading-editable': (POPOVER, '    _textView.editable = !readOnly;', '    _textView.editable = YES;'),
-    'styled-text-stays': (POPOVER, '            [annotation removeValueForAnnotationKey:(PDFAnnotationKey)@"/RC"];\n', ''),
+    'styled-text-stays': (HISTORY, '    TSSetStyledText(annotation, nil);\n', ''),
+    'name-ignored': (HISTORY, 'named.count == 1 ? named : here', 'here'),
+    'note-size-compared': (HISTORY, '    if ([annotation.type isEqualToString:@"Text"])\n        return YES;\n', ''),
+    'loss-counts-as-saved': (HISTORY, '        TSAnnotationNoteLoss(annotation.page.document);\n', '        ;\n'),
+    'read-after-the-move': (HISTORY, '    (void)TSStyledTextOfAnnotation(annotation);\n', ''),
     'note-alignment': (POPOVER, '        if (!_note)\n            annotation.alignment', '        annotation.alignment'),
     'system-style': (POPOVER, 'style.font ?: ', ''),
     'style-not-live': (POPOVER, '    if (self.shown && _note)\n        [self updateStyle];\n', ''),
@@ -217,20 +221,25 @@ int main(int argc, const char **argv) { @autoreleasepool {
     NSMutableString *file = [NSMutableString stringWithString:@"%PDF-1.7\n"];
     NSMutableArray<NSNumber *> *offsets = [NSMutableArray array];
     for (NSString *object in @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R]/Count 1>>",
-                               @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots[4 0 R 5 0 R 6 0 R 7 0 R]>>",
+                               @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots[4 0 R 5 0 R 6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R]>>",
                                @"<</Type/Annot/Subtype/Text/Rect[100 500 124 524]/T(Uwe)/Contents(old)/RC(<body><p>old</p></body>)>>",
                                // Another of the same text and author, without a style.
                                @"<</Type/Annot/Subtype/Text/Rect[300 500 324 524]/T(Uwe)/Contents(old)>>",
                                // Two that cannot be told apart, with a style each.
                                @"<</Type/Annot/Subtype/Text/Rect[400 500 424 524]/T(Uwe)/Contents(same)/RC(<body><p>one</p></body>)>>",
-                               @"<</Type/Annot/Subtype/Text/Rect[400 500 424 524]/T(Uwe)/Contents(same)/RC(<body><p>two</p></body>)>>"]) {
+                               @"<</Type/Annot/Subtype/Text/Rect[400 500 424 524]/T(Uwe)/Contents(same)/RC(<body><p>two</p></body>)>>",
+                               // Two at one place with a name each, and two with an icon of another size.
+                               @"<</Type/Annot/Subtype/Text/Rect[200 300 224 324]/T(Uwe)/Contents(named)/NM(C)/RC(<body><p>c</p></body>)>>",
+                               @"<</Type/Annot/Subtype/Text/Rect[200 300 224 324]/T(Uwe)/Contents(named)/NM(D)/RC(<body><p>d</p></body>)>>",
+                               @"<</Type/Annot/Subtype/Text/Rect[50 200 70 220]/T(Uwe)/Contents(small)/RC(<body><p>e</p></body>)>>",
+                               @"<</Type/Annot/Subtype/Text/Rect[150 200 170 220]/T(Uwe)/Contents(small)/RC(<body><p>f</p></body>)>>"]) {
         [offsets addObject:@(file.length)];
         [file appendFormat:@"%lu 0 obj\n%@\nendobj\n", (unsigned long)offsets.count, object];
     }
     NSUInteger table = file.length;
-    [file appendString:@"xref\n0 8\n0000000000 65535 f \n"];
+    [file appendString:@"xref\n0 12\n0000000000 65535 f \n"];
     for (NSNumber *offset in offsets) [file appendFormat:@"%010lu 00000 n \n", offset.unsignedLongValue];
-    [file appendFormat:@"trailer\n<</Size 8/Root 1 0 R>>\nstartxref\n%lu\n%%%%EOF\n", (unsigned long)table];
+    [file appendFormat:@"trailer\n<</Size 12/Root 1 0 R>>\nstartxref\n%lu\n%%%%EOF\n", (unsigned long)table];
     PDFDocument *foreign = [[PDFDocument alloc] initWithData:[file dataUsingEncoding:NSISOLatin1StringEncoding]];
     view.document = foreign;
     view->undo = [NSUndoManager new];
@@ -243,14 +252,40 @@ int main(int argc, const char **argv) { @autoreleasepool {
     popover.textView.string = @"other";
     [popover finishWithReason:TSAnnotationTextFinishCommit];
     [view->undo undo];
-    Check(twin != theirs && [twin.contents isEqualToString:@"old"] && styles() == 3, @"Undo gives a note no styled text of another");
-    PDFAnnotation *second = [foreign pageAtIndex:0].annotations[3];
+    Check(twin != theirs && [twin.contents isEqualToString:@"old"] && styles() == 7 && !TSAnnotationIsDirty(foreign), @"Undo gives a note no styled text of another");
+    NSArray<PDFAnnotation *> *all = [[foreign pageAtIndex:0].annotations copy];
+    BOOL (^has)(NSString *) = ^BOOL(NSString *text) { return [[[NSString alloc] initWithData:foreign.dataRepresentation encoding:NSISOLatin1StringEncoding] containsString:[NSString stringWithFormat:@"<p>%@</p>", text]]; };
+    void (^write)(PDFAnnotation *) = ^(PDFAnnotation *annotation) {
+        [popover showForAnnotation:annotation inView:view relativeToView:view];
+        popover.textView.string = @"other";
+        [popover finishWithReason:TSAnnotationTextFinishCommit];
+    };
+    write(all[5]);
+    Check(has(@"c") && !has(@"d"), @"the styled text of the note written goes, not that of the other at its place");
+    [view->undo undo];
+    Check(has(@"c") && has(@"d") && !TSAnnotationIsDirty(foreign), @"a note is known by its name");
+    write(all[7]);
+    Check(has(@"e") && !has(@"f"), @"only the note written loses its styled text");
+    [view->undo undo];
+    Check(has(@"e") && has(@"f") && !TSAnnotationIsDirty(foreign), @"a note is known by its corner, whatever the size of its icon");
+    // The first is moved onto the other before it is written.
+    NSRect was = all[6].bounds;
+    (void)[TSAnnotationLook lookOfAnnotation:all[6]];
+    all[6].bounds = all[7].bounds;
+    write(all[6]);
+    [view->undo undo];
+    all[6].bounds = was;
+    Check(has(@"e") && has(@"f") && !TSAnnotationIsDirty(foreign), @"a note is known by where it was in the PDF");
+    PDFAnnotation *second = all[3];
     [popover showForAnnotation:second inView:view relativeToView:view];
     popover.textView.string = @"other";
     [popover finishWithReason:TSAnnotationTextFinishCommit];
     [view->undo undo];
-    Check([second.contents isEqualToString:@"same"] && styles() == 2, @"where it cannot be told whose it is, no styled text comes back");
-    for (PDFAnnotation *each in @[[foreign pageAtIndex:0].annotations[2], second]) [[foreign pageAtIndex:0] removeAnnotation:each];
+    Check([second.contents isEqualToString:@"same"] && styles() == 6, @"where it cannot be told whose it is, no styled text comes back");
+    Check(TSAnnotationIsDirty(foreign) && !TSAnnotationMayDiscard(foreign, TSAnnotationTokenNone), @"and the PDF is not as it was saved");
+    TSAnnotationNoteFullSave(foreign, TSAnnotationEditGeneration(foreign));
+    Check(!TSAnnotationIsDirty(foreign), @"until it is saved");
+    for (PDFAnnotation *each in [all subarrayWithRange:NSMakeRange(2, 6)]) [[foreign pageAtIndex:0] removeAnnotation:each];
     [popover showForAnnotation:theirs inView:view relativeToView:view];
     popover.textView.string = @"new";
     [popover finishWithReason:TSAnnotationTextFinishCommit];
@@ -299,7 +334,9 @@ def main():
         result = subprocess.run([str(p / 'probe')], timeout=60, capture_output=True, text=True,
                                 env={'TMPDIR': folder, 'HOME': folder, 'CFFIXED_USER_HOME': folder, 'PATH': '/usr/bin:/bin'})
         print(result.stdout, end=''); print(result.stderr[-800:], end='', file=sys.stderr)
-        return 0 if result.returncode == 0 else 1
+        if result.returncode < 0:
+            print(f'CRASHED: signal {-result.returncode}'); return 2
+        return min(result.returncode, 1)
 
 if __name__ == '__main__':
     sys.exit(main())
