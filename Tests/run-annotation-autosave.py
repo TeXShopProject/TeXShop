@@ -15,7 +15,7 @@ production TSAnnotationAutosaver.m and TSAnnotationGuard.m, real PDFs and a priv
 """
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-import subprocess, sys, tempfile
+import os, subprocess, sys, tempfile
 from source_tree import include_args
 
 root = Path(__file__).resolve().parents[1]
@@ -371,6 +371,8 @@ def run(name=None):
         (tmp / 'test.m').write_text(PROGRAM, encoding='utf-8')
         for folder in ('files', 'volume'):
             (tmp / folder).mkdir()
+            # In /tmp a file would get a group the user is not in, and lose permissions of it.
+            os.chown(tmp / folder, -1, os.getgid())
         subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-I', str(root / 'Tests'), *include_args(root),
                         *[str(tmp / n) for n in ('test.m', SAVER.name, GUARD.name)], '-o', str(tmp / 'test')], check=True)
         subprocess.run(['hdiutil', 'create', '-quiet', '-size', '2m', '-fs', 'HFS+', '-volname', 'TeXShopTest', '-o', str(tmp / 'v.dmg')], check=True)
