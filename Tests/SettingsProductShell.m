@@ -758,9 +758,9 @@ int main(int argc,char **argv){@autoreleasepool{
   NSData *standard=[picture() TIFFRepresentation];
   NSArray<NSString *> *colorKeys=@[@"Gray-Green (Default)",@"Gold",@"Copper",@"Rose",@"Oxblood",@"Plum",@"Ink Blue",@"Chalkboard"];
   NSMenu *(^colorMenu)(void)=^{return (NSMenu *)[dock performSelector:@selector(colorMenu)];};
-  Check(colorMenu().numberOfItems==8 && colorMenu().itemArray[0].state==NSControlStateValueOn,@"The menu offers eight colors and marks the standard one");
+  Check(colorMenu().numberOfItems==(NSInteger)colorKeys.count && colorMenu().itemArray[0].state==NSControlStateValueOn,@"The menu offers every color and marks the standard one");
   NSMutableSet *pictures=[NSMutableSet set];
-  for(NSUInteger index=0;index<8;index++){
+  for(NSUInteger index=0;index<colorKeys.count;index++){
    NSMenuItem *item=colorMenu().itemArray[index];
    NSString *title=[fixture localizedStringForKey:colorKeys[index] value:nil table:@"SettingsDock"];
    Check([item.title isEqual:title] && item.image.representations.count>0,@"Each color has its name and picture");
@@ -782,7 +782,7 @@ int main(int argc,char **argv){@autoreleasepool{
    Check([dockButtons[5].toolTip hasPrefix:index?title:[fixture localizedStringForKey:@"Current (Default)" value:nil table:@"SettingsDock"]],@"The button names the chosen color");
    for(NSMenuItem *other in colorMenu().itemArray)Check((other.state==NSControlStateValueOn)==(other.tag==(NSInteger)index),@"Exactly the chosen color is marked");
   }
-  Check(pictures.count==8,@"The pictures of the colors differ");
+  Check(pictures.count==colorKeys.count,@"The pictures of the colors differ");
   // The color stays chosen while an earlier icon is shown, and a new application or style draws it again.
   [dockButtons[3] performClick:nil];Check([dock valueForKey:@"activationObserver"]==nil,@"An earlier icon does not follow the icon style");
   [dockButtons[5] performClick:nil];
