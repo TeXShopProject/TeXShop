@@ -103,17 +103,18 @@ MUTATIONS = {
     'band-change-not-placed': ('TSDocument-AnnotationBar.m', '            TSPreviewViewDidLayout(part);\n', '            ;\n'),
     # The window closing takes the bar off without placing the Preview again: a band stays under the toolbar (Issue #92).
     'close-band-not-placed': ('TSDocument-AnnotationBar.m',
-        '    [self keepPreviewPlaceInWindow:attached followingBar:NO while:^{\n        [self placeAnnotationBarInWindow:nil pane:nil];\n    }];\n}\n',
+        '    [self keepPreviewPlaceInWindow:attached changed:NO while:^{\n        [self placeAnnotationBarInWindow:nil pane:nil];\n    }];\n}\n',
         '    [self placeAnnotationBarInWindow:nil pane:nil];\n}\n'),
     # Issue #123: the text stays where it is in the window, but for the beginning and a top and a bottom part.
-    'text-moves-with-bar': ('TSDocument-AnnotationBar.m', '    kept.follows = follows || kept.atTop;\n', '    kept.follows = YES;\n'),
-    'beginning-covered': ('TSDocument-AnnotationBar.m', ' [part.visiblePages containsObject:firstPage] && TSPreviewPaneIsAtTop(part);\n', ' NO;\n'),
-    'beginning-partly-covered': ('TSDocument-AnnotationBar.m', '    if (kept.atTop)\n        TSPreviewPaneScrollToTop(part);\n', ''),
-    'switch-moves-text': ('TSDocument-AnnotationBar.m', 'followingBar:YES while:', 'followingBar:NO while:'),
+    'text-moves-with-bar': ('TSDocument-AnnotationBar.m', '? TSAnnotationBarKeepsPartTop : TSAnnotationBarKeepsText;', '? TSAnnotationBarKeepsPartTop : TSAnnotationBarKeepsPartTop;'),
+    'beginning-covered': ('TSDocument-AnnotationBar.m', ' [part.visiblePages containsObject:firstPage] && TSPreviewPaneIsAtTop(part);', ' NO;'),
+    'beginning-partly-covered': ('TSDocument-AnnotationBar.m', '            if (kept.atTop)\n                TSPreviewPaneScrollToTop(part);\n', ''),
+    'switch-moves-text': ('TSDocument-AnnotationBar.m', 'windowChanged ? TSAnnotationBarKeepsSeenTop', 'windowChanged ? TSAnnotationBarKeepsText'),
+    'switch-moves-text-magnified': ('TSDocument-AnnotationBar.m', 'windowChanged ? TSAnnotationBarKeepsSeenTop', 'windowChanged ? TSAnnotationBarKeepsPartTop'),
     'any-page-top-moves': ('TSDocument-AnnotationBar.m', ' [part.visiblePages containsObject:firstPage] &&', ''),
-    'top-part-to-the-limit': ('TSDocument-AnnotationBar.m', 'kept.atTop = !follows && firstPage', 'kept.atTop = firstPage'),
-    'top-part-covered': ('TSDocument-AnnotationBar.m', '    kept.follows = follows || kept.atTop;\n', '    kept.follows = kept.atTop;\n'),
-    'second-part-moves': ('TSDocument-AnnotationBar.m', 'TSAnnotationBarPlaceOfPart(second, follows || keepShares)', 'TSAnnotationBarPlaceOfPart(second, YES)'),
+    'top-part-to-the-limit': ('TSDocument-AnnotationBar.m', '            TSPreviewPaneRestore(part, kept.place);\n', '            TSPreviewPaneRestore(part, kept.place);\n            if (kept.atTop)\n                TSPreviewPaneScrollToTop(part);\n'),
+    'top-part-covered': ('TSDocument-AnnotationBar.m', 'keepShares ? TSAnnotationBarKeepsPartTop :', 'keepShares ? TSAnnotationBarKeepsText :'),
+    'second-part-moves': ('TSDocument-AnnotationBar.m', '(second, keeping)', '(second, TSAnnotationBarKeepsPartTop)'),
     'keeper-ignores-pane-band': ('TSPreviewScrollerKeeper.m', '        band += fmax(0, up.additionalSafeAreaInsets.top);\n', ''),
 }
 
@@ -210,6 +211,7 @@ stub_view = r'''#import <Cocoa/Cocoa.h>
 @property (strong) NSMutableArray<NSString *> *commands;
 - (void)applyAnnotationEditMode:(BOOL)edit;
 - (PDFAnnotation *)selectedAnnotationForEditing;
+- (NSPoint)readableTopInWindow;
 @end
 '''
 
@@ -261,6 +263,14 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 - (instancetype)initWithFrame:(NSRect)frame { if ((self = [super initWithFrame:frame])) _commands = [NSMutableArray array]; return self; }
 - (void)applyAnnotationEditMode:(BOOL)edit { self.applied++; self.editModeValue = edit; }
 - (PDFAnnotation *)selectedAnnotationForEditing { return self.selected; }
+// As in MyPDFKitView.m.
+- (NSPoint)readableTopInWindow {
+    NSClipView *clip = self.documentView.enclosingScrollView.contentView;
+    NSPoint edge = TSPreviewPaneWindowEdge(self);
+    if (!clip) return edge;
+    NSRect seen = [clip convertRect:TSDocumentWindowRectBelowToolbar(clip, clip.bounds) toView:nil];
+    return NSIsEmptyRect(seen) ? edge : NSMakePoint(edge.x, NSMaxY(seen));
+}
 - (void)record:(SEL)s { [self.commands addObject:NSStringFromSelector(s)]; if (self.selectOnCommand) self.selected = self.selectOnCommand; }
 - (void)strikeoutAnnotation:(id)s { [self record:_cmd]; }   - (void)highlightAnnotation:(id)s { [self record:_cmd]; }
 - (void)underlineAnnotation:(id)s { [self record:_cmd]; }   - (void)squareAnnotation:(id)s { [self record:_cmd]; }
@@ -811,12 +821,12 @@ static void TestKeepsPlace(void) {
         Check(fabs(HeightOf(first, 550) - beginning) < 1.5, [NSString stringWithFormat:@"%@: the beginning comes back (%.1f)", name, HeightOf(first, 550) - beginning]);
 
         // The Preview goes to another window and back with the bar: the text does not go up a little each time.
-        if (!split) {
+        for (NSNumber *scale in split ? @[] : @[@1, @1.5]) {
             NSWindow *other = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1000, 700) styleMask:preview.styleMask backing:NSBackingStoreBuffered defer:NO];
             other.releasedWhenClosed = NO;
             other.toolbar = [[NSToolbar alloc] initWithIdentifier:@"other"];
             document.oneWindow = other;
-            first.scaleFactor = 1;
+            first.scaleFactor = scale.doubleValue;
             ScrollTo(first, 600);
             [document showAnnotationBar];
             RunLoop();
@@ -835,7 +845,7 @@ static void TestKeepsPlace(void) {
                 [document annotationBarFollowWindowChange];
                 RunLoop();
                 Check(document.annotationBar.attachedWindow == to && fabs(HeightOf(first, 400) - start) < 1.5,
-                      [NSString stringWithFormat:@"the text stays when the Preview changes its window with the bar, %d (%.1f)", times, HeightOf(first, 400) - start]);
+                      [NSString stringWithFormat:@"the text stays when the Preview changes its window with the bar at %@, %d (%.1f)", scale, times, HeightOf(first, 400) - start]);
             }
             [document hideAnnotationBar];
             [other close];
