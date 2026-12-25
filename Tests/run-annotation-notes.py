@@ -23,6 +23,7 @@ MUTATIONS = {
     'stays-while-scrolling': (POPOVER, '    if (readOnly)\n        [self followPlaceInView:view];\n', ''),
     'closes-when-settling': (POPOVER, 'fabs(NSMinX(now) - NSMinX(_notePlace)) < 1', 'NO'),
     'reads-without-window': (POPOVER, 'view.window == nil || ', ''),
+    'near-is-the-same': (HISTORY, 'TSSamePlace = 0.01', 'TSSamePlace = 0.5'),
     'styled-text-of-the-first': (HISTORY, '            index = [found indexGreaterThanIndex:index];\n', '            ;\n'),
     'styled-text-of-another': (HISTORY, 'found.count == 0 || found.count != together.count', 'found.count == 0'),
     'loss-counts-as-saved': (HISTORY, '        TSAnnotationNoteLoss(annotation.page.document);\n', '        ;\n'),
@@ -216,28 +217,31 @@ int main(int argc, const char **argv) { @autoreleasepool {
     [popover finishWithReason:TSAnnotationTextFinishCommit];
     Check([below.contents isEqualToString:@"new text"] && below.alignment == alignment, @"the text is written, the alignment is not");
     // A note of another app, which has its text twice: plain and with a style.
-    NSMutableString *file = [NSMutableString stringWithString:@"%PDF-1.7\n"];
-    NSMutableArray<NSNumber *> *offsets = [NSMutableArray array];
-    for (NSString *object in @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R]/Count 1>>",
-                               @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots[4 0 R 5 0 R 6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R]>>",
-                               @"<</Type/Annot/Subtype/Text/Rect[100 500 124 524]/T(Uwe)/Contents(old)/RC(<body><p>old</p></body>)>>",
-                               // Another of the same text and author, without a style.
-                               @"<</Type/Annot/Subtype/Text/Rect[300 500 324 524]/T(Uwe)/Contents(old)>>",
-                               // Two that cannot be told apart, with a style each.
-                               @"<</Type/Annot/Subtype/Text/Rect[400 500 424 524]/T(Uwe)/Contents(same)/RC(<body><p>one</p></body>)>>",
-                               @"<</Type/Annot/Subtype/Text/Rect[400 500 424 524]/T(Uwe)/Contents(same)/RC(<body><p>two</p></body>)>>",
-                               // Two at one place with a name each, and two with an icon of another size.
-                               @"<</Type/Annot/Subtype/Text/Rect[200 300 224 324]/T(Uwe)/Contents(named)/NM(C)/RC(<body><p>c</p></body>)>>",
-                               @"<</Type/Annot/Subtype/Text/Rect[200 300 224 324]/T(Uwe)/Contents(named)/NM(D)/RC(<body><p>d</p></body>)>>",
-                               @"<</Type/Annot/Subtype/Text/Rect[50 200 70 220]/T(Uwe)/Contents(small)/RC(<body><p>e</p></body>)>>",
-                               @"<</Type/Annot/Subtype/Text/Rect[150 200 170 220]/T(Uwe)/Contents(small)/RC(<body><p>f</p></body>)>>"]) {
-        [offsets addObject:@(file.length)];
-        [file appendFormat:@"%lu 0 obj\n%@\nendobj\n", (unsigned long)offsets.count, object];
-    }
-    NSUInteger table = file.length;
-    [file appendString:@"xref\n0 12\n0000000000 65535 f \n"];
-    for (NSNumber *offset in offsets) [file appendFormat:@"%010lu 00000 n \n", offset.unsignedLongValue];
-    [file appendFormat:@"trailer\n<</Size 12/Root 1 0 R>>\nstartxref\n%lu\n%%%%EOF\n", (unsigned long)table];
+    NSArray<NSString *> *objects = @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+                                    @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots[4 0 R 5 0 R 6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R]>>",
+                                    @"<</Type/Annot/Subtype/Text/Rect[100 500 124 524]/T(Uwe)/Contents(old)/RC(<body><p>old</p></body>)>>",
+                                    // Another of the same text and author, without a style.
+                                    @"<</Type/Annot/Subtype/Text/Rect[300 500 324 524]/T(Uwe)/Contents(old)>>",
+                                    // Two that cannot be told apart, with a style each.
+                                    @"<</Type/Annot/Subtype/Text/Rect[400 500 424 524]/T(Uwe)/Contents(same)/RC(<body><p>one</p></body>)>>",
+                                    @"<</Type/Annot/Subtype/Text/Rect[400 500 424 524]/T(Uwe)/Contents(same)/RC(<body><p>two</p></body>)>>",
+                                    // Two at one place with a name each, and two with an icon of another size.
+                                    @"<</Type/Annot/Subtype/Text/Rect[200 300 224 324]/T(Uwe)/Contents(named)/NM(C)/RC(<body><p>c</p></body>)>>",
+                                    @"<</Type/Annot/Subtype/Text/Rect[200 300 224 324]/T(Uwe)/Contents(named)/NM(D)/RC(<body><p>d</p></body>)>>",
+                                    @"<</Type/Annot/Subtype/Text/Rect[50 200 70 220]/T(Uwe)/Contents(small)/RC(<body><p>e</p></body>)>>",
+                                    @"<</Type/Annot/Subtype/Text/Rect[150 200 170 220]/T(Uwe)/Contents(small)/RC(<body><p>f</p></body>)>>"];
+    NSString *(^pdfOf)(NSArray<NSString *> *) = ^NSString *(NSArray<NSString *> *parts) {
+        NSMutableString *written = [NSMutableString stringWithString:@"%PDF-1.7\n"], *table = [NSMutableString string];
+        for (NSUInteger i = 0; i < parts.count; i++) {
+            [table appendFormat:@"%010lu 00000 n \n", (unsigned long)written.length];
+            [written appendFormat:@"%lu 0 obj\n%@\nendobj\n", (unsigned long)i + 1, parts[i]];
+        }
+        NSUInteger at = written.length;
+        [written appendFormat:@"xref\n0 %lu\n0000000000 65535 f \n%@trailer\n<</Size %lu/Root 1 0 R>>\nstartxref\n%lu\n%%%%EOF\n",
+         (unsigned long)parts.count + 1, table, (unsigned long)parts.count + 1, (unsigned long)at];
+        return written;
+    };
+    NSString *file = pdfOf(objects);
     PDFDocument *foreign = [[PDFDocument alloc] initWithData:[file dataUsingEncoding:NSISOLatin1StringEncoding]];
     view.document = foreign;
     view->undo = [NSUndoManager new];
@@ -311,10 +315,20 @@ int main(int argc, const char **argv) { @autoreleasepool {
     Check(TSAnnotationIsDirty(again) && !TSAnnotationMayDiscard(again, TSAnnotationTokenNone), @"what Undo cannot bring back is not counted as saved");
     TSAnnotationNoteFullSave(again, TSAnnotationEditGeneration(again));
     Check(!TSAnnotationIsDirty(again), @"until it is saved");
+    // Three alike, each less than half a point from the next.
+    NSMutableArray<NSString *> *nearObjects = [objects mutableCopy];
+    nearObjects[3] = [objects[5] stringByReplacingOccurrencesOfString:@"400 500 424 524" withString:@"399.625 500 423.625 524"];
+    nearObjects[6] = [objects[6] stringByReplacingOccurrencesOfString:@"400 500 424 524" withString:@"400.25 500 424.25 524"];
+    PDFDocument *near = [[PDFDocument alloc] initWithData:[pdfOf(nearObjects) dataUsingEncoding:NSISOLatin1StringEncoding]];
+    view.document = near;
+    write([near pageAtIndex:0].annotations[3]);
+    [view->undo undo];
+    Check([[[NSString alloc] initWithData:near.dataRepresentation encoding:NSISOLatin1StringEncoding] containsString:@"<p>two</p>"] && !TSAnnotationIsDirty(near), @"a note is told from others close to it");
     // One of two alike whose text PDFKit cannot read: it is not known which is which.
-    NSString *unread = [file stringByReplacingOccurrencesOfString:@"/Contents(same)/RC(<body><p>one" withString:@"/Contents 12 0 R/RC(<body><p>one"];
-    NSUInteger tableAt = [unread rangeOfString:@"xref\n"].location;
-    unread = [[unread substringToIndex:tableAt] stringByAppendingString:@"12 0 obj\n<</Length 4>>\nstream\nsame\nendstream\nendobj\ntrailer\n<</Size 13/Root 1 0 R>>\n%%EOF\n"];
+    NSMutableArray<NSString *> *unreadObjects = [objects mutableCopy];
+    unreadObjects[5] = [objects[5] stringByReplacingOccurrencesOfString:@"/Contents(same)" withString:@"/Contents 12 0 R"];
+    [unreadObjects addObject:@"<</Length 4>>\nstream\nsame\nendstream"];
+    NSString *unread = pdfOf(unreadObjects);
     PDFDocument *odd = [[PDFDocument alloc] initWithData:[unread dataUsingEncoding:NSISOLatin1StringEncoding]];
     view.document = odd;
     PDFAnnotation *late = [odd pageAtIndex:0].annotations[3];

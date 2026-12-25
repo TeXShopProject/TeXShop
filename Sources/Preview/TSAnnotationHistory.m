@@ -83,6 +83,9 @@ static NSString *TSWithOneLineEnd(NSString *_Nullable text)
 
 static char TSStyledTextOfPDFKey;
 
+// PDFKit gives the place as the PDF has it.
+static const CGFloat TSSamePlace = 0.01;
+
 static BOOL TSIsAtPlace(CGPDFDictionaryRef dictionary, PDFAnnotation *annotation)
 {
     CGPDFArrayRef corners = NULL;
@@ -91,12 +94,12 @@ static BOOL TSIsAtPlace(CGPDFDictionaryRef dictionary, PDFAnnotation *annotation
         || !CGPDFArrayGetNumber(corners, 2, &x2) || !CGPDFArrayGetNumber(corners, 3, &y2))
         return NO;
     NSRect bounds = annotation.bounds;
-    if (fabs(MIN(x1, x2) - NSMinX(bounds)) >= 0.5 || fabs(MAX(y1, y2) - NSMaxY(bounds)) >= 0.5)
+    if (fabs(MIN(x1, x2) - NSMinX(bounds)) >= TSSamePlace || fabs(MAX(y1, y2) - NSMaxY(bounds)) >= TSSamePlace)
         return NO;
     // PDFKit gives the icon of a note its own size, from the top left corner.
     if ([annotation.type isEqualToString:@"Text"])
         return YES;
-    return fabs(MAX(x1, x2) - NSMaxX(bounds)) < 0.5 && fabs(MIN(y1, y2) - NSMinY(bounds)) < 0.5;
+    return fabs(MAX(x1, x2) - NSMaxX(bounds)) < TSSamePlace && fabs(MIN(y1, y2) - NSMinY(bounds)) < TSSamePlace;
 }
 
 static BOOL TSIsSameAnnotation(CGPDFDictionaryRef dictionary, PDFAnnotation *annotation)
