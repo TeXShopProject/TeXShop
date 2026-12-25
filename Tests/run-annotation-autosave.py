@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Annotations saved by themselves over the file all the pages were saved to (Issue #123), with the
+production TSAnnotationAutosaver.m and TSAnnotationGuard.m, real PDFs and a private folder. Checks:
+- a change is saved a little later, changes in quick succession once, and what Undo brings back too;
+- a save waits while an annotation is dragged or its text typed, and while the question is up;
+- a file changed, replaced or deleted by another is left as it is, and nothing is saved after that;
+- a file that may not be replaced, or that cannot be written, leaves the annotations unsaved, and
+  the file that was there stays complete also when the volume is full; no file is left behind;
+- a symbolic link stays one; the permissions of the file stay.
+
+--mutations breaks each rule in turn; every mutation must make the test fail.
+"""
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+import subprocess, sys, tempfile
+from source_tree import include_args
+
+root = Path(__file__).resolve().parents[1]
+SAVER, GUARD = (root / 'Sources/Preview' / n for n in ('TSAnnotationAutosaver.m', 'TSAnnotationGuard.m'))
+PROGRAM = r'''
+#import <Cocoa/Cocoa.h>
+#include <sys/stat.h>
+#import "TestAppKitIsolation.h"
+#import "TSAnnotationGuard.h"
+#import "TSAnnotationAutosaver.h"
+static int failures;
+#define CHECK(c, m) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, m); failures++; } } while (0)
+static void Wait(double seconds) { [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]]; }
+// A save may take longer where the Mac is busy, and the next one then waits longer.
+static BOOL Until(BOOL (^done)(void)) { for (int i = 0; i < 200 && !done(); i++) Wait(0.05); return done(); }
+static PDFDocument *MakePDF(BOOL large)
+{
+    NSMutableData *data = [NSMutableData data];
+    CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
+    CGRect box = CGRectMake(0, 0, 200, 200);
+    CGContextRef context = CGPDFContextCreate(consumer, &box, NULL);
+    CGPDFContextBeginPage(context, NULL);
+    if (large) {
+        NSMutableData *noise = [NSMutableData dataWithLength:1000 * 1000 * 4];
+        arc4random_buf(noise.mutableBytes, noise.length);
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGContextRef bitmap = CGBitmapContextCreate(noise.mutableBytes, 1000, 1000, 8, 4000, space, (CGBitmapInfo)kCGImageAlphaNoneSkipLast);
+        CGImageRef image = CGBitmapContextCreateImage(bitmap);
+        CGContextDrawImage(context, box, image);
+        CGImageRelease(image); CGContextRelease(bitmap); CGColorSpaceRelease(space);
+    }
+    CGPDFContextEndPage(context); CGPDFContextClose(context); CGContextRelease(context); CGDataConsumerRelease(consumer);
+    return [[PDFDocument alloc] initWithData:data];
+}
+static void Annotate(PDFDocument *model, NSString *text)
+{
+    PDFAnnotation *note = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(20, 20, 24, 24) forType:PDFAnnotationSubtypeText withProperties:nil];
+    note.contents = text;
+    [[model pageAtIndex:0] addAnnotation:note];
+    TSAnnotationNoteEdit(model);
+}
+static NSUInteger Notes(NSURL *url)
+{
+    NSUInteger count = 0;
+    for (PDFAnnotation *each in [[[PDFDocument alloc] initWithURL:url] pageAtIndex:0].annotations)
+        count += [each.type isEqualToString:@"Text"];
+    return count;
+}
+static NSData *Bytes(NSURL *url) { return [NSData dataWithContentsOfURL:url]; }
+int main(int argc, char **argv) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    NSURL *folder = [NSURL fileURLWithPath:@(argv[1]) isDirectory:YES], *file = [folder URLByAppendingPathComponent:@"a.pdf"];
+    NSURL *volume = [NSURL fileURLWithPath:@(argv[2]) isDirectory:YES];
+    NSFileManager *files = NSFileManager.defaultManager;
+    __block NSUInteger saves = 0;
+    __block BOOL editing = NO, allowed = YES;
+    TSAnnotationAutosaver *(^start)(PDFDocument *, NSURL *) = ^(PDFDocument *model, NSURL *url) {
+        CHECK(TSAnnotationWriteAllPages(model, url, nil), "the first save");
+        TSAnnotationAutosaver *saver = [[TSAnnotationAutosaver alloc] initWithModel:model url:url delay:0.2];
+        saver.isEditing = ^BOOL { return editing; };
+        saver.mayReplace = ^BOOL(NSURL *place) { return allowed; };
+        saver.didSave = ^(NSURL *place) { saves++; };
+        return saver;
+    };
+    PDFDocument *model = MakePDF(NO);
+    TSAnnotationAutosaver *saver = start(model, file);
+    chmod(file.fileSystemRepresentation, 0640);
+    Wait(0.4);
+    CHECK(saves == 0 && !saver.stopped, "nothing changed: nothing is written");
+    Annotate(model, @"1"); Wait(0.05); Annotate(model, @"2");
+    CHECK(saves == 0, "not at once");
+    Until(^BOOL { return saves == 1; }); Wait(0.5);
+    CHECK(saves == 1 && Notes(file) == 2 && !TSAnnotationIsDirty(model), "two changes in quick succession are saved once");
+    struct stat info;
+    CHECK(stat(file.fileSystemRepresentation, &info) == 0 && (info.st_mode & 0777) == 0640, "the permissions stay");
+    // Undo after a save is a change too.
+    for (PDFAnnotation *each in [[model pageAtIndex:0].annotations copy])
+        if ([each.contents isEqualToString:@"2"])
+            [[model pageAtIndex:0] removeAnnotation:each];
+    TSAnnotationRestoreContent(model, 1);
+    CHECK(TSAnnotationIsDirty(model), "undone after a save: unsaved");
+    CHECK(Until(^BOOL { return saves == 2; }) && Notes(file) == 1, "and saved");
+    editing = YES; Annotate(model, @"3"); Wait(0.7);
+    CHECK(saves == 2 && TSAnnotationIsDirty(model), "not while dragging or typing");
+    editing = NO;
+    CHECK(Until(^BOOL { return saves == 3; }) && Notes(file) == 2, "but after it");
+    Annotate(model, @"4"); TSAnnotationSetBusy(model, YES); Wait(0.5);
+    CHECK(saves == 3 && ![saver saveNow], "not while the question is up");
+    TSAnnotationSetBusy(model, NO);
+    CHECK([saver saveNow] && saves == 4 && [saver saveNow] && saves == 4, "at once when asked, and only what is unsaved");
+    allowed = NO; Annotate(model, @"5");
+    CHECK(![saver saveNow] && TSAnnotationIsDirty(model) && saves == 4 && !saver.stopped, "a file that may not be replaced now");
+    allowed = YES;
+    CHECK([saver saveNow] && saves == 5, "is saved to later");
+    CHECK([files contentsOfDirectoryAtPath:folder.path error:NULL].count == 1, "nothing is left beside it");
+    // Written by another application.
+    [NSThread sleepForTimeInterval:0.02];
+    NSData *other = [MakePDF(NO) dataRepresentation];
+    [other writeToURL:file atomically:NO];
+    Annotate(model, @"6"); Until(^BOOL { return saver.stopped; });
+    CHECK([Bytes(file) isEqual:other] && saver.stopped && TSAnnotationIsDirty(model), "a file changed by another is left as it is, and the PDF stays unsaved");
+    Annotate(model, @"7"); Wait(0.4);
+    CHECK([Bytes(file) isEqual:other] && ![saver saveNow], "nothing is saved after that");
+    // Deleted or moved.
+    saver = start(model, file);
+    [files removeItemAtURL:file error:NULL];
+    Annotate(model, @"8");
+    CHECK(![saver saveNow] && ![files fileExistsAtPath:file.path] && saver.stopped && TSAnnotationIsDirty(model), "a file that is gone is not made again");
+    // Changed while the panel was up: saved without another change.
+    CHECK(TSAnnotationWriteAllPages(model, file, nil), "saved");
+    Annotate(model, @"9");
+    saver = [[TSAnnotationAutosaver alloc] initWithModel:model url:file delay:0.1]; Until(^BOOL { return !TSAnnotationIsDirty(model); });
+    CHECK(!TSAnnotationIsDirty(model), "what changed before it started is saved");
+    [saver stop]; Annotate(model, @"10"); Wait(0.4);
+    CHECK(![saver saveNow] && TSAnnotationIsDirty(model), "stopped, it saves nothing");
+    // Through a symbolic link.
+    NSURL *link = [folder URLByAppendingPathComponent:@"link.pdf"];
+    [files createSymbolicLinkAtURL:link withDestinationURL:file error:NULL];
+    saver = start(model, link);
+    NSUInteger notes = Notes(file);
+    Annotate(model, @"11");
+    CHECK([saver saveNow] && Notes(file) == notes + 1 && [files destinationOfSymbolicLinkAtPath:link.path error:NULL] != nil, "a link stays a link");
+    // No room left on the volume.
+    NSURL *full = [volume URLByAppendingPathComponent:@"a.pdf"];
+    PDFDocument *large = MakePDF(YES);
+    [[MakePDF(NO) dataRepresentation] writeToURL:full atomically:NO];
+    NSData *complete = Bytes(full);
+    saver = [[TSAnnotationAutosaver alloc] initWithModel:large url:full delay:0.1];
+    Annotate(large, @"1");
+    CHECK(![saver saveNow], "no room left");
+    CHECK([Bytes(full) isEqual:complete] && TSAnnotationIsDirty(large) && !saver.stopped, "a full volume keeps the file that was there, and the PDF stays unsaved");
+    NSURL *fresh = [volume URLByAppendingPathComponent:@"b.pdf"];
+    CHECK(!TSAnnotationWriteAllPages(large, fresh, nil) && ![files fileExistsAtPath:fresh.path] && TSAnnotationIsDirty(large), "a part of a PDF is not taken for a save");
+    if (failures) return 1;
+    puts("PASS: annotations are saved by themselves, and never over the file of another");
+} return 0; }
+'''
+MUTATIONS = {
+    'saved at once': (SAVER, '    [self saveAfter:MAX(_delay, 10 * _duration)];', '    [self saveNow];'),
+    'while dragging': (SAVER, ' || (self.isEditing && self.isEditing())', ''),
+    'while the question is up': (SAVER, ' || model == nil || TSAnnotationIsBusy(model))', ' || model == nil)'),
+    'over the file of another': (SAVER, 'state == nil || ![state isEqualToString:TSExternalPDFSignature(place.path)]', 'NO'),
+    'its own save taken for that of another': (SAVER, '    _fileState = TSExternalPDFSignature(_url.path);\n    if', '    if'),
+    'goes on after another': (SAVER, '    if (changedByAnother)\n        [self stop];\n', ''),
+    'not allowed': (SAVER, ' && (mayReplace == nil || mayReplace(place))', ''),
+    'written though saved': (SAVER, '    if (!TSAnnotationIsDirty(model))\n        return YES;\n', ''),
+    'changed before it started': (SAVER, '        [self annotationsChanged:nil];\n', ''),
+    'stop': (SAVER, '    if (_stopped || model == nil', '    if (model == nil'),
+    'replaced before complete': (GUARD, '[data writeToURL:complete options:0 error:NULL] && ', '[files removeItemAtURL:place error:NULL] && [data writeToURL:complete options:0 error:NULL] && '),
+    'written by PDFKit': (GUARD, '[data writeToURL:place options:NSDataWritingAtomic error:NULL]', '[document writeToURL:place]'),
+    'link replaced': (GUARD, 'TSFreshFileURL(url).URLByResolvingSymlinksInPath', 'TSFreshFileURL(url)'),
+}
+
+
+def run(name=None):
+    with tempfile.TemporaryDirectory(prefix='texshop-annotation-autosave-') as tmp:
+        tmp = Path(tmp).resolve()
+        texts = {f: f.read_text(encoding='utf-8') for f in (SAVER, GUARD)}
+        if name:
+            file, before, after = MUTATIONS[name]
+            assert texts[file].count(before) == 1, name
+            texts[file] = texts[file].replace(before, after)
+        for file, text in texts.items():
+            (tmp / file.name).write_text(text, encoding='utf-8')
+        (tmp / 'test.m').write_text(PROGRAM, encoding='utf-8')
+        for folder in ('files', 'volume'):
+            (tmp / folder).mkdir()
+        subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-I', str(root / 'Tests'), *include_args(root),
+                        *[str(tmp / n) for n in ('test.m', SAVER.name, GUARD.name)], '-o', str(tmp / 'test')], check=True)
+        subprocess.run(['hdiutil', 'create', '-quiet', '-size', '2m', '-fs', 'HFS+', '-volname', 'TeXShopTest', '-o', str(tmp / 'v.dmg')], check=True)
+        subprocess.run(['hdiutil', 'attach', '-quiet', '-nobrowse', '-mountpoint', str(tmp / 'volume'), str(tmp / 'v.dmg')], check=True)
+        try:
+            return subprocess.run([str(tmp / 'test'), str(tmp / 'files'), str(tmp / 'volume')], capture_output=True, text=True, timeout=120)
+        finally:
+            subprocess.run(['hdiutil', 'detach', '-quiet', '-force', str(tmp / 'volume')], check=True)
+
+
+result = run()
+print(result.stdout, end='')
+if result.returncode:
+    raise SystemExit(result.stderr + 'FAIL: annotations saved by themselves')
+if '--mutations' in sys.argv:
+    with ThreadPoolExecutor(3) as pool:
+        for name, r in zip(MUTATIONS, pool.map(run, MUTATIONS)):
+            print('DETECTED' if r.returncode and 'FAIL' in r.stderr else 'NOT DETECTED', name, '-', (r.stderr.strip().splitlines() or ['?'])[0])

@@ -8,6 +8,7 @@
 
 #import "TSDocument.h"
 #import "MyPDFKitView.h"
+#import "TSAnnotationAutosaver.h"
 #import "TSAnnotationTextPopover.h"
 #import "TSExternalPDFReload.h"
 #import "globals.h"
@@ -21,6 +22,11 @@
 - (void)setExternalPDFGeneration:(NSUInteger)generation;
 - (void)setExternalPDFPendingSignature:(NSString *)signature;
 - (NSString *)previewPDFPath;
+- (void)setShownPDFSignature:(NSString *)signature;
+- (void)setShownPDFChangeTime:(NSString *)changeTime;
+- (void)acceptExternalPDFAtPath:(NSString *)path signature:(NSString *)signature changeTime:(NSString *)changeTime
+                        document:(PDFDocument *)document;
+- (void)prepareExternalPDFContent;
 @end
 
 // The question and the save panel, modal for the application.
@@ -257,13 +263,69 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     if (!known)
         [_annotationRescueURLs addObject:url];
     _annotationSaveURL = url;
-    // A PDF opened by itself saved over its own file: what was read from the file before is
-    // not shown over the saved annotations.
+    // Only the file saved last is saved to by itself.
+    [_annotationAutosaver stop];
+    _annotationAutosaver = nil;
+    [self noteAnnotationsWrittenToURL:url];
+}
+
+// A PDF opened by itself saved over its own file: what was read from the file before is not shown
+// over the saved annotations, and the file is not read again, as it holds what is shown.
+- (void)noteAnnotationsWrittenToURL:(NSURL *)url
+{
     NSString *path = [self previewPDFPath];
     if ([self documentIsPDF] && path && TSAnnotationSameFile(url, [NSURL fileURLWithPath:path])) {
         self.externalPDFGeneration = self.externalPDFGeneration + 1;
         self.externalPDFPendingSignature = nil;
+        NSString *changeTime = nil;
+        NSString *signature = TSExternalPDFState(path, &changeTime);
+        self.shownPDFSignature = signature;
+        self.shownPDFChangeTime = changeTime;
+        // No document: its private copy is the file as it was before.
+        [self acceptExternalPDFAtPath:path signature:signature changeTime:changeTime document:nil];
+        [self prepareExternalPDFContent];
     }
+}
+
+#pragma mark Saving by itself (Issue #123)
+
+// All the pages were saved to this file: changes made from now on are saved to it by themselves.
+- (void)startAnnotationAutosaveToURL:(NSURL *)url
+{
+    PDFDocument *model = self.annotationModel;
+    [_annotationAutosaver stop];
+    _annotationAutosaver = nil;
+    if (model == nil)
+        return;
+    TSAnnotationAutosaver *autosaver = [[TSAnnotationAutosaver alloc] initWithModel:model url:url delay:3];
+    __weak TSDocument *weakSelf = self;
+    __weak PDFDocument *weakModel = model;
+    autosaver.isEditing = ^BOOL { return NSEvent.pressedMouseButtons != 0 || [weakSelf annotationTextPending]; };
+    autosaver.mayReplace = ^BOOL(NSURL *place) { return [weakSelf annotationsOfModel:weakModel mayBeSavedByThemselvesToURL:place]; };
+    autosaver.didSave = ^(NSURL *place) { [weakSelf noteAnnotationsWrittenToURL:place]; };
+    _annotationAutosaver = autosaver;
+}
+
+- (BOOL)annotationsOfModel:(PDFDocument *)model mayBeSavedByThemselvesToURL:(NSURL *)url
+{
+    // Another PDF is shown, as after typesetting.
+    if (model == nil || model != self.annotationModel)
+        return NO;
+    if ([TSDocument illustratorProtectsURL:url] || [self annotationRefusesURL:url])
+        return NO;
+    for (NSURL *other in [self annotationForbiddenURLs])
+        if (TSAnnotationSameFile(url, other))
+            return NO;
+    return YES;
+}
+
+// Before an action that needs the annotations saved and asks nothing.
+- (void)autosaveAnnotationsNow
+{
+    if (_annotationAutosaver == nil || _annotationAutosaver.stopped || TSAnnotationIsBusy(self.annotationModel))
+        return;
+    [self annotationsWillBeSaved];
+    [_annotationAutosaver saveNow];
 }
 
 - (TSAnnotationGuardResult)guardAnnotationsWithToken:(TSAnnotationToken)token interactive:(BOOL)interactive
@@ -283,6 +345,8 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     }
     // The text being edited goes into its annotation first: it is kept whatever is chosen.
     [self annotationsWillBeSaved];
+    // Nothing is asked about annotations that are saved by themselves.
+    [_annotationAutosaver saveNow];
     TSAnnotationSaveTarget *target = [[TSAnnotationSaveTarget alloc] init];
     target.shownName = [self annotationShownName];
     target.fileName = _annotationSaveURL.lastPathComponent ?: [self annotationDefaultNameForAllPages:YES];
@@ -292,8 +356,10 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     target.isProtected = ^BOOL(NSURL *url) { return [TSDocument illustratorProtectsURL:url] || [weakSelf annotationRefusesURL:url]; };
     target.cancellable = cancellable;
     TSAnnotationGuardResult result = TSAnnotationGuardRun(model, token, interactive, target, TSAnnotationGuardUI());
-    if (target.savedURL)
+    if (target.savedURL) {
         [self noteAnnotationSaveToURL:target.savedURL];
+        [self startAnnotationAutosaveToURL:target.savedURL];
+    }
     return result;
 }
 
@@ -359,9 +425,10 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
                 [ui reportFailureToWriteURL:url];
                 return;
             }
-            if (allPages)
+            if (allPages) {
                 [self noteAnnotationSaveToURL:url];
-            else
+                [self startAnnotationAutosaveToURL:url];
+            } else
                 _annotationExportURL = url;
             return;
         }
@@ -426,6 +493,8 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
 {
     BOOL interactive = TSAnnotationScriptMayInteract(command);
     PDFDocument *model = self.annotationModel;
+    if (!interactive)
+        [self autosaveAnnotationsNow];
     if ([self typesetMayReplacePreviewWithEngine:engine]
         && (TSAnnotationIsBusy(model) || (!interactive && [self annotationsUnsaved]))) {
         [self refuseScriptCommandForAnnotations:command];
@@ -442,6 +511,8 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
 {
     BOOL interactive = TSAnnotationScriptMayInteract(command);
     PDFDocument *model = self.annotationModel;
+    if (!interactive)
+        [self autosaveAnnotationsNow];
     if (TSAnnotationIsBusy(model) || (!interactive && TSAnnotationIsDirty(model))) {
         [self refuseScriptCommandForAnnotations:command];
         return;
@@ -481,6 +552,7 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
         return nil;
     }
     if (command.saveOptions == NSSaveOptionsNo) {
+        [_annotationAutosaver stop];
         if (TSAnnotationIsDirty(model))
             TSAnnotationApproveDiscard(model, TSAnnotationTokenClose);
     } else if (!TSAnnotationGuardGoesOn([self guardAnnotationsWithToken:TSAnnotationTokenClose

@@ -39,7 +39,7 @@
 #import "TSAnnotationGuard.h"
 #import "TSPreferenceKey.h"
 
-@class TSAnnotationTextPopover;
+@class TSAnnotationTextPopover, TSAnnotationAutosaver;
 @class TSFileChangeMonitor;
 @class TSSpecialInsertionTemplate;
 @class TSExperimentConsoleController;
@@ -141,6 +141,8 @@ enum RootCommand
     // Unsaved annotations (Issue #92); see TSDocument-AnnotationGuard.m.
     NSMutableArray<NSURL *>     *_annotationRescueURLs;
     NSURL                       *_annotationSaveURL;
+    // Saves to it by itself; nil until all the pages were saved.
+    TSAnnotationAutosaver       *_annotationAutosaver;
     NSURL                       *_annotationExportURL;
     BOOL                        _annotationPDFUpdatePending;
     // Trash Aux & Typeset: asked for the next typeset request, done for this request once
