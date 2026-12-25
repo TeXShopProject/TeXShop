@@ -128,7 +128,7 @@ root = Path(__file__).resolve().parents[1]
 names = ['TSAnnotationBar.h', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.h', 'TSAnnotationTextPopover.m',
          'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.h', 'TSDocumentWindowGlass.m', 'TSPreviewPanePlace.h',
          'TSPreviewScrollerKeeper.h', 'TSPreviewScrollerKeeper.m', 'TSPageBoxGeometry.h', 'TSAnnotationGuard.h', 'TSAnnotationGuard.m',
-         'TSAnnotationHistory.h', 'TSAnnotationHistory.m']
+         'TSAnnotationHistory.h', 'TSAnnotationHistory.m', 'TSExternalPDFReload.h']
 text = {n: source_file(root, n).read_text(encoding='utf-8') for n in names}
 # The sources whose order of calls is read below.
 order_text = {n: source_file(root, n).read_text(encoding='utf-8')

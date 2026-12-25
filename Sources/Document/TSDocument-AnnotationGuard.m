@@ -317,6 +317,11 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     return YES;
 }
 
+- (void)checkAnnotationAutosaveFile
+{
+    [_annotationAutosaver checkFile];
+}
+
 - (void)endAnnotationAutosaveOfEarlierPDF
 {
     if (_annotationAutosaver == nil || _annotationAutosaver.model == self.annotationModel)
@@ -375,11 +380,13 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
 - (BOOL)annotationModelMayBeDiscardedWithToken:(TSAnnotationToken)token
 {
     PDFDocument *model = self.annotationModel;
+    [_annotationAutosaver checkFile];
     return !TSAnnotationIsBusy(model) && TSAnnotationMayDiscard(model, token) && ![self annotationTextPending];
 }
 
 - (BOOL)annotationsUnsaved
 {
+    [_annotationAutosaver checkFile];
     return TSAnnotationIsDirty(self.annotationModel) || [self annotationTextPending];
 }
 
@@ -670,6 +677,7 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
 - (BOOL)keepAnnotatedPDFAfterTypesetAtPath:(NSString *)path
 {
     PDFDocument *model = self.annotationModel;
+    [_annotationAutosaver checkFile];
     if (!TSAnnotationIsBusy(model) && TSAnnotationMayDiscard(model, TSAnnotationTokenForTypeset(typesetRequest))
         && (!TSAnnotationIsDirty(model) || TSAnnotationPDFIsReadable(path))) {
         _annotationPDFUpdatePending = NO;

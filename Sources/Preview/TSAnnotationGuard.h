@@ -87,6 +87,8 @@ BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url, BOOL (^ _Nullable
 - (instancetype)init NS_UNAVAILABLE;
 @property (nonatomic, readonly) NSURL *url;
 @property (nonatomic, readonly, getter=isUnchanged) BOOL unchanged;
+/// There is still a file at its place, or it was renamed or moved, but not to the Trash.
+@property (nonatomic, readonly, getter=isKept) BOOL kept;
 @end
 
 /// The file all the pages were last written to by TSAnnotationWriteAllPages.

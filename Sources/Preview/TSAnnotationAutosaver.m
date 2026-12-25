@@ -11,11 +11,21 @@
 // Changes that go on without a pause are saved after this long.
 static const NSTimeInterval TSLongestWait = 30;
 
+static NSArray<NSNumber *> *TSRotations(PDFDocument *model)
+{
+    NSMutableArray<NSNumber *> *rotations = [NSMutableArray array];
+    for (NSUInteger i = 0; i < model.pageCount; i++)
+        [rotations addObject:@([model pageAtIndex:i].rotation)];
+    return rotations;
+}
+
 @implementation TSAnnotationAutosaver {
     NSTimeInterval _delay;
     // How long the last save took: a PDF that takes long is saved less often.
     NSTimeInterval _duration;
     TSAnnotationWrittenFile *_file;
+    // How the pages were turned in it: a page turned in the Preview is saved so.
+    NSArray<NSNumber *> *_rotations;
     NSDate *_unsavedSince;
     NSTimer *_timer;
 }
@@ -27,6 +37,7 @@ static const NSTimeInterval TSLongestWait = 30;
         _url = [url copy];
         _delay = delay;
         _file = TSAnnotationSavedFile(model);
+        _rotations = TSRotations(model);
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(annotationsChanged:)
                                                    name:TSAnnotationsDidChangeNotification object:model];
         // Changed while the panel was up.
@@ -43,8 +54,15 @@ static const NSTimeInterval TSLongestWait = 30;
 
 - (void)annotationsChanged:(nullable NSNotification *)notification
 {
-    if (_stopped || !TSAnnotationIsDirty(self.model))
+    PDFDocument *model = self.model;
+    if (_stopped || model == nil)
         return;
+    if (!TSAnnotationIsDirty(model)) {
+        // Notes a change, which comes back here.
+        if (![TSRotations(model) isEqualToArray:_rotations])
+            TSAnnotationNoteEdit(model);
+        return;
+    }
     if (_unsavedSince == nil)
         _unsavedSince = [NSDate date];
     NSTimeInterval pause = MAX(_delay, 10 * _duration);
@@ -81,10 +99,7 @@ static const NSTimeInterval TSLongestWait = 30;
         return NO;
     _unsavedSince = nil;
     if (!TSAnnotationIsDirty(model)) {
-        if ([NSFileManager.defaultManager fileExistsAtPath:_url.path])
-            return YES;
-        [self stop];
-        TSAnnotationForgetSave(model);
+        [self checkFile];
         return !TSAnnotationIsDirty(model);
     }
     BOOL (^mayReplace)(NSURL *) = self.mayReplace;
@@ -106,9 +121,19 @@ static const NSTimeInterval TSLongestWait = 30;
         return NO;
     _duration = -start.timeIntervalSinceNow;
     _file = TSAnnotationSavedFile(model);
+    _rotations = TSRotations(model);
     if (self.didSave)
         self.didSave(_url);
     return !TSAnnotationIsDirty(model);
+}
+
+- (void)checkFile
+{
+    PDFDocument *model = self.model;
+    if (_stopped || model == nil || TSAnnotationIsDirty(model) || _file.kept)
+        return;
+    [self stop];
+    TSAnnotationForgetSave(model);
 }
 
 - (void)stop

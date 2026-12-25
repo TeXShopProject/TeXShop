@@ -676,6 +676,16 @@ static void TestAutosave(void)
     // Saved when asked before an action that did not take place.
     [user.answers addObject:@(TSAnnotationAnswerSave)]; [user.choices addObject:first];
     CHECK([d guardAnnotationsWithToken:TSAnnotationTokenClose interactive:YES] == TSAnnotationGuardContinue && [d->_annotationAutosaver.url isEqual:first] && d->_annotationAutosaver.model == d.annotationModel, "saved when asked: by itself from now on");
+    // Its file is deleted: unsaved again wherever the PDF could be given up, also when quitting.
+    CHECK(![d annotationsUnsaved], "saved");
+    for (int way = 0; way < 3; way++) {
+        CHECK(TSAnnotationWriteAllPages(d.annotationModel, first, nil), "saved again");
+        [d startAnnotationAutosaveOfModel:d.annotationModel toURL:first];
+        [NSFileManager.defaultManager removeItemAtURL:first error:NULL];
+        BOOL kept = way == 0 ? [d annotationsUnsaved] : way == 1 ? ![d annotationModelMayBeDiscardedWithToken:TSAnnotationTokenQuit]
+            : [d keepAnnotatedPDFAfterTypesetAtPath:In(@"auto/main.pdf").path];
+        CHECK(kept && TSAnnotationIsDirty(d.annotationModel), "the file is gone: the PDF is kept");
+    }
     // A PDF opened by itself, saved over its own file: the file holds what is shown.
     TSDocument *own = [TSDocument new];
     own.isPDF = YES; own.annotationModel = MakePDF(); own.pdfPath = In(@"auto/own.pdf").path;
@@ -822,6 +832,9 @@ if '--mutations' in sys.argv:
         'rescue file forgotten': (M, '    if (!known)\n        [_annotationRescueURLs addObject:url];\n', ''),
         'the pages with annotations saved to': (M, '                _annotationExportURL = url;\n', '                { _annotationExportURL = url; [self startAnnotationAutosaveOfModel:model toURL:url]; }\n'),
         'asked though saved by itself': (M, '        [_annotationAutosaver saveNow];\n    TSAnnotationSaveTarget', '        ;\n    TSAnnotationSaveTarget'),
+        'gone, not listed when quitting': (M, '{\n    [_annotationAutosaver checkFile];\n    return TSAnnotationIsDirty', '{\n    return TSAnnotationIsDirty'),
+        'gone, given up': (M, '    [_annotationAutosaver checkFile];\n    return !TSAnnotationIsBusy', '    return !TSAnnotationIsBusy'),
+        'gone, replaced after typesetting': (M, '    [_annotationAutosaver checkFile];\n    if (!TSAnnotationIsBusy', '    if (!TSAnnotationIsBusy'),
         'saved though let go': (M, '    if (!TSAnnotationIsDirty(model) || !TSAnnotationMayDiscard(model, token))\n        [_annot', '        [_annot'),
         'the earlier PDF kept': (M, '{\n    [self endAnnotationAutosaveOfEarlierPDF];\n', '{\n'),
         'started for the earlier PDF': (M, 'if (model == nil || model != self.annotationModel)\n        return;', 'if (model == nil)\n        return;'),

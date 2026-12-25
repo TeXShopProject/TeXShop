@@ -113,8 +113,10 @@ void TSAnnotationForgetSave(PDFDocument *model)
     if (state == nil)
         return;
     state.savedFile = nil;
-    // The PDF as it was opened has nothing to lose.
-    state.savedContent = state.content == 0 ? 0 : NSNotFound;
+    // A PDF never changed since it was opened has nothing to lose; one changed back to that has, where it
+    // was saved over its own file.
+    BOOL untouched = state.content == 0 && state.savedContent == 0;
+    state.savedContent = untouched ? 0 : NSNotFound;
     // A new generation, so that saving the same annotations again counts.
     TSAnnotationRestoreContent(model, state.content);
 }
@@ -326,6 +328,8 @@ static NSData *TSDigestOf(NSData *data)
     NSString *_state;
     NSString *_changeTime;
     NSData *_digest;
+    // Follows the file when it is renamed or moved.
+    NSURL *_reference;
 }
 
 // nil if the file has another content than what was written: another put its own there meanwhile.
@@ -340,8 +344,24 @@ static NSData *TSDigestOf(NSData *data)
         if (![written isEqualToData:data])
             return nil;
         _digest = TSDigestOf(data);
+        _reference = url.URLByResolvingSymlinksInPath.fileReferenceURL;
     }
     return self;
+}
+
+- (BOOL)isKept
+{
+    NSFileManager *files = NSFileManager.defaultManager;
+    BOOL isFolder = NO;
+    if ([files fileExistsAtPath:_url.path isDirectory:&isFolder])
+        return !isFolder;
+    NSURL *moved = _reference.filePathURL;
+    NSString *state = TSExternalPDFSignature(moved.path);
+    if (state == nil || ![[state substringFromIndex:moved.path.length] isEqualToString:[_state substringFromIndex:_url.path.length]])
+        return NO;
+    NSURLRelationship trash = NSURLRelationshipOther;
+    return ![files getRelationship:&trash ofDirectory:NSTrashDirectory inDomain:0 toItemAtURL:moved error:NULL]
+        || trash != NSURLRelationshipContains;
 }
 
 - (BOOL)isUnchanged
@@ -350,7 +370,9 @@ static NSData *TSDigestOf(NSData *data)
     NSString *state = TSExternalPDFState(_url.path, &changeTime);
     if (state == nil || ![state isEqualToString:_state])
         return NO;
-    if ([changeTime isEqualToString:_changeTime])
+    // Where times are kept in whole seconds, another file may have the same ones.
+    BOOL wholeSeconds = [changeTime hasSuffix:@".000000000"];
+    if ([changeTime isEqualToString:_changeTime] && !wholeSeconds)
         return YES;
     // Attributes set by a sync client change this time too: the content tells.
     NSData *now = [NSData dataWithContentsOfFile:_url.path options:NSDataReadingMappedIfSafe error:NULL];
@@ -373,7 +395,7 @@ static TSAnnotationWrittenFile *TSWritePDF(PDFDocument *document, NSURL *url, BO
     NSString *before = TSExternalPDFSignature(place.path);
     BOOL isFolder = NO;
     BOOL there = [files fileExistsAtPath:place.path isDirectory:&isFolder];
-    if (isFolder || (mayReplace && !mayReplace(url)))
+    if ((mayReplace && !mayReplace(url)) || isFolder)
         return nil;
     @autoreleasepool {
         NSData *data = [document dataRepresentation];

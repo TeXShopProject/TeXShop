@@ -30,6 +30,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 // Saves what is unsaved without waiting. Whether the PDF is saved now.
 - (BOOL)saveNow;
+// Before the PDF may be given up as saved: unsaved again, and stopped, if the file it was saved to is gone.
+- (void)checkFile;
 - (void)stop;
 
 @end

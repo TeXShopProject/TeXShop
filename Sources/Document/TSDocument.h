@@ -1164,6 +1164,8 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (BOOL)annotationModelMayBeDiscardedWithToken:(TSAnnotationToken)token;
 // Unsaved annotations, or text being typed for one.
 - (BOOL)annotationsUnsaved;
+// Before annotations saved by themselves are given up as saved: unsaved again if their file is gone.
+- (void)checkAnnotationAutosaveFile;
 // A PDF kept after typesetting for its unsaved annotations: asks, and reads the new one.
 - (void)readPendingAnnotatedPDF;
 - (void)revokeAnnotationDiscardWithToken:(TSAnnotationToken)token;

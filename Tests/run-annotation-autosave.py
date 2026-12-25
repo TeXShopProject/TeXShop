@@ -207,6 +207,59 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSURL *inside = [folder URLByAppendingPathComponent:@"folder.pdf/inside"];
     [files createDirectoryAtURL:inside withIntermediateDirectories:YES attributes:nil error:NULL];
     CHECK(!TSAnnotationWriteAllPages(slow, inside.URLByDeletingLastPathComponent, nil) && [files fileExistsAtPath:inside.path], "a folder is not replaced");
+    // Undone to the annotations the PDF was opened with, which only its own file held.
+    PDFDocument *own = MakePDF(NO);
+    Annotate(own, @"1");
+    NSURL *ownFile = [folder URLByAppendingPathComponent:@"own.pdf"];
+    saver = start(own, ownFile);
+    [other writeToURL:ownFile atomically:YES];
+    TSAnnotationRestoreContent(own, 0);
+    CHECK(![saver saveNow] && saver.stopped && TSAnnotationIsDirty(own), "undone to what it was opened with, and the file is another's: unsaved");
+    CHECK(TSAnnotationWriteAllPages(own, ownFile, nil) && !TSAnnotationIsDirty(own), "until it is saved again");
+    PDFDocument *untouched = MakePDF(NO);
+    saver = start(untouched, ownFile); [files removeItemAtURL:ownFile error:NULL]; [saver checkFile];
+    CHECK(saver.stopped && !TSAnnotationIsDirty(untouched), "a PDF never changed has nothing to lose");
+    // Renamed or moved, the file still holds the annotations; in the Trash, it does not count.
+    PDFDocument *moved = MakePDF(NO);
+    Annotate(moved, @"1");
+    saver = start(moved, ownFile);
+    NSURL *renamed = [folder URLByAppendingPathComponent:@"renamed.pdf"];
+    [files moveItemAtURL:ownFile toURL:renamed error:NULL];
+    [saver checkFile];
+    CHECK([saver saveNow] && !saver.stopped && !TSAnnotationIsDirty(moved), "renamed: still saved");
+    Annotate(moved, @"2");
+    CHECK(![saver saveNow] && saver.stopped && Notes(renamed) == 1 && ![files fileExistsAtPath:ownFile.path], "but not saved to any more");
+    saver = start(moved, ownFile);
+    [files removeItemAtURL:ownFile error:NULL];
+    CHECK(!TSAnnotationIsDirty(moved), "not known yet");
+    [saver checkFile];
+    CHECK(saver.stopped && TSAnnotationIsDirty(moved), "gone: unsaved, before the PDF is given up");
+    saver = start(moved, ownFile);
+    [files removeItemAtURL:ownFile error:NULL];
+    [files createDirectoryAtURL:ownFile withIntermediateDirectories:NO attributes:nil error:NULL];
+    Annotate(moved, @"3");
+    CHECK(![saver saveNow] && saver.stopped, "a folder in its place");
+    [files removeItemAtURL:ownFile error:NULL];
+    saver = start(moved, ownFile);
+    [files removeItemAtURL:ownFile error:NULL];
+    [files createDirectoryAtURL:ownFile withIntermediateDirectories:NO attributes:nil error:NULL];
+    [saver checkFile];
+    CHECK(saver.stopped && TSAnnotationIsDirty(moved), "a folder in its place, without another change");
+    [files removeItemAtURL:ownFile error:NULL];
+    // A page turned in the Preview is saved as it is shown, also turned back.
+    saver = start(moved, ownFile);
+    NSInteger (^turn)(void) = ^{ return [[[PDFDocument alloc] initWithURL:ownFile] pageAtIndex:0].rotation; };
+    void (^turned)(NSInteger) = ^(NSInteger rotation) {
+        [moved pageAtIndex:0].rotation = rotation;
+        [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:moved];
+    };
+    turned(90);
+    CHECK([saver saveNow] && turn() == 90, "a turned page");
+    turned(0);
+    CHECK([saver saveNow] && turn() == 0, "turned back");
+    NSUInteger savedTurned = saves;
+    [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:moved];
+    CHECK(!TSAnnotationIsDirty(moved) && [saver saveNow] && saves == savedTurned, "nothing turned, nothing saved");
     // Changes without a pause.
     [files removeItemAtURL:elsewhere error:NULL];
     PDFDocument *busy = MakePDF(NO);
@@ -222,6 +275,26 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSUInteger notes = Notes(file);
     Annotate(model, @"11");
     CHECK([saver saveNow] && Notes(file) == notes + 1 && [files destinationOfSymbolicLinkAtPath:link.path error:NULL] != nil, "a link stays a link");
+    // Another file of the same size within the same second, where times are kept in whole seconds.
+    NSURL *coarse = [volume URLByAppendingPathComponent:@"coarse.pdf"];
+    PDFDocument *second = MakePDF(NO);
+    Annotate(second, @"1");
+    BOOL sameTimes = NO;
+    for (int i = 0; i < 20 && !sameTimes; i++) {
+        saver = start(second, coarse);
+        struct stat was, now;
+        stat(coarse.fileSystemRepresentation, &was);
+        same = [Bytes(coarse) mutableCopy]; ((char *)same.mutableBytes)[same.length / 2] ^= 1;
+        FILE *f = fopen(coarse.fileSystemRepresentation, "r+"); fwrite(same.bytes, 1, same.length, f); fclose(f);
+        stat(coarse.fileSystemRepresentation, &now);
+        sameTimes = was.st_mtimespec.tv_sec == now.st_mtimespec.tv_sec && was.st_ctimespec.tv_sec == now.st_ctimespec.tv_sec
+            && now.st_mtimespec.tv_nsec == 0 && was.st_ino == now.st_ino;
+        Annotate(second, @"2");
+        CHECK(![saver saveNow] && [Bytes(coarse) isEqual:same], "another file with the same times stays");
+        if (failures) break;
+    }
+    CHECK(sameTimes, "the volume keeps whole seconds");
+    [files removeItemAtURL:coarse error:NULL];
     // No room left on the volume.
     NSURL *full = [volume URLByAppendingPathComponent:@"a.pdf"];
     PDFDocument *large = MakePDF(YES);
@@ -247,20 +320,28 @@ MUTATIONS = {
     'while dragging': (SAVER, ' || (self.isEditing && self.isEditing())', ''),
     'while the question is up': (SAVER, ' || model == nil || TSAnnotationIsBusy(model))', ' || model == nil)'),
     'over the file of another': (SAVER, 'changedByAnother = !file.unchanged;', 'changedByAnother = NO;'),
-    'its own save taken for that of another': (SAVER, '    _file = TSAnnotationSavedFile(model);\n    if', '    if'),
+    'its own save taken for that of another': (SAVER, '    _file = TSAnnotationSavedFile(model);\n    _rotations = TSRotations(model);\n    if', '    _rotations = TSRotations(model);\n    if'),
     'goes on after another': (SAVER, '        [self stop];\n        TSAnnotationForgetSave(model);\n    }\n    if (!saved)', '        TSAnnotationForgetSave(model);\n    }\n    if (!saved)'),
     'Undo saves what another replaced': (SAVER, '        TSAnnotationForgetSave(model);\n    }\n    if (!saved)', '    }\n    if (!saved)'),
-    'gone and taken for saved': (SAVER, '        if ([NSFileManager.defaultManager fileExistsAtPath:_url.path])\n            return YES;\n', '        return YES;\n'),
+    'gone and taken for saved': (SAVER, '        [self checkFile];\n        return', '        return'),
+    'what it was opened with taken for saved': (GUARD, 'state.content == 0 && state.savedContent == 0;', 'state.content == 0;'),
+    'a PDF never changed is unsaved': (GUARD, 'untouched ? 0 : NSNotFound', 'NSNotFound'),
+    'renamed taken for gone': (GUARD, '    NSURL *moved = _reference.filePathURL;', '    NSURL *moved = nil;'),
+    'a folder taken for the file': (GUARD, '        return !isFolder;', '        return YES;'),
+    'a folder noticed too late': (GUARD, 'if ((mayReplace && !mayReplace(url)) || isFolder)', 'if (isFolder || (mayReplace && !mayReplace(url)))'),
+    'turned pages not saved': (SAVER, '            TSAnnotationNoteEdit(model);\n', '            ;\n'),
+    'turned back not saved': (SAVER, '    _rotations = TSRotations(model);\n    if', '    if'),
+    'whole seconds trusted': (GUARD, ' && !wholeSeconds)', ')'),
     'not allowed': (SAVER, '        if (mayReplace && !mayReplace(place))\n            return NO;\n', ''),
-    'written though saved': (SAVER, '    if (!TSAnnotationIsDirty(model)) {\n', '    if (NO) {\n'),
+    'written though saved': (SAVER, '    _unsavedSince = nil;\n    if (!TSAnnotationIsDirty(model)) {\n', '    _unsavedSince = nil;\n    if (NO) {\n'),
     'changed before it started': (SAVER, '        [self annotationsChanged:nil];\n', ''),
-    'stop': (SAVER, '    if (_stopped || model == nil', '    if (model == nil'),
+    'stop': (SAVER, '    if (_stopped || model == nil || TSAnnotationIsBusy', '    if (model == nil || TSAnnotationIsBusy'),
     'content not compared': (GUARD, 'if (now == nil || ![TSDigestOf(now) isEqualToData:_digest])', 'if (now == nil)'),
     'touched is changed': (GUARD, 'if (now == nil || ![TSDigestOf(now) isEqualToData:_digest])', 'if (YES)'),
     'what is there not checked': (GUARD, '        if (![written isEqualToData:data])\n            return nil;\n', ''),
     'put there meanwhile': (GUARD, '\n                && (now == before || [now isEqualToString:before])', ''),
     'put where none was': (GUARD, ' && there == [files fileExistsAtPath:place.path]\n                && (now == before || [now isEqualToString:before])', ' && (before == nil || [now isEqualToString:before])'),
-    'folder replaced': (GUARD, 'isFolder || (mayReplace', '(mayReplace'),
+    'folder replaced': (GUARD, ' || isFolder)', ')'),
     'same annotations not saved again': (GUARD, '    TSAnnotationRestoreContent(model, state.content);\n', '    state.savedGeneration = state.editGeneration;\n'),
     'replaced before complete': (GUARD, '[data writeToURL:complete options:0 error:NULL] && ', '[files removeItemAtURL:place error:NULL] && [data writeToURL:complete options:0 error:NULL] && '),
     'written by PDFKit': (GUARD, '[data writeToURL:place options:NSDataWritingAtomic error:NULL]', '[document writeToURL:place]'),
