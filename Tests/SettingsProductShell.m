@@ -731,15 +731,15 @@ int main(int argc,char **argv){@autoreleasepool{
  [dock installInPreferencesPane:[shell viewForCategoryIdentifier:TSSettingsCategoryAppearance]];
  Check([[dock valueForKey:@"buttons"] count]==0,@"Themes has no Dock group");
  [dock installInPreferencesPane:[shell viewForCategoryIdentifier:TSSettingsCategoryGeneral]];
- NSArray<NSButton *> *dockButtons=[dock valueForKey:@"buttons"];Check(dockButtons.count==5,@"General installs exactly five Dock choices once");
+ NSArray<NSButton *> *dockButtons=[dock valueForKey:@"buttons"];Check(dockButtons.count==6,@"General installs exactly six Dock choices once");
  if(argc>2){[shell selectCategoryIdentifier:TSSettingsCategoryGeneral];Save([shell viewForCategoryIdentifier:TSSettingsCategoryGeneral],[@(argv[2]) stringByAppendingPathComponent:@"general-with-dock.png"]);}
- NSArray *expectedDockYears=@[@"2000–2001",@"2001–2013",@"2013–2014",@"2014–2026",@"2026–"];
+ NSArray *expectedDockYears=@[@"2000–2001",@"2001–2013",@"2013–2014",@"2014–2026",@"2026",@"2026–"];
  for(NSUInteger index=0;index<dockButtons.count;index++){
   NSTextField *caption=(NSTextField *)Find(dockButtons[index].superview,@"dock.years");
   Check(dockButtons[index].superview.subviews.count==2 && dockButtons[index].accessibilityLabel.length>0 && [caption.stringValue isEqual:expectedDockYears[index]],@"Dock options have an accessible image and the approved year-only caption");
   Check(TSDockIconImage(fixture,TSDockIconNames()[index])!=nil,@"Dock artwork exists");[dockButtons[index]performClick:nil];
   Check([[TSIsolatedAppKitDefaults stringForKey:TSDockIconKey]isEqual:TSDockIconNames()[index]],@"Actual Dock action saves only in memory");
-  Check((testDockTile.contentView!=nil)==(index!=4)&&[testDockTile.badgeLabel isEqual:@"7"],@"Actual Dock drawing preserves the badge on the isolated tile");
+  Check((testDockTile.contentView!=nil)==(index!=5)&&[testDockTile.badgeLabel isEqual:@"7"],@"Actual Dock drawing preserves the badge on the isolated tile");
   [sourceWindow close];Check([[dock valueForKey:@"selection"]isEqual:TSDockIconNames()[index]],@"Closing a document window preserves the running Dock selection");
   TSDockIconController *fresh=[[TSDockIconController alloc]initWithBundle:fixture defaults:TSIsolatedAppKitDefaults];[fresh restoreSavedIcon];
   Check([[fresh valueForKey:@"selection"]isEqual:TSDockIconNames()[index]],@"A new controller restores the saved choice");

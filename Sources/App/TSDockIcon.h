@@ -4,10 +4,17 @@
 
 static NSString * const TSDockIconKey = @"DockIconStyle";
 static inline NSArray<NSString *> *TSDockIconNames(void) {
-    return @[@"original", @"triangle", @"retina", @"round", @"current"];
+    return @[@"original", @"triangle", @"retina", @"round", @"framed", @"current"];
 }
 static inline NSArray<NSString *> *TSDockIconYears(void) {
-    return @[@"2000–2001", @"2001–2013", @"2013–2014", @"2014–2026", @"2026–"];
+    return @[@"2000–2001", @"2001–2013", @"2013–2014", @"2014–2026", @"2026", @"2026–"];
+}
+/// The keys of the names and of the versions of the icons in SettingsDock.strings, in the order of TSDockIconNames.
+static inline NSArray<NSString *> *TSDockIconTitles(void) {
+    return @[@"Original", @"Classic Triangle", @"Retina Triangle", @"Classic Circle", @"White Frame", @"Current (Default)"];
+}
+static inline NSArray<NSString *> *TSDockIconVersions(void) {
+    return @[@"Before 1.0", @"1.0–3.13", @"3.14–3.38", @"3.39–5.58", @"6.00–6.01", @"6.02–"];
 }
 static inline NSString *TSDockIconName(id value) {
     return [TSDockIconNames() containsObject:value ?: @""] ? value : @"current";

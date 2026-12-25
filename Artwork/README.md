@@ -1,5 +1,30 @@
 # TeXShop app icon
 
+`TeXShop.icon` is the Icon Composer source of the app icon, by tylermixa
+([#121](https://github.com/TeXShopProject/TeXShop/issues/121)): the lettering of
+the icon of 6.01 in Liquid Glass on the same gray-green, with versions of its own
+for the dark, clear and tinted appearances. macOS supplies the outer shape, the
+edge and the shadows. The Xcode target uses it under the app-icon name `TeXShop`.
+
+`Resources/DockIcons/current.png` (the choice in `Settings › General`) and
+`Icon-preview.png` are its default appearance, 824 pixels wide on a canvas of 1024
+pixels; the icons of the help, `texshop-icon.png` and `texshop-icon-small.png`,
+come from the same picture. Export it with Icon Composer's `ictool`:
+
+```sh
+"/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool" \
+  "$PWD/Artwork/TeXShop.icon" --export-image --output-file "$PWD/icon.png" \
+  --platform macOS --rendition Default --width 1024 --height 1024 --scale 1
+```
+
+- `DocumentIcons/`: Icon sets for the document icons in
+  `Resources/DocumentIcons/` (`IconsTeX.icns`, `IconsPDF.icns`).
+
+# The icon of 6.00 and 6.01, with a white frame
+
+It can still be chosen in `Settings › General` (`Resources/DockIcons/framed.png`),
+and the website and the avatar use it.
+
 The gray-green background and subtle relief continue the existing artwork.
 The lettering is traced from the classic round icon in
 `Resources/DockIcons/round.png`, retaining its glyph shapes rather than
@@ -18,13 +43,9 @@ canvas, approximately 46 pixels on the left and 38 pixels on the right separate
 the lettering from the inner edge of the frame. The unframed design (B) uses the same
 lettering and placement.
 
-- `TeXShop.icon`: Icon Composer source; macOS supplies the outer mask. Its
-  layer list runs front to back: lettering first, opaque frame last. Verify
-  the built app’s `Contents/Resources/TeXShop.icns` as well as the PNG preview.
-- `DocumentIcons/`: Icon sets for the document icons in
-  `Resources/DocumentIcons/` (`IconsTeX.icns`, `IconsPDF.icns`).
-- `Icon-preview.png`: Fallback preview including standard icon padding.
-- `GitHub-avatar.png`: Avatar with the same outer shape as the app icon, nearly
+- `TeXShop-6.01.icon`: Icon Composer source; macOS supplies the outer mask. Its
+  layer list runs front to back: lettering first, opaque frame last.
+- `GitHub-avatar.png`: Avatar with the same outer shape, nearly
   filling the square, on a transparent background.
 - `Classic-TeX-outline.json`: Traced classic lettering, in original canvas coordinates.
 - `Icon-mask-outline.json`: The macOS 26 icon shape, and the same shape moved inward
@@ -37,7 +58,7 @@ Regenerate the white-frame design on macOS 13 or later from the repository root:
 swift Artwork/generate-icon.swift
 ```
 
-The command also writes `Resources/DockIcons/current.png` (a copy of the preview)
+The command also writes `Resources/DockIcons/framed.png`
 and the 512-pixel website icon `website/assets/texshop.png`. If a new macOS changes the icon shape, run
 `python3 Artwork/trace-icon-mask.py` (Xcode 26 or later, Pillow, NumPy and SciPy)
 before the Swift command.
@@ -48,7 +69,6 @@ updates the Icon Composer layer selection. To retrace the lettering, use
 in the script. Ordinary regeneration uses the stored outlines and needs no
 tracing dependencies.
 
-The Xcode target uses `TeXShop.icon` and the app-icon name `TeXShop`.
 Deploying the website and uploading the avatar are separate steps.
 
 # Toolbar images of the typeset buttons

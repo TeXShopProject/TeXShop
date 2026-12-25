@@ -45,6 +45,7 @@ add(TSSettingsCategoryGeneral, @"DockIconChoices", @"SettingsDock", @"Classic Tr
 add(TSSettingsCategoryGeneral, @"DockIconChoices", @"SettingsDock", @"Current (Default)", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryGeneral, @"DockIconChoices", @"SettingsDock", @"Original", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryGeneral, @"DockIconChoices", @"SettingsDock", @"Retina Triangle", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryGeneral, @"DockIconChoices", @"SettingsDock", @"White Frame", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryGeneral, @"heading.group.general.5", @"SettingsCategories", @"group.general.5.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.5.1", @"SettingsCategories", @"catalog.general.5.0.title", TSSettingsSearchWeightDescription);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.5.1", @"SettingsCategories", @"catalog.general.5.1.title", TSSettingsSearchWeightLabel);
