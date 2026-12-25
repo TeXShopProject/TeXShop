@@ -138,7 +138,7 @@
     NSView *pane = [self annotationBarPane];
     if (window == nil || (_annotationBar.attachedWindow == window && _annotationBar.attachedPane == pane))
         return;
-    [self keepPreviewPlaceInWindow:window while:^{
+    [self keepPreviewPlaceInWindow:window followingBar:NO while:^{
         [self placeAnnotationBarInWindow:window pane:pane];
     }];
 }
@@ -153,7 +153,7 @@
     [bar.textPopover commitBeforeSaving];
     [bar closeSharedPanelsIfOwned];
     // Unsaved annotations stay unsaved: they are still asked about before they are lost.
-    [self keepPreviewPlaceInWindow:window while:^{
+    [self keepPreviewPlaceInWindow:window followingBar:NO while:^{
         [self placeAnnotationBarInWindow:nil pane:nil];
     }];
 }
@@ -226,7 +226,8 @@
     // The Preview moves to another window with its PDF: the text being edited is kept in it.
     [bar.textPopover commitBeforeSaving];
     [self placeAnnotationBarInWindow:nil pane:nil];
-    [self keepPreviewPlaceInWindow:window while:^{
+    // The text went up when the Preview came to a window without the bar: it goes down again with it.
+    [self keepPreviewPlaceInWindow:window followingBar:YES while:^{
         [self placeAnnotationBarInWindow:window pane:pane];
     }];
 }
@@ -242,9 +243,9 @@
     [_annotationBar.textPopover commitBeforeSaving];
     [self setAnnotationEditMode:NO];
     [_annotationBar closeSharedPanelsIfOwned];
-    // As when the bar is hidden: the Preview follows the band it leaves, also under the toolbar,
-    // where the window shows it again at the same size.
-    [self keepPreviewPlaceInWindow:attached while:^{
+    // As when the bar is hidden: the top insets follow the band, also under the toolbar, where the
+    // window shows the Preview again at the same size.
+    [self keepPreviewPlaceInWindow:attached followingBar:NO while:^{
         [self placeAnnotationBarInWindow:nil pane:nil];
     }];
 }
@@ -293,15 +294,15 @@ typedef struct {
     BOOL follows;   // the text moves with the bar
 } TSAnnotationBarPlace;
 
-static TSAnnotationBarPlace TSAnnotationBarPlaceOfPart(PDFView *part, BOOL stacked)
+static TSAnnotationBarPlace TSAnnotationBarPlaceOfPart(PDFView *part, BOOL follows)
 {
     TSAnnotationBarPlace kept = {0};
     kept.place = TSPreviewPaneCapture(part);
     kept.windowPoint = TSPreviewPaneWindowEdge(part);
     // A page further on also has a top of its own where the pages are shown one by one.
     PDFPage *firstPage = [part.document pageAtIndex:0];
-    kept.atTop = !stacked && firstPage != nil && [part.visiblePages containsObject:firstPage] && TSPreviewPaneIsAtTop(part);
-    kept.follows = stacked || kept.atTop;
+    kept.atTop = !follows && firstPage != nil && [part.visiblePages containsObject:firstPage] && TSPreviewPaneIsAtTop(part);
+    kept.follows = follows || kept.atTop;
     return kept;
 }
 
@@ -319,9 +320,10 @@ static void TSAnnotationBarRestorePart(PDFView *part, TSAnnotationBarPlace kept)
 // the window, and the bar covers its upper lines (#123). At the beginning of the PDF it goes
 // below the bar instead, as its first lines would be covered. A split into a top and a
 // bottom part keeps the shares of what can be seen, and each part the text at the top of it.
+// With followingBar, the text at the top of what can be seen moves with the bar in every case.
 // An open drawer is placed again: where the rounding of the window's top corner ends, beside
 // the toolbar and the bar (#67).
-- (void)keepPreviewPlaceInWindow:(NSWindow *)window while:(void (NS_NOESCAPE ^)(void))change
+- (void)keepPreviewPlaceInWindow:(NSWindow *)window followingBar:(BOOL)follows while:(void (NS_NOESCAPE ^)(void))change
 {
     TSPreviewWindow *preview = self.pdfKitWindow;
     NSSplitView *split = preview.pdfKitSplitView;
@@ -337,8 +339,8 @@ static void TSAnnotationBarRestorePart(PDFView *part, TSAnnotationBarPlace kept)
     }
     BOOL keepFirst = first.window == window && first.document != nil;
     BOOL keepSecond = splitShown && second.document != nil;
-    TSAnnotationBarPlace firstPlace = keepFirst ? TSAnnotationBarPlaceOfPart(first, keepShares) : (TSAnnotationBarPlace){0};
-    TSAnnotationBarPlace secondPlace = keepSecond ? TSAnnotationBarPlaceOfPart(second, keepShares) : (TSAnnotationBarPlace){0};
+    TSAnnotationBarPlace firstPlace = keepFirst ? TSAnnotationBarPlaceOfPart(first, follows || keepShares) : (TSAnnotationBarPlace){0};
+    TSAnnotationBarPlace secondPlace = keepSecond ? TSAnnotationBarPlaceOfPart(second, follows || keepShares) : (TSAnnotationBarPlace){0};
 
     change();
 
