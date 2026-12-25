@@ -6,9 +6,12 @@ production TSAnnotationAutosaver.m and TSAnnotationGuard.m, real PDFs and a priv
 - a file changed, replaced or deleted by another is left as it is, and nothing is saved after that;
 - a file that may not be replaced, or that cannot be written, leaves the annotations unsaved, and
   the file that was there stays complete also when the volume is full; no file is left behind;
+- a file another puts there while the PDF is written, or just after, stays; so does a folder;
+- once the file is gone, or another's, the annotations are unsaved again, also after Undo;
+- changes without a pause are saved in the end;
 - a symbolic link stays one; the permissions of the file stay.
 
---mutations breaks each rule in turn; every mutation must make the test fail.
+--mutations [NAME ...] breaks each rule in turn; every mutation must make the test fail.
 """
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +22,7 @@ root = Path(__file__).resolve().parents[1]
 SAVER, GUARD = (root / 'Sources/Preview' / n for n in ('TSAnnotationAutosaver.m', 'TSAnnotationGuard.m'))
 PROGRAM = r'''
 #import <Cocoa/Cocoa.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #import "TestAppKitIsolation.h"
 #import "TSAnnotationGuard.h"
@@ -61,6 +65,13 @@ static NSUInteger Notes(NSURL *url)
         count += [each.type isEqualToString:@"Text"];
     return count;
 }
+// Gives its data as PDFKit does; then something else happens before they are written.
+@interface SlowDocument : PDFDocument
+@property (copy) void (^meanwhile)(void);
+@end
+@implementation SlowDocument
+- (NSData *)dataRepresentation { NSData *data = [super dataRepresentation]; if (self.meanwhile) self.meanwhile(); return data; }
+@end
 static NSData *Bytes(NSURL *url) { return [NSData dataWithContentsOfURL:url]; }
 int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
@@ -128,6 +139,82 @@ int main(int argc, char **argv) { @autoreleasepool {
     CHECK(!TSAnnotationIsDirty(model), "what changed before it started is saved");
     [saver stop]; Annotate(model, @"10"); Wait(0.4);
     CHECK(![saver saveNow] && TSAnnotationIsDirty(model), "stopped, it saves nothing");
+    // Changed in place by another, which keeps its size and its time.
+    saver = start(model, file);
+    __block struct stat kept;
+    stat(file.fileSystemRepresentation, &kept);
+    NSMutableData *same = [Bytes(file) mutableCopy];
+    ((char *)same.mutableBytes)[same.length / 2] ^= 1;
+    void (^inPlace)(NSData *) = ^(NSData *data) {
+        FILE *f = fopen(file.fileSystemRepresentation, "r+"); fwrite(data.bytes, 1, data.length, f); fclose(f);
+        utimensat(AT_FDCWD, file.fileSystemRepresentation, (struct timespec[2]){kept.st_atimespec, kept.st_mtimespec}, 0);
+    };
+    NSData *mine = Bytes(file);
+    inPlace(mine);
+    Annotate(model, @"12");
+    CHECK([saver saveNow], "touched, with the same content, it is still the file that was saved");
+    saver = start(model, file); stat(file.fileSystemRepresentation, &kept);
+    same = [Bytes(file) mutableCopy]; ((char *)same.mutableBytes)[same.length / 2] ^= 1;
+    inPlace(same);
+    Annotate(model, @"13");
+    CHECK(![saver saveNow] && saver.stopped && [Bytes(file) isEqual:same], "changed in place with the same size and time, it is left as it is");
+    // Unsaved again once the file is another's, whatever Undo brings back; saved elsewhere, it is saved.
+    saver = start(model, file);
+    NSUInteger content = TSAnnotationContent(model);
+    [other writeToURL:file atomically:YES];
+    Annotate(model, @"14");
+    CHECK(![saver saveNow] && saver.stopped, "another's now");
+    TSAnnotationRestoreContent(model, content);
+    CHECK(TSAnnotationIsDirty(model), "undone to what was saved in the file that is another's now: unsaved");
+    NSURL *elsewhere = [folder URLByAppendingPathComponent:@"elsewhere.pdf"];
+    CHECK(TSAnnotationWriteAllPages(model, elsewhere, nil) && !TSAnnotationIsDirty(model), "the same annotations saved elsewhere are saved");
+    saver = start(model, elsewhere);
+    CHECK([saver saveNow] && !TSAnnotationIsDirty(model), "nothing to save");
+    [files removeItemAtURL:elsewhere error:NULL];
+    CHECK(![saver saveNow] && saver.stopped && TSAnnotationIsDirty(model), "the file is gone, without another change: unsaved");
+    CHECK(TSAnnotationWriteAllPages(model, elsewhere, nil) && !TSAnnotationIsDirty(model), "and saved again");
+    [files removeItemAtURL:elsewhere error:NULL];
+    // Something else comes to the place while the PDF is written, or just after.
+    SlowDocument *slow = [[SlowDocument alloc] initWithData:[MakePDF(NO) dataRepresentation]];
+    Annotate(slow, @"1");
+    saver = start(slow, elsewhere);
+    Annotate(slow, @"2");
+    slow.meanwhile = ^{ [other writeToURL:elsewhere atomically:YES]; };
+    CHECK(!TSAnnotationWriteAllPages(slow, elsewhere, nil) && [Bytes(elsewhere) isEqual:other] && TSAnnotationIsDirty(slow), "another PDF put there while this one is written stays");
+    slow.meanwhile = nil;
+    [files removeItemAtURL:elsewhere error:NULL];
+    slow.meanwhile = ^{ [other writeToURL:elsewhere atomically:YES]; };
+    CHECK(!TSAnnotationWriteAllPages(slow, elsewhere, nil) && [Bytes(elsewhere) isEqual:other], "also where there was none");
+    slow.meanwhile = nil;
+    saver = start(slow, elsewhere);
+    Annotate(slow, @"3");
+    __block BOOL raced = NO;
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    struct stat old; stat(elsewhere.fileSystemRepresentation, &old);
+    NSURL *ready = [folder URLByAppendingPathComponent:@"ready"];
+    [other writeToURL:ready atomically:NO];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+        struct stat s;
+        for (long i = 0; i < 200000000 && !raced; i++)
+            if (stat(elsewhere.fileSystemRepresentation, &s) == 0 && s.st_ino != old.st_ino) raced = rename(ready.fileSystemRepresentation, elsewhere.fileSystemRepresentation) == 0;
+        dispatch_semaphore_signal(done);
+    });
+    BOOL saidSaved = [saver saveNow];
+    dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC));
+    Annotate(slow, @"4");
+    CHECK(raced && ![saver saveNow] && [Bytes(elsewhere) isEqual:other], "another PDF put there just after stays when the next change is saved");
+    (void)saidSaved;
+    NSURL *inside = [folder URLByAppendingPathComponent:@"folder.pdf/inside"];
+    [files createDirectoryAtURL:inside withIntermediateDirectories:YES attributes:nil error:NULL];
+    CHECK(!TSAnnotationWriteAllPages(slow, inside.URLByDeletingLastPathComponent, nil) && [files fileExistsAtPath:inside.path], "a folder is not replaced");
+    // Changes without a pause.
+    [files removeItemAtURL:elsewhere error:NULL];
+    PDFDocument *busy = MakePDF(NO);
+    Annotate(busy, @"1");
+    saver = start(busy, elsewhere);
+    NSUInteger savedBefore = saves;
+    for (int i = 0; i < 100 && saves == savedBefore; i++) { Annotate(busy, @"on"); Wait(0.05); }
+    CHECK(saves > savedBefore, "changes that go on without a pause are saved too");
     // Through a symbolic link.
     NSURL *link = [folder URLByAppendingPathComponent:@"link.pdf"];
     [files createSymbolicLinkAtURL:link withDestinationURL:file error:NULL];
@@ -138,12 +225,16 @@ int main(int argc, char **argv) { @autoreleasepool {
     // No room left on the volume.
     NSURL *full = [volume URLByAppendingPathComponent:@"a.pdf"];
     PDFDocument *large = MakePDF(YES);
-    [[MakePDF(NO) dataRepresentation] writeToURL:full atomically:NO];
+    CHECK(TSAnnotationWriteAllPages(large, full, nil) == NO, "no room for the first save");
+    PDFDocument *small = MakePDF(NO);
+    CHECK(TSAnnotationWriteAllPages(small, full, nil), "room for a small one");
     NSData *complete = Bytes(full);
-    saver = [[TSAnnotationAutosaver alloc] initWithModel:large url:full delay:0.1];
-    Annotate(large, @"1");
+    saver = [[TSAnnotationAutosaver alloc] initWithModel:small url:full delay:60];
+    PDFPage *heavy = [[large pageAtIndex:0] copy];
+    [small insertPage:heavy atIndex:1];
+    Annotate(small, @"1"); Annotate(large, @"1");
     CHECK(![saver saveNow], "no room left");
-    CHECK([Bytes(full) isEqual:complete] && TSAnnotationIsDirty(large) && !saver.stopped, "a full volume keeps the file that was there, and the PDF stays unsaved");
+    CHECK([Bytes(full) isEqual:complete] && TSAnnotationIsDirty(small) && !saver.stopped, "a full volume keeps the file that was there, and the PDF stays unsaved");
     NSURL *fresh = [volume URLByAppendingPathComponent:@"b.pdf"];
     CHECK(!TSAnnotationWriteAllPages(large, fresh, nil) && ![files fileExistsAtPath:fresh.path] && TSAnnotationIsDirty(large), "a part of a PDF is not taken for a save");
     if (failures) return 1;
@@ -151,16 +242,26 @@ int main(int argc, char **argv) { @autoreleasepool {
 } return 0; }
 '''
 MUTATIONS = {
-    'saved at once': (SAVER, '    [self saveAfter:MAX(_delay, 10 * _duration)];', '    [self saveNow];'),
+    'saved at once': (SAVER, '    [self saveAfter:MAX(0, MIN(pause, left))];', '    [self saveNow];'),
+    'waits for a pause': (SAVER, 'MAX(0, MIN(pause, left))', 'pause'),
     'while dragging': (SAVER, ' || (self.isEditing && self.isEditing())', ''),
     'while the question is up': (SAVER, ' || model == nil || TSAnnotationIsBusy(model))', ' || model == nil)'),
-    'over the file of another': (SAVER, 'state == nil || ![state isEqualToString:TSExternalPDFSignature(place.path)]', 'NO'),
-    'its own save taken for that of another': (SAVER, '    _fileState = TSExternalPDFSignature(_url.path);\n    if', '    if'),
-    'goes on after another': (SAVER, '    if (changedByAnother)\n        [self stop];\n', ''),
-    'not allowed': (SAVER, ' && (mayReplace == nil || mayReplace(place))', ''),
-    'written though saved': (SAVER, '    if (!TSAnnotationIsDirty(model))\n        return YES;\n', ''),
+    'over the file of another': (SAVER, 'changedByAnother = !file.unchanged;', 'changedByAnother = NO;'),
+    'its own save taken for that of another': (SAVER, '    _file = TSAnnotationSavedFile(model);\n    if', '    if'),
+    'goes on after another': (SAVER, '        [self stop];\n        TSAnnotationForgetSave(model);\n    }\n    if (!saved)', '        TSAnnotationForgetSave(model);\n    }\n    if (!saved)'),
+    'Undo saves what another replaced': (SAVER, '        TSAnnotationForgetSave(model);\n    }\n    if (!saved)', '    }\n    if (!saved)'),
+    'gone and taken for saved': (SAVER, '        if ([NSFileManager.defaultManager fileExistsAtPath:_url.path])\n            return YES;\n', '        return YES;\n'),
+    'not allowed': (SAVER, '        if (mayReplace && !mayReplace(place))\n            return NO;\n', ''),
+    'written though saved': (SAVER, '    if (!TSAnnotationIsDirty(model)) {\n', '    if (NO) {\n'),
     'changed before it started': (SAVER, '        [self annotationsChanged:nil];\n', ''),
     'stop': (SAVER, '    if (_stopped || model == nil', '    if (model == nil'),
+    'content not compared': (GUARD, 'if (now == nil || ![TSDigestOf(now) isEqualToData:_digest])', 'if (now == nil)'),
+    'touched is changed': (GUARD, 'if (now == nil || ![TSDigestOf(now) isEqualToData:_digest])', 'if (YES)'),
+    'what is there not checked': (GUARD, '        if (![written isEqualToData:data])\n            return nil;\n', ''),
+    'put there meanwhile': (GUARD, '\n                && (now == before || [now isEqualToString:before])', ''),
+    'put where none was': (GUARD, ' && there == [files fileExistsAtPath:place.path]\n                && (now == before || [now isEqualToString:before])', ' && (before == nil || [now isEqualToString:before])'),
+    'folder replaced': (GUARD, 'isFolder || (mayReplace', '(mayReplace'),
+    'same annotations not saved again': (GUARD, '    TSAnnotationRestoreContent(model, state.content);\n', '    state.savedGeneration = state.editGeneration;\n'),
     'replaced before complete': (GUARD, '[data writeToURL:complete options:0 error:NULL] && ', '[files removeItemAtURL:place error:NULL] && [data writeToURL:complete options:0 error:NULL] && '),
     'written by PDFKit': (GUARD, '[data writeToURL:place options:NSDataWritingAtomic error:NULL]', '[document writeToURL:place]'),
     'link replaced': (GUARD, 'TSFreshFileURL(url).URLByResolvingSymlinksInPath', 'TSFreshFileURL(url)'),
@@ -175,6 +276,8 @@ def run(name=None):
             file, before, after = MUTATIONS[name]
             assert texts[file].count(before) == 1, name
             texts[file] = texts[file].replace(before, after)
+        assert texts[SAVER].count('TSLongestWait = 30;') == 1
+        texts[SAVER] = texts[SAVER].replace('TSLongestWait = 30;', 'TSLongestWait = 1;')
         for file, text in texts.items():
             (tmp / file.name).write_text(text, encoding='utf-8')
         (tmp / 'test.m').write_text(PROGRAM, encoding='utf-8')
@@ -195,6 +298,11 @@ print(result.stdout, end='')
 if result.returncode:
     raise SystemExit(result.stderr + 'FAIL: annotations saved by themselves')
 if '--mutations' in sys.argv:
+    MUTATIONS = {n: m for n, m in MUTATIONS.items() if not sys.argv[2:] or n in sys.argv[2:]}
     with ThreadPoolExecutor(3) as pool:
-        for name, r in zip(MUTATIONS, pool.map(run, MUTATIONS)):
-            print('DETECTED' if r.returncode and 'FAIL' in r.stderr else 'NOT DETECTED', name, '-', (r.stderr.strip().splitlines() or ['?'])[0])
+        results = dict(zip(MUTATIONS, pool.map(run, MUTATIONS)))
+    missed = [name for name, r in results.items() if not (r.returncode and 'FAIL' in r.stderr)]
+    for name, r in results.items():
+        print('NOT DETECTED' if name in missed else 'DETECTED', name, '-', (r.stderr.strip().splitlines() or ['?'])[0])
+    if missed:
+        raise SystemExit(f'FAIL: mutations not detected: {missed}')

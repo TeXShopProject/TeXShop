@@ -283,19 +283,17 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
         self.shownPDFChangeTime = changeTime;
         // No document: its private copy is the file as it was before.
         [self acceptExternalPDFAtPath:path signature:signature changeTime:changeTime document:nil];
-        [self prepareExternalPDFContent];
     }
 }
 
 #pragma mark Saving by itself (Issue #123)
 
-// All the pages were saved to this file: changes made from now on are saved to it by themselves.
-- (void)startAnnotationAutosaveToURL:(NSURL *)url
+// All the pages of the PDF were saved to this file: changes made from now on are saved to it by themselves.
+- (void)startAnnotationAutosaveOfModel:(PDFDocument *)model toURL:(NSURL *)url
 {
-    PDFDocument *model = self.annotationModel;
     [_annotationAutosaver stop];
     _annotationAutosaver = nil;
-    if (model == nil)
+    if (model == nil || model != self.annotationModel)
         return;
     TSAnnotationAutosaver *autosaver = [[TSAnnotationAutosaver alloc] initWithModel:model url:url delay:3];
     __weak TSDocument *weakSelf = self;
@@ -319,9 +317,18 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     return YES;
 }
 
+- (void)endAnnotationAutosaveOfEarlierPDF
+{
+    if (_annotationAutosaver == nil || _annotationAutosaver.model == self.annotationModel)
+        return;
+    [_annotationAutosaver stop];
+    _annotationAutosaver = nil;
+}
+
 // Before an action that needs the annotations saved and asks nothing.
 - (void)autosaveAnnotationsNow
 {
+    [self endAnnotationAutosaveOfEarlierPDF];
     if (_annotationAutosaver == nil || _annotationAutosaver.stopped || TSAnnotationIsBusy(self.annotationModel))
         return;
     [self annotationsWillBeSaved];
@@ -345,8 +352,10 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     }
     // The text being edited goes into its annotation first: it is kept whatever is chosen.
     [self annotationsWillBeSaved];
-    // Nothing is asked about annotations that are saved by themselves.
-    [_annotationAutosaver saveNow];
+    // Nothing is asked about annotations that are saved by themselves. Those just let go stay unsaved.
+    [self endAnnotationAutosaveOfEarlierPDF];
+    if (!TSAnnotationIsDirty(model) || !TSAnnotationMayDiscard(model, token))
+        [_annotationAutosaver saveNow];
     TSAnnotationSaveTarget *target = [[TSAnnotationSaveTarget alloc] init];
     target.shownName = [self annotationShownName];
     target.fileName = _annotationSaveURL.lastPathComponent ?: [self annotationDefaultNameForAllPages:YES];
@@ -358,7 +367,7 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     TSAnnotationGuardResult result = TSAnnotationGuardRun(model, token, interactive, target, TSAnnotationGuardUI());
     if (target.savedURL) {
         [self noteAnnotationSaveToURL:target.savedURL];
-        [self startAnnotationAutosaveToURL:target.savedURL];
+        [self startAnnotationAutosaveOfModel:model toURL:target.savedURL];
     }
     return result;
 }
@@ -427,7 +436,7 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
             }
             if (allPages) {
                 [self noteAnnotationSaveToURL:url];
-                [self startAnnotationAutosaveToURL:url];
+                [self startAnnotationAutosaveOfModel:model toURL:url];
             } else
                 _annotationExportURL = url;
             return;
