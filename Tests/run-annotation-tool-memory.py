@@ -14,6 +14,8 @@ MUTATIONS = {
     'no-alpha': ('@(rgb.blueComponent), @(rgb.alphaComponent)]', '@(rgb.blueComponent), @1]'),
     'note-text-color': ('TSTakesText(tool) ? TSComponentsOfColor(annotation.fontColor) : nil', 'TSComponentsOfColor(annotation.fontColor)'),
     'by-look-each-time': ('    if (tool != nil)\n        objc_setAssociatedObject', '    if (tool == nil)\n        objc_setAssociatedObject'),
+    'any-line': ('TSIsArrowhead(annotation.endLineStyle) ? TSAnnotationToolArrow', 'YES ? TSAnnotationToolArrow'),
+    'size-not-kept-in-range': ('@(MIN(MAX(font.pointSize, TSSmallestFontSize), TSLargestFontSize))', '@(font.pointSize)'),
     'any-opacity': ('    if (alpha < 0 || alpha > 1)\n        return nil;\n', ''),
     'trusts-settings': ('    if (components.count != 4)\n        return nil;\n', ''),
 }
@@ -93,6 +95,17 @@ int main(int argc, const char **argv) { @autoreleasepool {
     REQUIRE([memory toolOfAnnotation:Make(PDFAnnotationSubtypeSquare)] == nil && [memory toolOfAnnotation:Make(PDFAnnotationSubtypeCircle)] == nil);
     REQUIRE([[memory toolOfAnnotation:Make(PDFAnnotationSubtypeText)] isEqualToString:TSAnnotationToolPopup]);
     REQUIRE([memory toolOfAnnotation:Make(PDFAnnotationSubtypeInk)] == nil);
+
+    PDFAnnotation *plainLine = Make(PDFAnnotationSubtypeLine), *arrow = Make(PDFAnnotationSubtypeLine);
+    arrow.endLineStyle = kPDFLineStyleClosedArrow;
+    REQUIRE([memory toolOfAnnotation:plainLine] == nil && [[memory toolOfAnnotation:arrow] isEqualToString:TSAnnotationToolArrow]);
+
+    // A font larger than the memory takes is kept at the largest size.
+    text.font = [NSFont fontWithName:@"Helvetica" size:300];
+    [memory noteTrait:TSAnnotationToolFont ofAnnotation:text tool:TSAnnotationToolText];
+    PDFAnnotation *large = Make(PDFAnnotationSubtypeFreeText);
+    [memory prepareNewAnnotation:large ofTool:TSAnnotationToolText];
+    REQUIRE([large.font.fontName isEqualToString:@"Helvetica"] && large.font.pointSize == 288);
 
     // The text of a note has no color of its own: it is not remembered.
     PDFAnnotation *note = Make(PDFAnnotationSubtypeText);

@@ -45,6 +45,7 @@ CGFloat const TSAnnotationTextFontSize = 15;
     BOOL _commitScheduled;
     BOOL _note;
     BOOL _readOnly;
+    NSRect _notePlace;
     NSScrollView *_scroll;
     NSArray<NSLayoutConstraint *> *_editingConstraints;
     NSArray<NSLayoutConstraint *> *_readingConstraints;
@@ -185,7 +186,7 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     if (self.shown)
         [self finishWithReason:TSAnnotationTextFinishCommit];
     PDFPage *page = note.page;
-    if (page == nil || ![TSAnnotationTextPopover isNote:note])
+    if (page == nil || view.window == nil || ![TSAnnotationTextPopover isNote:note])
         return;
     // At the icon, or the part of it that can be seen.
     NSRect icon = NSIntersectionRect([view convertRect:note.bounds fromPage:page], view.bounds);
@@ -297,6 +298,7 @@ static BOOL TSColorIsDark(NSColor *color)
 // The popover would stay where it is while the page moves under it: a note being read closes then.
 - (void)followPlaceInView:(PDFView *)view
 {
+    _notePlace = [self notePlace];
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     NSClipView *clip = view.documentView.enclosingScrollView.contentView;
     if (clip != nil) {
@@ -308,10 +310,27 @@ static BOOL TSColorIsDark(NSColor *color)
     [center addObserver:self selector:@selector(placeChanged:) name:PDFViewPageChangedNotification object:view];
 }
 
+// Where the icon of the note is in the window; an empty rectangle when its page is not shown.
+- (NSRect)notePlace
+{
+    PDFView *view = _boundView;
+    PDFAnnotation *note = _boundAnnotation;
+    PDFPage *page = note.page;
+    if (view == nil || page == nil || ![view.visiblePages containsObject:page])
+        return NSZeroRect;
+    return [view convertRect:[view convertRect:note.bounds fromPage:page] toView:nil];
+}
+
 - (void)placeChanged:(NSNotification *)notification
 {
-    if (self.shown && _readOnly)
-        [self finishWithReason:TSAnnotationTextFinishDiscard];
+    if (!self.shown || !_readOnly)
+        return;
+    // PDFKit also moves the pages by a fraction of a point as it lays them out: nothing to be seen.
+    NSRect now = [self notePlace];
+    if (fabs(NSMinX(now) - NSMinX(_notePlace)) < 1 && fabs(NSMinY(now) - NSMinY(_notePlace)) < 1
+        && fabs(NSWidth(now) - NSWidth(_notePlace)) < 1 && fabs(NSHeight(now) - NSHeight(_notePlace)) < 1)
+        return;
+    [self finishWithReason:TSAnnotationTextFinishDiscard];
 }
 
 - (void)stopMonitor

@@ -21,7 +21,10 @@ MUTATIONS = {
     'double-click-closes': (KIT, '[theEvent clickCount] > 1 || ', ''),
     'double-click-is-outside': (POPOVER, ' && event.clickCount < 2', ''),
     'stays-while-scrolling': (POPOVER, '    if (readOnly)\n        [self followPlaceInView:view];\n', ''),
-    'styled-text-of-another': (HISTORY, '        if (TSHasBounds(each, annotation.bounds))\n', '        if (styled != nil)\n'),
+    'styled-text-of-another': (HISTORY, 'BOOL atPlace = TSHasBounds(each, annotation.bounds);', 'BOOL atPlace = YES;'),
+    'styled-text-of-the-first': (HISTORY, 'return here == 1 ? stylesHere.firstObject : nil;', 'return stylesHere.firstObject;'),
+    'closes-when-settling': (POPOVER, 'fabs(NSMinX(now) - NSMinX(_notePlace)) < 1', 'NO'),
+    'reads-without-window': (POPOVER, 'view.window == nil || ', ''),
     'styled-text-not-undone': (POPOVER, '            [before keepStyledTextOfAnnotation:annotation];\n', ''),
     'reading-writes': (POPOVER, '    if (_readOnly)\n        return NO;\n', ''),
     'reading-editable': (POPOVER, '    _textView.editable = !readOnly;', '    _textView.editable = YES;'),
@@ -98,8 +101,8 @@ static BOOL Click(Probe *view, PDFPage *page, NSPoint down, NSPoint up, NSEventM
     return taken;
 }
 int main(int argc, const char **argv) { @autoreleasepool {
-    [NSApplication sharedApplication];
     TSInstallAppKitIsolation();
+    [NSApplication sharedApplication];
     LockedDocument *pdf = [LockedDocument new];
     [pdf insertPage:[PDFPage new] atIndex:0];
     PDFPage *page = [pdf pageAtIndex:0];
@@ -180,6 +183,21 @@ int main(int argc, const char **argv) { @autoreleasepool {
     view.scaleFactor = 1.5;
     Check(!popover.shown, @"a note being read closes when the page is zoomed");
     view.scaleFactor = 1;
+    // PDFKit settling the pages by less than a point is no move; a scroll is one.
+    NSClipView *clip = view.documentView.enclosingScrollView.contentView;
+    [popover showNoteForReading:below inView:view];
+    NSPoint origin = clip.bounds.origin;
+    [clip setBoundsOrigin:NSMakePoint(origin.x + 0.01, origin.y)];
+    [NSNotificationCenter.defaultCenter postNotificationName:NSViewBoundsDidChangeNotification object:clip];
+    Check(popover.shown, @"a note being read stays when nothing is seen to move");
+    [clip setBoundsOrigin:NSMakePoint(origin.x, origin.y + 17)];
+    Check(!popover.shown, @"a note being read closes when the page is scrolled");
+    [clip setBoundsOrigin:origin];
+    [view removeFromSuperview];
+    [popover showNoteForReading:below inView:view];
+    Check(!popover.shown, @"a view without a window opens no note");
+    [window.contentView addSubview:view];
+    [view layoutDocumentView];
     [popover showForAnnotation:below inView:view relativeToView:view];
     view.scaleFactor = 1.5;
     Check(popover.shown, @"a note being written stays");
@@ -199,17 +217,20 @@ int main(int argc, const char **argv) { @autoreleasepool {
     NSMutableString *file = [NSMutableString stringWithString:@"%PDF-1.7\n"];
     NSMutableArray<NSNumber *> *offsets = [NSMutableArray array];
     for (NSString *object in @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R]/Count 1>>",
-                               @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots[4 0 R 5 0 R]>>",
+                               @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots[4 0 R 5 0 R 6 0 R 7 0 R]>>",
                                @"<</Type/Annot/Subtype/Text/Rect[100 500 124 524]/T(Uwe)/Contents(old)/RC(<body><p>old</p></body>)>>",
                                // Another of the same text and author, without a style.
-                               @"<</Type/Annot/Subtype/Text/Rect[300 500 324 524]/T(Uwe)/Contents(old)>>"]) {
+                               @"<</Type/Annot/Subtype/Text/Rect[300 500 324 524]/T(Uwe)/Contents(old)>>",
+                               // Two that cannot be told apart, with a style each.
+                               @"<</Type/Annot/Subtype/Text/Rect[400 500 424 524]/T(Uwe)/Contents(same)/RC(<body><p>one</p></body>)>>",
+                               @"<</Type/Annot/Subtype/Text/Rect[400 500 424 524]/T(Uwe)/Contents(same)/RC(<body><p>two</p></body>)>>"]) {
         [offsets addObject:@(file.length)];
         [file appendFormat:@"%lu 0 obj\n%@\nendobj\n", (unsigned long)offsets.count, object];
     }
     NSUInteger table = file.length;
-    [file appendString:@"xref\n0 6\n0000000000 65535 f \n"];
+    [file appendString:@"xref\n0 8\n0000000000 65535 f \n"];
     for (NSNumber *offset in offsets) [file appendFormat:@"%010lu 00000 n \n", offset.unsignedLongValue];
-    [file appendFormat:@"trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n%lu\n%%%%EOF\n", (unsigned long)table];
+    [file appendFormat:@"trailer\n<</Size 8/Root 1 0 R>>\nstartxref\n%lu\n%%%%EOF\n", (unsigned long)table];
     PDFDocument *foreign = [[PDFDocument alloc] initWithData:[file dataUsingEncoding:NSISOLatin1StringEncoding]];
     view.document = foreign;
     view->undo = [NSUndoManager new];
@@ -217,12 +238,19 @@ int main(int argc, const char **argv) { @autoreleasepool {
     BOOL (^styled)(void) = ^BOOL { return [[[NSString alloc] initWithData:foreign.dataRepresentation encoding:NSISOLatin1StringEncoding] containsString:@"/RC"]; };
     Check([theirs.contents isEqualToString:@"old"] && styled(), @"the note of another app has a styled text");
     NSUInteger (^styles)(void) = ^NSUInteger { return [[[NSString alloc] initWithData:foreign.dataRepresentation encoding:NSISOLatin1StringEncoding] componentsSeparatedByString:@"/RC"].count - 1; };
-    PDFAnnotation *twin = [foreign pageAtIndex:0].annotations.lastObject;
+    PDFAnnotation *twin = [foreign pageAtIndex:0].annotations[1];
     [popover showForAnnotation:twin inView:view relativeToView:view];
     popover.textView.string = @"other";
     [popover finishWithReason:TSAnnotationTextFinishCommit];
     [view->undo undo];
-    Check(twin != theirs && [twin.contents isEqualToString:@"old"] && styles() == 1, @"Undo gives a note no styled text of another");
+    Check(twin != theirs && [twin.contents isEqualToString:@"old"] && styles() == 3, @"Undo gives a note no styled text of another");
+    PDFAnnotation *second = [foreign pageAtIndex:0].annotations[3];
+    [popover showForAnnotation:second inView:view relativeToView:view];
+    popover.textView.string = @"other";
+    [popover finishWithReason:TSAnnotationTextFinishCommit];
+    [view->undo undo];
+    Check([second.contents isEqualToString:@"same"] && styles() == 2, @"where it cannot be told whose it is, no styled text comes back");
+    for (PDFAnnotation *each in @[[foreign pageAtIndex:0].annotations[2], second]) [[foreign pageAtIndex:0] removeAnnotation:each];
     [popover showForAnnotation:theirs inView:view relativeToView:view];
     popover.textView.string = @"new";
     [popover finishWithReason:TSAnnotationTextFinishCommit];

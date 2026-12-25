@@ -56,6 +56,13 @@ static NSColor *_Nullable TSColorOfComponents(id _Nullable value)
                                 blue:[(NSNumber *)components[2] doubleValue] alpha:alpha];
 }
 
+static const CGFloat TSSmallestFontSize = 1, TSLargestFontSize = 288;
+
+static BOOL TSIsArrowhead(PDFLineStyle style)
+{
+    return style == kPDFLineStyleOpenArrow || style == kPDFLineStyleClosedArrow;
+}
+
 static BOOL TSTakesText(TSAnnotationToolName tool)
 {
     return [tool isEqualToString:TSAnnotationToolText] || [tool isEqualToString:TSAnnotationToolBorderedText];
@@ -93,7 +100,7 @@ static BOOL TSTakesText(TSAnnotationToolName tool)
         annotation.fontColor = textColor;
     NSString *name = look[TSLookFontNameKey];
     NSNumber *size = look[TSLookFontSizeKey];
-    if (![name isKindOfClass:NSString.class] || ![size isKindOfClass:NSNumber.class] || !(size.doubleValue >= 1 && size.doubleValue <= 288))
+    if (![name isKindOfClass:NSString.class] || ![size isKindOfClass:NSNumber.class] || !(size.doubleValue >= TSSmallestFontSize && size.doubleValue <= TSLargestFontSize))
         return;
     // A font that is no longer installed: the tool's own.
     NSFont *font = [NSFont fontWithName:name size:size.doubleValue];
@@ -122,8 +129,9 @@ static BOOL TSTakesText(TSAnnotationToolName tool)
         return TSAnnotationToolHighlight;
     if ([type isEqualToString:@"Underline"])
         return TSAnnotationToolUnderline;
+    // A line without an arrowhead comes from another application.
     if ([type isEqualToString:@"Line"])
-        return TSAnnotationToolArrow;
+        return TSIsArrowhead(annotation.startLineStyle) || TSIsArrowhead(annotation.endLineStyle) ? TSAnnotationToolArrow : nil;
     if ([type isEqualToString:@"Text"])
         return TSAnnotationToolPopup;
     // PDFKit does not write the width of a border: a thin one may have been wide, and tells no tool.
@@ -164,7 +172,7 @@ static BOOL TSTakesText(TSAnnotationToolName tool)
             if (font == nil || !TSTakesText(tool))
                 return;
             look[TSLookFontNameKey] = font.fontName;
-            look[TSLookFontSizeKey] = @(font.pointSize);
+            look[TSLookFontSizeKey] = @(MIN(MAX(font.pointSize, TSSmallestFontSize), TSLargestFontSize));
             break;
         }
     }

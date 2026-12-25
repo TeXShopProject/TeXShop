@@ -93,8 +93,8 @@ static NSString *_Nullable TSStyledTextOfAnnotation(PDFAnnotation *annotation)
     CGPDFArrayRef annotations = NULL;
     if (dictionary == NULL || !CGPDFDictionaryGetArray(dictionary, "Annots", &annotations))
         return nil;
-    NSUInteger alike = 0;
-    NSString *found = nil;
+    NSMutableArray<NSString *> *styles = [NSMutableArray array], *stylesHere = [NSMutableArray array];
+    NSUInteger here = 0, others = 0;
     for (size_t index = 0; index < CGPDFArrayGetCount(annotations); index++) {
         CGPDFDictionaryRef each = NULL;
         const char *type = NULL;
@@ -104,12 +104,18 @@ static NSString *_Nullable TSStyledTextOfAnnotation(PDFAnnotation *annotation)
             || ![TSWithOneLineEnd(TSStringInDictionary(each, "Contents")) isEqualToString:TSWithOneLineEnd(annotation.contents)])
             continue;
         NSString *styled = TSStringInDictionary(each, "RC");
-        if (TSHasBounds(each, annotation.bounds))
-            return styled;
-        alike++;
-        found = styled;
+        BOOL atPlace = TSHasBounds(each, annotation.bounds);
+        if (atPlace)
+            here++;
+        else
+            others++;
+        if (styled != nil)
+            [atPlace ? stylesHere : styles addObject:styled];
     }
-    return alike == 1 ? found : nil;
+    // Where it cannot be told which one is this annotation, none: never the style of another.
+    if (here > 0)
+        return here == 1 ? stylesHere.firstObject : nil;
+    return others == 1 ? styles.firstObject : nil;
 }
 
 @interface TSAnnotationLook ()
