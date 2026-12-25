@@ -275,6 +275,12 @@ static BOOL TSColorIsDark(NSColor *color)
     return 0.299 * rgb.redComponent + 0.587 * rgb.greenComponent + 0.114 * rgb.blueComponent < 0.5;
 }
 
+// The second press of a double click belongs to the click that opened the popover; one that began outside closed it already.
+- (BOOL)isOutsideClick:(NSEvent *)event
+{
+    return event.window != self.view.window && event.clickCount < 2;
+}
+
 - (void)startMonitor
 {
     [self stopMonitor];
@@ -282,7 +288,7 @@ static BOOL TSColorIsDark(NSColor *color)
     _monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown
                                                      handler:^NSEvent *(NSEvent *event) {
         TSAnnotationTextPopover *strongSelf = weakSelf;
-        if (strongSelf && strongSelf.shown && event.window != strongSelf.view.window)
+        if (strongSelf && strongSelf.shown && [strongSelf isOutsideClick:event])
             [strongSelf noteOutsideClick];
         return event;
     }];

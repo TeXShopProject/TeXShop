@@ -18,7 +18,8 @@ MUTATIONS = {
     'second-click-reopens': (KIT, '_pressedNoteWasOpen || ', ''),
     'any-annotation': (KIT, 'if ([TSAnnotationTextPopover isNote: annotation])', 'if (YES)'),
     'covered-opens': (KIT, '        if (TSAnnotationCovers(annotation))\n            return nil;\n', ''),
-    'double-click-closes': (KIT, '[theEvent clickCount] < 2 && ', ''),
+    'double-click-closes': (KIT, '[theEvent clickCount] > 1 || ', ''),
+    'double-click-is-outside': (POPOVER, ' && event.clickCount < 2', ''),
     'stays-while-scrolling': (POPOVER, '    if (readOnly)\n        [self followPlaceInView:view];\n', ''),
     'styled-text-not-undone': (POPOVER, '            [before keepStyledTextOfAnnotation:annotation];\n', ''),
     'reading-writes': (POPOVER, '    if (_readOnly)\n        return NO;\n', ''),
@@ -39,6 +40,9 @@ PROGRAM = r'''
 #import "TSAnnotationTextPopover.h"
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
+@interface TSAnnotationTextPopover (Test)
+- (BOOL)isOutsideClick:(NSEvent *)event;
+@end
 @interface Owner : NSObject
 @property (strong) PDFAnnotation *open;
 @property (strong) NSMutableArray<PDFAnnotation *> *read;
@@ -98,7 +102,7 @@ int main(int argc, const char **argv) { @autoreleasepool {
     LockedDocument *pdf = [LockedDocument new];
     [pdf insertPage:[PDFPage new] atIndex:0];
     PDFPage *page = [pdf pageAtIndex:0];
-    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 900) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 900) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     window.releasedWhenClosed = NO;
     Probe *view = [[Probe alloc] initWithFrame:NSMakeRect(0, 0, 700, 900)];
     view.document = pdf; view.autoScales = NO; view.scaleFactor = 1; view.myDocument = [Owner new]; view.myDocument.read = [NSMutableArray array];
@@ -122,10 +126,10 @@ int main(int argc, const char **argv) { @autoreleasepool {
     owner.open = below;
     Check(Click(view, page, one, one, 0) && owner.read.count == count, @"a click on the open note only closes it");
     clicks = 2;
-    Check(Click(view, page, one, one, 0) && owner.read.count == count + 1, @"a double click leaves the note open");
-    clicks = 1;
+    Check(Click(view, page, one, one, 0) && owner.read.count == count, @"the second click of a double click leaves the note open");
     owner.open = nil;
-    count = owner.read.count;
+    Check(Click(view, page, one, one, 0) && owner.read.count == count, @"and one it closed closed");
+    clicks = 1;
     // Under what takes the click itself.
     PDFAnnotation *cover = Make(page, PDFAnnotationSubtypeFreeText, NSMakeRect(90, 490, 60, 60), @"cover");
     cover.color = NSColor.whiteColor;
@@ -163,6 +167,13 @@ int main(int argc, const char **argv) { @autoreleasepool {
     popover.textView.string = @"changed";
     [popover finishWithReason:TSAnnotationTextFinishCommit];
     Check([below.contents isEqualToString:@"below"] && !popover.shown, @"reading writes nothing");
+    // A press outside closes it, but not the second one of the double click that opened it.
+    [popover showNoteForReading:below inView:view];
+    for (NSInteger each = 1; each < 3; each++) {
+        NSEvent *press = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:NSMakePoint(10, 10) modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil eventNumber:1 clickCount:each pressure:1];
+        Check([popover isOutsideClick:press] == (each == 1), @"only the first press of a double click is outside");
+    }
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
     // The page moves under it: it closes, while a note being written, which hangs from the toolbar, stays.
     [popover showNoteForReading:below inView:view];
     view.scaleFactor = 1.5;

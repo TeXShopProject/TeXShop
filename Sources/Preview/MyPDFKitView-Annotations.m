@@ -1562,8 +1562,8 @@ static BOOL TSAnnotationCovers(PDFAnnotation *annotation)
     if (note == nil)
         return NO;
     _pressedNote = note;
-    // The second press of a double click does not close what the first click opened.
-    _pressedNoteWasOpen = [theEvent clickCount] < 2 && [self.myDocument annotationNoteIsOpen: note];
+    // The second click of a double click leaves the note as the first one did, open or closed.
+    _pressedNoteWasOpen = [theEvent clickCount] > 1 || [self.myDocument annotationNoteIsOpen: note];
     if (_editMode)
     {
         [self endAnnotationDrag];
