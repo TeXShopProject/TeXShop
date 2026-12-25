@@ -147,6 +147,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
     PDFAnnotation *_dragAnnotation;
     NSUInteger _dragEditContent;
     PDFAnnotation *_pressedNote;
+    NSImageView *_pressedIcon;
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;
