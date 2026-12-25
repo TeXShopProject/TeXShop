@@ -23,8 +23,8 @@ MUTATIONS = {
     'inversion-keeps-paper': ('MyPDFKitView.m', '    [self updatePreviewPaperColor];\n    [self updateDrawerAppearance];', '    [self updateDrawerAppearance];'),
     'redraw-always': ('MyPDFKitView.m', '    if (old == paper || [old isEqual:paper]) return;\n    self.previewPaperColor = paper;', '    self.previewPaperColor = paper;'),
     'window-theme-ignored': ('MyPDFKitView.m', 'fromDictionary:theme isWindowDark:dark];', 'fromDictionary:liteColors isWindowDark:NO];'),
-    'document-theme-ignored': ('MyPDFKitView.m', 'NSDictionary *theme = self.myDocument ? [self.myDocument themeColorsForDark:dark] : (dark ? darkColors : liteColors);',
-                               'NSDictionary *theme = dark ? darkColors : liteColors;'),
+    'document-theme-ignored': ('MyPDFKitView.m', 'NSDictionary *theme = self.myDocument ? [self.myDocument themeColorsForDark:dark] : (dark ? darkColors : liteColors);\n    NSColor *themeColor',
+                               'NSDictionary *theme = dark ? darkColors : liteColors;\n    NSColor *themeColor'),
     'unrotated-fill': ('TSPreviewAppearance.h', '    CGContextConcatCTM(context, [page transformForBox:box]);\n', ''),
     'drawer-ignored': ('MyPDFKitView.m', '    [self updateDrawerAppearance];\n    _updatingPreviewAppearance = NO;', '    _updatingPreviewAppearance = NO;'),
     'drawer-system-light': ('MyPDFKitView.m', ': mode == TSPreviewAppearanceDark ? NSAppearanceNameDarkAqua : nil;', ': mode == TSPreviewAppearanceDark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua;'),
@@ -75,6 +75,7 @@ methods = '\n'.join([
     method(view, '- (void)removeDarkModeInversionFilter'),
     method(view, '- (void)updateDarkModeInversion'),
     method(view, '- (NSInteger)previewAppearanceMode'),
+    method(view, '- (BOOL)themeIsDark'),
     method(view, '- (void)updatePreviewPaperColor'),
     method(view, '- (void)updateDrawerAppearance'),
     method(view, '- (void)previewDrawerWillOpen:(NSNotification *)notification'),
@@ -125,8 +126,11 @@ static NSDictionary *liteColors, *darkColors;
 @property (strong) NSNumber *ownAppearance;  // the Appearance of a document with a theme of its own
 - (NSDictionary *)themeColorsForDark:(BOOL)dark;
 - (NSInteger)previewAppearanceMode;
+@property NSInteger noteStyles;
+- (void)annotationNoteStyleChanged:(NSNotification *)notification;
 @end
 @implementation DocumentFixture
+- (void)annotationNoteStyleChanged:(NSNotification *)notification { self.noteStyles++; }
 - (NSDictionary *)themeColorsForDark:(BOOL)dark { return self.ownTheme ?: (dark ? darkColors : liteColors); }
 - (NSInteger)previewAppearanceMode { return self.ownAppearance ? self.ownAppearance.integerValue : [SUD integerForKey:TSPreviewAppearanceModeKey]; }
 @end
@@ -146,6 +150,7 @@ static NSDictionary *liteColors, *darkColors;
 @property (strong) DocumentFixture *myDocument;
 @property NSInteger redraws;
 @property (atomic, strong, readonly) NSColor *previewPaperColor;
+- (BOOL)themeIsDark;
 - (void)updatePreviewPaperColor;
 - (void)updateDarkModeInversion;
 - (void)previewDrawerWillOpen:(NSNotification *)notification;

@@ -205,6 +205,7 @@
 "catalog.appearance.2.0.item.2" = "Log";
 "catalog.appearance.2.0.item.3" = "Preview";
 "catalog.appearance.2.0.item.3.heading.1" = "Light Pages";
+"catalog.appearance.2.0.item.4" = "Popup Annotations";
 "group.appearance.3.title" = "Source";
 "catalog.appearance.3.0.item.0" = "Insertion";
 "catalog.appearance.3.0.item.1" = "Flash";
@@ -266,6 +267,7 @@
 "catalog.preview.0.8.title" = "Show page number in link popups";
 "catalog.preview.0.10.title" = "Turn URLs, phone numbers, etc. in the text into links";
 "catalog.preview.0.7.title" = "Keep magnification, display format and split when entering full screen";
+"catalog.preview.0.11.title" = "Popup Annotation Font";
 "catalog.preview.1.0.title" = "Page direction";
 "catalog.preview.1.1.title" = "Show first page alone as cover";
 "catalog.preview.1.2.title" = "For “Page direction” and “Show first page alone as cover”, magic comments take precedence; for “Page direction”, so does the PDF’s viewing direction.";

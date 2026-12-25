@@ -52,6 +52,7 @@
 #import "TSAnnotationList.h"
 #import "TSAnnotationHistory.h"
 #import "TSAnnotationTextPopover.h"
+#import "TSAnnotationToolMemory.h"
 #import "TSDocument.h"
 #import "TSFontKeyZoom.h"
 #import "globals.h"
@@ -96,6 +97,7 @@ BOOL    annotationsFound;
                              theAnnotation = [[PDFAnnotation alloc] initWithBounds: [aSelection boundsForPage: thePage] forType: PDFAnnotationSubtypeStrikeOut withProperties: nil];
                              [theAnnotation setColor: [NSColor redColor]];
                              [self deSelectAll];
+                             [[self annotationToolMemory] prepareNewAnnotation: theAnnotation ofTool: TSAnnotationToolStrikeout];
                              [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
                          }
                 }
@@ -144,6 +146,7 @@ BOOL    annotationsFound;
                      {
                          theAnnotation = [[PDFAnnotation alloc] initWithBounds: [aSelection boundsForPage: thePage] forType: PDFAnnotationSubtypeHighlight withProperties: nil];
                          [self deSelectAll];
+                        [[self annotationToolMemory] prepareNewAnnotation: theAnnotation ofTool: TSAnnotationToolHighlight];
                         [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
                      }
             }
@@ -188,6 +191,7 @@ BOOL    annotationsFound;
                          theAnnotation = [[PDFAnnotation alloc] initWithBounds: [aSelection boundsForPage: thePage] forType: PDFAnnotationSubtypeUnderline withProperties: nil];
                          [theAnnotation setColor: [NSColor redColor]];
                          [self deSelectAll];
+                         [[self annotationToolMemory] prepareNewAnnotation: theAnnotation ofTool: TSAnnotationToolUnderline];
                          [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
                      }
             }
@@ -274,6 +278,7 @@ static NSString *TSNewTextAnnotationContents(void)
          
         theAnnotation = [[PDFAnnotation alloc] initWithBounds: theBounds forType: PDFAnnotationSubtypeSquare withProperties: nil];
         [self deSelectAll];
+        [[self annotationToolMemory] prepareNewAnnotation: theAnnotation ofTool: TSAnnotationToolSquare];
         [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
@@ -327,6 +332,7 @@ static NSString *TSNewTextAnnotationContents(void)
         [[theAnnotation border] setLineWidth: 7.0];
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
+        [[self annotationToolMemory] prepareNewAnnotation: theAnnotation ofTool: TSAnnotationToolBorderedSquare];
         [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
@@ -378,6 +384,7 @@ static NSString *TSNewTextAnnotationContents(void)
 
          theAnnotation = [[PDFAnnotation alloc] initWithBounds: theBounds forType: PDFAnnotationSubtypeCircle withProperties: nil];
         [self deSelectAll];
+        [[self annotationToolMemory] prepareNewAnnotation: theAnnotation ofTool: TSAnnotationToolCircle];
         [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
@@ -430,6 +437,7 @@ static NSString *TSNewTextAnnotationContents(void)
         [[theAnnotation border] setLineWidth: 7.0];
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
+        [[self annotationToolMemory] prepareNewAnnotation: theAnnotation ofTool: TSAnnotationToolBorderedCircle];
         [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
@@ -488,6 +496,7 @@ static NSString *TSNewTextAnnotationContents(void)
         [theAnnotation setStartPoint: NSMakePoint(0, 0)];
         [theAnnotation setEndPoint: NSMakePoint(theBounds.size.width, theBounds.size.height)];
         [self deSelectAll];
+        [[self annotationToolMemory] prepareNewAnnotation: theAnnotation ofTool: TSAnnotationToolArrow];
         [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
@@ -564,6 +573,7 @@ static NSString *TSNewTextAnnotationContents(void)
         [theAnnotation setContents: TSNewTextAnnotationContents()];
         [theAnnotation setFontColor: [NSColor redColor]];
         [self deSelectAll];
+        [[self annotationToolMemory] prepareNewAnnotation: theAnnotation ofTool: TSAnnotationToolText];
         [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
@@ -636,6 +646,7 @@ static NSString *TSNewTextAnnotationContents(void)
         [theAnnotation setContents: TSNewTextAnnotationContents()];
         [theAnnotation setColor: [NSColor greenColor]];
         [self deSelectAll];
+        [[self annotationToolMemory] prepareNewAnnotation: theAnnotation ofTool: TSAnnotationToolBorderedText];
         [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: NO];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
@@ -726,6 +737,7 @@ static NSString *TSNewTextAnnotationContents(void)
         [self delete: theAnnotation.popup];
         
         // PDFKit puts the popup on the page with the note: it is taken off before the note counts as added.
+        [[self annotationToolMemory] prepareNewAnnotation: theAnnotation ofTool: TSAnnotationToolPopup];
         [self putNewAnnotation: theAnnotation onPage: thePage withoutPopup: YES];
         if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked
         {
@@ -819,7 +831,7 @@ static NSString *TSNewTextAnnotationContents(void)
 // An open popup is drawn, and is clicked as any other annotation.
 - (BOOL) annotationCanBeSelected: (PDFAnnotation *) theAnnotation
 {
-    return theAnnotation.shouldDisplay && (! [theAnnotation.type isEqualToString: @"Popup"] || theAnnotation.isOpen);
+    return TSAnnotationIsShown(theAnnotation) && (! [theAnnotation.type isEqualToString: @"Popup"] || theAnnotation.isOpen);
 }
 
 - (BOOL) isTextLine: (PDFAnnotation *) theAnnotation
@@ -1504,6 +1516,80 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
 
 
 
+// Whether an annotation takes the click on what lies under it: a link, a field of a form, or a text with a background.
+static BOOL TSAnnotationCovers(PDFAnnotation *annotation)
+{
+    NSString *type = [annotation type];
+    if ([type isEqualToString: @"Link"] || [type isEqualToString: @"Widget"])
+        return YES;
+    return [type isEqualToString: @"FreeText"] && [[annotation color] alphaComponent] > 0;
+}
+
+// The note whose icon is at a point of the view, or nil: the one drawn last where some overlap.
+- (PDFAnnotation *) noteAtPoint: (NSPoint)point
+{
+    PDFPage *page = [self pageForPoint: point nearest: NO];
+    if (page == nil)
+        return nil;
+    NSPoint pagePoint = [self convertPoint: point toPage: page];
+    for (PDFAnnotation *annotation in [[page annotations] reverseObjectEnumerator])
+    {
+        if (! NSPointInRect(pagePoint, [annotation bounds]) || ! [self annotationCanBeSelected: annotation])
+            continue;
+        if ([TSAnnotationTextPopover isNote: annotation])
+            return annotation;
+        if (TSAnnotationCovers(annotation))
+            return nil;
+    }
+    return nil;
+}
+
+// PDFKit would open its own small view of a note on a click, and on an Option-click in edit mode.
+// The click is taken here instead, so that view never opens, and the note opens when the mouse
+// goes up. YES if the mouse went down on such a note.
+- (BOOL)noteMouseDown: (NSEvent *)theEvent
+{
+    _pressedNote = nil;
+    if ([[self document] isLocked])
+        return NO;
+    // Command syncs with the source, and Control opens the contextual menu.
+    if ([theEvent modifierFlags] & (NSEventModifierFlagCommand | NSEventModifierFlagControl))
+        return NO;
+    // In edit mode a click selects and moves the note, as any other annotation.
+    if (_editMode && ! ([theEvent modifierFlags] & NSEventModifierFlagOption))
+        return NO;
+    PDFAnnotation *note = [self noteAtPoint: [self convertPoint: [theEvent locationInWindow] fromView: nil]];
+    if (note == nil)
+        return NO;
+    _pressedNote = note;
+    // The second click of a double click leaves the note as the first one did, open or closed.
+    _pressedNoteWasOpen = [theEvent clickCount] > 1 || [self.myDocument annotationNoteIsOpen: note];
+    if (_editMode)
+    {
+        [self endAnnotationDrag];
+        _mouseDownInAnnotation = NO;
+        // Text being written for another annotation is kept before this one is selected.
+        [TSAnnotationTextPopover finishPendingOutsideClicks];
+        [self selectAnnotation: note];
+    }
+    return YES;
+}
+
+- (BOOL)noteMouseUp: (NSEvent *)theEvent
+{
+    PDFAnnotation *note = _pressedNote;
+    if (note == nil)
+        return NO;
+    _pressedNote = nil;
+    if (_pressedNoteWasOpen || [self noteAtPoint: [self convertPoint: [theEvent locationInWindow] fromView: nil]] != note)
+        return YES;
+    if (_editMode)
+        [self.myDocument editAnnotationText: self];
+    else
+        [self.myDocument showAnnotationNote: note inView: self];
+    return YES;
+}
+
 - (BOOL)annotationMouseDown: (NSEvent *)theEvent
 {
     PDFPage            *activePage;
@@ -2033,6 +2119,7 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         // Text being edited for it is dropped, and no part keeps it or its popup selected.
         [self annotationHistoryWillRemove: removed];
         NSUInteger contentBefore = TSAnnotationContent([self document]);
+        TSAnnotationReadStyledTexts(page);
         // A note's popup is taken off first: taken off with the note, an open one is still saved.
         PDFAnnotation *popup = [removed popup];
         if (popup != nil && [order indexOfObjectIdenticalTo: popup] != NSNotFound)
@@ -2140,6 +2227,8 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
             TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
             NSUInteger contentBefore = TSAnnotationContent([self document]);
             [_activeAnnotation setFont: newFont];
+            [[self annotationToolMemory] noteTrait: TSAnnotationToolFont ofAnnotation: _activeAnnotation
+                                              tool: [[self annotationToolMemory] toolOfAnnotation: _activeAnnotation]];
             [self noteAnnotationEdit];
             TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeFont, contentBefore);
         }
@@ -2190,14 +2279,15 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
   
     NSString* type = [_activeAnnotation valueForAnnotationKey:PDFAnnotationKeySubtype];
     
-    if ((optionPressed) && 
-        (([type isEqualToString:PDFAnnotationSubtypeFreeText]) ||
-         ([type isEqualToString:PDFAnnotationSubtypeText])))
+    // The text of a note has the color of the theme, not one of its own.
+    if (optionPressed && [type isEqualToString:PDFAnnotationSubtypeFreeText])
     {
         if (! [theColor isEqual: [_activeAnnotation fontColor]]) {
             TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
             NSUInteger contentBefore = TSAnnotationContent([self document]);
             [_activeAnnotation setFontColor: theColor];
+            [[self annotationToolMemory] noteTrait: TSAnnotationToolTextColor ofAnnotation: _activeAnnotation
+                                              tool: [[self annotationToolMemory] toolOfAnnotation: _activeAnnotation]];
             [self noteAnnotationEdit];
             TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeColor, contentBefore);
         }
@@ -2205,7 +2295,9 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     else if (! [theColor isEqual: [_activeAnnotation color]]) {
         TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
         NSUInteger contentBefore = TSAnnotationContent([self document]);
+        TSAnnotationToolName tool = [[self annotationToolMemory] toolOfAnnotation: _activeAnnotation];
         [_activeAnnotation setColor: theColor];
+        [[self annotationToolMemory] noteTrait: TSAnnotationToolColor ofAnnotation: _activeAnnotation tool: tool];
         [self noteAnnotationEdit];
         TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeColor, contentBefore);
     }
@@ -2495,11 +2587,17 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
 
 // ------------------------------------------------------------------------------------------------------ Undo and Redo
 
+- (TSAnnotationToolMemory *) annotationToolMemory
+{
+    return [[TSAnnotationToolMemory alloc] initWithDefaults: SUD];
+}
+
 // A new annotation goes on its page, and Undo takes it off again.
 - (void) putNewAnnotation: (PDFAnnotation *) annotation onPage: (PDFPage *) page withoutPopup: (BOOL) withoutPopup
 {
     [self annotationWillChange];
     NSUInteger contentBefore = TSAnnotationContent([self document]);
+    TSAnnotationReadStyledTexts(page);
     [page addAnnotation: annotation];
     if (withoutPopup && [annotation popup])
         [page removeAnnotation: [annotation popup]];
@@ -2559,6 +2657,7 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     [self endAnnotationDrag];
     _mouseDownInAnnotation = NO;
     _dragging = NO;
+    _pressedNote = nil;
     [self deSelectAll];
 }
 
@@ -2604,6 +2703,8 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     PDFDocument *document = [[annotation page] document];
     if (document == nil)
         return;
+    // A note open for reading may show the text from before.
+    [self.myDocument closeAnnotationNote];
     [self annotationAppearanceChanged: annotation];
     TSContentWidthNoteAnnotationChange(document);
     if (document == [self document])

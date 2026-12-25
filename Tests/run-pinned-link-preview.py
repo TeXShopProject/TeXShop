@@ -494,6 +494,7 @@ static void TSCheckDrawerItem(NSMenuItem *item, id drawer) {}
     BOOL pinnedLinkPreviewMovePending;
     NSUInteger pinnedLinkPreviewMoveCount;
     BOOL _skipLinks;
+    PDFAnnotation *_pressedNote;
 }
 @property BOOL skipLinks, inLink;
 @property (readonly) BOOL globalLongTerm;
@@ -549,6 +550,9 @@ static void TSCheckDrawerItem(NSMenuItem *item, id drawer) {}
 - (BOOL)mayUndoOrRedo:(BOOL)redo;
 @end
 @implementation MyPDFKitView
+// Notes opened by a click are checked in run-annotation-notes.py.
+- (BOOL)noteMouseDown:(NSEvent *)event { return NO; }
+- (BOOL)noteMouseUp:(NSEvent *)event { return NO; }
 // Undo and Redo of the turns of the pages have their own test, run-preview-switch-views.py, and those
 // of the annotations run-annotation-undo.py.
 - (NSUndoManager *)rotationUndoManager { return nil; }

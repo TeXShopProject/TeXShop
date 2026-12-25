@@ -121,7 +121,8 @@
     NSDictionary<NSString *, NSString *> *visualRows = @{
         @"settings.0fE-JX-Dl8":@"settings.L8Q-Ov-EVr", @"settings.2U5-cN-QJw":@"settings.L8Q-Ov-EVr",
         @"settings.ooP-O9-ggT":@"settings.Kx3-n3-dsv", @"settings.c9R-58-ggg":@"settings.Kx3-n3-dsv",
-        @"settings.GBU-aF-4Dc":@"settings.FoL-zy-obh", @"settings.cnt-Xt-iQF":@"settings.hCM-4U-XkM"
+        @"settings.GBU-aF-4Dc":@"settings.FoL-zy-obh", @"settings.cnt-Xt-iQF":@"settings.hCM-4U-XkM",
+        @"settings.note-background-color":@"settings.note-text-color"
     };
     for (TSSettingsCategoryID category in self.categoryOrder) {
         NSMutableDictionary<NSString *, NSMutableArray<TSSettingsSearchEntry *> *> *items = [NSMutableDictionary dictionary];

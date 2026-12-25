@@ -205,6 +205,7 @@
 "catalog.appearance.2.0.item.2" = "ログ";
 "catalog.appearance.2.0.item.3" = "プレビュー";
 "catalog.appearance.2.0.item.3.heading.1" = "ライト表示のページ";
+"catalog.appearance.2.0.item.4" = "ポップアップ注釈";
 "group.appearance.3.title" = "ソース";
 "catalog.appearance.3.0.item.0" = "カーソル";
 "catalog.appearance.3.0.item.1" = "背景の点滅";
@@ -266,6 +267,7 @@
 "catalog.preview.0.8.title" = "リンク先のポップアップにページ番号を表示";
 "catalog.preview.0.10.title" = "文中のURLや電話番号などをリンクにする";
 "catalog.preview.0.7.title" = "フルスクリーンにするとき、倍率・ページレイアウト・分割状態を保つ";
+"catalog.preview.0.11.title" = "ポップアップ注釈のフォント";
 "catalog.preview.1.0.title" = "ページの方向";
 "catalog.preview.1.1.title" = "先頭ページを表紙として単独表示";
 "catalog.preview.1.2.title" = "「ページの方向」と「先頭ページを表紙として単独表示」は、マジックコメントが優先されます。「ページの方向」は、PDF内の表示方向も優先されます。";

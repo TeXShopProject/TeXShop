@@ -40,6 +40,8 @@ void TSAnnotationNoteFullSave(PDFDocument *model, NSUInteger generation);
 // PDF taken back to how it was saved is saved again. Restoring counts as a change for "Don't Save".
 NSUInteger TSAnnotationContent(PDFDocument *_Nullable model);
 void TSAnnotationRestoreContent(PDFDocument *_Nullable model, NSUInteger content);
+// The edit about to be made loses something Undo cannot bring back: only a save after it makes the PDF saved again.
+void TSAnnotationNoteLoss(PDFDocument *_Nullable model);
 
 // "Don't Save" for the action with this token, at the current edit generation.
 void TSAnnotationApproveDiscard(PDFDocument *model, TSAnnotationToken token);

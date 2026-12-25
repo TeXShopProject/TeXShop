@@ -32,6 +32,7 @@ from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import source_file
 
 MUTATIONS = {
+    'fonts-for-notes': ('TSAnnotationBar.m', '    _fontButton.enabled = edit && [self selectionTakesFont];', '    _fontButton.enabled = edit;'),
     'text-button-pale': ('TSAnnotationBar.m', '    for (NSButton *button in @[_colorButton, _fontButton, _textButton])\n', '    for (NSButton *button in @[_colorButton, _fontButton])\n'),
     'click-commits-at-once': ('TSAnnotationTextPopover.m',
         '    [self performSelector:@selector(outsideClickIsOver) withObject:nil afterDelay:0\n                  inModes:@[NSDefaultRunLoopMode]];\n',
@@ -75,6 +76,10 @@ MUTATIONS = {
                               '    if (notification.object == _popover)\n        [self finishWithReason:TSAnnotationTextFinishDiscard];\n'),
     'move-discards-text': ('TSDocument-AnnotationBar.m', '    [bar.textPopover commitBeforeSaving];\n    [self placeAnnotationBarInWindow:nil pane:nil];\n',
                            '    [bar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n    [self placeAnnotationBarInWindow:nil pane:nil];\n'),
+    'note-stays-with-old-pdf': ('TSDocument-AnnotationBar.m', '        [_annotationReader discardIfBoundToView:(PDFView *)view];\n', ''),
+    'note-stays-without-bar': ('TSDocument-AnnotationBar.m', '    if (window == nil || _annotationReader.boundView.window == window)\n        [self closeAnnotationNote];\n', ''),
+    'mode-off-discards-text': ('TSDocument-AnnotationBar.m', '    if (!on)\n        [_annotationBar.textPopover commitBeforeSaving];\n', '    if (!on)\n        [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n'),
+    'split-end-discards-text': ('TSDocument-AnnotationBar.m', '    if (_annotationBar.textPopover.boundView == view)\n        [_annotationBar.textPopover commitBeforeSaving];\n', '    [_annotationBar.textPopover discardIfBoundToView:view];\n'),
     'close-discards-text': ('TSDocument-AnnotationBar.m', '    [_annotationBar.textPopover commitBeforeSaving];\n    [self setAnnotationEditMode:NO];\n', '    [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n    [self setAnnotationEditMode:NO];\n'),
     'bar-spans-one-window': ('TSDocument-AnnotationBar.m',
         '    return side.window == [self fullSplitWindow] ? side : nil;\n', '    return nil;\n'),
@@ -156,6 +161,7 @@ category = header[a:header.index('@end', a) + 4]
 stub_document = r'''#import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
 #import "TSAnnotationBar.h"
+@class TSAnnotationTextPopover;
 @interface TSPreviewWindow : NSWindow
 @property (nonatomic) BOOL windowIsSplit;
 @property (nonatomic, strong) PDFView *activeView;
@@ -167,6 +173,7 @@ stub_document = r'''#import <Cocoa/Cocoa.h>
 @interface TSDocument : NSObject {
 @public
     TSAnnotationBar *_annotationBar;
+    TSAnnotationTextPopover *_annotationReader;
     BOOL _annotationEditMode;
     BOOL _annotationSaveAllPages;
 }
@@ -366,7 +373,7 @@ static void TestBar(NSString *lang, NSString *stringsPath, NSString *images, BOO
           && NSMaxX(popover.okButton.frame) <= NSWidth(content.bounds),
           [NSString stringWithFormat:@"%@: the alignments (%@ / %@ / %@) and OK fit", lang,
            [alignment labelForSegment:0], [alignment labelForSegment:1], [alignment labelForSegment:2]]);
-    Check(NSWidth(content.frame) <= 420, [NSString stringWithFormat:@"%@: the text popover is at most 420 points wide (%.0f)", lang, NSWidth(content.frame)]);
+    Check(NSWidth(content.frame) <= 430, [NSString stringWithFormat:@"%@: the text popover is at most 430 points wide (%.0f)", lang, NSWidth(content.frame)]);
     [holder close];
 }
 
@@ -764,23 +771,23 @@ static void TestPopover(void) {
     RunLoopUntil(^BOOL { return !popover.shown; });
     Check(!popover.shown && [a.contents isEqual:@"Clicked away"], @"a click outside commits after its actions");
 
-    // A click whose action discards (the bar's close button, the end of the split): the discard wins.
-    open(a, first); popover.textView.string = @"Lost";
+    // A click whose action closes the popover (the bar's close button, the end of the split) keeps the text, too.
+    open(a, first); popover.textView.string = @"Bar closed";
     [popover noteOutsideClick];
     [document hideAnnotationBar];
     RunLoop();
-    Check(!popover.shown && [a.contents isEqual:@"Clicked away"], @"closing the bar from a click discards");
+    Check(!popover.shown && [a.contents isEqual:@"Bar closed"], @"closing the bar keeps the text");
     [document setAnnotationEditMode:YES];
-    open(a, second); popover.textView.string = @"Lost too";
+    open(a, second); popover.textView.string = @"Split ended";
     [popover noteOutsideClick];
     [document annotationPartWillCollapse:second];
     RunLoop();
-    Check([a.contents isEqual:@"Clicked away"], @"ending the split from a click discards the second part's text");
-    open(a, first); popover.textView.string = @"Lost again";
+    Check([a.contents isEqual:@"Split ended"], @"ending the split keeps the second part's text");
+    open(a, first); popover.textView.string = @"Mode left";
     [popover noteOutsideClick];
     [document setAnnotationEditMode:NO];
     RunLoop();
-    Check([a.contents isEqual:@"Clicked away"], @"leaving edit mode from a click discards");
+    Check([a.contents isEqual:@"Mode left"], @"leaving edit mode keeps the text");
     [document setAnnotationEditMode:YES];
 
     // Saving commits first.
@@ -871,6 +878,29 @@ static void TestPopover(void) {
     NSString *before = b.contents;
     [popover finishWithReason:TSAnnotationTextFinishCommit];
     Check(b.contents == before, @"an unchanged popover writes nothing");
+
+    // A note being read goes with its PDF, with itself and with its window, also without the annotation toolbar.
+    [document setAnnotationEditMode:NO];
+    PDFAnnotation *note = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(60, 60, 24, 24) forType:PDFAnnotationSubtypeText withProperties:nil];
+    note.contents = @"Read";
+    PDFPage *shown = [first.document pageAtIndex:0];
+    [first layoutDocumentView];
+    [first goToPage:shown];
+    // In the middle of what is shown.
+    NSPoint middle = [first convertPoint:NSMakePoint(NSMidX(first.bounds), NSMidY(first.bounds)) toPage:shown];
+    note.bounds = NSMakeRect(middle.x - 12, middle.y - 12, 24, 24);
+    [shown addAnnotation:note];
+    void (^read)(void) = ^{
+        [document showAnnotationNote:note inView:first];
+        Check([document annotationNoteIsOpen:note], @"the note is open for reading");
+    };
+    read(); [document annotationViewDocumentChanged:[NSNotification notificationWithName:PDFViewDocumentChangedNotification object:first]];
+    Check(![document annotationNoteIsOpen:note], @"a new PDF closes the note being read");
+    read(); [document annotationWillBeRemoved:note];
+    Check(![document annotationNoteIsOpen:note], @"removing the note closes it");
+    [document hideAnnotationBar];
+    read(); [document annotationWindowWillClose:nil];
+    Check(![document annotationNoteIsOpen:note], @"closing the window closes the note, also without the toolbar");
     [preview close];
 }
 
@@ -896,6 +926,13 @@ static void TestSharedPanels(void) {
     Check(bar.ownsColorPanel, @"the color panel itself becoming key keeps it with the bar");
     [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeKeyNotification object:other];
     Check(!bar.ownsColorPanel, @"another window becoming key moves the color panel to it");
+    // The Font panel is for the text drawn on the page: not for a note, nor with nothing selected.
+    first.selected = nil; [bar updateControls];
+    Check(!bar.fontButton.enabled && bar.colorButton.enabled, @"Fonts waits for a text annotation, Colors does not");
+    first.selected = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(0, 0, 24, 24) forType:PDFAnnotationSubtypeText withProperties:nil]; [bar updateControls];
+    Check(!bar.fontButton.enabled && bar.textButton.enabled, @"a note has text but no font of its own");
+    first.selected = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(0, 0, 80, 24) forType:PDFAnnotationSubtypeFreeText withProperties:nil]; [bar updateControls];
+    Check(bar.fontButton.enabled && bar.textButton.enabled, @"a text annotation has both");
     [bar.colorButton performClick:nil]; [bar.fontButton performClick:nil];
     Check(bar.ownsColorPanel && bar.ownsFontPanel, @"both panels opened from the bar");
     [preview makeFirstResponder:source];

@@ -1027,6 +1027,18 @@
          ]
         },
         {
+         "title": "ポップアップ注釈",
+         "cells": [
+          "#000000",
+          "#FFFFFF",
+          ""
+         ],
+         "src": [
+          "new:note-text-color",
+          "new:note-background-color"
+         ]
+        },
+        {
          "title": "プレビュー",
          "cells": [
           "",
@@ -1557,6 +1569,14 @@
        "title": "フルスクリーンにするとき、倍率・ページレイアウト・分割状態を保つ",
        "src": [
         "preview-full-screen-keeps-display-button"
+       ]
+      },
+      {
+       "kind": "font",
+       "title": "ポップアップ注釈のフォント",
+       "value": "San Francisco 15",
+       "src": [
+        "new:note-font"
        ]
       }
      ]

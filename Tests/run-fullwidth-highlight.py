@@ -70,6 +70,7 @@ elif mutation:
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TSThemeSystemColor.h"
+static NSString * const TSThemeNoteTextKey = @"NoteText", * const TSThemeNoteBackgroundKey = @"NoteBackground";
 @interface TSColorSupport : NSObject
 + (instancetype)sharedInstance;
 - (NSColor *)opaqueColorForKey:(NSString *)theKey fromDictionary:(NSDictionary *)theDictionary isWindowDark:(BOOL)mode;

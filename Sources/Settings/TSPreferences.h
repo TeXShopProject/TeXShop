@@ -258,6 +258,11 @@
 @property (strong) NSPopUpButton *previewAppearancePopup;
 // Display and Navigation in Preview: links that PDFKit makes of what it finds in the text (Issue #120).
 @property (strong) NSButton *detectedLinksButton;
+// The font of notes in Preview, and their colors in the themes (Issue #123).
+@property (strong) NSTextField *noteFontTextField;
+@property (strong) NSButton *noteFontDefaultButton;
+@property (strong) NSColorWell *noteTextColorWell;
+@property (strong) NSColorWell *noteBackgroundColorWell;
 @property (strong) id engineProfileWatcher;
 // The profile that the sheet asks about, shown in the menu until the sheet ends; 0 when none.
 @property NSInteger engineProfileAsked;
@@ -345,6 +350,8 @@
 - (IBAction)fullScreenKeepsDisplayChanged:(NSButton *)sender;
 - (IBAction)linkPopupPageLabelChanged:(NSButton *)sender;
 - (IBAction)detectedLinksChanged:(NSButton *)sender;
+- (IBAction)changeNoteFont:(NSButton *)sender;
+- (IBAction)restoreDefaultNoteFont:(NSButton *)sender;
 - (IBAction)dictionaryPressed: sender;
 - (IBAction)texProgramChanged:sender;
 - (IBAction)latexProgramChanged:sender;
@@ -448,6 +455,7 @@
 - (void)updateSettingsCategory:(TSSettingsCategoryID)identifier fromDefaults:(NSUserDefaults *)defaults;
 - (void)updateDocumentFontTextField;
 - (void)updateConsoleFontTextField;
+- (void)updateNoteFontTextField;
 
 
 - (IBAction)consoleWindowPosChanged:(id)sender;
@@ -490,6 +498,8 @@
 - (IBAction)explmykeyColorChanged:sender;
 - (IBAction)explmykeyArgumentColorChanged:sender;
 - (IBAction)explmsgColorChanged:sender;
+- (IBAction)noteTextColorChanged:(NSColorWell *)sender;
+- (IBAction)noteBackgroundColorChanged:(NSColorWell *)sender;
 
 - (IBAction)markerParenColorChanged:sender;
 - (IBAction)markerCurlyColorChanged:sender;

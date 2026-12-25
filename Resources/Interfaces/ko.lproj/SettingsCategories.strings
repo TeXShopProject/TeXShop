@@ -205,6 +205,7 @@
 "catalog.appearance.2.0.item.2" = "로그";
 "catalog.appearance.2.0.item.3" = "미리보기";
 "catalog.appearance.2.0.item.3.heading.1" = "라이트 페이지";
+"catalog.appearance.2.0.item.4" = "팝업 주석";
 "group.appearance.3.title" = "소스";
 "catalog.appearance.3.0.item.0" = "삽입";
 "catalog.appearance.3.0.item.1" = "플래시";
@@ -266,6 +267,7 @@
 "catalog.preview.0.8.title" = "링크 팝업에 페이지 번호 표시";
 "catalog.preview.0.10.title" = "본문의 URL, 전화번호 등을 링크로 만들기";
 "catalog.preview.0.7.title" = "전체 화면 시작 시 배율, 보기 형식, 분할 상태 유지";
+"catalog.preview.0.11.title" = "팝업 주석 서체";
 "catalog.preview.1.0.title" = "페이지 방향";
 "catalog.preview.1.1.title" = "첫 페이지를 표지로 따로 표시";
 "catalog.preview.1.2.title" = "‘페이지 방향’과 ‘첫 페이지를 표지로 따로 표시’는 매직 코멘트가 우선합니다. ‘페이지 방향’은 PDF의 보기 방향도 우선합니다.";

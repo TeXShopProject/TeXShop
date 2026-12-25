@@ -205,6 +205,7 @@
 "catalog.appearance.2.0.item.2" = "Protokoll";
 "catalog.appearance.2.0.item.3" = "Vorschau";
 "catalog.appearance.2.0.item.3.heading.1" = "Helle Seiten";
+"catalog.appearance.2.0.item.4" = "Popup-Anmerkungen";
 "group.appearance.3.title" = "Quelltext";
 "catalog.appearance.3.0.item.0" = "Einfügemarke";
 "catalog.appearance.3.0.item.1" = "Aufleuchten";
@@ -266,6 +267,7 @@
 "catalog.preview.0.8.title" = "Seitenzahl in Link-Popups anzeigen";
 "catalog.preview.0.10.title" = "URLs, Telefonnummern usw. im Text als Links behandeln";
 "catalog.preview.0.7.title" = "Vergrößerung, PDF-Darstellung und Teilung beim Wechsel ins Vollbild beibehalten";
+"catalog.preview.0.11.title" = "Schriftart für Popup-Anmerkungen";
 "catalog.preview.1.0.title" = "Seitenrichtung";
 "catalog.preview.1.1.title" = "Erste Seite einzeln als Deckblatt anzeigen";
 "catalog.preview.1.2.title" = "Für „Seitenrichtung“ und „Erste Seite einzeln als Deckblatt anzeigen“ haben magische Kommentare Vorrang, für „Seitenrichtung“ auch die Leserichtung im PDF.";

@@ -730,6 +730,16 @@ static BOOL TSIsSharedPanel(NSWindow *window)
 
 #pragma mark Controls
 
+// The Font panel changes the text drawn on the page; a note has its font in Settings.
+- (BOOL)selectionTakesFont
+{
+    PDFView *view = [_host annotationTargetView];
+    if (![view conformsToProtocol:@protocol(TSAnnotationSelecting)])
+        return NO;
+    id<TSAnnotationSelecting> selecting = (id<TSAnnotationSelecting>)view; // Swift: view as? TSAnnotationSelecting
+    return [[selecting selectedAnnotationForEditing].type isEqualToString:@"FreeText"];
+}
+
 - (PDFAnnotation *)selectedTextAnnotation
 {
     PDFView *view = [_host annotationTargetView];
@@ -749,7 +759,7 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     for (NSButton *button in _toolButtons)
         button.enabled = edit;
     _colorButton.enabled = edit;
-    _fontButton.enabled = edit;
+    _fontButton.enabled = edit && [self selectionTakesFont];
     _moreButton.enabled = edit;
     _textButton.enabled = edit && (_textPopover.shown || [self selectedTextAnnotation] != nil);
     _saveAllCheckBox.state = host.annotationSaveAllPages ? NSControlStateValueOn : NSControlStateValueOff;
@@ -795,7 +805,7 @@ static BOOL TSIsSharedPanel(NSWindow *window)
 
 - (void)showFonts:(id)sender
 {
-    if (!_host.annotationEditMode)
+    if (!_host.annotationEditMode || ![self selectionTakesFont])
         return;
     [_host performAnnotationCommand:@selector(showFontPanel:)];
     _ownsFontPanel = YES;
@@ -869,7 +879,7 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     }
     item = [menu addItemWithTitle:_colorButton.toolTip ?: @"" action:edit ? @selector(showColors:) : NULL keyEquivalent:@""];
     item.target = self;
-    item = [menu addItemWithTitle:_fontButton.toolTip ?: @"" action:edit ? @selector(showFonts:) : NULL keyEquivalent:@""];
+    item = [menu addItemWithTitle:_fontButton.toolTip ?: @"" action:_fontButton.enabled ? @selector(showFonts:) : NULL keyEquivalent:@""];
     item.target = self;
     item = [menu addItemWithTitle:_textButton.toolTip ?: @"" action:_textButton.enabled ? @selector(editText:) : NULL keyEquivalent:@""];
     item.target = self;

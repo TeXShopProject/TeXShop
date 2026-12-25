@@ -49,17 +49,18 @@ static void CheckOwnerSearch(TSPreferences *owner,TSSettingsWindowController *sh
     [keyboard stopKeySearch];Check([keyboard valueForKey:@"highlightedCompletionRow"]==nil && row.layer.backgroundColor==nil,@"Stopping key search clears the real completion highlight");
     // Each merged color result must mark only its own grid row.
     NSGridView *grid=(NSGridView *)Find([shell viewForCategoryIdentifier:TSSettingsCategoryAppearance],@"settings.color-table");
-    // Rows: the column headings, Source, Console, Log, the Light Pages heading, Preview.
-    NSArray<NSNumber *> *named=@[@1,@2,@3,@5];
-    Check(grid.numberOfRows==6,@"Color table retains header, four named rows and the Light Pages heading");
+    // Rows: the column headings, Source, Console, Log, Popup Annotations, the Light Pages heading, Preview.
+    NSArray<NSNumber *> *named=@[@1,@2,@3,@4,@6];
+    Check(grid.numberOfRows==7,@"Color table retains header, five named rows and the Light Pages heading");
     for(NSInteger c=1;c<4;c++){
         NSTextField *header=(NSTextField *)[grid cellAtColumnIndex:c rowIndex:0].contentView;
         CGFloat required=[header.stringValue sizeWithAttributes:@{NSFontAttributeName:header.font}].width;
         Check(header.maximumNumberOfLines==1 && NSWidth(header.bounds)>=required,@"Localized color column headings fit without breaking words");
     }
-    NSArray *targets=@[@"settings.L8Q-Ov-EVr",@"settings.Kx3-n3-dsv",@"settings.FoL-zy-obh",@"settings.hCM-4U-XkM"];
-    for(NSUInteger i=0;i<4;i++){
-        NSString *name=[fixture localizedStringForKey:[NSString stringWithFormat:@"catalog.appearance.2.0.item.%lu",(unsigned long)i] value:nil table:@"SettingsCategories"];
+    NSArray *targets=@[@"settings.L8Q-Ov-EVr",@"settings.Kx3-n3-dsv",@"settings.FoL-zy-obh",@"settings.note-text-color",@"settings.hCM-4U-XkM"];
+    NSArray<NSNumber *> *items=@[@0,@1,@2,@4,@3];
+    for(NSUInteger i=0;i<5;i++){
+        NSString *name=[fixture localizedStringForKey:[NSString stringWithFormat:@"catalog.appearance.2.0.item.%@",items[i]] value:nil table:@"SettingsCategories"];
         [shell setSettingsSearchQuery:name];ChooseOwnerResult(shell,targets[i]);[shell.window.contentView layoutSubtreeIfNeeded];
         NSArray<NSView *> *marks=[shell valueForKey:@"searchHighlights"];
         Check(marks.count==1 && marks[0].superview==grid,@"Merged color search highlights only its selected grid row");

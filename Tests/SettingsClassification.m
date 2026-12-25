@@ -99,6 +99,8 @@ static void Geometry(NSView *v) {
   CGFloat need=wraps?[cell cellSizeForBounds:NSMakeRect(0,0,NSWidth(b),CGFLOAT_MAX)].height:cell.cellSize.width,have=wraps?NSHeight(b):NSWidth(b);
   // A cell of a list of what the user wrote is shortened with an ellipsis and shown whole on hover.
   BOOL shortened=cell.lineBreakMode==NSLineBreakByTruncatingTail && label.allowsExpansionToolTips && [label.enclosingScrollView.documentView isKindOfClass:NSTableView.class];
+  // So is the name of a font in the narrowest pane, which is narrower than that of the smallest Settings window.
+  if([label.identifier isEqual:@"settings.note-font"] && NSWidth(label.superview.superview.bounds)<530)shortened=cell.lineBreakMode==NSLineBreakByTruncatingTail && label.allowsExpansionToolTips && have>=90;
   if(!shortened)Check(need<=have+1,[NSString stringWithFormat:@"Label shows its whole text %@ \"%@\": needs %.1f, has %.1f",label.identifier,label.stringValue,need,have]);
  }
  {NSMutableArray<NSView *> *shown=[NSMutableArray array];for(NSView *c in v.subviews)if(!c.hidden && [c isKindOfClass:NSControl.class])[shown addObject:c];
@@ -125,6 +127,7 @@ int main(int argc,char **argv){@autoreleasepool{
  [originalCells addObjectsFromArray:[(NSMatrix *)before[@"settings.cp7-bc-avh"] cells]];
  [before removeObjectForKey:@"settings.621"];[before removeObjectForKey:@"settings.cp7-bc-avh"];
  NSDictionary *panes=[owner classifySettingsPanes:original];Check(panes.count==11,@"Eleven final categories");
+ owner.noteFontTextField.stringValue=@"San Francisco - 15"; // as filled when Settings opens
  owner.settingsChangeNotes=[[TSSettingsChangeNotes alloc]initWithDefaults:memory launchValues:@{@"AutoSaveEnabled":@NO,@"FindMethod":@1} bundle:bundle];
  [owner.settingsChangeNotes attachToPanes:panes];[owner.settingsChangeNotes beginSession];
  NSDictionary *contract=[NSJSONSerialization JSONObjectWithData:Required([NSData dataWithContentsOfFile:Argument(argv[2])]) options:0 error:NULL][@"groups"];

@@ -65,6 +65,7 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #define MOJAVEORHIGHER
 NSDictionary *liteColors, *darkColors;
+static NSString * const TSThemeNoteTextKey = @"NoteText", * const TSThemeNoteBackgroundKey = @"NoteBackground";
 BOOL atLeastMojave = YES;
 @interface FakeAppearance : NSObject @property NSAppearanceName name; @end
 @implementation FakeAppearance @end

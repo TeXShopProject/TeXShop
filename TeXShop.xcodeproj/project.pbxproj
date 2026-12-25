@@ -281,6 +281,7 @@
 		A92B00000000000000000001 /* TSAnnotationGuard.m in Sources */ = {isa = PBXBuildFile; fileRef = A92B00000000000000000002 /* TSAnnotationGuard.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		A92B000000000000000000A1 /* TSAnnotationHistory.m in Sources */ = {isa = PBXBuildFile; fileRef = A92B000000000000000000A2 /* TSAnnotationHistory.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		A92B0000000000000000BB01 /* TSAnnotationList.m in Sources */ = {isa = PBXBuildFile; fileRef = A92B0000000000000000BB02 /* TSAnnotationList.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		A92B000000000000000EE121 /* TSAnnotationToolMemory.m in Sources */ = {isa = PBXBuildFile; fileRef = A92B000000000000000EE122 /* TSAnnotationToolMemory.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		A92B0000000000000000CC01 /* TSAnnotationListViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A92B0000000000000000CC02 /* TSAnnotationListViewController.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		A92B0000000000000000DD01 /* TSPreviewDrawerPanes.m in Sources */ = {isa = PBXBuildFile; fileRef = A92B0000000000000000DD02 /* TSPreviewDrawerPanes.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		A92B0000000000000000EE01 /* MyPDFKitView-AnnotationList.m in Sources */ = {isa = PBXBuildFile; fileRef = A92B0000000000000000EE02 /* MyPDFKitView-AnnotationList.m */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
@@ -1068,7 +1069,9 @@
 		A92B000000000000000000A2 /* TSAnnotationHistory.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSAnnotationHistory.m; sourceTree = "<group>"; };
 		A92B000000000000000000A3 /* TSAnnotationHistory.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSAnnotationHistory.h; sourceTree = "<group>"; };
 		A92B0000000000000000BB02 /* TSAnnotationList.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "TSAnnotationList.m"; sourceTree = "<group>"; };
+		A92B000000000000000EE122 /* TSAnnotationToolMemory.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "TSAnnotationToolMemory.m"; sourceTree = "<group>"; };
 		A92B0000000000000000BB03 /* TSAnnotationList.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "TSAnnotationList.h"; sourceTree = "<group>"; };
+		A92B000000000000000EE123 /* TSAnnotationToolMemory.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "TSAnnotationToolMemory.h"; sourceTree = "<group>"; };
 		A92B0000000000000000CC02 /* TSAnnotationListViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "TSAnnotationListViewController.m"; sourceTree = "<group>"; };
 		A92B0000000000000000CC03 /* TSAnnotationListViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "TSAnnotationListViewController.h"; sourceTree = "<group>"; };
 		A92B0000000000000000DD02 /* TSPreviewDrawerPanes.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "TSPreviewDrawerPanes.m"; sourceTree = "<group>"; };
@@ -1601,7 +1604,9 @@
 				A92B000000000000000000A3 /* TSAnnotationHistory.h */,
 				A92B000000000000000000A2 /* TSAnnotationHistory.m */,
 				A92B0000000000000000BB03 /* TSAnnotationList.h */,
+				A92B000000000000000EE123 /* TSAnnotationToolMemory.h */,
 				A92B0000000000000000BB02 /* TSAnnotationList.m */,
+				A92B000000000000000EE122 /* TSAnnotationToolMemory.m */,
 				A92B0000000000000000CC03 /* TSAnnotationListViewController.h */,
 				A92B0000000000000000CC02 /* TSAnnotationListViewController.m */,
 				A92B0000000000000000DD03 /* TSPreviewDrawerPanes.h */,
@@ -2650,6 +2655,7 @@
 				A92B00000000000000000001 /* TSAnnotationGuard.m in Sources */,
 				A92B000000000000000000A1 /* TSAnnotationHistory.m in Sources */,
 				A92B0000000000000000BB01 /* TSAnnotationList.m in Sources */,
+				A92B000000000000000EE121 /* TSAnnotationToolMemory.m in Sources */,
 				A92B0000000000000000CC01 /* TSAnnotationListViewController.m in Sources */,
 				A92B0000000000000000DD01 /* TSPreviewDrawerPanes.m in Sources */,
 				A92B0000000000000000EE01 /* MyPDFKitView-AnnotationList.m in Sources */,
