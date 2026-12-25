@@ -60,9 +60,17 @@ NSString *TSAnnotationKindSymbolName(TSAnnotationKind kind);
 @property (nonatomic, readonly, copy) NSString *title;
 
 /// Whether the title or the author has the words of `search`, in any case. An empty search matches.
+/// Whether a row for the other item would look the same and lead to the same annotation.
+- (BOOL)showsSameAs:(TSAnnotationListItem *)other;
+/// Whether the title is known without reading the words on the page, which takes time in a long PDF.
+@property (nonatomic, readonly) BOOL titleIsRead;
+/// The search looks in the author and, once it is read, in the title.
 - (BOOL)matchesSearch:(NSString *)search;
 
 @end
+
+/// Whether the annotation is one for the list: no link, form field or popup of a note.
+BOOL TSAnnotationIsListed(PDFAnnotation *annotation);
 
 /// The annotations of the PDF, from the first page to the last, on each page from the top down as it
 /// is shown. Links, form fields and the popup windows that belong to notes are left out.

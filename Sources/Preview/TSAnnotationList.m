@@ -46,13 +46,18 @@ static NSString *TSTypeName(PDFAnnotation *annotation)
     return [type hasPrefix:@"/"] ? [type substringFromIndex:1] : type;
 }
 
-static BOOL TSIsListed(NSString *type)
+BOOL TSAnnotationIsListed(PDFAnnotation *annotation)
 {
+    NSString *type = TSTypeName(annotation);
     return type.length > 0 && ![@[@"Link", @"Widget", @"Popup"] containsObject:type];
 }
 
-static TSAnnotationKind TSKindOfType(NSString *type)
+static TSAnnotationKind TSKindOfAnnotation(PDFAnnotation *annotation)
 {
+    NSString *type = TSTypeName(annotation);
+    // The tool of TeXShop draws arrows; a line without an arrowhead comes from another application.
+    if ([type isEqualToString:@"Line"] && annotation.startLineStyle == kPDFLineStyleNone && annotation.endLineStyle == kPDFLineStyleNone)
+        return TSAnnotationKindOther;
     NSDictionary<NSString *, NSNumber *> *kinds = @{
         @"Highlight": @(TSAnnotationKindHighlight),
         @"Underline": @(TSAnnotationKindUnderline),
@@ -101,6 +106,20 @@ static NSArray<NSValue *> *TSMarkedRects(PDFAnnotation *annotation)
     return rects;
 }
 
+// The words of one line. Only the middle of the line is asked for: the lines beside it touch the mark.
+static NSString *_Nullable TSWordsInLine(PDFPage *page, NSRect rect)
+{
+    NSRect across = NSInsetRect(rect, 0, NSHeight(rect) * 0.35);
+    NSString *words = NSIsEmptyRect(across) ? nil : TSTrimmed([page selectionForRect:across].string);
+    if (NSWidth(rect) >= NSHeight(rect))
+        return words;
+    // Taller than wide: vertical writing, a line on a turned page, or a narrow letter.
+    CGFloat side = NSWidth(rect) * 0.35;
+    NSRect down = NSInsetRect(rect, side, side);
+    NSString *vertical = NSIsEmptyRect(down) ? nil : TSTrimmed([page selectionForRect:down].string);
+    return vertical.length > words.length ? vertical : words;
+}
+
 static NSString *_Nullable TSMarkedText(PDFAnnotation *annotation)
 {
     PDFPage *page = annotation.page;
@@ -108,17 +127,58 @@ static NSString *_Nullable TSMarkedText(PDFAnnotation *annotation)
         return nil;
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
     for (NSValue *value in TSMarkedRects(annotation)) {
-        NSRect rect = value.rectValue;
-        // The middle of the line only: the lines above and below touch the mark.
-        BOOL upright = NSWidth(rect) < NSHeight(rect) && page.rotation % 180 != 0;
-        NSRect middle = upright ? NSInsetRect(rect, NSWidth(rect) * 0.35, 0) : NSInsetRect(rect, 0, NSHeight(rect) * 0.35);
-        if (NSIsEmptyRect(middle))
-            continue;
-        NSString *line = TSTrimmed([page selectionForRect:middle].string);
+        NSString *line = TSWordsInLine(page, value.rectValue);
         if (line != nil)
             [lines addObject:line];
     }
     return TSTrimmed([lines componentsJoinedByString:@" "]);
+}
+
+static BOOL TSSameObject(NSObject *_Nullable a, NSObject *_Nullable b)
+{
+    return a == b || (a != nil && [a isEqual:b]);
+}
+
+// A date of a PDF: D:YYYYMMDDHHmmSS, of which only the year has to be there, and Z or a difference to UTC as in +01'00'.
+static NSDate *_Nullable TSDateOfPDF(NSString *text)
+{
+    NSRegularExpression *form = [NSRegularExpression regularExpressionWithPattern:
+        @"^(?:D:)?(\\d{4})(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?(?:Z|([+-])(\\d{2})'?(\\d{2})?)?" options:0 error:NULL];
+    NSTextCheckingResult *match = [form firstMatchInString:text options:0 range:NSMakeRange(0, text.length)];
+    if (match == nil)
+        return nil;
+    NSInteger (^number)(NSUInteger, NSInteger) = ^NSInteger(NSUInteger group, NSInteger missing) {
+        NSRange range = [match rangeAtIndex:group];
+        return range.location == NSNotFound ? missing : [text substringWithRange:range].integerValue;
+    };
+    NSRange sign = [match rangeAtIndex:7];
+    NSInteger east = sign.location != NSNotFound && [[text substringWithRange:sign] isEqualToString:@"-"] ? -1 : 1;
+    NSDateComponents *parts = [[NSDateComponents alloc] init];
+    parts.year = number(1, 0);
+    parts.month = number(2, 1);
+    parts.day = number(3, 1);
+    parts.hour = number(4, 0);
+    parts.minute = number(5, 0);
+    parts.second = number(6, 0) - east * (number(8, 0) * 3600 + number(9, 0) * 60);
+    NSCalendar *calendar = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
+    calendar.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:0];
+    return [calendar dateFromComponents:parts];
+}
+
+// PDFKit gives an entry it was not told the type of as it is in the PDF.
+static NSDate *_Nullable TSDateOfEntry(NSObject *_Nullable value)
+{
+    if ([value isKindOfClass:NSDate.class])
+        return (NSDate *)value;
+    if ([value isKindOfClass:NSString.class])
+        return TSDateOfPDF((NSString *)value);
+    return nil;
+}
+
+// When the annotation was last changed. For one never changed, some applications give only the date it was made.
+static NSDate *_Nullable TSDateOfAnnotation(PDFAnnotation *annotation)
+{
+    return TSDateOfEntry(annotation.modificationDate) ?: TSDateOfEntry([annotation valueForAnnotationKey:@"/CreationDate"]);
 }
 
 @interface TSAnnotationListItem ()
@@ -144,7 +204,7 @@ static NSString *_Nullable TSMarkedText(PDFAnnotation *annotation)
     _pageIndex = pageIndex;
     _contents = [TSTrimmed(annotation.contents) copy];
     _author = [TSTrimmed(annotation.userName) copy];
-    _date = [annotation.modificationDate copy];
+    _date = [TSDateOfAnnotation(annotation) copy];
     _color = [annotation.color copy];
     _shownBounds = NSRectFromCGRect(CGRectApplyAffineTransform(NSRectToCGRect(annotation.bounds),
                                                                [page transformForBox:kPDFDisplayBoxCropBox]));
@@ -171,9 +231,24 @@ static NSString *_Nullable TSMarkedText(PDFAnnotation *annotation)
     return _markedText;
 }
 
+- (BOOL)titleIsRead
+{
+    if (self.contents != nil || _markedTextWasRead || self.annotation == nil)
+        return YES;
+    return self.kind != TSAnnotationKindHighlight && self.kind != TSAnnotationKindUnderline && self.kind != TSAnnotationKindStrikeout;
+}
+
 - (NSString *)title
 {
     return self.contents ?: self.markedText ?: TSAnnotationKindName(self.kind);
+}
+
+- (BOOL)showsSameAs:(TSAnnotationListItem *)other
+{
+    PDFAnnotation *annotation = self.annotation;
+    return annotation != nil && annotation == other.annotation && self.kind == other.kind && self.pageIndex == other.pageIndex
+        && NSEqualRects(self.shownBounds, other.shownBounds) && TSSameObject(self.contents, other.contents)
+        && TSSameObject(self.author, other.author) && TSSameObject(self.date, other.date) && TSSameObject(self.color, other.color);
 }
 
 - (BOOL)matchesSearch:(NSString *)search
@@ -181,12 +256,10 @@ static NSString *_Nullable TSMarkedText(PDFAnnotation *annotation)
     NSString *words = TSTrimmed(search);
     if (words == nil)
         return YES;
-    if ([self.title localizedStandardContainsString:words])
-        return YES;
     NSString *author = self.author;
-    if (author == nil)
-        return NO;
-    return [author localizedStandardContainsString:words];
+    if (author != nil && [author localizedStandardContainsString:words])
+        return YES;
+    return self.titleIsRead && [self.title localizedStandardContainsString:words];
 }
 
 @end
@@ -238,10 +311,10 @@ NSArray<TSAnnotationListItem *> *TSAnnotationListItems(PDFDocument *document)
             continue;
         NSMutableArray<TSAnnotationListItem *> *onPage = [NSMutableArray array];
         for (PDFAnnotation *annotation in page.annotations) {
-            NSString *type = TSTypeName(annotation);
-            if (!TSIsListed(type))
+            // One the PDF does not show on the screen has no place to go to.
+            if (!TSAnnotationIsListed(annotation) || !annotation.shouldDisplay)
                 continue;
-            [onPage addObject:[[TSAnnotationListItem alloc] initWithAnnotation:annotation kind:TSKindOfType(type) page:page pageIndex:index]];
+            [onPage addObject:[[TSAnnotationListItem alloc] initWithAnnotation:annotation kind:TSKindOfAnnotation(annotation) page:page pageIndex:index]];
         }
         [items addObjectsFromArray:[onPage sortedArrayWithOptions:NSSortStable
             usingComparator:^NSComparisonResult(TSAnnotationListItem *a, TSAnnotationListItem *b) { return TSComparePlaces(a, b); }]];
@@ -266,6 +339,9 @@ NSArray<TSAnnotationListItem *> *TSAnnotationListSorted(NSArray<TSAnnotationList
 
 NSArray<TSAnnotationListItem *> *TSAnnotationListMatching(NSArray<TSAnnotationListItem *> *items, NSString *search)
 {
-    return [items filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:
-        ^BOOL(TSAnnotationListItem *item, NSDictionary<NSString *, id> *bindings) { return [item matchesSearch:search]; }]];
+    NSMutableArray<TSAnnotationListItem *> *found = [NSMutableArray array];
+    for (TSAnnotationListItem *item in items)
+        if ([item matchesSearch:search])
+            [found addObject:item];
+    return [found copy];
 }

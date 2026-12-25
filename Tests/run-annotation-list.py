@@ -14,6 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 from mutation_outcome import replace_counted, require_failed_check
+from production_fragments import method
 from source_tree import include_args, source_file
 
 root = Path(__file__).resolve().parents[1]
@@ -26,11 +27,20 @@ MUTATIONS = {
     'unknown-date-first': ('return dateA != nil ? NSOrderedAscending : NSOrderedDescending;', 'return dateA != nil ? NSOrderedDescending : NSOrderedAscending;'),
     'unknown-author-first': ('return authorA != nil ? NSOrderedAscending : NSOrderedDescending;', 'return authorA != nil ? NSOrderedDescending : NSOrderedAscending;'),
     'whole-height': ('NSInsetRect(rect, 0, NSHeight(rect) * 0.35)', 'NSInsetRect(rect, 0, -NSHeight(rect))'),
-    'author-not-searched': ('return [author localizedStandardContainsString:words];', 'return NO;'),
+    'vertical-cut': ('return vertical.length > words.length ? vertical : words;', 'return vertical.length > 9999 ? vertical : words;'),
+    'line-is-arrow': ('annotation.endLineStyle == kPDFLineStyleNone)', 'NO)'),
+    'hidden-listed': (' || !annotation.shouldDisplay', ''),
+    'creation-date-unused': (' ?: TSDateOfEntry([annotation valueForAnnotationKey:@"/CreationDate"])', ''),
+    'ink-not-exported': ('if (TSAnnotationIsListed(annotations[j]))', 'if ([annotations[j].type isEqualToString:@"Text"])'),
+    'author-not-searched': ('if (author != nil && [author', 'if (NO && [author'),
 }
+output = method(source_file(root, 'MyPDFKitView-Annotations.m').read_text(encoding='utf-8'), '- (PDFDocument *)constructOutput\n')
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
 if mutation:
-    code = replace_counted(code, *MUTATIONS[mutation], mutation)
+    if mutation == 'ink-not-exported':
+        output = replace_counted(output, *MUTATIONS[mutation], mutation)
+    else:
+        code = replace_counted(code, *MUTATIONS[mutation], mutation)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -70,6 +80,14 @@ static PDFAnnotation *Add(PDFPage *page, PDFAnnotationSubtype type, NSRect bound
     [page addAnnotation:a];
     return a;
 }
+
+@interface Exporter : NSObject { @public BOOL annotationsFound; }
+@property (strong) PDFDocument *document;
+- (PDFDocument *)constructOutput;
+@end
+@implementation Exporter
+OUTPUT
+@end
 
 int main(void) { @autoreleasepool {
     [NSApplication sharedApplication];
@@ -114,6 +132,58 @@ int main(void) { @autoreleasepool {
                                  [NSValue valueWithPoint:NSMakePoint(0, 14)], [NSValue valueWithPoint:NSMakePoint(38, 14)], [NSValue valueWithPoint:NSMakePoint(0, 1)], [NSValue valueWithPoint:NSMakePoint(38, 1)]];
     NSString *two = TSAnnotationListItems(read)[5].title;
     Check([two isEqualToString:@"alpha0 alpha1"], [@"a highlight of two lines: " stringByAppendingString:two]);
+    // Words not read yet do not match, and reading them once is enough.
+    TSAnnotationListItem *unread = TSAnnotationListItems(read)[0];
+    Check(!unread.titleIsRead && ![unread matchesSearch:@"beta"] && [unread matchesSearch:@"teach"], @"the author is found without reading the words");
+    (void)unread.markedText;
+    Check(unread.titleIsRead && [unread matchesSearch:@"beta"], @"the words are found once read");
+    // Vertical writing on a page that is not turned.
+    NSMutableData *data = [NSMutableData data];
+    CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
+    CGRect box = CGRectMake(0, 0, 300, 600);
+    CGContextRef pdf = CGPDFContextCreate(consumer, &box, NULL);
+    CGContextBeginPage(pdf, NULL);
+    NSString *text = @"縦書きの文章を十文字以上並べて一覧に表示する";
+    CTFontRef font = CTFontCreateWithName(CFSTR("HiraMinProN-W3"), 12, NULL);
+    NSAttributedString *vertical = [[NSAttributedString alloc] initWithString:text attributes:@{(id)kCTFontAttributeName: (__bridge NSFont *)font, (id)kCTVerticalFormsAttributeName: @YES}];
+    CTFramesetterRef setter = CTFramesetterCreateWithAttributedString((__bridge CFAttributedStringRef)vertical);
+    CGPathRef path = CGPathCreateWithRect(CGRectMake(100, 100, 30, 400), NULL);
+    CTFrameRef frame = CTFramesetterCreateFrame(setter, CFRangeMake(0, 0), path, (__bridge CFDictionaryRef)@{(id)kCTFrameProgressionAttributeName: @(kCTFrameProgressionRightToLeft)});
+    CTFrameDraw(frame, pdf);
+    CGContextEndPage(pdf); CGPDFContextClose(pdf);
+    PDFDocument *japanese = [[PDFDocument alloc] initWithData:data];
+    PDFPage *column = [japanese pageAtIndex:0];
+    PDFSelection *whole = [column selectionForRect:NSMakeRect(90, 90, 60, 420)];
+    NSRect line = [whole boundsForPage:column];
+    Check(NSHeight(line) > 5 * NSWidth(line), [@"a vertical line: " stringByAppendingString:NSStringFromRect(line)]);
+    Add(column, PDFAnnotationSubtypeHighlight, line, nil, nil, 0);
+    NSString *shown = [[[TSAnnotationListItems(japanese)[0].title componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsJoinedByString:@""] copy];
+    Check([shown isEqualToString:text], [@"the whole vertical line: " stringByAppendingString:shown]);
+    // From other applications: a line without an arrowhead, a note not shown on the screen, one with only the date it was made.
+    PDFDocument *foreign = MakePDF();
+    PDFPage *ink = [foreign pageAtIndex:0], *notes = [foreign pageAtIndex:1];
+    Add(ink, PDFAnnotationSubtypeInk, NSMakeRect(50, 100, 20, 20), nil, nil, 0);
+    PDFAnnotation *plain = Add(notes, PDFAnnotationSubtypeLine, NSMakeRect(50, 700, 90, 20), nil, nil, 0);
+    PDFAnnotation *arrow = Add(notes, PDFAnnotationSubtypeLine, NSMakeRect(50, 600, 90, 20), nil, nil, 0);
+    plain.startLineStyle = plain.endLineStyle = kPDFLineStyleNone; arrow.endLineStyle = kPDFLineStyleClosedArrow;
+    PDFAnnotation *made = Add(notes, PDFAnnotationSubtypeText, NSMakeRect(50, 500, 20, 20), @"made", nil, 0);
+    [made setValue:@"D:20251224120000Z" forAnnotationKey:@"/CreationDate"];
+    PDFAnnotation *hidden = Add(notes, PDFAnnotationSubtypeText, NSMakeRect(50, 400, 20, 20), @"hidden", nil, 0);
+    hidden.shouldDisplay = NO;
+    foreign = [[PDFDocument alloc] initWithData:foreign.dataRepresentation ?: [NSData data]];
+    NSArray<TSAnnotationListItem *> *others = TSAnnotationListItems(foreign);
+    Same(others, @"Annotation|Annotation|Arrow|made", @"annotations of other applications");
+    Check([others.lastObject.date isEqualToDate:[NSDate dateWithTimeIntervalSince1970:1766577600]], [NSString stringWithFormat:@"the date it was made: %@", others.lastObject.date]);
+    for (NSArray<NSString *> *pair in @[@[@"D:20251224130000+01'00'", @"1766577600"], @[@"D:20251224073000-04'30", @"1766577600"], @[@"D:2025", @"1735689600"]]) {
+        [others.lastObject.annotation setValue:pair[0] forAnnotationKey:@"/CreationDate"];
+        NSDate *read = TSAnnotationListItems(foreign).lastObject.date;
+        Check(read.timeIntervalSince1970 == pair[1].doubleValue, [NSString stringWithFormat:@"%@ is %@", pair[0], read]);
+    }
+    // What is listed is also in the copy of the pages with annotations.
+    Exporter *exporter = [Exporter new];
+    exporter.document = foreign;
+    PDFDocument *copy = [exporter constructOutput];
+    Check(exporter->annotationsFound && copy.pageCount == 2 && TSAnnotationListItems(copy).count == 4, @"a page with only ink is saved with the pages with annotations");
     if (failures == 0) puts("PASS: the list of the annotations of a PDF");
 } return failures ? 1 : 0; }
 '''
@@ -121,9 +191,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-annotation-list-') as directory
     temp = Path(directory)
     (temp / 'home/Library/Preferences').mkdir(parents=True)
     (temp / 'TSAnnotationList.m').write_text(code, encoding='utf-8')
-    (temp / 'main.m').write_text(program, encoding='utf-8')
+    (temp / 'main.m').write_text(program.replace('OUTPUT', output), encoding='utf-8')
     subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-Wall', '-Wnullable-to-nonnull-conversion', '-Werror', '-fobjc-arc', *include_args(root),
-                    str(temp / 'main.m'), str(temp / 'TSAnnotationList.m'), '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
+                    str(temp / 'main.m'), str(temp / 'TSAnnotationList.m'), '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit', '-framework', 'CoreText',
                     '-o', str(temp / 'test')], check=True)
     done = subprocess.run([str(temp / 'test')], timeout=120, capture_output=True, text=True,
                           env=dict(os.environ, HOME=str(temp / 'home'), CFFIXED_USER_HOME=str(temp / 'home')))
