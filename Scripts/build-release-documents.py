@@ -74,7 +74,7 @@ def inline(text, links=True):
     return ''.join(result)
 
 
-BLOCK = r'#{1,}(\s|$)|#{3,}|>|`{3,}|~{3,}|[-+*]( |$)|\d+[.)]( |$)|[-*_]{3,}\s*$'
+BLOCK = r'#{1,}(\s|$)|#{3,}|>|`{3,}|~{3,}|[-+*]([ \t]|$)|\d+[.)]([ \t]|$)|[-*_]{3,}\s*$'
 
 
 def item(line, number):
@@ -100,7 +100,7 @@ def markdown(text):
         if nested:
             output.append(r'\end{itemize}')
             nested = False
-        if (line[:1].isspace() or re.match(r'#{3,}|>|`{3,}|~{3,}|[+*] |\d+[.)] |[-*_]{3,}\s*$', line)
+        if (line[:1].isspace() or re.match(r'#{3,}|>|`{3,}|~{3,}|[+*][ \t]|-\t|\d+[.)][ \t]|[-*_]{3,}\s*$', line)
                 or '|' in line or line.endswith('  ')):
             raise ValueError(f'Unsupported block Markdown on line {number}: {line!r}')
         if listing and not line.startswith('- '):
