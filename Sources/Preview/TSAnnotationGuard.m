@@ -40,6 +40,8 @@ TSAnnotationToken TSAnnotationTokenForTypeset(NSUInteger request)
 @implementation TSAnnotationState
 @end
 
+NSNotificationName const TSAnnotationsDidChangeNotification = @"TSAnnotationsDidChangeNotification";
+
 static char TSAnnotationStateKey;
 
 static TSAnnotationState *TSStateOf(PDFDocument *model, BOOL create)
@@ -70,6 +72,7 @@ void TSAnnotationNoteEdit(PDFDocument *model)
         return;
     state.lastContent += 1;
     TSAnnotationSetContent(state, state.lastContent);
+    [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:model];
 }
 
 NSUInteger TSAnnotationContent(PDFDocument *model)
@@ -83,6 +86,7 @@ void TSAnnotationRestoreContent(PDFDocument *model, NSUInteger content)
     if (state == nil)
         return;
     TSAnnotationSetContent(state, content);
+    [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:model];
 }
 
 NSUInteger TSAnnotationEditGeneration(PDFDocument *model)

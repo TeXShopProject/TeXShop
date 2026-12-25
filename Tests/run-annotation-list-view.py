@@ -1,0 +1,383 @@
+#!/usr/bin/env python3
+"""The list of the annotations in the drawer of the Preview (Issue #123), with nothing on screen.
+
+TSAnnotationListViewController.m, TSPreviewDrawerPanes.m and MyPDFKitView-AnnotationList.m run unchanged in windows that
+are never shown, with a drawer made by the test and connected as in the nib; that the TSDocument nib of every
+localization connects it so is checked in its source. MyPDFKitView and TSDocument are stand-ins. Checked: the outline is shown first and
+keeps its views; the list is read only while it is in view; rows, order and search; the selected annotation stays
+selected through a change without the Preview moving; choosing a row, also one already selected, brings the annotation
+into view, in the part in use, and leaves the PDF, its selection and its unsaved state as they are; an annotation in
+view does not move the page; the rows of another PDF replace those of the one before.
+--png DIR writes the list in Light and Dark Mode. --mutation NAME breaks a production line, and the checks must fail.
+"""
+import argparse
+import os
+import subprocess
+import sys
+import tempfile
+from xml.etree import ElementTree
+from pathlib import Path
+from mutation_outcome import replace_counted, require_failed_check
+from source_tree import include_args, source_file
+
+MUTATIONS = {
+    'read-while-hidden': ('TSAnnotationListViewController.m', '        if (list.shown)\n', '        if (YES)\n'),
+    'reload-navigates': ('TSAnnotationListViewController.m', '    if (_isPlacingRows)\n        return;\n', ''),
+    'selection-lost': ('TSAnnotationListViewController.m', '    if (row < 0)\n        [_tableView deselectAll:nil];', '    if (YES)\n        [_tableView deselectAll:nil];'),
+    'old-rows-stay': ('TSAnnotationListViewController.m', 'name:PDFViewDocumentChangedNotification object:pdfView]', 'name:@"never" object:pdfView]'),
+    'always-first-part': ('MyPDFKitView-AnnotationList.m', 'PDFView *active = [self.myDocument annotationTargetView];', 'PDFView *active = self;'),
+    'always-moves': ('MyPDFKitView-AnnotationList.m', 'if (![self showsWholeArea:annotation.bounds onPage:page])', 'if (YES)'),
+    'never-moves': ('MyPDFKitView-AnnotationList.m', 'if (![self showsWholeArea:annotation.bounds onPage:page])', 'if (NO)'),
+    'page-not-told': ('MyPDFKitView-AnnotationList.m', '        [self goToPage:page];\n', ''),
+    'place-lost': ('TSAnnotationListViewController.m', 'if (row < 0 || clip == nil)', 'if (YES)'),
+    'unlock-not-seen': ('TSAnnotationListViewController.m', 'name:PDFDocumentDidUnlockNotification', 'name:@"never"'),
+    'other-pdf-reloads': ('TSAnnotationListViewController.m', '    if (notification.object != self.pdfView.document)\n        return;\n', ''),
+    'gone-annotation-shown': ('TSAnnotationListViewController.m', 'annotation == nil || annotation.page.document == nil || annotation.page.document != self.pdfView.document', 'annotation == nil'),
+    'text-deselected': ('MyPDFKitView-AnnotationList.m', '    if (![self showsWholeArea:annotation.bounds onPage:page])', '    [self setCurrentSelection:nil];\n    if (![self showsWholeArea:annotation.bounds onPage:page])'),
+    'always-reloads': ('TSAnnotationListViewController.m', 'if (![items isEqualToArray:self.items] || items.count == 0)', 'if (YES)'),
+    'date-not-compared': ('TSAnnotationList.m', 'TSSameObject(self.date, other.date)', 'YES'),
+    'click-shows-twice': ('TSAnnotationListViewController.m', '    if (_clickHasShown)\n        return;\n', ''),
+    'return-ignored': ('TSAnnotationListViewController.m', 'self.showSelected != nil && self.selectedRow >= 0', 'NO'),
+    'words-not-read': ('TSAnnotationListViewController.m', '        (void)item.markedText;\n', ''),
+    'room-too-large': ('MyPDFKitView-AnnotationList.m', 'fmax(0, fmin(60, spare / 2))', '60'),
+    'editing-stays': ('MyPDFKitView-AnnotationList.m', '    if (_activeAnnotation != nil && _activeAnnotation != annotation)\n        [self deSelectAll];\n', ''),
+    'both-parts-set-up': ('MyPDFKitView-AnnotationList.m', ' || _searchField == nil', ''),
+    'outline-stays': ('TSPreviewDrawerPanes.m', '        view.hidden = shows;\n', '        view.hidden = NO;\n'),
+}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--mutation', choices=sorted(MUTATIONS))
+parser.add_argument('--png')
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+names = ['TSAnnotationList.m', 'TSAnnotationListViewController.m', 'TSPreviewDrawerPanes.m', 'MyPDFKitView-AnnotationList.m', 'TSAnnotationGuard.m']
+code = {n: source_file(root, n).read_text(encoding='utf-8') for n in names}
+if args.mutation:
+    name, old, new = MUTATIONS[args.mutation]
+    code[name] = replace_counted(code[name], old, new, args.mutation)
+
+# Both parts of a split Preview know the drawer, and only one its search field, in every localization.
+for nib in sorted((root / 'Resources/Interfaces').glob('*.lproj/TSDocument.nib/designable.nib')):
+    parts = [e for e in ElementTree.parse(nib).iter() if e.get('customClass') == 'MyPDFKitView']
+    ends = [{o.get('property'): o.get('destination') for o in e.findall('connections/outlet')} for e in parts]
+    drawers = {e.get('id'): e for e in ElementTree.parse(nib).iter('drawer')}
+    drawer = drawers.get(ends[0].get('_drawer')) if len(ends) == 2 else None
+    content = None if drawer is None else next((o.get('destination') for o in drawer.findall('connections/outlet') if o.get('property') == 'contentView'), None)
+    panel = next((e for e in ElementTree.parse(nib).iter() if content and e.get('id') == content), None)
+    fields = [e['_searchField'] for e in ends if '_searchField' in e]
+    if panel is None or ends[0]['_drawer'] != ends[1].get('_drawer') or len(fields) != 1 \
+            or fields[0] not in {e.get('id') for e in panel.iter('searchField')}:
+        sys.exit(f'FAIL: the drawer in {nib.parts[-3]} is connected in another way: {ends}')
+NIBS = len(list((root / 'Resources/Interfaces').glob('*.lproj/TSDocument.nib/designable.nib')))
+if NIBS != 12:
+    sys.exit(f'FAIL: {NIBS} localizations of the TSDocument nib')
+
+STAND_IN = r'''
+#import <Cocoa/Cocoa.h>
+#import <PDFKit/PDFKit.h>
+@class TSPreviewDrawerPanes, MyPDFKitView;
+NS_ASSUME_NONNULL_BEGIN
+@interface TSDocument : NSObject
+@property (strong, nullable) PDFView *active;
+- (nullable PDFView *)annotationTargetView;
+@end
+@interface MyPDFKitView : PDFView { @public NSDrawer *_drawer; NSSearchField *_searchField; PDFAnnotation *_activeAnnotation; }
+@property (weak, nullable) TSDocument *myDocument;
+@property (strong, nullable) TSPreviewDrawerPanes *drawerPanes;
+@property NSInteger moves;
+- (void)keepPinnedLinkPreviewThroughMove;
+- (void)deSelectAll;
+- (void)showSyncResult:(NSRect)rect onPage:(PDFPage *)page;
+@end
+@interface MyPDFKitView (AnnotationList)
+- (void)setupAnnotationList;
+@end
+@interface TSFullSplitWindow : NSWindow
+- (void)revealSideOfView:(NSView *)view;
+@end
+NS_ASSUME_NONNULL_END
+'''
+MAIN = r'''
+#import "MyPDFKitView.h"
+#import "TestAppKitIsolation.h"
+#import "TSPreviewDrawerPanes.h"
+#import "TSAnnotationGuard.h"
+@implementation TSDocument
+- (PDFView *)annotationTargetView { return self.active; }
+@end
+@implementation TSFullSplitWindow
+- (void)revealSideOfView:(NSView *)view {}
+@end
+@implementation MyPDFKitView
+- (void)keepPinnedLinkPreviewThroughMove {}
+- (void)deSelectAll { _activeAnnotation = nil; }
+- (void)showSyncResult:(NSRect)rect onPage:(PDFPage *)page {
+    self.moves++;
+    // As in the app, only scrolls: PDFKit is not told of the page.
+    NSView *pages = self.documentView;
+    NSClipView *clip = pages.enclosingScrollView.contentView;
+    NSRect place = [pages convertRect:[self convertRect:rect fromPage:page] fromView:self];
+    [clip scrollToPoint:NSMakePoint(NSMinX(clip.bounds), pages.flipped ? NSMinY(place) : NSMaxY(place) - NSHeight(clip.bounds))];
+    [pages.enclosingScrollView reflectScrolledClipView:clip];
+}
+@end
+static int failures;
+static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
+static void Pump(double s) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s]]; }
+static PDFAnnotation *Note(PDFPage *page, CGFloat y, NSString *text, NSString *author, double date) {
+    PDFAnnotation *a = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(100, y, 20, 20) forType:PDFAnnotationSubtypeText withProperties:nil];
+    a.contents = text; a.userName = author; a.color = NSColor.systemYellowColor;
+    a.modificationDate = [NSDate dateWithTimeIntervalSinceReferenceDate:date];
+    [page addAnnotation:a];
+    return a;
+}
+static PDFDocument *Make(void) {
+    PDFDocument *d = [PDFDocument new];
+    NSImage *image = [NSImage imageWithSize:NSMakeSize(600, 800) flipped:NO drawingHandler:^BOOL(NSRect r) { [NSColor.whiteColor set]; NSRectFill(r); return YES; }];
+    for (int i = 0; i < 4; i++) [d insertPage:[[PDFPage alloc] initWithImage:image] atIndex:i];
+    return d;
+}
+static NSString *Titles(TSAnnotationListViewController *l) { return [[l.rows valueForKey:@"title"] componentsJoinedByString:@"|"]; }
+static BOOL Seen(PDFView *v, PDFAnnotation *a) { return [v.visiblePages containsObject:a.page] && NSContainsRect(v.bounds, [v convertRect:a.bounds fromPage:a.page]); }
+
+static NSEvent *Mouse(NSWindow *w, NSEventType type, NSPoint at) {
+    return [NSEvent mouseEventWithType:type location:at modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber context:nil eventNumber:1 clickCount:1 pressure:1];
+}
+static void Click(NSTableView *t, NSInteger row) {
+    NSPoint at = [t convertPoint:NSMakePoint(60, NSMinY([t rectOfRow:row]) + 10) toView:nil];
+    [NSApp postEvent:Mouse(t.window, NSEventTypeLeftMouseUp, at) atStart:NO];
+    [t mouseDown:Mouse(t.window, NSEventTypeLeftMouseDown, at)];
+}
+static double Place(NSTableView *t, NSInteger row) { return NSMinY([t rectOfRow:row]) - NSMinY(t.visibleRect); }
+
+int main(int argc, char **argv) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    [NSApplication sharedApplication];
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 900) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    window.releasedWhenClosed = NO;
+    MyPDFKitView *first = [[MyPDFKitView alloc] initWithFrame:NSMakeRect(0, 450, 600, 450)], *second = [[MyPDFKitView alloc] initWithFrame:NSMakeRect(0, 0, 600, 450)];
+    TSDocument *owner = [TSDocument new];
+    first.myDocument = owner; second.myDocument = owner; owner.active = first;
+    [window.contentView addSubview:first]; [window.contentView addSubview:second];
+    PDFDocument *pdf = Make();
+    first.document = pdf; second.document = pdf;
+    first.autoScales = NO; second.autoScales = NO; first.scaleFactor = 1; second.scaleFactor = 1;
+    [first goToPage:[pdf pageAtIndex:0]]; [second goToPage:[pdf pageAtIndex:0]];
+
+    // The content view of the drawer, as the nib has it.
+    NSView *content = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 216, 560)];
+    NSView *outline = [[NSView alloc] initWithFrame:content.bounds];
+    outline.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [content addSubview:outline];
+    NSWindow *side = [[NSWindow alloc] initWithContentRect:content.frame styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    side.releasedWhenClosed = NO;
+    NSDrawer *drawer = [[NSDrawer alloc] initWithContentSize:content.frame.size preferredEdge:NSRectEdgeMaxX];
+    drawer.contentView = content;
+    // As in the nib, both parts know the drawer, and the first one also its search field.
+    first->_drawer = drawer; second->_drawer = drawer;
+    first->_searchField = [NSSearchField new];
+    [first setupAnnotationList]; [first setupAnnotationList]; [second setupAnnotationList];
+    TSPreviewDrawerPanes *panes = first.drawerPanes;
+    Check(panes != nil && second.drawerPanes == nil && content.subviews.count == 3, @"one list, in the drawer of the first part");
+    if (!panes) return 1;
+    TSAnnotationListViewController *list = panes.list;
+    Check(!panes.showsAnnotations && !outline.hidden && list.view.hidden, @"the outline is shown first");
+    Check(NSMaxY(outline.frame) <= NSMinY(panes.control.frame), @"the outline is below the control");
+
+    PDFAnnotation *a = Note([pdf pageAtIndex:0], 700, @"First remark", @"Uwe", 3000);
+    PDFAnnotation *b = Note([pdf pageAtIndex:2], 200, @"Is Theorem 4 needed here? The bound also follows from the estimate in the section before, which does not need it.", @"Student", 9000);
+    Note([pdf pageAtIndex:1], 400, @"Third", @"Uwe", 6000);
+    TSAnnotationNoteFullSave(pdf, 0);
+    [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerWillOpenNotification object:drawer];
+    TSAnnotationNoteEdit(pdf); Pump(0.4);
+    Check(list.rows.count == 0, @"nothing is read while the outline is shown");
+    panes.control.selectedSegment = 1; [panes.control sendAction:panes.control.action to:panes.control.target];
+    Check(outline.hidden && !list.view.hidden && list.shown, @"the annotations take the place of the outline");
+    [content layoutSubtreeIfNeeded];
+    Check([Titles(list) hasPrefix:@"First remark|Third|Is Theorem"], [@"page order: " stringByAppendingString:Titles(list)]);
+    list.order = TSAnnotationOrderNewest;
+    Check([Titles(list) hasPrefix:@"Is Theorem"] && [Titles(list) hasSuffix:@"First remark"], [@"newest first: " stringByAppendingString:Titles(list)]);
+    list.search = @"uwe";
+    Check([Titles(list) isEqualToString:@"Third|First remark"], [@"search: " stringByAppendingString:Titles(list)]);
+    // Typed, and chosen in the menu, as by the user.
+    list.search = @""; list.order = TSAnnotationOrderPage;
+    [side.contentView addSubview:content];
+    NSSearchField *field = nil; NSPopUpButton *order = nil;
+    for (NSView *v in list.view.subviews) { if ([v isKindOfClass:NSSearchField.class]) field = (id)v; if ([v isKindOfClass:NSPopUpButton.class]) order = (id)v; }
+    [side makeFirstResponder:field];
+    [(NSTextView *)field.currentEditor insertText:@"stud" replacementRange:NSMakeRange(NSNotFound, 0)]; Pump(0.8);
+    Check(list.rows.count == 1 && [list.rows[0].author isEqualToString:@"Student"], [@"typing searches: " stringByAppendingString:Titles(list)]);
+    [side makeFirstResponder:nil]; list.search = @"";
+    [order.menu performActionForItemAtIndex:2];
+    Check(list.order == TSAnnotationOrderAuthor && [list.rows.firstObject.author isEqualToString:@"Student"], @"the menu sorts by author");
+    list.search = @"zzz";
+    Check(list.rows.count == 0 && !list.emptyLabel.hidden && list.emptyLabel.stringValue.length, @"nothing found is told");
+    list.search = @""; list.order = TSAnnotationOrderPage;
+    Check(list.emptyLabel.hidden, @"with rows nothing more is told");
+
+    // Choosing rows.
+    NSUInteger state = TSAnnotationContent(pdf);
+    NSDate *date = b.modificationDate;
+    NSArray<PDFAnnotation *> *onPage = [pdf pageAtIndex:2].annotations;
+    first.moves = 0;
+    [list.tableView selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO]; Pump(0.05);
+    Check(first.moves == 0 && Seen(first, a), @"an annotation in view does not move the page");
+    [list.tableView selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO]; Pump(0.05);
+    Check(first.moves == 1 && Seen(first, b), @"the annotation comes into view");
+    Check(second.moves == 0, @"the other part stays");
+    Check(first.canGoBack && [pdf indexForPage:first.currentPage] == 2, @"PDFKit knows the page, and Back returns");
+    Check(TSAnnotationContent(pdf) == state && [b.modificationDate isEqual:date] && first.currentSelection == nil && [[pdf pageAtIndex:2].annotations isEqual:onPage], @"the PDF is as it was");
+    // A change keeps the row and the place.
+    [first goToPage:[pdf pageAtIndex:0]]; first.moves = 0;
+    Note([pdf pageAtIndex:0], 750, @"New", @"Uwe", 9999);
+    TSAnnotationNoteEdit(pdf); Pump(0.4);
+    Check(list.rows.count == 4 && list.tableView.selectedRow == 3, @"the selected annotation stays selected in its new row");
+    Check(first.moves == 0, @"a change does not move the Preview");
+    // One other annotation selected for editing is not any more; the one chosen is.
+    first->_activeAnnotation = a;
+    list.showAnnotation(b);
+    Check(first->_activeAnnotation == nil, @"an annotation out of view is not edited on");
+    first->_activeAnnotation = b;
+    list.showAnnotation(b);
+    Check(first->_activeAnnotation == b, @"the annotation chosen stays selected for editing");
+    first->_activeAnnotation = nil; first.moves = 0;
+    // The part in use.
+    owner.active = second;
+    list.showAnnotation(b); Pump(0.05);
+    Check(second.moves == 1 && first.moves == 0 && Seen(second, b), @"the part in use goes to the annotation");
+    owner.active = first;
+    // Closed, then open again.
+    [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerDidCloseNotification object:drawer];
+    Note([pdf pageAtIndex:3], 750, @"While closed", @"Uwe", 9999); TSAnnotationNoteEdit(pdf); Pump(0.4);
+    Check(list.rows.count == 4, @"a closed drawer reads nothing");
+    [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerWillOpenNotification object:drawer];
+    Check(list.rows.count == 5, @"open again, the list is up to date");
+    if (argc > 1) {
+        PDFAnnotation *mark = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(100, 300, 200, 14) forType:PDFAnnotationSubtypeHighlight withProperties:nil];
+        mark.color = NSColor.systemOrangeColor; mark.userName = @"寺田"; [[pdf pageAtIndex:1] addAnnotation:mark];
+        [list reloadNow];
+        [content removeFromSuperview]; side.contentView = content;
+        for (NSAppearanceName name in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]) {
+            side.appearance = [NSAppearance appearanceNamed:name];
+            [content layoutSubtreeIfNeeded]; Pump(0.2); [content layoutSubtreeIfNeeded];
+            NSBitmapImageRep *rep = [content bitmapImageRepForCachingDisplayInRect:content.bounds];
+            [side.appearance performAsCurrentDrawingAppearance:^{
+                NSGraphicsContext *c = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+                [NSGraphicsContext saveGraphicsState]; NSGraphicsContext.currentContext = c;
+                [NSColor.windowBackgroundColor set]; NSRectFill(content.bounds);
+                [NSGraphicsContext restoreGraphicsState];
+            }];
+            [content cacheDisplayInRect:content.bounds toBitmapImageRep:rep];
+            [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:[NSString stringWithFormat:@"%s/annotation-list-%@.png", argv[1], name] atomically:YES];
+        }
+    }
+    // A long list: rows of different heights, with the panel of the drawer shown.
+    NSMutableArray<PDFAnnotation *> *many = [NSMutableArray array];
+    PDFDocument *longPDF = Make();
+    for (int i = 0; i < 300; i++)
+        [many addObject:Note([longPDF pageAtIndex:i / 75], 780 - 10 * (i % 75), i % 3 ? @"A remark that needs more than one line in the drawer of the Preview" : @"Short", i % 2 ? @"Uwe Schmock" : nil, 1000 + i)];
+    first.document = longPDF; Pump(0.4);
+    NSTableView *table = list.tableView;
+    if (content.window != side) { [content removeFromSuperview]; side.contentView = content; }
+    [content layoutSubtreeIfNeeded];
+    Check(table.numberOfRows == 300, @"the rows of a long PDF");
+    for (int i = 0; i < 40; i++) { NSRect to = table.visibleRect; to.origin.y += 150; [table scrollRectToVisible:to]; [table layoutSubtreeIfNeeded]; }
+    NSInteger chosen = (NSInteger)[table rowsInRect:table.visibleRect].location + 3;
+    __block int shows = 0;
+    void (^show)(PDFAnnotation *) = list.showAnnotation;
+    list.showAnnotation = ^(PDFAnnotation *annotation) { shows++; };
+    Click(table, chosen);
+    Check(table.selectedRow == chosen && shows == 1, [NSString stringWithFormat:@"a click shows once (row %ld of %ld, %d)", (long)table.selectedRow, (long)chosen, shows]);
+    Click(table, chosen);
+    Check(shows == 2, [NSString stringWithFormat:@"a click on the selected row shows again (%d)", shows]);
+    [table keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:side.windowNumber context:nil characters:@"\r" charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36]];
+    Check(shows == 3, @"Return shows the selected annotation");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)chosen + 1] byExtendingSelection:NO];
+    Check(shows == 4, @"a row selected without a click, as with VoiceOver, is shown");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)chosen] byExtendingSelection:NO];
+    double place = Place(table, chosen);
+    many[(NSUInteger)chosen].color = NSColor.redColor;
+    TSAnnotationNoteEdit(longPDF); Pump(0.4); [table layoutSubtreeIfNeeded];
+    Check(table.selectedRow == chosen && fabs(Place(table, chosen) - place) < 2, [NSString stringWithFormat:@"a change leaves the rows where they are (%.0f, before %.0f)", Place(table, chosen), place]);
+    Note([longPDF pageAtIndex:0], 790, @"Above all", nil, 5000);
+    TSAnnotationNoteEdit(longPDF); Pump(0.4); [table layoutSubtreeIfNeeded];
+    Check(table.selectedRow == chosen + 1 && fabs(Place(table, chosen + 1) - place) < 2, [NSString stringWithFormat:@"so does one added above (%.0f, before %.0f)", Place(table, chosen + 1), place]);
+    // Only the date changes, as at the end of a drag; and nothing at all.
+    many[(NSUInteger)chosen].modificationDate = [NSDate dateWithTimeIntervalSinceReferenceDate:99999];
+    TSAnnotationNoteEdit(longPDF); Pump(0.4);
+    Check([list.rows[(NSUInteger)chosen + 1].date isEqualToDate:[NSDate dateWithTimeIntervalSinceReferenceDate:99999]], @"a new date alone is shown");
+    NSView *cell = [table viewAtColumn:0 row:chosen + 1 makeIfNecessary:YES];
+    TSAnnotationNoteEdit(longPDF); Pump(0.4);
+    Check(cell != nil && [table viewAtColumn:0 row:chosen + 1 makeIfNecessary:NO] == cell, @"with no change the rows are not made again");
+    // The change of another PDF, and an annotation taken off before the list knows.
+    NSArray<TSAnnotationListItem *> *rowsBefore = list.rows;
+    Note([longPDF pageAtIndex:0], 795, @"Not told", nil, 5000);
+    TSAnnotationNoteEdit(pdf); Pump(0.4);
+    Check(list.rows.count == rowsBefore.count, @"the change of another PDF is not this list's");
+    shows = 0;
+    PDFAnnotation *gone = list.rows[(NSUInteger)chosen + 2].annotation;
+    [gone.page removeAnnotation:gone];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)chosen + 2] byExtendingSelection:NO];
+    Check(shows == 0, @"an annotation taken off the page is not gone to");
+    list.showAnnotation = show;
+    // A small part, magnified: the whole annotation comes into view.
+    first.scaleFactor = 3; first.frame = NSMakeRect(0, 800, 600, 100); [first layoutDocumentView];
+    PDFAnnotation *small = many[200];
+    list.showAnnotation(small); Pump(0.05);
+    NSRect smallShown = [first convertRect:small.bounds fromPage:small.page];
+    // The stand-in scrolls up and down only.
+    Check(NSMinY(smallShown) >= 0 && NSMaxY(smallShown) <= NSMaxY(NSIntersectionRect(first.bounds, first.safeAreaRect)), [@"in a small part: " stringByAppendingString:NSStringFromRect([first convertRect:small.bounds fromPage:small.page])]);
+    // The words of marks are read a little at a time, and then found.
+    NSMutableData *data = [NSMutableData data];
+    CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)data);
+    CGRect box = CGRectMake(0, 0, 600, 800);
+    CGContextRef drawn = CGPDFContextCreate(consumer, &box, NULL);
+    CGContextBeginPage(drawn, NULL);
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:drawn flipped:NO];
+    [@"marked words" drawAtPoint:NSMakePoint(100, 600) withAttributes:@{NSFontAttributeName: [NSFont systemFontOfSize:12]}];
+    [NSGraphicsContext restoreGraphicsState];
+    CGContextEndPage(drawn); CGPDFContextClose(drawn);
+    PDFDocument *words = [[PDFDocument alloc] initWithData:data];
+    PDFAnnotation *mark = [[PDFAnnotation alloc] initWithBounds:[[words findString:@"marked words" withOptions:0].firstObject boundsForPage:[words pageAtIndex:0]] forType:PDFAnnotationSubtypeHighlight withProperties:nil];
+    mark.userName = @"Uwe"; [[words pageAtIndex:0] addAnnotation:mark];
+    [content setHidden:YES]; // No row is drawn, which would read the words too.
+    list.search = @"marked"; first.document = words; Pump(0.6);
+    Check(list.rows.count == 1, @"the words of a mark are found");
+    first.currentSelection = [words findString:@"marked" withOptions:0].firstObject;
+    list.showAnnotation(mark);
+    Check([first.currentSelection.string isEqualToString:@"marked"], @"the text selected stays selected");
+    list.search = @""; [content setHidden:NO];
+    // A PDF with a password, unlocked while it is shown.
+    NSString *path = [NSProcessInfo.processInfo.environment[@"TEST_FOLDER"] stringByAppendingPathComponent:@"locked.pdf"];
+    [words writeToFile:path withOptions:@{PDFDocumentUserPasswordOption: @"secret", PDFDocumentOwnerPasswordOption: @"owner"}];
+    PDFDocument *locked = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:path]];
+    first.document = locked; Pump(0.4);
+    Check(locked.isLocked && list.rows.count == 0 && list.emptyLabel.hidden, @"nothing is claimed of a locked PDF");
+    [locked unlockWithPassword:@"secret"]; Pump(0.5);
+    Check(list.rows.count == 1, @"unlocked, its annotations are listed");
+    // Another PDF.
+    first.document = Make(); Pump(0.05);
+    Check(list.rows.count == 0, @"the rows of the PDF before are gone");
+    Pump(1.6);
+    if (failures == 0) puts("PASS: the list of the annotations in the drawer");
+} return failures ? 1 : 0; }
+'''
+with tempfile.TemporaryDirectory(prefix='texshop-annotation-list-view-') as directory:
+    temp = Path(directory)
+    (temp / 'home/Library/Preferences').mkdir(parents=True)
+    for name, text in code.items():
+        (temp / name).write_text(text, encoding='utf-8')
+    for name in ('MyPDFKitView.h', 'TSDocument.h', 'TSFullSplitWindow.h'):
+        (temp / name).write_text('#pragma once\n' + (STAND_IN if name == 'MyPDFKitView.h' else '#import "MyPDFKitView.h"\n'), encoding='utf-8')
+    (temp / 'main.m').write_text(MAIN, encoding='utf-8')
+    subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-Wall', '-Wno-deprecated-declarations', '-Wno-nonnull', '-fobjc-arc',
+                    '-I', str(temp), '-I', str(root / 'Tests'), *include_args(root), str(temp / 'main.m'), *[str(temp / n) for n in names],
+                    '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit', '-o', str(temp / 'test')], check=True)
+    done = subprocess.run([str(temp / 'test'), *([args.png] if args.png else [])], timeout=120, capture_output=True, text=True,
+                          env=dict(os.environ, TEST_FOLDER=str(temp), HOME=str(temp / 'home'), CFFIXED_USER_HOME=str(temp / 'home')))
+print(done.stdout, end='')
+if args.mutation:
+    sys.exit(1 if require_failed_check(args.mutation, done) else 0)
+if done.returncode:
+    print(done.stderr, file=sys.stderr)
+sys.exit(1 if done.returncode else 0)

@@ -237,6 +237,8 @@ void TSAnnotationHistorySetActingView(id<TSAnnotationHistoryView> view)
 @property (nonatomic, strong) PDFAnnotation *annotation;
 @property (nonatomic, strong) TSAnnotationLook *before;
 @property (nonatomic, strong) TSAnnotationLook *after;
+@property (nonatomic, copy, nullable) NSDate *dateBefore;
+@property (nonatomic, copy, nullable) NSDate *dateAfter;
 @property (nonatomic) NSUInteger contentBefore;
 @property (nonatomic) NSUInteger contentAfter;
 @property (nonatomic) TSAnnotationChangeKind kind;
@@ -317,6 +319,7 @@ static void TSApplyChange(TSAnnotationChange *record, BOOL after)
     if (document == nil)
         return;
     [(after ? record.after : record.before) applyToAnnotation:record.annotation];
+    record.annotation.modificationDate = after ? record.dateAfter : record.dateBefore;
     TSAnnotationRestoreContent(document, after ? record.contentAfter : record.contentBefore);
     [TSViewFor(record.view) annotationHistoryShow:record.annotation];
 }
@@ -379,13 +382,20 @@ void TSAnnotationHistoryRecordDelete(id<TSAnnotationHistoryView> view, PDFAnnota
 void TSAnnotationHistoryRecordChange(id<TSAnnotationHistoryView> view, PDFAnnotation *annotation,
                                      TSAnnotationLook *before, TSAnnotationChangeKind kind, NSUInteger contentBefore)
 {
+    TSAnnotationLook *after = [TSAnnotationLook lookOfAnnotation:annotation];
+    if ([after isEqualToLook:before])
+        return;
+    // PDFKit dates an annotation only when it is made.
+    NSDate *dateBefore = annotation.modificationDate;
+    NSDate *dateAfter = [NSDate date];
+    annotation.modificationDate = dateAfter;
+    // A drag was told step by step, before the date.
+    if (annotation.page.document != nil)
+        [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:annotation.page.document];
     NSUndoManager *undo = [view annotationUndoManager];
     PDFDocument *document = annotation.page.document;
     TSAnnotationHistoryMarker *marker = TSMarkerOf(document, YES);
     if (undo == nil || marker == nil)
-        return;
-    TSAnnotationLook *after = [TSAnnotationLook lookOfAnnotation:annotation];
-    if ([after isEqualToLook:before])
         return;
     NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
     // The panels send a change for each step: one that follows the last one closely, with nothing
@@ -396,6 +406,7 @@ void TSAnnotationHistoryRecordChange(id<TSAnnotationHistoryView> view, PDFAnnota
         && undo.canUndo && !undo.isUndoing && !undo.isRedoing
         && [undo.undoActionName isEqualToString:TSAnnotationHistoryActionName(kind)]) {
         last.after = after;
+        last.dateAfter = dateAfter;
         last.contentAfter = TSAnnotationContent(document);
         marker.lastChangeTime = now;
         return;
@@ -404,6 +415,8 @@ void TSAnnotationHistoryRecordChange(id<TSAnnotationHistoryView> view, PDFAnnota
     record.annotation = annotation;
     record.before = before;
     record.after = after;
+    record.dateBefore = dateBefore;
+    record.dateAfter = dateAfter;
     record.contentBefore = contentBefore;
     record.contentAfter = TSAnnotationContent(document);
     record.kind = kind;
