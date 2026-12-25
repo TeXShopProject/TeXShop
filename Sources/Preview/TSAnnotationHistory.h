@@ -83,4 +83,8 @@ NSString *TSAnnotationHistoryDeleteName(void);
 /// popup on the page with the note; one that `order` does not have is taken off again.
 void TSAnnotationArrangePage(PDFPage *page, NSArray<PDFAnnotation *> *order);
 
+/// Takes an annotation off its page and puts it back in its place, with those over it: PDFKit draws them anew,
+/// and makes the icons of their texts again.
+void TSAnnotationPutOnPageAgain(PDFAnnotation *annotation);
+
 NS_ASSUME_NONNULL_END

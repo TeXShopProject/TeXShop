@@ -81,6 +81,24 @@ BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL 
 // Writes a PDF through a file of another name, checked before it takes the place of the file at url.
 BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url));
 BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url));
+/// The same with the pages turned as given by TSAnnotationRotations, not as they are turned in the Preview.
+BOOL TSAnnotationWriteAllPagesTurned(PDFDocument *model, NSURL *url, NSArray<NSNumber *> *_Nullable rotations,
+                                     BOOL (^ _Nullable mayReplace)(NSURL *url));
+NSArray<NSNumber *> *TSAnnotationRotations(PDFDocument *document);
+
+/// A file as it was written: whether it still is that file, with that content.
+@interface TSAnnotationWrittenFile : NSObject
+- (instancetype)init NS_UNAVAILABLE;
+@property (nonatomic, readonly) NSURL *url;
+@property (nonatomic, readonly, getter=isUnchanged) BOOL unchanged;
+/// There is still a file at its place, or it was renamed or moved, but not to the Trash.
+@property (nonatomic, readonly, getter=isKept) BOOL kept;
+@end
+
+/// The file all the pages were last written to by TSAnnotationWriteAllPages.
+TSAnnotationWrittenFile *_Nullable TSAnnotationSavedFile(PDFDocument *_Nullable model);
+/// The file the annotations were saved to is gone, or another's: they are unsaved again, also after Undo.
+void TSAnnotationForgetSave(PDFDocument *_Nullable model);
 
 #pragma mark The question
 

@@ -18,6 +18,8 @@ category (with stand-ins for TSDocument, MyPDFKitView and TSPreviewWindow) and c
   also Close (Command-W) typed in the popover, which closes the window the annotation is in, the
   popover closed by AppKit itself, and the Preview moving to another window; the window closing with the bar
   leaves no band under the toolbar when it is shown again;
+- the text of the Preview, which stays where it is in the window when the bar is shown and hidden (#123), except at the
+  beginning of the PDF, which goes below the bar, and in a split into a top and a bottom part;
 - the color and font panels: closed by the bar only while they still serve its document (§3.7);
 - on macOS 26 and later, the controls on pieces of glass grouped as in the toolbar, over the soft
   scroll edge, so pages behind the bar show blurred around them and do not hide its icons.
@@ -83,6 +85,7 @@ MUTATIONS = {
     'close-discards-text': ('TSDocument-AnnotationBar.m', '    [_annotationBar.textPopover commitBeforeSaving];\n    [self setAnnotationEditMode:NO];\n', '    [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n    [self setAnnotationEditMode:NO];\n'),
     'bar-spans-one-window': ('TSDocument-AnnotationBar.m',
         '    return side.window == [self fullSplitWindow] ? side : nil;\n', '    return nil;\n'),
+    'place-of-the-pane-kept': ('TSAnnotationBar.m', '    self.view.frame = NSMakeRect(0, 0, NSWidth(window.frame), TSAnnotationBarHeight);\n', ''),
     'no-pane-band': ('TSAnnotationBar.m', '    TSDocumentWindowSetPaneBand(pane, TSAnnotationBarHeight);\n', ''),
     'band-stays': ('TSAnnotationBar.m', '        TSDocumentWindowSetPaneBand(pane, 0);\n', ''),
     'narrow-pane-clips': ('TSAnnotationBar.m',
@@ -101,8 +104,18 @@ MUTATIONS = {
     'band-change-not-placed': ('TSDocument-AnnotationBar.m', '            TSPreviewViewDidLayout(part);\n', '            ;\n'),
     # The window closing takes the bar off without placing the Preview again: a band stays under the toolbar (Issue #92).
     'close-band-not-placed': ('TSDocument-AnnotationBar.m',
-        '    [self keepPreviewPlaceInWindow:attached while:^{\n        [self placeAnnotationBarInWindow:nil pane:nil];\n    }];\n}\n',
+        '    [self keepPreviewPlaceInWindow:attached changed:NO while:^{\n        [self placeAnnotationBarInWindow:nil pane:nil];\n    }];\n}\n',
         '    [self placeAnnotationBarInWindow:nil pane:nil];\n}\n'),
+    # Issue #123: the text stays where it is in the window, but for the beginning and a top and a bottom part.
+    'text-moves-with-bar': ('TSDocument-AnnotationBar.m', '? TSAnnotationBarKeepsPartTop : TSAnnotationBarKeepsText;', '? TSAnnotationBarKeepsPartTop : TSAnnotationBarKeepsPartTop;'),
+    'beginning-covered': ('TSDocument-AnnotationBar.m', ' [part.visiblePages containsObject:firstPage] && TSPreviewPaneIsAtTop(part);', ' NO;'),
+    'beginning-partly-covered': ('TSDocument-AnnotationBar.m', '            if (kept.atTop)\n                TSPreviewPaneScrollToTop(part);\n', ''),
+    'switch-moves-text': ('TSDocument-AnnotationBar.m', 'windowChanged ? TSAnnotationBarKeepsSeenTop', 'windowChanged ? TSAnnotationBarKeepsText'),
+    'switch-moves-text-magnified': ('TSDocument-AnnotationBar.m', 'windowChanged ? TSAnnotationBarKeepsSeenTop', 'windowChanged ? TSAnnotationBarKeepsPartTop'),
+    'any-page-top-moves': ('TSDocument-AnnotationBar.m', ' [part.visiblePages containsObject:firstPage] &&', ''),
+    'top-part-to-the-limit': ('TSDocument-AnnotationBar.m', '            TSPreviewPaneRestore(part, kept.place);\n', '            TSPreviewPaneRestore(part, kept.place);\n            if (kept.atTop)\n                TSPreviewPaneScrollToTop(part);\n'),
+    'top-part-covered': ('TSDocument-AnnotationBar.m', 'keepShares ? TSAnnotationBarKeepsPartTop :', 'keepShares ? TSAnnotationBarKeepsText :'),
+    'second-part-moves': ('TSDocument-AnnotationBar.m', '(second, keeping)', '(second, TSAnnotationBarKeepsPartTop)'),
     'keeper-ignores-pane-band': ('TSPreviewScrollerKeeper.m', '        band += fmax(0, up.additionalSafeAreaInsets.top);\n', ''),
 }
 
@@ -115,7 +128,7 @@ root = Path(__file__).resolve().parents[1]
 names = ['TSAnnotationBar.h', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.h', 'TSAnnotationTextPopover.m',
          'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.h', 'TSDocumentWindowGlass.m', 'TSPreviewPanePlace.h',
          'TSPreviewScrollerKeeper.h', 'TSPreviewScrollerKeeper.m', 'TSPageBoxGeometry.h', 'TSAnnotationGuard.h', 'TSAnnotationGuard.m',
-         'TSAnnotationHistory.h', 'TSAnnotationHistory.m']
+         'TSAnnotationHistory.h', 'TSAnnotationHistory.m', 'TSExternalPDFReload.h']
 text = {n: source_file(root, n).read_text(encoding='utf-8') for n in names}
 # The sources whose order of calls is read below.
 order_text = {n: source_file(root, n).read_text(encoding='utf-8')
@@ -199,6 +212,7 @@ stub_view = r'''#import <Cocoa/Cocoa.h>
 @property (strong) NSMutableArray<NSString *> *commands;
 - (void)applyAnnotationEditMode:(BOOL)edit;
 - (PDFAnnotation *)selectedAnnotationForEditing;
+- (NSPoint)readableTopInWindow;
 @end
 '''
 
@@ -211,6 +225,7 @@ program = r'''
 #import "TSAnnotationTextPopover.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewScrollerKeeper.h"
+#import "TSPreviewPanePlace.h"
 
 static int failures;
 static void Check(BOOL ok, NSString *name) { if (!ok) { printf("FAIL: %s\n", name.UTF8String); failures++; } }
@@ -249,6 +264,14 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 - (instancetype)initWithFrame:(NSRect)frame { if ((self = [super initWithFrame:frame])) _commands = [NSMutableArray array]; return self; }
 - (void)applyAnnotationEditMode:(BOOL)edit { self.applied++; self.editModeValue = edit; }
 - (PDFAnnotation *)selectedAnnotationForEditing { return self.selected; }
+// As in MyPDFKitView.m.
+- (NSPoint)readableTopInWindow {
+    NSClipView *clip = self.documentView.enclosingScrollView.contentView;
+    NSPoint edge = TSPreviewPaneWindowEdge(self);
+    if (!clip) return edge;
+    NSRect seen = [clip convertRect:TSDocumentWindowRectBelowToolbar(clip, clip.bounds) toView:nil];
+    return NSIsEmptyRect(seen) ? edge : NSMakePoint(edge.x, NSMaxY(seen));
+}
 - (void)record:(SEL)s { [self.commands addObject:NSStringFromSelector(s)]; if (self.selectOnCommand) self.selected = self.selectOnCommand; }
 - (void)strikeoutAnnotation:(id)s { [self record:_cmd]; }   - (void)highlightAnnotation:(id)s { [self record:_cmd]; }
 - (void)underlineAnnotation:(id)s { [self record:_cmd]; }   - (void)squareAnnotation:(id)s { [self record:_cmd]; }
@@ -673,6 +696,10 @@ static void TestEditModeAndTargets(void) {
     [document annotationBarFollowWindowChange];
     Check(bar.attachedWindow == preview && bar.attachedPane == nil && [preview.titlebarAccessoryViewControllers containsObject:bar],
           @"the bar moves back to the Preview window, under its toolbar");
+    // The buttons are in its band again: over the side the bar was elsewhere, and narrower.
+    [preview layoutIfNeeded];
+    NSRect bandFrame = [bar.view.superview convertRect:bar.view.superview.bounds toView:nil], closeFrame = [bar.closeButton convertRect:bar.closeButton.bounds toView:nil];
+    Check(NSContainsRect(bandFrame, closeFrame) && NSMaxX(bandFrame) - NSMaxX(closeFrame) < 20, @"back in the Preview window, the buttons are in the bar, as wide as the window");
     Check(left.additionalSafeAreaInsets.top == 0 && right.additionalSafeAreaInsets.top == 0 && TSDocumentWindowPaneBand(first) == 0,
           @"the band goes with the bar");
 
@@ -711,6 +738,145 @@ static void TestEditModeAndTargets(void) {
     Check(NSWidth(preview.frame) >= bar.compactWidth, @"a narrow window is widened for the bar");
     [document hideAnnotationBar];
     [preview close]; [one close];
+}
+
+// The height in the window of a point of the second page.
+static CGFloat HeightOf(PDFView *view, CGFloat y) {
+    PDFPage *page = [view.document pageAtIndex:1];
+    return [view convertPoint:[view convertPoint:NSMakePoint(300, y) fromPage:page] toView:nil].y;
+}
+static void ScrollTo(PDFView *view, CGFloat y) {
+    TSPreviewPanePlace place = { YES, 1, NSMakePoint(0, y) };
+    TSPreviewPaneRestore(view, place);
+    RunLoop();
+}
+static void ScrollToBeginning(PDFView *view) {
+    TSPreviewPanePlace place = { YES, 0, NSMakePoint(0, 5000) };
+    TSPreviewPaneRestore(view, place);
+    RunLoop();
+}
+
+// The text stays where it is in the window when the bar is shown and hidden (Issue #123), but
+// for the beginning of the PDF and a split into a top and a bottom part.
+static void TestKeepsPlace(void) {
+    if (@available(macOS 26.0, *)) {} else return;   // the pages run under the bar in the test's window
+    for (NSNumber *kind in @[@0, @1, @2]) {          // one part, side by side, one above the other
+        BOOL split = kind.intValue > 0, stacked = kind.intValue == 2;
+        NSString *name = @[@"one part", @"side by side", @"one above the other"][kind.intValue];
+        TSDocument *document = [TSDocument new];
+        MyPDFKitView *first = [[MyPDFKitView alloc] initWithFrame:NSMakeRect(0, 0, 400, 300)];
+        MyPDFKitView *second = [[MyPDFKitView alloc] initWithFrame:NSMakeRect(0, 0, 400, 300)];
+        first.document = MakeDocument(); second.document = first.document;
+        document.myPDFKitView = first; document.myPDFKitView2 = second;
+        TSPreviewWindow *preview = [[TSPreviewWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1000, 700)
+            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskClosable | NSWindowStyleMaskFullSizeContentView
+            backing:NSBackingStoreBuffered defer:NO];
+        preview.releasedWhenClosed = NO;
+        preview.toolbar = [[NSToolbar alloc] initWithIdentifier:@"place"];
+        NSSplitView *parts = [[NSSplitView alloc] initWithFrame:[preview.contentView bounds]];
+        parts.vertical = !stacked;
+        parts.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        [parts addSubview:first];
+        if (split) [parts addSubview:second];
+        [preview.contentView addSubview:parts];
+        [parts adjustSubviews];
+        if (split) [parts setPosition:stacked ? 380 : 500 ofDividerAtIndex:0];
+        preview.pdfKitSplitView = parts;
+        preview.windowIsSplit = split;
+        document.pdfKitWindow = preview;
+        NSArray<MyPDFKitView *> *views = split ? @[first, second] : @[first];
+        for (MyPDFKitView *view in views) {
+            view.autoScales = NO; view.scaleFactor = 1.5;
+            [TSPreviewScrollerKeeper installInView:view];
+        }
+        [preview.contentView layoutSubtreeIfNeeded];
+        for (MyPDFKitView *view in views) { TSPreviewViewDidLayout(view); ScrollTo(view, view == first ? 600 : 500); }
+        RunLoop();
+
+        CGFloat firstBefore = HeightOf(first, 550), secondBefore = split ? HeightOf(second, 450) : 0;
+        CGFloat scaleBefore = first.scaleFactor;
+        [document showAnnotationBar];
+        RunLoop();
+        CGFloat covered = NSHeight(document.annotationBar.view.frame);
+        Check(covered > 30 && first.scaleFactor == scaleBefore, [NSString stringWithFormat:@"%@: the bar covers its height (%.1f)", name, covered]);
+        if (stacked)
+            Check(firstBefore - HeightOf(first, 550) > covered / 2, [NSString stringWithFormat:@"%@: the top part goes below the bar (%.1f, bar %.1f)", name, firstBefore - HeightOf(first, 550), covered]);
+        else
+            Check(fabs(HeightOf(first, 550) - firstBefore) < 1.5, [NSString stringWithFormat:@"%@: the text stays when the bar is shown (%.1f)", name, HeightOf(first, 550) - firstBefore]);
+        if (split && !stacked)
+            Check(fabs(HeightOf(second, 450) - secondBefore) < 1.5, [NSString stringWithFormat:@"%@: the text of the second part stays when the bar is shown (%.1f)", name, HeightOf(second, 450) - secondBefore]);
+        [document hideAnnotationBar];
+        RunLoop();
+        Check(fabs(HeightOf(first, 550) - firstBefore) < 1.5, [NSString stringWithFormat:@"%@: the text is where it was after the bar is hidden (%.1f)", name, HeightOf(first, 550) - firstBefore]);
+        if (split)
+            Check(fabs(HeightOf(second, 450) - secondBefore) < 1.5, [NSString stringWithFormat:@"%@: the text of the second part is where it was after the bar is hidden (%.1f)", name, HeightOf(second, 450) - secondBefore]);
+
+        // The beginning of the PDF is not covered, and comes back when the bar is hidden.
+        ScrollToBeginning(first);
+        Check(TSPreviewPaneIsAtTop(first), [name stringByAppendingString:@": at the beginning"]);
+        CGFloat beginning = HeightOf(first, 550);
+        [document showAnnotationBar];
+        RunLoop();
+        CGFloat moved = beginning - HeightOf(first, 550);
+        // A top part keeps to the rule of the split: its insets are taken at the scale of the pages.
+        Check(stacked ? fabs(moved - covered / first.scaleFactor) < 1.5 : fabs(moved - covered) < 1.5 && TSPreviewPaneIsAtTop(first),
+              [NSString stringWithFormat:@"%@: the beginning goes below the bar (%.1f, bar %.1f)", name, moved, covered]);
+        [document hideAnnotationBar];
+        RunLoop();
+        Check(fabs(HeightOf(first, 550) - beginning) < 1.5, [NSString stringWithFormat:@"%@: the beginning comes back (%.1f)", name, HeightOf(first, 550) - beginning]);
+
+        // The Preview goes to another window and back with the bar: the text does not go up a little each time.
+        for (NSNumber *scale in split ? @[] : @[@1, @1.5]) {
+            NSWindow *other = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1000, 700) styleMask:preview.styleMask backing:NSBackingStoreBuffered defer:NO];
+            other.releasedWhenClosed = NO;
+            other.toolbar = [[NSToolbar alloc] initWithIdentifier:@"other"];
+            document.oneWindow = other;
+            first.scaleFactor = scale.doubleValue;
+            ScrollTo(first, 600);
+            [document showAnnotationBar];
+            RunLoop();
+            CGFloat start = HeightOf(first, 400);
+            for (int times = 0; times < 4; times++) {
+                document.oneWindowShown = times % 2 == 0;
+                NSWindow *to = document.oneWindowShown ? other : preview;
+                [parts removeFromSuperview];
+                parts.frame = to.contentView.bounds;
+                [to.contentView addSubview:parts];
+                [to.contentView layoutSubtreeIfNeeded];
+                TSPreviewViewDidLayout(first);
+                // As the text goes up where the band is not there.
+                TSPreviewPanePlace moved = { YES, 1, NSMakePoint(0, 400) };
+                TSPreviewPaneRestoreAt(first, moved, NSMakePoint(0, start + covered));
+                [document annotationBarFollowWindowChange];
+                RunLoop();
+                Check(document.annotationBar.attachedWindow == to && fabs(HeightOf(first, 400) - start) < 1.5,
+                      [NSString stringWithFormat:@"the text stays when the Preview changes its window with the bar at %@, %d (%.1f)", scale, times, HeightOf(first, 400) - start]);
+            }
+            [document hideAnnotationBar];
+            [other close];
+        }
+
+        // The top of a page further on stays, also where the pages are shown one by one.
+        if (!split)
+            for (NSNumber *mode in @[@(kPDFDisplaySinglePageContinuous), @(kPDFDisplaySinglePage), @(kPDFDisplayTwoUp)]) {
+                first.displayMode = mode.integerValue;
+                first.scaleFactor = 1.5;
+                [first goToPage:[first.document pageAtIndex:2]];
+                RunLoop();
+                if (mode.integerValue != kPDFDisplaySinglePageContinuous) TSPreviewPaneScrollToTop(first);
+                RunLoop();
+                PDFPage *page = [first.document pageAtIndex:2];
+                CGFloat (^height)(void) = ^CGFloat { return [first convertPoint:[first convertPoint:NSMakePoint(300, 700) fromPage:page] toView:nil].y; };
+                CGFloat before = height();
+                [document showAnnotationBar];
+                RunLoop();
+                Check(fabs(height() - before) < 1.5, [NSString stringWithFormat:@"display mode %@: the top of the third page stays when the bar is shown (%.1f)", mode, height() - before]);
+                [document hideAnnotationBar];
+                RunLoop();
+                Check(fabs(height() - before) < 1.5, [NSString stringWithFormat:@"display mode %@: the top of the third page is where it was after the bar is hidden (%.1f)", mode, height() - before]);
+            }
+        [preview close];
+    }
 }
 
 static void TestPopover(void) {
@@ -972,6 +1138,7 @@ int main(int argc, char **argv) {
             TestBar(lang, [interfaces stringByAppendingFormat:@"/%@.lproj/Localizable.strings", lang], images, widths);
         Strings = [NSDictionary dictionaryWithContentsOfFile:[interfaces stringByAppendingString:@"/en.lproj/Localizable.strings"]];
         TestEditModeAndTargets();
+        TestKeepsPlace();
         TestPopover();
         TestSharedPanels();
         if (failures == 0) printf("PASS: annotation toolbar (12 languages, edit mode, targets, windows, text popover, shared panels)\n");

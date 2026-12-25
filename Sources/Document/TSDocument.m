@@ -9086,6 +9086,7 @@ static NSRange TSSearchSyncRange(NSInteger center, NSUInteger window, NSUInteger
 - (BOOL)annotationsKeepPDF
 {
     PDFDocument *model = self.annotationModel;
+    [self checkAnnotationAutosaveFile];
     return TSAnnotationIsDirty(model) || !TSAnnotationEditingAllowed(model) || [self annotationTextPending];
 }
 

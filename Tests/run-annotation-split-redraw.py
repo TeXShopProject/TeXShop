@@ -51,7 +51,7 @@ ARRANGE = ("        if (kept == now.count)\n            break;\n        for (NSU
            "                [page removeAnnotation:popup];\n            [page removeAnnotation:now[i]];\n        }\n")
 
 MUTATIONS = {
-    'no-redraw': ('s', '    if ([annotations indexOfObjectIdenticalTo: annotation] == NSNotFound)\n', '    if (YES)\n'),
+    'no-redraw': ('s', '    TSAnnotationPutOnPageAgain(annotation);\n', ''),
     'redraw-unsplit': ('s', '        || [first window] == nil || [second window] == nil)\n        return;\n',
                        '        || NO)\n        { if (first == nil) return; }\n'),
     'redraw-while-dragging': ('s', '    if (_activeAnnotation && ! _dragging)\n', '    if (_activeAnnotation)\n'),
@@ -147,6 +147,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
     PDFAnnotation *_dragAnnotation;
     NSUInteger _dragEditContent;
     PDFAnnotation *_pressedNote;
+    BOOL _pressedOnIcon;
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;

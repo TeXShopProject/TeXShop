@@ -62,6 +62,36 @@ static inline NSPoint TSPreviewPaneWindowEdge(PDFView *view)
     return clip ? [clip convertPoint:TSPreviewPaneEdge(scroll) toView:nil] : NSZeroPoint;
 }
 
+// How far up a pane can be scrolled, in clip view coordinates.
+static inline CGFloat TSPreviewPaneHighest(NSScrollView *scroll)
+{
+    NSClipView *clip = scroll.contentView;
+    NSRect documentRect = clip.documentRect, highest = clip.bounds;
+    NSEdgeInsets insets = scroll.contentInsets;
+    CGFloat margin = NSHeight(highest) + fabs(insets.top) + fabs(insets.bottom) + 1;
+    highest.origin.y = clip.isFlipped ? NSMinY(documentRect) - margin : NSMaxY(documentRect) + margin;
+    return NSMinY([clip constrainBoundsRect:highest]);
+}
+
+// Whether a pane shows the beginning of what it scrolls: the PDF, or the page or the two pages
+// shown where they are not continuous.
+static inline BOOL TSPreviewPaneIsAtTop(PDFView *view)
+{
+    NSScrollView *scroll = view.documentView.enclosingScrollView;
+    NSClipView *clip = scroll.contentView;
+    return clip && !NSIsEmptyRect(clip.bounds) && fabs(TSPreviewPaneHighest(scroll) - NSMinY(clip.bounds)) < 1;
+}
+
+static inline void TSPreviewPaneScrollToTop(PDFView *view)
+{
+    NSScrollView *scroll = view.documentView.enclosingScrollView;
+    NSClipView *clip = scroll.contentView;
+    if (!clip || NSIsEmptyRect(clip.bounds)) return;
+    [clip scrollToPoint:NSMakePoint(NSMinX(clip.bounds), TSPreviewPaneHighest(scroll))];
+    [scroll reflectScrolledClipView:clip];
+    TSPreviewPlaceChosenByProgram(view);
+}
+
 // Scrolls so that the place is at a point given in window coordinates, or at the left end of
 // the top edge without one, as far as the document allows.
 static inline void TSPreviewPaneRestoreToPoint(PDFView *view, TSPreviewPanePlace place, const NSPoint *windowPoint)

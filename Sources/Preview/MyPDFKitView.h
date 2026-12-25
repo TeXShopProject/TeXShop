@@ -153,6 +153,8 @@
     NSUInteger      _dragEditContent;
     // The note the mouse went down on: it opens when the mouse goes up on it, as a link does.
     PDFAnnotation   *_pressedNote;
+    // It went down on PDFKit's icon of a comment.
+    BOOL            _pressedOnIcon;
     // It was open for reading then: the click only closes it.
     BOOL            _pressedNoteWasOpen;
     BOOL            _resizing;
