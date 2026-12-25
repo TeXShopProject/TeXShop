@@ -80,6 +80,8 @@ MUTATIONS = {
     'add-not-recorded': ('s', '        TSAnnotationHistoryRecordAdd(self, annotation, contentBefore);\n', '        ;\n'),
     'text-not-recorded': ('TSAnnotationTextPopover.m', '            [(id<TSAnnotationSelecting>)view annotationTextChanged:annotation from:before content:contentBefore];', ';'),
     'edit-mode-jumps': ('s', '    _editMode = edit;\n    \n    if (! _editMode)\n', '    _editMode = edit;\n    [self goToPage: self.currentPage];\n    if (! _editMode)\n'),
+    'date-not-set': ('TSAnnotationHistory.m', '    annotation.modificationDate = dateAfter;\n', ''),
+    'date-not-undone': ('TSAnnotationHistory.m', '    record.annotation.modificationDate = after ? record.dateAfter : record.dateBefore;\n', ''),
     'font-not-recorded': ('s', '            TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeFont, contentBefore);\n', ''),
 }
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
@@ -390,6 +392,8 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
 
     // Text, in the popover.
     NSString *text = B.contents;
+    NSDate *longAgo = [NSDate dateWithTimeIntervalSinceReferenceDate:1000];
+    B.modificationDate = longAgo;
     [view selectAnnotation:B];
     TSAnnotationTextPopover *pop = [TSAnnotationTextPopover new];
     NSView *anchor = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)];
@@ -397,14 +401,18 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     pop.textView.string = @"4444";
     Act(undo, ^{ [pop finishWithReason:TSAnnotationTextFinishCommit]; });
     C([B.contents isEqual:@"4444"] && [Title(actor, NO) isEqual:@"Undo Change Annotation Text"], @"the popover changes the text; Edit says '%@'", Title(actor, NO));
+    C(fabs(B.modificationDate.timeIntervalSinceNow) < 60, @"and dates the annotation now (%@)", B.modificationDate);
     Undo();
     C([B.contents isEqual:text], @"Undo of the text gives the text again (%@)", B.contents);
+    C([B.modificationDate isEqual:longAgo], @"Undo gives the date it had (%@)", B.modificationDate);
     Redo();
     C([B.contents isEqual:@"4444"], @"Redo of the text");
+    C(fabs(B.modificationDate.timeIntervalSinceNow) < 60 && [B.userName isEqual:@"B"], @"a changed annotation is dated now, and its author stays (%@)", B.modificationDate);
 
     // Color: the steps of one drag in the Colors panel are one action.
     [view selectAnnotation:Q];
     NSColor *colorWas = Q.color;
+    Q.modificationDate = nil;
     ColorSource *panel = [ColorSource new];
     for (NSColor *each in @[NSColor.redColor, NSColor.greenColor, NSColor.blueColor]) {
         panel.color = each;
@@ -413,6 +421,7 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     C([Q.color isEqual:NSColor.blueColor] && [Title(actor, NO) isEqual:@"Undo Change Annotation Color"], @"the Colors panel colors it; Edit says '%@'", Title(actor, NO));
     Undo();
     C([Q.color isEqual:colorWas], @"one Undo gives the color it had before the panel (%@)", Q.color);
+    C(Q.modificationDate == nil, @"an annotation without a date has none again (%@)", Q.modificationDate);
     Redo();
     C([Q.color isEqual:NSColor.blueColor], @"Redo gives the last color (%@)", Q.color);
     [view selectAnnotation:Q];
