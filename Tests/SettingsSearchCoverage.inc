@@ -51,6 +51,11 @@ static void SearchCoverage(NSDictionary<NSString *,NSViewController *> *panes,NS
   BOOL found=NO;for(TSSettingsSearchResult *hit in [index resultsForQuery:year])if([hit.category isEqual:@"general"] && [hit.targetIdentifier isEqual:@"DockIconChoices"])found=YES;
   Check(found,@"Every visible Dock year finds its choice row");
  }
+ if([resources pathForResource:@"gold" ofType:@"app" inDirectory:@"DockIconColors"]!=nil)
+  for(NSString *color in @[@"Gold",@"Ink Blue"]){
+   BOOL found=NO;for(TSSettingsSearchResult *hit in [index resultsForQuery:[resources localizedStringForKey:color value:nil table:@"SettingsDock"]])if([hit.targetIdentifier isEqual:@"DockIconChoices"])found=YES;
+   Check(found,@"Every Dock color finds its choice row");
+  }
  // Independent roles: a boolean's title is a row name (50), while
  // matrix/button choices (e.g. line-number size) remain choices (30).
  for(NSArray *contract in @[@[@"row.catalog.general.0.0",@"catalog.general.0.0.title",@50],@[@"row.catalog.editor.0.2",@"catalog.editor.0.2.title",@50]]){

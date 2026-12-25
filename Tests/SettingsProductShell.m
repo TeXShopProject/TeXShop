@@ -749,6 +749,56 @@ int main(int argc,char **argv){@autoreleasepool{
   Check([[fresh valueForKey:@"selection"]isEqual:TSDockIconNames()[index]],@"A new controller restores the saved choice");
  }
  [TSIsolatedAppKitDefaults setObject:@"invalid" forKey:TSDockIconKey];[dock restoreSavedIcon];Check(testDockTile.contentView==nil,@"Unknown Dock selection falls back to the standard icon");
+ // The colors of the current icon, chosen from the menu beside its years.
+ {
+  NSButton *current=dockButtons[5],*arrow=(NSButton *)Find(current.superview,@"dock.color");
+  Check(arrow!=nil && arrow.action==@selector(showColors:) && [arrow.accessibilityLabel isEqual:[fixture localizedStringForKey:@"Icon Color" value:nil table:@"SettingsDock"]],@"The current icon has a menu of colors");
+  for(NSUInteger index=0;index<5;index++)Check(Find(dockButtons[index].superview,@"dock.color")==nil,@"Earlier icons have no colors");
+  NSImage *(^picture)(void)=^{return dockButtons[5].image;};
+  NSData *standard=[picture() TIFFRepresentation];
+  NSArray<NSString *> *colorKeys=@[@"Gray-Green (Default)",@"Gold",@"Copper",@"Rose",@"Oxblood",@"Plum",@"Ink Blue",@"Chalkboard"];
+  NSMenu *(^colorMenu)(void)=^{return (NSMenu *)[dock performSelector:@selector(colorMenu)];};
+  Check(colorMenu().numberOfItems==(NSInteger)colorKeys.count && colorMenu().itemArray[0].state==NSControlStateValueOn,@"The menu offers every color and marks the standard one");
+  NSMutableSet *pictures=[NSMutableSet set];
+  for(NSUInteger index=0;index<colorKeys.count;index++){
+   NSMenuItem *item=colorMenu().itemArray[index];
+   NSString *title=[fixture localizedStringForKey:colorKeys[index] value:nil table:@"SettingsDock"];
+   Check([item.title isEqual:title] && item.image.representations.count>0,@"Each color has its name and picture");
+   [pictures addObject:[item.image TIFFRepresentation]?:NSData.data];
+   [dockButtons[3] performClick:nil];
+   Check(colorMenu().itemArray[index].state==NSControlStateValueOff,@"No color is marked while an earlier icon is shown");
+   [NSApp sendAction:item.action to:item.target from:item];
+   Check([[TSIsolatedAppKitDefaults stringForKey:TSDockIconKey]isEqual:@"current"] && [[TSIsolatedAppKitDefaults stringForKey:TSDockIconColorKey]isEqual:TSDockIconColors()[index]],@"Choosing a color shows the current icon in it and saves both");
+   Check((testDockTile.contentView!=nil)==(index!=0) && [testDockTile.badgeLabel isEqual:@"7"],@"A color is drawn in the Dock; the standard one is left to macOS");
+   NSBitmapImageRep *drawnIcon=(NSBitmapImageRep *)((NSImageView *)testDockTile.contentView).image.representations.firstObject;
+   Check(index==0 || ([drawnIcon isKindOfClass:NSBitmapImageRep.class] && [drawnIcon colorAtX:drawnIcon.pixelsWide/2 y:drawnIcon.pixelsHigh/5].alphaComponent>0.5),@"The Dock gets a finished picture, not an icon still being made");
+   if(index!=0){
+    NSString *file=[fixture pathForResource:TSDockIconColors()[index] ofType:@"app" inDirectory:@"DockIconColors"];
+    NSBitmapImageRep *expected=(NSBitmapImageRep *)TSDockIconOfFile(file ?: @"").representations.firstObject;
+    Check(file!=nil && [[drawnIcon TIFFRepresentation] isEqual:[expected TIFFRepresentation]],@"The Dock shows the chosen color");
+   }
+   Check(([dock valueForKey:@"activationObserver"]!=nil)==(index!=0),@"Only a color drawn by TeXShop follows the icon style");
+   Check(dockButtons[5].state==NSControlStateValueOn && [[picture() TIFFRepresentation]isEqual:standard]==(index==0),@"The button shows the chosen color");
+   Check([dockButtons[5].toolTip hasPrefix:index?title:[fixture localizedStringForKey:@"Current (Default)" value:nil table:@"SettingsDock"]],@"The button names the chosen color");
+   for(NSMenuItem *other in colorMenu().itemArray)Check((other.state==NSControlStateValueOn)==(other.tag==(NSInteger)index),@"Exactly the chosen color is marked");
+  }
+  Check(pictures.count==colorKeys.count,@"The pictures of the colors differ");
+  // The color stays chosen while an earlier icon is shown, and a new application or style draws it again.
+  [dockButtons[3] performClick:nil];Check([dock valueForKey:@"activationObserver"]==nil,@"An earlier icon does not follow the icon style");
+  [dockButtons[5] performClick:nil];
+  Check([[dock valueForKey:@"color"]isEqual:@"chalkboard"] && testDockTile.contentView!=nil,@"The current icon keeps its color");
+  NSView *drawn=testDockTile.contentView;
+  [NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceDidActivateApplicationNotification object:NSWorkspace.sharedWorkspace];
+  [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  Check(testDockTile.contentView!=nil && testDockTile.contentView!=drawn,@"Activating an application draws the color again");
+  drawn=testDockTile.contentView;[NSApp willChangeValueForKey:@"effectiveAppearance"];[NSApp didChangeValueForKey:@"effectiveAppearance"];
+  [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  Check(testDockTile.contentView!=drawn,@"A new appearance draws the color again");
+  @autoreleasepool{TSDockIconController *fresh=[[TSDockIconController alloc]initWithBundle:fixture defaults:TSIsolatedAppKitDefaults];[fresh restoreSavedIcon];Check([[fresh valueForKey:@"color"]isEqual:@"chalkboard"],@"A new controller restores the saved color");}
+  [TSIsolatedAppKitDefaults setObject:@"invalid" forKey:TSDockIconColorKey];[dock restoreSavedIcon];
+  Check(testDockTile.contentView==nil && [[picture() TIFFRepresentation]isEqual:standard],@"An unknown color falls back to the standard icon");
+  [TSIsolatedAppKitDefaults removeObjectForKey:TSDockIconColorKey];[TSIsolatedAppKitDefaults setObject:@"invalid" forKey:TSDockIconKey];[dock restoreSavedIcon];
+ }
  // The real profile application path must clear transient warnings and retain
  // restart warnings; no confirmation sheet is presented by this test.
  // Switching the spell checking method takes effect at once, in open documents too: it shows no warning.

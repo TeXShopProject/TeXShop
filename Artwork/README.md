@@ -18,6 +18,16 @@ to 824 pixels and center it on the canvas (228 of 240 and 76 of 80 pixels for th
   --platform macOS --rendition Default --width 1024 --height 1024 --scale 1
 ```
 
+`DockIconColors/` has the same icon in the seven other colors that `Settings › General`
+offers for the Dock, also by tylermixa. Only the background of the default appearance and the
+lettering of the dark one differ. `Scripts/build-dock-icon-colors.sh` compiles each into a small
+bundle when TeXShop is built. To add a color, put its `.icon` in the folder and add its name to
+`TSDockIconColors` and `TSDockIconColorTitles` (`Sources/App/TSDockIcon.h`), to
+`SettingsDock.strings` of every language and to the files of the build phase
+`Build Dock Icon Colors`, and in the tests to `Tests/Fixtures/SettingsDockLabels.json` and the
+colors listed in `Tests/SettingsProductShell.m`. `Tests/run-dock-icon-colors.py`,
+`Tests/run-settings-ui-wording.py` and `Tests/run-settings-product-shell.py` check them.
+
 - `DocumentIcons/`: Icon sets for the document icons in
   `Resources/DocumentIcons/` (`IconsTeX.icns`, `IconsPDF.icns`).
 
