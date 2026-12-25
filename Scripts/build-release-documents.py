@@ -4,7 +4,7 @@
 Requires TeX Live (including tgpagella and pdfpages). Run after updating the
 release Markdown and About This Release.tex. An alternate notes directory lets
 documentation be prepared without merging an unfinished website branch.
-Supported Markdown: paragraphs, level 1/2 headings, flat dash lists, bold, brackets escaped with a backslash,
+Supported Markdown: paragraphs, level 1/2 headings, dash lists with one list inside an item, bold, brackets escaped with a backslash,
 inline code, bare HTTP(S) URLs, [text](URL) links outside bold text, and the
 release-status draft comment.
 Other Markdown constructs are rejected instead of silently printed literally.
@@ -75,11 +75,24 @@ def inline(text, links=True):
 
 
 def markdown(text):
-    output, listing = [], False
+    output, listing, nested = [], False, False
     for number, line in enumerate(text.splitlines(), 1):
         if line == '<!-- release-status: draft -->':
             output.append(r'\noindent\textit{Release preparation; not yet published.}\par')
             continue
+        # A list inside an item of a list, indented by two spaces.
+        if listing and line.startswith('  - '):
+            if not nested:
+                output.append(r'\begin{itemize}')
+                nested = True
+            line = line[4:]
+            if line[:1].isspace() or line.endswith('  ') or '|' in line:
+                raise ValueError(f'Unsupported block Markdown on line {number}: {line!r}')
+            output.append(r'\item ' + inline(line))
+            continue
+        if nested:
+            output.append(r'\end{itemize}')
+            nested = False
         if (line[:1].isspace() or re.match(r'#{3,}|>|`{3,}|~{3,}|[+*] |\d+[.)] |[-*_]{3,}\s*$', line)
                 or '|' in line or line.endswith('  ')):
             raise ValueError(f'Unsupported block Markdown on line {number}: {line!r}')
@@ -99,6 +112,8 @@ def markdown(text):
             output.append(inline(line) + '\n')
         else:
             output.append('')
+    if nested:
+        output.append(r'\end{itemize}')
     if listing:
         output.append(r'\end{itemize}')
     return '\n'.join(output)
@@ -107,7 +122,7 @@ def markdown(text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--notes-dir', type=Path, default=ROOT / 'Documentation/Releases')
-    parser.add_argument('--versions', nargs='+', default=['6.01', '6.00', '5.59'])
+    parser.add_argument('--versions', nargs='+', default=['6.02', '6.01', '6.00', '5.59'])
     parser.add_argument('--changes-only', action='store_true', help='Rebuild Changes without regenerating the unchanged About PDF')
     parser.add_argument('--latex', default='pdflatex')
     args = parser.parse_args()

@@ -16,6 +16,65 @@
 \setlength{\emergencystretch}{2em}
 \hfuzz=.5pt
 \begin{document}
+\section{TeXShop 6.02}
+
+\noindent\textit{Release preparation; not yet published.}\par
+
+\subsection{Main changes}
+
+\begin{itemize}
+\item \textbf{App icon:} a new Liquid Glass app icon, with its own look for the dark, clear and tinted styles of macOS.
+\item \textbf{Annotations:} the drawer of the Preview now lists the annotations of the PDF, comments are written in a larger field, and annotations can be saved automatically.
+\item \textbf{Custom page:} a page for buttons of your own can be added to the LaTeX Panel.
+\end{itemize}
+
+\subsection{App icon}
+
+\begin{itemize}
+\item Added a new app icon for Liquid Glass. The icon of TeXShop 6.00 and 6.01 can still be chosen for the Dock in \texttt{Settings \guilsinglright{} General}. Contributed by \href{https://github.com/tylermixa}{tylermixa} (\href{https://github.com/TeXShopProject/TeXShop/issues/121}{\#121}).
+\end{itemize}
+
+\subsection{Annotations}
+
+\begin{itemize}
+\item Added a list of the annotations of the PDF to the drawer of the Preview. Choose an annotation to go to it. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/123}{\#123}).
+\item Popup annotations and the comments of highlights, underlines and strikethroughs are now displayed and edited in a larger field. Its font can be changed in \texttt{Settings \guilsinglright{} Preview} and its colors in \texttt{Settings \guilsinglright{} Themes}. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/123}{\#123}).
+\item The annotation tools now remember the last color and font used. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/123}{\#123}).
+\item Annotations are now saved automatically after a PDF has been saved with \texttt{Save Annotations…} and \texttt{All Pages}. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/123}{\#123}).
+\item \texttt{Save Annotations…} now proposes a numbered name such as \texttt{Fourier-Annotated-2.pdf} when the PDF is already an annotated copy. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/123}{\#123}).
+\item The page now stays in place when the annotation toolbar is shown or hidden. Suggested by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/123}{\#123}).
+\end{itemize}
+
+\subsection{LaTeX Panel}
+
+\begin{itemize}
+\item Added a \texttt{Custom} page to the LaTeX Panel in \texttt{Settings \guilsinglright{} LaTeX Panel}, for buttons of your own. The page can be exported to a file and loaded from one, and a page of buttons for plain TeX is included.
+\end{itemize}
+
+\subsection{Fixes: annotations}
+
+\begin{itemize}
+\item Fixed an issue where the Preview scrolled to the top of the first page when \texttt{Edit Mode} was turned on for the first time. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/123}{\#123}).
+\item Fixed an issue where \texttt{Show Colors}, \texttt{Show Fonts} and \texttt{Edit Text…} in the annotation toolbar looked disabled when they were available. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/123}{\#123}).
+\item Fixed an issue where the buttons in the annotation toolbar disappeared when \texttt{Use One Window} was turned off.
+\item Fixed an issue where Delete and Undo did not work on an annotation clicked while the insertion point was in a text field such as the search field.
+\item Fixed an issue where pages with only handwriting or stamps were missing from a PDF saved with \texttt{Save Annotations…} when \texttt{All Pages} was off.
+\item Fixed an issue where a PDF could be lost when \texttt{Save Annotations…} replaced it on a disk without enough free space.
+\end{itemize}
+
+\subsection{Fixes: preview}
+
+\begin{itemize}
+\item Fixed an issue where the drawer disappeared immediately in full screen. The drawer can also be resized in full screen by dragging its edge. Reported by \href{https://github.com/Uwe-Schmock}{Uwe Schmock} (\href{https://github.com/TeXShopProject/TeXShop/issues/122}{\#122}).
+\item Fixed an issue where TeXShop could crash when the pointer was over the Preview. Reported by Justin C. Walker.
+\end{itemize}
+
+\subsection{Fixes: editor}
+
+\begin{itemize}
+\item Fixed an issue where undoing an insertion from the LaTeX Panel or a macro could crash TeXShop.
+\end{itemize}
+\clearpage
 \section{TeXShop 6.01}
 
 \subsection{Main changes}
@@ -26,6 +85,12 @@
 \item \textbf{Combined Spreads:} \texttt{Preview \guilsinglright{} Open Combined Spreads} joins a spread into one page, side by side or top to bottom, so that a picture across the spread can be displayed as one, without a gap.
 \item \textbf{Show in Finder button:} the console has a new \texttt{.log} button that reveals the log file in the Finder, and a \texttt{Show in Finder} button can be added to the toolbar of the source and Preview windows.
 \item \textbf{Customizable file drops:} the text inserted when a file is dropped onto the source can be configured per extension.
+\end{itemize}
+
+\subsection{LaTeX Panel}
+
+\begin{itemize}
+\item Redesigned the LaTeX Panel. It now contains more kinds of buttons by default, many of which offer alternative glyphs and related commands, and its contents can be freely customized in \texttt{Settings \guilsinglright{} LaTeX Panel}. Suggested by \href{https://github.com/quark67}{quark67} (\href{https://github.com/TeXShopProject/TeXShop/issues/100}{\#100}).
 \end{itemize}
 
 \subsection{Preview}
@@ -47,12 +112,6 @@
 \item Added \texttt{File \guilsinglright{} Show in Finder}, which reveals the file of the window in the Finder. A corresponding toolbar button is also available. Suggested by \href{https://github.com/quark67}{quark67} (\href{https://github.com/TeXShopProject/TeXShop/issues/106}{\#106}).
 \end{itemize}
 
-\subsection{LaTeX Panel}
-
-\begin{itemize}
-\item Redesigned the LaTeX Panel. It now contains more kinds of buttons by default, many of which offer alternative glyphs and related commands, and its contents can be freely customized in \texttt{Settings \guilsinglright{} LaTeX Panel}. Suggested by \href{https://github.com/quark67}{quark67} (\href{https://github.com/TeXShopProject/TeXShop/issues/100}{\#100}).
-\end{itemize}
-
 \subsection{Macros}
 
 \begin{itemize}
@@ -64,7 +123,11 @@
 \begin{itemize}
 \item LaTeX-aware spell checking no longer flags Ancient Greek as misspelled. Reported by \href{https://github.com/gianlucagorni-stack}{gianlucagorni-stack} (\href{https://github.com/TeXShopProject/TeXShop/issues/104}{\#104}).
 \item The text inserted when a file is dropped onto the source can now be configured per extension in \texttt{Settings \guilsinglright{} Editor \guilsinglright{} Dropping Files}. Suggested by \href{https://github.com/zenitani}{Seiji Zenitani} (\href{https://github.com/TeXShopProject/TeXShop/issues/108}{\#108}).
-\item Command-Left Arrow can now be set in \texttt{Settings \guilsinglright{} Editor} to move first to the end of the indent and then to the start of the line, as in Xcode, or to each in turn, as in VS Code.
+\item Command-Left Arrow can now be set in \texttt{Settings \guilsinglright{} Editor} to move in either of these ways:
+\begin{itemize}
+\item First to the end of the indent, then to the start of the line, as in Xcode
+\item Between the end of the indent and the start of the line in turn, as in VS Code
+\end{itemize}
 \end{itemize}
 
 \subsection{Console}
