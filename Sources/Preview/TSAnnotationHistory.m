@@ -74,7 +74,7 @@ static NSString *TSWithOneLineEnd(NSString *_Nullable text)
 // PDF for all annotations of a page before the first change there, while they are the ones of the PDF, in its order.
 @interface TSStyledText : NSObject
 @property (nonatomic, copy, nullable) NSString *text;
-/// The annotation was not found in the PDF, which has a styled text that may be its own.
+/// It is not known which one of the PDF the annotation is, and there is a styled text that may be its own.
 @property (nonatomic) BOOL uncertain;
 @end
 
@@ -124,20 +124,37 @@ void TSAnnotationReadStyledTexts(PDFPage *page)
     CGPDFArrayRef inPDF = NULL;
     if (dictionary == NULL || !CGPDFDictionaryGetArray(dictionary, "Annots", &inPDF))
         return;
-    NSMutableIndexSet *left = [NSMutableIndexSet indexSetWithIndexesInRange:NSMakeRange(0, CGPDFArrayGetCount(inPDF))];
-    NSMutableArray<PDFAnnotation *> *notFound = [NSMutableArray array];
-    for (PDFAnnotation *annotation in page.annotations) {
-        NSUInteger found = [left indexPassingTest:^BOOL(NSUInteger index, BOOL *stop) {
+    NSIndexSet *all = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, CGPDFArrayGetCount(inPDF))];
+    NSArray<PDFAnnotation *> *annotations = [page.annotations copy];
+    // Those of the PDF that each annotation may be: more than one where some are alike.
+    NSMutableArray<NSIndexSet *> *alike = [NSMutableArray array];
+    NSMutableIndexSet *left = [all mutableCopy];
+    for (PDFAnnotation *annotation in annotations) {
+        NSIndexSet *found = [all indexesPassingTest:^BOOL(NSUInteger index, BOOL *stop) {
             CGPDFDictionaryRef each = NULL;
             return CGPDFArrayGetDictionary(inPDF, index, &each) && TSIsAtPlace(each, annotation) && TSIsSameAnnotation(each, annotation);
         }];
+        [alike addObject:found];
+    }
+    NSMutableArray<PDFAnnotation *> *notFound = [NSMutableArray array];
+    for (NSUInteger i = 0; i < annotations.count; i++) {
+        NSIndexSet *found = alike[i];
+        // Alike ones are told apart by their order, which holds only where all of them were found.
+        NSIndexSet *together = [alike indexesOfObjectsPassingTest:^BOOL(NSIndexSet *other, NSUInteger index, BOOL *stop) {
+            return [other isEqualToIndexSet:found];
+        }];
         CGPDFDictionaryRef same = NULL;
-        if (found == NSNotFound || !CGPDFArrayGetDictionary(inPDF, found, &same)) {
-            [notFound addObject:annotation];
+        if (found.count == 0 || found.count != together.count) {
+            [notFound addObject:annotations[i]];
             continue;
         }
-        [left removeIndex:found];
-        TSKeepStyledText(annotation, TSStringInDictionary(same, "RC"), NO);
+        NSUInteger index = found.firstIndex;
+        for (NSUInteger before = [together countOfIndexesInRange:NSMakeRange(0, i)]; before > 0; before--)
+            index = [found indexGreaterThanIndex:index];
+        if (!CGPDFArrayGetDictionary(inPDF, index, &same))
+            continue;
+        [left removeIndex:index];
+        TSKeepStyledText(annotations[i], TSStringInDictionary(same, "RC"), NO);
     }
     for (PDFAnnotation *annotation in notFound) {
         NSUInteger styled = [left indexPassingTest:^BOOL(NSUInteger index, BOOL *stop) {

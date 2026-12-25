@@ -21,7 +21,9 @@ MUTATIONS = {
     'double-click-closes': (KIT, '[theEvent clickCount] > 1 || ', ''),
     'double-click-is-outside': (POPOVER, ' && event.clickCount < 2', ''),
     'stays-while-scrolling': (POPOVER, '    if (readOnly)\n        [self followPlaceInView:view];\n', ''),
-    'styled-text-of-the-first': (HISTORY, '        [left removeIndex:found];\n', ''),
+    'styled-text-of-the-first': (HISTORY, '            index = [found indexGreaterThanIndex:index];\n', '            ;\n'),
+    'styled-text-of-another': (HISTORY, 'found.count == 0 || found.count != together.count', 'found.count == 0'),
+    'loss-counts-as-saved': (HISTORY, '        TSAnnotationNoteLoss(annotation.page.document);\n', '        ;\n'),
     'styled-text-not-undone': (HISTORY, '    self.styledText = styled.text;\n', ''),
     'reading-writes': (POPOVER, '    if (_readOnly)\n        return NO;\n', ''),
     'reading-editable': (POPOVER, '    _textView.editable = !readOnly;', '    _textView.editable = YES;'),
@@ -307,6 +309,18 @@ int main(int argc, const char **argv) { @autoreleasepool {
     Check(TSAnnotationIsDirty(again) && !TSAnnotationMayDiscard(again, TSAnnotationTokenNone), @"what Undo cannot bring back is not counted as saved");
     TSAnnotationNoteFullSave(again, TSAnnotationEditGeneration(again));
     Check(!TSAnnotationIsDirty(again), @"until it is saved");
+    // One of two alike whose text PDFKit cannot read: it is not known which is which.
+    NSString *unread = [file stringByReplacingOccurrencesOfString:@"/Contents(same)/RC(<body><p>one" withString:@"/Contents 12 0 R/RC(<body><p>one"];
+    NSUInteger tableAt = [unread rangeOfString:@"xref\n"].location;
+    unread = [[unread substringToIndex:tableAt] stringByAppendingString:@"12 0 obj\n<</Length 4>>\nstream\nsame\nendstream\nendobj\ntrailer\n<</Size 13/Root 1 0 R>>\n%%EOF\n"];
+    PDFDocument *odd = [[PDFDocument alloc] initWithData:[unread dataUsingEncoding:NSISOLatin1StringEncoding]];
+    view.document = odd;
+    PDFAnnotation *late = [odd pageAtIndex:0].annotations[3];
+    Check([odd pageAtIndex:0].annotations[2].contents.length == 0 && [late.contents isEqualToString:@"same"], @"a note whose text PDFKit does not read");
+    write(late);
+    [view->undo undo];
+    NSString *saved = [[NSString alloc] initWithData:odd.dataRepresentation encoding:NSISOLatin1StringEncoding];
+    Check([saved componentsSeparatedByString:@"<p>one</p>"].count == 2 && ![saved containsString:@"<p>two</p>"] && TSAnnotationIsDirty(odd), @"no note gets the styled text of such a one");
     view.document = foreign;
     for (PDFAnnotation *each in [all subarrayWithRange:NSMakeRange(2, 6)]) [[foreign pageAtIndex:0] removeAnnotation:each];
     [popover showForAnnotation:theirs inView:view relativeToView:view];

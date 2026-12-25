@@ -91,8 +91,12 @@ static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL
 + (instancetype)lookOfAnnotation:(PDFAnnotation *)annotation { return [self new]; }
 @end
 static NSUInteger TSAnnotationContent(PDFDocument *document) { return 0; }
-static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSUInteger contentBefore) {}
-static void TSAnnotationReadStyledTexts(PDFPage *page) {}
+static NSUInteger annotationsRead = NSNotFound;
+static void TSAnnotationReadStyledTexts(PDFPage *page) { annotationsRead = page.annotations.count; }
+static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSUInteger contentBefore) {
+    Check(annotationsRead < annotation.page.annotations.count, @"the page is read before the annotation comes");
+    annotationsRead = NSNotFound;
+}
 ''' + rect + r'''
 @interface Probe : PDFView {
 @public
