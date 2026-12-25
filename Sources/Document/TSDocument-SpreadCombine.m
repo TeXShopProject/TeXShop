@@ -561,7 +561,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
             return turned;
     }
     NSURL *written = [folder URLByAppendingPathComponent:@"written.pdf"];
-    return [model writeToURL:written] ? written : nil;
+    return TSAnnotationWriteVerified(model, written, nil) ? written : nil;
 }
 
 - (BOOL)writeSpreadCombineResult:(PDFDocument *)model toURL:(NSURL *)url mayReplace:(BOOL (^)(NSURL *))mayReplace

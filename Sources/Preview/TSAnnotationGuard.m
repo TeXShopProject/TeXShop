@@ -4,6 +4,8 @@
  */
 
 #import "TSAnnotationGuard.h"
+#import "TSExternalPDFReload.h"
+#import <CommonCrypto/CommonDigest.h>
 #import <objc/runtime.h>
 #include <sys/stat.h>
 #include <errno.h>
@@ -35,6 +37,7 @@ TSAnnotationToken TSAnnotationTokenForTypeset(NSUInteger request)
 @property NSUInteger discardGeneration;
 @property BOOL busy;
 @property TSAnnotationToken lockOwner;
+@property (nonatomic, strong, nullable) TSAnnotationWrittenFile *savedFile;
 @end
 
 @implementation TSAnnotationState
@@ -97,6 +100,25 @@ void TSAnnotationNoteLoss(PDFDocument *model)
     // A save started before the edit does not count either.
     state.savedGeneration = state.editGeneration;
     state.savedContent = NSNotFound;
+}
+
+TSAnnotationWrittenFile *TSAnnotationSavedFile(PDFDocument *model)
+{
+    return TSStateOf(model, NO).savedFile;
+}
+
+void TSAnnotationForgetSave(PDFDocument *model)
+{
+    TSAnnotationState *state = TSStateOf(model, NO);
+    if (state == nil)
+        return;
+    state.savedFile = nil;
+    // A PDF never changed since it was opened has nothing to lose; one changed back to that has, where it
+    // was saved over its own file.
+    BOOL untouched = state.lastContent == 0;
+    state.savedContent = untouched ? 0 : NSNotFound;
+    // A new generation, so that saving the same annotations again counts.
+    TSAnnotationRestoreContent(model, state.content);
 }
 
 NSUInteger TSAnnotationEditGeneration(PDFDocument *model)
@@ -286,21 +308,165 @@ BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL 
     return YES;
 }
 
-// Written as TeXShop writes every PDF it saves, by PDFKit, which keeps the permissions and other
-// attributes of a file it replaces. The place is checked once more just before.
+static NSData *TSDigestOf(NSData *data)
+{
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    __block CC_SHA256_CTX context;
+    CC_SHA256_Init(&context);
+    [data enumerateByteRangesUsingBlock:^(const void *bytes, NSRange range, BOOL *stop) {
+        for (NSUInteger done = 0; done < range.length; ) {
+            CC_LONG part = (CC_LONG)MIN(range.length - done, (NSUInteger)1 << 30);
+            CC_SHA256_Update(&context, (const char *)bytes + done, part);
+            done += part;
+        }
+    }];
+    CC_SHA256_Final(digest, &context);
+    return [NSData dataWithBytes:digest length:sizeof digest];
+}
+
+@implementation TSAnnotationWrittenFile {
+    NSString *_state;
+    NSString *_changeTime;
+    NSData *_digest;
+    // Follows the file when it is renamed or moved.
+    NSURL *_reference;
+}
+
+// nil if the file has another content than what was written: another put its own there meanwhile.
+- (nullable instancetype)initWithURL:(NSURL *)url data:(NSData *)data
+{
+    if ((self = [super init])) {
+        _url = [url copy];
+        NSString *changeTime = nil;
+        _state = TSExternalPDFState(url.path, &changeTime);
+        _changeTime = changeTime;
+        NSData *written = _state == nil ? nil : [NSData dataWithContentsOfFile:url.path options:NSDataReadingMappedIfSafe error:NULL];
+        if (![written isEqualToData:data])
+            return nil;
+        _digest = TSDigestOf(data);
+        _reference = url.URLByResolvingSymlinksInPath.fileReferenceURL;
+    }
+    return self;
+}
+
+- (BOOL)isKept
+{
+    NSFileManager *files = NSFileManager.defaultManager;
+    BOOL isFolder = NO;
+    if ([files fileExistsAtPath:_url.path isDirectory:&isFolder])
+        return !isFolder;
+    NSURL *moved = _reference.filePathURL;
+    NSString *state = TSExternalPDFSignature(moved.path);
+    if (state == nil || ![[state substringFromIndex:moved.path.length] isEqualToString:[_state substringFromIndex:_url.path.length]])
+        return NO;
+    NSURLRelationship trash = NSURLRelationshipOther;
+    return ![files getRelationship:&trash ofDirectory:NSTrashDirectory inDomain:0 toItemAtURL:moved error:NULL]
+        || trash != NSURLRelationshipContains;
+}
+
+- (BOOL)isUnchanged
+{
+    NSString *changeTime = nil;
+    NSString *state = TSExternalPDFState(_url.path, &changeTime);
+    if (state == nil || ![state isEqualToString:_state])
+        return NO;
+    // Where times are kept in whole seconds, another file may have the same ones.
+    BOOL wholeSeconds = [changeTime hasSuffix:@".000000000"];
+    if ([changeTime isEqualToString:_changeTime] && !wholeSeconds)
+        return YES;
+    // Attributes set by a sync client change this time too: the content tells.
+    NSData *now = [NSData dataWithContentsOfFile:_url.path options:NSDataReadingMappedIfSafe error:NULL];
+    if (now == nil || ![TSDigestOf(now) isEqualToData:_digest])
+        return NO;
+    _changeTime = changeTime;
+    return YES;
+}
+
+@end
+
+NSArray<NSNumber *> *TSAnnotationRotations(PDFDocument *document)
+{
+    NSMutableArray<NSNumber *> *rotations = [NSMutableArray array];
+    for (NSUInteger i = 0; i < document.pageCount; i++)
+        [rotations addObject:@([document pageAtIndex:i].rotation)];
+    return rotations;
+}
+
+// The PDF with its pages turned as given, whatever way they are turned in the document. The pages
+// shown are not touched: they are turned in a copy.
+static NSData *_Nullable TSDataOfPDF(PDFDocument *document, NSArray<NSNumber *> *_Nullable rotations)
+{
+    NSData *data = [document dataRepresentation];
+    if (rotations == nil || data.length == 0 || [TSAnnotationRotations(document) isEqualToArray:rotations])
+        return data;
+    PDFDocument *copy = [[PDFDocument alloc] initWithData:data];
+    // One that asks for a password is written as it is shown.
+    if (copy == nil || copy.isLocked || copy.pageCount != rotations.count)
+        return data;
+    for (NSUInteger i = 0; i < rotations.count; i++) {
+        PDFPage *page = [copy pageAtIndex:i];
+        if (page.rotation != rotations[i].integerValue)
+            page.rotation = rotations[i].integerValue;
+    }
+    return [copy dataRepresentation];
+}
+
+// Where the volume has no room, -[PDFDocument writeToURL:] may delete the file it replaces, or write
+// a part of the PDF and still answer YES. The PDF is written here instead, and a file that is there
+// is replaced only once the new one is complete; its permissions and other attributes are kept.
+// The place is checked once more just before, and what is there afterwards has to be what was written.
+static TSAnnotationWrittenFile *TSWritePDF(PDFDocument *document, NSURL *url, NSArray<NSNumber *> *_Nullable rotations, BOOL (^mayReplace)(NSURL *url))
+{
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSURL *place = TSFreshFileURL(url).URLByResolvingSymlinksInPath;
+    NSString *before = TSExternalPDFSignature(place.path);
+    BOOL isFolder = NO;
+    BOOL there = [files fileExistsAtPath:place.path isDirectory:&isFolder];
+    if ((mayReplace && !mayReplace(url)) || isFolder)
+        return nil;
+    @autoreleasepool {
+        NSData *data = TSDataOfPDF(document, rotations);
+        if (data.length == 0)
+            return nil;
+        BOOL (^asBefore)(void) = ^BOOL {
+            NSString *now = TSExternalPDFSignature(place.path);
+            return (mayReplace == nil || mayReplace(url)) && there == [files fileExistsAtPath:place.path]
+                && (now == before || [now isEqualToString:before]);
+        };
+        NSURL *folder = there
+            ? [files URLForDirectory:NSItemReplacementDirectory inDomain:NSUserDomainMask appropriateForURL:place create:YES error:NULL] : nil;
+        BOOL written = NO;
+        if (folder == nil)
+            written = asBefore() && [data writeToURL:place options:NSDataWritingAtomic error:NULL];
+        else {
+            NSURL *complete = [folder URLByAppendingPathComponent:place.lastPathComponent];
+            written = [data writeToURL:complete options:0 error:NULL] && asBefore()
+                && [files replaceItemAtURL:place withItemAtURL:complete backupItemName:nil options:0 resultingItemURL:NULL error:NULL];
+            [files removeItemAtURL:folder error:NULL];
+        }
+        return written ? [[TSAnnotationWrittenFile alloc] initWithURL:url data:data] : nil;
+    }
+}
+
 BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
 {
-    if (mayReplace && !mayReplace(url))
-        return NO;
-    return [document writeToURL:url];
+    return TSWritePDF(document, url, nil, mayReplace) != nil;
 }
 
 BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
 {
+    return TSAnnotationWriteAllPagesTurned(model, url, nil, mayReplace);
+}
+
+BOOL TSAnnotationWriteAllPagesTurned(PDFDocument *model, NSURL *url, NSArray<NSNumber *> *_Nullable rotations,
+                                     BOOL (^ _Nullable mayReplace)(NSURL *url))
+{
     NSUInteger generation = TSAnnotationEditGeneration(model);
-    if (!TSAnnotationWriteVerified(model, url, mayReplace))
+    TSAnnotationWrittenFile *file = TSWritePDF(model, url, rotations, mayReplace);
+    if (file == nil)
         return NO;
     TSAnnotationNoteFullSave(model, generation);
+    TSStateOf(model, YES).savedFile = file;
     return YES;
 }
 

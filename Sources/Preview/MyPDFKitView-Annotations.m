@@ -1544,23 +1544,112 @@ static BOOL TSAnnotationCovers(PDFAnnotation *annotation)
     return nil;
 }
 
+static BOOL TSIsCommentIcon(NSView *view)
+{
+    return [view isKindOfClass: [NSImageView class]] && [NSBundle bundleForClass: [view class]] == [NSBundle bundleForClass: [PDFView class]];
+}
+
+// PDFKit's icon of a commented highlight, underline or strikethrough at a point of the view, or
+// nil: an image view of PDFKit's own, unlike those of TeXShop's previews of links.
+- (NSImageView *) commentIconAtPoint: (NSPoint)point
+{
+    NSView *icon = [super hitTest: [self convertPoint: point toView: [self superview]]];
+    return TSIsCommentIcon(icon) ? (NSImageView *)icon : nil;
+}
+
+// The annotation an icon belongs to, or nil where that cannot be told. PDFKit has the icons of a
+// page in the order of its annotations, and leaves an icon where it was when its annotation is
+// moved; so the place tells only where there are not as many icons as comments, and only for an
+// icon and a comment that have no other there.
+- (PDFAnnotation *) commentOfIcon: (NSImageView *)icon
+{
+    // The icon may be beyond the edge of its page: the view it is on is the page's.
+    NSView *sheet = [icon superview];
+    PDFPage *page = [self pageForPoint: [self convertPoint: NSMakePoint(NSMidX([sheet bounds]), NSMidY([sheet bounds])) fromView: sheet] nearest: YES];
+    if (page == nil)
+        return nil;
+    NSArray<PDFAnnotation *> *comments = [TSAnnotationTextPopover commentsOfIconsOnPage: page];
+    NSMutableArray<NSView *> *icons = [NSMutableArray array];
+    for (NSView *view in [sheet subviews])
+    {
+        if (TSIsCommentIcon(view))
+            [icons addObject: view];
+    }
+    NSRect place = [self convertRect: [icon convertRect: [icon bounds] toView: self] toPage: page];
+    CGFloat (^distanceOf)(PDFAnnotation *) = ^CGFloat(PDFAnnotation *comment) {
+        NSRect expected = [TSAnnotationTextPopover iconPlaceOf: comment];
+        return hypot(NSMinX(place) - NSMinX(expected), NSMinY(place) - NSMinY(expected));
+    };
+    if ([icons count] == [comments count])
+    {
+        PDFAnnotation *inOrder = comments[[icons indexOfObjectIdenticalTo: icon]];
+        if (distanceOf(inOrder) <= 3)
+            return inOrder;
+        // It was moved, unless the icon is just where another has its own: then neither is sure.
+        for (PDFAnnotation *annotation in comments)
+        {
+            if (annotation != inOrder && distanceOf(annotation) <= 0.5)
+                return nil;
+        }
+        return inOrder;
+    }
+
+    PDFAnnotation *found = nil;
+    for (PDFAnnotation *annotation in comments)
+    {
+        if (distanceOf(annotation) > 3)
+            continue;
+        if (found != nil && found != annotation)
+            return nil;
+        found = annotation;
+    }
+    if (found == nil)
+        return nil;
+    NSRect expected = [TSAnnotationTextPopover iconPlaceOf: found];
+    for (NSView *other in icons)
+    {
+        NSRect otherPlace = [self convertRect: [other convertRect: [other bounds] toView: self] toPage: page];
+        BOOL there = hypot(NSMinX(otherPlace) - NSMinX(expected), NSMinY(otherPlace) - NSMinY(expected)) <= 3;
+        // The two icons of a comment with a popup are at the same place.
+        if (there && hypot(NSMinX(otherPlace) - NSMinX(place), NSMinY(otherPlace) - NSMinY(place)) > 0.01)
+            return nil;
+    }
+    return found;
+}
+
+// PDFKit's icon of a comment would open PDFKit's own view of the text: the click comes here instead.
+- (NSView *) hitTest: (NSPoint)point
+{
+    if ([self commentIconAtPoint: [self convertPoint: point fromView: [self superview]]] != nil)
+        return self;
+    return [super hitTest: point];
+}
+
 // PDFKit would open its own small view of a note on a click, and on an Option-click in edit mode.
 // The click is taken here instead, so that view never opens, and the note opens when the mouse
 // goes up. YES if the mouse went down on such a note.
 - (BOOL)noteMouseDown: (NSEvent *)theEvent
 {
     _pressedNote = nil;
+    _pressedOnIcon = NO;
     if ([[self document] isLocked])
         return NO;
     // Command syncs with the source, and Control opens the contextual menu.
     if ([theEvent modifierFlags] & (NSEventModifierFlagCommand | NSEventModifierFlagControl))
         return NO;
-    // In edit mode a click selects and moves the note, as any other annotation.
-    if (_editMode && ! ([theEvent modifierFlags] & NSEventModifierFlagOption))
-        return NO;
-    PDFAnnotation *note = [self noteAtPoint: [self convertPoint: [theEvent locationInWindow] fromView: nil]];
+    NSPoint point = [self convertPoint: [theEvent locationInWindow] fromView: nil];
+    NSImageView *icon = [self commentIconAtPoint: point];
+    PDFAnnotation *note = icon != nil ? [self commentOfIcon: icon] : [self noteAtPoint: point];
     if (note == nil)
         return NO;
+    // In edit mode a click selects and moves the note, as any other annotation. The icon of a
+    // comment cannot be moved, and a click opens it.
+    if (_editMode && icon == nil && ! ([theEvent modifierFlags] & NSEventModifierFlagOption))
+        return NO;
+    // PDFKit has an icon also for a hidden annotation, which is not selected.
+    if (_editMode && ! [self annotationCanBeSelected: note])
+        return NO;
+    _pressedOnIcon = icon != nil;
     _pressedNote = note;
     // The second click of a double click leaves the note as the first one did, open or closed.
     _pressedNoteWasOpen = [theEvent clickCount] > 1 || [self.myDocument annotationNoteIsOpen: note];
@@ -1581,7 +1670,13 @@ static BOOL TSAnnotationCovers(PDFAnnotation *annotation)
     if (note == nil)
         return NO;
     _pressedNote = nil;
-    if (_pressedNoteWasOpen || [self noteAtPoint: [self convertPoint: [theEvent locationInWindow] fromView: nil]] != note)
+    NSPoint point = [self convertPoint: [theEvent locationInWindow] fromView: nil];
+    NSImageView *icon = [self commentIconAtPoint: point];
+    // PDFKit may have made the icon again meanwhile, as in a split Preview when the text being
+    // written goes into its annotation.
+    BOOL releasedOnIt = _pressedOnIcon ? icon != nil && [self commentOfIcon: icon] == note : icon == nil && [self noteAtPoint: point] == note;
+    _pressedOnIcon = NO;
+    if (_pressedNoteWasOpen || ! releasedOnIt)
         return YES;
     if (_editMode)
         [self.myDocument editAnnotationText: self];
@@ -2572,13 +2667,7 @@ static BOOL TSAnnotationCovers(PDFAnnotation *annotation)
     if (first == nil || second == nil || first == second || [first document] != document || [second document] != document
         || [first window] == nil || [second window] == nil)
         return;
-    NSArray<PDFAnnotation *> *annotations = [[page annotations] copy];
-    if ([annotations indexOfObjectIdenticalTo: annotation] == NSNotFound)
-        return;
-    // Taken off, it is drawn anew when put back; so is every annotation over it, which goes back too,
-    // in the order the page had.
-    [page removeAnnotation: annotation];
-    TSAnnotationArrangePage(page, annotations);
+    TSAnnotationPutOnPageAgain(annotation);
     // A part that has it selected marks it where it is now.
     [first setNeedsDisplay: YES];
     [second setNeedsDisplay: YES];
@@ -2658,6 +2747,7 @@ static BOOL TSAnnotationCovers(PDFAnnotation *annotation)
     _mouseDownInAnnotation = NO;
     _dragging = NO;
     _pressedNote = nil;
+    _pressedOnIcon = NO;
     [self deSelectAll];
 }
 

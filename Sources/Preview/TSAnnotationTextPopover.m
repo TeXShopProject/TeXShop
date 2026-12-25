@@ -59,7 +59,8 @@ CGFloat const TSAnnotationTextFontSize = 15;
     NSString *type = annotation.type;
     if (type.length == 0)
         return NO;
-    return [[@"/" stringByAppendingString:type] isEqualToString:PDFAnnotationSubtypeFreeText] || [self isNote:annotation];
+    return [[@"/" stringByAppendingString:type] isEqualToString:PDFAnnotationSubtypeFreeText]
+        || [self isNote:annotation] || [self isComment:annotation];
 }
 
 + (BOOL)isNote:(PDFAnnotation *)annotation
@@ -68,6 +69,57 @@ CGFloat const TSAnnotationTextFontSize = 15;
     if (type.length == 0)
         return NO;
     return [[@"/" stringByAppendingString:type] isEqualToString:PDFAnnotationSubtypeText];
+}
+
++ (BOOL)isComment:(PDFAnnotation *)annotation
+{
+    NSString *type = annotation.type;
+    // A text that was deleted counts: its icon stays on the page.
+    if (type.length == 0 || (annotation.contents == nil && annotation.popup == nil))
+        return NO;
+    return [@[@"Highlight", @"Underline", @"StrikeOut"] containsObject:type];
+}
+
+// PDFKit goes through the annotations of the page: a comment has an icon for its text, and its popup,
+// wherever it is among them, has another at the same place.
++ (NSArray<PDFAnnotation *> *)commentsOfIconsOnPage:(PDFPage *)page
+{
+    NSArray<PDFAnnotation *> *annotations = page.annotations;
+    NSMapTable<PDFAnnotation *, PDFAnnotation *> *commentOfPopup = [NSMapTable strongToStrongObjectsMapTable];
+    for (PDFAnnotation *annotation in annotations) {
+        PDFAnnotation *popup = annotation.popup;
+        if (popup != nil && [self isComment:annotation])
+            [commentOfPopup setObject:annotation forKey:popup];
+    }
+    NSMutableArray<PDFAnnotation *> *comments = [NSMutableArray array];
+    for (PDFAnnotation *annotation in annotations) {
+        PDFAnnotation *comment = [commentOfPopup objectForKey:annotation];
+        if (comment == nil && annotation.contents != nil && [self isComment:annotation])
+            comment = annotation;
+        if (comment != nil)
+            [comments addObject:comment];
+    }
+    return comments;
+}
+
+// PDFKit puts the icon of a comment at the top right corner of its first line, 2 points off it, at
+// any magnification and rotation of the page.
++ (NSRect)iconPlaceOf:(PDFAnnotation *)annotation
+{
+    NSRect bounds = annotation.bounds;
+    if ([self isNote:annotation])
+        return bounds;
+    NSArray<NSValue *> *corners = annotation.quadrilateralPoints;
+    if (corners.count >= 4) {
+        // The corners of a line are from the origin of the bounds.
+        CGFloat right = -CGFLOAT_MAX, top = -CGFLOAT_MAX;
+        for (NSValue *corner in [corners subarrayWithRange:NSMakeRange(0, 4)]) {
+            right = MAX(right, corner.pointValue.x);
+            top = MAX(top, corner.pointValue.y);
+        }
+        return NSMakeRect(NSMinX(bounds) + right + 2, NSMinY(bounds) + top + 2, 16, 16);
+    }
+    return NSMakeRect(NSMaxX(bounds) + 2, NSMaxY(bounds) + 2, 16, 16);
 }
 
 static BOOL TSColorIsDark(NSColor *color);
@@ -186,10 +238,10 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     if (self.shown)
         [self finishWithReason:TSAnnotationTextFinishCommit];
     PDFPage *page = note.page;
-    if (page == nil || view.window == nil || ![TSAnnotationTextPopover isNote:note])
+    if (page == nil || view.window == nil || !([TSAnnotationTextPopover isNote:note] || [TSAnnotationTextPopover isComment:note]))
         return;
     // At the icon, or the part of it that can be seen.
-    NSRect icon = NSIntersectionRect([view convertRect:note.bounds fromPage:page], view.bounds);
+    NSRect icon = NSIntersectionRect([view convertRect:[TSAnnotationTextPopover iconPlaceOf:note] fromPage:page], view.bounds);
     if (NSIsEmptyRect(icon))
         return;
     [self showAnnotation:note inView:view readOnly:YES relativeToRect:icon ofView:view];
@@ -204,7 +256,7 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     _boundDocument = view.document;
     _finished = NO;
     _commitScheduled = NO;
-    _note = [TSAnnotationTextPopover isNote:annotation];
+    _note = [TSAnnotationTextPopover isNote:annotation] || [TSAnnotationTextPopover isComment:annotation];
     _readOnly = readOnly;
     // The field is filled here only; nothing writes into it while it is open.
     _shownText = annotation.contents ?: @"";
@@ -318,7 +370,7 @@ static BOOL TSColorIsDark(NSColor *color)
     PDFPage *page = note.page;
     if (view == nil || page == nil || ![view.visiblePages containsObject:page])
         return NSZeroRect;
-    return [view convertRect:[view convertRect:note.bounds fromPage:page] toView:nil];
+    return [view convertRect:[view convertRect:[TSAnnotationTextPopover iconPlaceOf:note] fromPage:page] toView:nil];
 }
 
 - (void)placeChanged:(NSNotification *)notification
@@ -430,7 +482,11 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
         NSUInteger contentBefore = TSAnnotationContent(_boundDocument);
         if (![_textView.string isEqualToString:_shownText]) {
             [before takeStyledTextOffAnnotation:annotation];
+            BOOL hadText = annotation.contents != nil;
             annotation.contents = [_textView.string copy];
+            // PDFKit makes the icon of a first text only when the annotation comes to the page.
+            if (!hadText && [TSAnnotationTextPopover isComment:annotation])
+                TSAnnotationPutOnPageAgain(annotation);
         }
         if (!_note)
             annotation.alignment = TSAlignmentForSegment(_alignmentControl.selectedSegment);
