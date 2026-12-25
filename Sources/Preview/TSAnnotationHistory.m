@@ -71,7 +71,18 @@ static NSString *TSWithOneLineEnd(NSString *_Nullable text)
 }
 
 // The text with its style that another app wrote (/RC). PDFKit keeps it but does not give it: it is read from the
-// PDF, where the annotation is known by its text and its author.
+// PDF, where the annotation is known by its text and its author, and by its place where some have the same.
+static BOOL TSHasBounds(CGPDFDictionaryRef dictionary, NSRect bounds)
+{
+    CGPDFArrayRef corners = NULL;
+    CGPDFReal x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+    if (!CGPDFDictionaryGetArray(dictionary, "Rect", &corners) || !CGPDFArrayGetNumber(corners, 0, &x1) || !CGPDFArrayGetNumber(corners, 1, &y1)
+        || !CGPDFArrayGetNumber(corners, 2, &x2) || !CGPDFArrayGetNumber(corners, 3, &y2))
+        return NO;
+    return fabs(MIN(x1, x2) - NSMinX(bounds)) < 0.5 && fabs(MIN(y1, y2) - NSMinY(bounds)) < 0.5
+        && fabs(MAX(x1, x2) - NSMaxX(bounds)) < 0.5 && fabs(MAX(y1, y2) - NSMaxY(bounds)) < 0.5;
+}
+
 static NSString *_Nullable TSStyledTextOfAnnotation(PDFAnnotation *annotation)
 {
     NSObject *known = [annotation valueForAnnotationKey:TSStyledTextKey];
@@ -82,6 +93,8 @@ static NSString *_Nullable TSStyledTextOfAnnotation(PDFAnnotation *annotation)
     CGPDFArrayRef annotations = NULL;
     if (dictionary == NULL || !CGPDFDictionaryGetArray(dictionary, "Annots", &annotations))
         return nil;
+    NSUInteger alike = 0;
+    NSString *found = nil;
     for (size_t index = 0; index < CGPDFArrayGetCount(annotations); index++) {
         CGPDFDictionaryRef each = NULL;
         const char *type = NULL;
@@ -91,10 +104,12 @@ static NSString *_Nullable TSStyledTextOfAnnotation(PDFAnnotation *annotation)
             || ![TSWithOneLineEnd(TSStringInDictionary(each, "Contents")) isEqualToString:TSWithOneLineEnd(annotation.contents)])
             continue;
         NSString *styled = TSStringInDictionary(each, "RC");
-        if (styled != nil)
+        if (TSHasBounds(each, annotation.bounds))
             return styled;
+        alike++;
+        found = styled;
     }
-    return nil;
+    return alike == 1 ? found : nil;
 }
 
 @interface TSAnnotationLook ()

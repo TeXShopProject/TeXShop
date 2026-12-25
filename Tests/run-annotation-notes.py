@@ -7,7 +7,7 @@ Compiles the production -noteAtPoint:, -noteMouseDown:, -noteMouseUp: and TSAnno
 import argparse, pathlib, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-KIT, POPOVER = 'kit', 'popover'
+KIT, POPOVER, HISTORY = 'kit', 'popover', 'history'
 MUTATIONS = {
     'textkit2': (POPOVER, '[NSTextView textViewUsingTextLayoutManager:NO]', '[NSTextView textViewUsingTextLayoutManager:YES]'),
     'command-opens': (KIT, '(NSEventModifierFlagCommand | NSEventModifierFlagControl)', '(NSEventModifierFlagControl)'),
@@ -21,6 +21,7 @@ MUTATIONS = {
     'double-click-closes': (KIT, '[theEvent clickCount] > 1 || ', ''),
     'double-click-is-outside': (POPOVER, ' && event.clickCount < 2', ''),
     'stays-while-scrolling': (POPOVER, '    if (readOnly)\n        [self followPlaceInView:view];\n', ''),
+    'styled-text-of-another': (HISTORY, '        if (TSHasBounds(each, annotation.bounds))\n', '        if (styled != nil)\n'),
     'styled-text-not-undone': (POPOVER, '            [before keepStyledTextOfAnnotation:annotation];\n', ''),
     'reading-writes': (POPOVER, '    if (_readOnly)\n        return NO;\n', ''),
     'reading-editable': (POPOVER, '    _textView.editable = !readOnly;', '    _textView.editable = YES;'),
@@ -198,21 +199,30 @@ int main(int argc, const char **argv) { @autoreleasepool {
     NSMutableString *file = [NSMutableString stringWithString:@"%PDF-1.7\n"];
     NSMutableArray<NSNumber *> *offsets = [NSMutableArray array];
     for (NSString *object in @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R]/Count 1>>",
-                               @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots[4 0 R]>>",
-                               @"<</Type/Annot/Subtype/Text/Rect[100 500 124 524]/T(Uwe)/Contents(old)/RC(<body><p>old</p></body>)>>"]) {
+                               @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots[4 0 R 5 0 R]>>",
+                               @"<</Type/Annot/Subtype/Text/Rect[100 500 124 524]/T(Uwe)/Contents(old)/RC(<body><p>old</p></body>)>>",
+                               // Another of the same text and author, without a style.
+                               @"<</Type/Annot/Subtype/Text/Rect[300 500 324 524]/T(Uwe)/Contents(old)>>"]) {
         [offsets addObject:@(file.length)];
         [file appendFormat:@"%lu 0 obj\n%@\nendobj\n", (unsigned long)offsets.count, object];
     }
     NSUInteger table = file.length;
-    [file appendString:@"xref\n0 5\n0000000000 65535 f \n"];
+    [file appendString:@"xref\n0 6\n0000000000 65535 f \n"];
     for (NSNumber *offset in offsets) [file appendFormat:@"%010lu 00000 n \n", offset.unsignedLongValue];
-    [file appendFormat:@"trailer\n<</Size 5/Root 1 0 R>>\nstartxref\n%lu\n%%%%EOF\n", (unsigned long)table];
+    [file appendFormat:@"trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n%lu\n%%%%EOF\n", (unsigned long)table];
     PDFDocument *foreign = [[PDFDocument alloc] initWithData:[file dataUsingEncoding:NSISOLatin1StringEncoding]];
     view.document = foreign;
     view->undo = [NSUndoManager new];
     PDFAnnotation *theirs = [foreign pageAtIndex:0].annotations.firstObject;
     BOOL (^styled)(void) = ^BOOL { return [[[NSString alloc] initWithData:foreign.dataRepresentation encoding:NSISOLatin1StringEncoding] containsString:@"/RC"]; };
     Check([theirs.contents isEqualToString:@"old"] && styled(), @"the note of another app has a styled text");
+    NSUInteger (^styles)(void) = ^NSUInteger { return [[[NSString alloc] initWithData:foreign.dataRepresentation encoding:NSISOLatin1StringEncoding] componentsSeparatedByString:@"/RC"].count - 1; };
+    PDFAnnotation *twin = [foreign pageAtIndex:0].annotations.lastObject;
+    [popover showForAnnotation:twin inView:view relativeToView:view];
+    popover.textView.string = @"other";
+    [popover finishWithReason:TSAnnotationTextFinishCommit];
+    [view->undo undo];
+    Check(twin != theirs && [twin.contents isEqualToString:@"old"] && styles() == 1, @"Undo gives a note no styled text of another");
     [popover showForAnnotation:theirs inView:view relativeToView:view];
     popover.textView.string = @"new";
     [popover finishWithReason:TSAnnotationTextFinishCommit];
@@ -242,6 +252,7 @@ def main():
     covers = kit[kit.index('static BOOL TSAnnotationCovers('):kit.index('// The note whose icon is at a point of the view')]
     end = kit.index('\n}\n', kit.index('- (BOOL)noteMouseUp:', start)) + 3
     text = {KIT: kit[start:end], POPOVER: (folder_of / 'TSAnnotationTextPopover.m').read_text(encoding='utf-8')}
+    text[HISTORY] = (folder_of / 'TSAnnotationHistory.m').read_text(encoding='utf-8')
     if mutation:
         where, old, new = MUTATIONS[mutation]
         if text[where].count(old) != 1:
@@ -251,9 +262,10 @@ def main():
         p = pathlib.Path(folder)
         (p / 'main.m').write_text(PROGRAM.replace('@@METHODS@@', text[KIT]).replace('@@COVERS@@', covers).replace('@@SELECTABLE@@', selectable))
         (p / 'TSAnnotationTextPopover.m').write_text(text[POPOVER])
+        (p / 'TSAnnotationHistory.m').write_text(text[HISTORY])
         build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-I', str(folder_of), '-I', str(ROOT / 'Tests'),
                                 '-framework', 'Cocoa', '-framework', 'Quartz', str(p / 'main.m'), str(p / 'TSAnnotationTextPopover.m'),
-                                str(folder_of / 'TSAnnotationGuard.m'), str(folder_of / 'TSAnnotationHistory.m'), '-o', str(p / 'probe')], capture_output=True, text=True)
+                                str(folder_of / 'TSAnnotationGuard.m'), str(p / 'TSAnnotationHistory.m'), '-o', str(p / 'probe')], capture_output=True, text=True)
         if build.returncode:
             print('BUILD:', build.stderr[-2500:]); return 2
         result = subprocess.run([str(p / 'probe')], timeout=60, capture_output=True, text=True,

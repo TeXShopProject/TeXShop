@@ -1859,7 +1859,7 @@ static void TSPreviewPlacePartByFrame(NSView *part)
     
     
     if (self.windowIsSplit) {
-        // The second part goes away: annotation text being edited for it is dropped.
+        // The second part goes away: annotation text being edited for it is kept.
         [self.myDocument annotationPartWillCollapse: self.myPDFKitView2];
         self.windowIsSplit = NO;
         self.activeView = self.myPDFKitView;
