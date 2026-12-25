@@ -148,7 +148,7 @@ static BOOL TSSameObject(NSObject *_Nullable a, NSObject *_Nullable b)
 static NSDate *_Nullable TSDateOfPDF(NSString *text)
 {
     NSRegularExpression *form = [NSRegularExpression regularExpressionWithPattern:
-        @"^(?:D:)?(\\d{4})(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?(?:Z(?:00'?00'?)?|([+-])(\\d{2})'?(?:(\\d{2})'?)?)?$" options:0 error:NULL];
+        @"^(?:D:)?(\\d{4})(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?(?:Z(?:00'?00'?)?|([+-])(\\d{2})'?(?:(\\d{2})'?)?)?\\z" options:0 error:NULL];
     NSTextCheckingResult *match = [form firstMatchInString:text options:0 range:NSMakeRange(0, text.length)];
     if (match == nil)
         return nil;

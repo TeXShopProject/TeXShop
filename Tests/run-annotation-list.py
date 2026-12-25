@@ -30,6 +30,7 @@ MUTATIONS = {
     'vertical-cut': ('return vertical.length > words.length ? vertical : words;', 'return vertical.length > 9999 ? vertical : words;'),
     'line-is-arrow': ('!TSIsArrowhead(annotation.endLineStyle))', 'NO)'),
     'no-view-listed': ('    if (!annotation.shouldDisplay)\n        return NO;\n', ''),
+    'last-line-end-taken': ('\\\\z" options', '$" options'),
     'wrong-date-taken': ('month > 12 || ', ''),
     'hidden-listed': ('.unsignedIntegerValue & hidden) == 0', '.unsignedIntegerValue & hidden) != 99'),
     'creation-date-unused': (' ?: TSDateOfEntry([annotation valueForAnnotationKey:@"/CreationDate"])', ''),
@@ -184,7 +185,7 @@ int main(void) { @autoreleasepool {
         NSDate *read = TSAnnotationListItems(foreign).lastObject.date;
         Check(read.timeIntervalSince1970 == pair[1].doubleValue, [NSString stringWithFormat:@"%@ is %@", pair[0], read]);
     }
-    for (NSString *wrong in @[@"D:20251333129999Z", @"D:20251224120000ABC", @"D:20250230", @"D:20251301", @"D:20251224250000Z", @"yesterday"]) {
+    for (NSString *wrong in @[@"D:20251333129999Z", @"D:20251224120000ABC", @"D:20250230", @"D:20251301", @"D:20251224120000Z\n", @"D:20251224250000Z", @"yesterday"]) {
         [others.lastObject.annotation setValue:wrong forAnnotationKey:@"/CreationDate"];
         NSDate *read = TSAnnotationListItems(foreign).lastObject.date;
         Check(read == nil, [NSString stringWithFormat:@"%@ is no date: %@", wrong, read]);
@@ -193,13 +194,15 @@ int main(void) { @autoreleasepool {
     for (NSNumber *flag in @[@0, @2]) {
         for (PDFAnnotation *each in [foreign pageAtIndex:1].annotations)
             if ([each.contents isEqualToString:@"flagged"]) [each setValue:flag forAnnotationKey:PDFAnnotationKeyFlags];
-        PDFPage *drawn = [[[PDFDocument alloc] initWithData:foreign.dataRepresentation ?: [NSData data]] pageAtIndex:1];
+        PDFDocument *copied = [[PDFDocument alloc] initWithData:foreign.dataRepresentation ?: [NSData data]];
+        PDFPage *drawn = [copied pageAtIndex:1];
         drawn.rotation = 0;
         NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:600 pixelsHigh:800 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
         CGContextRef canvas = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep].CGContext;
         if (canvas != NULL) [drawn drawWithBox:kPDFDisplayBoxMediaBox toContext:canvas];
         BOOL red = [rep colorAtX:350 y:450].redComponent > 0.5 && [rep colorAtX:350 y:450].alphaComponent > 0.5;
         Check(red == (flag.integerValue == 0), [NSString stringWithFormat:@"flags %@: drawn %d", flag, red]);
+        Check(drawn.document == copied, @"the page is drawn while its PDF is there");
     }
     // What is listed is also in the copy of the pages with annotations.
     Exporter *exporter = [Exporter new];

@@ -58,8 +58,14 @@ if args.mutation:
 # Both parts of a split Preview know the drawer, and only one its search field, in every localization.
 for nib in sorted((root / 'Resources/Interfaces').glob('*.lproj/TSDocument.nib/designable.nib')):
     parts = [e for e in ElementTree.parse(nib).iter() if e.get('customClass') == 'MyPDFKitView']
-    ends = [{o.get('property') for o in e.findall('connections/outlet')} for e in parts]
-    if [('_drawer' in e, '_searchField' in e) for e in ends] not in ([(True, True), (True, False)], [(True, False), (True, True)]):
+    ends = [{o.get('property'): o.get('destination') for o in e.findall('connections/outlet')} for e in parts]
+    drawers = {e.get('id'): e for e in ElementTree.parse(nib).iter('drawer')}
+    drawer = drawers.get(ends[0].get('_drawer')) if len(ends) == 2 else None
+    content = None if drawer is None else next((o.get('destination') for o in drawer.findall('connections/outlet') if o.get('property') == 'contentView'), None)
+    panel = next((e for e in ElementTree.parse(nib).iter() if content and e.get('id') == content), None)
+    fields = [e['_searchField'] for e in ends if '_searchField' in e]
+    if panel is None or ends[0]['_drawer'] != ends[1].get('_drawer') or len(fields) != 1 \
+            or fields[0] not in {e.get('id') for e in panel.iter('searchField')}:
         sys.exit(f'FAIL: the drawer in {nib.parts[-3]} is connected in another way: {ends}')
 NIBS = len(list((root / 'Resources/Interfaces').glob('*.lproj/TSDocument.nib/designable.nib')))
 if NIBS != 12:
