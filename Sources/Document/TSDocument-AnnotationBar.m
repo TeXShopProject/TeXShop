@@ -285,10 +285,40 @@
 
 #pragma mark Keeping the Preview in place (spec §3.8)
 
-// The bar changes the height of what can be seen of the Preview. Each part keeps the text
-// at the top of what can be seen, a split into a top and a bottom part keeps the shares of
-// what can be seen, and an open drawer is placed again: where the rounding of the window's
-// top corner ends, beside the toolbar and the bar (#67).
+// Where a part shows the PDF before the bar is shown or hidden.
+typedef struct {
+    TSPreviewPanePlace place;
+    NSPoint windowPoint;
+    BOOL atTop;     // the beginning of the PDF, which goes below the bar
+    BOOL follows;   // the text moves with the bar
+} TSAnnotationBarPlace;
+
+static TSAnnotationBarPlace TSAnnotationBarPlaceOfPart(PDFView *part, BOOL stacked)
+{
+    TSAnnotationBarPlace kept = {0};
+    kept.place = TSPreviewPaneCapture(part);
+    kept.windowPoint = TSPreviewPaneWindowEdge(part);
+    kept.atTop = TSPreviewPaneIsAtTop(part);
+    kept.follows = stacked || kept.atTop;
+    return kept;
+}
+
+static void TSAnnotationBarRestorePart(PDFView *part, TSAnnotationBarPlace kept)
+{
+    if (kept.follows)
+        TSPreviewPaneRestore(part, kept.place);
+    else
+        TSPreviewPaneRestoreAt(part, kept.place, kept.windowPoint);
+    if (kept.atTop)
+        TSPreviewPaneScrollToTop(part);
+}
+
+// The bar changes the height of what can be seen of the Preview. The text stays where it is in
+// the window, and the bar covers its upper lines (#123). At the beginning of the PDF it goes
+// below the bar instead, as its first lines would be covered. A split into a top and a
+// bottom part keeps the shares of what can be seen, and each part the text at the top of it.
+// An open drawer is placed again: where the rounding of the window's top corner ends, beside
+// the toolbar and the bar (#67).
 - (void)keepPreviewPlaceInWindow:(NSWindow *)window while:(void (NS_NOESCAPE ^)(void))change
 {
     TSPreviewWindow *preview = self.pdfKitWindow;
@@ -305,8 +335,8 @@
     }
     BOOL keepFirst = first.window == window && first.document != nil;
     BOOL keepSecond = splitShown && second.document != nil;
-    TSPreviewPanePlace firstPlace = keepFirst ? TSPreviewPaneCapture(first) : (TSPreviewPanePlace){0};
-    TSPreviewPanePlace secondPlace = keepSecond ? TSPreviewPaneCapture(second) : (TSPreviewPanePlace){0};
+    TSAnnotationBarPlace firstPlace = keepFirst ? TSAnnotationBarPlaceOfPart(first, keepShares) : (TSAnnotationBarPlace){0};
+    TSAnnotationBarPlace secondPlace = keepSecond ? TSAnnotationBarPlaceOfPart(second, keepShares) : (TSAnnotationBarPlace){0};
 
     change();
 
@@ -326,16 +356,16 @@
         if (part.window == window)
             TSPreviewViewDidLayout(part);
     if (keepFirst)
-        TSPreviewPaneRestore(first, firstPlace);
+        TSAnnotationBarRestorePart(first, firstPlace);
     if (keepSecond)
-        TSPreviewPaneRestore(second, secondPlace);
+        TSAnnotationBarRestorePart(second, secondPlace);
     // PDFKit may lay the pages out again once the window has settled.
     __weak MyPDFKitView *weakFirst = first, *weakSecond = second;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (keepFirst && weakFirst)
-            TSPreviewPaneRestore(weakFirst, firstPlace);
+            TSAnnotationBarRestorePart(weakFirst, firstPlace);
         if (keepSecond && weakSecond)
-            TSPreviewPaneRestore(weakSecond, secondPlace);
+            TSAnnotationBarRestorePart(weakSecond, secondPlace);
     });
 }
 
