@@ -8,6 +8,7 @@ it or because it cannot be a shortcut, a saved shortcut that is inactive selecte
 dark."""
 from pathlib import Path
 import os, subprocess, tempfile, sys
+from concurrent.futures import ThreadPoolExecutor
 from source_tree import include_args
 from macro_editor_sources import write_sources, layout_body, FRAMEWORKS
 root=Path(__file__).resolve().parents[1]
@@ -56,7 +57,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-macro-layout-') as td:
     write_outline(td,outline)
     binary=Path(td)/'layout'
     subprocess.run(['xcrun','clang','-fobjc-arc','-Wno-incomplete-implementation','-Wno-deprecated-declarations','-Wno-nullability-completeness',*FRAMEWORKS,'-I',td,'-I',str(root/'Tests'),*include_args(root),str(root/'Tests/MacroShortcutLayout.m'),*extra,'-o',str(binary)],check=True)
-    for path in sorted((root/'Resources/Interfaces').glob('*.lproj/MacroEditor.nib/keyedobjects*.nib')):
+    def check_nib(path):
         # The language's own strings, as the application shows them (Base is English).
         lproj=path.parts[-3]
         strings=root/'Resources/Interfaces'/('en.lproj' if lproj=='Base.lproj' else lproj)/'Localizable.strings'
@@ -68,6 +69,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-macro-layout-') as td:
                 for mode in ('light','dark'):
                     subprocess.run([str(binary),str(path)],check=True,stdout=subprocess.DEVNULL,
                                    env=dict(env,TS_RENDER_DIR=str(Path(sys.argv[1]).resolve()),TS_RENDER_ONLY=f'{state}-{mode}'))
+    # A few at a time: they are independent of each other.
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(check_nib,sorted((root/'Resources/Interfaces').glob('*.lproj/MacroEditor.nib/keyedobjects*.nib'))))
     if mutation:
         cases={
             'grow window above its saved top edge': ('windowFrame.origin.y -= minimum.height - NSHeight(windowFrame);', ''),
@@ -87,6 +91,14 @@ with tempfile.TemporaryDirectory(prefix='texshop-macro-layout-') as td:
             'a reopened window keeps the closed one\'s sidebar': ('    self.sidebar = nil; self.listBar = nil; self.editorView = nil;\n', ''),
             # The contents consume Return. Letting it continue is what used to press Save.
             'Return in the contents saves': ('    [editor sendEvent:event];\n    return nil;\n', '    return event;\n'),
+
+            # The line below the contents.
+            'the line cannot be dragged': ('    [self installContentsLineHandle];\n', ''),
+            'the line takes all of the contents': ('MIN(self.wantedTestDocumentGrowth, floor(most))', 'self.wantedTestDocumentGrowth'),
+            'the line goes below where it was': ('CGFloat growth = MAX(0, MIN(', 'CGFloat growth = MAX(-40, MIN('),
+            'a lower window leaves the line where it was dragged': ('    main.postsFrameChangedNotifications = YES;\n', '    main.postsFrameChangedNotifications = NO;\n'),
+            'the next window opens with the line dragged': ('    self.wantedTestDocumentGrowth = 0; self.testDocumentGrowth = 0;\n', ''),
+            'the test document does not grow with the line': ('    self.testDocumentGrowth = growth;\n    [self placeTestDocumentBox];\n', '    self.testDocumentGrowth = growth;\n'),
 
             'zh_CN.lproj: a font the nib names stays': ('        if (font == nil || [font.fontName hasPrefix:@"."]) continue;', '        continue;'),
             'the buttons keep the nib\'s height': ('        frame.size.height = button.fittingSize.height;\n', ''),

@@ -30,6 +30,7 @@
 @class TSListBottomBar;
 @class TSShortcutRecordingCell;
 #import "TSTestDocumentView.h"
+#import "TSDividerHandle.h"
 
 // The line of a separator in the list of macros, `width` points long.
 NSImage *TSMacroSeparatorImage(CGFloat width);
@@ -100,6 +101,12 @@ NSImage *TSMacroSeparatorImage(CGFloat width);
 // Between the row of Insert and Test: the test document Test inserts a text macro into, under its title.
 @property (retain) TSTestDocumentView *testDocument;
 @property (retain) NSView *testDocumentBox;
+// The line below the contents, which can be dragged for a higher test document: how much higher it was dragged, and
+// how much higher it is, which is less while the window is too low for it. The window opens with neither.
+@property (retain) NSBox *contentsLine;
+@property (retain) TSDividerHandle *contentsLineHandle;
+@property CGFloat wantedTestDocumentGrowth;
+@property CGFloat testDocumentGrowth;
 // The nib's title of Test, which the button has while the macro is not an AppleScript one.
 @property (copy) NSString *testButtonTitle;
 // The shortcut of the selected macro, as the macros store it (for example @"M+ShiftKey"); it is
@@ -145,6 +152,10 @@ NSImage *TSMacroSeparatorImage(CGFloat width);
 - (void)layoutDialogButtons;
 - (void)installTestDocument;
 - (void)layoutTestDocument;
+- (void)placeTestDocumentBox;
+- (void)installContentsLineHandle;
+- (void)dragTestDocumentGrowth:(CGFloat)growth;
+- (void)applyTestDocumentGrowth;
 - (void)syncTestButtonTitle;
 - (void)syncListControls;
 - (NSString *)shortcutConflictForNode:(TSMacroTreeNode *)node;
