@@ -81,6 +81,10 @@ BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL 
 // Writes a PDF through a file of another name, checked before it takes the place of the file at url.
 BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url));
 BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url));
+/// The same with the pages turned as given by TSAnnotationRotations, not as they are turned in the Preview.
+BOOL TSAnnotationWriteAllPagesTurned(PDFDocument *model, NSURL *url, NSArray<NSNumber *> *_Nullable rotations,
+                                     BOOL (^ _Nullable mayReplace)(NSURL *url));
+NSArray<NSNumber *> *TSAnnotationRotations(PDFDocument *document);
 
 /// A file as it was written: whether it still is that file, with that content.
 @interface TSAnnotationWrittenFile : NSObject

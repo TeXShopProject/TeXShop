@@ -11,20 +11,12 @@
 // Changes that go on without a pause are saved after this long.
 static const NSTimeInterval TSLongestWait = 30;
 
-static NSArray<NSNumber *> *TSRotations(PDFDocument *model)
-{
-    NSMutableArray<NSNumber *> *rotations = [NSMutableArray array];
-    for (NSUInteger i = 0; i < model.pageCount; i++)
-        [rotations addObject:@([model pageAtIndex:i].rotation)];
-    return rotations;
-}
-
 @implementation TSAnnotationAutosaver {
     NSTimeInterval _delay;
     // How long the last save took: a PDF that takes long is saved less often.
     NSTimeInterval _duration;
     TSAnnotationWrittenFile *_file;
-    // How the pages were turned in it: a page turned in the Preview is saved so.
+    // How the pages were turned when the user saved. Those turned in the Preview since are not turned in the file.
     NSArray<NSNumber *> *_rotations;
     NSDate *_unsavedSince;
     NSTimer *_timer;
@@ -37,7 +29,7 @@ static NSArray<NSNumber *> *TSRotations(PDFDocument *model)
         _url = [url copy];
         _delay = delay;
         _file = TSAnnotationSavedFile(model);
-        _rotations = TSRotations(model);
+        _rotations = TSAnnotationRotations(model);
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(annotationsChanged:)
                                                    name:TSAnnotationsDidChangeNotification object:model];
         // Changed while the panel was up.
@@ -55,14 +47,8 @@ static NSArray<NSNumber *> *TSRotations(PDFDocument *model)
 - (void)annotationsChanged:(nullable NSNotification *)notification
 {
     PDFDocument *model = self.model;
-    if (_stopped || model == nil)
+    if (_stopped || !TSAnnotationIsDirty(model))
         return;
-    if (!TSAnnotationIsDirty(model)) {
-        // Notes a change, which comes back here.
-        if (![TSRotations(model) isEqualToArray:_rotations])
-            TSAnnotationNoteEdit(model);
-        return;
-    }
     if (_unsavedSince == nil)
         _unsavedSince = [NSDate date];
     NSTimeInterval pause = MAX(_delay, 10 * _duration);
@@ -106,7 +92,7 @@ static NSArray<NSNumber *> *TSRotations(PDFDocument *model)
     __block BOOL changedByAnother = NO;
     TSAnnotationWrittenFile *file = _file;
     NSDate *start = [NSDate date];
-    BOOL saved = TSAnnotationWriteAllPages(model, _url, ^BOOL(NSURL *place) {
+    BOOL saved = TSAnnotationWriteAllPagesTurned(model, _url, _rotations, ^BOOL(NSURL *place) {
         if (mayReplace && !mayReplace(place))
             return NO;
         changedByAnother = !file.unchanged;
@@ -121,7 +107,6 @@ static NSArray<NSNumber *> *TSRotations(PDFDocument *model)
         return NO;
     _duration = -start.timeIntervalSinceNow;
     _file = TSAnnotationSavedFile(model);
-    _rotations = TSRotations(model);
     if (self.didSave)
         self.didSave(_url);
     return !TSAnnotationIsDirty(model);

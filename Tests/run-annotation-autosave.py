@@ -216,6 +216,14 @@ int main(int argc, char **argv) { @autoreleasepool {
     TSAnnotationRestoreContent(own, 0);
     CHECK(![saver saveNow] && saver.stopped && TSAnnotationIsDirty(own), "undone to what it was opened with, and the file is another's: unsaved");
     CHECK(TSAnnotationWriteAllPages(own, ownFile, nil) && !TSAnnotationIsDirty(own), "until it is saved again");
+    // The same, saved so before the file is gone.
+    [files removeItemAtURL:ownFile error:NULL];
+    saver = start(own, ownFile);
+    Annotate(own, @"2"); CHECK([saver saveNow], "saved");
+    TSAnnotationRestoreContent(own, 0);
+    CHECK([saver saveNow] && !TSAnnotationIsDirty(own), "undone, and saved");
+    [files removeItemAtURL:ownFile error:NULL]; [saver checkFile];
+    CHECK(saver.stopped && TSAnnotationIsDirty(own), "undone to what it was opened with and saved, and the file is gone: unsaved");
     PDFDocument *untouched = MakePDF(NO);
     saver = start(untouched, ownFile); [files removeItemAtURL:ownFile error:NULL]; [saver checkFile];
     CHECK(saver.stopped && !TSAnnotationIsDirty(untouched), "a PDF never changed has nothing to lose");
@@ -246,20 +254,19 @@ int main(int argc, char **argv) { @autoreleasepool {
     [saver checkFile];
     CHECK(saver.stopped && TSAnnotationIsDirty(moved), "a folder in its place, without another change");
     [files removeItemAtURL:ownFile error:NULL];
-    // A page turned in the Preview is saved as it is shown, also turned back.
+    // A page turned in the Preview stays as it was in the file; what the user saves is as it is shown.
     saver = start(moved, ownFile);
     NSInteger (^turn)(void) = ^{ return [[[PDFDocument alloc] initWithURL:ownFile] pageAtIndex:0].rotation; };
-    void (^turned)(NSInteger) = ^(NSInteger rotation) {
-        [moved pageAtIndex:0].rotation = rotation;
-        [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:moved];
-    };
-    turned(90);
-    CHECK([saver saveNow] && turn() == 90, "a turned page");
-    turned(0);
-    CHECK([saver saveNow] && turn() == 0, "turned back");
-    NSUInteger savedTurned = saves;
+    NSUInteger savedTurned = saves, notesTurned = Notes(ownFile);
+    [moved pageAtIndex:0].rotation = 90;
     [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:moved];
-    CHECK(!TSAnnotationIsDirty(moved) && [saver saveNow] && saves == savedTurned, "nothing turned, nothing saved");
+    CHECK(!TSAnnotationIsDirty(moved) && [saver saveNow] && saves == savedTurned, "a turned page alone is not saved");
+    Annotate(moved, @"turned");
+    CHECK([saver saveNow] && turn() == 0 && Notes(ownFile) == notesTurned + 1 && [moved pageAtIndex:0].rotation == 90, "a turned page is not turned in the file");
+    saver = start(moved, ownFile);
+    CHECK(turn() == 90, "saved by the user, it is");
+    [moved pageAtIndex:0].rotation = 0; Annotate(moved, @"turned back");
+    CHECK([saver saveNow] && turn() == 90, "and stays so");
     // Changes without a pause.
     [files removeItemAtURL:elsewhere error:NULL];
     PDFDocument *busy = MakePDF(NO);
@@ -320,17 +327,17 @@ MUTATIONS = {
     'while dragging': (SAVER, ' || (self.isEditing && self.isEditing())', ''),
     'while the question is up': (SAVER, ' || model == nil || TSAnnotationIsBusy(model))', ' || model == nil)'),
     'over the file of another': (SAVER, 'changedByAnother = !file.unchanged;', 'changedByAnother = NO;'),
-    'its own save taken for that of another': (SAVER, '    _file = TSAnnotationSavedFile(model);\n    _rotations = TSRotations(model);\n    if', '    _rotations = TSRotations(model);\n    if'),
+    'its own save taken for that of another': (SAVER, '    _file = TSAnnotationSavedFile(model);\n    if', '    if'),
     'goes on after another': (SAVER, '        [self stop];\n        TSAnnotationForgetSave(model);\n    }\n    if (!saved)', '        TSAnnotationForgetSave(model);\n    }\n    if (!saved)'),
     'Undo saves what another replaced': (SAVER, '        TSAnnotationForgetSave(model);\n    }\n    if (!saved)', '    }\n    if (!saved)'),
     'gone and taken for saved': (SAVER, '        [self checkFile];\n        return', '        return'),
-    'what it was opened with taken for saved': (GUARD, 'state.content == 0 && state.savedContent == 0;', 'state.content == 0;'),
+    'what it was opened with taken for saved': (GUARD, 'state.lastContent == 0;', 'state.content == 0;'),
     'a PDF never changed is unsaved': (GUARD, 'untouched ? 0 : NSNotFound', 'NSNotFound'),
     'renamed taken for gone': (GUARD, '    NSURL *moved = _reference.filePathURL;', '    NSURL *moved = nil;'),
     'a folder taken for the file': (GUARD, '        return !isFolder;', '        return YES;'),
     'a folder noticed too late': (GUARD, 'if ((mayReplace && !mayReplace(url)) || isFolder)', 'if (isFolder || (mayReplace && !mayReplace(url)))'),
-    'turned pages not saved': (SAVER, '            TSAnnotationNoteEdit(model);\n', '            ;\n'),
-    'turned back not saved': (SAVER, '    _rotations = TSRotations(model);\n    if', '    if'),
+    'turned pages turned in the file': (SAVER, 'TSAnnotationWriteAllPagesTurned(model, _url, _rotations, ', 'TSAnnotationWriteAllPages(model, _url, '),
+    'the pages shown turned back': (GUARD, 'PDFPage *page = [copy pageAtIndex:i];', 'PDFPage *page = [document pageAtIndex:i];'),
     'whole seconds trusted': (GUARD, ' && !wholeSeconds)', ')'),
     'not allowed': (SAVER, '        if (mayReplace && !mayReplace(place))\n            return NO;\n', ''),
     'written though saved': (SAVER, '    _unsavedSince = nil;\n    if (!TSAnnotationIsDirty(model)) {\n', '    _unsavedSince = nil;\n    if (NO) {\n'),

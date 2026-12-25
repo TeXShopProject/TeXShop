@@ -115,7 +115,7 @@ void TSAnnotationForgetSave(PDFDocument *model)
     state.savedFile = nil;
     // A PDF never changed since it was opened has nothing to lose; one changed back to that has, where it
     // was saved over its own file.
-    BOOL untouched = state.content == 0 && state.savedContent == 0;
+    BOOL untouched = state.lastContent == 0;
     state.savedContent = untouched ? 0 : NSNotFound;
     // A new generation, so that saving the same annotations again counts.
     TSAnnotationRestoreContent(model, state.content);
@@ -384,11 +384,38 @@ static NSData *TSDigestOf(NSData *data)
 
 @end
 
+NSArray<NSNumber *> *TSAnnotationRotations(PDFDocument *document)
+{
+    NSMutableArray<NSNumber *> *rotations = [NSMutableArray array];
+    for (NSUInteger i = 0; i < document.pageCount; i++)
+        [rotations addObject:@([document pageAtIndex:i].rotation)];
+    return rotations;
+}
+
+// The PDF with its pages turned as given, whatever way they are turned in the document. The pages
+// shown are not touched: they are turned in a copy.
+static NSData *_Nullable TSDataOfPDF(PDFDocument *document, NSArray<NSNumber *> *_Nullable rotations)
+{
+    NSData *data = [document dataRepresentation];
+    if (rotations == nil || data.length == 0 || [TSAnnotationRotations(document) isEqualToArray:rotations])
+        return data;
+    PDFDocument *copy = [[PDFDocument alloc] initWithData:data];
+    // One that asks for a password is written as it is.
+    if (copy == nil || copy.isEncrypted || copy.pageCount != rotations.count)
+        return data;
+    for (NSUInteger i = 0; i < rotations.count; i++) {
+        PDFPage *page = [copy pageAtIndex:i];
+        if (page.rotation != rotations[i].integerValue)
+            page.rotation = rotations[i].integerValue;
+    }
+    return [copy dataRepresentation];
+}
+
 // Where the volume has no room, -[PDFDocument writeToURL:] may delete the file it replaces, or write
 // a part of the PDF and still answer YES. The PDF is written here instead, and a file that is there
 // is replaced only once the new one is complete; its permissions and other attributes are kept.
 // The place is checked once more just before, and what is there afterwards has to be what was written.
-static TSAnnotationWrittenFile *TSWritePDF(PDFDocument *document, NSURL *url, BOOL (^mayReplace)(NSURL *url))
+static TSAnnotationWrittenFile *TSWritePDF(PDFDocument *document, NSURL *url, NSArray<NSNumber *> *_Nullable rotations, BOOL (^mayReplace)(NSURL *url))
 {
     NSFileManager *files = NSFileManager.defaultManager;
     NSURL *place = TSFreshFileURL(url).URLByResolvingSymlinksInPath;
@@ -398,7 +425,7 @@ static TSAnnotationWrittenFile *TSWritePDF(PDFDocument *document, NSURL *url, BO
     if ((mayReplace && !mayReplace(url)) || isFolder)
         return nil;
     @autoreleasepool {
-        NSData *data = [document dataRepresentation];
+        NSData *data = TSDataOfPDF(document, rotations);
         if (data.length == 0)
             return nil;
         BOOL (^asBefore)(void) = ^BOOL {
@@ -423,13 +450,19 @@ static TSAnnotationWrittenFile *TSWritePDF(PDFDocument *document, NSURL *url, BO
 
 BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
 {
-    return TSWritePDF(document, url, mayReplace) != nil;
+    return TSWritePDF(document, url, nil, mayReplace) != nil;
 }
 
 BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
 {
+    return TSAnnotationWriteAllPagesTurned(model, url, nil, mayReplace);
+}
+
+BOOL TSAnnotationWriteAllPagesTurned(PDFDocument *model, NSURL *url, NSArray<NSNumber *> *_Nullable rotations,
+                                     BOOL (^ _Nullable mayReplace)(NSURL *url))
+{
     NSUInteger generation = TSAnnotationEditGeneration(model);
-    TSAnnotationWrittenFile *file = TSWritePDF(model, url, mayReplace);
+    TSAnnotationWrittenFile *file = TSWritePDF(model, url, rotations, mayReplace);
     if (file == nil)
         return NO;
     TSAnnotationNoteFullSave(model, generation);
