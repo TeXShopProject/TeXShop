@@ -28,8 +28,10 @@ MUTATIONS = {
     'unknown-author-first': ('return authorA != nil ? NSOrderedAscending : NSOrderedDescending;', 'return authorA != nil ? NSOrderedDescending : NSOrderedAscending;'),
     'whole-height': ('NSInsetRect(rect, 0, NSHeight(rect) * 0.35)', 'NSInsetRect(rect, 0, -NSHeight(rect))'),
     'vertical-cut': ('return vertical.length > words.length ? vertical : words;', 'return vertical.length > 9999 ? vertical : words;'),
-    'line-is-arrow': ('annotation.endLineStyle == kPDFLineStyleNone)', 'NO)'),
-    'hidden-listed': (' || !annotation.shouldDisplay', ''),
+    'line-is-arrow': ('!TSIsArrowhead(annotation.endLineStyle))', 'NO)'),
+    'no-view-listed': ('    if (!annotation.shouldDisplay)\n        return NO;\n', ''),
+    'wrong-date-taken': ('month > 12 || ', ''),
+    'hidden-listed': ('.unsignedIntegerValue & hidden) == 0', '.unsignedIntegerValue & hidden) != 99'),
     'creation-date-unused': (' ?: TSDateOfEntry([annotation valueForAnnotationKey:@"/CreationDate"])', ''),
     'ink-not-exported': ('if (TSAnnotationIsListed(annotations[j]))', 'if ([annotations[j].type isEqualToString:@"Text"])'),
     'author-not-searched': ('if (author != nil && [author', 'if (NO && [author'),
@@ -165,11 +167,14 @@ int main(void) { @autoreleasepool {
     Add(ink, PDFAnnotationSubtypeInk, NSMakeRect(50, 100, 20, 20), nil, nil, 0);
     PDFAnnotation *plain = Add(notes, PDFAnnotationSubtypeLine, NSMakeRect(50, 700, 90, 20), nil, nil, 0);
     PDFAnnotation *arrow = Add(notes, PDFAnnotationSubtypeLine, NSMakeRect(50, 600, 90, 20), nil, nil, 0);
-    plain.startLineStyle = plain.endLineStyle = kPDFLineStyleNone; arrow.endLineStyle = kPDFLineStyleClosedArrow;
+    plain.startLineStyle = kPDFLineStyleCircle; plain.endLineStyle = kPDFLineStyleSquare; arrow.endLineStyle = kPDFLineStyleClosedArrow;
     PDFAnnotation *made = Add(notes, PDFAnnotationSubtypeText, NSMakeRect(50, 500, 20, 20), @"made", nil, 0);
     [made setValue:@"D:20251224120000Z" forAnnotationKey:@"/CreationDate"];
     PDFAnnotation *hidden = Add(notes, PDFAnnotationSubtypeText, NSMakeRect(50, 400, 20, 20), @"hidden", nil, 0);
     hidden.shouldDisplay = NO;
+    PDFAnnotation *flagged = Add(notes, PDFAnnotationSubtypeSquare, NSMakeRect(300, 300, 100, 100), @"flagged", nil, 0);
+    flagged.color = NSColor.redColor; flagged.interiorColor = NSColor.redColor;
+    [flagged setValue:@2 forAnnotationKey:PDFAnnotationKeyFlags];
     foreign = [[PDFDocument alloc] initWithData:foreign.dataRepresentation ?: [NSData data]];
     NSArray<TSAnnotationListItem *> *others = TSAnnotationListItems(foreign);
     Same(others, @"Annotation|Annotation|Arrow|made", @"annotations of other applications");
@@ -178,6 +183,23 @@ int main(void) { @autoreleasepool {
         [others.lastObject.annotation setValue:pair[0] forAnnotationKey:@"/CreationDate"];
         NSDate *read = TSAnnotationListItems(foreign).lastObject.date;
         Check(read.timeIntervalSince1970 == pair[1].doubleValue, [NSString stringWithFormat:@"%@ is %@", pair[0], read]);
+    }
+    for (NSString *wrong in @[@"D:20251333129999Z", @"D:20251224120000ABC", @"D:20250230", @"D:20251301", @"D:20251224250000Z", @"yesterday"]) {
+        [others.lastObject.annotation setValue:wrong forAnnotationKey:@"/CreationDate"];
+        NSDate *read = TSAnnotationListItems(foreign).lastObject.date;
+        Check(read == nil, [NSString stringWithFormat:@"%@ is no date: %@", wrong, read]);
+    }
+    // PDFKit does not draw one with the Hidden flag, so that it is right to leave it out.
+    for (NSNumber *flag in @[@0, @2]) {
+        for (PDFAnnotation *each in [foreign pageAtIndex:1].annotations)
+            if ([each.contents isEqualToString:@"flagged"]) [each setValue:flag forAnnotationKey:PDFAnnotationKeyFlags];
+        PDFPage *drawn = [[[PDFDocument alloc] initWithData:foreign.dataRepresentation ?: [NSData data]] pageAtIndex:1];
+        drawn.rotation = 0;
+        NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:600 pixelsHigh:800 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+        CGContextRef canvas = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep].CGContext;
+        if (canvas != NULL) [drawn drawWithBox:kPDFDisplayBoxMediaBox toContext:canvas];
+        BOOL red = [rep colorAtX:350 y:450].redComponent > 0.5 && [rep colorAtX:350 y:450].alphaComponent > 0.5;
+        Check(red == (flag.integerValue == 0), [NSString stringWithFormat:@"flags %@: drawn %d", flag, red]);
     }
     // What is listed is also in the copy of the pages with annotations.
     Exporter *exporter = [Exporter new];

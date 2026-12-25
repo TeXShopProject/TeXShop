@@ -52,11 +52,16 @@ BOOL TSAnnotationIsListed(PDFAnnotation *annotation)
     return type.length > 0 && ![@[@"Link", @"Widget", @"Popup"] containsObject:type];
 }
 
+static BOOL TSIsArrowhead(PDFLineStyle style)
+{
+    return style == kPDFLineStyleOpenArrow || style == kPDFLineStyleClosedArrow;
+}
+
 static TSAnnotationKind TSKindOfAnnotation(PDFAnnotation *annotation)
 {
     NSString *type = TSTypeName(annotation);
     // The tool of TeXShop draws arrows; a line without an arrowhead comes from another application.
-    if ([type isEqualToString:@"Line"] && annotation.startLineStyle == kPDFLineStyleNone && annotation.endLineStyle == kPDFLineStyleNone)
+    if ([type isEqualToString:@"Line"] && !TSIsArrowhead(annotation.startLineStyle) && !TSIsArrowhead(annotation.endLineStyle))
         return TSAnnotationKindOther;
     NSDictionary<NSString *, NSNumber *> *kinds = @{
         @"Highlight": @(TSAnnotationKindHighlight),
@@ -143,7 +148,7 @@ static BOOL TSSameObject(NSObject *_Nullable a, NSObject *_Nullable b)
 static NSDate *_Nullable TSDateOfPDF(NSString *text)
 {
     NSRegularExpression *form = [NSRegularExpression regularExpressionWithPattern:
-        @"^(?:D:)?(\\d{4})(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?(?:Z|([+-])(\\d{2})'?(\\d{2})?)?" options:0 error:NULL];
+        @"^(?:D:)?(\\d{4})(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?(?:Z(?:00'?00'?)?|([+-])(\\d{2})'?(?:(\\d{2})'?)?)?$" options:0 error:NULL];
     NSTextCheckingResult *match = [form firstMatchInString:text options:0 range:NSMakeRange(0, text.length)];
     if (match == nil)
         return nil;
@@ -151,18 +156,26 @@ static NSDate *_Nullable TSDateOfPDF(NSString *text)
         NSRange range = [match rangeAtIndex:group];
         return range.location == NSNotFound ? missing : [text substringWithRange:range].integerValue;
     };
+    // No date rather than another one: the calendar would count a 13th month on into the next year.
+    NSInteger month = number(2, 1), day = number(3, 1), hour = number(4, 0), minute = number(5, 0), second = number(6, 0);
+    NSInteger hoursOff = number(8, 0), minutesOff = number(9, 0);
+    if (month < 1 || month > 12 || day < 1 || hour > 23 || minute > 59 || second > 59 || hoursOff > 23 || minutesOff > 59)
+        return nil;
     NSRange sign = [match rangeAtIndex:7];
     NSInteger east = sign.location != NSNotFound && [[text substringWithRange:sign] isEqualToString:@"-"] ? -1 : 1;
     NSDateComponents *parts = [[NSDateComponents alloc] init];
     parts.year = number(1, 0);
-    parts.month = number(2, 1);
-    parts.day = number(3, 1);
-    parts.hour = number(4, 0);
-    parts.minute = number(5, 0);
-    parts.second = number(6, 0) - east * (number(8, 0) * 3600 + number(9, 0) * 60);
+    parts.month = month;
+    parts.day = day;
+    parts.hour = hour;
+    parts.minute = minute;
+    parts.second = second;
     NSCalendar *calendar = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
     calendar.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:0];
-    return [calendar dateFromComponents:parts];
+    NSDate *there = [calendar dateFromComponents:parts];
+    if (there == nil || [calendar component:NSCalendarUnitDay fromDate:there] != day)
+        return nil;
+    return [there dateByAddingTimeInterval:-east * (hoursOff * 3600 + minutesOff * 60)];
 }
 
 // PDFKit gives an entry it was not told the type of as it is in the PDF.
@@ -300,6 +313,16 @@ static NSComparisonResult TSCompareAuthors(TSAnnotationListItem *a, TSAnnotation
     return authorA != nil ? NSOrderedAscending : NSOrderedDescending;
 }
 
+// PDFKit's shouldDisplay is NO for the NoView flag of a PDF only; it does not draw one with the Hidden flag either.
+static BOOL TSIsShown(PDFAnnotation *annotation)
+{
+    static const NSUInteger hidden = 1 << 1;
+    if (!annotation.shouldDisplay)
+        return NO;
+    NSObject *flags = [annotation valueForAnnotationKey:PDFAnnotationKeyFlags];
+    return ![flags isKindOfClass:NSNumber.class] || (((NSNumber *)flags).unsignedIntegerValue & hidden) == 0;
+}
+
 NSArray<TSAnnotationListItem *> *TSAnnotationListItems(PDFDocument *document)
 {
     if (document == nil)
@@ -312,7 +335,7 @@ NSArray<TSAnnotationListItem *> *TSAnnotationListItems(PDFDocument *document)
         NSMutableArray<TSAnnotationListItem *> *onPage = [NSMutableArray array];
         for (PDFAnnotation *annotation in page.annotations) {
             // One the PDF does not show on the screen has no place to go to.
-            if (!TSAnnotationIsListed(annotation) || !annotation.shouldDisplay)
+            if (!TSAnnotationIsListed(annotation) || !TSIsShown(annotation))
                 continue;
             [onPage addObject:[[TSAnnotationListItem alloc] initWithAnnotation:annotation kind:TSKindOfAnnotation(annotation) page:page pageIndex:index]];
         }

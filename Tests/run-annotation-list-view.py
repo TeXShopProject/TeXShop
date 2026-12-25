@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The list of the annotations in the drawer of the Preview (Issue #123), with nothing on screen.
 
-TSAnnotationListViewController.m, TSPreviewDrawerPanes.m and MyPDFKitView-AnnotationList.m run unchanged with the
-drawer of the compiled Base TSDocument nib in a window that is never shown. Checked: the outline is shown first and
+TSAnnotationListViewController.m, TSPreviewDrawerPanes.m and MyPDFKitView-AnnotationList.m run unchanged in windows that
+are never shown, with a drawer made by the test and connected as in the nib; that the TSDocument nib of every
+localization connects it so is checked in its source. MyPDFKitView and TSDocument are stand-ins. Checked: the outline is shown first and
 keeps its views; the list is read only while it is in view; rows, order and search; the selected annotation stays
 selected through a change without the Preview moving; choosing a row, also one already selected, brings the annotation
 into view, in the part in use, and leaves the PDF, its selection and its unsaved state as they are; an annotation in
@@ -14,6 +15,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from xml.etree import ElementTree
 from pathlib import Path
 from mutation_outcome import replace_counted, require_failed_check
 from source_tree import include_args, source_file
@@ -31,6 +33,9 @@ MUTATIONS = {
     'unlock-not-seen': ('TSAnnotationListViewController.m', 'name:PDFDocumentDidUnlockNotification', 'name:@"never"'),
     'other-pdf-reloads': ('TSAnnotationListViewController.m', '    if (notification.object != self.pdfView.document)\n        return;\n', ''),
     'gone-annotation-shown': ('TSAnnotationListViewController.m', 'annotation == nil || annotation.page.document == nil || annotation.page.document != self.pdfView.document', 'annotation == nil'),
+    'text-deselected': ('MyPDFKitView-AnnotationList.m', '    if (![self showsWholeArea:annotation.bounds onPage:page])', '    [self setCurrentSelection:nil];\n    if (![self showsWholeArea:annotation.bounds onPage:page])'),
+    'always-reloads': ('TSAnnotationListViewController.m', 'if (![items isEqualToArray:self.items] || items.count == 0)', 'if (YES)'),
+    'date-not-compared': ('TSAnnotationList.m', 'TSSameObject(self.date, other.date)', 'YES'),
     'click-shows-twice': ('TSAnnotationListViewController.m', '    if (_clickHasShown)\n        return;\n', ''),
     'return-ignored': ('TSAnnotationListViewController.m', 'self.showSelected != nil && self.selectedRow >= 0', 'NO'),
     'words-not-read': ('TSAnnotationListViewController.m', '        (void)item.markedText;\n', ''),
@@ -49,6 +54,16 @@ code = {n: source_file(root, n).read_text(encoding='utf-8') for n in names}
 if args.mutation:
     name, old, new = MUTATIONS[args.mutation]
     code[name] = replace_counted(code[name], old, new, args.mutation)
+
+# Both parts of a split Preview know the drawer, and only one its search field, in every localization.
+for nib in sorted((root / 'Resources/Interfaces').glob('*.lproj/TSDocument.nib/designable.nib')):
+    parts = [e for e in ElementTree.parse(nib).iter() if e.get('customClass') == 'MyPDFKitView']
+    ends = [{o.get('property') for o in e.findall('connections/outlet')} for e in parts]
+    if [('_drawer' in e, '_searchField' in e) for e in ends] not in ([(True, True), (True, False)], [(True, False), (True, True)]):
+        sys.exit(f'FAIL: the drawer in {nib.parts[-3]} is connected in another way: {ends}')
+NIBS = len(list((root / 'Resources/Interfaces').glob('*.lproj/TSDocument.nib/designable.nib')))
+if NIBS != 12:
+    sys.exit(f'FAIL: {NIBS} localizations of the TSDocument nib')
 
 STAND_IN = r'''
 #import <Cocoa/Cocoa.h>
@@ -280,6 +295,13 @@ int main(int argc, char **argv) { @autoreleasepool {
     Note([longPDF pageAtIndex:0], 790, @"Above all", nil, 5000);
     TSAnnotationNoteEdit(longPDF); Pump(0.4); [table layoutSubtreeIfNeeded];
     Check(table.selectedRow == chosen + 1 && fabs(Place(table, chosen + 1) - place) < 2, [NSString stringWithFormat:@"so does one added above (%.0f, before %.0f)", Place(table, chosen + 1), place]);
+    // Only the date changes, as at the end of a drag; and nothing at all.
+    many[(NSUInteger)chosen].modificationDate = [NSDate dateWithTimeIntervalSinceReferenceDate:99999];
+    TSAnnotationNoteEdit(longPDF); Pump(0.4);
+    Check([list.rows[(NSUInteger)chosen + 1].date isEqualToDate:[NSDate dateWithTimeIntervalSinceReferenceDate:99999]], @"a new date alone is shown");
+    NSView *cell = [table viewAtColumn:0 row:chosen + 1 makeIfNecessary:YES];
+    TSAnnotationNoteEdit(longPDF); Pump(0.4);
+    Check(cell != nil && [table viewAtColumn:0 row:chosen + 1 makeIfNecessary:NO] == cell, @"with no change the rows are not made again");
     // The change of another PDF, and an annotation taken off before the list knows.
     NSArray<TSAnnotationListItem *> *rowsBefore = list.rows;
     Note([longPDF pageAtIndex:0], 795, @"Not told", nil, 5000);
@@ -315,9 +337,12 @@ int main(int argc, char **argv) { @autoreleasepool {
     [content setHidden:YES]; // No row is drawn, which would read the words too.
     list.search = @"marked"; first.document = words; Pump(0.6);
     Check(list.rows.count == 1, @"the words of a mark are found");
+    first.currentSelection = [words findString:@"marked" withOptions:0].firstObject;
+    list.showAnnotation(mark);
+    Check([first.currentSelection.string isEqualToString:@"marked"], @"the text selected stays selected");
     list.search = @""; [content setHidden:NO];
     // A PDF with a password, unlocked while it is shown.
-    NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:@"locked.pdf"];
+    NSString *path = [NSProcessInfo.processInfo.environment[@"TEST_FOLDER"] stringByAppendingPathComponent:@"locked.pdf"];
     [words writeToFile:path withOptions:@{PDFDocumentUserPasswordOption: @"secret", PDFDocumentOwnerPasswordOption: @"owner"}];
     PDFDocument *locked = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:path]];
     first.document = locked; Pump(0.4);
@@ -343,7 +368,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-annotation-list-view-') as dire
                     '-I', str(temp), '-I', str(root / 'Tests'), *include_args(root), str(temp / 'main.m'), *[str(temp / n) for n in names],
                     '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit', '-o', str(temp / 'test')], check=True)
     done = subprocess.run([str(temp / 'test'), *([args.png] if args.png else [])], timeout=120, capture_output=True, text=True,
-                          env=dict(os.environ, HOME=str(temp / 'home'), CFFIXED_USER_HOME=str(temp / 'home')))
+                          env=dict(os.environ, TEST_FOLDER=str(temp), HOME=str(temp / 'home'), CFFIXED_USER_HOME=str(temp / 'home')))
 print(done.stdout, end='')
 if args.mutation:
     sys.exit(1 if require_failed_check(args.mutation, done) else 0)
