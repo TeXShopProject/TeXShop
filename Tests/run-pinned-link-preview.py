@@ -472,6 +472,7 @@ DOCUMENTMETHODS
 // Preview › Drawer is checked as in MyPDFKitView.h; run-drawer-menu-check.py tests it.
 static void TSCheckDrawerItem(NSMenuItem *item, id drawer) {}
 @interface MyPDFKitView : PDFView <TSContentWidthMeasuring> {
+    PDFAnnotation *_activeAnnotation;
     id _drawer;
     NSInteger mouseMode, currentMouseMode;
     NSInteger pageIndexForMark, scaleMag;
@@ -581,6 +582,7 @@ static void TSCheckDrawerItem(NSMenuItem *item, id drawer) {}
 - (void)setTestScaleField:(NSTextField *)field { myScale = field; }
 - (void)setTestDownOverLink { downOverLink = YES; }
 - (BOOL)annotationMouseUp:(NSEvent *)event { return NO; }
+- (void)endAnnotationDrag {}
 - (void)stepPageForward:(BOOL)forward sender:(id)sender {
     if (forward) [self goToNextPage:sender]; else [self goToPreviousPage:sender];
 }

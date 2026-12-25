@@ -5634,7 +5634,20 @@ if (self.myDocument.useConTeXtSyncParser)
 {
     
     if ([self annotationMouseDown: theEvent])
+    {
+        // As a click on the page does below: Delete and Undo then work on the annotation, not on the
+        // search field in the drawer, which may have had the keyboard.
+        // Leaving the magnification field applies what was typed there, which moves the page under the
+        // pointer. The drag then ends: it started from a place that is no longer there.
+        PDFPage *pressedPage = [_activeAnnotation page];
+        NSPoint press = [self convertPoint: [theEvent locationInWindow] fromView: nil];
+        NSPoint before = [self convertPoint: press toPage: pressedPage];
+        [[self window] makeFirstResponder: self];
+        NSPoint after = [self convertPoint: press toPage: pressedPage];
+        if (fabs(after.x - before.x) > 0.5 || fabs(after.y - before.y) > 0.5)
+            [self endAnnotationDrag];
         return;
+    }
     
     if (drawMark) {
 		[self setDrawMark: NO];
