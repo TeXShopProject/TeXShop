@@ -14,6 +14,8 @@ specialPointInRect: of MyPDFKitView-Annotations.m into a PDFView stand-in and ch
   selects nothing, and Tab goes from the rectangle to the note and back; with the popup open, those
   clicks select the popup and Tab reaches it; a click on the note selects the note; Tab with nothing
   else that can be seen keeps the selection;
+- a click on an annotation takes the keyboard from a text field, as from the search field in the drawer,
+  and keeps the annotation selected; a click that selects nothing goes on to the rest of mouseDown:;
 - a new text annotation says at first what Preview's new text box says, in each of the 12 languages
   (Preview 11.0 on macOS 27.2, Localizable.loctable, key FreeTextAnnotationDefaultContents).
 
@@ -23,6 +25,7 @@ specialPointInRect: of MyPDFKitView-Annotations.m into a PDFView stand-in and ch
   popup-clicked (a click may select a closed Popup annotation, as in 6.00 RC6),
   tab-to-popup (Tab may go to a closed Popup annotation),
   open-popup-passed (an open Popup annotation, which PDFKit draws, is passed over too),
+  keyboard-stays (a click on an annotation leaves the keyboard where it was, as up to 6.01),
   tab-without-seen (Tab with nothing else that can be seen selects one that cannot).
 """
 import subprocess, sys, tempfile
@@ -46,7 +49,13 @@ seen = between('// PDFKit does not draw a closed Popup annotation', '- (BOOL) is
 tab = between('// Tab key was hit; move focus to the next widget.', '- (void) delete: (id) sender')
 click = between('- (BOOL)annotationMouseDown: (NSEvent *)theEvent', '// -------------------------------------------------------------------------------------------------------- mouseDragged')
 
+# The start of mouseDown:, up to where a click that selected no annotation goes on.
+view_source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
+start = view_source.index('- (void) mouseDownKeepingPinnedLinkPreview: (NSEvent *) theEvent\n')
+press = view_source[start:view_source.index('    if (drawMark) {', start)] + '    passedOn = YES;\n}\n'
+
 MUTATIONS = {
+    'keyboard-stays': ('        [[self window] makeFirstResponder: self];\n', ''),
     'bottom-first': ('    for (i = numAnnotations - 1; i >= 0; i--)\n', '    for (i = 0; i < numAnnotations; i++)\n'),
     'popup-clicked': ('        if (! [self annotationCanBeSelected: [annotations objectAtIndex: i]])\n            continue;\n', ''),
     'tab-to-popup': ('            if ([self annotationCanBeSelected: [annotations objectAtIndex: index]])\n', '            if (YES)\n'),
@@ -57,12 +66,13 @@ MUTATIONS = {
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
 if mutation:
     old, new = MUTATIONS[mutation]
-    if (click + tools + tab + seen).count(old) != 1:
+    if (click + tools + tab + seen + press).count(old) != 1:
         not_made(mutation, 'its text is not in exactly one place')
     click = click.replace(old, new)
     tools = tools.replace(old, new)
     tab = tab.replace(old, new)
     seen = seen.replace(old, new)
+    press = press.replace(old, new)
 
 # Preview's first text of a new text box, per language of TeXShop (Preview 11.0, macOS 27.2).
 PREVIEW = {'en': 'Text', 'de': 'Text', 'es': 'Texto', 'fr': 'Texte', 'it': 'Testo', 'ja': 'テキスト', 'ko': '텍스트',
@@ -129,6 +139,7 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
     NSUInteger _dragContent;
     PDFAnnotation *_dragAnnotation;
     NSUInteger _dragEditContent;
+    BOOL passedOn;
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;
@@ -149,7 +160,7 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 - (void)delete:(id)sender {}
 - (void)annotationWillChange {}
 - (void)endAnnotationDrag {}
-''' + seen + tools + put + select + reflect + inside + click + tab + r'''
+''' + seen + tools + put + select + reflect + inside + click + press + tab + r'''
 @end
 
 // How much is drawn inside a rectangle of the page, as -[MyPDFKitView drawPage:] draws it.
@@ -284,6 +295,30 @@ int main(void) { @autoreleasepool {
         }
         Check(view->_activeAnnotation == square, [NSString stringWithFormat:@"Tab comes back to the rectangle (%@ popup, %@)", state, view->_activeAnnotation.type]);
     }
+    // The search field in the drawer has the keyboard, and the annotation is clicked.
+    popup.open = NO;
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 840) styleMask:NSWindowStyleMaskTitled
+                                                     backing:NSBackingStoreBuffered defer:YES];
+    window.releasedWhenClosed = NO;
+    [window.contentView addSubview:view];
+    NSSearchField *field = [[NSSearchField alloc] initWithFrame:NSMakeRect(0, 805, 200, 24)];
+    [window.contentView addSubview:field];
+    for (int hit = 1; hit >= 0; hit--) {
+        [view deSelectAll];
+        [window makeFirstResponder:field];
+        Check(field.currentEditor != nil && window.firstResponder == field.currentEditor, @"the search field has the keyboard before the click");
+        view->passedOn = NO;
+        NSPoint point = [view convertPoint:hit ? NSMakePoint(260, 570) : NSMakePoint(20, 20) fromPage:page];
+        [view mouseDownKeepingPinnedLinkPreview:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:[view convertPoint:point toView:nil] modifierFlags:0
+            timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:1]];
+        if (hit) {
+            Check(window.firstResponder == view, [NSString stringWithFormat:@"a click on an annotation takes the keyboard (%@)", window.firstResponder.className]);
+            Check(view->_activeAnnotation == square && view->_mouseDownInAnnotation && !view->passedOn, @"the annotation clicked stays selected and can be dragged");
+        }
+        else
+            Check(view->_activeAnnotation == nil && view->passedOn, @"a click that selects nothing goes on");
+    }
+    [view removeFromSuperview];
     // With nothing else that can be seen, Tab keeps the selection.
     popup.open = NO;
     square.shouldDisplay = NO;
@@ -306,7 +341,7 @@ int main(void) { @autoreleasepool {
     Check(view->_activeAnnotation == square, @"Tab with one annotation stays on it");
 
     if (failures) { printf("%d failures\n", failures); return 1; }
-    puts("PASS: a click selects the annotation seen on top, the lower one where it is not covered, nothing outside them or outside edit mode; a note's closed Popup annotation is neither clicked nor reached with Tab, an open one is; a new text annotation says what Preview says");
+    puts("PASS: a click selects the annotation seen on top, the lower one where it is not covered, nothing outside them or outside edit mode; a note's closed Popup annotation is neither clicked nor reached with Tab, an open one is; a click on an annotation takes the keyboard; a new text annotation says what Preview says");
 } return 0; }
 '''
 with tempfile.TemporaryDirectory(prefix='texshop-annotation-click-') as tmp:

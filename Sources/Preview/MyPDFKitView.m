@@ -5634,7 +5634,12 @@ if (self.myDocument.useConTeXtSyncParser)
 {
     
     if ([self annotationMouseDown: theEvent])
+    {
+        // As a click on the page does below: Delete and Undo then work on the annotation, not on the
+        // search field in the drawer, which may have had the keyboard.
+        [[self window] makeFirstResponder: self];
         return;
+    }
     
     if (drawMark) {
 		[self setDrawMark: NO];
