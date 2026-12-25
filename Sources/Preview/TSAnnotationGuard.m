@@ -286,13 +286,30 @@ BOOL TSAnnotationFilterProtected(NSArray<NSString *> *candidates, NSArray<NSURL 
     return YES;
 }
 
-// Written as TeXShop writes every PDF it saves, by PDFKit, which keeps the permissions and other
-// attributes of a file it replaces. The place is checked once more just before.
+// Where the volume has no room, -[PDFDocument writeToURL:] may delete the file it replaces, or write
+// a part of the PDF and still answer YES. The PDF is written here instead, and a file that is there
+// is replaced only once the new one is complete; its permissions and other attributes are kept.
+// The place is checked once more just before.
 BOOL TSAnnotationWriteVerified(PDFDocument *document, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
 {
     if (mayReplace && !mayReplace(url))
         return NO;
-    return [document writeToURL:url];
+    @autoreleasepool {
+        NSData *data = [document dataRepresentation];
+        if (data.length == 0)
+            return NO;
+        NSFileManager *files = NSFileManager.defaultManager;
+        NSURL *place = TSFreshFileURL(url).URLByResolvingSymlinksInPath;
+        NSURL *folder = [files fileExistsAtPath:place.path]
+            ? [files URLForDirectory:NSItemReplacementDirectory inDomain:NSUserDomainMask appropriateForURL:place create:YES error:NULL] : nil;
+        if (folder == nil)
+            return (mayReplace == nil || mayReplace(url)) && [data writeToURL:place options:NSDataWritingAtomic error:NULL];
+        NSURL *complete = [folder URLByAppendingPathComponent:place.lastPathComponent];
+        BOOL written = [data writeToURL:complete options:0 error:NULL] && (mayReplace == nil || mayReplace(url))
+            && [files replaceItemAtURL:place withItemAtURL:complete backupItemName:nil options:0 resultingItemURL:NULL error:NULL];
+        [files removeItemAtURL:folder error:NULL];
+        return written;
+    }
 }
 
 BOOL TSAnnotationWriteAllPages(PDFDocument *model, NSURL *url, BOOL (^ _Nullable mayReplace)(NSURL *url))
