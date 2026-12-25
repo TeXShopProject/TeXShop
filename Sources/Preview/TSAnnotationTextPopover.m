@@ -74,7 +74,8 @@ CGFloat const TSAnnotationTextFontSize = 15;
 + (BOOL)isComment:(PDFAnnotation *)annotation
 {
     NSString *type = annotation.type;
-    if (type.length == 0 || annotation.contents.length == 0)
+    // One whose text was deleted counts: PDFKit leaves its icon on the page.
+    if (type.length == 0 || annotation.contents == nil)
         return NO;
     return [@[@"Highlight", @"Underline", @"StrikeOut"] containsObject:type];
 }

@@ -20,7 +20,8 @@ MUTATIONS = {
     'covered-comment': (KIT, 'if (distance <= nearest)', 'if (distance < nearest)'),
     'any-image-taken': (KIT, 'CGFloat nearest = 12;', 'CGFloat nearest = 1000;'),
     'hidden-comment-opens': (KIT, '! [TSAnnotationTextPopover isComment: annotation] || ! [self annotationCanBeSelected: annotation]', '! [TSAnnotationTextPopover isComment: annotation]'),
-    'empty-comment': (POPOVER, 'type.length == 0 || annotation.contents.length == 0', 'type.length == 0'),
+    'empty-comment': (POPOVER, 'type.length == 0 || annotation.contents == nil', 'type.length == 0'),
+    'emptied-is-pdfkits': (POPOVER, 'annotation.contents == nil', 'annotation.contents.length == 0'),
     'square-comment': (POPOVER, '@"Underline", @"StrikeOut"]', '@"Underline", @"StrikeOut", @"Square"]'),
     'comment-not-edited': (POPOVER, ' || [self isComment:annotation];', ';'),
     'comment-aligned': (POPOVER, ' || [TSAnnotationTextPopover isComment:annotation];', ';'),
@@ -447,6 +448,11 @@ int main(int argc, const char **argv) { @autoreleasepool {
     Check([marks[0].contents isEqualToString:@"answer"] && TSAnnotationIsDirty(marked) && ![saved() containsString:@"/RC"], @"a comment written makes the PDF unsaved");
     [view->undo undo];
     Check([marks[0].contents isEqualToString:@"first"] && !TSAnnotationIsDirty(marked) && [saved() containsString:@"/RC"], @"Undo brings the comment back");
+    [popover showForAnnotation:marks[0] inView:view relativeToView:view];
+    popover.textView.string = @"";
+    [popover finishWithReason:TSAnnotationTextFinishCommit];
+    Check(marks[0].contents.length == 0 && hitAt(firstIcon) == view && [TSAnnotationTextPopover canEditAnnotation:marks[0]], @"the icon PDFKit leaves of a comment whose text was deleted opens nothing of PDFKit's");
+    [view->undo undo];
     view->_editMode = NO;
     LockedDocument *shut = [[LockedDocument alloc] initWithData:marked.dataRepresentation];
     view.document = shut; [view layoutDocumentView]; sheet = [shut pageAtIndex:0];
