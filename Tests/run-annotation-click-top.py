@@ -16,6 +16,7 @@ specialPointInRect: of MyPDFKitView-Annotations.m into a PDFView stand-in and ch
   else that can be seen keeps the selection;
 - a click on an annotation takes the keyboard from a text field, as from the search field in the drawer,
   and keeps the annotation selected; a click that selects nothing goes on to the rest of mouseDown:;
+  when leaving the field zooms the page, the annotation stays selected and the drag ends;
 - a new text annotation says at first what Preview's new text box says, in each of the 12 languages
   (Preview 11.0 on macOS 27.2, Localizable.loctable, key FreeTextAnnotationDefaultContents).
 
@@ -26,6 +27,7 @@ specialPointInRect: of MyPDFKitView-Annotations.m into a PDFView stand-in and ch
   tab-to-popup (Tab may go to a closed Popup annotation),
   open-popup-passed (an open Popup annotation, which PDFKit draws, is passed over too),
   keyboard-stays (a click on an annotation leaves the keyboard where it was, as up to 6.01),
+  drag-after-zoom (the drag goes on when leaving the field zoomed the page),
   tab-without-seen (Tab with nothing else that can be seen selects one that cannot).
 """
 import subprocess, sys, tempfile
@@ -55,6 +57,7 @@ start = view_source.index('- (void) mouseDownKeepingPinnedLinkPreview: (NSEvent 
 press = view_source[start:view_source.index('    if (drawMark) {', start)] + '    passedOn = YES;\n}\n'
 
 MUTATIONS = {
+    'drag-after-zoom': ('            [self endAnnotationDrag];\n        return;\n', '            ;\n        return;\n'),
     'keyboard-stays': ('        [[self window] makeFirstResponder: self];\n', ''),
     'bottom-first': ('    for (i = numAnnotations - 1; i >= 0; i--)\n', '    for (i = 0; i < numAnnotations; i++)\n'),
     'popup-clicked': ('        if (! [self annotationCanBeSelected: [annotations objectAtIndex: i]])\n            continue;\n', ''),
@@ -122,7 +125,7 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 + (void)finishPendingOutsideClicks {}
 @end
 ''' + rect + r'''
-@interface Probe : PDFView {
+@interface Probe : PDFView <NSTextFieldDelegate> {
 @public
     PDFAnnotation *_activeAnnotation;
     NSRect _wasBounds;
@@ -140,6 +143,7 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
     PDFAnnotation *_dragAnnotation;
     NSUInteger _dragEditContent;
     BOOL passedOn;
+    BOOL zoomOnLeaving;
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;
@@ -159,7 +163,9 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 - (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)delete:(id)sender {}
 - (void)annotationWillChange {}
-- (void)endAnnotationDrag {}
+- (void)endAnnotationDrag { _dragLook = nil; }
+// The magnification field applies its number when it loses the keyboard.
+- (void)controlTextDidEndEditing:(NSNotification *)note { if (zoomOnLeaving) { self.autoScales = NO; self.scaleFactor = 2 * self.scaleFactor; } }
 ''' + seen + tools + put + select + reflect + inside + click + press + tab + r'''
 @end
 
@@ -313,11 +319,26 @@ int main(void) { @autoreleasepool {
             timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:1]];
         if (hit) {
             Check(window.firstResponder == view, [NSString stringWithFormat:@"a click on an annotation takes the keyboard (%@)", window.firstResponder.className]);
-            Check(view->_activeAnnotation == square && view->_mouseDownInAnnotation && !view->passedOn, @"the annotation clicked stays selected and can be dragged");
+            Check(view->_activeAnnotation == square && view->_mouseDownInAnnotation && view->_dragLook != nil && view->_dragAnnotation == square && !view->passedOn, @"the annotation clicked stays selected and can be dragged");
         }
         else
             Check(view->_activeAnnotation == nil && view->passedOn, @"a click that selects nothing goes on");
     }
+    // The same with a number typed in the magnification field and not applied yet.
+    [view deSelectAll];
+    field.delegate = view;
+    [window makeFirstResponder:field];
+    view->zoomOnLeaving = YES;
+    CGFloat scale = view.scaleFactor;
+    [view mouseDownKeepingPinnedLinkPreview:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
+        location:[view convertPoint:[view convertPoint:NSMakePoint(260, 570) fromPage:page] toView:nil] modifierFlags:0
+        timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:1]];
+    Check(view.scaleFactor > 1.5 * scale, @"leaving the field zooms the page");
+    Check(window.firstResponder == view && view->_activeAnnotation == square, @"the annotation clicked stays selected when the page is zoomed");
+    Check(view->_mouseDownInAnnotation && view->_dragLook == nil, @"the drag ends when the page is zoomed under the pointer");
+    view->zoomOnLeaving = NO;
+    field.delegate = nil;
+    view.scaleFactor = scale;
     [view removeFromSuperview];
     // With nothing else that can be seen, Tab keeps the selection.
     popup.open = NO;
