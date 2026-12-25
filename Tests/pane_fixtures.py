@@ -1,6 +1,6 @@
 """Build isolated bundles from shared settings nibs and their real translations."""
 from pathlib import Path
-import plistlib, shutil, subprocess
+import contextlib, plistlib, shutil, subprocess
 from source_tree import source_file
 
 NAMES = ('Source','Editor','Preview','Console','Typesetting','Engines','MiscOne','MiscTwo','Themes')
@@ -19,6 +19,15 @@ def latexpanel_sources(root):
     return [root/'Sources/Settings/TSLaTeXPanelPaneController.m', root/'Sources/Settings/TSLaTeXPanelButtonGrid.m', root/'Sources/Settings/TSLaTeXPanelIconPicker.m',
             *(root/'Sources/Panels'/(n+'.m') for n in ['TSLaTeXPanelStore','TSLaTeXPanelCatalog','TSLaTeXPanelButton','TSLaTeXPanelPage','TSLaTeXPanelLayout']),
             root/'Sources/Editor/TSTestDocumentView.m', *(root/'Sources/Utilities'/n for n in ['TSSpecialInsertion.m','NSMutableString-Extras.m','NSText-Extras.m'])]
+
+@contextlib.contextmanager
+def forgotten_icons(folder):
+    """Launch Services remembers an application whose icon was drawn; forget those below the folder before it is removed."""
+    try:
+        yield
+    finally:
+        applications=[str(p) for p in Path(folder).rglob('*.app') if not p.is_symlink()]
+        if applications:subprocess.run(['/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister','-u',*applications],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 
 def bundles(root, temp, names=NAMES, product=None, dock=False):
     compiled=temp/'compiled';compiled.mkdir()

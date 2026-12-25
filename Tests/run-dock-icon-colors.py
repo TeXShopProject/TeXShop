@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import tempfile
 
+from pane_fixtures import forgotten_icons
+
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument('--app', type=Path, help='check the bundles of a built TeXShop too')
@@ -78,7 +80,7 @@ def difference(a, b):
     return sum(abs(x - y) for x, y in zip(a, b)) / len(a)
 
 
-with tempfile.TemporaryDirectory(prefix='texshop-dock-colors-') as temporary:
+with tempfile.TemporaryDirectory(prefix='texshop-dock-colors-') as temporary, forgotten_icons(temporary):
     work = Path(temporary)
     # A relative source folder too: actool works in a process that does not know the current folder.
     subprocess.run([str(script), 'Artwork/DockIconColors', str(work/'made'), '14.6', 'org.texshop.tests'], cwd=root, check=True)
@@ -107,10 +109,10 @@ with tempfile.TemporaryDirectory(prefix='texshop-dock-colors-') as temporary:
     print(f'icon against a real application {difference(ours, expected):.2f}, crossed out {difference(ours, bad):.2f}, plum {difference(ours, plum):.2f}')
     # An icon that cannot be compiled stops the build and leaves nothing half made.
     broken = work/'broken'
-    shutil.copytree(folder/'gold.icon', broken/'gold.icon')
-    (broken/'gold.icon/icon.json').write_text('{')
+    shutil.copytree(folder, broken)
+    (broken/'chalkboard.icon/icon.json').write_text('{')
     failed = subprocess.run([str(script), str(broken), str(work/'none'), '14.6', 'org.texshop.tests'], capture_output=True, text=True)
-    assert failed.returncode != 0 and not list((work/'none').glob('*.app')), failed
+    assert failed.returncode != 0 and not list((work/'none').glob('*.app')) and 'No such file' not in failed.stderr, failed
 if app:
     check(app/'Contents/Resources/DockIconColors')
 print('PASS: colors of the Dock icon')

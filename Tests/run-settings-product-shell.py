@@ -2,12 +2,12 @@
 """Compile the complete production Settings owner; all windows stay unordered."""
 from pathlib import Path
 import argparse,subprocess,tempfile,shutil,re,json,os
-from pane_fixtures import bundles,sources,key_binding_sources
+from pane_fixtures import bundles,sources,key_binding_sources,forgotten_icons
 from shortcut_sources import NAMES
 from source_tree import include_args, source_file, theme_preview_sources
 r=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser();p.add_argument('output',nargs='?',type=Path);p.add_argument('--app',type=Path);p.add_argument('--language');p.add_argument('--mutations',action='store_true');p.add_argument('--integer-field-mutations',action='store_true');p.add_argument('--additional-mutations',action='store_true');p.add_argument('--mutation-start');p.add_argument('--audit-mutations',action='store_true');p.add_argument('--third-audit-mutations',action='store_true');p.add_argument('--capture-languages',nargs='+');p.add_argument('--mutation-only');p.add_argument('--fourth-audit-mutations',action='store_true');p.add_argument('--fifth-audit-mutations',action='store_true');p.add_argument('--opacity-field-mutations',action='store_true');p.add_argument('--sixth-audit-mutations',action='store_true');p.add_argument('--seventh-audit-mutations',action='store_true');p.add_argument('--spelling-button-mutations',action='store_true');p.add_argument('--resign-key-mutations',action='store_true');p.add_argument('--profile-typing-mutations',action='store_true');p.add_argument('--visible-text-output',type=Path);p.add_argument('--visible-text-mutation',action='store_true');p.add_argument('--visible-text-whitespace-mutation',action='store_true');a=p.parse_args()
-with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp:
+with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp, forgotten_icons(temp):
  t=Path(temp);(t/'fixtures').mkdir()
  compile=['xcrun','clang','-fobjc-arc','-DTS_TEST_REAL_SHORTCUTS','-DTS_TEST_REAL_PROFILE','-DNSBeginCriticalAlertSheet=TSTestUnexpectedCriticalSheet','-F',str(r/'Frameworks'),'-Wno-deprecated-declarations','-mmacosx-version-min=14.6',*include_args(r),'-I',str(r/'Tests'),'-framework','Cocoa','-framework','UniformTypeIdentifiers','-framework','Carbon',str(r/'Tests/SettingsProductShell.m'),str(r/'Tests/PreferencesTestServices.m'),*map(str,sources(r)),str(r/'Sources/Settings/TSPreferences+Panes.m'),*[str(source_file(r, n)) for n in ['TSPreferences.m','TSPreferenceProfile.m','TSPreferences-Color.m','TSColorSupport.m','TSLibraryRepair.m','TSThemeFileStore.m','TSListBottomBar.m','TSPreferenceInput.m','globals.m','TSDockIconController.m','TSAdvancedFindSettings.m','TSRegexFindOptions.m',*NAMES]],*map(str,sorted((r/'Sources').rglob('TSSettings*.m'))),*map(str,theme_preview_sources(r)),*map(str,key_binding_sources(r)),'-o',str(t/'probe')]
  def build(replacements=None):
@@ -166,6 +166,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp:
      ('dock-color-save','TSDockIconController.m','[self.defaults setObject:self.color forKey:TSDockIconColorKey];',';','Choosing a color shows the current icon in it and saves both'),
      ('dock-color-button','TSDockIconController.m','    [self updateColorButton];\n','','The button shows the chosen color'),
      ('dock-color-follow','TSDockIconController.m','        [weakSelf drawDockIcon];\n    }];','    }];','Activating an application draws the color again'),
+     ('dock-color-wrong','TSDockIconController.m','TSApplyDockIcon(NSApp.dockTile, self.bundle, self.selection, self.color);','TSApplyDockIcon(NSApp.dockTile, self.bundle, self.selection, self.drawsColor ? @"gold" : self.color);','The Dock shows the chosen color'),
      ('dock-color-appearance','TSDockIconController.m','^{ [weakSelf drawDockIcon]; }','^{ (void)weakSelf; }','A new appearance draws the color again'),
     ])
     cases=[]

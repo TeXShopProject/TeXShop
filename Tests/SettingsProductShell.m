@@ -772,6 +772,11 @@ int main(int argc,char **argv){@autoreleasepool{
    Check((testDockTile.contentView!=nil)==(index!=0) && [testDockTile.badgeLabel isEqual:@"7"],@"A color is drawn in the Dock; the standard one is left to macOS");
    NSBitmapImageRep *drawnIcon=(NSBitmapImageRep *)((NSImageView *)testDockTile.contentView).image.representations.firstObject;
    Check(index==0 || ([drawnIcon isKindOfClass:NSBitmapImageRep.class] && [drawnIcon colorAtX:drawnIcon.pixelsWide/2 y:drawnIcon.pixelsHigh/5].alphaComponent>0.5),@"The Dock gets a finished picture, not an icon still being made");
+   if(index!=0){
+    NSString *file=[fixture pathForResource:TSDockIconColors()[index] ofType:@"app" inDirectory:@"DockIconColors"];
+    NSBitmapImageRep *expected=(NSBitmapImageRep *)TSDockIconOfFile(file ?: @"").representations.firstObject;
+    Check(file!=nil && [[drawnIcon TIFFRepresentation] isEqual:[expected TIFFRepresentation]],@"The Dock shows the chosen color");
+   }
    Check(([dock valueForKey:@"activationObserver"]!=nil)==(index!=0),@"Only a color drawn by TeXShop follows the icon style");
    Check(dockButtons[5].state==NSControlStateValueOn && [[picture() TIFFRepresentation]isEqual:standard]==(index==0),@"The button shows the chosen color");
    Check([dockButtons[5].toolTip hasPrefix:index?title:[fixture localizedStringForKey:@"Current (Default)" value:nil table:@"SettingsDock"]],@"The button names the chosen color");

@@ -39,7 +39,10 @@ for icon in "$source"/*.icon; do
     make_color "$(basename "$icon" .icon)" &
     jobs="$jobs $!"
 done
-for job in $jobs; do wait "$job"; done
+# Every one is waited for, also after a failure: they all work in the folder removed at the end.
+failed=0
+for job in $jobs; do wait "$job" || failed=1; done
+[ "$failed" = 0 ] || exit 1
 for bundle in "$work"/*.app; do
     ditto "$bundle" "$destination/$(basename "$bundle")"
 done

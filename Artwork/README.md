@@ -24,7 +24,9 @@ lettering of the dark one differ. `Scripts/build-dock-icon-colors.sh` compiles e
 bundle when TeXShop is built. To add a color, put its `.icon` in the folder and add its name to
 `TSDockIconColors` and `TSDockIconColorTitles` (`Sources/App/TSDockIcon.h`), to
 `SettingsDock.strings` of every language and to the files of the build phase
-`Build Dock Icon Colors`; `Tests/run-dock-icon-colors.py` checks them.
+`Build Dock Icon Colors`, and in the tests to `Tests/Fixtures/SettingsDockLabels.json` and the
+colors listed in `Tests/SettingsProductShell.m`. `Tests/run-dock-icon-colors.py`,
+`Tests/run-settings-ui-wording.py` and `Tests/run-settings-product-shell.py` check them.
 
 - `DocumentIcons/`: Icon sets for the document icons in
   `Resources/DocumentIcons/` (`IconsTeX.icns`, `IconsPDF.icns`).
