@@ -43,6 +43,10 @@ done
 failed=0
 for job in $jobs; do wait "$job" || failed=1; done
 [ "$failed" = 0 ] || exit 1
+# A color no longer in the sources does not stay in a folder built earlier.
+for old in "$destination"/*.app; do
+    [ ! -d "$old" ] || [ -d "$work/$(basename "$old")" ] || rm -rf "$old"
+done
 for bundle in "$work"/*.app; do
     ditto "$bundle" "$destination/$(basename "$bundle")"
 done

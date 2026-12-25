@@ -83,6 +83,7 @@ def difference(a, b):
 with tempfile.TemporaryDirectory(prefix='texshop-dock-colors-') as temporary, forgotten_icons(temporary):
     work = Path(temporary)
     # A relative source folder too: actool works in a process that does not know the current folder.
+    (work/'made/retired.app/Contents').mkdir(parents=True)
     subprocess.run([str(script), 'Artwork/DockIconColors', str(work/'made'), '14.6', 'org.texshop.tests'], cwd=root, check=True)
     check(work/'made', 'org.texshop.tests')
     # macOS crosses out the icon of an application it cannot open: ours must look like that of a real application,
