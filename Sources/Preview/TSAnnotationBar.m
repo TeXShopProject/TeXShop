@@ -567,6 +567,8 @@ static BOOL TSIsSharedPanel(NSWindow *window)
         [self attachToPane:pane];
         return;
     }
+    // Taken from over a pane, the view still has its place and width there: the title bar would keep them.
+    self.view.frame = NSMakeRect(0, 0, NSWidth(window.frame), TSAnnotationBarHeight);
     [window addTitlebarAccessoryViewController:self];
     // While the bar is shown the window is at least as wide as the narrowest bar. Only the
     // width is changed: AppKit works out the height of the minimum size with the bar itself.

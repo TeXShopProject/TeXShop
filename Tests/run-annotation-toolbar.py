@@ -85,6 +85,7 @@ MUTATIONS = {
     'close-discards-text': ('TSDocument-AnnotationBar.m', '    [_annotationBar.textPopover commitBeforeSaving];\n    [self setAnnotationEditMode:NO];\n', '    [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n    [self setAnnotationEditMode:NO];\n'),
     'bar-spans-one-window': ('TSDocument-AnnotationBar.m',
         '    return side.window == [self fullSplitWindow] ? side : nil;\n', '    return nil;\n'),
+    'place-of-the-pane-kept': ('TSAnnotationBar.m', '    self.view.frame = NSMakeRect(0, 0, NSWidth(window.frame), TSAnnotationBarHeight);\n', ''),
     'no-pane-band': ('TSAnnotationBar.m', '    TSDocumentWindowSetPaneBand(pane, TSAnnotationBarHeight);\n', ''),
     'band-stays': ('TSAnnotationBar.m', '        TSDocumentWindowSetPaneBand(pane, 0);\n', ''),
     'narrow-pane-clips': ('TSAnnotationBar.m',
@@ -695,6 +696,10 @@ static void TestEditModeAndTargets(void) {
     [document annotationBarFollowWindowChange];
     Check(bar.attachedWindow == preview && bar.attachedPane == nil && [preview.titlebarAccessoryViewControllers containsObject:bar],
           @"the bar moves back to the Preview window, under its toolbar");
+    // The buttons are in its band again: over the side the bar was elsewhere, and narrower.
+    [preview layoutIfNeeded];
+    NSRect bandFrame = [bar.view.superview convertRect:bar.view.superview.bounds toView:nil], closeFrame = [bar.closeButton convertRect:bar.closeButton.bounds toView:nil];
+    Check(NSContainsRect(bandFrame, closeFrame) && NSMaxX(bandFrame) - NSMaxX(closeFrame) < 20, @"back in the Preview window, the buttons are in the bar, as wide as the window");
     Check(left.additionalSafeAreaInsets.top == 0 && right.additionalSafeAreaInsets.top == 0 && TSDocumentWindowPaneBand(first) == 0,
           @"the band goes with the bar");
 
