@@ -485,7 +485,7 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
             BOOL hadText = annotation.contents != nil;
             annotation.contents = [_textView.string copy];
             // PDFKit makes the icon of a first text only when the annotation comes to the page.
-            if (!hadText)
+            if (!hadText && [TSAnnotationTextPopover isComment:annotation])
                 TSAnnotationPutOnPageAgain(annotation);
         }
         if (!_note)

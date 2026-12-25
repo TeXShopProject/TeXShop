@@ -19,8 +19,9 @@ MUTATIONS = {
     'by-place-only': (KIT, 'if ([icons count] == [comments count])', 'if (NO)'),
     'order-against-place': (KIT, 'if (annotation != inOrder && distanceOf(annotation) <= 0.5)', 'if (NO)'),
     'moved-is-unsure': (KIT, 'if (annotation != inOrder && distanceOf(annotation) <= 0.5)', 'if (annotation != inOrder)'),
-    'first-text-keeps-icons': (POPOVER, '            if (!hadText)\n                TSAnnotationPutOnPageAgain(annotation);\n', ''),
-    'undone-text-keeps-icons': (HISTORY, '    if (hadText != (record.annotation.contents != nil))\n        TSAnnotationPutOnPageAgain(record.annotation);\n', ''),
+    'first-text-keeps-icons': (POPOVER, '            if (!hadText && [TSAnnotationTextPopover isComment:annotation])\n                TSAnnotationPutOnPageAgain(annotation);\n', ''),
+    'undone-text-keeps-icons': (HISTORY, '    if (TSIsMarkup(record.annotation) && hadText != (record.annotation.contents != nil))\n        TSAnnotationPutOnPageAgain(record.annotation);\n', ''),
+    'first-text-of-a-note-moves-icons': (POPOVER, 'if (!hadText && [TSAnnotationTextPopover isComment:annotation])', 'if (!hadText)'),
     'popup-left-on-page': (HISTORY, '    if (popup != nil && [order indexOfObjectIdenticalTo:popup] != NSNotFound)\n        [page removeAnnotation:popup];\n    [page', '    [page'),
     'icon-made-again-is-another': (KIT, '_pressedOnIcon ? icon != nil && [self commentOfIcon: icon] == note', '_pressedOnIcon ? icon != nil && icon == pressedIcon',
                                   '- (BOOL)noteMouseDown: (NSEvent *)theEvent\n{', 'static __weak NSImageView *pressedIcon;\n- (BOOL)noteMouseDown: (NSEvent *)theEvent\n{',
@@ -629,6 +630,19 @@ int main(int argc, const char **argv) { @autoreleasepool {
         [view noteMouseUp:press(NSEventTypeLeftMouseUp)];
         Check(![[NSSet setWithArray:old] intersectsSet:[NSSet setWithArray:iconsIn()]] && owner.read.count == count + 1 && owner.read.lastObject == marks[other], @"an icon made again while the mouse is down is still that of its comment");
     }
+    // A first text of a note leaves the icons alone, also that of a comment that was moved.
+    show([[PDFDocument alloc] initWithData:[pdfOf(first) dataUsingEncoding:NSISOLatin1StringEncoding]]);
+    marks = [sheet.annotations copy];
+    view->undo = [NSUndoManager new];
+    PDFAnnotation *emptyNote = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(100, 200, 24, 24) forType:PDFAnnotationSubtypeText withProperties:nil];
+    [sheet addAnnotation:emptyNote];
+    TSAnnotationArrangePage(sheet, [@[emptyNote] arrayByAddingObjectsFromArray:marks]);
+    marks[2].bounds = NSOffsetRect(marks[2].bounds, 40, 0);
+    settle();
+    Check(emptyNote.contents == nil, @"a note without a text");
+    NSArray<NSImageView *> *iconsBefore = iconsIn();
+    write(emptyNote, @"note");
+    Check([emptyNote.contents isEqualToString:@"note"] && [iconsIn() isEqualToArray:iconsBefore], @"a first text of a note leaves the icons alone");
     // As many icons as told, but not of the same comments: neither is sure.
     show([[PDFDocument alloc] initWithData:[pdfOf(first) dataUsingEncoding:NSISOLatin1StringEncoding]]);
     marks = [sheet.annotations copy];

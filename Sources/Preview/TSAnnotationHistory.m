@@ -493,7 +493,7 @@ static void TSApplyChange(TSAnnotationChange *record, BOOL after)
         return;
     BOOL hadText = record.annotation.contents != nil;
     [(after ? record.after : record.before) applyToAnnotation:record.annotation];
-    if (hadText != (record.annotation.contents != nil))
+    if (TSIsMarkup(record.annotation) && hadText != (record.annotation.contents != nil))
         TSAnnotationPutOnPageAgain(record.annotation);
     if (record.before.styledText != nil)
         TSSetStyledText(record.annotation, after ? nil : record.before.styledText);
