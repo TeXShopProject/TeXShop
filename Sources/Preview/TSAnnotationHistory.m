@@ -124,8 +124,16 @@ void TSAnnotationReadStyledTexts(PDFPage *page)
     CGPDFArrayRef inPDF = NULL;
     if (dictionary == NULL || !CGPDFDictionaryGetArray(dictionary, "Annots", &inPDF))
         return;
-    NSIndexSet *all = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, CGPDFArrayGetCount(inPDF))];
-    NSArray<PDFAnnotation *> *annotations = [page.annotations copy];
+    // Only the text of these can be changed here; a page may have thousands of others.
+    NSArray<NSString *> *types = @[@"Text", @"FreeText"];
+    NSIndexSet *all = [[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, CGPDFArrayGetCount(inPDF))]
+        indexesPassingTest:^BOOL(NSUInteger index, BOOL *stop) {
+            CGPDFDictionaryRef each = NULL;
+            const char *type = NULL;
+            return CGPDFArrayGetDictionary(inPDF, index, &each) && CGPDFDictionaryGetName(each, "Subtype", &type) && [types containsObject:@(type)];
+        }];
+    NSArray<PDFAnnotation *> *annotations = [page.annotations filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(PDFAnnotation *annotation, NSDictionary *bindings) { return [types containsObject:annotation.type ?: @""]; }]];
     // Those of the PDF that each annotation may be: more than one where some are alike.
     NSMutableArray<NSIndexSet *> *alike = [NSMutableArray array];
     NSMutableIndexSet *left = [all mutableCopy];

@@ -21,6 +21,8 @@ MUTATIONS = {
     'double-click-closes': (KIT, '[theEvent clickCount] > 1 || ', ''),
     'double-click-is-outside': (POPOVER, ' && event.clickCount < 2', ''),
     'stays-while-scrolling': (POPOVER, '    if (readOnly)\n        [self followPlaceInView:view];\n', ''),
+    'closes-when-settling': (POPOVER, 'fabs(NSMinX(now) - NSMinX(_notePlace)) < 1', 'NO'),
+    'reads-without-window': (POPOVER, 'view.window == nil || ', ''),
     'styled-text-of-the-first': (HISTORY, '            index = [found indexGreaterThanIndex:index];\n', '            ;\n'),
     'styled-text-of-another': (HISTORY, 'found.count == 0 || found.count != together.count', 'found.count == 0'),
     'loss-counts-as-saved': (HISTORY, '        TSAnnotationNoteLoss(annotation.page.document);\n', '        ;\n'),
