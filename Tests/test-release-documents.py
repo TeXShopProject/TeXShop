@@ -99,7 +99,8 @@ class ReleaseDocuments(unittest.TestCase):
 
     def test_unsupported_markdown_is_rejected(self):
         for text in ('[site](texshop.app)', '[site](https://example.org/a%20b)', '*emphasis*', '_emphasis_',
-                     '**[site](https://texshop.app/)**', '- item\n  - nested',
+                     '**[site](https://texshop.app/)**', '  - nested', '- item\n    - nested', '- item\n  - nested\n    - deeper', '- item\n\n  - nested',
+                     '- item\n  - 1. ordered', '- item\n  - ### heading', '- item\n  - - deeper', '- 1. ordered', '- -\tdeeper', '- item\n  - 1.\tordered', '-\titem', '- # heading', '- > quote',
                      '### Subheading', '1. ordered', '> quote', '```code```',
                      '| a | b |', '<!-- hidden -->', '**unclosed', 'text  ',
                      'https://example.org/{unsafe}'):
@@ -113,6 +114,13 @@ class ReleaseDocuments(unittest.TestCase):
         self.assertEqual(
             documents.inline('From ddd3h in [PR #1](https://github.com/TeXShopProject/TeXShop/pull/1).'),
             r'From ddd3h in \href{https://github.com/TeXShopProject/TeXShop/pull/1}{PR \#1}.')
+
+    def test_a_list_inside_an_item(self):
+        begin, end = r'\begin{itemize}', r'\end{itemize}'
+        self.assertEqual(documents.markdown('- One\n  - A\n  - B\n- Two\n').split('\n'),
+                         [begin, r'\item One', begin, r'\item A', r'\item B', end, r'\item Two', end])
+        self.assertEqual(documents.markdown('- One\n  - A\n\nNext.').split('\n')[-5:],
+                         [end, end, '', 'Next.', ''])
 
     def test_lists_close_before_following_paragraph(self):
         result = documents.markdown('# TeXShop 6.00\n\n- One\n- Two\n\nNext paragraph.')

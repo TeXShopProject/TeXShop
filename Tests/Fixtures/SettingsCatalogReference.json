@@ -194,6 +194,7 @@
         "旧三角アイコン",
         "Retina版三角アイコン",
         "丸形アイコン",
+        "白枠",
         "現在のアイコン（標準）"
        ],
        "items": [
@@ -222,13 +223,19 @@
          ]
         },
         {
-         "title": "6.00–",
+         "title": "6.00–6.01",
+         "cells": [
+          "framed"
+         ]
+        },
+        {
+         "title": "6.02–",
          "cells": [
           "current"
          ]
         }
        ],
-       "selected": 4,
+       "selected": 5,
        "src": [
         "code:TSDockIconController"
        ]

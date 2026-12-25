@@ -50,10 +50,10 @@
     for (NSView *candidate in body.arrangedSubviews) if ([candidate.identifier isEqual:@"group.general.6"]) group=(TSSettingsGroupView *)candidate;
     if (group == nil) return;
     NSMutableArray<NSView *> *options = [NSMutableArray array];
-    NSArray *titles = @[@"Original", @"Classic Triangle", @"Retina Triangle", @"Classic Circle", @"Current (Default)"];
-    NSArray *details = @[@"Before 1.0", @"1.0–3.13", @"3.14–3.38", @"3.39–5.58", @"6.00–"];
+    NSArray<NSString *> *titles = TSDockIconTitles();
+    NSArray<NSString *> *details = TSDockIconVersions();
     NSArray<NSString *> *years = TSDockIconYears();
-    for (NSInteger index = 0; index < 5; index++) {
+    for (NSInteger index = 0; index < (NSInteger)titles.count; index++) {
         NSString *label = [self text:titles[index]];
         NSString *tip = [NSString stringWithFormat:@"%@ — %@", label, [self text:details[index]]];
         // A picture that cannot be read (a damaged copy of TeXShop) leaves an empty button, not a Settings that cannot open.

@@ -3,7 +3,7 @@
 
 macOS 26 and later cut an Icon Composer icon to its own rounded shape. Its corners are
 not circular arcs, so a frame drawn with circular corners looks narrower at the corners.
-This script exports Artwork/TeXShop.icon with Icon Composer's ictool, reads the outer
+This script exports Artwork/TeXShop-6.01.icon with Icon Composer's ictool, reads the outer
 shape from the transparency of the export, and writes Artwork/Icon-mask-outline.json:
 the shape itself and the same shape moved inward by the white rim (48 units) and by the
 rim highlight (3 units), in the 1024-unit artwork canvas. Run it from the repository root
@@ -29,7 +29,7 @@ insets = {'mask': 0, 'field': 48, 'highlight': 3}
 
 with tempfile.TemporaryDirectory() as folder:
     export = Path(folder) / 'icon.png'
-    subprocess.run([ictool, str(root / 'Artwork/TeXShop.icon'), '--export-image', '--output-file', str(export),
+    subprocess.run([ictool, str(root / 'Artwork/TeXShop-6.01.icon'), '--export-image', '--output-file', str(export),
                     '--platform', 'macOS', '--rendition', 'Default', '--width', '1024', '--height', '1024',
                     '--scale', str(int(scale)), '--design-generation', generation], check=True, capture_output=True)
     alpha = np.array(Image.open(export).convert('RGBA'))[:, :, 3].astype(float) / 255
