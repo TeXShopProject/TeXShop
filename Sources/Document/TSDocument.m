@@ -5053,6 +5053,7 @@ if ( ! skipTextWindow) {
 
 	// A part of the Preview that gets another PDF drops the annotation text being edited for it.
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(annotationViewDocumentChanged:) name:PDFViewDocumentChangedNotification object:nil];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(annotationNoteStyleChanged:) name:NoteFontChangedNotification object:nil];
 
 	// register for notifications when the pdf window becomes key so we can remember which window was the frontmost.
 	[[NSNotificationCenter defaultCenter] addObserver:[TSWindowManager sharedInstance] selector:@selector(pdfWindowDidBecomeKey:) name:NSWindowDidBecomeKeyNotification object:self.pdfKitWindow];

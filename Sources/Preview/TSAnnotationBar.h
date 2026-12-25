@@ -14,6 +14,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @class TSAnnotationTextPopover;
+@class TSAnnotationNoteStyle;
 
 // The parts of the Preview answer with the annotation selected for editing, and take the
 // actions the bar sends them (MyPDFKitView-Annotations.m).
@@ -28,6 +29,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)annotationTextChanged:(PDFAnnotation *)annotation from:(TSAnnotationLook *)before content:(NSUInteger)contentBefore;
 // An annotation of the view's PDF is about to change: a drag still going on ends first.
 - (void)annotationWillChange;
+// The font and the colors notes are read and written in.
+- (nullable TSAnnotationNoteStyle *)annotationNoteStyle;
 - (void)strikeoutAnnotation:(nullable id)sender;
 - (void)highlightAnnotation:(nullable id)sender;
 - (void)underlineAnnotation:(nullable id)sender;

@@ -50,6 +50,7 @@ PROGRAM = r'''
 #import "TSLibraryRepair.h"
 #define REQUIRE(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); exit(1); } } while (0)
 NSString *ColorPath;
+static NSString * const TSThemeNoteTextKey = @"NoteText", * const TSThemeNoteBackgroundKey = @"NoteBackground";
 @interface TSColorSupport : NSObject
 + (instancetype)sharedInstance;
 - (NSColor *)opaqueColorForKey:(NSString *)theKey fromDictionary:(NSDictionary *)theDictionary isWindowDark:(BOOL)mode;

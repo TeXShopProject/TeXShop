@@ -2,8 +2,11 @@
 /*
  * TSAnnotationTextPopover.h
  *
- * Edits the text of a text annotation (FreeText) in a popover from the annotation
- * toolbar. The popover is bound to the annotation it was opened for, so its text
+ * Edits the text of a text annotation (FreeText) or of a note (Text, the Popup tool) in a
+ * popover from the annotation toolbar, and shows the text of a note for reading at its icon.
+ * PDFKit's own view of a note is not used (Issue #123): it is small, differs with macOS, stays
+ * on the page on some of them, and what is typed there goes past Undo and the unsaved state.
+ * The popover is bound to the annotation it was opened for, so its text
  * goes there or nowhere. When it closes is decided in one place (Issue #49 spec §3.6.3):
  * - something that makes the binding useless discards at once;
  * - a click outside the popover commits only after what the click started is over,
@@ -23,10 +26,24 @@ typedef NS_ENUM(NSInteger, TSAnnotationTextFinish) {
     TSAnnotationTextFinishOutsideClick,  // a click outside, once what it started is over
 };
 
+/// The size of the text in the popover, unless Settings has another one for notes.
+FOUNDATION_EXPORT CGFloat const TSAnnotationTextFontSize;
+
+/// How the text of a note is shown; the PDF holds the text alone.
+@interface TSAnnotationNoteStyle : NSObject
+- (instancetype)initWithFont:(NSFont *)font textColor:(NSColor *)textColor backgroundColor:(NSColor *)backgroundColor NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@property (nonatomic, strong, readonly) NSFont *font;
+@property (nonatomic, strong, readonly) NSColor *textColor;
+@property (nonatomic, strong, readonly) NSColor *backgroundColor;
+@end
+
 @interface TSAnnotationTextPopover : NSViewController
 
-/// YES for the annotations whose text the popover edits: text, and text with a background.
+/// YES for the annotations whose text the popover edits: text, text with a background, and notes.
 + (BOOL)canEditAnnotation:(nullable PDFAnnotation *)annotation;
+/// YES for a note: an icon on the page whose text is read by clicking it.
++ (BOOL)isNote:(nullable PDFAnnotation *)annotation;
 
 @property (nonatomic, readonly) BOOL shown;
 @property (nonatomic, weak, readonly, nullable) PDFView *boundView;
@@ -34,6 +51,11 @@ typedef NS_ENUM(NSInteger, TSAnnotationTextFinish) {
 
 /// Opens the popover under a control for the annotation selected in a view.
 - (void)showForAnnotation:(PDFAnnotation *)annotation inView:(PDFView *)view relativeToView:(NSView *)anchor;
+/// Opens the popover at the icon of a note, to read its text.
+- (void)showNoteForReading:(PDFAnnotation *)note inView:(PDFView *)view;
+@property (nonatomic, readonly) BOOL readOnly;
+/// The font of notes in Settings or the colors of the theme changed: an open note follows.
+- (void)updateNoteStyle;
 /// Closes the popover for a reason; only the first reason after it opened counts.
 - (void)finishWithReason:(TSAnnotationTextFinish)reason;
 

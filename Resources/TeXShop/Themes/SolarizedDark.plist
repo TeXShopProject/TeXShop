@@ -146,6 +146,20 @@
 		<real>0.5889999866485596</real>
 		<real>1</real>
 	</array>
+	<key>NoteBackground</key>
+	<array>
+		<real>0</real>
+		<real>0.1689999997615814</real>
+		<real>0.2119999974966049</real>
+		<integer>1</integer>
+	</array>
+	<key>NoteText</key>
+	<array>
+		<real>0.5139999985694885</real>
+		<real>0.5799999833106995</real>
+		<real>0.5889999866485596</real>
+		<integer>1</integer>
+	</array>
 	<key>PreviewAlpha</key>
 	<array>
 		<real>1</real>

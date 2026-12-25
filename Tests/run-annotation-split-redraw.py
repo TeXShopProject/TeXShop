@@ -99,6 +99,7 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import "TSAnnotationHistory.h"
 #import "TSAnnotationBar.h"
 #import "TSAnnotationTextPopover.h"
+#import "AnnotationToolMemoryFixture.h"
 #define ARROWMOD 0
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
@@ -119,6 +120,7 @@ static void LoggedRemove(PDFPage *self, SEL _cmd, PDFAnnotation *a) { [Log addOb
 - (BOOL)useFullSplitWindow { return NO; }
 - (NSWindow *)fullSplitWindow { return nil; }
 - (void)annotationWillBeRemoved:(PDFAnnotation *)annotation {}
+- (void)closeAnnotationNote {}
 @end
 static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 #define MyPDFKitView Probe
@@ -143,6 +145,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
     NSUInteger _dragContent;
     PDFAnnotation *_dragAnnotation;
     NSUInteger _dragEditContent;
+    PDFAnnotation *_pressedNote;
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;

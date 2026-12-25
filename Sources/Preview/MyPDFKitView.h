@@ -151,6 +151,10 @@
     NSUInteger      _dragContent;
     PDFAnnotation   *_dragAnnotation;
     NSUInteger      _dragEditContent;
+    // The note the mouse went down on: it opens when the mouse goes up on it, as a link does.
+    PDFAnnotation   *_pressedNote;
+    // It was open for reading then: the click only closes it.
+    BOOL            _pressedNoteWasOpen;
     BOOL            _resizing;
     BOOL           _resizeLineUsingEnd;
     BOOL            _resizeLineUsingStart;
@@ -508,6 +512,8 @@
 
 - (BOOL)annotationDrawPage: (PDFPage *)page;
 - (BOOL)annotationMouseDown: (NSEvent *)theEvent;
+- (BOOL)noteMouseDown: (NSEvent *)theEvent;
+- (BOOL)noteMouseUp: (NSEvent *)theEvent;
 - (BOOL)annotationMouseDragged: (NSEvent *)theEvent;
 - (BOOL)annotationMouseUp: (NSEvent *)theEvent;
 - (BOOL)annotationKeyDown: (NSEvent *)theEvent;

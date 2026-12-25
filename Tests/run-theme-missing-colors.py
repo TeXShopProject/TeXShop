@@ -51,6 +51,7 @@ PROGRAM = r'''
 #define REQUIRE(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL %s %d: %s\n", mode, __LINE__, #__VA_ARGS__); exit(1); } } while (0)
 static const char *mode = "";
 NSDictionary *liteColors, *darkColors;
+static NSString * const TSThemeNoteTextKey = @"NoteText", * const TSThemeNoteBackgroundKey = @"NoteBackground";
 @interface TSColorSupport : NSObject
 - (NSColor *)opaqueColorForKey:(NSString *)theKey fromDictionary:(NSDictionary *)theDictionary isWindowDark:(BOOL)mode;
 - (NSColor *)colorForKey:(NSString *)theKey fromDictionary:(NSDictionary *)theDictionary isWindowDark:(BOOL)mode;
@@ -191,6 +192,19 @@ int main(int argc, char **argv) { @autoreleasepool {
             REQUIRE([theme isEqual:before]);
         }
         printf("PASS: %s: a theme without its colors shows readable text in the source, the console, the log and the Experiment console, and the wells show the same colors\n", mode);
+    }
+    // The colors of notes (#123): those of the source in a theme made before them, their own in one that has them.
+    for (int dark = 0; dark <= 1; dark++) {
+        NSDictionary *older = @{@"EditorText": @[@0.9, @0.8, @0.7, @1], @"EditorBackground": @[@0.1, @0.2, @0.3, @0.5]};
+        for (NSDictionary *theme in @[older, @{}])
+            for (NSArray *pair in @[@[TSThemeNoteTextKey, @"EditorText"], @[TSThemeNoteBackgroundKey, @"EditorBackground"]]) {
+                REQUIRE([[colors opaqueColorForKey:pair[0] fromDictionary:theme isWindowDark:dark] isEqual:[colors opaqueColorForKey:pair[1] fromDictionary:theme isWindowDark:dark]]);
+                REQUIRE(SameRGB([colors colorForKey:pair[0] fromDictionary:theme isWindowDark:dark], [colors opaqueColorForKey:pair[1] fromDictionary:theme isWindowDark:dark]));
+            }
+        NSMutableDictionary *newer = [older mutableCopy];
+        newer[TSThemeNoteTextKey] = @[@1, @0, @0, @1]; newer[TSThemeNoteBackgroundKey] = @[@0, @0, @1, @1];
+        REQUIRE(SameRGB([colors opaqueColorForKey:TSThemeNoteTextKey fromDictionary:newer isWindowDark:dark], [NSColor colorWithRed:1 green:0 blue:0 alpha:1]));
+        REQUIRE(SameRGB([colors opaqueColorForKey:TSThemeNoteBackgroundKey fromDictionary:newer isWindowDark:dark], [NSColor colorWithRed:0 green:0 blue:1 alpha:1]));
     }
     // A theme that has lost one color of a pair, in a light and in a dark window (any theme can be used for either):
     // the missing one is chosen so that the text reads, and the color the theme still has is kept.

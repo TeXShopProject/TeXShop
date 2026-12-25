@@ -177,6 +177,8 @@ add(TSSettingsCategoryAppearance, @"settings.FoL-zy-obh", @"SettingsCategories",
 add(TSSettingsCategoryAppearance, @"settings.GBU-aF-4Dc", @"SettingsCategories", @"catalog.appearance.2.0.item.2", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryAppearance, @"settings.hCM-4U-XkM", @"SettingsCategories", @"catalog.appearance.2.0.item.3", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryAppearance, @"settings.cnt-Xt-iQF", @"SettingsCategories", @"catalog.appearance.2.0.item.3", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryAppearance, @"settings.note-text-color", @"SettingsCategories", @"catalog.appearance.2.0.item.4", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryAppearance, @"settings.note-background-color", @"SettingsCategories", @"catalog.appearance.2.0.item.4", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryAppearance, @"heading.group.appearance.3", @"SettingsCategories", @"group.appearance.3.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryAppearance, @"settings.Rp9-1a-atr", @"SettingsCategories", @"catalog.appearance.3.0.item.0", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryAppearance, @"settings.fIc-C1-M6K", @"SettingsCategories", @"catalog.appearance.3.0.item.1", TSSettingsSearchWeightLabel);
@@ -243,6 +245,7 @@ add(TSSettingsCategoryPreview, @"row.catalog.preview.0.5", @"SettingsCategories"
 add(TSSettingsCategoryPreview, @"row.catalog.preview.0.8", @"SettingsCategories", @"catalog.preview.0.8.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.0.10", @"SettingsCategories", @"catalog.preview.0.10.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.0.7", @"SettingsCategories", @"catalog.preview.0.7.title", TSSettingsSearchWeightLabel);
+add(TSSettingsCategoryPreview, @"row.catalog.preview.0.11", @"SettingsCategories", @"catalog.preview.0.11.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryPreview, @"heading.group.preview.2", @"SettingsCategories", @"group.preview.2.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.2.0", @"SettingsCategories", @"catalog.preview.2.0.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryPreview, @"row.catalog.preview.2.0", @"SettingsCategories", @"catalog.preview.2.0.note", TSSettingsSearchWeightDescription);
@@ -339,6 +342,8 @@ add(TSSettingsCategoryUpdates, @"row.catalog.updates.2.0", @"SettingsCategories"
 add(TSSettingsCategoryEditor, @"row.catalog.editor.0.0", @"SettingsSource", @"872.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.0.0", @"SettingsSource", @"document-font-default-cell.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryConsole, @"row.catalog.console.0.0", @"SettingsConsole", @"906.title", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryPreview, @"row.catalog.preview.0.11", @"SettingsConsole", @"906.title", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryPreview, @"row.catalog.preview.0.11", @"SettingsSource", @"document-font-default-cell.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryConsole, @"row.catalog.console.1.1", @"SettingsConsole", @"765.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryConsole, @"row.catalog.console.1.1", @"SettingsConsole", @"766.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryConsole, @"row.catalog.console.1.0", @"SettingsConsole", @"830.title", TSSettingsSearchWeightChoice);
@@ -504,10 +509,12 @@ add(TSSettingsCategorySpelling, @"row.catalog.spelling.0.2", @"Localizable", @"A
 add(TSSettingsCategoryAppearance, @"settings.L8Q-Ov-EVr", @"SettingsCategories", @"catalog.appearance.2.0.column.0", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"settings.Kx3-n3-dsv", @"SettingsCategories", @"catalog.appearance.2.0.column.0", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"settings.FoL-zy-obh", @"SettingsCategories", @"catalog.appearance.2.0.column.0", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryAppearance, @"settings.note-text-color", @"SettingsCategories", @"catalog.appearance.2.0.column.0", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"settings.0fE-JX-Dl8", @"SettingsCategories", @"catalog.appearance.2.0.column.1", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"settings.ooP-O9-ggT", @"SettingsCategories", @"catalog.appearance.2.0.column.1", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"settings.GBU-aF-4Dc", @"SettingsCategories", @"catalog.appearance.2.0.column.1", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"settings.hCM-4U-XkM", @"SettingsCategories", @"catalog.appearance.2.0.column.1", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryAppearance, @"settings.note-background-color", @"SettingsCategories", @"catalog.appearance.2.0.column.1", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"settings.hCM-4U-XkM", @"SettingsCategories", @"catalog.appearance.2.0.item.3.heading.1", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"settings.2U5-cN-QJw", @"SettingsCategories", @"catalog.appearance.2.0.column.2", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryAppearance, @"settings.c9R-58-ggg", @"SettingsCategories", @"catalog.appearance.2.0.column.2", TSSettingsSearchWeightChoice);

@@ -75,6 +75,7 @@ methods = '\n'.join([
     method(view, '- (void)removeDarkModeInversionFilter'),
     method(view, '- (void)updateDarkModeInversion'),
     method(view, '- (NSInteger)previewAppearanceMode'),
+    method(view, '- (BOOL)themeIsDark'),
     method(view, '- (void)updatePreviewPaperColor'),
     method(view, '- (void)updateDrawerAppearance'),
     method(view, '- (void)previewDrawerWillOpen:(NSNotification *)notification'),
@@ -125,8 +126,11 @@ static NSDictionary *liteColors, *darkColors;
 @property (strong) NSNumber *ownAppearance;  // the Appearance of a document with a theme of its own
 - (NSDictionary *)themeColorsForDark:(BOOL)dark;
 - (NSInteger)previewAppearanceMode;
+@property NSInteger noteStyles;
+- (void)annotationNoteStyleChanged:(NSNotification *)notification;
 @end
 @implementation DocumentFixture
+- (void)annotationNoteStyleChanged:(NSNotification *)notification { self.noteStyles++; }
 - (NSDictionary *)themeColorsForDark:(BOOL)dark { return self.ownTheme ?: (dark ? darkColors : liteColors); }
 - (NSInteger)previewAppearanceMode { return self.ownAppearance ? self.ownAppearance.integerValue : [SUD integerForKey:TSPreviewAppearanceModeKey]; }
 @end
@@ -146,6 +150,7 @@ static NSDictionary *liteColors, *darkColors;
 @property (strong) DocumentFixture *myDocument;
 @property NSInteger redraws;
 @property (atomic, strong, readonly) NSColor *previewPaperColor;
+- (BOOL)themeIsDark;
 - (void)updatePreviewPaperColor;
 - (void)updateDarkModeInversion;
 - (void)previewDrawerWillOpen:(NSNotification *)notification;

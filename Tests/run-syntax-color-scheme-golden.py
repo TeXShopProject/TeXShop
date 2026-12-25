@@ -99,6 +99,7 @@ BOOL atLeastMojave = YES;
 NSDictionary *liteColors, *darkColors;
 NSColor *PreviewBackgroundColor;
 
+static NSString * const TSThemeNoteTextKey = @"NoteText", * const TSThemeNoteBackgroundKey = @"NoteBackground";
 @interface TSColorSupport : NSObject
 @end
 @implementation TSColorSupport

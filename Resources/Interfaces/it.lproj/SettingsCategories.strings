@@ -205,6 +205,7 @@
 "catalog.appearance.2.0.item.2" = "Log";
 "catalog.appearance.2.0.item.3" = "Anteprima";
 "catalog.appearance.2.0.item.3.heading.1" = "Pagine chiare";
+"catalog.appearance.2.0.item.4" = "Annotazioni popup";
 "group.appearance.3.title" = "Sorgente";
 "catalog.appearance.3.0.item.0" = "Inserimento";
 "catalog.appearance.3.0.item.1" = "Lampeggio";
@@ -266,6 +267,7 @@
 "catalog.preview.0.8.title" = "Mostra il numero di pagina nei popup dei collegamenti";
 "catalog.preview.0.10.title" = "Trasforma in collegamenti gli URL, i numeri di telefono ecc. nel testo";
 "catalog.preview.0.7.title" = "Mantieni ingrandimento, vista documento e divisione passando a tutto schermo";
+"catalog.preview.0.11.title" = "Font delle annotazioni popup";
 "catalog.preview.1.0.title" = "Direzione delle pagine";
 "catalog.preview.1.1.title" = "Mostra la prima pagina da sola come copertina";
 "catalog.preview.1.2.title" = "Per «Direzione delle pagine» e «Mostra la prima pagina da sola come copertina» hanno precedenza i commenti speciali; per «Direzione delle pagine», anche la direzione di lettura del PDF.";

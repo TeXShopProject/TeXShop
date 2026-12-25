@@ -112,6 +112,7 @@
     }
     _annotationEditMode = on;
     if (on) {
+        [self closeAnnotationNote];
         // Edit mode is shown and left with the bar.
         if (_annotationBar.attachedWindow == nil)
             [self showAnnotationBar];
@@ -180,10 +181,38 @@
     [_annotationBar editText:sender];
 }
 
+#pragma mark Reading a note
+
+- (void)showAnnotationNote:(PDFAnnotation *)note inView:(PDFView *)view
+{
+    if (_annotationEditMode || note == nil || view == nil)
+        return;
+    if (_annotationReader == nil)
+        _annotationReader = [[TSAnnotationTextPopover alloc] init];
+    [_annotationReader showNoteForReading:note inView:view];
+}
+
+- (BOOL)annotationNoteIsOpen:(PDFAnnotation *)note
+{
+    return note != nil && _annotationReader.shown && _annotationReader.boundAnnotation == note;
+}
+
+- (void)closeAnnotationNote
+{
+    [_annotationReader finishWithReason:TSAnnotationTextFinishDiscard];
+}
+
+- (void)annotationNoteStyleChanged:(NSNotification *)notification
+{
+    [_annotationReader updateNoteStyle];
+    [_annotationBar.textPopover updateNoteStyle];
+}
+
 #pragma mark Following the windows
 
 - (void)annotationBarFollowWindowChange
 {
+    [self closeAnnotationNote];
     TSAnnotationBar *bar = _annotationBar;
     NSWindow *old = bar.attachedWindow;
     if (old == nil)
@@ -219,6 +248,7 @@
 - (void)annotationPartWillCollapse:(PDFView *)view
 {
     [_annotationBar.textPopover discardIfBoundToView:view];
+    [_annotationReader discardIfBoundToView:view];
 }
 
 - (BOOL)annotationTextPending
@@ -234,14 +264,17 @@
 - (void)annotationWillBeRemoved:(PDFAnnotation *)annotation
 {
     [_annotationBar.textPopover discardIfBoundToAnnotation:annotation];
+    [_annotationReader discardIfBoundToAnnotation:annotation];
 }
 
 // A part of the Preview got another PDF, as after typesetting: the text being edited is dropped.
 - (void)annotationViewDocumentChanged:(NSNotification *)notification
 {
     id view = notification.object;
-    if ([view isKindOfClass:PDFView.class] && [self annotationViewBelongsToHost:view])
+    if ([view isKindOfClass:PDFView.class] && [self annotationViewBelongsToHost:view]) {
         [_annotationBar.textPopover discardIfBoundToView:(PDFView *)view];
+        [_annotationReader discardIfBoundToView:(PDFView *)view];
+    }
 }
 
 #pragma mark Keeping the Preview in place (spec §3.8)

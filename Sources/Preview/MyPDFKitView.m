@@ -69,6 +69,9 @@
 #import "TSFullSplitWindow.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSColorSupport.h"
+#import "TSFontSupport.h"
+#import "TSAnnotationBar.h"
+#import "TSAnnotationTextPopover.h"
 #import "TSPreviewAppearance.h"  // added by Terada
 #import "TSPreviewWindowFocus.h"
 #import "TSPreviewSplitDivider.h"
@@ -5633,6 +5636,13 @@ if (self.myDocument.useConTeXtSyncParser)
 - (void) mouseDownKeepingPinnedLinkPreview: (NSEvent *) theEvent
 {
     
+    // A note is read, or with Option in edit mode written, in TeXShop's own popover (#123).
+    if ([self noteMouseDown: theEvent])
+    {
+        [[self window] makeFirstResponder: self];
+        return;
+    }
+
     if ([self annotationMouseDown: theEvent])
     {
         // As a click on the page does below: Delete and Undo then work on the annotation, not on the
@@ -6660,6 +6670,9 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 - (void) mouseDragged: (NSEvent *) theEvent
 {
     
+    if (_pressedNote != nil)
+        return;
+
     if ([self annotationMouseDragged: theEvent])
        return;
     
@@ -6754,6 +6767,9 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 - (void) mouseUp: (NSEvent *) theEvent
 {
     
+    if ([self noteMouseUp: theEvent])
+        return;
+
     if ([self annotationMouseUp: theEvent])
         return;
    
@@ -10620,16 +10636,33 @@ else
     return self.myDocument ? [self.myDocument previewAppearanceMode] : [SUD integerForKey:TSPreviewAppearanceModeKey];
 }
 
-- (void)updatePreviewPaperColor
+// Full screen forces a dark window. The colors of the theme still follow the system and the
+// Appearance menu, so a light page is not recoloured by that window.
+- (BOOL)themeIsDark
 {
-    if (!_pdfViewReady) return;
-    // Full screen forces a dark window. The paper still follows the system and the
-    // Appearance menu, so a light page is not recoloured by that window.
     NSAppearance *choosing = self.effectiveAppearance;
     if (objc_getAssociatedObject(self.window, TSPreviewFullScreenDarkKey) != nil)
         choosing = NSApp.effectiveAppearance;
-    BOOL dark = [[choosing bestMatchFromAppearancesWithNames:
+    return [[choosing bestMatchFromAppearancesWithNames:
         @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqualToString:NSAppearanceNameDarkAqua];
+}
+
+// The font of notes in Settings, and the colors of notes in the theme of the document (#123).
+- (TSAnnotationNoteStyle *)annotationNoteStyle
+{
+    BOOL dark = [self themeIsDark];
+    NSDictionary *theme = self.myDocument ? [self.myDocument themeColorsForDark:dark] : (dark ? darkColors : liteColors);
+    TSColorSupport *colors = [TSColorSupport sharedInstance];
+    return [[TSAnnotationNoteStyle alloc] initWithFont:TSNoteFontFromDefaults(SUD, NoteFontNameKey, NoteFontSizeKey)
+                                             textColor:[colors opaqueColorForKey:TSThemeNoteTextKey fromDictionary:theme isWindowDark:dark]
+                                       backgroundColor:[colors opaqueColorForKey:TSThemeNoteBackgroundKey fromDictionary:theme isWindowDark:dark]];
+}
+
+- (void)updatePreviewPaperColor
+{
+    if (!_pdfViewReady) return;
+    [self.myDocument annotationNoteStyleChanged:nil];
+    BOOL dark = [self themeIsDark];
     // The theme of the document's windows (Source › Theme), or that of Settings.
     NSDictionary *theme = self.myDocument ? [self.myDocument themeColorsForDark:dark] : (dark ? darkColors : liteColors);
     NSColor *themeColor = [[TSColorSupport sharedInstance] opaqueColorForKey:@"PreviewBackground"

@@ -25,6 +25,31 @@ static inline NSFont *TSConsoleFontFromDefaults(NSUserDefaults *defaults, NSStri
     return TSFontNamed([defaults objectForKey:nameKey], size, fallback);
 }
 
+// The font notes of a PDF are read and written in: the one of the settings, or the system font, which is the
+// default. Its name is not kept in the settings then, as AppKit does not give system fonts by name.
+static const CGFloat TSDefaultNoteFontSize = 15.0;
+
+static inline NSFont *TSNoteFontFromDefaults(NSUserDefaults *defaults, NSString *nameKey, NSString *sizeKey)
+{
+    CGFloat size = [defaults floatForKey:sizeKey];
+    if (!(size > 0) || !isfinite(size)) size = TSDefaultNoteFontSize;
+    size = MIN(MAX(size, 1.0), 288.0);
+    return TSFontNamed([defaults objectForKey:nameKey], size, [NSFont systemFontOfSize:size]);
+}
+
+// Whether `font` is the system font in its regular face.
+static inline BOOL TSIsSystemFont(NSFont *font)
+{
+    return [font.fontName isEqualToString:[NSFont systemFontOfSize:font.pointSize].fontName];
+}
+
+// The name of `font` in Settings: the display name of the system font may begin with a dot.
+static inline NSString *TSNoteFontDisplayName(NSFont *font)
+{
+    NSString *name = font.displayName ?: font.fontName;
+    return TSIsSystemFont(font) && [name hasPrefix:@"."] ? @"San Francisco" : name;
+}
+
 // The object archived with NSArchiver in settings data, when it is of `expected` class; nil for anything else.
 static inline id _Nullable TSUnarchivedObject(id _Nullable data, Class expected)
 {

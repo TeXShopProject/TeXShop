@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""A click on a note of a PDF opens it in TeXShop's own popover, to read or, with Option in edit mode, to write (#123).
+
+Compiles the production -noteAtPoint:, -noteMouseDown:, -noteMouseUp: and TSAnnotationTextPopover. No window is shown.
+--mutation NAME breaks the production code in one place: the test must then fail."""
+import argparse, pathlib, subprocess, sys, tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+KIT, POPOVER = 'kit', 'popover'
+MUTATIONS = {
+    'textkit2': (POPOVER, '[NSTextView textViewUsingTextLayoutManager:NO]', '[NSTextView textViewUsingTextLayoutManager:YES]'),
+    'command-opens': (KIT, '(NSEventModifierFlagCommand | NSEventModifierFlagControl)', '(NSEventModifierFlagControl)'),
+    'control-opens': (KIT, '(NSEventModifierFlagCommand | NSEventModifierFlagControl)', '(NSEventModifierFlagCommand)'),
+    'edit-click-opens': (KIT, '    if (_editMode && ! ([theEvent modifierFlags] & NSEventModifierFlagOption))\n        return NO;\n', ''),
+    'bottom-first': (KIT, '[[page annotations] reverseObjectEnumerator]', '[page annotations]'),
+    'released-elsewhere': (KIT, '_pressedNoteWasOpen || [self noteAtPoint: [self convertPoint: [theEvent locationInWindow] fromView: nil]] != note', '_pressedNoteWasOpen'),
+    'second-click-reopens': (KIT, '_pressedNoteWasOpen || ', ''),
+    'any-annotation': (KIT, '[TSAnnotationTextPopover isNote: annotation] && ', ''),
+    'reading-writes': (POPOVER, '    if (_readOnly)\n        return NO;\n', ''),
+    'reading-editable': (POPOVER, '    _textView.editable = !readOnly;', '    _textView.editable = YES;'),
+    'styled-text-stays': (POPOVER, '            [annotation removeValueForAnnotationKey:(PDFAnnotationKey)@"/RC"];\n', ''),
+    'note-alignment': (POPOVER, '        if (!_note)\n            annotation.alignment', '        annotation.alignment'),
+    'system-style': (POPOVER, 'style.font ?: ', ''),
+    'style-not-live': (POPOVER, '    if (self.shown && _note)\n        [self updateStyle];\n', ''),
+}
+PROGRAM = r'''
+#import <Cocoa/Cocoa.h>
+#import <Quartz/Quartz.h>
+#import "TestAppKitIsolation.h"
+#import "TSAnnotationBar.h"
+#import "TSAnnotationGuard.h"
+#import "TSAnnotationHistory.h"
+#import "TSAnnotationTextPopover.h"
+static int failures;
+static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
+@interface Owner : NSObject
+@property (strong) PDFAnnotation *open;
+@property (strong) NSMutableArray<PDFAnnotation *> *read;
+@property NSInteger edits;
+@end
+@implementation Owner
+- (BOOL)annotationNoteIsOpen:(PDFAnnotation *)note { return note == self.open; }
+- (void)showAnnotationNote:(PDFAnnotation *)note inView:(PDFView *)view { [self.read addObject:note]; }
+- (void)editAnnotationText:(id)sender { self.edits++; }
+@end
+@interface Probe : PDFView <TSAnnotationSelecting> {
+@public
+    PDFAnnotation *_pressedNote, *_activeAnnotation;
+    BOOL _pressedNoteWasOpen, _editMode, _mouseDownInAnnotation;
+    TSAnnotationNoteStyle *style;
+    BOOL locked;
+}
+@property (strong) Owner *myDocument;
+@end
+@interface LockedDocument : PDFDocument
+@property BOOL pretendsLocked;
+@end
+@implementation LockedDocument
+- (BOOL)isLocked { return self.pretendsLocked || [super isLocked]; }
+@end
+@implementation Probe
+- (PDFAnnotation *)selectedAnnotationForEditing { return _activeAnnotation; }
+- (BOOL)annotationCanBeSelected:(PDFAnnotation *)a { return ![a.type isEqualToString:@"Popup"]; }
+- (void)endAnnotationDrag {}
+- (void)selectAnnotation:(PDFAnnotation *)a { _activeAnnotation = a; }
+- (TSAnnotationNoteStyle *)annotationNoteStyle { return style; }
+@@METHODS@@
+@end
+static PDFAnnotation *Make(PDFPage *page, NSString *type, NSRect bounds, NSString *text) {
+    PDFAnnotation *a = [[PDFAnnotation alloc] initWithBounds:bounds forType:(PDFAnnotationSubtype)type withProperties:nil];
+    a.contents = text;
+    [page addAnnotation:a];
+    return a;
+}
+static BOOL Click(Probe *view, PDFPage *page, NSPoint down, NSPoint up, NSEventModifierFlags flags) {
+    NSPoint d = [view convertPoint:[view convertPoint:down fromPage:page] toView:nil], u = [view convertPoint:[view convertPoint:up fromPage:page] toView:nil];
+    NSInteger number = view.window.windowNumber;
+    BOOL taken = [view noteMouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:d modifierFlags:flags timestamp:0 windowNumber:number context:nil eventNumber:1 clickCount:1 pressure:1]];
+    BOOL tookUp = [view noteMouseUp:[NSEvent mouseEventWithType:NSEventTypeLeftMouseUp location:u modifierFlags:flags timestamp:0 windowNumber:number context:nil eventNumber:1 clickCount:1 pressure:0]];
+    Check(taken == tookUp, @"what takes the press takes the release");
+    return taken;
+}
+int main(int argc, const char **argv) { @autoreleasepool {
+    [NSApplication sharedApplication];
+    LockedDocument *pdf = [LockedDocument new];
+    [pdf insertPage:[PDFPage new] atIndex:0];
+    PDFPage *page = [pdf pageAtIndex:0];
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 700, 900) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    window.releasedWhenClosed = NO;
+    Probe *view = [[Probe alloc] initWithFrame:NSMakeRect(0, 0, 700, 900)];
+    view.document = pdf; view.autoScales = NO; view.scaleFactor = 1; view.myDocument = [Owner new]; view.myDocument.read = [NSMutableArray array];
+    [window.contentView addSubview:view];
+    [view layoutDocumentView];
+    PDFAnnotation *below = Make(page, PDFAnnotationSubtypeText, NSMakeRect(100, 500, 24, 24), @"below");
+    PDFAnnotation *above = Make(page, PDFAnnotationSubtypeText, NSMakeRect(110, 500, 24, 24), @"above");
+    Make(page, PDFAnnotationSubtypeSquare, NSMakeRect(300, 500, 40, 40), @"square");
+    NSPoint both = NSMakePoint(117, 512), one = NSMakePoint(104, 512), nothing = NSMakePoint(200, 300);
+    Owner *owner = view.myDocument;
+
+    // Reading.
+    Check(Click(view, page, one, one, 0) && owner.read.lastObject == below, @"a click opens the note");
+    Check(Click(view, page, both, both, 0) && owner.read.lastObject == above, @"where two overlap, the one drawn last");
+    NSUInteger count = owner.read.count;
+    Check(!Click(view, page, nothing, nothing, 0), @"a click beside the notes is the PDF's");
+    Check(!Click(view, page, NSMakePoint(320, 520), NSMakePoint(320, 520), 0), @"a click on another annotation is the PDF's");
+    Check(!Click(view, page, one, one, NSEventModifierFlagCommand), @"a Command-click syncs with the source");
+    Check(!Click(view, page, one, one, NSEventModifierFlagControl), @"a Control-click opens the contextual menu");
+    Check(Click(view, page, one, nothing, 0) && owner.read.count == count, @"released beside the note, it stays closed");
+    owner.open = below;
+    Check(Click(view, page, one, one, 0) && owner.read.count == count, @"a click on the open note only closes it");
+    owner.open = nil;
+    pdf.pretendsLocked = YES;
+    Check(!Click(view, page, one, one, 0), @"a locked PDF opens no note");
+    pdf.pretendsLocked = NO;
+
+    // Edit mode.
+    view->_editMode = YES;
+    Check(!Click(view, page, one, one, 0), @"in edit mode a click selects and moves");
+    Check(Click(view, page, one, one, NSEventModifierFlagOption) && owner.edits == 1 && view->_activeAnnotation == below && owner.read.count == count, @"an Option-click writes the note");
+
+    // The popover, in the font of Settings and the colors of the theme.
+    view->style = [[TSAnnotationNoteStyle alloc] initWithFont:[NSFont fontWithName:@"Helvetica" size:19] textColor:NSColor.yellowColor backgroundColor:NSColor.blackColor];
+    TSAnnotationTextPopover *popover = [TSAnnotationTextPopover new];
+    [popover showNoteForReading:below inView:view];
+    Check(popover.shown && popover.readOnly && !popover.textView.editable && popover.textView.selectable && [popover.textView.string isEqualToString:@"below"], @"a note is read, not written");
+    Check(!popover.textView.textLayoutManager, @"a note uses TextKit 1");
+    Check(popover.okButton.hidden && popover.alignmentControl.hidden, @"reading shows the text alone");
+    Check([popover.textView.font.fontName isEqualToString:@"Helvetica"] && popover.textView.font.pointSize == 19, @"the font of Settings");
+    Check([popover.textView.textColor isEqual:NSColor.yellowColor] && [popover.textView.backgroundColor isEqual:NSColor.blackColor], @"the colors of the theme");
+    view->style = [[TSAnnotationNoteStyle alloc] initWithFont:[NSFont fontWithName:@"Courier" size:12] textColor:NSColor.redColor backgroundColor:NSColor.whiteColor];
+    [popover updateNoteStyle];
+    Check([popover.textView.font.fontName isEqualToString:@"Courier"] && [popover.textView.textColor isEqual:NSColor.redColor], @"an open note follows the settings");
+    popover.textView.string = @"changed";
+    [popover finishWithReason:TSAnnotationTextFinishCommit];
+    Check([below.contents isEqualToString:@"below"] && !popover.shown, @"reading writes nothing");
+    [popover showNoteForReading:[page.annotations lastObject] inView:view];
+    Check(!popover.shown, @"only a note is read there");
+
+    // Writing: the plain text, without the styled text another app left, and nothing about an alignment.
+    NSTextAlignment alignment = below.alignment;
+    [popover showForAnnotation:below inView:view relativeToView:view];
+    Check(popover.shown && !popover.readOnly && popover.textView.editable && !popover.okButton.hidden && popover.alignmentControl.hidden, @"a note is written without an alignment");
+    popover.textView.string = @"new text";
+    [popover finishWithReason:TSAnnotationTextFinishCommit];
+    Check([below.contents isEqualToString:@"new text"] && below.alignment == alignment, @"the text is written, the alignment is not");
+    // A note of another app, which has its text twice: plain and with a style.
+    NSMutableString *file = [NSMutableString stringWithString:@"%PDF-1.7\n"];
+    NSMutableArray<NSNumber *> *offsets = [NSMutableArray array];
+    for (NSString *object in @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+                               @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots[4 0 R]>>",
+                               @"<</Type/Annot/Subtype/Text/Rect[100 500 124 524]/T(Uwe)/Contents(old)/RC(<body><p>old</p></body>)>>"]) {
+        [offsets addObject:@(file.length)];
+        [file appendFormat:@"%lu 0 obj\n%@\nendobj\n", (unsigned long)offsets.count, object];
+    }
+    NSUInteger table = file.length;
+    [file appendString:@"xref\n0 5\n0000000000 65535 f \n"];
+    for (NSNumber *offset in offsets) [file appendFormat:@"%010lu 00000 n \n", offset.unsignedLongValue];
+    [file appendFormat:@"trailer\n<</Size 5/Root 1 0 R>>\nstartxref\n%lu\n%%%%EOF\n", (unsigned long)table];
+    PDFDocument *foreign = [[PDFDocument alloc] initWithData:[file dataUsingEncoding:NSISOLatin1StringEncoding]];
+    view.document = foreign;
+    PDFAnnotation *theirs = [foreign pageAtIndex:0].annotations.firstObject;
+    BOOL (^styled)(void) = ^BOOL { return [[[NSString alloc] initWithData:foreign.dataRepresentation encoding:NSISOLatin1StringEncoding] containsString:@"/RC"]; };
+    Check([theirs.contents isEqualToString:@"old"] && styled(), @"the note of another app has a styled text");
+    [popover showForAnnotation:theirs inView:view relativeToView:view];
+    popover.textView.string = @"new";
+    [popover finishWithReason:TSAnnotationTextFinishCommit];
+    Check([theirs.contents isEqualToString:@"new"] && [theirs.userName isEqualToString:@"Uwe"] && !styled(), @"its old styled text goes, its author stays");
+    view.document = pdf;
+    PDFAnnotation *text = Make(page, PDFAnnotationSubtypeFreeText, NSMakeRect(50, 100, 80, 20), @"T");
+    [popover showForAnnotation:text inView:view relativeToView:view];
+    Check(!popover.alignmentControl.hidden && ![popover.textView.font.fontName isEqualToString:@"Courier"], @"a text of the page keeps its alignment and the system's font");
+    [popover finishWithReason:TSAnnotationTextFinishCancel];
+    if (!failures) puts("PASS annotation notes");
+} return failures ? 1 : 0; }
+'''
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--mutation', choices=sorted(MUTATIONS))
+    mutation = parser.parse_args().mutation
+    folder_of = ROOT / 'Sources/Preview'
+    kit = (folder_of / 'MyPDFKitView-Annotations.m').read_text(encoding='utf-8')
+    start = kit.index('// The note whose icon is at a point of the view')
+    end = kit.index('\n}\n', kit.index('- (BOOL)noteMouseUp:', start)) + 3
+    text = {KIT: kit[start:end], POPOVER: (folder_of / 'TSAnnotationTextPopover.m').read_text(encoding='utf-8')}
+    if mutation:
+        where, old, new = MUTATIONS[mutation]
+        if text[where].count(old) != 1:
+            print(f'NOT MADE: {mutation}'); return 2
+        text[where] = text[where].replace(old, new)
+    with tempfile.TemporaryDirectory() as folder:
+        p = pathlib.Path(folder)
+        (p / 'main.m').write_text(PROGRAM.replace('@@METHODS@@', text[KIT]))
+        (p / 'TSAnnotationTextPopover.m').write_text(text[POPOVER])
+        build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-I', str(folder_of), '-I', str(ROOT / 'Tests'),
+                                '-framework', 'Cocoa', '-framework', 'Quartz', str(p / 'main.m'), str(p / 'TSAnnotationTextPopover.m'),
+                                str(folder_of / 'TSAnnotationGuard.m'), str(folder_of / 'TSAnnotationHistory.m'), '-o', str(p / 'probe')], capture_output=True, text=True)
+        if build.returncode:
+            print('BUILD:', build.stderr[-2500:]); return 2
+        result = subprocess.run([str(p / 'probe')], timeout=60, capture_output=True, text=True,
+                                env={'TMPDIR': folder, 'HOME': folder, 'CFFIXED_USER_HOME': folder, 'PATH': '/usr/bin:/bin'})
+        print(result.stdout, end=''); print(result.stderr[-800:], end='', file=sys.stderr)
+        return 0 if result.returncode == 0 else 1
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -39,6 +39,7 @@
 #import "TSAnnotationGuard.h"
 #import "TSPreferenceKey.h"
 
+@class TSAnnotationTextPopover;
 @class TSFileChangeMonitor;
 @class TSSpecialInsertionTemplate;
 @class TSExperimentConsoleController;
@@ -134,6 +135,7 @@ enum RootCommand
     
     // The annotation toolbar and the state it shows; see TSDocument-AnnotationBar.m.
     TSAnnotationBar             *_annotationBar;
+    TSAnnotationTextPopover     *_annotationReader;  // shows a note outside edit mode
     BOOL                        _annotationEditMode;
     BOOL                        _annotationSaveAllPages;
     // Unsaved annotations (Issue #92); see TSDocument-AnnotationGuard.m.
@@ -1124,6 +1126,12 @@ enum RootCommand
 - (void)showAnnotationBar;
 // The annotation menu's Edit Text item.
 - (IBAction)editAnnotationText:(id)sender;
+// Outside edit mode: shows the text of a note at its icon, with or without the bar.
+- (void)showAnnotationNote:(PDFAnnotation *)note inView:(PDFView *)view;
+- (BOOL)annotationNoteIsOpen:(PDFAnnotation *)note;
+- (void)closeAnnotationNote;
+// The font of notes in Settings or the colors of the theme changed.
+- (void)annotationNoteStyleChanged:(NSNotification *)notification;
 // The window that shows the Preview changes (one window and separate windows).
 - (void)annotationBarFollowWindowChange;
 // The Preview window or the one window is about to close.

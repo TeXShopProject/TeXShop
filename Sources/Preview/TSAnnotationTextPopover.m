@@ -8,6 +8,28 @@
 #import "TSAnnotationBar.h"
 #import "TSAnnotationHistory.h"
 
+// The size of the text field: notes are paragraphs of comments, read and written here (Issue #123).
+static const CGFloat TSAnnotationTextFieldWidth = 400;
+static const CGFloat TSAnnotationTextFieldHeight = 180;
+static const CGFloat TSAnnotationTextMargin = 12;
+
+CGFloat const TSAnnotationTextFontSize = 15;
+
+@implementation TSAnnotationNoteStyle
+
+- (instancetype)initWithFont:(NSFont *)font textColor:(NSColor *)textColor backgroundColor:(NSColor *)backgroundColor
+{
+    self = [super init];
+    if (self) {
+        _font = font;
+        _textColor = textColor;
+        _backgroundColor = backgroundColor;
+    }
+    return self;
+}
+
+@end
+
 @interface TSAnnotationTextPopover () <NSPopoverDelegate, NSTextViewDelegate>
 @end
 
@@ -21,6 +43,11 @@
     NSTextAlignment _shownAlignment;
     BOOL _finished;
     BOOL _commitScheduled;
+    BOOL _note;
+    BOOL _readOnly;
+    NSScrollView *_scroll;
+    NSArray<NSLayoutConstraint *> *_editingConstraints;
+    NSArray<NSLayoutConstraint *> *_readingConstraints;
     NSTextView *_textView;
     NSSegmentedControl *_alignmentControl;
     NSButton *_okButton;
@@ -31,8 +58,18 @@
     NSString *type = annotation.type;
     if (type.length == 0)
         return NO;
-    return [[@"/" stringByAppendingString:type] isEqualToString:PDFAnnotationSubtypeFreeText];
+    return [[@"/" stringByAppendingString:type] isEqualToString:PDFAnnotationSubtypeFreeText] || [self isNote:annotation];
 }
+
++ (BOOL)isNote:(PDFAnnotation *)annotation
+{
+    NSString *type = annotation.type;
+    if (type.length == 0)
+        return NO;
+    return [[@"/" stringByAppendingString:type] isEqualToString:PDFAnnotationSubtypeText];
+}
+
+static BOOL TSColorIsDark(NSColor *color);
 
 - (instancetype)init
 {
@@ -41,16 +78,18 @@
 
 - (void)loadView
 {
-    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 260, 80)];
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, TSAnnotationTextFieldWidth, TSAnnotationTextFieldHeight)];
     scroll.hasVerticalScroller = YES;
     scroll.borderType = NSBezelBorder;
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
-    _textView = [[NSTextView alloc] initWithFrame:scroll.contentView.bounds];
+    // TextKit 1, as the source: with TextKit 2 the text of a note opened over the Preview was not drawn.
+    _textView = [NSTextView textViewUsingTextLayoutManager:NO];
+    _textView.frame = scroll.contentView.bounds;
     // The contents of an annotation are a plain string: one alignment for the whole text.
     _textView.richText = NO;
     _textView.importsGraphics = NO;
     _textView.allowsUndo = YES;
-    _textView.font = [NSFont systemFontOfSize:NSFont.systemFontSize];
+    _textView.font = [NSFont systemFontOfSize:TSAnnotationTextFontSize];
     _textView.autoresizingMask = NSViewWidthSizable;
     _textView.minSize = NSMakeSize(0, 0);
     _textView.maxSize = NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX);
@@ -58,6 +97,7 @@
     _textView.textContainer.widthTracksTextView = YES;
     _textView.delegate = self;
     scroll.documentView = _textView;
+    _scroll = scroll;
 
     _alignmentControl = [NSSegmentedControl segmentedControlWithLabels:@[NSLocalizedString(@"Left", @"Alignment of the text of an annotation"),
                                                                           NSLocalizedString(@"Center", @"Alignment of the text of an annotation"),
@@ -73,23 +113,32 @@
     _okButton.keyEquivalentModifierMask = NSEventModifierFlagCommand;
     _okButton.translatesAutoresizingMaskIntoConstraints = NO;
 
-    NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 284, 132)];
+    NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, TSAnnotationTextFieldWidth + 2 * TSAnnotationTextMargin,
+                                                            TSAnnotationTextFieldHeight + 2 * TSAnnotationTextMargin)];
     [view addSubview:scroll];
     [view addSubview:_alignmentControl];
     [view addSubview:_okButton];
     [NSLayoutConstraint activateConstraints:@[
-        [scroll.topAnchor constraintEqualToAnchor:view.topAnchor constant:12],
-        [scroll.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:12],
-        [scroll.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-12],
-        [scroll.heightAnchor constraintEqualToConstant:80],
-        [scroll.widthAnchor constraintGreaterThanOrEqualToConstant:260],
-        [_alignmentControl.topAnchor constraintEqualToAnchor:scroll.bottomAnchor constant:10],
+        [scroll.topAnchor constraintEqualToAnchor:view.topAnchor constant:TSAnnotationTextMargin],
+        [scroll.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:TSAnnotationTextMargin],
+        [scroll.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-TSAnnotationTextMargin],
+        [scroll.heightAnchor constraintEqualToConstant:TSAnnotationTextFieldHeight],
+        [scroll.widthAnchor constraintGreaterThanOrEqualToConstant:TSAnnotationTextFieldWidth],
         [_alignmentControl.leadingAnchor constraintEqualToAnchor:scroll.leadingAnchor],
-        [_alignmentControl.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-12],
-        [_okButton.centerYAnchor constraintEqualToAnchor:_alignmentControl.centerYAnchor],
+        [_alignmentControl.centerYAnchor constraintEqualToAnchor:_okButton.centerYAnchor],
         [_okButton.trailingAnchor constraintEqualToAnchor:scroll.trailingAnchor],
-        [_okButton.leadingAnchor constraintGreaterThanOrEqualToAnchor:_alignmentControl.trailingAnchor constant:12],
+        [_okButton.leadingAnchor constraintGreaterThanOrEqualToAnchor:_alignmentControl.trailingAnchor constant:TSAnnotationTextMargin],
     ]];
+    // Reading a note shows its text alone.
+    _editingConstraints = @[
+        [_okButton.topAnchor constraintEqualToAnchor:scroll.bottomAnchor constant:10],
+        [_okButton.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-TSAnnotationTextMargin],
+    ];
+    _readingConstraints = @[
+        [_okButton.topAnchor constraintEqualToAnchor:scroll.topAnchor],
+        [scroll.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-TSAnnotationTextMargin],
+    ];
+    [NSLayoutConstraint activateConstraints:_editingConstraints];
     self.view = view;
 }
 
@@ -99,6 +148,7 @@
 - (PDFView *)boundView { return _boundView; }
 - (PDFAnnotation *)boundAnnotation { return _boundAnnotation; }
 - (BOOL)shown { return _popover != nil && !_finished; }
+- (BOOL)readOnly { return _readOnly; }
 
 static NSInteger TSSegmentForAlignment(NSTextAlignment alignment)
 {
@@ -127,18 +177,50 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
         NSBeep();
         return;
     }
+    [self showAnnotation:annotation inView:view readOnly:NO relativeToRect:anchor.bounds ofView:anchor];
+}
+
+- (void)showNoteForReading:(PDFAnnotation *)note inView:(PDFView *)view
+{
+    if (self.shown)
+        [self finishWithReason:TSAnnotationTextFinishCommit];
+    PDFPage *page = note.page;
+    if (page == nil || ![TSAnnotationTextPopover isNote:note])
+        return;
+    // At the icon, or the part of it that can be seen.
+    NSRect icon = NSIntersectionRect([view convertRect:note.bounds fromPage:page], view.bounds);
+    if (NSIsEmptyRect(icon))
+        return;
+    [self showAnnotation:note inView:view readOnly:YES relativeToRect:icon ofView:view];
+}
+
+- (void)showAnnotation:(PDFAnnotation *)annotation inView:(PDFView *)view readOnly:(BOOL)readOnly
+        relativeToRect:(NSRect)rect ofView:(NSView *)anchor
+{
     [self view];
     _boundView = view;
     _boundAnnotation = annotation;
     _boundDocument = view.document;
     _finished = NO;
     _commitScheduled = NO;
+    _note = [TSAnnotationTextPopover isNote:annotation];
+    _readOnly = readOnly;
     // The field is filled here only; nothing writes into it while it is open.
     _shownText = annotation.contents ?: @"";
-    _shownAlignment = annotation.alignment;
+    // A note has no alignment: it is neither shown nor written.
+    _shownAlignment = _note ? NSTextAlignmentNatural : annotation.alignment;
+    _textView.editable = !readOnly;
+    _textView.selectable = YES;
+    // The Fonts panel is for the text on the page, not for a note, which has no font of its own.
+    _textView.usesFontPanel = !_note;
     _textView.string = _shownText;
-    _textView.alignment = _shownAlignment;
+    _alignmentControl.hidden = _note;
     _alignmentControl.selectedSegment = TSSegmentForAlignment(_shownAlignment);
+    _okButton.hidden = readOnly;
+    [NSLayoutConstraint deactivateConstraints:readOnly ? _editingConstraints : _readingConstraints];
+    [NSLayoutConstraint activateConstraints:readOnly ? _readingConstraints : _editingConstraints];
+    [self updateStyle];
+    _textView.alignment = _shownAlignment;
     [_textView.undoManager removeAllActions];
 
     _popover = [[NSPopover alloc] init];
@@ -148,10 +230,47 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     _popover.contentViewController = self;
     _popover.delegate = self;
     if (anchor.window)
-        [_popover showRelativeToRect:anchor.bounds ofView:anchor preferredEdge:NSRectEdgeMaxY];
+        [_popover showRelativeToRect:rect ofView:anchor preferredEdge:NSRectEdgeMaxY];
     [self.view.window makeFirstResponder:_textView];
-    [_textView selectAll:nil];
+    // A text on the page starts as a word to type over; a note is gone on with at its end, and read from its start.
+    if (_note)
+        _textView.selectedRange = NSMakeRange(readOnly ? 0 : _textView.string.length, 0);
+    else
+        [_textView selectAll:nil];
+    [_textView scrollRangeToVisible:_textView.selectedRange];
     [self startMonitor];
+}
+
+- (void)updateNoteStyle
+{
+    if (self.shown && _note)
+        [self updateStyle];
+}
+
+// A note is shown in the font of Settings and in the colors of the theme; the text of the page in the system's.
+- (void)updateStyle
+{
+    TSAnnotationNoteStyle *style = nil;
+    PDFView *view = _boundView;
+    if (_note && [view conformsToProtocol:@protocol(TSAnnotationSelecting)] && [view respondsToSelector:@selector(annotationNoteStyle)])
+        style = [(id<TSAnnotationSelecting>)view annotationNoteStyle]; // Swift: (view as? TSAnnotationSelecting)?.annotationNoteStyle?()
+    NSColor *background = style.backgroundColor ?: NSColor.textBackgroundColor;
+    NSColor *text = style.textColor ?: NSColor.textColor;
+    _textView.font = style.font ?: [NSFont systemFontOfSize:TSAnnotationTextFontSize];
+    _textView.textColor = text;
+    _textView.insertionPointColor = text;
+    _textView.backgroundColor = background;
+    _scroll.backgroundColor = background;
+    // The selection and the scroller go with the background, which need not be that of the window.
+    _scroll.appearance = style == nil ? nil : [NSAppearance appearanceNamed:TSColorIsDark(background) ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+}
+
+static BOOL TSColorIsDark(NSColor *color)
+{
+    NSColor *rgb = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    if (rgb == nil)
+        return NO;
+    return 0.299 * rgb.redComponent + 0.587 * rgb.greenComponent + 0.114 * rgb.blueComponent < 0.5;
 }
 
 - (void)startMonitor
@@ -230,6 +349,10 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
 
 - (BOOL)changed
 {
+    if (_readOnly)
+        return NO;
+    if (_note)
+        return ![_textView.string isEqualToString:_shownText];
     // Alignments the segments cannot show (natural, justified) count as centered, as before.
     return ![_textView.string isEqualToString:_shownText]
         || _alignmentControl.selectedSegment != TSSegmentForAlignment(_shownAlignment);
@@ -257,8 +380,14 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
             [(id<TSAnnotationSelecting>)boundView annotationWillChange]; // Swift: (boundView as? TSAnnotationSelecting)?.annotationWillChange?()
         TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation:annotation];
         NSUInteger contentBefore = TSAnnotationContent(_boundDocument);
-        annotation.contents = [_textView.string copy];
-        annotation.alignment = TSAlignmentForSegment(_alignmentControl.selectedSegment);
+        if (![_textView.string isEqualToString:_shownText]) {
+            annotation.contents = [_textView.string copy];
+            // Other apps also keep the text with its style (/RC), which PDFKit leaves as it was: they
+            // would go on showing the old text.
+            [annotation removeValueForAnnotationKey:(PDFAnnotationKey)@"/RC"];
+        }
+        if (!_note)
+            annotation.alignment = TSAlignmentForSegment(_alignmentControl.selectedSegment);
         TSAnnotationNoteEdit(_boundDocument);
         PDFView *view = _boundView;
         if ([view conformsToProtocol:@protocol(TSAnnotationSelecting)] && [view respondsToSelector:@selector(annotationAppearanceChanged:)])

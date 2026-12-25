@@ -205,6 +205,7 @@
 "catalog.appearance.2.0.item.2" = "Jurnal";
 "catalog.appearance.2.0.item.3" = "Previzualizare";
 "catalog.appearance.2.0.item.3.heading.1" = "Pagini luminoase";
+"catalog.appearance.2.0.item.4" = "Adnotări pop-up";
 "group.appearance.3.title" = "Sursă";
 "catalog.appearance.3.0.item.0" = "Punct de inserare";
 "catalog.appearance.3.0.item.1" = "Clipire";
@@ -266,6 +267,7 @@
 "catalog.preview.0.8.title" = "Afișați numărul paginii în ferestrele pop-up ale linkurilor";
 "catalog.preview.0.10.title" = "Transformați în linkuri adresele URL, numerele de telefon etc. din text";
 "catalog.preview.0.7.title" = "Păstrați mărirea, formatul de afișare și scindarea la trecerea pe tot ecranul";
+"catalog.preview.0.11.title" = "Fontul adnotărilor pop-up";
 "catalog.preview.1.0.title" = "Direcția paginilor";
 "catalog.preview.1.1.title" = "Afișați prima pagină separat, ca o copertă";
 "catalog.preview.1.2.title" = "Pentru „Direcția paginilor” și „Afișați prima pagină separat, ca o copertă”, comentariile speciale au prioritate; pentru „Direcția paginilor”, și direcția de vizualizare a PDF-ului.";

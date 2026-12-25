@@ -149,6 +149,7 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import "TSAnnotationBar.h"
 #import "TSAnnotationTextPopover.h"
 #import "TSFontKeyZoom.h"
+#import "AnnotationToolMemoryFixture.h"
 #define ARROWMOD 0
 static int failures;
 static int beeps;
@@ -171,6 +172,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 - (BOOL)useFullSplitWindow { return NO; }
 - (NSWindow *)fullSplitWindow { return nil; }
 - (void)annotationWillBeRemoved:(PDFAnnotation *)annotation { [self.removed addObject:annotation]; }
+- (void)closeAnnotationNote {}
 @end
 #define MyPDFKitView Probe
 ''' + rect + r'''
@@ -194,6 +196,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
     NSUInteger _dragContent;
     PDFAnnotation *_dragAnnotation;
     NSUInteger _dragEditContent;
+    PDFAnnotation *_pressedNote;
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;
@@ -295,6 +298,8 @@ static NSString *Title(Probe *view, BOOL redo)
 
 static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOther)
 {
+    // The tools start with their own looks in each case.
+    [SUD setObject:@{} forKey:TSAnnotationToolLooksKey];
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 900) styleMask:NSWindowStyleMaskBorderless
                                                      backing:NSBackingStoreBuffered defer:YES];
     window.releasedWhenClosed = NO;

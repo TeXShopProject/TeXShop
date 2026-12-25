@@ -96,6 +96,7 @@ for f in strings_failures:
 source = r'''#import <Cocoa/Cocoa.h>
 #import <Quartz/Quartz.h>
 #import "TestAppKitIsolation.h"
+#import "AnnotationToolMemoryFixture.h"
 #define ARROWMOD 0
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
@@ -144,6 +145,7 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
     NSUInteger _dragEditContent;
     BOOL passedOn;
     BOOL zoomOnLeaving;
+    PDFAnnotation *_pressedNote;
 }
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;
@@ -154,6 +156,9 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 @implementation Probe
 - (NSRect)safeAreaRect { return self.bounds; }
 - (BOOL)annotationEditAllowed { return YES; }
+// Notes opened by a click are checked in run-annotation-notes.py.
+- (BOOL)noteMouseDown:(NSEvent *)event { return NO; }
+- (TSAnnotationToolMemory *)annotationToolMemory { return [[TSAnnotationToolMemory alloc] initWithDefaults:SUD]; }
 - (void)noteAnnotationEdit {}
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (BOOL)isPopup:(PDFAnnotation *)a { return [a.type isEqualToString:@"Text"]; }

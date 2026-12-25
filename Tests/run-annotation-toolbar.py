@@ -32,6 +32,7 @@ from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import source_file
 
 MUTATIONS = {
+    'fonts-for-notes': ('TSAnnotationBar.m', '    _fontButton.enabled = edit && [self selectionTakesFont];', '    _fontButton.enabled = edit;'),
     'text-button-pale': ('TSAnnotationBar.m', '    for (NSButton *button in @[_colorButton, _fontButton, _textButton])\n', '    for (NSButton *button in @[_colorButton, _fontButton])\n'),
     'click-commits-at-once': ('TSAnnotationTextPopover.m',
         '    [self performSelector:@selector(outsideClickIsOver) withObject:nil afterDelay:0\n                  inModes:@[NSDefaultRunLoopMode]];\n',
@@ -156,6 +157,7 @@ category = header[a:header.index('@end', a) + 4]
 stub_document = r'''#import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
 #import "TSAnnotationBar.h"
+@class TSAnnotationTextPopover;
 @interface TSPreviewWindow : NSWindow
 @property (nonatomic) BOOL windowIsSplit;
 @property (nonatomic, strong) PDFView *activeView;
@@ -167,6 +169,7 @@ stub_document = r'''#import <Cocoa/Cocoa.h>
 @interface TSDocument : NSObject {
 @public
     TSAnnotationBar *_annotationBar;
+    TSAnnotationTextPopover *_annotationReader;
     BOOL _annotationEditMode;
     BOOL _annotationSaveAllPages;
 }
@@ -366,7 +369,7 @@ static void TestBar(NSString *lang, NSString *stringsPath, NSString *images, BOO
           && NSMaxX(popover.okButton.frame) <= NSWidth(content.bounds),
           [NSString stringWithFormat:@"%@: the alignments (%@ / %@ / %@) and OK fit", lang,
            [alignment labelForSegment:0], [alignment labelForSegment:1], [alignment labelForSegment:2]]);
-    Check(NSWidth(content.frame) <= 420, [NSString stringWithFormat:@"%@: the text popover is at most 420 points wide (%.0f)", lang, NSWidth(content.frame)]);
+    Check(NSWidth(content.frame) <= 430, [NSString stringWithFormat:@"%@: the text popover is at most 430 points wide (%.0f)", lang, NSWidth(content.frame)]);
     [holder close];
 }
 
@@ -896,6 +899,13 @@ static void TestSharedPanels(void) {
     Check(bar.ownsColorPanel, @"the color panel itself becoming key keeps it with the bar");
     [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeKeyNotification object:other];
     Check(!bar.ownsColorPanel, @"another window becoming key moves the color panel to it");
+    // The Font panel is for the text drawn on the page: not for a note, nor with nothing selected.
+    first.selected = nil; [bar updateControls];
+    Check(!bar.fontButton.enabled && bar.colorButton.enabled, @"Fonts waits for a text annotation, Colors does not");
+    first.selected = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(0, 0, 24, 24) forType:PDFAnnotationSubtypeText withProperties:nil]; [bar updateControls];
+    Check(!bar.fontButton.enabled && bar.textButton.enabled, @"a note has text but no font of its own");
+    first.selected = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(0, 0, 80, 24) forType:PDFAnnotationSubtypeFreeText withProperties:nil]; [bar updateControls];
+    Check(bar.fontButton.enabled && bar.textButton.enabled, @"a text annotation has both");
     [bar.colorButton performClick:nil]; [bar.fontButton performClick:nil];
     Check(bar.ownsColorPanel && bar.ownsFontPanel, @"both panels opened from the bar");
     [preview makeFirstResponder:source];
