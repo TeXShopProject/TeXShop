@@ -16,7 +16,15 @@ MUTATIONS = {
     'edit-click-opens': (KIT, '    if (_editMode && icon == nil && ! ([theEvent modifierFlags] & NSEventModifierFlagOption))\n        return NO;\n', ''),
     'edit-icon-does-nothing': (KIT, 'if (_editMode && icon == nil && ', 'if (_editMode && '),
     'icon-is-pdfkits': (KIT, '        return self;\n    return [super hitTest: point];\n', '        return [super hitTest: point];\n    return [super hitTest: point];\n'),
-    'by-place-only': (KIT, '    if ([icons count] == [comments count])\n        return comments[[icons indexOfObjectIdenticalTo: icon]];\n', ''),
+    'by-place-only': (KIT, 'if ([icons count] == [comments count])', 'if (NO)'),
+    'order-against-place': (KIT, 'if (annotation != inOrder && distanceOf(annotation) <= 0.5)', 'if (NO)'),
+    'moved-is-unsure': (KIT, 'if (annotation != inOrder && distanceOf(annotation) <= 0.5)', 'if (annotation != inOrder)'),
+    'first-text-keeps-icons': (POPOVER, '            if (!hadText)\n                TSAnnotationPutOnPageAgain(annotation);\n', ''),
+    'undone-text-keeps-icons': (HISTORY, '    if (hadText != (record.annotation.contents != nil))\n        TSAnnotationPutOnPageAgain(record.annotation);\n', ''),
+    'popup-left-on-page': (HISTORY, '    if (popup != nil && [order indexOfObjectIdenticalTo:popup] != NSNotFound)\n        [page removeAnnotation:popup];\n    [page', '    [page'),
+    'icon-made-again-is-another': (KIT, '_pressedOnIcon ? icon != nil && [self commentOfIcon: icon] == note', '_pressedOnIcon ? icon != nil && icon == pressedIcon',
+                                  '- (BOOL)noteMouseDown: (NSEvent *)theEvent\n{', 'static __weak NSImageView *pressedIcon;\n- (BOOL)noteMouseDown: (NSEvent *)theEvent\n{',
+                                  '    _pressedOnIcon = icon != nil;', '    pressedIcon = icon; _pressedOnIcon = icon != nil;'),
     'popup-icon-not-counted': (POPOVER, 'if (popup != nil && ', 'if (NO && '),
     'popup-taken-for-the-next': (POPOVER, '            [comments addObject:comment];', '            [comments insertObject:comment atIndex:[comments containsObject:comment] ? [comments indexOfObject:comment] : comments.count];'),
     'text-of-a-popup-alone': (POPOVER, 'comment == nil && annotation.contents != nil && ', 'comment == nil && '),
@@ -546,6 +554,92 @@ int main(int argc, const char **argv) { @autoreleasepool {
             Check(opens(NSMakePoint(210, marks[index].bounds.origin.y + 22), index), [NSString stringWithFormat:@"popups apart from their comments (%@): %@", order, text]);
         }
     }
+    // A first text, deleting and Undo: the icons go on being those of their own comments.
+    void (^settle)(void) = ^{
+        for (NSInteger i = 0; i < 3; i++) {
+            [view cacheDisplayInRect:view.bounds toBitmapImageRep:[view bitmapImageRepForCachingDisplayInRect:view.bounds]];
+            [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+        }
+    };
+    void (^write)(PDFAnnotation *, NSString *) = ^(PDFAnnotation *comment, NSString *text) {
+        [popover showForAnnotation:comment inView:view relativeToView:view];
+        popover.textView.string = text;
+        [popover finishWithReason:TSAnnotationTextFinishCommit];
+        settle();
+    };
+    NSArray<NSString *> *first = @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+                                   @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<<>>/Contents 10 0 R/Annots[4 0 R 5 0 R 6 0 R 7 0 R 8 0 R 9 0 R]>>",
+                                   mark(@"StrikeOut", @"4", 200, 300, 312, @"/Popup 5 0 R"), popup(4, 300),
+                                   mark(@"Underline", @"4", 200, 400, 412, @"/Contents(C)"),
+                                   mark(@"Highlight", @"4", 200, 500, 512, @"/Popup 8 0 R"), popup(7, 500),
+                                   mark(@"Underline", @"4", 202, 300, 312, @"/Contents(B)"),
+                                   @"<</Length 1>>\nstream\nq\nendstream"];
+    for (NSInteger way = 0; way < 2; way++) {
+        show([[PDFDocument alloc] initWithData:[pdfOf(first) dataUsingEncoding:NSISOLatin1StringEncoding]]);
+        view->undo = [NSUndoManager new];
+        view->undo.groupsByEvent = NO;
+        marks = [sheet.annotations copy];
+        NSPoint a = NSMakePoint(203, 322), b = NSMakePoint(219, 322), c = NSMakePoint(210, 422), d = NSMakePoint(210, 522);
+        void (^all)(NSString *) = ^(NSString *when) {
+            Check(iconsIn().count == [TSAnnotationTextPopover commentsOfIconsOnPage:sheet].count, [NSString stringWithFormat:@"%@: as many icons as told", when]);
+            Check(opens(a, 0) && opens(c, 2) && opens(d, 3) && opens(b, 5), [NSString stringWithFormat:@"%@: each icon opens its own comment", when]);
+        };
+        all(@"opened");
+        [view->undo beginUndoGrouping]; write(marks[0], @"first"); [view->undo endUndoGrouping];
+        all(@"a first text");
+        if (way == 1) {
+            NSArray<PDFAnnotation *> *order = [sheet.annotations copy];
+            [sheet removeAnnotation:marks[1]]; [sheet removeAnnotation:marks[0]];
+            TSAnnotationArrangePage(sheet, order);
+            settle();
+            all(@"deleted and brought back");
+        }
+        [view->undo undo]; settle();
+        Check(marks[0].contents == nil, @"Undo takes the first text away");
+        all(@"the first text undone");
+        [view->undo beginUndoGrouping]; write(marks[3], @"second"); [view->undo endUndoGrouping];
+        all(@"the first text of another");
+        [view->undo undo]; settle(); [view->undo redo]; settle();
+        all(@"undone and done again");
+    }
+    // Put on the page again, as in a split Preview, also with the popups before their comments and
+    // while the mouse is down.
+    for (NSString *order in @[@"4 0 R 5 0 R 6 0 R 7 0 R", @"6 0 R 7 0 R 4 0 R 5 0 R", @"4 0 R 6 0 R 5 0 R 7 0 R"]) {
+        NSArray<NSString *> *close = @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+                                       [NSString stringWithFormat:@"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<<>>/Contents 8 0 R/Annots[%@]>>", order],
+                                       mark(@"Highlight", @"4", 200, 300, 312, @"/Contents(A)/Popup 6 0 R"), mark(@"Underline", @"4", 202, 300, 312, @"/Contents(B)/Popup 7 0 R"),
+                                       popup(4, 300), popup(5, 300), @"<</Length 1>>\nstream\nq\nendstream"];
+        show([[PDFDocument alloc] initWithData:[pdfOf(close) dataUsingEncoding:NSISOLatin1StringEncoding]]);
+        marks = [sheet.annotations copy];
+        NSUInteger one = [marks indexOfObjectPassingTest:^BOOL(PDFAnnotation *each, NSUInteger i, BOOL *stop) { return [each.type isEqualToString:@"Highlight"]; }];
+        NSUInteger other = [marks indexOfObjectPassingTest:^BOOL(PDFAnnotation *each, NSUInteger i, BOOL *stop) { return [each.type isEqualToString:@"Underline"]; }];
+        for (NSInteger i = 0; i < 3; i++) {
+            TSAnnotationPutOnPageAgain(marks[i == 1 ? other : one]);
+            settle();
+            Check([sheet.annotations isEqualToArray:marks] && iconsIn().count == 4, [NSString stringWithFormat:@"put again (%@): the same annotations and icons (%lu)", order, (unsigned long)iconsIn().count]);
+            Check(opens(NSMakePoint(203, 322), one) && opens(NSMakePoint(219, 322), other), [NSString stringWithFormat:@"put again (%@): each icon opens its own comment", order]);
+        }
+        NSPoint at = [view convertPoint:[view convertPoint:NSMakePoint(219, 322) fromPage:sheet] toView:nil];
+        NSEvent *(^press)(NSEventType) = ^(NSEventType type) { return [NSEvent mouseEventWithType:type location:at modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil eventNumber:1 clickCount:1 pressure:1]; };
+        NSArray<NSImageView *> *old = iconsIn();
+        count = owner.read.count;
+        [view noteMouseDown:press(NSEventTypeLeftMouseDown)];
+        TSAnnotationPutOnPageAgain(marks[one]);
+        settle();
+        [view noteMouseUp:press(NSEventTypeLeftMouseUp)];
+        Check(![[NSSet setWithArray:old] intersectsSet:[NSSet setWithArray:iconsIn()]] && owner.read.count == count + 1 && owner.read.lastObject == marks[other], @"an icon made again while the mouse is down is still that of its comment");
+    }
+    // As many icons as told, but not of the same comments: neither is sure.
+    show([[PDFDocument alloc] initWithData:[pdfOf(first) dataUsingEncoding:NSISOLatin1StringEncoding]]);
+    marks = [sheet.annotations copy];
+    marks[3].contents = @"icon not made";
+    [sheet removeAnnotation:marks[5]];
+    settle();
+    [iconsIn().lastObject.superview addSubview:[[iconsIn().firstObject.class alloc] initWithFrame:iconsIn().firstObject.frame] positioned:NSWindowBelow relativeTo:iconsIn().firstObject];
+    count = owner.read.count;
+    Click(view, sheet, NSMakePoint(210, 422), NSMakePoint(210, 422), 0);
+    Check(iconsIn().count == [TSAnnotationTextPopover commentsOfIconsOnPage:sheet].count, @"as many icons as told, of other comments");
+    Check(owner.read.count == count || owner.read.lastObject == marks[2], @"the order against the place opens no other comment");
     // Moved beside the icon of another: with as many icons as expected the order tells, else none is opened.
     NSArray<NSString *> *beside = @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R]/Count 1>>",
                                     @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 360]/Resources<<>>/Contents 8 0 R/Annots[4 0 R 5 0 R 6 0 R 7 0 R]>>",
@@ -600,10 +694,11 @@ def main():
     text = {KIT: kit[start:end], POPOVER: (folder_of / 'TSAnnotationTextPopover.m').read_text(encoding='utf-8')}
     text[HISTORY] = (folder_of / 'TSAnnotationHistory.m').read_text(encoding='utf-8')
     if mutation:
-        where, old, new = MUTATIONS[mutation]
-        if text[where].count(old) != 1:
-            print(f'NOT MADE: {mutation}'); return 2
-        text[where] = text[where].replace(old, new)
+        where, *changes = MUTATIONS[mutation]
+        for old, new in zip(changes[::2], changes[1::2]):
+            if text[where].count(old) != 1:
+                print(f'NOT MADE: {mutation}'); return 2
+            text[where] = text[where].replace(old, new)
     with tempfile.TemporaryDirectory() as folder:
         p = pathlib.Path(folder)
         (p / 'main.m').write_text(PROGRAM.replace('@@METHODS@@', text[KIT]).replace('@@COVERS@@', covers).replace('@@SELECTABLE@@', selectable))

@@ -482,7 +482,11 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
         NSUInteger contentBefore = TSAnnotationContent(_boundDocument);
         if (![_textView.string isEqualToString:_shownText]) {
             [before takeStyledTextOffAnnotation:annotation];
+            BOOL hadText = annotation.contents != nil;
             annotation.contents = [_textView.string copy];
+            // PDFKit makes the icon of a first text only when the annotation comes to the page.
+            if (!hadText)
+                TSAnnotationPutOnPageAgain(annotation);
         }
         if (!_note)
             annotation.alignment = TSAlignmentForSegment(_alignmentControl.selectedSegment);

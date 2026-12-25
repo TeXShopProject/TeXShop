@@ -329,6 +329,20 @@ void TSAnnotationArrangePage(PDFPage *page, NSArray<PDFAnnotation *> *order)
     }
 }
 
+void TSAnnotationPutOnPageAgain(PDFAnnotation *annotation)
+{
+    PDFPage *page = annotation.page;
+    NSArray<PDFAnnotation *> *order = [page.annotations copy];
+    if (page == nil || [order indexOfObjectIdenticalTo:annotation] == NSNotFound)
+        return;
+    // Its popup, which may be before it, is taken off first: the icon of a popup left there would stay.
+    PDFAnnotation *popup = annotation.popup;
+    if (popup != nil && [order indexOfObjectIdenticalTo:popup] != NSNotFound)
+        [page removeAnnotation:popup];
+    [page removeAnnotation:annotation];
+    TSAnnotationArrangePage(page, order);
+}
+
 #pragma mark The actions
 
 // What the actions of one PDF are registered with: the history forgets them all at once.
@@ -477,7 +491,10 @@ static void TSApplyChange(TSAnnotationChange *record, BOOL after)
     PDFDocument *document = record.annotation.page.document;
     if (document == nil)
         return;
+    BOOL hadText = record.annotation.contents != nil;
     [(after ? record.after : record.before) applyToAnnotation:record.annotation];
+    if (hadText != (record.annotation.contents != nil))
+        TSAnnotationPutOnPageAgain(record.annotation);
     if (record.before.styledText != nil)
         TSSetStyledText(record.annotation, after ? nil : record.before.styledText);
     record.annotation.modificationDate = after ? record.dateAfter : record.dateBefore;

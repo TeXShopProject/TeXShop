@@ -1575,15 +1575,29 @@ static BOOL TSIsCommentIcon(NSView *view)
         if (TSIsCommentIcon(view))
             [icons addObject: view];
     }
-    if ([icons count] == [comments count])
-        return comments[[icons indexOfObjectIdenticalTo: icon]];
-
     NSRect place = [self convertRect: [icon convertRect: [icon bounds] toView: self] toPage: page];
+    CGFloat (^distanceOf)(PDFAnnotation *) = ^CGFloat(PDFAnnotation *comment) {
+        NSRect expected = [TSAnnotationTextPopover iconPlaceOf: comment];
+        return hypot(NSMinX(place) - NSMinX(expected), NSMinY(place) - NSMinY(expected));
+    };
+    if ([icons count] == [comments count])
+    {
+        PDFAnnotation *inOrder = comments[[icons indexOfObjectIdenticalTo: icon]];
+        if (distanceOf(inOrder) <= 3)
+            return inOrder;
+        // It was moved, unless the icon is just where another has its own: then neither is sure.
+        for (PDFAnnotation *annotation in comments)
+        {
+            if (annotation != inOrder && distanceOf(annotation) <= 0.5)
+                return nil;
+        }
+        return inOrder;
+    }
+
     PDFAnnotation *found = nil;
     for (PDFAnnotation *annotation in comments)
     {
-        NSRect expected = [TSAnnotationTextPopover iconPlaceOf: annotation];
-        if (hypot(NSMinX(place) - NSMinX(expected), NSMinY(place) - NSMinY(expected)) > 3)
+        if (distanceOf(annotation) > 3)
             continue;
         if (found != nil && found != annotation)
             return nil;
@@ -2653,13 +2667,7 @@ static BOOL TSIsCommentIcon(NSView *view)
     if (first == nil || second == nil || first == second || [first document] != document || [second document] != document
         || [first window] == nil || [second window] == nil)
         return;
-    NSArray<PDFAnnotation *> *annotations = [[page annotations] copy];
-    if ([annotations indexOfObjectIdenticalTo: annotation] == NSNotFound)
-        return;
-    // Taken off, it is drawn anew when put back; so is every annotation over it, which goes back too,
-    // in the order the page had.
-    [page removeAnnotation: annotation];
-    TSAnnotationArrangePage(page, annotations);
+    TSAnnotationPutOnPageAgain(annotation);
     // A part that has it selected marks it where it is now.
     [first setNeedsDisplay: YES];
     [second setNeedsDisplay: YES];
