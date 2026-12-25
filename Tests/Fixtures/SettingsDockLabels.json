@@ -11,7 +11,16 @@
     "Classic Circle",
     "White Frame",
     "Current (Default)",
-    "Before 1.0"
+    "Before 1.0",
+    "Icon Color",
+    "Gray-Green (Default)",
+    "Gold",
+    "Copper",
+    "Rose",
+    "Oxblood",
+    "Plum",
+    "Ink Blue",
+    "Chalkboard"
   ],
   "languages": {
     "Base": [
@@ -24,7 +33,16 @@
       "Classic Circle",
       "White Frame",
       "Current (Default)",
-      "Before 1.0"
+      "Before 1.0",
+      "Icon Color",
+      "Gray-Green (Default)",
+      "Gold",
+      "Copper",
+      "Rose",
+      "Oxblood",
+      "Plum",
+      "Ink Blue",
+      "Chalkboard"
     ],
     "ja": [
       "otfパッケージの\u2009\\UTF / \\CIDに自動変換",
@@ -36,7 +54,16 @@
       "従来の丸",
       "白枠",
       "現在（標準）",
-      "1.0より前"
+      "1.0より前",
+      "アイコンの色",
+      "グレーグリーン（標準）",
+      "ゴールド",
+      "コッパー",
+      "ローズ",
+      "ワインレッド",
+      "プラム",
+      "インクブルー",
+      "黒板"
     ],
     "de": [
       "In \\UTF / \\CID des otf-Pakets umwandeln",
@@ -48,7 +75,16 @@
       "Klassischer Kreis",
       "Weißer Rahmen",
       "Aktuell (Standard)",
-      "Vor 1.0"
+      "Vor 1.0",
+      "Symbolfarbe",
+      "Graugrün (Standard)",
+      "Gold",
+      "Kupfer",
+      "Rosé",
+      "Ochsenblut",
+      "Pflaume",
+      "Tintenblau",
+      "Schultafel"
     ],
     "es": [
       "Convertir a \\UTF / \\CID del paquete otf",
@@ -60,7 +96,16 @@
       "Círculo clásico",
       "Marco blanco",
       "Actual (predeterminado)",
-      "Anterior a 1.0"
+      "Anterior a 1.0",
+      "Color del icono",
+      "Verde grisáceo (predeterminado)",
+      "Dorado",
+      "Cobre",
+      "Rosa",
+      "Burdeos",
+      "Ciruela",
+      "Azul tinta",
+      "Pizarra"
     ],
     "fr": [
       "Convertir en \\UTF / \\CID du paquet otf",
@@ -72,7 +117,16 @@
       "Cercle classique",
       "Cadre blanc",
       "Actuelle (par défaut)",
-      "Avant la version 1.0"
+      "Avant la version 1.0",
+      "Couleur de l’icône",
+      "Gris-vert (par défaut)",
+      "Or",
+      "Cuivre",
+      "Rose",
+      "Sang-de-bœuf",
+      "Prune",
+      "Bleu encre",
+      "Tableau noir"
     ],
     "it": [
       "Converti in \\UTF / \\CID del pacchetto otf",
@@ -84,7 +138,16 @@
       "Cerchio classico",
       "Cornice bianca",
       "Attuale (predefinita)",
-      "Prima della versione 1.0"
+      "Prima della versione 1.0",
+      "Colore dell’icona",
+      "Grigio-verde (predefinito)",
+      "Oro",
+      "Rame",
+      "Rosa",
+      "Bordeaux",
+      "Prugna",
+      "Blu inchiostro",
+      "Lavagna"
     ],
     "ko": [
       "otf 패키지의 \\UTF / \\CID로 자동 변환",
@@ -96,7 +159,16 @@
       "기존 원형",
       "흰색 테두리",
       "현재 (기본값)",
-      "1.0 이전"
+      "1.0 이전",
+      "아이콘 색상",
+      "회녹색 (기본값)",
+      "골드",
+      "구리색",
+      "로즈",
+      "와인색",
+      "자두색",
+      "잉크 블루",
+      "칠판"
     ],
     "nl": [
       "Omzetten naar \\UTF / \\CID van het otf-pakket",
@@ -108,7 +180,16 @@
       "Klassieke cirkel",
       "Wit kader",
       "Huidig (standaard)",
-      "Vóór 1.0"
+      "Vóór 1.0",
+      "Symboolkleur",
+      "Grijsgroen (standaard)",
+      "Goud",
+      "Koper",
+      "Roze",
+      "Ossenbloed",
+      "Pruim",
+      "Inktblauw",
+      "Schoolbord"
     ],
     "pt-PT": [
       "Converter para \\UTF / \\CID do pacote otf",
@@ -120,7 +201,16 @@
       "Círculo clássico",
       "Moldura branca",
       "Atual (predefinido)",
-      "Antes de 1.0"
+      "Antes de 1.0",
+      "Cor do ícone",
+      "Verde-acinzentado (predefinido)",
+      "Dourado",
+      "Cobre",
+      "Rosa",
+      "Bordéus",
+      "Ameixa",
+      "Azul-tinta",
+      "Quadro de ardósia"
     ],
     "pt": [
       "Converter para \\UTF / \\CID do pacote otf",
@@ -132,7 +222,16 @@
       "Círculo clássico",
       "Moldura branca",
       "Atual (padrão)",
-      "Antes de 1.0"
+      "Antes de 1.0",
+      "Cor do ícone",
+      "Verde-acinzentado (padrão)",
+      "Dourado",
+      "Cobre",
+      "Rosa",
+      "Bordô",
+      "Ameixa",
+      "Azul-tinta",
+      "Lousa"
     ],
     "ro": [
       "Conversie în \\UTF / \\CID din pachetul otf",
@@ -144,7 +243,16 @@
       "Cerc clasic",
       "Cadru alb",
       "Actuală (implicită)",
-      "Înainte de 1.0"
+      "Înainte de 1.0",
+      "Culoarea pictogramei",
+      "Gri-verde (implicit)",
+      "Auriu",
+      "Cupru",
+      "Roz",
+      "Vișiniu",
+      "Prună",
+      "Albastru cerneală",
+      "Tablă de școală"
     ],
     "zh_CN": [
       "自动转换为otf宏包的\\UTF / \\CID",
@@ -156,7 +264,16 @@
       "经典圆形",
       "白色边框",
       "当前（默认）",
-      "1.0之前"
+      "1.0之前",
+      "图标颜色",
+      "灰绿色（默认）",
+      "金色",
+      "铜色",
+      "玫瑰色",
+      "酒红色",
+      "梅紫色",
+      "墨水蓝",
+      "黑板绿"
     ]
   }
 }

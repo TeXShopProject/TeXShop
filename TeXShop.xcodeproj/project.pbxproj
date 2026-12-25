@@ -2281,6 +2281,7 @@
 				40C894C306080105000B55B4 /* CopyFiles */,
 				522BC4C20A2A007A007CAB82 /* CopyFiles */,
 				40C889D10F1A803E00B5B8A9 /* CopyFiles */,
+				D0C1210000000000000000C1 /* Build Dock Icon Colors */,
 				AE7C39E62026092800000003 /* Update About copyright year */,
 				CD6726A519ED123EBEE9D303 /* Set Build Number */,
 			);
@@ -2420,6 +2421,91 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		D0C1210000000000000000C1 /* Build Dock Icon Colors */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Scripts/build-dock-icon-colors.sh",
+				"$(SRCROOT)/Artwork/DockIconColors/gold.icon/icon.json",
+				"$(SRCROOT)/Artwork/DockIconColors/gold.icon/Assets/T.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/gold.icon/Assets/E.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/gold.icon/Assets/X.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/gold.icon/Assets/TE.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/gold.icon/Assets/EX.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/copper.icon/icon.json",
+				"$(SRCROOT)/Artwork/DockIconColors/copper.icon/Assets/T.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/copper.icon/Assets/E.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/copper.icon/Assets/X.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/copper.icon/Assets/TE.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/copper.icon/Assets/EX.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/rose.icon/icon.json",
+				"$(SRCROOT)/Artwork/DockIconColors/rose.icon/Assets/T.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/rose.icon/Assets/E.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/rose.icon/Assets/X.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/rose.icon/Assets/TE.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/rose.icon/Assets/EX.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/oxblood.icon/icon.json",
+				"$(SRCROOT)/Artwork/DockIconColors/oxblood.icon/Assets/T.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/oxblood.icon/Assets/E.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/oxblood.icon/Assets/X.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/oxblood.icon/Assets/TE.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/oxblood.icon/Assets/EX.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/plum.icon/icon.json",
+				"$(SRCROOT)/Artwork/DockIconColors/plum.icon/Assets/T.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/plum.icon/Assets/E.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/plum.icon/Assets/X.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/plum.icon/Assets/TE.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/plum.icon/Assets/EX.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/ink-blue.icon/icon.json",
+				"$(SRCROOT)/Artwork/DockIconColors/ink-blue.icon/Assets/T.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/ink-blue.icon/Assets/E.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/ink-blue.icon/Assets/X.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/ink-blue.icon/Assets/TE.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/ink-blue.icon/Assets/EX.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/chalkboard.icon/icon.json",
+				"$(SRCROOT)/Artwork/DockIconColors/chalkboard.icon/Assets/T.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/chalkboard.icon/Assets/E.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/chalkboard.icon/Assets/X.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/chalkboard.icon/Assets/TE.svg",
+				"$(SRCROOT)/Artwork/DockIconColors/chalkboard.icon/Assets/EX.svg",
+			);
+			name = "Build Dock Icon Colors";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/gold.app/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/gold.app/Contents/MacOS/gold",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/gold.app/Contents/Resources/Assets.car",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/gold.app/Contents/Resources/gold.icns",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/copper.app/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/copper.app/Contents/MacOS/copper",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/copper.app/Contents/Resources/Assets.car",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/copper.app/Contents/Resources/copper.icns",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/rose.app/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/rose.app/Contents/MacOS/rose",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/rose.app/Contents/Resources/Assets.car",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/rose.app/Contents/Resources/rose.icns",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/oxblood.app/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/oxblood.app/Contents/MacOS/oxblood",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/oxblood.app/Contents/Resources/Assets.car",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/oxblood.app/Contents/Resources/oxblood.icns",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/plum.app/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/plum.app/Contents/MacOS/plum",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/plum.app/Contents/Resources/Assets.car",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/plum.app/Contents/Resources/plum.icns",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/ink-blue.app/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/ink-blue.app/Contents/MacOS/ink-blue",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/ink-blue.app/Contents/Resources/Assets.car",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/ink-blue.app/Contents/Resources/ink-blue.icns",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/chalkboard.app/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/chalkboard.app/Contents/MacOS/chalkboard",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/chalkboard.app/Contents/Resources/Assets.car",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DockIconColors/chalkboard.app/Contents/Resources/chalkboard.icns",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"$SRCROOT/Scripts/build-dock-icon-colors.sh\" \"$SRCROOT/Artwork/DockIconColors\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/DockIconColors\" \"$MACOSX_DEPLOYMENT_TARGET\" \"$PRODUCT_BUNDLE_IDENTIFIER\"\n";
+		};
 		AE7C39E62026092800000003 /* Update About copyright year */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;

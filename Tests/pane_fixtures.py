@@ -1,6 +1,6 @@
 """Build isolated bundles from shared settings nibs and their real translations."""
 from pathlib import Path
-import plistlib, shutil, subprocess
+import contextlib, plistlib, shutil, subprocess
 from source_tree import source_file
 
 NAMES = ('Source','Editor','Preview','Console','Typesetting','Engines','MiscOne','MiscTwo','Themes')
@@ -20,6 +20,15 @@ def latexpanel_sources(root):
             *(root/'Sources/Panels'/(n+'.m') for n in ['TSLaTeXPanelStore','TSLaTeXPanelCatalog','TSLaTeXPanelButton','TSLaTeXPanelPage','TSLaTeXPanelLayout']),
             root/'Sources/Editor/TSTestDocumentView.m', *(root/'Sources/Utilities'/n for n in ['TSSpecialInsertion.m','NSMutableString-Extras.m','NSText-Extras.m'])]
 
+@contextlib.contextmanager
+def forgotten_icons(folder):
+    """Launch Services remembers an application whose icon was drawn; forget those below the folder before it is removed."""
+    try:
+        yield
+    finally:
+        applications=[str(p) for p in Path(folder).rglob('*.app') if not p.is_symlink()]
+        if applications:subprocess.run(['/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister','-u',*applications],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+
 def bundles(root, temp, names=NAMES, product=None, dock=False):
     compiled=temp/'compiled';compiled.mkdir()
     for name in names:
@@ -30,6 +39,10 @@ def bundles(root, temp, names=NAMES, product=None, dock=False):
             else:shutil.copy2(src,target)
         else:
             subprocess.run(['xcrun','ibtool','--compile',str(target),str(root/'Resources/Interfaces/Base.lproj'/('Settings'+name+'.xib'))],check=True)
+    # The colors of the current Dock icon are compiled when TeXShop is built.
+    if dock:
+        colors=product/'Contents/Resources/DockIconColors' if product else temp/'DockIconColors'
+        if not product:subprocess.run([str(root/'Scripts/build-dock-icon-colors.sh'),str(root/'Artwork/DockIconColors'),str(colors),'14.6','org.texshop.tests.panes'],check=True)
     result=[]
     for loc in sorted((root/'Resources/Interfaces').glob('*.lproj')):
         if not (loc/'SettingsCategories.strings').exists():continue
@@ -50,6 +63,7 @@ def bundles(root, temp, names=NAMES, product=None, dock=False):
         if dock:
             artwork=product/'Contents/Resources/DockIcons' if product else root/'Resources/DockIcons'
             (resources/'DockIcons').symlink_to(artwork,target_is_directory=True)
+            (resources/'DockIconColors').symlink_to(colors,target_is_directory=True)
         result.append(bundle)
     assert len(result)==12
     return result

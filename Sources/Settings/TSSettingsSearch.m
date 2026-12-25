@@ -96,6 +96,9 @@
         [entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryGeneral target:@"DockIconChoices" text:tip weight:TSSettingsSearchWeightDescription command:NO]];
         [entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryGeneral target:@"DockIconChoices" text:TSDockIconYears()[i] weight:TSSettingsSearchWeightChoice command:NO]];
     }
+    if (TSDockIconColorPath(bundle, TSDockIconColors().lastObject) != nil)
+        for (NSString *color in [@[@"Icon Color"] arrayByAddingObjectsFromArray:TSDockIconColorTitles()])
+            [entries addObject:[[TSSettingsSearchEntry alloc] initWithCategory:TSSettingsCategoryGeneral target:@"DockIconChoices" text:dockText(color) weight:TSSettingsSearchWeightChoice command:NO]];
     for (NSString *category in order) add(category, @"", @"SettingsCategories", category, TSSettingsSearchWeightCategory);
     for (NSString *category in order) {
         add(category, @"category.description", @"SettingsCategories", [category stringByAppendingString:@".summary"], TSSettingsSearchWeightDescription);
