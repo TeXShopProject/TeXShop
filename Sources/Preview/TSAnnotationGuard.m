@@ -392,23 +392,40 @@ NSArray<NSNumber *> *TSAnnotationRotations(PDFDocument *document)
     return rotations;
 }
 
+// The data of a PDF through a file of its own: again and again, -[PDFDocument dataRepresentation] of a
+// large PDF takes up memory it does not give back soon. nil unless the file is complete, as
+// -[PDFDocument writeToURL:] may answer YES for a part of the PDF on a full volume.
+static NSData *_Nullable TSDataThroughFile(PDFDocument *document)
+{
+    NSString *name = [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"pdf"];
+    NSURL *url = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES] URLByAppendingPathComponent:name];
+    NSData *data = [document writeToURL:url] ? [NSData dataWithContentsOfURL:url options:NSDataReadingMappedAlways error:NULL] : nil;
+    // What is mapped stays readable.
+    [NSFileManager.defaultManager removeItemAtURL:url error:NULL];
+    NSUInteger tail = MIN(data.length, (NSUInteger)32);
+    NSData *end = [@"%%EOF" dataUsingEncoding:NSASCIIStringEncoding];
+    if (tail == 0 || [data rangeOfData:end options:NSDataSearchBackwards range:NSMakeRange(data.length - tail, tail)].location == NSNotFound)
+        return nil;
+    return data;
+}
+
 // The PDF with its pages turned as given, whatever way they are turned in the document. The pages
 // shown are not touched: they are turned in a copy.
 static NSData *_Nullable TSDataOfPDF(PDFDocument *document, NSArray<NSNumber *> *_Nullable rotations)
 {
-    NSData *data = [document dataRepresentation];
+    NSData *data = TSDataThroughFile(document) ?: [document dataRepresentation];
     if (rotations == nil || data.length == 0 || [TSAnnotationRotations(document) isEqualToArray:rotations])
         return data;
     PDFDocument *copy = [[PDFDocument alloc] initWithData:data];
-    // One that asks for a password is written as it is.
-    if (copy == nil || copy.isEncrypted || copy.pageCount != rotations.count)
+    // One that asks for a password is written as it is shown.
+    if (copy == nil || copy.isLocked || copy.pageCount != rotations.count)
         return data;
     for (NSUInteger i = 0; i < rotations.count; i++) {
         PDFPage *page = [copy pageAtIndex:i];
         if (page.rotation != rotations[i].integerValue)
             page.rotation = rotations[i].integerValue;
     }
-    return [copy dataRepresentation];
+    return TSDataThroughFile(copy) ?: [copy dataRepresentation];
 }
 
 // Where the volume has no room, -[PDFDocument writeToURL:] may delete the file it replaces, or write
