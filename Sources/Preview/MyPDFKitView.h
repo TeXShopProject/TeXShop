@@ -34,6 +34,7 @@
 #import "TSAnnotationBar.h"
 #import "TSAnnotationHistory.h"
 
+@class TSPreviewDrawerPanes;
 @class TSOutlineExpansion;
 @class TSLinkPreviewView;
 
@@ -379,6 +380,10 @@
 - (NSInteger)index;
 - (NSImage *)imageFromSelection;
 - (NSDrawer *)drawer;
+// The outline and the list of the annotations in the drawer (MyPDFKitView-AnnotationList.m); only the
+// first part has them.
+@property (strong) TSPreviewDrawerPanes *drawerPanes;
+- (void)setupAnnotationList;
 - (void) breakConnections;
 // - (void) setOverView:(OverView *)theOveView;
 // - (OverView *)overView;

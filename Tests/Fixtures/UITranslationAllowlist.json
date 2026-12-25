@@ -183,6 +183,8 @@
   },
   "fr": {
    "Localizable.strings": [
+    "Annotation",
+    "Annotations",
     "Console",
     "Description",
     "Extension",

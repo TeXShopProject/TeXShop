@@ -569,6 +569,7 @@ static void TSCheckDrawerItem(NSMenuItem *item, id drawer) {}
 - (void)measureContentLater {}
 // Without a drawer the production method returns at once; the drawer's Find has its own test.
 - (void)observePreviewDrawerFind {}
+- (void)setupAnnotationList {}
 // The probe has no toolbar search field and no drawer: the Find commands are disabled, as in production.
 - (NSSearchField *)previewToolbarSearchField { return nil; }
 - (id)drawerSearchOwner { return nil; }

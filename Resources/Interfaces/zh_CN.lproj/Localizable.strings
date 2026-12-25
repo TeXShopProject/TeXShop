@@ -803,3 +803,19 @@
 
 /* A script asked to read again an Illustrator file shown as a PDF that is missing; %@ is its name */
 "“%@” is not found." = "找不到“%@”。";
+
+/* Issue #123: the list of the annotations in the drawer of the Preview */
+/* Drawer of the Preview: the outline of the PDF */
+"Outline" = "目录";
+/* Drawer of the Preview: the list of the annotations */
+"Annotations" = "批注";
+/* Annotation list: the PDF has none */
+"No Annotations" = "无批注";
+/* Annotation list: an annotation of a kind TeXShop has no tool for */
+"Annotation" = "批注";
+/* Annotation list: the order of the rows */
+"Page Order" = "按页面";
+/* Annotation list: the order of the rows */
+"Newest First" = "最新优先";
+/* Annotation list: the order of the rows */
+"By Author" = "按作者";

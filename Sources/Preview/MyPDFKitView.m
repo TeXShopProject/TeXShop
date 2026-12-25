@@ -48,6 +48,7 @@
 
 #import "MyPDFKitView.h"
 #import "TSDrawerSide.h"
+#import "TSPreviewDrawerPanes.h"
 #import "TSPreviewPageBox.h"
 #import "TSAnnotationGuard.h"
 #import "TSContentZoom.h"
@@ -1046,6 +1047,7 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
     
     [self.myPDFWindow setDelegate: self];
     [self observePreviewDrawerFind];
+    [self setupAnnotationList];
     
 	downOverLink = NO;
 	
@@ -4524,6 +4526,8 @@ TeXShop supports search through the drawer in the Preview Window using sample co
     if (!field || !drawer)
         return;
     [owner observePreviewDrawerFind];
+    // The search field is beside the outline.
+    owner.drawerPanes.showsAnnotations = NO;
     if (drawer.state == NSDrawerOpenState) {
         owner->focusDrawerSearchWhenOpen = NO;
         [owner attachDrawerFindFieldEditor];

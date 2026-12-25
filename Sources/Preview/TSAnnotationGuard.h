@@ -27,6 +27,9 @@ TSAnnotationToken TSAnnotationTokenForTypeset(NSUInteger request);
 
 #pragma mark The state of a PDF
 
+// The annotations of the PDF (the object) changed: an edit, an undo, a redo.
+extern NSNotificationName const TSAnnotationsDidChangeNotification;
+
 // An edit made by the user. Not for the changes PDFKit makes when it reads or draws a page.
 void TSAnnotationNoteEdit(PDFDocument *_Nullable model);
 NSUInteger TSAnnotationEditGeneration(PDFDocument *_Nullable model);

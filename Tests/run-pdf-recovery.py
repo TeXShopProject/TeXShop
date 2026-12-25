@@ -151,6 +151,7 @@ WINDOW_METHODS
 -(void)turnPagesOfNewDocument{}
 // Without a drawer the production method returns at once; the drawer's Find has its own test.
 -(void)observePreviewDrawerFind{}
+-(void)setupAnnotationList{}
 -(void)setupOutline{}
 // The drawer has its own test, run-preview-reopen-outline.py.
 -(void)showActivePartInOutline{}
