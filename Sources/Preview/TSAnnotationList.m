@@ -313,16 +313,6 @@ static NSComparisonResult TSCompareAuthors(TSAnnotationListItem *a, TSAnnotation
     return authorA != nil ? NSOrderedAscending : NSOrderedDescending;
 }
 
-// PDFKit's shouldDisplay is NO for the NoView flag of a PDF only; it does not draw one with the Hidden flag either.
-static BOOL TSIsShown(PDFAnnotation *annotation)
-{
-    static const NSUInteger hidden = 1 << 1;
-    if (!annotation.shouldDisplay)
-        return NO;
-    NSObject *flags = [annotation valueForAnnotationKey:PDFAnnotationKeyFlags];
-    return ![flags isKindOfClass:NSNumber.class] || (((NSNumber *)flags).unsignedIntegerValue & hidden) == 0;
-}
-
 NSArray<TSAnnotationListItem *> *TSAnnotationListItems(PDFDocument *document)
 {
     if (document == nil)
@@ -335,7 +325,7 @@ NSArray<TSAnnotationListItem *> *TSAnnotationListItems(PDFDocument *document)
         NSMutableArray<TSAnnotationListItem *> *onPage = [NSMutableArray array];
         for (PDFAnnotation *annotation in page.annotations) {
             // One the PDF does not show on the screen has no place to go to.
-            if (!TSAnnotationIsListed(annotation) || !TSIsShown(annotation))
+            if (!TSAnnotationIsListed(annotation) || !TSAnnotationIsShown(annotation))
                 continue;
             [onPage addObject:[[TSAnnotationListItem alloc] initWithAnnotation:annotation kind:TSKindOfAnnotation(annotation) page:page pageIndex:index]];
         }

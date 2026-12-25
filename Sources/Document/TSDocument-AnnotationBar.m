@@ -110,6 +110,9 @@
         [_annotationBar updateControls];
         return;
     }
+    // The text being written is kept: only Escape drops it.
+    if (!on)
+        [_annotationBar.textPopover commitBeforeSaving];
     _annotationEditMode = on;
     if (on) {
         [self closeAnnotationNote];
@@ -117,7 +120,6 @@
         if (_annotationBar.attachedWindow == nil)
             [self showAnnotationBar];
     } else {
-        [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];
         [_annotationBar closeSharedPanelsIfOwned];
     }
     [(MyPDFKitView *)self.myPDFKitView applyAnnotationEditMode:on];
@@ -148,7 +150,7 @@
     if (window == nil)
         return;
     [self setAnnotationEditMode:NO];
-    [bar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];
+    [bar.textPopover commitBeforeSaving];
     [bar closeSharedPanelsIfOwned];
     // Unsaved annotations stay unsaved: they are still asked about before they are lost.
     [self keepPreviewPlaceInWindow:window while:^{
@@ -231,6 +233,8 @@
 
 - (void)annotationWindowWillClose:(NSWindow *)window
 {
+    if (window == nil || _annotationReader.boundView.window == window)
+        [self closeAnnotationNote];
     NSWindow *attached = _annotationBar.attachedWindow;
     if (attached == nil || (window != nil && window != attached))
         return;
@@ -247,7 +251,9 @@
 
 - (void)annotationPartWillCollapse:(PDFView *)view
 {
-    [_annotationBar.textPopover discardIfBoundToView:view];
+    // The PDF stays in the other part: the text being written for it is kept.
+    if (_annotationBar.textPopover.boundView == view)
+        [_annotationBar.textPopover commitBeforeSaving];
     [_annotationReader discardIfBoundToView:view];
 }
 

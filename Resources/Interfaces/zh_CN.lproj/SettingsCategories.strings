@@ -205,7 +205,7 @@
 "catalog.appearance.2.0.item.2" = "日志";
 "catalog.appearance.2.0.item.3" = "预览";
 "catalog.appearance.2.0.item.3.heading.1" = "浅色页面";
-"catalog.appearance.2.0.item.4" = "弹出式批注";
+"catalog.appearance.2.0.item.4" = "弹出框批注";
 "group.appearance.3.title" = "源文件";
 "catalog.appearance.3.0.item.0" = "插入点";
 "catalog.appearance.3.0.item.1" = "闪烁";
@@ -267,7 +267,7 @@
 "catalog.preview.0.8.title" = "在链接预览中显示页码";
 "catalog.preview.0.10.title" = "将文本中的URL、电话号码等变为链接";
 "catalog.preview.0.7.title" = "进入全屏幕时保持放大率、显示样式和分割状态";
-"catalog.preview.0.11.title" = "弹出式批注字体";
+"catalog.preview.0.11.title" = "弹出框批注字体";
 "catalog.preview.1.0.title" = "页面方向";
 "catalog.preview.1.1.title" = "将第一页单独显示为封面";
 "catalog.preview.1.2.title" = "“页面方向”和“将第一页单独显示为封面”以魔法注释优先；“页面方向”还以PDF的查看方向优先。";

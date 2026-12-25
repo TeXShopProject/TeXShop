@@ -16,7 +16,11 @@ MUTATIONS = {
     'bottom-first': (KIT, '[[page annotations] reverseObjectEnumerator]', '[page annotations]'),
     'released-elsewhere': (KIT, '_pressedNoteWasOpen || [self noteAtPoint: [self convertPoint: [theEvent locationInWindow] fromView: nil]] != note', '_pressedNoteWasOpen'),
     'second-click-reopens': (KIT, '_pressedNoteWasOpen || ', ''),
-    'any-annotation': (KIT, '[TSAnnotationTextPopover isNote: annotation] && ', ''),
+    'any-annotation': (KIT, 'if ([TSAnnotationTextPopover isNote: annotation])', 'if (YES)'),
+    'covered-opens': (KIT, '        if (TSAnnotationCovers(annotation))\n            return nil;\n', ''),
+    'double-click-closes': (KIT, '[theEvent clickCount] < 2 && ', ''),
+    'stays-while-scrolling': (POPOVER, '    if (readOnly)\n        [self followPlaceInView:view];\n', ''),
+    'styled-text-not-undone': (POPOVER, '            [before keepStyledTextOfAnnotation:annotation];\n', ''),
     'reading-writes': (POPOVER, '    if (_readOnly)\n        return NO;\n', ''),
     'reading-editable': (POPOVER, '    _textView.editable = !readOnly;', '    _textView.editable = YES;'),
     'styled-text-stays': (POPOVER, '            [annotation removeValueForAnnotationKey:(PDFAnnotationKey)@"/RC"];\n', ''),
@@ -31,6 +35,7 @@ PROGRAM = r'''
 #import "TSAnnotationBar.h"
 #import "TSAnnotationGuard.h"
 #import "TSAnnotationHistory.h"
+#import "TSAnnotationList.h"
 #import "TSAnnotationTextPopover.h"
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
@@ -49,7 +54,7 @@ static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL
     PDFAnnotation *_pressedNote, *_activeAnnotation;
     BOOL _pressedNoteWasOpen, _editMode, _mouseDownInAnnotation;
     TSAnnotationNoteStyle *style;
-    BOOL locked;
+    NSUndoManager *undo;
 }
 @property (strong) Owner *myDocument;
 @end
@@ -59,9 +64,14 @@ static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL
 @implementation LockedDocument
 - (BOOL)isLocked { return self.pretendsLocked || [super isLocked]; }
 @end
+@@COVERS@@
 @implementation Probe
+- (NSUndoManager *)annotationUndoManager { return undo; }
+- (void)annotationHistoryWillRemove:(PDFAnnotation *)a {}
+- (void)annotationHistoryShow:(PDFAnnotation *)a {}
+- (void)annotationTextChanged:(PDFAnnotation *)a from:(TSAnnotationLook *)before content:(NSUInteger)content { TSAnnotationHistoryRecordChange((id)self, a, before, TSAnnotationChangeText, content); }
 - (PDFAnnotation *)selectedAnnotationForEditing { return _activeAnnotation; }
-- (BOOL)annotationCanBeSelected:(PDFAnnotation *)a { return ![a.type isEqualToString:@"Popup"]; }
+@@SELECTABLE@@
 - (void)endAnnotationDrag {}
 - (void)selectAnnotation:(PDFAnnotation *)a { _activeAnnotation = a; }
 - (TSAnnotationNoteStyle *)annotationNoteStyle { return style; }
@@ -73,16 +83,18 @@ static PDFAnnotation *Make(PDFPage *page, NSString *type, NSRect bounds, NSStrin
     [page addAnnotation:a];
     return a;
 }
+static NSInteger clicks = 1;
 static BOOL Click(Probe *view, PDFPage *page, NSPoint down, NSPoint up, NSEventModifierFlags flags) {
     NSPoint d = [view convertPoint:[view convertPoint:down fromPage:page] toView:nil], u = [view convertPoint:[view convertPoint:up fromPage:page] toView:nil];
     NSInteger number = view.window.windowNumber;
-    BOOL taken = [view noteMouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:d modifierFlags:flags timestamp:0 windowNumber:number context:nil eventNumber:1 clickCount:1 pressure:1]];
+    BOOL taken = [view noteMouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:d modifierFlags:flags timestamp:0 windowNumber:number context:nil eventNumber:1 clickCount:clicks pressure:1]];
     BOOL tookUp = [view noteMouseUp:[NSEvent mouseEventWithType:NSEventTypeLeftMouseUp location:u modifierFlags:flags timestamp:0 windowNumber:number context:nil eventNumber:1 clickCount:1 pressure:0]];
     Check(taken == tookUp, @"what takes the press takes the release");
     return taken;
 }
 int main(int argc, const char **argv) { @autoreleasepool {
     [NSApplication sharedApplication];
+    TSInstallAppKitIsolation();
     LockedDocument *pdf = [LockedDocument new];
     [pdf insertPage:[PDFPage new] atIndex:0];
     PDFPage *page = [pdf pageAtIndex:0];
@@ -109,7 +121,24 @@ int main(int argc, const char **argv) { @autoreleasepool {
     Check(Click(view, page, one, nothing, 0) && owner.read.count == count, @"released beside the note, it stays closed");
     owner.open = below;
     Check(Click(view, page, one, one, 0) && owner.read.count == count, @"a click on the open note only closes it");
+    clicks = 2;
+    Check(Click(view, page, one, one, 0) && owner.read.count == count + 1, @"a double click leaves the note open");
+    clicks = 1;
     owner.open = nil;
+    count = owner.read.count;
+    // Under what takes the click itself.
+    PDFAnnotation *cover = Make(page, PDFAnnotationSubtypeFreeText, NSMakeRect(90, 490, 60, 60), @"cover");
+    cover.color = NSColor.whiteColor;
+    Check(!Click(view, page, one, one, 0) && owner.read.count == count, @"a note under a text with a background is not reached");
+    cover.color = NSColor.clearColor;
+    Check(Click(view, page, one, one, 0) && owner.read.count == ++count, @"a note under a text without one is");
+    [page removeAnnotation:cover];
+    PDFAnnotation *link = Make(page, PDFAnnotationSubtypeLink, NSMakeRect(90, 490, 60, 60), nil);
+    Check(!Click(view, page, one, one, 0) && owner.read.count == count, @"a link over a note keeps its click");
+    [page removeAnnotation:link];
+    [below setValue:@2 forAnnotationKey:PDFAnnotationKeyFlags];
+    Check(!Click(view, page, one, one, 0) && owner.read.count == count, @"a hidden note is not opened");
+    [below setValue:@4 forAnnotationKey:PDFAnnotationKeyFlags];
     pdf.pretendsLocked = YES;
     Check(!Click(view, page, one, one, 0), @"a locked PDF opens no note");
     pdf.pretendsLocked = NO;
@@ -134,6 +163,16 @@ int main(int argc, const char **argv) { @autoreleasepool {
     popover.textView.string = @"changed";
     [popover finishWithReason:TSAnnotationTextFinishCommit];
     Check([below.contents isEqualToString:@"below"] && !popover.shown, @"reading writes nothing");
+    // The page moves under it: it closes, while a note being written, which hangs from the toolbar, stays.
+    [popover showNoteForReading:below inView:view];
+    view.scaleFactor = 1.5;
+    Check(!popover.shown, @"a note being read closes when the page is zoomed");
+    view.scaleFactor = 1;
+    [popover showForAnnotation:below inView:view relativeToView:view];
+    view.scaleFactor = 1.5;
+    Check(popover.shown, @"a note being written stays");
+    [popover finishWithReason:TSAnnotationTextFinishCancel];
+    view.scaleFactor = 1;
     [popover showNoteForReading:[page.annotations lastObject] inView:view];
     Check(!popover.shown, @"only a note is read there");
 
@@ -159,6 +198,7 @@ int main(int argc, const char **argv) { @autoreleasepool {
     [file appendFormat:@"trailer\n<</Size 5/Root 1 0 R>>\nstartxref\n%lu\n%%%%EOF\n", (unsigned long)table];
     PDFDocument *foreign = [[PDFDocument alloc] initWithData:[file dataUsingEncoding:NSISOLatin1StringEncoding]];
     view.document = foreign;
+    view->undo = [NSUndoManager new];
     PDFAnnotation *theirs = [foreign pageAtIndex:0].annotations.firstObject;
     BOOL (^styled)(void) = ^BOOL { return [[[NSString alloc] initWithData:foreign.dataRepresentation encoding:NSISOLatin1StringEncoding] containsString:@"/RC"]; };
     Check([theirs.contents isEqualToString:@"old"] && styled(), @"the note of another app has a styled text");
@@ -166,6 +206,11 @@ int main(int argc, const char **argv) { @autoreleasepool {
     popover.textView.string = @"new";
     [popover finishWithReason:TSAnnotationTextFinishCommit];
     Check([theirs.contents isEqualToString:@"new"] && [theirs.userName isEqualToString:@"Uwe"] && !styled(), @"its old styled text goes, its author stays");
+    // Undo gives the note back as it was, Redo as it was written.
+    [view->undo undo];
+    Check([theirs.contents isEqualToString:@"old"] && styled(), @"Undo brings the styled text back");
+    [view->undo redo];
+    Check([theirs.contents isEqualToString:@"new"] && !styled(), @"Redo takes it off");
     view.document = pdf;
     PDFAnnotation *text = Make(page, PDFAnnotationSubtypeFreeText, NSMakeRect(50, 100, 80, 20), @"T");
     [popover showForAnnotation:text inView:view relativeToView:view];
@@ -181,7 +226,9 @@ def main():
     mutation = parser.parse_args().mutation
     folder_of = ROOT / 'Sources/Preview'
     kit = (folder_of / 'MyPDFKitView-Annotations.m').read_text(encoding='utf-8')
-    start = kit.index('// The note whose icon is at a point of the view')
+    start = kit.index('- (PDFAnnotation *) noteAtPoint:')
+    selectable = kit[kit.index('- (BOOL) annotationCanBeSelected:'):kit.index('- (BOOL) isTextLine:')]
+    covers = kit[kit.index('static BOOL TSAnnotationCovers('):kit.index('// The note whose icon is at a point of the view')]
     end = kit.index('\n}\n', kit.index('- (BOOL)noteMouseUp:', start)) + 3
     text = {KIT: kit[start:end], POPOVER: (folder_of / 'TSAnnotationTextPopover.m').read_text(encoding='utf-8')}
     if mutation:
@@ -191,7 +238,7 @@ def main():
         text[where] = text[where].replace(old, new)
     with tempfile.TemporaryDirectory() as folder:
         p = pathlib.Path(folder)
-        (p / 'main.m').write_text(PROGRAM.replace('@@METHODS@@', text[KIT]))
+        (p / 'main.m').write_text(PROGRAM.replace('@@METHODS@@', text[KIT]).replace('@@COVERS@@', covers).replace('@@SELECTABLE@@', selectable))
         (p / 'TSAnnotationTextPopover.m').write_text(text[POPOVER])
         build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-I', str(folder_of), '-I', str(ROOT / 'Tests'),
                                 '-framework', 'Cocoa', '-framework', 'Quartz', str(p / 'main.m'), str(p / 'TSAnnotationTextPopover.m'),

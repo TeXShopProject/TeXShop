@@ -831,7 +831,7 @@ static NSString *TSNewTextAnnotationContents(void)
 // An open popup is drawn, and is clicked as any other annotation.
 - (BOOL) annotationCanBeSelected: (PDFAnnotation *) theAnnotation
 {
-    return theAnnotation.shouldDisplay && (! [theAnnotation.type isEqualToString: @"Popup"] || theAnnotation.isOpen);
+    return TSAnnotationIsShown(theAnnotation) && (! [theAnnotation.type isEqualToString: @"Popup"] || theAnnotation.isOpen);
 }
 
 - (BOOL) isTextLine: (PDFAnnotation *) theAnnotation
@@ -1516,6 +1516,15 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
 
 
 
+// Whether an annotation takes the click on what lies under it: a link, a field of a form, or a text with a background.
+static BOOL TSAnnotationCovers(PDFAnnotation *annotation)
+{
+    NSString *type = [annotation type];
+    if ([type isEqualToString: @"Link"] || [type isEqualToString: @"Widget"])
+        return YES;
+    return [type isEqualToString: @"FreeText"] && [[annotation color] alphaComponent] > 0;
+}
+
 // The note whose icon is at a point of the view, or nil: the one drawn last where some overlap.
 - (PDFAnnotation *) noteAtPoint: (NSPoint)point
 {
@@ -1524,9 +1533,14 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         return nil;
     NSPoint pagePoint = [self convertPoint: point toPage: page];
     for (PDFAnnotation *annotation in [[page annotations] reverseObjectEnumerator])
-        if ([TSAnnotationTextPopover isNote: annotation] && [self annotationCanBeSelected: annotation]
-            && NSPointInRect(pagePoint, [annotation bounds]))
+    {
+        if (! NSPointInRect(pagePoint, [annotation bounds]) || ! [self annotationCanBeSelected: annotation])
+            continue;
+        if ([TSAnnotationTextPopover isNote: annotation])
             return annotation;
+        if (TSAnnotationCovers(annotation))
+            return nil;
+    }
     return nil;
 }
 
@@ -1548,7 +1562,8 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     if (note == nil)
         return NO;
     _pressedNote = note;
-    _pressedNoteWasOpen = [self.myDocument annotationNoteIsOpen: note];
+    // The second press of a double click does not close what the first click opened.
+    _pressedNoteWasOpen = [theEvent clickCount] < 2 && [self.myDocument annotationNoteIsOpen: note];
     if (_editMode)
     {
         [self endAnnotationDrag];
@@ -2263,9 +2278,8 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
   
     NSString* type = [_activeAnnotation valueForAnnotationKey:PDFAnnotationKeySubtype];
     
-    if ((optionPressed) && 
-        (([type isEqualToString:PDFAnnotationSubtypeFreeText]) ||
-         ([type isEqualToString:PDFAnnotationSubtypeText])))
+    // The text of a note has the color of the theme, not one of its own.
+    if (optionPressed && [type isEqualToString:PDFAnnotationSubtypeFreeText])
     {
         if (! [theColor isEqual: [_activeAnnotation fontColor]]) {
             TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];

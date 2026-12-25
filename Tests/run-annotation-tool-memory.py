@@ -13,6 +13,8 @@ MUTATIONS = {
     'one-look': ('    looks[tool] = look;\n', '    for (NSString *each in @[@"square", @"borderedSquare", tool]) looks[each] = look;\n'),
     'no-alpha': ('@(rgb.blueComponent), @(rgb.alphaComponent)]', '@(rgb.blueComponent), @1]'),
     'note-text-color': ('TSTakesText(tool) ? TSComponentsOfColor(annotation.fontColor) : nil', 'TSComponentsOfColor(annotation.fontColor)'),
+    'by-look-each-time': ('    if (tool != nil)\n        objc_setAssociatedObject', '    if (tool == nil)\n        objc_setAssociatedObject'),
+    'any-opacity': ('    if (alpha < 0 || alpha > 1)\n        return nil;\n', ''),
     'trusts-settings': ('    if (components.count != 4)\n        return nil;\n', ''),
 }
 PROGRAM = r'''
@@ -83,25 +85,35 @@ int main(int argc, const char **argv) { @autoreleasepool {
     found.color = NSColor.clearColor;
     REQUIRE([[memory toolOfAnnotation:found] isEqualToString:TSAnnotationToolText]);
     found.color = NSColor.greenColor;
-    REQUIRE([[memory toolOfAnnotation:found] isEqualToString:TSAnnotationToolBorderedText]);
+    REQUIRE([[memory toolOfAnnotation:found] isEqualToString:TSAnnotationToolText]); // also while its look changes
+    PDFAnnotation *filled = Make(PDFAnnotationSubtypeFreeText);
+    filled.color = NSColor.greenColor;
+    REQUIRE([[memory toolOfAnnotation:filled] isEqualToString:TSAnnotationToolBorderedText]);
+    // The width of a border is not in the PDF: a square read from it may be of either tool.
+    REQUIRE([memory toolOfAnnotation:Make(PDFAnnotationSubtypeSquare)] == nil && [memory toolOfAnnotation:Make(PDFAnnotationSubtypeCircle)] == nil);
     REQUIRE([[memory toolOfAnnotation:Make(PDFAnnotationSubtypeText)] isEqualToString:TSAnnotationToolPopup]);
     REQUIRE([memory toolOfAnnotation:Make(PDFAnnotationSubtypeInk)] == nil);
 
-    // The PDF does not keep the text color of a note: it is not remembered.
+    // The text of a note has no color of its own: it is not remembered.
     PDFAnnotation *note = Make(PDFAnnotationSubtypeText);
     note.fontColor = teal;
     [memory noteTrait:TSAnnotationToolTextColor ofAnnotation:note tool:TSAnnotationToolPopup];
     REQUIRE([defaults dictionaryForKey:TSAnnotationToolLooksKey][TSAnnotationToolPopup] == nil);
 
     // Settings edited elsewhere: what cannot be used is left out.
-    for (id bad in @[@"x", @{@"highlight": @3}, @{@"highlight": @{@"color": @[@1, @0]}}, @{@"highlight": @{@"color": @[@1, @0, @0, @"a"]}},
+    for (id bad in @[@"x", @{@"highlight": @3}, @{@"highlight": @{@"color": @[@1, @0]}}, @{@"highlight": @{@"color": @[@1, @0, @0, @"a"]}}, @{@"highlight": @{@"color": @[@1, @0, @0, @-1]}},
+                     @{@"text": @{@"fontName": @"Helvetica", @"fontSize": @10000}},
                      @{@"text": @{@"fontName": @"NoSuchFontAtAll", @"fontSize": @12}}, @{@"text": @{@"fontName": @"Helvetica", @"fontSize": @-3}}]) {
         [defaults setObject:bad forKey:TSAnnotationToolLooksKey];
         PDFAnnotation *a = Make(PDFAnnotationSubtypeHighlight), *t = Make(PDFAnnotationSubtypeFreeText);
         a.color = NSColor.orangeColor;
         NSFont *font = t.font;
-        [memory prepareNewAnnotation:a ofTool:TSAnnotationToolHighlight];
-        [memory prepareNewAnnotation:t ofTool:TSAnnotationToolText];
+        BOOL taken = YES;
+        @try {
+            [memory prepareNewAnnotation:a ofTool:TSAnnotationToolHighlight];
+            [memory prepareNewAnnotation:t ofTool:TSAnnotationToolText];
+        } @catch (NSException *exception) { taken = NO; }
+        REQUIRE(taken);
         REQUIRE([a.color isEqual:NSColor.orangeColor] && (font == t.font || [font isEqual:t.font]));
     }
     [defaults removePersistentDomainForName:suite];
@@ -130,7 +142,8 @@ def main():
                         str(folder / 'main.m'), str(folder / 'TSAnnotationToolMemory.m'), '-o', str(folder / 'test')], check=True)
         suite = 'TeXShopToolMemoryTest-' + uuid.uuid4().hex
         try:
-            return subprocess.run([str(folder / 'test'), suite], timeout=60).returncode
+            return subprocess.run([str(folder / 'test'), suite], timeout=60,
+                                  env={**os.environ, 'HOME': str(folder), 'CFFIXED_USER_HOME': str(folder)}).returncode
         finally:
             subprocess.run(['defaults', 'delete', suite], capture_output=True)
 

@@ -84,6 +84,9 @@ MUTATIONS = {
     'later-date-lost': ('TSAnnotationHistory.m', '        last.dateAfter = dateAfter;\n', ''),
     'date-not-told': ('TSAnnotationHistory.m', '        [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:annotation.page.document];\n', '        (void)0;\n'),
     'date-not-undone': ('TSAnnotationHistory.m', '    record.annotation.modificationDate = after ? record.dateAfter : record.dateBefore;\n', ''),
+    'font-not-remembered': ('s', '            [[self annotationToolMemory] noteTrait: TSAnnotationToolFont ofAnnotation: _activeAnnotation\n                                              tool: [[self annotationToolMemory] toolOfAnnotation: _activeAnnotation]];\n', ''),
+    'tool-after-color': ('s', '        TSAnnotationToolName tool = [[self annotationToolMemory] toolOfAnnotation: _activeAnnotation];\n        [_activeAnnotation setColor: theColor];\n',
+                         '        [_activeAnnotation setColor: theColor];\n        TSAnnotationToolName tool = [[self annotationToolMemory] toolOfAnnotation: _activeAnnotation];\n'),
     'font-not-recorded': ('s', '            TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeFont, contentBefore);\n', ''),
 }
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
@@ -150,6 +153,7 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import "TSAnnotationTextPopover.h"
 #import "TSFontKeyZoom.h"
 #import "AnnotationToolMemoryFixture.h"
+#import "TSAnnotationList.h"
 #define ARROWMOD 0
 static int failures;
 static int beeps;
@@ -461,6 +465,8 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     C([A.font isEqual:fontWas], @"Undo of the font (%@)", A.font);
     Redo();
     C(A.font.pointSize == 31, @"Redo of the font (%@)", A.font);
+    NSString *toolOfA = [[view annotationToolMemory] toolOfAnnotation:A];
+    C([[SUD dictionaryForKey:TSAnnotationToolLooksKey][toolOfA][@"fontSize"] isEqual:@31], @"the font is that of the next one (%@)", [SUD dictionaryForKey:TSAnnotationToolLooksKey]);
 
     // Saved, unsaved and "Don't Save".
     TSAnnotationNoteFullSave(document, TSAnnotationEditGeneration(document));
@@ -561,6 +567,21 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     Redo();
     C(T.color.alphaComponent > 0 && TSAnnotationIsDirty(next), @"Redo gives it the background again (%@)", T.color);
     Undo();
+
+    // One read from a PDF is of the tool it looks like before its color changes.
+    PDFAnnotation *found = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(20, 20, 60, 20) forType:PDFAnnotationSubtypeFreeText withProperties:nil];
+    found.color = NSColor.clearColor;
+    [fresh addAnnotation:found];
+    [SUD setObject:@{} forKey:TSAnnotationToolLooksKey];
+    [view selectAnnotation:found];
+    panel.color = NSColor.greenColor;
+    Act(undo, ^{ [view changeColor:(id)panel]; });
+    NSDictionary *looks = [SUD dictionaryForKey:TSAnnotationToolLooksKey];
+    C(looks[TSAnnotationToolText][@"color"] != nil && looks[TSAnnotationToolBorderedText] == nil, @"the background is that of the Text tool (%@)", looks);
+    Undo();
+    [fresh removeAnnotation:found];
+    [SUD setObject:@{} forKey:TSAnnotationToolLooksKey];
+    TSAnnotationNoteFullSave(next, TSAnnotationEditGeneration(next));
 
     // Undo while an annotation is dragged waits for the drag to end.
     [view deSelectAll];

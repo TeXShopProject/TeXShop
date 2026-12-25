@@ -49,8 +49,11 @@ static NSColor *_Nullable TSColorOfComponents(id _Nullable value)
     for (NSObject *component in components)
         if (![component isKindOfClass:NSNumber.class] || !isfinite([(NSNumber *)component doubleValue]))
             return nil;
+    CGFloat alpha = [(NSNumber *)components[3] doubleValue];
+    if (alpha < 0 || alpha > 1)
+        return nil;
     return [NSColor colorWithSRGBRed:[(NSNumber *)components[0] doubleValue] green:[(NSNumber *)components[1] doubleValue]
-                                blue:[(NSNumber *)components[2] doubleValue] alpha:[(NSNumber *)components[3] doubleValue]];
+                                blue:[(NSNumber *)components[2] doubleValue] alpha:alpha];
 }
 
 static BOOL TSTakesText(TSAnnotationToolName tool)
@@ -90,7 +93,7 @@ static BOOL TSTakesText(TSAnnotationToolName tool)
         annotation.fontColor = textColor;
     NSString *name = look[TSLookFontNameKey];
     NSNumber *size = look[TSLookFontSizeKey];
-    if (![name isKindOfClass:NSString.class] || ![size isKindOfClass:NSNumber.class] || !(size.doubleValue > 0) || !isfinite(size.doubleValue))
+    if (![name isKindOfClass:NSString.class] || ![size isKindOfClass:NSNumber.class] || !(size.doubleValue >= 1 && size.doubleValue <= 288))
         return;
     // A font that is no longer installed: the tool's own.
     NSFont *font = [NSFont fontWithName:name size:size.doubleValue];
@@ -103,6 +106,15 @@ static BOOL TSTakesText(TSAnnotationToolName tool)
     TSAnnotationToolName made = objc_getAssociatedObject(annotation, &TSAnnotationToolKey);
     if (made != nil)
         return made;
+    TSAnnotationToolName tool = [self toolByLookOfAnnotation:annotation];
+    // It stays of that tool while its look changes, as during a drag in the Colors panel.
+    if (tool != nil)
+        objc_setAssociatedObject(annotation, &TSAnnotationToolKey, tool, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    return tool;
+}
+
+- (nullable TSAnnotationToolName)toolByLookOfAnnotation:(PDFAnnotation *)annotation
+{
     NSString *type = annotation.type;
     if ([type isEqualToString:@"StrikeOut"])
         return TSAnnotationToolStrikeout;
@@ -114,11 +126,12 @@ static BOOL TSTakesText(TSAnnotationToolName tool)
         return TSAnnotationToolArrow;
     if ([type isEqualToString:@"Text"])
         return TSAnnotationToolPopup;
+    // PDFKit does not write the width of a border: a thin one may have been wide, and tells no tool.
     BOOL bordered = annotation.border.lineWidth >= TSBorderedShapeWidth;
     if ([type isEqualToString:@"Square"])
-        return bordered ? TSAnnotationToolBorderedSquare : TSAnnotationToolSquare;
+        return bordered ? TSAnnotationToolBorderedSquare : nil;
     if ([type isEqualToString:@"Circle"])
-        return bordered ? TSAnnotationToolBorderedCircle : TSAnnotationToolCircle;
+        return bordered ? TSAnnotationToolBorderedCircle : nil;
     // A text of the Text tool has no background.
     if ([type isEqualToString:@"FreeText"])
         return annotation.color.alphaComponent > 0 ? TSAnnotationToolBorderedText : TSAnnotationToolText;
@@ -139,7 +152,7 @@ static BOOL TSTakesText(TSAnnotationToolName tool)
             break;
         }
         case TSAnnotationToolTextColor: {
-            // The PDF does not keep the color of the text of a note.
+            // The text of a note has no color of its own.
             NSArray<NSNumber *> *components = TSTakesText(tool) ? TSComponentsOfColor(annotation.fontColor) : nil;
             if (components == nil)
                 return;

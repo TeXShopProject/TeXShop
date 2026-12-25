@@ -1413,11 +1413,20 @@ Clicking this button will bring up the font panel.
 		NSFont *current = [self noteFont];
 		NSFont *converted = [fontManager convertFont:current];
 		if (converted == nil || !isfinite(converted.pointSize)) return;
+		// As for the font of documents: a size out of 1–288 is kept to it, and the panel shows the size kept.
+		CGFloat size = TSDocumentFontSize(converted.pointSize);
+		BOOL sizeKept = size != converted.pointSize;
+		if (sizeKept) {
+			converted = [NSFont fontWithDescriptor:converted.fontDescriptor size:size];
+			if (converted == nil) return;
+		}
 		// The system font is kept by having no name: another size of it is still the system font.
 		BOOL system = TSIsSystemFont(converted);
 		[SUD setObject:system ? @"" : converted.fontName forKey:NoteFontNameKey];
 		[SUD setFloat:converted.pointSize forKey:NoteFontSizeKey];
 		[self noteFontChanged];
+		if (sizeKept && [fontManager respondsToSelector:@selector(setSelectedFont:isMultiple:)])
+			[fontManager setSelectedFont:converted isMultiple:NO];
 		}
 }
 
@@ -3389,8 +3398,10 @@ This method updates the textField that represents the name of the selected font 
 {
 	NSFont *font = [self noteFont];
 	self.noteFontTextField.stringValue = [NSString stringWithFormat:@"%@ - %2.0f", TSNoteFontDisplayName(font), font.pointSize];
-	// Pressable unless notes have the default font at the default size already.
-	self.noteFontDefaultButton.enabled = !(TSIsSystemFont(font) && font.pointSize == TSDefaultNoteFontSize);
+	// Pressable unless the settings have the default already; a font that is no longer installed is not the default.
+	NSObject *name = [SUD objectForKey:NoteFontNameKey];
+	BOOL named = name != nil && ![name isEqual:@""];
+	self.noteFontDefaultButton.enabled = named || [SUD floatForKey:NoteFontSizeKey] != TSDefaultNoteFontSize;
 }
 
 - (void)updateConsoleFontTextField

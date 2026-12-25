@@ -36,6 +36,67 @@ static BOOL TSIsFreeText(PDFAnnotation *annotation)
     return [annotation.type isEqualToString:@"FreeText"];
 }
 
+static PDFAnnotationKey const TSStyledTextKey = @"/RC";
+
+static NSString *_Nullable TSStringOfData(CFDataRef _Nullable data)
+{
+    if (data == NULL)
+        return nil;
+    NSString *text = nil;
+    [NSString stringEncodingForData:(__bridge NSData *)data encodingOptions:@{NSStringEncodingDetectionSuggestedEncodingsKey: @[@(NSUTF8StringEncoding)]}
+                    convertedString:&text usedLossyConversion:NULL];
+    return text;
+}
+
+static NSString *_Nullable TSStringInDictionary(CGPDFDictionaryRef dictionary, const char *key)
+{
+    CGPDFStringRef string = NULL;
+    if (CGPDFDictionaryGetString(dictionary, key, &string))
+        return CFBridgingRelease(CGPDFStringCopyTextString(string));
+    CGPDFStreamRef stream = NULL;
+    if (!CGPDFDictionaryGetStream(dictionary, key, &stream))
+        return nil;
+    CGPDFDataFormat format = CGPDFDataFormatRaw;
+    CFDataRef data = CGPDFStreamCopyData(stream, &format);
+    NSString *text = TSStringOfData(data);
+    if (data != NULL)
+        CFRelease(data);
+    return text;
+}
+
+static NSString *TSWithOneLineEnd(NSString *_Nullable text)
+{
+    NSString *lines = [text ?: @"" stringByReplacingOccurrencesOfString:@"\r\n" withString:@"\n"];
+    return [lines stringByReplacingOccurrencesOfString:@"\r" withString:@"\n"];
+}
+
+// The text with its style that another app wrote (/RC). PDFKit keeps it but does not give it: it is read from the
+// PDF, where the annotation is known by its text and its author.
+static NSString *_Nullable TSStyledTextOfAnnotation(PDFAnnotation *annotation)
+{
+    NSObject *known = [annotation valueForAnnotationKey:TSStyledTextKey];
+    if ([known isKindOfClass:NSString.class])
+        return (NSString *)known;
+    CGPDFPageRef page = annotation.page.pageRef;
+    CGPDFDictionaryRef dictionary = page != NULL ? CGPDFPageGetDictionary(page) : NULL;
+    CGPDFArrayRef annotations = NULL;
+    if (dictionary == NULL || !CGPDFDictionaryGetArray(dictionary, "Annots", &annotations))
+        return nil;
+    for (size_t index = 0; index < CGPDFArrayGetCount(annotations); index++) {
+        CGPDFDictionaryRef each = NULL;
+        const char *type = NULL;
+        if (!CGPDFArrayGetDictionary(annotations, index, &each) || !CGPDFDictionaryGetName(each, "Subtype", &type))
+            continue;
+        if (![annotation.type isEqualToString:@(type)] || !TSSame(TSStringInDictionary(each, "T") ?: @"", annotation.userName ?: @"")
+            || ![TSWithOneLineEnd(TSStringInDictionary(each, "Contents")) isEqualToString:TSWithOneLineEnd(annotation.contents)])
+            continue;
+        NSString *styled = TSStringInDictionary(each, "RC");
+        if (styled != nil)
+            return styled;
+    }
+    return nil;
+}
+
 @interface TSAnnotationLook ()
 @property (nonatomic) NSRect bounds;
 @property (nonatomic) BOOL line;
@@ -43,6 +104,7 @@ static BOOL TSIsFreeText(PDFAnnotation *annotation)
 @property (nonatomic) NSPoint endPoint;
 @property (nonatomic, copy, nullable) NSArray<NSValue *> *quadrilateralPoints;
 @property (nonatomic, copy, nullable) NSString *contents;
+@property (nonatomic, copy, nullable) NSString *styledText;
 @property (nonatomic) BOOL freeText;
 @property (nonatomic) NSTextAlignment alignment;
 @property (nonatomic, strong, nullable) NSFont *font;
@@ -72,8 +134,7 @@ static BOOL TSIsFreeText(PDFAnnotation *annotation)
         look.alignment = annotation.alignment;
         look.font = annotation.font;
     }
-    // Option and a color give a note or a text box the color of its text.
-    look.textColor = look.freeText || [annotation.type isEqualToString:@"Text"];
+    look.textColor = look.freeText;
     if (look.textColor)
         look.fontColor = annotation.fontColor;
     look.color = annotation.color;
@@ -81,6 +142,11 @@ static BOOL TSIsFreeText(PDFAnnotation *annotation)
     if (look.interior)
         look.interiorColor = annotation.interiorColor;
     return look;
+}
+
+- (void)keepStyledTextOfAnnotation:(PDFAnnotation *)annotation
+{
+    self.styledText = TSStyledTextOfAnnotation(annotation);
 }
 
 - (BOOL)isEqualToLook:(TSAnnotationLook *)other
@@ -319,6 +385,12 @@ static void TSApplyChange(TSAnnotationChange *record, BOOL after)
     if (document == nil)
         return;
     [(after ? record.after : record.before) applyToAnnotation:record.annotation];
+    if (record.before.styledText != nil) {
+        if (after)
+            [record.annotation removeValueForAnnotationKey:TSStyledTextKey];
+        else
+            [record.annotation setValue:record.before.styledText forAnnotationKey:TSStyledTextKey];
+    }
     record.annotation.modificationDate = after ? record.dateAfter : record.dateBefore;
     TSAnnotationRestoreContent(document, after ? record.contentAfter : record.contentBefore);
     [TSViewFor(record.view) annotationHistoryShow:record.annotation];

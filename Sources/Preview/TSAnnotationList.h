@@ -32,6 +32,16 @@ typedef NS_ENUM(NSInteger, TSAnnotationOrder) {
     TSAnnotationOrderAuthor,
 };
 
+/// Whether the PDF shows an annotation on the screen. PDFKit's shouldDisplay is NO for the NoView flag of a PDF only; it does not draw one with the Hidden flag either.
+static inline BOOL TSAnnotationIsShown(PDFAnnotation *annotation)
+{
+    static const NSUInteger hidden = 1 << 1;
+    if (!annotation.shouldDisplay)
+        return NO;
+    NSObject *flags = [annotation valueForAnnotationKey:PDFAnnotationKeyFlags];
+    return ![flags isKindOfClass:NSNumber.class] || (((NSNumber *)flags).unsignedIntegerValue & hidden) == 0;
+}
+
 /// The name of a kind, as the annotation toolbar gives it.
 NSString *TSAnnotationKindName(TSAnnotationKind kind);
 /// The SF Symbol of a kind.

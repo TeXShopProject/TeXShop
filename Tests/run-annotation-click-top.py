@@ -97,6 +97,7 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import <Quartz/Quartz.h>
 #import "TestAppKitIsolation.h"
 #import "AnnotationToolMemoryFixture.h"
+#import "TSAnnotationList.h"
 #define ARROWMOD 0
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
@@ -373,7 +374,7 @@ int main(void) { @autoreleasepool {
 with tempfile.TemporaryDirectory(prefix='texshop-annotation-click-') as tmp:
     p = Path(tmp)
     (p / 'main.m').write_text(source, encoding='utf-8')
-    build = subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-fobjc-arc', '-Wno-unused-variable', '-Wno-objc-method-access',
+    build = subprocess.run(['xcrun', 'clang', '-I', str(root / 'Tests'), '-I', str(root / 'Sources/Preview'), '-fobjc-arc', '-Wno-unused-variable', '-Wno-objc-method-access',
                             '-framework', 'Cocoa', '-framework', 'Quartz', str(p / 'main.m'), '-o', str(p / 'probe')],
                            capture_output=True, text=True)
     if build.returncode:

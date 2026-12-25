@@ -239,6 +239,8 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
         [_textView selectAll:nil];
     [_textView scrollRangeToVisible:_textView.selectedRange];
     [self startMonitor];
+    if (readOnly)
+        [self followPlaceInView:view];
 }
 
 - (void)updateNoteStyle
@@ -284,6 +286,26 @@ static BOOL TSColorIsDark(NSColor *color)
             [strongSelf noteOutsideClick];
         return event;
     }];
+}
+
+// The popover would stay where it is while the page moves under it: a note being read closes then.
+- (void)followPlaceInView:(PDFView *)view
+{
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    NSClipView *clip = view.documentView.enclosingScrollView.contentView;
+    if (clip != nil) {
+        clip.postsBoundsChangedNotifications = YES;
+        [center addObserver:self selector:@selector(placeChanged:) name:NSViewBoundsDidChangeNotification object:clip];
+    }
+    [center addObserver:self selector:@selector(placeChanged:) name:NSViewFrameDidChangeNotification object:view];
+    [center addObserver:self selector:@selector(placeChanged:) name:PDFViewScaleChangedNotification object:view];
+    [center addObserver:self selector:@selector(placeChanged:) name:PDFViewPageChangedNotification object:view];
+}
+
+- (void)placeChanged:(NSNotification *)notification
+{
+    if (self.shown && _readOnly)
+        [self finishWithReason:TSAnnotationTextFinishDiscard];
 }
 
 - (void)stopMonitor
@@ -369,6 +391,7 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
         [TSPendingOutsideClicks() removeObject:self];
     }
     [self stopMonitor];
+    [NSNotificationCenter.defaultCenter removeObserver:self];
     BOOL write = (reason == TSAnnotationTextFinishCommit || reason == TSAnnotationTextFinishOutsideClick)
                  && [self changed] && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);
     // The one place where the popover writes into an annotation.
@@ -381,6 +404,7 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
         TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation:annotation];
         NSUInteger contentBefore = TSAnnotationContent(_boundDocument);
         if (![_textView.string isEqualToString:_shownText]) {
+            [before keepStyledTextOfAnnotation:annotation];
             annotation.contents = [_textView.string copy];
             // Other apps also keep the text with its style (/RC), which PDFKit leaves as it was: they
             // would go on showing the old text.
