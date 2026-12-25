@@ -20,10 +20,12 @@ MUTATIONS = {
     'popup-icon-not-counted': (POPOVER, ' + (comment.popup != nil ? 1 : 0)', ''),
     'icon-at-the-rectangle': (POPOVER, 'if (corners.count >= 4) {', 'if (NO) {'),
     'by-order-always': (KIT, 'if ([icons count] == [comments count])', 'if (YES)'),
+    'another-icon-at-its-place': (KIT, ' > 0.01)\n            return nil;', ' > 0.01)\n            continue;'),
+    'page-of-the-icon-itself': (KIT, 'NSMidX([sheet bounds]), NSMidY([sheet bounds])) fromView: sheet]', 'NSMidX([icon bounds]), NSMidY([icon bounds])) fromView: icon]'),
     'any-of-several': (KIT, '        if (found != nil && found != annotation)\n            return nil;\n', ''),
     'any-image-taken': (KIT, ' && [NSBundle bundleForClass: [view class]] == [NSBundle bundleForClass: [PDFView class]]', ''),
     'hidden-comment-written': (KIT, '    if (_editMode && ! [self annotationCanBeSelected: note])\n        return NO;\n', ''),
-    'released-on-another-icon': (KIT, '_pressedIcon != nil ? icon == _pressedIcon : (', '_pressedIcon != nil ? YES : ('),
+    'released-on-another-icon': (KIT, 'icon != nil && [self commentOfIcon: icon] == note : ', 'YES : '),
     'empty-comment': (POPOVER, 'type.length == 0 || [self iconCountOf:annotation] == 0', 'type.length == 0'),
     'emptied-is-pdfkits': (POPOVER, '(comment.contents != nil ? 1 : 0)', '(comment.contents.length > 0 ? 1 : 0)'),
     'square-comment': (POPOVER, '@"Underline", @"StrikeOut"]', '@"Underline", @"StrikeOut", @"Square"]'),
@@ -83,7 +85,7 @@ static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL
 @interface Probe : PDFView <TSAnnotationSelecting> {
 @public
     PDFAnnotation *_pressedNote, *_activeAnnotation;
-    NSImageView *_pressedIcon;
+    BOOL _pressedOnIcon;
     BOOL _pressedNoteWasOpen, _editMode, _mouseDownInAnnotation;
     TSAnnotationNoteStyle *style;
     NSUndoManager *undo;
@@ -493,6 +495,10 @@ int main(int argc, const char **argv) { @autoreleasepool {
     Check(iconsIn().count == 7, @"PDFKit has no icon of a comment added later");
     count = owner.read.count;
     Check(opens(firstIcon, 0) && !Click(view, sheet, NSMakePoint(210, 129.94), NSMakePoint(210, 129.94), 0) && hitAt(NSMakePoint(210, 129.94)) == view && owner.read.count == count + 1, @"where the comment cannot be told, none is opened");
+    marks[2].bounds = NSOffsetRect(marks[2].bounds, 0, 100);
+    count = owner.read.count;
+    Click(view, sheet, firstIcon, firstIcon, 0);
+    Check(owner.read.count == count, @"an icon where two comments could have one opens none");
     // As Acrobat writes them, with a popup each: PDFKit has two icons of one, at its first line.
     NSString *(^popup)(NSInteger, double) = ^(NSInteger parent, double low) {
         return [NSString stringWithFormat:@"<</Type/Annot/Subtype/Popup/F 28/Rect[400 %g 580 %g]/Parent %ld 0 R/Open false>>", low, low + 100, (long)parent];
@@ -519,6 +525,41 @@ int main(int argc, const char **argv) { @autoreleasepool {
         NSRect at = [view convertRect:[shown[2 * i] convertRect:shown[2 * i].bounds toView:view] toPage:sheet], place = [TSAnnotationTextPopover iconPlaceOf:each];
         Check(hypot(NSMinX(at) - NSMinX(place), NSMinY(at) - NSMinY(place)) < 1, @"the text opens where the icon is");
     }
+    // Moved beside the icon of another: with as many icons as expected the order tells, else none is opened.
+    NSArray<NSString *> *beside = @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+                                    @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 360]/Resources<<>>/Contents 8 0 R/Annots[4 0 R 5 0 R 6 0 R 7 0 R]>>",
+                                    @"<</Type/Annot/Subtype/StrikeOut/F 4/Rect[50 110 160 122]/QuadPoints[50 122 160 122 50 110 160 110]/T(Uwe)/Contents(A)/Popup 5 0 R>>", popup(4, 110),
+                                    @"<</Type/Annot/Subtype/Underline/F 4/Rect[130 110 162 122]/QuadPoints[130 122 162 122 130 110 162 110]/T(Uwe)/Contents(B)>>",
+                                    @"<</Type/Annot/Subtype/Highlight/F 4/Rect[50 300 100 312]/QuadPoints[50 312 100 312 50 300 100 300]/T(Uwe)>>",
+                                    @"<</Length 1>>\nstream\nq\nendstream"];
+    show([[PDFDocument alloc] initWithData:[pdfOf(beside) dataUsingEncoding:NSISOLatin1StringEncoding]]);
+    marks = [sheet.annotations copy];
+    marks[0].bounds = NSOffsetRect(marks[0].bounds, -40, 0);
+    Check(iconsIn().count == 3 && opens(NSMakePoint(163, 131), 0) && opens(NSMakePoint(179.5, 131), 2), @"moved away from beside another, each icon is still its own");
+    marks[3].contents = @"later";
+    count = owner.read.count;
+    Click(view, sheet, NSMakePoint(163, 131), NSMakePoint(163, 131), 0);
+    Check(owner.read.count == count, @"by place alone, the icon left there is not that of the other");
+    // Icons at the edge of a page, whose middle is nearer to the next one.
+    NSArray<NSString *> *two = @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>",
+                                 @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 360]/Resources<<>>/Contents 7 0 R/Annots[5 0 R]>>",
+                                 @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 360]/Resources<<>>/Contents 7 0 R/Annots[6 0 R]>>",
+                                 @"<</Type/Annot/Subtype/Underline/F 4/Rect[50 130 120 142]/QuadPoints[50 142 120 142 50 130 120 130]/T(Uwe)/Contents(first page)>>",
+                                 @"<</Type/Annot/Subtype/Highlight/F 4/Rect[50 343 180 355]/QuadPoints[50 355 180 355 50 343 180 343]/T(Uwe)/Contents(second page)>>",
+                                 @"<</Length 1>>\nstream\nq\nendstream"];
+    PDFDocument *pages = [[PDFDocument alloc] initWithData:[pdfOf(two) dataUsingEncoding:NSISOLatin1StringEncoding]];
+    view.document = pages; view.displayMode = kPDFDisplaySinglePageContinuous; view.displaysPageBreaks = YES; view.scaleFactor = 1; [view layoutDocumentView];
+    for (NSInteger i = 0; i < 100 && iconsIn().count < 2; i++) {
+        [view cacheDisplayInRect:view.bounds toBitmapImageRep:[view bitmapImageRepForCachingDisplayInRect:view.bounds]];
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+    }
+    sheet = [pages pageAtIndex:1];
+    NSImageView *edge = nil;
+    for (NSImageView *each in iconsIn())
+        if ([view pageForPoint:[view convertPoint:NSMakePoint(NSMidX(each.superview.bounds), NSMidY(each.superview.bounds)) fromView:each.superview] nearest:YES] == sheet) edge = each;
+    Check(iconsIn().count == 2 && [view pageForPoint:[view convertPoint:NSMakePoint(NSMidX(edge.bounds), NSMidY(edge.bounds)) fromView:edge] nearest:YES] != sheet, @"the middle of the icon is nearer to the first page");
+    marks = [sheet.annotations copy];
+    Check(opens(NSMakePoint(190, 358), 0), @"the icon at the edge is that of its own page");
     } else
         puts("SKIPPED: PDFKit has no icons of comments here");
     if (!failures) puts("PASS annotation notes");

@@ -1559,7 +1559,8 @@ static BOOL TSIsCommentIcon(NSView *view)
 
 // The annotation an icon belongs to, or nil where that cannot be told. PDFKit has the icons of a
 // page in the order of its annotations, and leaves an icon where it was when its annotation is
-// moved; so the place tells only where there are not as many icons as comments.
+// moved; so the place tells only where there are not as many icons as comments, and only for an
+// icon and a comment that have no other there.
 - (PDFAnnotation *) commentOfIcon: (NSImageView *)icon
 {
     // The icon may be beyond the edge of its page: the view it is on is the page's.
@@ -1596,6 +1597,17 @@ static BOOL TSIsCommentIcon(NSView *view)
             return nil;
         found = annotation;
     }
+    if (found == nil)
+        return nil;
+    NSRect expected = [TSAnnotationTextPopover iconPlaceOf: found];
+    for (NSView *other in icons)
+    {
+        NSRect otherPlace = [self convertRect: [other convertRect: [other bounds] toView: self] toPage: page];
+        BOOL there = hypot(NSMinX(otherPlace) - NSMinX(expected), NSMinY(otherPlace) - NSMinY(expected)) <= 3;
+        // The two icons of a comment with a popup are at the same place.
+        if (there && hypot(NSMinX(otherPlace) - NSMinX(place), NSMinY(otherPlace) - NSMinY(place)) > 0.01)
+            return nil;
+    }
     return found;
 }
 
@@ -1613,7 +1625,7 @@ static BOOL TSIsCommentIcon(NSView *view)
 - (BOOL)noteMouseDown: (NSEvent *)theEvent
 {
     _pressedNote = nil;
-    _pressedIcon = nil;
+    _pressedOnIcon = NO;
     if ([[self document] isLocked])
         return NO;
     // Command syncs with the source, and Control opens the contextual menu.
@@ -1631,7 +1643,7 @@ static BOOL TSIsCommentIcon(NSView *view)
     // PDFKit has an icon also for a hidden annotation, which is not selected.
     if (_editMode && ! [self annotationCanBeSelected: note])
         return NO;
-    _pressedIcon = icon;
+    _pressedOnIcon = icon != nil;
     _pressedNote = note;
     // The second click of a double click leaves the note as the first one did, open or closed.
     _pressedNoteWasOpen = [theEvent clickCount] > 1 || [self.myDocument annotationNoteIsOpen: note];
@@ -1654,8 +1666,10 @@ static BOOL TSIsCommentIcon(NSView *view)
     _pressedNote = nil;
     NSPoint point = [self convertPoint: [theEvent locationInWindow] fromView: nil];
     NSImageView *icon = [self commentIconAtPoint: point];
-    BOOL releasedOnIt = _pressedIcon != nil ? icon == _pressedIcon : (icon == nil && [self noteAtPoint: point] == note);
-    _pressedIcon = nil;
+    // PDFKit may have made the icon again meanwhile, as in a split Preview when the text being
+    // written goes into its annotation.
+    BOOL releasedOnIt = _pressedOnIcon ? icon != nil && [self commentOfIcon: icon] == note : icon == nil && [self noteAtPoint: point] == note;
+    _pressedOnIcon = NO;
     if (_pressedNoteWasOpen || ! releasedOnIt)
         return YES;
     if (_editMode)
@@ -2733,7 +2747,7 @@ static BOOL TSIsCommentIcon(NSView *view)
     _mouseDownInAnnotation = NO;
     _dragging = NO;
     _pressedNote = nil;
-    _pressedIcon = nil;
+    _pressedOnIcon = NO;
     [self deSelectAll];
 }
 
