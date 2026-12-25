@@ -457,6 +457,8 @@
 
 
 @interface MyPDFKitView (Annotations) <TSAnnotationSelecting, TSAnnotationHistoryView>
+// No annotation is selected for editing any more.
+- (void)deSelectAll;
 - (void)strikeoutAnnotation: (id)sender;
 - (void)highlightAnnotation: (id)sender;
 - (void)underlineAnnotation: (id)sender;
