@@ -23,6 +23,29 @@ static inline NSImage *TSDockIconImage(NSBundle *bundle, NSString *name) {
     NSString *path = [bundle pathForResource:TSDockIconName(name) ofType:@"png" inDirectory:@"DockIcons"];
     return path ? [[NSImage alloc] initWithContentsOfFile:path] : nil;
 }
+/// The color of the current icon, one of TSDockIconColors.
+static NSString * const TSDockIconColorKey = @"DockIconColor";
+static inline NSArray<NSString *> *TSDockIconColors(void) {
+    return @[@"gray-green", @"gold", @"copper", @"rose", @"oxblood", @"plum", @"ink-blue", @"chalkboard"];
+}
+/// The keys of the names of the colors in SettingsDock.strings, in the order of TSDockIconColors.
+static inline NSArray<NSString *> *TSDockIconColorTitles(void) {
+    return @[@"Gray-Green (Default)", @"Gold", @"Copper", @"Rose", @"Oxblood", @"Plum", @"Ink Blue", @"Chalkboard"];
+}
+static inline NSString *TSDockIconColorName(id value) {
+    return [TSDockIconColors() containsObject:value ?: @""] ? value : TSDockIconColors()[0];
+}
+/// The bundle that holds only the icon of a color (Scripts/build-dock-icon-colors.sh); nil for the color of the app icon.
+static inline NSString *TSDockIconColorPath(NSBundle *bundle, NSString *color) {
+    return [bundle pathForResource:TSDockIconColorName(color) ofType:@"app" inDirectory:@"DockIconColors"];
+}
+/// A picture of a color for Settings, the same in every icon style of macOS so that the colors can be told apart.
+static inline NSImage *TSDockIconColorSample(NSBundle *bundle, NSString *color) {
+    NSString *path = TSDockIconColorPath(bundle, color);
+    if (!path) return TSDockIconImage(bundle, @"current");
+    NSString *file = [NSString stringWithFormat:@"Contents/Resources/%@.icns", TSDockIconColorName(color)];
+    return [[NSImage alloc] initWithContentsOfFile:[path stringByAppendingPathComponent:file]];
+}
 static inline void TSApplyDockImage(NSDockTile *tile, NSImage *image) {
     if (!tile) return;
     if (image) {
@@ -37,7 +60,26 @@ static inline void TSApplyDockImage(NSDockTile *tile, NSImage *image) {
     [tile display];
 }
 
-static inline void TSApplyDockIcon(NSDockTile *tile, NSBundle *bundle, NSString *name) {
+/// The icon of a file, drawn now: a Dock tile drawn before macOS has made the icon stays empty until it is drawn again.
+static inline NSImage *TSDockIconOfFile(NSString *path) {
+    NSInteger side = 512;
+    NSBitmapImageRep *picture = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:side pixelsHigh:side bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+    NSGraphicsContext *context = picture ? [NSGraphicsContext graphicsContextWithBitmapImageRep:picture] : nil;
+    if (!context) return nil;
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext = context;
+    context.imageInterpolation = NSImageInterpolationHigh;
+    [[NSWorkspace.sharedWorkspace iconForFile:path] drawInRect:NSMakeRect(0, 0, side, side)];
+    [context flushGraphics];
+    [NSGraphicsContext restoreGraphicsState];
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(128, 128)];
+    [image addRepresentation:picture];
+    return image;
+}
+static inline void TSApplyDockIcon(NSDockTile *tile, NSBundle *bundle, NSString *name, NSString *color) {
     name = TSDockIconName(name);
-    TSApplyDockImage(tile, [name isEqualToString:@"current"] ? nil : TSDockIconImage(bundle, name));
+    if (![name isEqualToString:@"current"]) { TSApplyDockImage(tile, TSDockIconImage(bundle, name)); return; }
+    // The icon of a file follows the icon style of macOS; a picture read from the bundle does not.
+    NSString *path = TSDockIconColorPath(bundle, color);
+    TSApplyDockImage(tile, path ? TSDockIconOfFile(path) : nil);
 }

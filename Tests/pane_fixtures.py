@@ -30,6 +30,10 @@ def bundles(root, temp, names=NAMES, product=None, dock=False):
             else:shutil.copy2(src,target)
         else:
             subprocess.run(['xcrun','ibtool','--compile',str(target),str(root/'Resources/Interfaces/Base.lproj'/('Settings'+name+'.xib'))],check=True)
+    # The colors of the current Dock icon are compiled when TeXShop is built.
+    if dock:
+        colors=product/'Contents/Resources/DockIconColors' if product else temp/'DockIconColors'
+        if not product:subprocess.run([str(root/'Scripts/build-dock-icon-colors.sh'),str(root/'Artwork/DockIconColors'),str(colors),'14.6','org.texshop.tests.panes'],check=True)
     result=[]
     for loc in sorted((root/'Resources/Interfaces').glob('*.lproj')):
         if not (loc/'SettingsCategories.strings').exists():continue
@@ -50,6 +54,7 @@ def bundles(root, temp, names=NAMES, product=None, dock=False):
         if dock:
             artwork=product/'Contents/Resources/DockIcons' if product else root/'Resources/DockIcons'
             (resources/'DockIcons').symlink_to(artwork,target_is_directory=True)
+            (resources/'DockIconColors').symlink_to(colors,target_is_directory=True)
         result.append(bundle)
     assert len(result)==12
     return result

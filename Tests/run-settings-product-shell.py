@@ -162,6 +162,12 @@ with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp:
      ('bold-search-measurement','TSSettingsSidebarRow.m','NSArray *fonts=@[[NSFont systemFontOfSize:NSFont.systemFontSize],','NSArray *fonts=@[[NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold],','Search result height matches regular display'),
      ('search-measurement-insets','TSSettingsSidebarRow.m','CGFloat cellWidth=NSWidth([label frameForAlignmentRect:NSMakeRect(0,0,available,1)]);','CGFloat cellWidth=available;','Search result height matches regular display'),
     ]
+    fifth.extend([
+     ('dock-color-save','TSDockIconController.m','[self.defaults setObject:self.color forKey:TSDockIconColorKey];',';','Choosing a color shows the current icon in it and saves both'),
+     ('dock-color-button','TSDockIconController.m','    [self updateColorButton];\n','','The button shows the chosen color'),
+     ('dock-color-follow','TSDockIconController.m','        [weakSelf drawDockIcon];\n    }];','    }];','Activating an application draws the color again'),
+     ('dock-color-appearance','TSDockIconController.m','^{ [weakSelf drawDockIcon]; }','^{ (void)weakSelf; }','A new appearance draws the color again'),
+    ])
     cases=[]
     for name,file,old,new,message in fifth:cases.append((name,file,old,new));expected[name]=message
    if a.opacity_field_mutations:
@@ -266,8 +272,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp:
      for unit in ['TSPreferences.m','TSPreferences+Panes.m']+(['TSSettingsSearch.m'] if filename=='TSSettingsSearchCatalog.inc' else []):
       copied=stage/unit;shutil.copy2(source_file(r, unit),copied);replacements[str(source_file(r, unit))]=copied
     build(replacements)
-    result=subprocess.run([str(t/'probe'),str(bundle)],capture_output=True,text=True,timeout=120)
+    result=subprocess.run([str(t/'probe'),str(bundle)],capture_output=True,text=True,timeout=120,env=env)
     assert result.returncode and 'FAIL: '+expected[name] in result.stderr,(name,expected[name],result.stdout,result.stderr)
     if a.output:(a.output/(name+'-'+bundle.stem+'.log')).write_text(result.stdout+result.stderr)
     print('DETECTED',name,result.stderr.strip(),flush=True)
-   build();subprocess.run([str(t/'probe'),str(bundle)],check=True,timeout=120);print('NORMAL CONTROL',bundle.stem,flush=True)
+   build();subprocess.run([str(t/'probe'),str(bundle)],check=True,timeout=120,env=env);print('NORMAL CONTROL',bundle.stem,flush=True)

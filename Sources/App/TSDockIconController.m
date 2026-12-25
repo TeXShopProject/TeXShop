@@ -8,8 +8,13 @@
 @property (strong) NSBundle *bundle;
 @property (strong) NSUserDefaults *defaults;
 @property (copy) NSString *selection;
+@property (copy) NSString *color;
+@property (weak) NSButton *colorButton;
+@property (strong) id activationObserver;
 @property (strong) NSMutableArray<NSButton *> *buttons;
 @end
+static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
+
 @implementation TSDockIconController
 + (instancetype)sharedController {
     static TSDockIconController *controller;
@@ -24,9 +29,43 @@
 - (NSString *)text:(NSString *)key {
     return [self.bundle localizedStringForKey:key value:key table:@"SettingsDock"];
 }
+- (void)dealloc {
+    [self stopFollowingIconStyle];
+}
 - (void)restoreSavedIcon {
     self.selection = TSDockIconName([self.defaults stringForKey:TSDockIconKey]);
+    self.color = TSDockIconColorName([self.defaults stringForKey:TSDockIconColorKey]);
     [self updatePreview];
+}
+/// macOS draws its own icon of TeXShop in the icon style of System Settings; a color drawn in the Dock tile has to be drawn again.
+- (BOOL)drawsColor {
+    return [self.selection isEqualToString:@"current"] && TSDockIconColorPath(self.bundle, self.color) != nil;
+}
+- (void)followIconStyle {
+    if (self.activationObserver != nil) return;
+    [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:TSDockIconAppearanceContext];
+    // macOS does not announce a new icon style. Whoever changed it leaves System Settings next.
+    __weak typeof(self) weakSelf = self;
+    self.activationObserver = [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *notification) {
+        [weakSelf drawDockIcon];
+    }];
+}
+- (void)stopFollowingIconStyle {
+    if (self.activationObserver == nil) return;
+    [NSApp removeObserver:self forKeyPath:@"effectiveAppearance" context:TSDockIconAppearanceContext];
+    [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self.activationObserver];
+    self.activationObserver = nil;
+}
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey, id> *)change context:(void *)context {
+    if (context != TSDockIconAppearanceContext) {
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf drawDockIcon]; });
+}
+- (void)drawDockIcon {
+    TSApplyDockIcon(NSApp.dockTile, self.bundle, self.selection, self.color);
 }
 - (void)updatePreview {
     for (NSButton *button in self.buttons) {
@@ -34,7 +73,81 @@
         button.layer.borderWidth = button.state == NSControlStateValueOn ? 3 : 0;
         button.layer.borderColor = NSColor.controlAccentColor.CGColor;
     }
-    TSApplyDockIcon(NSApp.dockTile, self.bundle, self.selection);
+    [self updateColorButton];
+    if ([self drawsColor]) [self followIconStyle]; else [self stopFollowingIconStyle];
+    [self drawDockIcon];
+}
+/// The current icon shows the color chosen for it.
+- (void)updateColorButton {
+    NSUInteger current = [TSDockIconNames() indexOfObject:@"current"], color = [TSDockIconColors() indexOfObject:self.color ?: @""];
+    if (self.colorButton == nil || current >= self.buttons.count) return;
+    if (color == NSNotFound) color = 0;
+    NSButton *button = self.buttons[current];
+    button.image = [self image:TSDockIconColorSample(self.bundle, TSDockIconColors()[color]) side:52];
+    NSString *label = [self text:color == 0 ? TSDockIconTitles()[current] : TSDockIconColorTitles()[color]];
+    button.accessibilityLabel = label;
+    button.toolTip = [NSString stringWithFormat:@"%@ — %@", label, [self text:TSDockIconVersions()[current]]];
+}
+/// A picture that cannot be read (a damaged copy of TeXShop) leaves an empty place, not a Settings that cannot open.
+- (NSImage *)image:(NSImage *)artwork side:(CGFloat)side {
+    NSImage *image = [artwork copy] ?: [[NSImage alloc] initWithSize:NSMakeSize(side, side)];
+    image.size = NSMakeSize(side, side);
+    return image;
+}
+- (NSMenu *)colorMenu {
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:[self text:@"Icon Color"]];
+    NSArray<NSString *> *colors = TSDockIconColors(), *titles = TSDockIconColorTitles();
+    for (NSUInteger index = 0; index < colors.count; index++) {
+        NSMenuItem *item = [menu addItemWithTitle:[self text:titles[index]] action:@selector(chooseColor:) keyEquivalent:@""];
+        item.target = self;
+        item.tag = (NSInteger)index;
+        item.image = [self image:TSDockIconColorSample(self.bundle, colors[index]) side:32];
+        if (@available(macOS 27.0, *)) item.preferredImageVisibility = NSMenuItemImageVisibilityVisible;
+        item.state = [self.selection isEqualToString:@"current"] && [colors[index] isEqualToString:self.color] ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    return menu;
+}
+- (void)showColors:(NSButton *)sender {
+    CGFloat below = sender.flipped ? NSMaxY(sender.bounds) + 4 : NSMinY(sender.bounds) - 4;
+    [[self colorMenu] popUpMenuPositioningItem:nil atLocation:NSMakePoint(NSMinX(sender.bounds), below) inView:sender];
+}
+- (void)chooseColor:(NSMenuItem *)sender {
+    if (sender.tag < 0 || (NSUInteger)sender.tag >= TSDockIconColors().count) return;
+    self.color = TSDockIconColors()[sender.tag];
+    self.selection = @"current";
+    [self.defaults setObject:self.color forKey:TSDockIconColorKey];
+    [self.defaults setObject:self.selection forKey:TSDockIconKey];
+    [self updatePreview];
+}
+/// The years stay centered below the icon, as those of the other icons.
+- (NSView *)lineWithCaption:(NSTextField *)caption colorButton:(NSButton *)colorButton {
+    NSView *line = [[NSView alloc] initWithFrame:NSZeroRect];
+    for (NSView *view in @[caption, colorButton]) {
+        view.translatesAutoresizingMaskIntoConstraints = NO;
+        [line addSubview:view];
+    }
+    [NSLayoutConstraint activateConstraints:@[
+        [caption.centerXAnchor constraintEqualToAnchor:line.centerXAnchor],
+        [caption.topAnchor constraintEqualToAnchor:line.topAnchor],
+        [caption.bottomAnchor constraintEqualToAnchor:line.bottomAnchor],
+        [colorButton.leadingAnchor constraintEqualToAnchor:caption.trailingAnchor constant:1],
+        [colorButton.trailingAnchor constraintEqualToAnchor:line.trailingAnchor],
+        [colorButton.heightAnchor constraintEqualToAnchor:line.heightAnchor],
+        [colorButton.centerYAnchor constraintEqualToAnchor:line.centerYAnchor],
+    ]];
+    return line;
+}
+- (NSButton *)makeColorButton {
+    NSString *label = [self text:@"Icon Color"];
+    NSImage *chevron = [[NSImage imageWithSystemSymbolName:@"chevron.down" accessibilityDescription:label] imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:NSFont.smallSystemFontSize weight:NSFontWeightSemibold]];
+    NSButton *button = [NSButton buttonWithImage:chevron ?: [[NSImage alloc] initWithSize:NSMakeSize(12, 12)] target:self action:@selector(showColors:)];
+    button.identifier = @"dock.color";
+    button.bordered = NO;
+    button.toolTip = label;
+    button.accessibilityLabel = label;
+    button.accessibilityRole = NSAccessibilityMenuButtonRole;
+    [button.widthAnchor constraintEqualToConstant:18].active = YES;
+    return button;
 }
 - (void)chooseIcon:(NSButton *)sender {
     if (sender.tag < 0 || (NSUInteger)sender.tag >= TSDockIconNames().count) return;
@@ -56,8 +169,7 @@
     for (NSInteger index = 0; index < (NSInteger)titles.count; index++) {
         NSString *label = [self text:titles[index]];
         NSString *tip = [NSString stringWithFormat:@"%@ — %@", label, [self text:details[index]]];
-        // A picture that cannot be read (a damaged copy of TeXShop) leaves an empty button, not a Settings that cannot open.
-        NSImage *artwork=[TSDockIconImage(self.bundle,TSDockIconNames()[index]) copy]?:[[NSImage alloc]initWithSize:NSMakeSize(52,52)];artwork.size=NSMakeSize(52,52);
+        NSImage *artwork=[self image:TSDockIconImage(self.bundle,TSDockIconNames()[index]) side:52];
         NSButton *button=[NSButton buttonWithImage:artwork target:self action:@selector(chooseIcon:)];
         button.tag=index;button.bordered=NO;button.imageScaling=NSImageScaleNone;
         button.accessibilityLabel=label;button.accessibilityRole=NSAccessibilityRadioButtonRole;button.toolTip=tip;
@@ -68,7 +180,13 @@
         caption.identifier = @"dock.years";
         caption.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
         caption.textColor = NSColor.secondaryLabelColor;
-        NSStackView *option = [NSStackView stackViewWithViews:@[button, caption]];
+        NSView *line = caption;
+        if ([TSDockIconNames()[index] isEqualToString:@"current"] && TSDockIconColorPath(self.bundle, TSDockIconColors().lastObject) != nil) {
+            NSButton *colorButton = [self makeColorButton];
+            self.colorButton = colorButton;
+            line = [self lineWithCaption:caption colorButton:colorButton];
+        }
+        NSStackView *option = [NSStackView stackViewWithViews:@[button, line]];
         option.spacing = 4;
         option.orientation = NSUserInterfaceLayoutOrientationVertical;
         option.alignment = NSLayoutAttributeCenterX;

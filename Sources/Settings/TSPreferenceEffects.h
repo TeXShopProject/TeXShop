@@ -22,7 +22,7 @@ static inline TSPreferencePreparation TSPreferencePreparationsForKeys(NSSet<TSPr
         @(TSPreferencePrepareEncoding): @[EncodingKey],
         @(TSPreferencePrepareSpelling): @[TSTeXAwareSpellCheckingKey, TurnOffCommandSpellCheckKey, TurnOffParameterSpellCheckKey, TurnOffCommentSpellCheckKey, ExceptionListExcludesParametersKey, ExtraCommandsNotToCheckParametersKey, ExtraCommandsToCheckParametersKey],
         @(TSPreferencePrepareTheme): @[DefaultLiteThemeKey, DefaultDarkThemeKey],
-        @(TSPreferencePrepareDock): @[TSDockIconKey],
+        @(TSPreferencePrepareDock): @[TSDockIconKey, TSDockIconColorKey],
         @(TSPreferencePreparePDFCopy): @[PdfCopyTypeKey]
     };
     TSPreferencePreparation result = TSPreferencePrepareNone;
