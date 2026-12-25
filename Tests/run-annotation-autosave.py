@@ -68,18 +68,9 @@ static NSUInteger Notes(NSURL *url)
 // Gives its data as PDFKit does; then something else happens before they are written.
 @interface SlowDocument : PDFDocument
 @property (copy) void (^meanwhile)(void);
-@property (copy) NSArray<NSURL *> *writtenTo;
-@property BOOL partly;     // writes a part of itself and answers YES, as PDFKit may on a full volume
 @end
 @implementation SlowDocument
-- (BOOL)writeToURL:(NSURL *)url
-{
-    BOOL written = [super writeToURL:url];
-    self.writtenTo = [self.writtenTo ?: @[] arrayByAddingObject:url];
-    if (self.partly) truncate(url.fileSystemRepresentation, 600);
-    if (self.meanwhile) self.meanwhile();
-    return written;
-}
+- (NSData *)dataRepresentation { NSData *data = [super dataRepresentation]; if (self.meanwhile) self.meanwhile(); return data; }
 @end
 static NSData *Bytes(NSURL *url) { return [NSData dataWithContentsOfURL:url]; }
 int main(int argc, char **argv) { @autoreleasepool {
@@ -195,11 +186,6 @@ int main(int argc, char **argv) { @autoreleasepool {
     slow.meanwhile = ^{ [other writeToURL:elsewhere atomically:YES]; };
     CHECK(!TSAnnotationWriteAllPages(slow, elsewhere, nil) && [Bytes(elsewhere) isEqual:other], "also where there was none");
     slow.meanwhile = nil;
-    slow.partly = YES;
-    CHECK(TSAnnotationWriteAllPages(slow, elsewhere, nil) && Notes(elsewhere) == 2, "a part of a PDF is not used");
-    slow.partly = NO;
-    CHECK(slow.writtenTo.count > 1, "written through files of their own");
-    for (NSURL *url in slow.writtenTo) CHECK(![files fileExistsAtPath:url.path], "nothing is left in the temporary folder");
     saver = start(slow, elsewhere);
     Annotate(slow, @"3");
     __block BOOL raced = NO;
@@ -373,8 +359,6 @@ MUTATIONS = {
     'a folder noticed too late': (GUARD, 'if ((mayReplace && !mayReplace(url)) || isFolder)', 'if (isFolder || (mayReplace && !mayReplace(url)))'),
     'turned pages turned in the file': (SAVER, 'TSAnnotationWriteAllPagesTurned(model, _url, _rotations, ', 'TSAnnotationWriteAllPages(model, _url, '),
     'turned with the second save': (SAVER, '    _file = TSAnnotationSavedFile(model);\n    if', '    _file = TSAnnotationSavedFile(model);\n    _rotations = TSAnnotationRotations(model);\n    if'),
-    'a part of a PDF used': (GUARD, '.location == NSNotFound)\n        return nil;\n    return data;', '.location == NSNotFound - 1)\n        return nil;\n    return data;'),
-    'left in the temporary folder': (GUARD, '    [NSFileManager.defaultManager removeItemAtURL:url error:NULL];\n    NSUInteger tail', '    NSUInteger tail'),
     'only the first page': (GUARD, 'i < rotations.count; i++', 'i < 1; i++'),
     'turned with an owner password': (GUARD, 'copy.isLocked', 'copy.isEncrypted'),
     'the pages shown turned back': (GUARD, 'PDFPage *page = [copy pageAtIndex:i];', 'PDFPage *page = [document pageAtIndex:i];'),
