@@ -107,8 +107,10 @@ MUTATIONS = {
         '    [self placeAnnotationBarInWindow:nil pane:nil];\n}\n'),
     # Issue #123: the text stays where it is in the window, but for the beginning and a top and a bottom part.
     'text-moves-with-bar': ('TSDocument-AnnotationBar.m', '    kept.follows = stacked || kept.atTop;\n', '    kept.follows = YES;\n'),
-    'beginning-covered': ('TSDocument-AnnotationBar.m', '    kept.atTop = TSPreviewPaneIsAtTop(part);\n', '    kept.atTop = NO;\n'),
+    'beginning-covered': ('TSDocument-AnnotationBar.m', ' [part.visiblePages containsObject:firstPage] && TSPreviewPaneIsAtTop(part);\n', ' NO;\n'),
     'beginning-partly-covered': ('TSDocument-AnnotationBar.m', '    if (kept.atTop)\n        TSPreviewPaneScrollToTop(part);\n', ''),
+    'any-page-top-moves': ('TSDocument-AnnotationBar.m', ' [part.visiblePages containsObject:firstPage] &&', ''),
+    'top-part-to-the-limit': ('TSDocument-AnnotationBar.m', 'kept.atTop = !stacked && firstPage', 'kept.atTop = firstPage'),
     'top-part-covered': ('TSDocument-AnnotationBar.m', '    kept.follows = stacked || kept.atTop;\n', '    kept.follows = kept.atTop;\n'),
     'second-part-moves': ('TSDocument-AnnotationBar.m', 'TSAnnotationBarPlaceOfPart(second, keepShares)', 'TSAnnotationBarPlaceOfPart(second, YES)'),
     'keeper-ignores-pane-band': ('TSPreviewScrollerKeeper.m', '        band += fmax(0, up.additionalSafeAreaInsets.top);\n', ''),
@@ -799,11 +801,33 @@ static void TestKeepsPlace(void) {
         CGFloat beginning = HeightOf(first, 550);
         [document showAnnotationBar];
         RunLoop();
-        Check(fabs(beginning - HeightOf(first, 550) - covered) < 1.5 && TSPreviewPaneIsAtTop(first),
-              [NSString stringWithFormat:@"%@: the beginning goes below the bar (%.1f, bar %.1f)", name, beginning - HeightOf(first, 550), covered]);
+        CGFloat moved = beginning - HeightOf(first, 550);
+        // A top part keeps to the rule of the split: its insets are taken at the scale of the pages.
+        Check(stacked ? fabs(moved - covered / first.scaleFactor) < 1.5 : fabs(moved - covered) < 1.5 && TSPreviewPaneIsAtTop(first),
+              [NSString stringWithFormat:@"%@: the beginning goes below the bar (%.1f, bar %.1f)", name, moved, covered]);
         [document hideAnnotationBar];
         RunLoop();
         Check(fabs(HeightOf(first, 550) - beginning) < 1.5, [NSString stringWithFormat:@"%@: the beginning comes back (%.1f)", name, HeightOf(first, 550) - beginning]);
+
+        // The top of a page further on stays, also where the pages are shown one by one.
+        if (!split)
+            for (NSNumber *mode in @[@(kPDFDisplaySinglePageContinuous), @(kPDFDisplaySinglePage), @(kPDFDisplayTwoUp)]) {
+                first.displayMode = mode.integerValue;
+                first.scaleFactor = 1.5;
+                [first goToPage:[first.document pageAtIndex:2]];
+                RunLoop();
+                if (mode.integerValue != kPDFDisplaySinglePageContinuous) TSPreviewPaneScrollToTop(first);
+                RunLoop();
+                PDFPage *page = [first.document pageAtIndex:2];
+                CGFloat (^height)(void) = ^CGFloat { return [first convertPoint:[first convertPoint:NSMakePoint(300, 700) fromPage:page] toView:nil].y; };
+                CGFloat before = height();
+                [document showAnnotationBar];
+                RunLoop();
+                Check(fabs(height() - before) < 1.5, [NSString stringWithFormat:@"display mode %@: the top of the third page stays when the bar is shown (%.1f)", mode, height() - before]);
+                [document hideAnnotationBar];
+                RunLoop();
+                Check(fabs(height() - before) < 1.5, [NSString stringWithFormat:@"display mode %@: the top of the third page is where it was after the bar is hidden (%.1f)", mode, height() - before]);
+            }
         [preview close];
     }
 }

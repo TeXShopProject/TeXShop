@@ -73,7 +73,8 @@ static inline CGFloat TSPreviewPaneHighest(NSScrollView *scroll)
     return NSMinY([clip constrainBoundsRect:highest]);
 }
 
-// Whether a pane shows the beginning of what it scrolls: the PDF, or its page in single page display.
+// Whether a pane shows the beginning of what it scrolls: the PDF, or the page or the two pages
+// shown where they are not continuous.
 static inline BOOL TSPreviewPaneIsAtTop(PDFView *view)
 {
     NSScrollView *scroll = view.documentView.enclosingScrollView;

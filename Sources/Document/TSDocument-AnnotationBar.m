@@ -298,7 +298,9 @@ static TSAnnotationBarPlace TSAnnotationBarPlaceOfPart(PDFView *part, BOOL stack
     TSAnnotationBarPlace kept = {0};
     kept.place = TSPreviewPaneCapture(part);
     kept.windowPoint = TSPreviewPaneWindowEdge(part);
-    kept.atTop = TSPreviewPaneIsAtTop(part);
+    // A page further on also has a top of its own where the pages are shown one by one.
+    PDFPage *firstPage = [part.document pageAtIndex:0];
+    kept.atTop = !stacked && firstPage != nil && [part.visiblePages containsObject:firstPage] && TSPreviewPaneIsAtTop(part);
     kept.follows = stacked || kept.atTop;
     return kept;
 }
