@@ -23,9 +23,10 @@ MUTATIONS = {
     'stays-while-scrolling': (POPOVER, '    if (readOnly)\n        [self followPlaceInView:view];\n', ''),
     'closes-when-settling': (POPOVER, 'fabs(NSMinX(now) - NSMinX(_notePlace)) < 1', 'NO'),
     'reads-without-window': (POPOVER, 'view.window == nil || ', ''),
-    'near-is-the-same': (HISTORY, 'TSSamePlace = 0.01', 'TSSamePlace = 0.5'),
-    'styled-text-of-the-first': (HISTORY, '            index = [found indexGreaterThanIndex:index];\n', '            ;\n'),
-    'styled-text-of-another': (HISTORY, 'found.count == 0 || found.count != together.count', 'found.count == 0'),
+    'styled-text-of-the-first': (HISTORY, 'TSStringInDictionary(at(i), "RC")', 'TSStringInDictionary(at(0), "RC")'),
+    'only-notes': (HISTORY, '@[@"Text", @"FreeText"]', '@[@"Text"]'),
+    'always-by-number': (HISTORY, '        if (inOrder) {\n', '        if (i < indexes.count) {\n'),
+    'styled-text-of-another': (HISTORY, 'found == 1 && others == 0', 'found > 0'),
     'loss-counts-as-saved': (HISTORY, '        TSAnnotationNoteLoss(annotation.page.document);\n', '        ;\n'),
     'styled-text-not-undone': (HISTORY, '    self.styledText = styled.text;\n', ''),
     'reading-writes': (POPOVER, '    if (_readOnly)\n        return NO;\n', ''),
@@ -315,28 +316,47 @@ int main(int argc, const char **argv) { @autoreleasepool {
     Check(TSAnnotationIsDirty(again) && !TSAnnotationMayDiscard(again, TSAnnotationTokenNone), @"what Undo cannot bring back is not counted as saved");
     TSAnnotationNoteFullSave(again, TSAnnotationEditGeneration(again));
     Check(!TSAnnotationIsDirty(again), @"until it is saved");
-    // Three alike, each less than half a point from the next.
-    NSMutableArray<NSString *> *nearObjects = [objects mutableCopy];
-    nearObjects[3] = [objects[5] stringByReplacingOccurrencesOfString:@"400 500 424 524" withString:@"399.625 500 423.625 524"];
-    nearObjects[6] = [objects[6] stringByReplacingOccurrencesOfString:@"400 500 424 524" withString:@"400.25 500 424.25 524"];
-    PDFDocument *near = [[PDFDocument alloc] initWithData:[pdfOf(nearObjects) dataUsingEncoding:NSISOLatin1StringEncoding]];
-    view.document = near;
-    write([near pageAtIndex:0].annotations[3]);
-    [view->undo undo];
-    Check([[[NSString alloc] initWithData:near.dataRepresentation encoding:NSISOLatin1StringEncoding] containsString:@"<p>two</p>"] && !TSAnnotationIsDirty(near), @"a note is told from others close to it");
-    // One of two alike whose text PDFKit cannot read: it is not known which is which.
-    NSMutableArray<NSString *> *unreadObjects = [objects mutableCopy];
-    unreadObjects[5] = [objects[5] stringByReplacingOccurrencesOfString:@"/Contents(same)" withString:@"/Contents 12 0 R"];
-    [unreadObjects addObject:@"<</Length 4>>\nstream\nsame\nendstream"];
-    NSString *unread = pdfOf(unreadObjects);
-    PDFDocument *odd = [[PDFDocument alloc] initWithData:[unread dataUsingEncoding:NSISOLatin1StringEncoding]];
-    view.document = odd;
-    PDFAnnotation *late = [odd pageAtIndex:0].annotations[3];
-    Check([odd pageAtIndex:0].annotations[2].contents.length == 0 && [late.contents isEqualToString:@"same"], @"a note whose text PDFKit does not read");
-    write(late);
-    [view->undo undo];
-    NSString *saved = [[NSString alloc] initWithData:odd.dataRepresentation encoding:NSISOLatin1StringEncoding];
-    Check([saved componentsSeparatedByString:@"<p>one</p>"].count == 2 && ![saved containsString:@"<p>two</p>"] && TSAnnotationIsDirty(odd), @"no note gets the styled text of such a one");
+    // Three alike, closer than the place is told, one of them with a text PDFKit does not read; and a text of the page.
+    PDFDocument *(^changed)(NSDictionary<NSNumber *, NSArray<NSString *> *> *) = ^PDFDocument *(NSDictionary<NSNumber *, NSArray<NSString *> *> *changes) {
+        NSMutableArray<NSString *> *parts = [objects mutableCopy];
+        for (NSNumber *at in changes)
+            parts[at.unsignedIntegerValue] = [parts[at.unsignedIntegerValue] stringByReplacingOccurrencesOfString:changes[at][0] withString:changes[at][1]];
+        [parts addObject:@"<</Length 4>>\nstream\nsame\nendstream"];
+        PDFDocument *made = [[PDFDocument alloc] initWithData:[pdfOf(parts) dataUsingEncoding:NSISOLatin1StringEncoding]];
+        view.document = made;
+        return made;
+    };
+    BOOL (^kept)(PDFDocument *, NSUInteger) = ^BOOL(PDFDocument *document, NSUInteger index) {
+        NSString *(^texts)(void) = ^NSString * {
+            NSMutableString *all = [NSMutableString string];
+            PDFDocument *read = [[PDFDocument alloc] initWithData:document.dataRepresentation];
+            CGPDFArrayRef annotations = NULL;
+            CGPDFDictionaryGetArray(CGPDFPageGetDictionary([read pageAtIndex:0].pageRef), "Annots", &annotations);
+            for (size_t i = 0; i < CGPDFArrayGetCount(annotations); i++) {
+                CGPDFDictionaryRef each = NULL;
+                CGPDFStringRef text = NULL;
+                BOOL has = CGPDFArrayGetDictionary(annotations, i, &each) && CGPDFDictionaryGetString(each, "RC", &text);
+                [all appendFormat:@"%@|", has ? CFBridgingRelease(CGPDFStringCopyTextString(text)) : @"-"];
+            }
+            return all;
+        };
+        NSString *first = texts();
+        write([document pageAtIndex:0].annotations[index]);
+        [view->undo undo];
+        return [first isEqualToString:texts()];
+    };
+    NSDictionary *close = @{@4: @[@"300 500 324 524", @"400.008 500 424.008 524"], @5: @[@"/Contents(same)", @"/Contents 12 0 R"], @6: @[@"400 500 424 524", @"400.016 500 424.016 524"]};
+    for (NSUInteger i = 1; i < 4; i++) {
+        PDFDocument *near = changed(close);
+        Check(kept(near, i) && !TSAnnotationIsDirty(near), @"notes close to each other keep their own styled texts");
+    }
+    PDFDocument *words = changed(@{@8: @[@"/Subtype/Text", @"/DA(/Helvetica 12 Tf 0 g)/Subtype/FreeText"]});
+    Check(kept(words, 5) && !TSAnnotationIsDirty(words), @"a text of the page gets its styled text back");
+    // One that PDFKit does not have: the others are not known by their order.
+    PDFDocument *fewer = changed(@{@3: @[@"/Rect[100 500 124 524]", @""]});
+    Check([fewer pageAtIndex:0].annotations.count == 7, @"a note without a place is not there");
+    Check(kept(fewer, [fewer pageAtIndex:0].annotations.count - 1) && !TSAnnotationIsDirty(fewer), @"one alone at its place is known");
+    Check(!kept(fewer, [fewer pageAtIndex:0].annotations.count - 5) && TSAnnotationIsDirty(fewer), @"one of two at a place is not, and the PDF is not as it was saved");
     view.document = foreign;
     for (PDFAnnotation *each in [all subarrayWithRange:NSMakeRange(2, 6)]) [[foreign pageAtIndex:0] removeAnnotation:each];
     [popover showForAnnotation:theirs inView:view relativeToView:view];

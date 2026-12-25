@@ -64,12 +64,6 @@ static NSString *_Nullable TSStringInDictionary(CGPDFDictionaryRef dictionary, c
     return text;
 }
 
-static NSString *TSWithOneLineEnd(NSString *_Nullable text)
-{
-    NSString *lines = [text ?: @"" stringByReplacingOccurrencesOfString:@"\r\n" withString:@"\n"];
-    return [lines stringByReplacingOccurrencesOfString:@"\r" withString:@"\n"];
-}
-
 // The text with its style that another app wrote (/RC). PDFKit keeps it but does not give it: it is read from the
 // PDF for all annotations of a page before the first change there, while they are the ones of the PDF, in its order.
 @interface TSStyledText : NSObject
@@ -102,12 +96,10 @@ static BOOL TSIsAtPlace(CGPDFDictionaryRef dictionary, PDFAnnotation *annotation
     return fabs(MAX(x1, x2) - NSMaxX(bounds)) < TSSamePlace && fabs(MIN(y1, y2) - NSMinY(bounds)) < TSSamePlace;
 }
 
-static BOOL TSIsSameAnnotation(CGPDFDictionaryRef dictionary, PDFAnnotation *annotation)
+static BOOL TSIsOfType(CGPDFDictionaryRef dictionary, PDFAnnotation *annotation)
 {
     const char *type = NULL;
-    return CGPDFDictionaryGetName(dictionary, "Subtype", &type) && [annotation.type isEqualToString:@(type)]
-        && TSSame(TSStringInDictionary(dictionary, "T") ?: @"", annotation.userName ?: @"")
-        && [TSWithOneLineEnd(TSStringInDictionary(dictionary, "Contents")) isEqualToString:TSWithOneLineEnd(annotation.contents)];
+    return CGPDFDictionaryGetName(dictionary, "Subtype", &type) && [annotation.type isEqualToString:@(type)];
 }
 
 static void TSKeepStyledText(PDFAnnotation *annotation, NSString *_Nullable text, BOOL uncertain)
@@ -129,53 +121,51 @@ void TSAnnotationReadStyledTexts(PDFPage *page)
         return;
     // Only the text of these can be changed here; a page may have thousands of others.
     NSArray<NSString *> *types = @[@"Text", @"FreeText"];
-    NSIndexSet *all = [[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, CGPDFArrayGetCount(inPDF))]
-        indexesPassingTest:^BOOL(NSUInteger index, BOOL *stop) {
-            CGPDFDictionaryRef each = NULL;
-            const char *type = NULL;
-            return CGPDFArrayGetDictionary(inPDF, index, &each) && CGPDFDictionaryGetName(each, "Subtype", &type) && [types containsObject:@(type)];
-        }];
-    NSArray<PDFAnnotation *> *annotations = [page.annotations filteredArrayUsingPredicate:
-        [NSPredicate predicateWithBlock:^BOOL(PDFAnnotation *annotation, NSDictionary *bindings) { return [types containsObject:annotation.type ?: @""]; }]];
-    // Those of the PDF that each annotation may be: more than one where some are alike.
-    NSMutableArray<NSIndexSet *> *alike = [NSMutableArray array];
-    NSMutableIndexSet *left = [all mutableCopy];
-    for (PDFAnnotation *annotation in annotations) {
-        NSIndexSet *found = [all indexesPassingTest:^BOOL(NSUInteger index, BOOL *stop) {
-            CGPDFDictionaryRef each = NULL;
-            return CGPDFArrayGetDictionary(inPDF, index, &each) && TSIsAtPlace(each, annotation) && TSIsSameAnnotation(each, annotation);
-        }];
-        [alike addObject:found];
+    NSMutableArray<NSNumber *> *indexes = [NSMutableArray array];
+    for (size_t index = 0; index < CGPDFArrayGetCount(inPDF); index++) {
+        CGPDFDictionaryRef each = NULL;
+        const char *type = NULL;
+        if (CGPDFArrayGetDictionary(inPDF, index, &each) && CGPDFDictionaryGetName(each, "Subtype", &type) && [types containsObject:@(type)])
+            [indexes addObject:@(index)];
     }
-    NSMutableArray<PDFAnnotation *> *notFound = [NSMutableArray array];
+    NSMutableArray<PDFAnnotation *> *annotations = [NSMutableArray array];
+    for (PDFAnnotation *annotation in page.annotations) {
+        if ([types containsObject:annotation.type ?: @""])
+            [annotations addObject:annotation];
+    }
+    CGPDFDictionaryRef (^at)(NSUInteger) = ^CGPDFDictionaryRef(NSUInteger i) {
+        CGPDFDictionaryRef each = NULL;
+        return CGPDFArrayGetDictionary(inPDF, indexes[i].unsignedIntegerValue, &each) ? each : NULL;
+    };
+    // PDFKit has them in the order of the PDF: where all are there, each is the one of its number.
+    BOOL inOrder = annotations.count == indexes.count;
+    for (NSUInteger i = 0; inOrder && i < annotations.count; i++)
+        inOrder = TSIsAtPlace(at(i), annotations[i]) && TSIsOfType(at(i), annotations[i]);
     for (NSUInteger i = 0; i < annotations.count; i++) {
-        NSIndexSet *found = alike[i];
-        // Alike ones are told apart by their order, which holds only where all of them were found.
-        NSIndexSet *together = [alike indexesOfObjectsPassingTest:^BOOL(NSIndexSet *other, NSUInteger index, BOOL *stop) {
-            return [other isEqualToIndexSet:found];
-        }];
-        CGPDFDictionaryRef same = NULL;
-        if (found.count == 0 || found.count != together.count) {
-            [notFound addObject:annotations[i]];
+        PDFAnnotation *annotation = annotations[i];
+        if (inOrder) {
+            TSKeepStyledText(annotation, TSStringInDictionary(at(i), "RC"), NO);
             continue;
         }
-        NSUInteger index = found.firstIndex;
-        for (NSUInteger before = [together countOfIndexesInRange:NSMakeRange(0, i)]; before > 0; before--)
-            index = [found indexGreaterThanIndex:index];
-        if (!CGPDFArrayGetDictionary(inPDF, index, &same))
-            continue;
-        [left removeIndex:index];
-        TSKeepStyledText(annotations[i], TSStringInDictionary(same, "RC"), NO);
-    }
-    for (PDFAnnotation *annotation in notFound) {
-        NSUInteger styled = [left indexPassingTest:^BOOL(NSUInteger index, BOOL *stop) {
-            // Its text or its place may have changed already.
-            CGPDFDictionaryRef each = NULL;
-            const char *type = NULL;
-            return CGPDFArrayGetDictionary(inPDF, index, &each) && CGPDFDictionaryGetName(each, "Subtype", &type)
-                && [annotation.type isEqualToString:@(type)] && TSStringInDictionary(each, "RC") != nil;
-        }];
-        TSKeepStyledText(annotation, nil, styled != NSNotFound);
+        // Otherwise it is known only where nothing else is at its place.
+        NSUInteger found = 0, others = 0;
+        CGPDFDictionaryRef same = NULL;
+        BOOL styled = NO;
+        for (NSUInteger k = 0; k < indexes.count; k++) {
+            if (!TSIsOfType(at(k), annotation))
+                continue;
+            styled = styled || TSStringInDictionary(at(k), "RC") != nil;
+            if (TSIsAtPlace(at(k), annotation)) {
+                found++;
+                same = at(k);
+            }
+        }
+        for (PDFAnnotation *other in annotations) {
+            if (other != annotation && same != NULL && TSIsOfType(same, other) && TSIsAtPlace(same, other))
+                others++;
+        }
+        BOOL known = found == 1 && others == 0;
+        TSKeepStyledText(annotation, known ? TSStringInDictionary(same, "RC") : nil, !known && styled);
     }
 }
 
