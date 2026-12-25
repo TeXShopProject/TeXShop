@@ -50,6 +50,7 @@
 #import "TSSyntaxTeXScanner.h"
 #import "TSAdvancedFindTextView.h"
 #import "TSTestDocumentView.h"
+#import "TSDividerHandle.h"
 
 static void *TSMacroContentAppearanceContext = &TSMacroContentAppearanceContext;
 
@@ -567,6 +568,7 @@ static const NSSize TSMacroContentsInset = {8, 8};
         rule.identifier = @"macro.contents.line";
         rule.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
         [main addSubview:rule];
+        self.contentsLine = rule;
         taller = NSHeight(main.bounds) - NSMaxY(line) - NSHeight(contents.frame);
         contents.frame = NSMakeRect(0, NSMaxY(line), width, NSHeight(main.bounds) - NSMaxY(line));
         contents.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -613,6 +615,7 @@ static const NSSize TSMacroContentsInset = {8, 8};
     [split.view layoutSubtreeIfNeeded];
     self.sidebar = sidebar; self.listBar = bar;
     [self installTestDocument];
+    [self installContentsLineHandle];
     // The name is edited in place in the list, not by a double click (listDoubleClicked:).
     [rows tableColumnWithIdentifier:@"Name"].editable = YES;
     [rows tableColumnWithIdentifier:@"Key"].editable = NO;
@@ -696,6 +699,12 @@ static const CGFloat TSMacroTestDocumentTitleGap = 6;
 // From above Test up to the row of Insert, or to the message about the shortcut while one shows.
 - (void)layoutTestDocument
 {
+    [self placeTestDocumentBox];
+    // What #SEL# takes stays in sight when the box is laid out and when the message makes it lower.
+    [self.testDocument scrollSelectionToVisible];
+}
+- (void)placeTestDocumentBox
+{
     NSView *box = self.testDocumentBox;
     NSView *main = self.editorView;
     if (box == nil || main == nil) return;
@@ -709,8 +718,60 @@ static const CGFloat TSMacroTestDocumentTitleGap = 6;
     if (top == CGFLOAT_MAX) top = NSMinY([contentTextView enclosingScrollView].frame);
     top -= TSMacroTestDocumentGap;
     box.frame = NSMakeRect(TSDialogMargin, bottom, NSWidth(main.bounds) - 2 * TSDialogMargin, MAX(0, top - bottom));
-    // What #SEL# takes stays in sight when the box is laid out and when the message makes it lower.
-    [self.testDocument scrollSelectionToVisible];
+}
+// The part of the space below the line where the pointer takes it, short of the row of Insert.
+static const CGFloat TSMacroContentsLineReach = 8;
+// The least the line leaves of the contents.
+static const CGFloat TSMacroContentsMinimumHeight = 64;
+// The line below the contents can be dragged up for a higher test document, and back down to where it was at first.
+// That height is the window's while it is open and is not saved.
+- (void)installContentsLineHandle
+{
+    NSView *main = self.editorView;
+    NSBox *line = self.contentsLine;
+    if (self.contentsLineHandle || main == nil || line == nil) return;
+    NSRect drawn = [line alignmentRectForFrame:line.frame];
+    __weak TSMacroEditor *weakSelf = self;
+    TSDividerHandle *handle = [[TSDividerHandle alloc] initWithFrame:NSMakeRect(0, NSMinY(drawn) - TSMacroContentsLineReach, NSWidth(main.bounds), NSHeight(drawn) + TSMacroContentsLineReach)
+                                                            position:^CGFloat { return weakSelf.testDocumentGrowth; }
+                                                                move:^(CGFloat growth) { [weakSelf dragTestDocumentGrowth:growth]; }];
+    handle.identifier = @"macro.contents.handle";
+    handle.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
+    [main addSubview:handle];
+    self.contentsLineHandle = handle;
+    // A lower window takes from the test document what the contents need. The contents follow the window's height
+    // there and not by themselves: Auto Layout would keep the window from getting lower than the line.
+    [contentTextView enclosingScrollView].autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
+    main.postsFrameChangedNotifications = YES;
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applyTestDocumentGrowth) name:NSViewFrameDidChangeNotification object:main];
+}
+- (void)dragTestDocumentGrowth:(CGFloat)growth
+{
+    self.wantedTestDocumentGrowth = round(growth);
+    [self applyTestDocumentGrowth];
+    // The line stopped at a limit stays there when the window is resized.
+    self.wantedTestDocumentGrowth = self.testDocumentGrowth;
+}
+// The line, and what is between it and the test document, as high as wanted and as the window allows.
+- (void)applyTestDocumentGrowth
+{
+    NSView *main = self.editorView;
+    NSBox *line = self.contentsLine;
+    NSScrollView *contents = [contentTextView enclosingScrollView];
+    if (main == nil || line == nil || contents == nil) return;
+    CGFloat lineTop = NSMaxY([line alignmentRectForFrame:line.frame]), current = self.testDocumentGrowth;
+    CGFloat most = NSHeight(main.bounds) - (lineTop - current) - TSMacroContentsMinimumHeight;
+    CGFloat growth = MAX(0, MIN(self.wantedTestDocumentGrowth, floor(most))), change = growth - current;
+    contents.frame = NSMakeRect(0, lineTop + change, NSWidth(main.bounds), NSHeight(main.bounds) - lineTop - change);
+    if (change == 0) return;
+    for (NSView *view in main.subviews) {
+        if (view == testButton || view == contents || view == self.testDocumentBox || NSMinY(view.frame) < NSMaxY(testButton.frame)) continue;
+        NSRect frame = view.frame;
+        frame.origin.y += change;
+        view.frame = frame;
+    }
+    self.testDocumentGrowth = growth;
+    [self placeTestDocumentBox];
 }
 // Return, Enter and Escape go where the keyboard focus is, as in Finder and the source:
 // - in the list, Return and Enter start renaming the selected item, and Escape does nothing;
@@ -794,6 +855,9 @@ static const CGFloat TSMacroTestDocumentTitleGap = 6;
     [self.placeholdersPopover close];
     self.placeholdersPopover = nil;
     self.shortcutStatus = nil; self.shortcutStatusMark = nil; self.removeMenuShortcutButton = nil;
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:NSViewFrameDidChangeNotification object:self.editorView];
+    self.contentsLine = nil; self.contentsLineHandle = nil;
+    self.wantedTestDocumentGrowth = 0; self.testDocumentGrowth = 0;
     self.sidebar = nil; self.listBar = nil; self.editorView = nil;
     self.insertPlaceholderButton = nil; self.placeholdersButton = nil;
     self.testDocument = nil; self.testDocumentBox = nil;
