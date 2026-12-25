@@ -2119,6 +2119,7 @@ static BOOL TSAnnotationCovers(PDFAnnotation *annotation)
         // Text being edited for it is dropped, and no part keeps it or its popup selected.
         [self annotationHistoryWillRemove: removed];
         NSUInteger contentBefore = TSAnnotationContent([self document]);
+        TSAnnotationReadStyledTexts(page);
         // A note's popup is taken off first: taken off with the note, an open one is still saved.
         PDFAnnotation *popup = [removed popup];
         if (popup != nil && [order indexOfObjectIdenticalTo: popup] != NSNotFound)
@@ -2596,6 +2597,7 @@ static BOOL TSAnnotationCovers(PDFAnnotation *annotation)
 {
     [self annotationWillChange];
     NSUInteger contentBefore = TSAnnotationContent([self document]);
+    TSAnnotationReadStyledTexts(page);
     [page addAnnotation: annotation];
     if (withoutPopup && [annotation popup])
         [page removeAnnotation: [annotation popup]];

@@ -119,6 +119,7 @@ static BOOL TSAnnotationEditingAllowed(PDFDocument *document) { return YES; }
 @end
 static NSUInteger TSAnnotationContent(PDFDocument *document) { return 0; }
 static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSUInteger contentBefore) {}
+static void TSAnnotationReadStyledTexts(PDFPage *page) {}
 // No popover is open here.
 @interface TSAnnotationTextPopover : NSObject
 + (void)finishPendingOutsideClicks;

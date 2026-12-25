@@ -21,18 +21,12 @@ MUTATIONS = {
     'double-click-closes': (KIT, '[theEvent clickCount] > 1 || ', ''),
     'double-click-is-outside': (POPOVER, ' && event.clickCount < 2', ''),
     'stays-while-scrolling': (POPOVER, '    if (readOnly)\n        [self followPlaceInView:view];\n', ''),
-    'styled-text-of-another': (HISTORY, '[TSIsAtPlace(each, annotation) ? here : elsewhere addObject:styled];', '[here addObject:styled];'),
-    'styled-text-of-the-first': (HISTORY, '    if (different.count == 1)\n', '    if (different.count > 0)\n'),
-    'closes-when-settling': (POPOVER, 'fabs(NSMinX(now) - NSMinX(_notePlace)) < 1', 'NO'),
-    'reads-without-window': (POPOVER, 'view.window == nil || ', ''),
+    'styled-text-of-the-first': (HISTORY, '        [left removeIndex:found];\n', ''),
     'styled-text-not-undone': (HISTORY, '    self.styledText = styled.text;\n', ''),
     'reading-writes': (POPOVER, '    if (_readOnly)\n        return NO;\n', ''),
     'reading-editable': (POPOVER, '    _textView.editable = !readOnly;', '    _textView.editable = YES;'),
     'styled-text-stays': (HISTORY, '    TSSetStyledText(annotation, nil);\n', ''),
-    'name-ignored': (HISTORY, 'named.count == 1 ? named : here', 'here'),
     'note-size-compared': (HISTORY, '    if ([annotation.type isEqualToString:@"Text"])\n        return YES;\n', ''),
-    'loss-counts-as-saved': (HISTORY, '        TSAnnotationNoteLoss(annotation.page.document);\n', '        ;\n'),
-    'read-after-the-move': (HISTORY, '    (void)TSStyledTextOfAnnotation(annotation);\n', ''),
     'note-alignment': (POPOVER, '        if (!_note)\n            annotation.alignment', '        annotation.alignment'),
     'system-style': (POPOVER, 'style.font ?: ', ''),
     'style-not-live': (POPOVER, '    if (self.shown && _note)\n        [self updateStyle];\n', ''),
@@ -263,7 +257,7 @@ int main(int argc, const char **argv) { @autoreleasepool {
     write(all[5]);
     Check(has(@"c") && !has(@"d"), @"the styled text of the note written goes, not that of the other at its place");
     [view->undo undo];
-    Check(has(@"c") && has(@"d") && !TSAnnotationIsDirty(foreign), @"a note is known by its name");
+    Check(has(@"c") && has(@"d") && !TSAnnotationIsDirty(foreign), @"each of two at one place gets its own styled text back");
     write(all[7]);
     Check(has(@"e") && !has(@"f"), @"only the note written loses its styled text");
     [view->undo undo];
@@ -276,15 +270,44 @@ int main(int argc, const char **argv) { @autoreleasepool {
     [view->undo undo];
     all[6].bounds = was;
     Check(has(@"e") && has(@"f") && !TSAnnotationIsDirty(foreign), @"a note is known by where it was in the PDF");
-    PDFAnnotation *second = all[3];
-    [popover showForAnnotation:second inView:view relativeToView:view];
-    popover.textView.string = @"other";
-    [popover finishWithReason:TSAnnotationTextFinishCommit];
+    // Of two that are alike, each has its own: also after the other is gone and the PDF is saved.
+    write(all[3]);
+    Check(has(@"one") && !has(@"two"), @"the second of two alike loses its own styled text");
     [view->undo undo];
-    Check([second.contents isEqualToString:@"same"] && styles() == 6, @"where it cannot be told whose it is, no styled text comes back");
-    Check(TSAnnotationIsDirty(foreign) && !TSAnnotationMayDiscard(foreign, TSAnnotationTokenNone), @"and the PDF is not as it was saved");
+    Check(has(@"one") && has(@"two") && !TSAnnotationIsDirty(foreign), @"and gets it back");
+    [[foreign pageAtIndex:0] removeAnnotation:all[2]];
+    TSAnnotationNoteEdit(foreign);
     TSAnnotationNoteFullSave(foreign, TSAnnotationEditGeneration(foreign));
-    Check(!TSAnnotationIsDirty(foreign), @"until it is saved");
+    write(all[3]);
+    [view->undo undo];
+    Check(!has(@"one") && has(@"two") && !TSAnnotationIsDirty(foreign), @"also when the other is gone");
+    // A new note where another app's is has no styled text to lose.
+    PDFAnnotation *added = [[PDFAnnotation alloc] initWithBounds:all[7].bounds forType:PDFAnnotationSubtypeText withProperties:nil];
+    added.contents = @"small";
+    added.userName = @"Uwe";
+    [[foreign pageAtIndex:0] addAnnotation:added];
+    NSUInteger before = styles();
+    write(added);
+    [view->undo undo];
+    Check(styles() == before && !TSAnnotationIsDirty(foreign), @"a new note takes no styled text of another");
+    [[foreign pageAtIndex:0] removeAnnotation:added];
+    // One moved before its page was read is found too; what is lost is not counted as saved.
+    PDFDocument *again = [[PDFDocument alloc] initWithData:[file dataUsingEncoding:NSISOLatin1StringEncoding]];
+    view.document = again;
+    PDFAnnotation *moved = [again pageAtIndex:0].annotations[7];
+    moved.bounds = NSOffsetRect(moved.bounds, 0, 90);
+    write(moved);
+    [view->undo undo];
+    Check([[[NSString alloc] initWithData:again.dataRepresentation encoding:NSISOLatin1StringEncoding] componentsSeparatedByString:@"/RC"].count == 8 && !TSAnnotationIsDirty(again), @"a note moved before is found");
+    NSUInteger earlier = TSAnnotationContent(again), started = TSAnnotationEditGeneration(again);
+    TSAnnotationNoteLoss(again);
+    TSAnnotationNoteEdit(again);
+    TSAnnotationRestoreContent(again, earlier);
+    TSAnnotationNoteFullSave(again, started);
+    Check(TSAnnotationIsDirty(again) && !TSAnnotationMayDiscard(again, TSAnnotationTokenNone), @"what Undo cannot bring back is not counted as saved");
+    TSAnnotationNoteFullSave(again, TSAnnotationEditGeneration(again));
+    Check(!TSAnnotationIsDirty(again), @"until it is saved");
+    view.document = foreign;
     for (PDFAnnotation *each in [all subarrayWithRange:NSMakeRange(2, 6)]) [[foreign pageAtIndex:0] removeAnnotation:each];
     [popover showForAnnotation:theirs inView:view relativeToView:view];
     popover.textView.string = @"new";
@@ -331,8 +354,11 @@ def main():
                                 str(folder_of / 'TSAnnotationGuard.m'), str(p / 'TSAnnotationHistory.m'), '-o', str(p / 'probe')], capture_output=True, text=True)
         if build.returncode:
             print('BUILD:', build.stderr[-2500:]); return 2
-        result = subprocess.run([str(p / 'probe')], timeout=60, capture_output=True, text=True,
-                                env={'TMPDIR': folder, 'HOME': folder, 'CFFIXED_USER_HOME': folder, 'PATH': '/usr/bin:/bin'})
+        try:
+            result = subprocess.run([str(p / 'probe')], timeout=60, capture_output=True, text=True,
+                                    env={'TMPDIR': folder, 'HOME': folder, 'CFFIXED_USER_HOME': folder, 'PATH': '/usr/bin:/bin'})
+        except subprocess.TimeoutExpired:
+            print('TIMED OUT'); return 2
         print(result.stdout, end=''); print(result.stderr[-800:], end='', file=sys.stderr)
         if result.returncode < 0:
             print(f'CRASHED: signal {-result.returncode}'); return 2

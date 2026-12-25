@@ -13,12 +13,16 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// To be called before the first annotation of the page changes, comes or goes; later calls do nothing. Reads the texts
+/// with a style (/RC) that other apps wrote, for Undo.
+void TSAnnotationReadStyledTexts(PDFPage *_Nullable page);
+
 /// What the user can change in an annotation: its place and size, the ends of a line, the
 /// quadrilateral of a markup, the text, its alignment, the colors and the font.
 @interface TSAnnotationLook : NSObject
 + (instancetype)lookOfAnnotation:(PDFAnnotation *)annotation;
 /// Another app may also keep the text with its style (/RC), and would go on showing the old text: it goes when the text
-/// is changed here, and Undo puts it back. Where it cannot be told which one it was, the PDF counts as changed until it is saved.
+/// is changed here, and Undo puts it back. Where it was not found, the PDF counts as changed until it is saved.
 - (void)takeStyledTextOffAnnotation:(PDFAnnotation *)annotation;
 - (BOOL)isEqualToLook:(nullable TSAnnotationLook *)other;
 /// Only the bounds differ.

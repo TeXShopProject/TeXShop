@@ -92,6 +92,7 @@ static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL
 @end
 static NSUInteger TSAnnotationContent(PDFDocument *document) { return 0; }
 static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSUInteger contentBefore) {}
+static void TSAnnotationReadStyledTexts(PDFPage *page) {}
 ''' + rect + r'''
 @interface Probe : PDFView {
 @public
