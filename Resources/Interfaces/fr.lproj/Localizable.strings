@@ -809,7 +809,7 @@
 
 /* Issue #123: the list of the annotations in the drawer of the Preview */
 /* Drawer of the Preview: the outline of the PDF */
-"Outline" = "Table des matières";
+"Outline" = "Sommaire";
 /* Drawer of the Preview: the list of the annotations */
 "Annotations" = "Annotations";
 /* Annotation list: the PDF has none */

@@ -383,7 +383,6 @@
 // The outline and the list of the annotations in the drawer (MyPDFKitView-AnnotationList.m); only the
 // first part has them.
 @property (strong) TSPreviewDrawerPanes *drawerPanes;
-- (void)setupAnnotationList;
 - (void) breakConnections;
 // - (void) setOverView:(OverView *)theOveView;
 // - (OverView *)overView;
@@ -512,6 +511,10 @@
 - (BOOL)annotationKeyDown: (NSEvent *)theEvent;
 
 
+@end
+
+@interface MyPDFKitView (AnnotationList)
+- (void)setupAnnotationList;
 @end
 
 

@@ -389,6 +389,9 @@ void TSAnnotationHistoryRecordChange(id<TSAnnotationHistoryView> view, PDFAnnota
     NSDate *dateBefore = annotation.modificationDate;
     NSDate *dateAfter = [NSDate date];
     annotation.modificationDate = dateAfter;
+    // A drag was told step by step, before the date.
+    if (annotation.page.document != nil)
+        [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:annotation.page.document];
     NSUndoManager *undo = [view annotationUndoManager];
     PDFDocument *document = annotation.page.document;
     TSAnnotationHistoryMarker *marker = TSMarkerOf(document, YES);

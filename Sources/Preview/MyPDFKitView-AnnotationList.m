@@ -3,8 +3,8 @@
  * MyPDFKitView-AnnotationList.m
  *
  * The list of the annotations in the drawer (Issue #123), and the place of an annotation chosen
- * there: the active part of the Preview goes to it and frames it for a moment. The PDF, its
- * selection and the annotation selected for editing stay as they are.
+ * there: the active part of the Preview goes to it and frames it for a moment. The PDF and its
+ * selection stay as they are; another annotation selected for editing no longer is.
  */
 
 #import "MyPDFKitView.h"
@@ -83,34 +83,44 @@ NS_ASSUME_NONNULL_BEGIN
     // The single window opens a Preview folded away (TSFullSplitWindow).
     if ([self.window isKindOfClass:TSFullSplitWindow.class])
         [(TSFullSplitWindow *)self.window revealSideOfView:self];
-    if (![self showsWholeRect:annotation.bounds onPage:page]) {
+    // The tools and the Colors panel would go on changing an annotation that is no longer in view.
+    if (_activeAnnotation != nil && _activeAnnotation != annotation)
+        [self deSelectAll];
+    if (![self showsWholeArea:annotation.bounds onPage:page]) {
         [self keepPinnedLinkPreviewThroughMove];
         // PDFKit learns the page, so that the toolbar shows its number and Back returns from here.
         [self goToPage:page];
-        // Some of the page above it stays in view.
-        [self showSyncResult:[self rect:annotation.bounds onPage:page withRoomAbove:60] onPage:page];
+        // Some of the page above it stays in view, as far as there is room.
+        CGFloat spare = NSHeight([self partInView]) - NSHeight([self convertRect:annotation.bounds fromPage:page]);
+        CGFloat room = fmax(0, fmin(60, spare / 2));
+        [self showSyncResult:[self area:annotation.bounds onPage:page withRoomAbove:room] onPage:page];
     }
-    [self flashRect:annotation.bounds onPage:page];
+    [self flashArea:annotation.bounds onPage:page];
 }
 
-// The rect grown upward on the screen by so many points, also on a turned page.
-- (NSRect)rect:(NSRect)rect onPage:(PDFPage *)page withRoomAbove:(CGFloat)room
+// The area grown upward on the screen by so many points, also on a turned page.
+- (NSRect)area:(NSRect)area onPage:(PDFPage *)page withRoomAbove:(CGFloat)room
 {
-    NSRect shown = [self convertRect:rect fromPage:page];
+    NSRect shown = [self convertRect:area fromPage:page];
     shown.size.height += room;
     return [self convertRect:shown toPage:page];
 }
 
-- (BOOL)showsWholeRect:(NSRect)rect onPage:(PDFPage *)page
+// The part of the view that no toolbar covers.
+- (NSRect)partInView
+{
+    return NSIntersectionRect(self.bounds, self.safeAreaRect);
+}
+
+- (BOOL)showsWholeArea:(NSRect)area onPage:(PDFPage *)page
 {
     // Without continuous scrolling, the other pages have places too, but are not shown.
     if (![self.visiblePages containsObject:page])
         return NO;
-    NSRect seen = NSIntersectionRect(self.bounds, self.safeAreaRect);
-    return NSContainsRect(seen, [self convertRect:rect fromPage:page]);
+    return NSContainsRect([self partInView], [self convertRect:area fromPage:page]);
 }
 
-- (void)flashRect:(NSRect)rect onPage:(PDFPage *)page
+- (void)flashArea:(NSRect)area onPage:(PDFPage *)page
 {
     NSView *pages = self.documentView;
     if (pages == nil)
@@ -119,7 +129,7 @@ NS_ASSUME_NONNULL_BEGIN
         if ([view isKindOfClass:TSAnnotationFlashView.class])
             [view removeFromSuperview];
     [self layoutSubtreeIfNeeded];
-    NSRect shown = NSInsetRect([self convertRect:rect fromPage:page], -5, -5);
+    NSRect shown = NSInsetRect([self convertRect:area fromPage:page], -5, -5);
     TSAnnotationFlashView *flash = [[TSAnnotationFlashView alloc] initWithFrame:[pages convertRect:shown fromView:self]];
     // The pages can be drawn enlarged by their scroll view: the frame keeps its width on the screen.
     flash.bounds = NSMakeRect(0, 0, NSWidth(shown), NSHeight(shown));

@@ -29,23 +29,18 @@ static NSDateFormatter *TSDateFormatter(void)
     return formatter;
 }
 
-// The second line of a row: the page, the author and the date, as far as they are known.
+// The last line of a row: the page and, when it is known, the date.
 static NSString *TSDetails(TSAnnotationListItem *item)
 {
-    NSMutableArray<NSString *> *parts = [NSMutableArray array];
     // The number the toolbar shows; the labels a PDF gives its pages can repeat.
-    NSString *page = [NSString stringWithFormat:@"%lu", (unsigned long)item.pageIndex + 1];
-    [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"Page %@", @"Page %@"), page]];
-    NSString *author = item.author;
-    if (author != nil)
-        [parts addObject:author];
-    NSString *who = [parts componentsJoinedByString:@" · "];
+    NSString *number = [NSString stringWithFormat:@"%lu", (unsigned long)item.pageIndex + 1];
+    NSString *page = [NSString stringWithFormat:NSLocalizedString(@"Page %@", @"Page %@"), number];
     NSDate *date = item.date;
     if (date == nil)
-        return who;
+        return page;
     // The date is not broken across lines.
     NSString *when = [[TSDateFormatter() stringFromDate:date] stringByReplacingOccurrencesOfString:@" " withString:@"\u00a0"];
-    return [NSString stringWithFormat:@"%@ · %@", who, when];
+    return [NSString stringWithFormat:@"%@ · %@", page, when];
 }
 
 #pragma mark - A row
@@ -86,6 +81,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     NSImageView *_icon;
     TSAnnotationColorDot *_dot;
     NSTextField *_title;
+    NSTextField *_author;
     NSTextField *_details;
 }
 
@@ -102,18 +98,28 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     _title.selectable = NO;
     _title.maximumNumberOfLines = 3;
     _title.cell.truncatesLastVisibleLine = YES;
+    _author = [NSTextField labelWithString:@""];
+    _author.lineBreakMode = NSLineBreakByTruncatingTail;
     // In a narrow drawer the date goes to a line of its own.
     _details = [NSTextField wrappingLabelWithString:@""];
     _details.selectable = NO;
     _details.maximumNumberOfLines = 2;
-    _details.cell.truncatesLastVisibleLine = YES;
-    _details.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
-    _details.textColor = NSColor.secondaryLabelColor;
-    for (NSTextField *label in @[_title, _details])
-        [label setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    for (NSView *view in @[_icon, _dot, _title, _details]) {
+    for (NSTextField *label in @[_author, _details]) {
+        label.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+        label.textColor = NSColor.secondaryLabelColor;
+    }
+    // Without an author, the line is left out.
+    NSStackView *lines = [NSStackView stackViewWithViews:@[_title, _author, _details]];
+    lines.orientation = NSUserInterfaceLayoutOrientationVertical;
+    lines.alignment = NSLayoutAttributeLeading;
+    lines.spacing = 2;
+    for (NSView *view in @[_icon, _dot, lines]) {
         view.translatesAutoresizingMaskIntoConstraints = NO;
         [self addSubview:view];
+    }
+    for (NSTextField *label in @[_title, _author, _details]) {
+        [label setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+        [label.widthAnchor constraintEqualToAnchor:lines.widthAnchor].active = YES;
     }
     self.textField = _title;
     self.imageView = _icon;
@@ -126,13 +132,10 @@ static NSString *TSDetails(TSAnnotationListItem *item)
         [_dot.widthAnchor constraintEqualToConstant:8],
         [_dot.heightAnchor constraintEqualToConstant:8],
         [_dot.centerYAnchor constraintEqualToAnchor:_details.topAnchor constant:7],
-        [_title.topAnchor constraintEqualToAnchor:self.topAnchor constant:6],
-        [_title.leadingAnchor constraintEqualToAnchor:_icon.trailingAnchor constant:6],
-        [_title.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-2],
-        [_details.topAnchor constraintEqualToAnchor:_title.bottomAnchor constant:3],
-        [_details.leadingAnchor constraintEqualToAnchor:_title.leadingAnchor],
-        [_details.trailingAnchor constraintEqualToAnchor:_title.trailingAnchor],
-        [_details.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-6],
+        [lines.topAnchor constraintEqualToAnchor:self.topAnchor constant:6],
+        [lines.leadingAnchor constraintEqualToAnchor:_icon.trailingAnchor constant:6],
+        [lines.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-2],
+        [lines.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-6],
     ]];
     return self;
 }
@@ -147,6 +150,10 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     // The words of the page are not the annotation's own.
     _title.textColor = item.contents != nil ? NSColor.labelColor : NSColor.secondaryLabelColor;
     _title.toolTip = item.title;
+    NSString *author = item.author;
+    _author.stringValue = author ?: @"";
+    _author.toolTip = author;
+    _author.hidden = author == nil;
     _details.stringValue = TSDetails(item);
 }
 
@@ -154,12 +161,33 @@ static NSString *TSDetails(TSAnnotationListItem *item)
 
 #pragma mark - The list
 
-/// Lines between the rows only, not down the empty part below them.
 @interface TSAnnotationTableView : NSTableView
+/// Before a click selects a row.
+@property (nonatomic, copy, nullable) void (^clickBegins)(void);
+/// Return, Enter or Space.
+@property (nonatomic, copy, nullable) void (^showSelected)(void);
 @end
 
 @implementation TSAnnotationTableView
 
+- (void)mouseDown:(NSEvent *)event
+{
+    if (self.clickBegins != nil)
+        self.clickBegins();
+    [super mouseDown:event];
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+    NSString *key = event.charactersIgnoringModifiers ?: @"";
+    if (self.showSelected != nil && self.selectedRow >= 0 && [@[@"\r", @"\x03", @" "] containsObject:key]) {
+        self.showSelected();
+        return;
+    }
+    [super keyDown:event];
+}
+
+// Lines between the rows only, not down the empty part below them.
 - (void)drawGridInClipRect:(NSRect)clipRect
 {
     if (self.numberOfRows == 0)
@@ -185,6 +213,9 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     BOOL _reloadIsPending;
     // The selection changes because the rows do, not because one was chosen.
     BOOL _isPlacingRows;
+    // The click going on selected another row, which showed its annotation.
+    BOOL _clickHasShown;
+    BOOL _isReadingTitles;
 }
 
 - (instancetype)initWithPDFView:(PDFView *)pdfView
@@ -197,12 +228,25 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     _rows = @[];
     _search = @"";
     _order = TSAnnotationOrderPage;
-    _tableView = [[TSAnnotationTableView alloc] initWithFrame:NSZeroRect];
+    __weak TSAnnotationListViewController *weakSelf = self;
+    TSAnnotationTableView *table = [[TSAnnotationTableView alloc] initWithFrame:NSZeroRect];
+    table.clickBegins = ^{
+        TSAnnotationListViewController *list = weakSelf;
+        if (list != nil)
+            list->_clickHasShown = NO;
+    };
+    table.showSelected = ^{
+        TSAnnotationListViewController *list = weakSelf;
+        [list showItem:[list selectedItem]];
+    };
+    _tableView = table;
     _emptyLabel = [NSTextField labelWithString:@""];
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(pdfChanged:) name:PDFViewDocumentChangedNotification object:pdfView];
     [center addObserver:self selector:@selector(annotationsChanged:) name:TSAnnotationsDidChangeNotification object:nil];
-    // PDFKit does not tell when the text of a popup was typed into its own note.
+    [center addObserver:self selector:@selector(pdfUnlocked:) name:PDFDocumentDidUnlockNotification object:nil];
+    // PDFKit does not tell when the text of a popup was typed into its own note, which can be in a
+    // window of its own. Other text that ends changes nothing in the list; see reloadNow.
     [center addObserver:self selector:@selector(textEnded:) name:NSTextDidEndEditingNotification object:nil];
     return self;
 }
@@ -296,6 +340,12 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     [self reloadSoon];
 }
 
+- (void)pdfUnlocked:(NSNotification *)notification
+{
+    if (notification.object == self.pdfView.document)
+        [self reloadSoon];
+}
+
 - (void)annotationsChanged:(NSNotification *)notification
 {
     if (notification.object != self.pdfView.document)
@@ -330,8 +380,136 @@ static NSString *TSDetails(TSAnnotationListItem *item)
 
 - (void)reloadNow
 {
-    self.items = TSAnnotationListItems(self.pdfView.document);
+    NSArray<TSAnnotationListItem *> *items = [self itemsKeepingUnchanged:TSAnnotationListItems(self.pdfView.document)];
+    if (![items isEqualToArray:self.items] || items.count == 0) {
+        self.items = items;
+        [self placeRowsKeepingPlace];
+    }
+    [self readTitlesSoon];
+}
+
+// An item that shows the same as before is the same object, with the words read before.
+- (NSArray<TSAnnotationListItem *> *)itemsKeepingUnchanged:(NSArray<TSAnnotationListItem *> *)items
+{
+    NSMapTable<PDFAnnotation *, TSAnnotationListItem *> *before = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsObjectPointerPersonality
+                                                                                        valueOptions:NSPointerFunctionsStrongMemory];
+    for (TSAnnotationListItem *item in self.items) {
+        PDFAnnotation *annotation = item.annotation;
+        if (annotation != nil)
+            [before setObject:item forKey:annotation];
+    }
+    NSMutableArray<TSAnnotationListItem *> *kept = [NSMutableArray arrayWithCapacity:items.count];
+    for (TSAnnotationListItem *item in items) {
+        PDFAnnotation *annotation = item.annotation;
+        TSAnnotationListItem *same = annotation != nil ? [before objectForKey:annotation] : nil;
+        [kept addObject:same != nil && [same showsSameAs:item] ? same : item];
+    }
+    return [kept copy];
+}
+
+// The marked words of a long PDF take a second to read: a little at a time, so that typing goes on.
+- (void)readTitlesSoon
+{
+    if (_isReadingTitles || !self.shown || ![self hasUnreadTitles])
+        return;
+    _isReadingTitles = YES;
+    __weak TSAnnotationListViewController *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.005 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        TSAnnotationListViewController *list = weakSelf;
+        if (list == nil)
+            return;
+        list->_isReadingTitles = NO;
+        [list readSomeTitles];
+    });
+}
+
+- (BOOL)hasUnreadTitles
+{
+    for (TSAnnotationListItem *item in self.items)
+        if (!item.titleIsRead)
+            return YES;
+    return NO;
+}
+
+- (void)readSomeTitles
+{
+    NSTimeInterval end = NSProcessInfo.processInfo.systemUptime + 0.01;
+    BOOL finds = NO;
+    for (TSAnnotationListItem *item in self.items) {
+        if (item.titleIsRead)
+            continue;
+        BOOL found = [item matchesSearch:self.search];
+        (void)item.markedText;
+        finds = finds || (!found && [item matchesSearch:self.search]);
+        if (NSProcessInfo.processInfo.systemUptime > end)
+            break;
+    }
+    if (finds)
+        [self placeRowsKeepingPlace];
+    else
+        [self updateEmptyLabel];
+    [self readTitlesSoon];
+}
+
+#pragma mark The place of the rows on the screen
+
+- (NSInteger)rowOfAnnotation:(nullable PDFAnnotation *)annotation
+{
+    if (annotation == nil)
+        return -1;
+    NSUInteger row = [self.rows indexOfObjectPassingTest:
+        ^BOOL(TSAnnotationListItem *item, NSUInteger index, BOOL *stop) { return item.annotation == annotation; }];
+    return row == NSNotFound ? -1 : (NSInteger)row;
+}
+
+// The selected row when it is in view, or else the first row in view whose annotation is still there.
+- (nullable TSAnnotationListItem *)itemKeepingItsPlace
+{
+    if (!self.viewLoaded)
+        return nil;
+    NSRange shown = [_tableView rowsInRect:_tableView.visibleRect];
+    NSInteger selected = _tableView.selectedRow;
+    if (selected >= 0 && NSLocationInRange((NSUInteger)selected, shown) && [self itemAtRow:selected].annotation.page != nil)
+        return [self itemAtRow:selected];
+    for (NSUInteger row = shown.location; row < NSMaxRange(shown); row++) {
+        TSAnnotationListItem *item = [self itemAtRow:(NSInteger)row];
+        if (item.annotation.page != nil)
+            return item;
+    }
+    return nil;
+}
+
+- (void)placeRowsKeepingPlace
+{
+    TSAnnotationListItem *kept = [self itemKeepingItsPlace];
+    CGFloat place = kept != nil ? [self placeOfRow:[self rowOfAnnotation:kept.annotation]] : 0;
     [self placeRows];
+    if (kept != nil)
+        [self putRow:[self rowOfAnnotation:kept.annotation] atPlace:place];
+}
+
+// How far the top of a row is below the top of what is in view.
+- (CGFloat)placeOfRow:(NSInteger)row
+{
+    return row < 0 ? 0 : NSMinY([_tableView rectOfRow:row]) - NSMinY(_tableView.visibleRect);
+}
+
+// The heights of rows are estimated until they come into view, so that the place is found in a few steps.
+- (void)putRow:(NSInteger)row atPlace:(CGFloat)place
+{
+    NSClipView *clip = _tableView.enclosingScrollView.contentView;
+    if (row < 0 || clip == nil)
+        return;
+    for (NSUInteger step = 0; step < 8; step++) {
+        [_tableView layoutSubtreeIfNeeded];
+        CGFloat off = [self placeOfRow:row] - place;
+        if (fabs(off) < 0.5)
+            break;
+        NSRect wanted = clip.bounds;
+        wanted.origin.y += off;
+        [clip scrollToPoint:[clip constrainBoundsRect:wanted].origin];
+        [_tableView.enclosingScrollView reflectScrolledClipView:clip];
+    }
 }
 
 // The rows for the order and the search. The row of the selected annotation stays selected.
@@ -343,16 +521,23 @@ static NSString *TSDetails(TSAnnotationListItem *item)
         return;
     _isPlacingRows = YES;
     [_tableView reloadData];
-    NSUInteger row = selected == nil ? NSNotFound : [self.rows indexOfObjectPassingTest:
-        ^BOOL(TSAnnotationListItem *item, NSUInteger index, BOOL *stop) { return item.annotation == selected; }];
-    if (row == NSNotFound)
+    NSInteger row = [self rowOfAnnotation:selected];
+    if (row < 0)
         [_tableView deselectAll:nil];
     else
-        [_tableView selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];
+        [_tableView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
     _isPlacingRows = NO;
-    _emptyLabel.hidden = self.rows.count > 0;
-    _emptyLabel.stringValue = self.items.count > 0 ? NSLocalizedString(@"Not found", @"Not found")
-                                                   : NSLocalizedString(@"No Annotations", @"Annotation list: the PDF has none");
+    [self updateEmptyLabel];
+}
+
+- (void)updateEmptyLabel
+{
+    if (self.items.count > 0)
+        _emptyLabel.stringValue = NSLocalizedString(@"Not found", @"Not found");
+    else
+        _emptyLabel.stringValue = NSLocalizedString(@"No Annotations", @"Annotation list: the PDF has none");
+    // Not said before it is known: the PDF is locked, or words are still being read.
+    _emptyLabel.hidden = self.rows.count > 0 || self.pdfView.document.isLocked || [self hasUnreadTitles];
 }
 
 - (nullable TSAnnotationListItem *)itemAtRow:(NSInteger)row
@@ -374,6 +559,14 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     _order = order;
     [_orderButton selectItemWithTag:order];
     [self placeRows];
+    [self revealSelectedRow];
+}
+
+// In another order or search: the selected annotation, or else the first one.
+- (void)revealSelectedRow
+{
+    if (self.viewLoaded && self.rows.count > 0)
+        [self putRow:MAX(_tableView.selectedRow, 0) atPlace:0];
 }
 
 - (void)setSearch:(NSString *)search
@@ -382,6 +575,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     if (![_searchField.stringValue isEqualToString:search])
         _searchField.stringValue = search;
     [self placeRows];
+    [self revealSelectedRow];
 }
 
 - (void)orderChosen:(NSPopUpButton *)sender
@@ -407,20 +601,19 @@ static NSString *TSDetails(TSAnnotationListItem *item)
         show(annotation);
 }
 
-// A click also on the row already selected.
+// A click on the row already selected; another row was shown when it was selected.
 - (void)rowClicked:(NSTableView *)sender
 {
+    if (_clickHasShown)
+        return;
     [self showItem:[self itemAtRow:sender.clickedRow]];
 }
 
-// The arrow keys and VoiceOver; a click is told by rowClicked:.
 - (void)tableViewSelectionDidChange:(NSNotification *)notification
 {
     if (_isPlacingRows)
         return;
-    NSEventType type = NSApp.currentEvent != nil ? NSApp.currentEvent.type : NSEventTypeApplicationDefined;
-    if (type == NSEventTypeLeftMouseDown || type == NSEventTypeLeftMouseUp || type == NSEventTypeLeftMouseDragged)
-        return;
+    _clickHasShown = YES;
     [self showItem:[self selectedItem]];
 }
 

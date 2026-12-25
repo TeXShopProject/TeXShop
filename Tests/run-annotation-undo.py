@@ -81,6 +81,8 @@ MUTATIONS = {
     'text-not-recorded': ('TSAnnotationTextPopover.m', '            [(id<TSAnnotationSelecting>)view annotationTextChanged:annotation from:before content:contentBefore];', ';'),
     'edit-mode-jumps': ('s', '    _editMode = edit;\n    \n    if (! _editMode)\n', '    _editMode = edit;\n    [self goToPage: self.currentPage];\n    if (! _editMode)\n'),
     'date-not-set': ('TSAnnotationHistory.m', '    annotation.modificationDate = dateAfter;\n', ''),
+    'later-date-lost': ('TSAnnotationHistory.m', '        last.dateAfter = dateAfter;\n', ''),
+    'date-not-told': ('TSAnnotationHistory.m', '        [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:annotation.page.document];\n', '        (void)0;\n'),
     'date-not-undone': ('TSAnnotationHistory.m', '    record.annotation.modificationDate = after ? record.dateAfter : record.dateBefore;\n', ''),
     'font-not-recorded': ('s', '            TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeFont, contentBefore);\n', ''),
 }
@@ -370,7 +372,13 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     // Move.
     [view deSelectAll];
     NSRect was = B.bounds;
+    B.modificationDate = [NSDate dateWithTimeIntervalSinceReferenceDate:1000];
+    __block NSDate *told = nil;
+    NSObject *token = [NSNotificationCenter.defaultCenter addObserverForName:TSAnnotationsDidChangeNotification object:document queue:nil
+        usingBlock:^(NSNotification *n) { told = B.modificationDate; }];
     Drag(view, page, NSMakePoint(NSMidX(was), NSMidY(was)), 50, -40);
+    [NSNotificationCenter.defaultCenter removeObserver:token];
+    C(told != nil && fabs(told.timeIntervalSinceNow) < 60, @"the list is told of a drag after the annotation has its date (%@)", told);
     NSRect moved = B.bounds;
     C(!NSEqualRects(was, moved) && [Title(actor, NO) isEqual:@"Undo Move Annotation"], @"a drag moves it; Edit says '%@'", Title(actor, NO));
     [actor deSelectAll];
@@ -419,11 +427,13 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
         Act(undo, ^{ [view changeColor:(id)panel]; });
     }
     C([Q.color isEqual:NSColor.blueColor] && [Title(actor, NO) isEqual:@"Undo Change Annotation Color"], @"the Colors panel colors it; Edit says '%@'", Title(actor, NO));
+    NSDate *dated = Q.modificationDate;
     Undo();
     C([Q.color isEqual:colorWas], @"one Undo gives the color it had before the panel (%@)", Q.color);
     C(Q.modificationDate == nil, @"an annotation without a date has none again (%@)", Q.modificationDate);
     Redo();
     C([Q.color isEqual:NSColor.blueColor], @"Redo gives the last color (%@)", Q.color);
+    C([Q.modificationDate isEqual:dated], @"and its last date (%@, %@)", Q.modificationDate, dated);
     [view selectAnnotation:Q];
     panel.color = NSColor.yellowColor;
     Act(undo, ^{ [view changeColor:(id)panel]; });

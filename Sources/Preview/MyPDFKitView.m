@@ -2583,6 +2583,9 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         [part endKeepingPinnedLinkPreviewOnPage:began[i].boolValue];
         [part scaleChanged:nil];
     }
+    // The order of the annotations on a turned page is another one.
+    if (document != nil)
+        [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:document];
     [self previewStateChanged];
 }
 
