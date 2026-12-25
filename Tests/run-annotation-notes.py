@@ -17,13 +17,15 @@ MUTATIONS = {
     'edit-icon-does-nothing': (KIT, 'if (_editMode && icon == nil && ', 'if (_editMode && '),
     'icon-is-pdfkits': (KIT, '        return self;\n    return [super hitTest: point];\n', '        return [super hitTest: point];\n    return [super hitTest: point];\n'),
     'by-place-only': (KIT, '    if ([icons count] == [comments count])\n        return comments[[icons indexOfObjectIdenticalTo: icon]];\n', ''),
+    'popup-icon-not-counted': (POPOVER, ' + (comment.popup != nil ? 1 : 0)', ''),
+    'icon-at-the-rectangle': (POPOVER, 'if (corners.count >= 4) {', 'if (NO) {'),
     'by-order-always': (KIT, 'if ([icons count] == [comments count])', 'if (YES)'),
-    'any-of-several': (KIT, '        if (found != nil)\n            return nil;\n', ''),
+    'any-of-several': (KIT, '        if (found != nil && found != annotation)\n            return nil;\n', ''),
     'any-image-taken': (KIT, ' && [NSBundle bundleForClass: [view class]] == [NSBundle bundleForClass: [PDFView class]]', ''),
     'hidden-comment-written': (KIT, '    if (_editMode && ! [self annotationCanBeSelected: note])\n        return NO;\n', ''),
     'released-on-another-icon': (KIT, '_pressedIcon != nil ? icon == _pressedIcon : (', '_pressedIcon != nil ? YES : ('),
-    'empty-comment': (POPOVER, 'type.length == 0 || annotation.contents == nil', 'type.length == 0'),
-    'emptied-is-pdfkits': (POPOVER, 'annotation.contents == nil', 'annotation.contents.length == 0'),
+    'empty-comment': (POPOVER, 'type.length == 0 || [self iconCountOf:annotation] == 0', 'type.length == 0'),
+    'emptied-is-pdfkits': (POPOVER, '(comment.contents != nil ? 1 : 0)', '(comment.contents.length > 0 ? 1 : 0)'),
     'square-comment': (POPOVER, '@"Underline", @"StrikeOut"]', '@"Underline", @"StrikeOut", @"Square"]'),
     'comment-not-edited': (POPOVER, ' || [self isComment:annotation];', ';'),
     'comment-aligned': (POPOVER, ' || [TSAnnotationTextPopover isComment:annotation];', ';'),
@@ -434,7 +436,7 @@ int main(int argc, const char **argv) { @autoreleasepool {
     view->_editMode = NO; view->_activeAnnotation = nil; view->undo = [NSUndoManager new];
     owner.open = nil;
     show(marked);
-    NSArray<PDFAnnotation *> *marks = [sheet.annotations copy];
+    __block NSArray<PDFAnnotation *> *marks = [sheet.annotations copy];
     Check(marks.count == 9 && iconsIn().count == 7, [NSString stringWithFormat:@"PDFKit has an icon for each comment, not for the others (%lu of %lu)", (unsigned long)iconsIn().count, (unsigned long)marks.count]);
     BOOL (^opens)(NSPoint, NSUInteger) = ^BOOL(NSPoint at, NSUInteger index) {
         NSUInteger earlier = owner.read.count;
@@ -491,6 +493,32 @@ int main(int argc, const char **argv) { @autoreleasepool {
     Check(iconsIn().count == 7, @"PDFKit has no icon of a comment added later");
     count = owner.read.count;
     Check(opens(firstIcon, 0) && !Click(view, sheet, NSMakePoint(210, 129.94), NSMakePoint(210, 129.94), 0) && hitAt(NSMakePoint(210, 129.94)) == view && owner.read.count == count + 1, @"where the comment cannot be told, none is opened");
+    // As Acrobat writes them, with a popup each: PDFKit has two icons of one, at its first line.
+    NSString *(^popup)(NSInteger, double) = ^(NSInteger parent, double low) {
+        return [NSString stringWithFormat:@"<</Type/Annot/Subtype/Popup/F 28/Rect[400 %g 580 %g]/Parent %ld 0 R/Open false>>", low, low + 100, (long)parent];
+    };
+    NSArray<NSString *> *withPopups = @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+                                        @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<<>>/Contents 12 0 R/Annots[4 0 R 5 0 R 6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R]>>",
+                                        @"<</Type/Annot/Subtype/Highlight/F 4/Rect[45 645 205 667]/QuadPoints[50 662 200 662 50 650 200 650]/T(Uwe)/Contents(wide)/Popup 5 0 R>>", popup(4, 645),
+                                        @"<</Type/Annot/Subtype/Highlight/F 4/Rect[50 535 400 562]/QuadPoints[250 562 300 562 250 550 300 550 50 547 400 547 50 535 400 535]/T(Uwe)/Contents(lines)/Popup 7 0 R>>", popup(6, 535),
+                                        mark(@"Underline", @"4", 200, 450, 462, @"/Popup 9 0 R"), popup(8, 450),
+                                        mark(@"StrikeOut", @"4", 200, 400, 412, @"/Contents(last)"),
+                                        mark(@"StrikeOut", @"4", 607, 300, 312, @"/Contents(edge)"),
+                                        @"<</Length 1>>\nstream\nq\nendstream"];
+    show([[PDFDocument alloc] initWithData:[pdfOf(withPopups) dataUsingEncoding:NSISOLatin1StringEncoding]]);
+    marks = [sheet.annotations copy];
+    Check(marks.count == 8 && iconsIn().count == 7, [NSString stringWithFormat:@"one icon for a text, one for a popup (%lu of %lu)", (unsigned long)iconsIn().count, (unsigned long)marks.count]);
+    Check(opens(NSMakePoint(210, 672), 0), @"with a popup, a larger rectangle than the highlighted text");
+    Check(opens(NSMakePoint(310, 572), 2), @"with a popup, more than one line: the icon is at the first");
+    Check(opens(NSMakePoint(210, 472), 4), @"a popup without a text");
+    Check(opens(NSMakePoint(210, 422), 6), @"the comments after those with popups are their own");
+    Check(opens(NSMakePoint(611, 322), 7), @"an icon beyond the edge of the page");
+    NSArray<NSImageView *> *shown = iconsIn();
+    for (NSUInteger i = 0; i < 2; i++) {
+        PDFAnnotation *each = marks[2 * i];
+        NSRect at = [view convertRect:[shown[2 * i] convertRect:shown[2 * i].bounds toView:view] toPage:sheet], place = [TSAnnotationTextPopover iconPlaceOf:each];
+        Check(hypot(NSMinX(at) - NSMinX(place), NSMinY(at) - NSMinY(place)) < 1, @"the text opens where the icon is");
+    }
     } else
         puts("SKIPPED: PDFKit has no icons of comments here");
     if (!failures) puts("PASS annotation notes");

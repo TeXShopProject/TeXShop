@@ -74,19 +74,35 @@ CGFloat const TSAnnotationTextFontSize = 15;
 + (BOOL)isComment:(PDFAnnotation *)annotation
 {
     NSString *type = annotation.type;
-    // One whose text was deleted counts: PDFKit leaves its icon on the page.
-    if (type.length == 0 || annotation.contents == nil)
+    if (type.length == 0 || [self iconCountOf:annotation] == 0)
         return NO;
     return [@[@"Highlight", @"Underline", @"StrikeOut"] containsObject:type];
 }
 
-// PDFKit puts the icon of a comment at the top right corner of the annotation, 2 points off it, at
+// PDFKit has one for the text and one for the popup, at the same place. A text that was deleted
+// counts: its icon stays on the page.
++ (NSUInteger)iconCountOf:(PDFAnnotation *)comment
+{
+    return (comment.contents != nil ? 1 : 0) + (comment.popup != nil ? 1 : 0);
+}
+
+// PDFKit puts the icon of a comment at the top right corner of its first line, 2 points off it, at
 // any magnification and rotation of the page.
 + (NSRect)iconPlaceOf:(PDFAnnotation *)annotation
 {
     NSRect bounds = annotation.bounds;
     if ([self isNote:annotation])
         return bounds;
+    NSArray<NSValue *> *corners = annotation.quadrilateralPoints;
+    if (corners.count >= 4) {
+        // The corners of a line are from the origin of the bounds.
+        CGFloat right = -CGFLOAT_MAX, top = -CGFLOAT_MAX;
+        for (NSValue *corner in [corners subarrayWithRange:NSMakeRange(0, 4)]) {
+            right = MAX(right, corner.pointValue.x);
+            top = MAX(top, corner.pointValue.y);
+        }
+        return NSMakeRect(NSMinX(bounds) + right + 2, NSMinY(bounds) + top + 2, 16, 16);
+    }
     return NSMakeRect(NSMaxX(bounds) + 2, NSMaxY(bounds) + 2, 16, 16);
 }
 

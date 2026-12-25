@@ -1562,17 +1562,22 @@ static BOOL TSIsCommentIcon(NSView *view)
 // moved; so the place tells only where there are not as many icons as comments.
 - (PDFAnnotation *) commentOfIcon: (NSImageView *)icon
 {
-    PDFPage *page = [self pageForPoint: [self convertPoint: NSMakePoint(NSMidX([icon bounds]), NSMidY([icon bounds])) fromView: icon] nearest: YES];
+    // The icon may be beyond the edge of its page: the view it is on is the page's.
+    NSView *sheet = [icon superview];
+    PDFPage *page = [self pageForPoint: [self convertPoint: NSMakePoint(NSMidX([sheet bounds]), NSMidY([sheet bounds])) fromView: sheet] nearest: YES];
     if (page == nil)
         return nil;
     NSMutableArray<PDFAnnotation *> *comments = [NSMutableArray array];
     for (PDFAnnotation *annotation in [page annotations])
     {
-        if ([TSAnnotationTextPopover isComment: annotation])
+        if (! [TSAnnotationTextPopover isComment: annotation])
+            continue;
+        // One for each of its icons.
+        for (NSUInteger i = 0; i < [TSAnnotationTextPopover iconCountOf: annotation]; i++)
             [comments addObject: annotation];
     }
     NSMutableArray<NSView *> *icons = [NSMutableArray array];
-    for (NSView *view in [[icon superview] subviews])
+    for (NSView *view in [sheet subviews])
     {
         if (TSIsCommentIcon(view))
             [icons addObject: view];
@@ -1587,7 +1592,7 @@ static BOOL TSIsCommentIcon(NSView *view)
         NSRect expected = [TSAnnotationTextPopover iconPlaceOf: annotation];
         if (hypot(NSMinX(place) - NSMinX(expected), NSMinY(place) - NSMinY(expected)) > 3)
             continue;
-        if (found != nil)
+        if (found != nil && found != annotation)
             return nil;
         found = annotation;
     }
