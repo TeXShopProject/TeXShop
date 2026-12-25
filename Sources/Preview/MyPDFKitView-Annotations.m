@@ -49,6 +49,7 @@
 #import "MyPDFKitView.h"
 #import "TSContentWidth.h"
 #import "TSAnnotationGuard.h"
+#import "TSAnnotationList.h"
 #import "TSAnnotationHistory.h"
 #import "TSAnnotationTextPopover.h"
 #import "TSDocument.h"
@@ -1106,7 +1107,6 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
 - (PDFDocument *)constructOutput
 {
     BOOL pagesExist, desiredType;
-    NSString    *theType;
     pagesExist = NO;
     
     PDFDocument *originalDocument = self.document;
@@ -1121,15 +1121,8 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
             desiredType = NO;
             for (NSInteger j = 0; j < annotations.count; j++)
             {
-                theType = annotations[j].type;
-                 if (([theType isEqualToString: @"StrikeOut"]) ||
-                    ([theType isEqualToString: @"Highlight"]) ||
-                    ([theType isEqualToString: @"Underline"]) ||
-                    ([theType isEqualToString: @"Circle"]) ||
-                    ([theType isEqualToString: @"Square"]) ||
-                    ([theType isEqualToString: @"Line"])||
-                    ([theType isEqualToString: @"FreeText"]) ||
-                    ([theType isEqualToString: @"Text"]))
+                // The annotations the list in the drawer shows, ink and stamps of other applications included.
+                if (TSAnnotationIsListed(annotations[j]))
                 {
                     desiredType = YES;
                     pagesExist = YES;

@@ -53,7 +53,8 @@ void TSAnnotationHistoryRecordAdd(id<TSAnnotationHistoryView> view, PDFAnnotatio
 /// The annotation was taken off `page`, whose annotations were `orderBefore`.
 void TSAnnotationHistoryRecordDelete(id<TSAnnotationHistoryView> view, PDFAnnotation *annotation, PDFPage *page,
                                      NSArray<PDFAnnotation *> *orderBefore, NSUInteger contentBefore);
-/// The annotation changed from `before` to how it is now. Color and font changes of the same
+/// The annotation changed from `before` to how it is now: its modification date becomes now, and Undo
+/// brings back the date it had. Its author stays. Color and font changes of the same
 /// annotation that follow each other closely are one action, as the panels send many.
 void TSAnnotationHistoryRecordChange(id<TSAnnotationHistoryView> view, PDFAnnotation *annotation,
                                      TSAnnotationLook *before, TSAnnotationChangeKind kind, NSUInteger contentBefore);

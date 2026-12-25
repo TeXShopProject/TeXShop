@@ -76,9 +76,9 @@ class ReleaseDocuments(unittest.TestCase):
                 text = (ROOT / page).read_text()
                 article = re.search(rf'<article id="v{re.escape(version)}">(.*?)</article>', text, re.S)
                 self.assertIsNotNone(article, (page, version))
-                # The text of an item, without the pictures (and their captions) after it.
+                # The text of an item, without the pictures (and their captions) after it. The items of a list inside it are items of their own.
                 items = [plain_html(re.split(r'<figure\b', item)[0]).strip()
-                         for item in re.findall(r'<li>(.*?)</li>', article.group(1), re.S)]
+                         for item in re.findall(r'<li>(.*?)(?=</li>|<ul\b)', article.group(1), re.S)]
                 self.assertTrue(items, (page, version))
                 missing = [item[:80] for item in items if item not in notes]
                 self.assertEqual(missing, [], (page, version))

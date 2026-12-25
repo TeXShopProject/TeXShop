@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/*
+ * MyPDFKitView-AnnotationList.m
+ *
+ * The list of the annotations in the drawer (Issue #123), and the place of an annotation chosen
+ * there: the active part of the Preview goes to it and frames it for a moment. The PDF and its
+ * selection stay as they are; another annotation selected for editing no longer is.
+ */
+
+#import "MyPDFKitView.h"
+#import "TSDocument.h"
+#import "TSAnnotationListViewController.h"
+#import "TSPreviewDrawerPanes.h"
+#import "TSFullSplitWindow.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// A frame around the annotation that fades away by itself.
+@interface TSAnnotationFlashView : NSView
+@end
+
+@implementation TSAnnotationFlashView
+
+- (nullable NSView *)hitTest:(NSPoint)point
+{
+    return nil;
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    NSBezierPath *frame = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 1.5, 1.5) xRadius:4 yRadius:4];
+    frame.lineWidth = 3;
+    [NSColor.controlAccentColor setStroke];
+    [frame stroke];
+}
+
+@end
+
+@implementation MyPDFKitView (AnnotationList)
+
+- (void)setupAnnotationList
+{
+    // Both parts of a split Preview know the drawer; the first one, with the search field in it, runs it.
+    NSView *content = _drawer.contentView;
+    if (content == nil || _searchField == nil || self.drawerPanes != nil)
+        return;
+    TSAnnotationListViewController *list = [[TSAnnotationListViewController alloc] initWithPDFView:self];
+    __weak MyPDFKitView *weakSelf = self;
+    list.showAnnotation = ^(PDFAnnotation *annotation) {
+        [weakSelf showAnnotationFromList:annotation];
+    };
+    TSPreviewDrawerPanes *panes = [[TSPreviewDrawerPanes alloc] initWithContentView:content list:list];
+    panes.open = _drawer.state == NSDrawerOpenState || _drawer.state == NSDrawerOpeningState;
+    self.drawerPanes = panes;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserver:self selector:@selector(annotationListDrawerWillOpen:) name:NSDrawerWillOpenNotification object:_drawer];
+    [center addObserver:self selector:@selector(annotationListDrawerDidClose:) name:NSDrawerDidCloseNotification object:_drawer];
+}
+
+- (void)annotationListDrawerWillOpen:(NSNotification *)notification
+{
+    self.drawerPanes.open = YES;
+}
+
+- (void)annotationListDrawerDidClose:(NSNotification *)notification
+{
+    self.drawerPanes.open = NO;
+}
+
+// The drawer belongs to the first part; the part in use goes to the annotation.
+- (void)showAnnotationFromList:(PDFAnnotation *)annotation
+{
+    PDFView *active = [self.myDocument annotationTargetView];
+    MyPDFKitView *target = [active isKindOfClass:MyPDFKitView.class] ? (MyPDFKitView *)active : self;
+    [target goToListedAnnotation:annotation];
+}
+
+- (void)goToListedAnnotation:(PDFAnnotation *)annotation
+{
+    PDFPage *page = annotation.page;
+    if (page == nil || page.document != self.document)
+        return;
+    // The single window opens a Preview folded away (TSFullSplitWindow).
+    if ([self.window isKindOfClass:TSFullSplitWindow.class])
+        [(TSFullSplitWindow *)self.window revealSideOfView:self];
+    // The tools and the Colors panel would go on changing an annotation that is no longer in view.
+    if (_activeAnnotation != nil && _activeAnnotation != annotation)
+        [self deSelectAll];
+    if (![self showsWholeArea:annotation.bounds onPage:page]) {
+        [self keepPinnedLinkPreviewThroughMove];
+        // PDFKit learns the page, so that the toolbar shows its number and Back returns from here.
+        [self goToPage:page];
+        // Some of the page above it stays in view, as far as there is room.
+        CGFloat spare = NSHeight([self partInView]) - NSHeight([self convertRect:annotation.bounds fromPage:page]);
+        CGFloat room = fmax(0, fmin(60, spare / 2));
+        [self showSyncResult:[self area:annotation.bounds onPage:page withRoomAbove:room] onPage:page];
+    }
+    [self flashArea:annotation.bounds onPage:page];
+}
+
+// The area grown upward on the screen by so many points, also on a turned page.
+- (NSRect)area:(NSRect)area onPage:(PDFPage *)page withRoomAbove:(CGFloat)room
+{
+    NSRect shown = [self convertRect:area fromPage:page];
+    shown.size.height += room;
+    return [self convertRect:shown toPage:page];
+}
+
+// The part of the view that no toolbar covers.
+- (NSRect)partInView
+{
+    return NSIntersectionRect(self.bounds, self.safeAreaRect);
+}
+
+- (BOOL)showsWholeArea:(NSRect)area onPage:(PDFPage *)page
+{
+    // Without continuous scrolling, the other pages have places too, but are not shown.
+    if (![self.visiblePages containsObject:page])
+        return NO;
+    return NSContainsRect([self partInView], [self convertRect:area fromPage:page]);
+}
+
+- (void)flashArea:(NSRect)area onPage:(PDFPage *)page
+{
+    NSView *pages = self.documentView;
+    if (pages == nil)
+        return;
+    for (NSView *view in [pages.subviews copy])
+        if ([view isKindOfClass:TSAnnotationFlashView.class])
+            [view removeFromSuperview];
+    [self layoutSubtreeIfNeeded];
+    NSRect shown = NSInsetRect([self convertRect:area fromPage:page], -5, -5);
+    TSAnnotationFlashView *flash = [[TSAnnotationFlashView alloc] initWithFrame:[pages convertRect:shown fromView:self]];
+    // The pages can be drawn enlarged by their scroll view: the frame keeps its width on the screen.
+    flash.bounds = NSMakeRect(0, 0, NSWidth(shown), NSHeight(shown));
+    flash.wantsLayer = YES;
+    [pages addSubview:flash];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+            context.duration = 0.4;
+            flash.animator.alphaValue = 0;
+        } completionHandler:^{
+            [flash removeFromSuperview];
+        }];
+    });
+}
+
+@end
+
+NS_ASSUME_NONNULL_END

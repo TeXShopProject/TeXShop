@@ -806,3 +806,19 @@
 
 /* A script asked to read again an Illustrator file shown as a PDF that is missing; %@ is its name */
 "“%@” is not found." = "No se encuentra «%@».";
+
+/* Issue #123: the list of the annotations in the drawer of the Preview */
+/* Drawer of the Preview: the outline of the PDF */
+"Outline" = "Índice";
+/* Drawer of the Preview: the list of the annotations */
+"Annotations" = "Anotaciones";
+/* Annotation list: the PDF has none */
+"No Annotations" = "Sin anotaciones";
+/* Annotation list: an annotation of a kind TeXShop has no tool for */
+"Annotation" = "Anotación";
+/* Annotation list: the order of the rows */
+"Page Order" = "Por página";
+/* Annotation list: the order of the rows */
+"Newest First" = "Más recientes primero";
+/* Annotation list: the order of the rows */
+"By Author" = "Por autor";

@@ -814,3 +814,19 @@
 "The PDF has changed since it was shown." = "表示してからPDFが更新されています。";
 /* Combine Spreads: Save As of a combined PDF refuses the place */
 "The PDF cannot be saved here." = "この場所にはPDFを保存できません。";
+
+/* Issue #123: the list of the annotations in the drawer of the Preview */
+/* Drawer of the Preview: the outline of the PDF */
+"Outline" = "目次";
+/* Drawer of the Preview: the list of the annotations */
+"Annotations" = "注釈";
+/* Annotation list: the PDF has none */
+"No Annotations" = "注釈なし";
+/* Annotation list: an annotation of a kind TeXShop has no tool for */
+"Annotation" = "注釈";
+/* Annotation list: the order of the rows */
+"Page Order" = "ページ順";
+/* Annotation list: the order of the rows */
+"Newest First" = "新しい順";
+/* Annotation list: the order of the rows */
+"By Author" = "著者順";

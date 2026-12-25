@@ -34,6 +34,7 @@
 #import "TSAnnotationBar.h"
 #import "TSAnnotationHistory.h"
 
+@class TSPreviewDrawerPanes;
 @class TSOutlineExpansion;
 @class TSLinkPreviewView;
 
@@ -379,6 +380,9 @@
 - (NSInteger)index;
 - (NSImage *)imageFromSelection;
 - (NSDrawer *)drawer;
+// The outline and the list of the annotations in the drawer (MyPDFKitView-AnnotationList.m); only the
+// first part has them.
+@property (strong) TSPreviewDrawerPanes *drawerPanes;
 - (void) breakConnections;
 // - (void) setOverView:(OverView *)theOveView;
 // - (OverView *)overView;
@@ -453,6 +457,8 @@
 
 
 @interface MyPDFKitView (Annotations) <TSAnnotationSelecting, TSAnnotationHistoryView>
+// No annotation is selected for editing any more.
+- (void)deSelectAll;
 - (void)strikeoutAnnotation: (id)sender;
 - (void)highlightAnnotation: (id)sender;
 - (void)underlineAnnotation: (id)sender;
@@ -507,6 +513,10 @@
 - (BOOL)annotationKeyDown: (NSEvent *)theEvent;
 
 
+@end
+
+@interface MyPDFKitView (AnnotationList)
+- (void)setupAnnotationList;
 @end
 
 
