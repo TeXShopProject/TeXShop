@@ -2,8 +2,9 @@
 /*
  * TSAnnotationTextPopover.h
  *
- * Edits the text of a text annotation (FreeText) or of a note (Text, the Popup tool) in a
- * popover from the annotation toolbar, and shows the text of a note for reading at its icon.
+ * Edits the text of a text annotation (FreeText), of a note (Text, the Popup tool) or of a
+ * commented highlight, underline or strikethrough in a popover from the annotation toolbar, and
+ * shows the text of a note or a comment for reading at its icon.
  * PDFKit's own view of a note is not used (Issue #123): it is small, differs with macOS, stays
  * on the page on some of them, and what is typed there goes past Undo and the unsaved state.
  * The popover is bound to the annotation it was opened for, so its text
@@ -40,10 +41,15 @@ FOUNDATION_EXPORT CGFloat const TSAnnotationTextFontSize;
 
 @interface TSAnnotationTextPopover : NSViewController
 
-/// YES for the annotations whose text the popover edits: text, text with a background, and notes.
+/// YES for the annotations whose text the popover edits: text, text with a background, notes and comments.
 + (BOOL)canEditAnnotation:(nullable PDFAnnotation *)annotation;
 /// YES for a note: an icon on the page whose text is read by clicking it.
 + (BOOL)isNote:(nullable PDFAnnotation *)annotation;
+/// YES for a highlight, an underline or a strikethrough with a text of its own, as other
+/// applications write them: PDFKit shows a small icon beside it, which opens the text.
++ (BOOL)isComment:(nullable PDFAnnotation *)annotation;
+/// Where the icon of a note or a comment is on its page.
++ (NSRect)iconPlaceOf:(PDFAnnotation *)annotation;
 
 @property (nonatomic, readonly) BOOL shown;
 @property (nonatomic, weak, readonly, nullable) PDFView *boundView;
@@ -51,7 +57,7 @@ FOUNDATION_EXPORT CGFloat const TSAnnotationTextFontSize;
 
 /// Opens the popover under a control for the annotation selected in a view.
 - (void)showForAnnotation:(PDFAnnotation *)annotation inView:(PDFView *)view relativeToView:(NSView *)anchor;
-/// Opens the popover at the icon of a note, to read its text.
+/// Opens the popover at the icon of a note or a comment, to read its text.
 - (void)showNoteForReading:(PDFAnnotation *)note inView:(PDFView *)view;
 @property (nonatomic, readonly) BOOL readOnly;
 /// The font of notes in Settings or the colors of the theme changed: an open note follows.

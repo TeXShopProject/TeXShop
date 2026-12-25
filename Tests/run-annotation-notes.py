@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """A click on a note of a PDF opens it in TeXShop's own popover, to read or, with Option in edit mode, to write (#123).
 
-Compiles the production -noteAtPoint:, -noteMouseDown:, -noteMouseUp: and TSAnnotationTextPopover. No window is shown.
+So does a click on the icon PDFKit puts beside a commented highlight, underline or strikethrough.
+Compiles the production -noteAtPoint:, -hitTest:, -noteMouseDown:, -noteMouseUp: and TSAnnotationTextPopover. No window is shown.
 --mutation NAME breaks the production code in one place: the test must then fail."""
 import argparse, pathlib, subprocess, sys, tempfile
 
@@ -12,9 +13,22 @@ MUTATIONS = {
     'textkit2': (POPOVER, '[NSTextView textViewUsingTextLayoutManager:NO]', '[NSTextView textViewUsingTextLayoutManager:YES]'),
     'command-opens': (KIT, '(NSEventModifierFlagCommand | NSEventModifierFlagControl)', '(NSEventModifierFlagControl)'),
     'control-opens': (KIT, '(NSEventModifierFlagCommand | NSEventModifierFlagControl)', '(NSEventModifierFlagCommand)'),
-    'edit-click-opens': (KIT, '    if (_editMode && ! ([theEvent modifierFlags] & NSEventModifierFlagOption))\n        return NO;\n', ''),
+    'edit-click-opens': (KIT, '    if (_editMode && ! ([theEvent modifierFlags] & NSEventModifierFlagOption) && ! [TSAnnotationTextPopover isComment: note])\n        return NO;\n', ''),
+    'edit-icon-does-nothing': (KIT, ' && ! [TSAnnotationTextPopover isComment: note])', ')'),
+    'icon-is-pdfkits': (KIT, '        return self;\n    return view;\n', '        return view;\n    return view;\n'),
+    'first-comment': (KIT, '            nearest = distance;\n', ''),
+    'covered-comment': (KIT, 'if (distance <= nearest)', 'if (distance < nearest)'),
+    'any-image-taken': (KIT, 'CGFloat nearest = 12;', 'CGFloat nearest = 1000;'),
+    'hidden-comment-opens': (KIT, '! [TSAnnotationTextPopover isComment: annotation] || ! [self annotationCanBeSelected: annotation]', '! [TSAnnotationTextPopover isComment: annotation]'),
+    'empty-comment': (POPOVER, 'type.length == 0 || annotation.contents.length == 0', 'type.length == 0'),
+    'square-comment': (POPOVER, '@"Underline", @"StrikeOut"]', '@"Underline", @"StrikeOut", @"Square"]'),
+    'comment-not-edited': (POPOVER, ' || [self isComment:annotation];', ';'),
+    'comment-aligned': (POPOVER, ' || [TSAnnotationTextPopover isComment:annotation];', ';'),
+    'comment-not-read': (POPOVER, '!([TSAnnotationTextPopover isNote:note] || [TSAnnotationTextPopover isComment:note])', '![TSAnnotationTextPopover isNote:note]'),
+    'comment-at-its-middle': (POPOVER, '    if ([self isNote:annotation])\n        return bounds;\n', '    return bounds;\n'),
+    'comment-styled-text-stays': (HISTORY, ', @"Highlight", @"Underline", @"StrikeOut"]', ']'),
     'bottom-first': (KIT, '[[page annotations] reverseObjectEnumerator]', '[page annotations]'),
-    'released-elsewhere': (KIT, '_pressedNoteWasOpen || [self noteAtPoint: [self convertPoint: [theEvent locationInWindow] fromView: nil]] != note', '_pressedNoteWasOpen'),
+    'released-elsewhere': (KIT, '_pressedNoteWasOpen || [self readableAtPoint: [self convertPoint: [theEvent locationInWindow] fromView: nil]] != note', '_pressedNoteWasOpen'),
     'second-click-reopens': (KIT, '_pressedNoteWasOpen || ', ''),
     'any-annotation': (KIT, 'if ([TSAnnotationTextPopover isNote: annotation])', 'if (YES)'),
     'covered-opens': (KIT, '        if (TSAnnotationCovers(annotation))\n            return nil;\n', ''),
@@ -24,7 +38,7 @@ MUTATIONS = {
     'closes-when-settling': (POPOVER, 'fabs(NSMinX(now) - NSMinX(_notePlace)) < 1', 'NO'),
     'reads-without-window': (POPOVER, 'view.window == nil || ', ''),
     'styled-text-of-the-first': (HISTORY, 'TSStringInDictionary(at(i), "RC")', 'TSStringInDictionary(at(0), "RC")'),
-    'only-notes': (HISTORY, '@[@"Text", @"FreeText"]', '@[@"Text"]'),
+    'only-notes': (HISTORY, '@[@"Text", @"FreeText", ', '@[@"Text", '),
     'always-by-number': (HISTORY, '        if (inOrder) {\n', '        if (i < indexes.count) {\n'),
     'styled-text-of-another': (HISTORY, 'found == 1 && others == 0', 'found > 0'),
     'loss-counts-as-saved': (HISTORY, '        TSAnnotationNoteLoss(annotation.page.document);\n', '        ;\n'),
@@ -373,6 +387,73 @@ int main(int argc, const char **argv) { @autoreleasepool {
     [popover showForAnnotation:text inView:view relativeToView:view];
     Check(!popover.alignmentControl.hidden && ![popover.textView.font.fontName isEqualToString:@"Courier"], @"a text of the page keeps its alignment and the system's font");
     [popover finishWithReason:TSAnnotationTextFinishCancel];
+
+    // A commented highlight of another application: PDFKit puts an icon at its corner.
+    PDFDocument *(^commented)(void) = ^PDFDocument * {
+        NSArray<NSString *> *parts = @[@"<</Type/Catalog/Pages 2 0 R>>", @"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+                                       @"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots[4 0 R 5 0 R 6 0 R 7 0 R 8 0 R 9 0 R]>>",
+                                       @"<</Type/Annot/Subtype/Highlight/F 4/Rect[50 300 200 312]/QuadPoints[50 312 200 312 50 300 200 300]/T(Uwe)/Contents(first)/RC(<body><p>first</p></body>)>>",
+                                       @"<</Type/Annot/Subtype/Underline/F 4/Rect[50 290 195 302]/QuadPoints[50 302 195 302 50 290 195 290]/T(Uwe)/Contents(second)>>",
+                                       @"<</Type/Annot/Subtype/Highlight/F 4/Rect[50 200 200 212]/QuadPoints[50 212 200 212 50 200 200 200]/T(Uwe)>>",
+                                       @"<</Type/Annot/Subtype/Square/F 4/Rect[300 200 400 212]/T(Uwe)/Contents(square)>>",
+                                       @"<</Type/Annot/Subtype/StrikeOut/F 4/Rect[50 100 200 112]/QuadPoints[50 112 200 112 50 100 200 100]/T(Uwe)/Contents(under)>>",
+                                       @"<</Type/Annot/Subtype/StrikeOut/F 4/Rect[50 100 200 112]/QuadPoints[50 112 200 112 50 100 200 100]/T(Uwe)/Contents(over)>>"];
+        return [[PDFDocument alloc] initWithData:[pdfOf(parts) dataUsingEncoding:NSISOLatin1StringEncoding]];
+    };
+    PDFDocument *marked = commented();
+    view.document = marked; view.autoScales = NO; view.scaleFactor = 1; [view layoutDocumentView];
+    view->_editMode = NO; view->_activeAnnotation = nil; view->undo = [NSUndoManager new];
+    owner.open = nil;
+    PDFPage *sheet = [marked pageAtIndex:0];
+    NSArray<PDFAnnotation *> *marks = [sheet.annotations copy];
+    Check(marks.count == 6 && [marks[0].contents isEqualToString:@"first"], @"the highlights of another application are read");
+    NSImageView *(^iconAt)(NSPoint) = ^NSImageView *(NSPoint corner) {
+        NSRect place = [view convertRect:[view convertRect:NSMakeRect(corner.x + 2, corner.y + 1.75, 16, 16) fromPage:sheet] toView:view.documentView];
+        NSImageView *icon = [[NSImageView alloc] initWithFrame:place];
+        icon.image = [NSImage imageWithSize:NSMakeSize(16, 16) flipped:NO drawingHandler:^BOOL(NSRect rect) { [NSColor.blackColor set]; NSRectFill(rect); return YES; }];
+        [view.documentView addSubview:icon];
+        return icon;
+    };
+    NSView *(^hitAt)(NSPoint) = ^NSView *(NSPoint at) { return [view hitTest:[view convertPoint:[view convertPoint:at fromPage:sheet] toView:view.superview]]; };
+    iconAt(NSMakePoint(200, 312)); iconAt(NSMakePoint(195, 302)); iconAt(NSMakePoint(200, 112));
+    NSImageView *noText = iconAt(NSMakePoint(200, 212)), *ofSquare = iconAt(NSMakePoint(400, 212)), *elsewhere = iconAt(NSMakePoint(500, 500));
+    NSPoint firstIcon = NSMakePoint(214, 324), secondIcon = NSMakePoint(200, 308), topIcon = NSMakePoint(210, 122);
+    count = owner.read.count;
+    Check(hitAt(firstIcon) == view && Click(view, sheet, firstIcon, firstIcon, 0) && owner.read.lastObject == marks[0], @"a click on the icon of a commented highlight reads its text here, not in PDFKit's view");
+    Check(hitAt(secondIcon) == view && Click(view, sheet, secondIcon, secondIcon, 0) && owner.read.lastObject == marks[1], @"the icon on the line above is that of the line below");
+    Check(Click(view, sheet, topIcon, topIcon, 0) && owner.read.lastObject == marks[5], @"of two at one place, the one on top");
+    count = owner.read.count;
+    Check(!Click(view, sheet, NSMakePoint(100, 306), NSMakePoint(100, 306), 0) && owner.read.count == count, @"a click on the highlighted text is the PDF's");
+    Check(hitAt(NSMakePoint(210, 222)) == noText && hitAt(NSMakePoint(410, 222)) == ofSquare && hitAt(NSMakePoint(510, 510)) == elsewhere, @"other images keep their clicks");
+    [marks[0] setValue:@2 forAnnotationKey:PDFAnnotationKeyFlags];
+    Check(!Click(view, sheet, NSMakePoint(216, 328), NSMakePoint(216, 328), 0) || owner.read.lastObject != marks[0], @"a hidden comment is not opened");
+    [marks[0] setValue:@4 forAnnotationKey:PDFAnnotationKeyFlags];
+    // Read at the icon, written as a note is: known as unsaved, undone with its styled text.
+    [popover showNoteForReading:marks[0] inView:view];
+    Check(popover.shown && popover.readOnly && [popover.textView.string isEqualToString:@"first"] && [popover.textView.font.fontName isEqualToString:@"Courier"], @"a comment is read in the style of notes");
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
+    NSRect icon = [TSAnnotationTextPopover iconPlaceOf:marks[0]];
+    Check(NSPointInRect(firstIcon, icon) && !NSIntersectsRect(icon, marks[0].bounds), @"the text opens at the icon");
+    Check(![TSAnnotationTextPopover canEditAnnotation:marks[2]] && ![TSAnnotationTextPopover canEditAnnotation:marks[3]], @"without a comment there is no text to write");
+    view->_editMode = YES;
+    NSInteger edits = owner.edits;
+    Check(Click(view, sheet, firstIcon, firstIcon, 0) && owner.edits == edits + 1 && view->_activeAnnotation == marks[0], @"in edit mode a click on the icon writes the comment");
+    NSString *(^saved)(void) = ^NSString * { return [[NSString alloc] initWithData:marked.dataRepresentation encoding:NSISOLatin1StringEncoding]; };
+    Check([TSAnnotationTextPopover canEditAnnotation:marks[0]] && !TSAnnotationIsDirty(marked) && [saved() containsString:@"/RC"], @"a comment can be written");
+    [popover showForAnnotation:marks[0] inView:view relativeToView:view];
+    Check(popover.alignmentControl.hidden && !popover.readOnly, @"a comment has no alignment");
+    popover.textView.string = @"answer";
+    [popover finishWithReason:TSAnnotationTextFinishCommit];
+    Check([marks[0].contents isEqualToString:@"answer"] && TSAnnotationIsDirty(marked) && ![saved() containsString:@"/RC"], @"a comment written makes the PDF unsaved");
+    [view->undo undo];
+    Check([marks[0].contents isEqualToString:@"first"] && !TSAnnotationIsDirty(marked) && [saved() containsString:@"/RC"], @"Undo brings the comment back");
+    view->_editMode = NO;
+    LockedDocument *shut = [[LockedDocument alloc] initWithData:marked.dataRepresentation];
+    view.document = shut; [view layoutDocumentView]; sheet = [shut pageAtIndex:0];
+    iconAt(NSMakePoint(200, 312));
+    Check(hitAt(firstIcon) == view, @"the icon is taken before the PDF is locked");
+    shut.pretendsLocked = YES;
+    Check(hitAt(firstIcon) != view, @"a locked PDF keeps the click on the icon");
     if (!failures) puts("PASS annotation notes");
 } return failures ? 1 : 0; }
 '''

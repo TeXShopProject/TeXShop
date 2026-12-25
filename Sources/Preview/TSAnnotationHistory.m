@@ -120,7 +120,7 @@ void TSAnnotationReadStyledTexts(PDFPage *page)
     if (dictionary == NULL || !CGPDFDictionaryGetArray(dictionary, "Annots", &inPDF))
         return;
     // Only the text of these can be changed here; a page may have thousands of others.
-    NSArray<NSString *> *types = @[@"Text", @"FreeText"];
+    NSArray<NSString *> *types = @[@"Text", @"FreeText", @"Highlight", @"Underline", @"StrikeOut"];
     NSMutableArray<NSNumber *> *indexes = [NSMutableArray array];
     for (size_t index = 0; index < CGPDFArrayGetCount(inPDF); index++) {
         CGPDFDictionaryRef each = NULL;
