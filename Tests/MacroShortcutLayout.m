@@ -695,7 +695,7 @@ static void CheckContents(TSMacroEditor *owner, NSWindow *window) {
     CGFloat top=NSMaxY([content convertRect:window.contentLayoutRect fromView:nil]);
     if(fabs(NSMaxY(c)-top)>=.5 || fabs(NSMinX(c)-NSMinX(m))>=.5 || fabs(NSMaxX(c)-NSWidth(content.bounds))>=.5) fprintf(stderr,"CONTENTS %s in %s, top %.1f\n",NSStringFromRect(c).UTF8String,NSStringFromRect(m).UTF8String,top);
     REQUIRE(scroll.superview==main && fabs(NSMaxY(c)-top)<.5 && fabs(NSMinX(c)-NSMinX(m))<.5 && fabs(NSMaxX(c)-NSWidth(content.bounds))<.5);
-    REQUIRE(scroll.borderType==NSNoBorder && !scroll.drawsBackground && (scroll.autoresizingMask&NSViewWidthSizable) && (scroll.autoresizingMask&NSViewHeightSizable));
+    REQUIRE(scroll.borderType==NSNoBorder && !scroll.drawsBackground && (scroll.autoresizingMask&NSViewWidthSizable));
     REQUIRE(NSEqualSizes(text.textContainerInset,NSMakeSize(8,8)) && text.accessibilityLabel.length>0 && ![text.accessibilityLabel hasSuffix:@":"] && ![text.accessibilityLabel hasSuffix:@"："]);
     NSBox *line=ContentsLine(owner); NSRect drawn=[line alignmentRectForFrame:line.frame];
     REQUIRE(line && line.boxType==NSBoxSeparator && fabs(NSMaxY(drawn)-NSMinY(scroll.frame))<.5 && NSMinX(drawn)==0 && fabs(NSWidth(drawn)-NSWidth(main.bounds))<.5);
@@ -761,6 +761,56 @@ static void CheckTestDocument(TSMacroEditor *owner) {
     REQUIRE(fabs(NSMaxY(title.frame)-NSHeight(box.bounds))<.5 && NSMinY(title.frame)-NSMaxY(owner.testDocument.frame)>=4);
     REQUIRE(fabs(NSMinX(owner.testDocument.frame))<.5 && fabs(NSMinY(owner.testDocument.frame))<.5 && fabs(NSWidth(owner.testDocument.frame)-NSWidth(box.bounds))<.5);
     CheckTestDocumentSelectionVisible(owner);
+}
+static void CheckEditor(TSMacroEditor *owner, NSWindow *window);
+static NSArray<NSValue *> *MainFrames(TSMacroEditor *owner);
+// The line below the contents, dragged as the mouse drags it: `up` points from where it is.
+static NSEvent *DragEvent(NSWindow *window, NSEventType type, NSPoint point) {
+    return [NSEvent mouseEventWithType:type location:point modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+}
+static void DragLine(TSMacroEditor *owner, CGFloat up) {
+    NSWindow *window=[owner valueForKey:@"window"]; NSBox *line=ContentsLine(owner); NSView *main=owner.editorView;
+    NSRect drawn=[line alignmentRectForFrame:line.frame];
+    // The pointer takes the line itself; a point above it is the contents' and the row of Insert keeps its clicks.
+    NSPoint p=[main convertPoint:NSMakePoint(NSMidX(main.bounds),NSMidY(drawn)) toView:nil];
+    NSView *hit=[main hitTest:[main.superview convertPoint:p fromView:nil]];
+    REQUIRE(hit==owner.contentsLineHandle && !hit.mouseDownCanMoveWindow && [hit acceptsFirstMouse:nil]);
+    NSPoint insert=NSMakePoint(NSMidX(owner.insertPlaceholderButton.frame),NSMaxY([owner.insertPlaceholderButton alignmentRectForFrame:owner.insertPlaceholderButton.frame])-1);
+    REQUIRE([main hitTest:[main convertPoint:insert toView:main.superview]]==owner.insertPlaceholderButton);
+    [hit mouseDown:DragEvent(window,NSEventTypeLeftMouseDown,p)];
+    [hit mouseDragged:DragEvent(window,NSEventTypeLeftMouseDragged,NSMakePoint(p.x,p.y+up/2))];
+    [hit mouseDragged:DragEvent(window,NSEventTypeLeftMouseDragged,NSMakePoint(p.x,p.y+up))];
+    [hit mouseUp:DragEvent(window,NSEventTypeLeftMouseUp,NSMakePoint(p.x,p.y+up))];
+}
+// The line dragged up gives the test document what it takes from the contents; it stops where 64 points of the contents
+// are left and, on the way down, where it was at first. A lower window takes from the test document first, and a higher
+// one gives it back. Nothing of it is saved.
+static void CheckLineDrag(TSMacroEditor *owner, NSWindow *window) {
+    NSRect before=window.frame, high=before; high.size.height=window.minSize.height+300; [window setFrame:high display:NO]; [window.contentView layoutSubtreeIfNeeded];
+    NSView *box=owner.testDocumentBox; NSScrollView *contents=contentsOf(owner).enclosingScrollView; NSButton *test=[owner valueForKey:@"testButton"];
+    NSArray<NSValue *> *opened=MainFrames(owner); NSDictionary *saved=[memoryDefaults dictionaryRepresentation];
+    CGFloat boxHeight=NSHeight(box.frame), contentsHeight=NSHeight(contents.frame); NSRect button=test.frame;
+    DragLine(owner,50);
+    REQUIRE(NSHeight(box.frame)==boxHeight+50 && NSHeight(contents.frame)==contentsHeight-50 && NSEqualRects(test.frame,button));
+    CheckEditor(owner,window); CheckTestDocument(owner);
+    // A message takes its band from the test document, as before the drag.
+    [owner showShortcutStatus:@"1\n2\n3\n4"]; REQUIRE(NSMaxY(box.frame)<NSMinY(owner.shortcutStatus.frame)); [owner showShortcutStatus:nil];
+    REQUIRE(NSHeight(box.frame)==boxHeight+50);
+    // Up to the limit, and no further when the window grows.
+    DragLine(owner,2000);
+    CGFloat most=NSHeight(box.frame); REQUIRE(NSHeight(contents.frame)>=64 && NSHeight(contents.frame)<65); CheckEditor(owner,window); CheckTestDocument(owner);
+    // The lowest window is as it is without the drag; back at its height, the test document is as high as it was.
+    NSRect low=high; low.size.height=window.minSize.height; [window setFrame:low display:NO]; [window.contentView layoutSubtreeIfNeeded];
+    if(NSHeight(contents.frame)<64 || NSHeight(box.frame)<boxHeight) fprintf(stderr,"LOW WINDOW contents %s, test document %.1f (%.1f at first), growth %.1f of %.1f, main %.1f\n",NSStringFromRect(contents.frame).UTF8String,NSHeight(box.frame),boxHeight,owner.testDocumentGrowth,owner.wantedTestDocumentGrowth,NSHeight(owner.editorView.bounds));
+    REQUIRE(NSHeight(contents.frame)>=64 && NSHeight(box.frame)>=boxHeight); CheckEditor(owner,window); CheckTestDocument(owner);
+    [window setFrame:high display:NO]; [window.contentView layoutSubtreeIfNeeded];
+    REQUIRE(NSHeight(box.frame)==most && NSHeight(contents.frame)>=64);
+    // Down again.
+    DragLine(owner,-2000);
+    NSArray<NSValue *> *back=MainFrames(owner);
+    for(NSUInteger i=0;i<opened.count;i++) REQUIRE(NSEqualRects(opened[i].rectValue,back[i].rectValue));
+    REQUIRE([saved isEqual:[memoryDefaults dictionaryRepresentation]]);
+    [window setFrame:before display:NO]; [window.contentView layoutSubtreeIfNeeded];
 }
 // What Insert offers and does, and what the help button lists: the placeholders of a TeX macro
 // and those of an AppleScript macro, each kind enabled for its own macros only.
@@ -1243,7 +1293,7 @@ static void CheckRemoveMenuShortcut(TSMacroEditor *owner) {
 // editor's windowWillClose: does with the controls (releaseWindowControls; the runner checks
 // that windowWillClose: calls it).
 static void CheckReopening(const char *path) {
-    TSMacroEditor *owner=[TSMacroEditor new]; Editor=owner; NSWindow *previous=nil; NSVisualEffectView *previousSidebar=nil; id previousMonitor=nil; TSShortcutRecordingCell *previousCell=nil;
+    TSMacroEditor *owner=[TSMacroEditor new]; Editor=owner; NSWindow *previous=nil; NSVisualEffectView *previousSidebar=nil; id previousMonitor=nil; TSShortcutRecordingCell *previousCell=nil; CGFloat openedHeight=0;
     for(int open=0;open<3;open++) {
         NSNib *nib=[[NSNib alloc] initWithNibData:[NSData dataWithContentsOfFile:@(path)] bundle:nil];
         NSArray *objects; REQUIRE([nib instantiateWithOwner:owner topLevelObjects:&objects]);
@@ -1254,9 +1304,13 @@ static void CheckReopening(const char *path) {
         REQUIRE(owner.recordingCell && owner.recordingCell!=previousCell && owner.recordingCell.window==nil && owner.insertPlaceholderButton.window==window && owner.shortcutStatus.window==window && owner.shortcutStatusMark.window==window && owner.listBar.window==window);
         REQUIRE(owner.contentsKeyMonitor && owner.contentsKeyMonitor!=previousMonitor);
         CheckEditor(owner,window);
+        // The line is where the window opens with it, also after it was dragged in the window before.
+        REQUIRE(owner.testDocumentGrowth==0 && owner.wantedTestDocumentGrowth==0); CheckTestDocument(owner);
+        CGFloat opened=NSHeight(owner.testDocumentBox.frame); if(open) REQUIRE(opened==openedHeight); openedHeight=opened;
         CheckKeys(owner); CheckSecondClick(owner);
         // The recording of a shortcut, Insert and its help work in the new window too.
         CheckRecording(owner); CheckPlaceholderControls(owner);
+        { NSRect high=window.frame; high.size.height+=200; [window setFrame:high display:NO]; [window.contentView layoutSubtreeIfNeeded]; DragLine(owner,80); REQUIRE(NSHeight(owner.testDocumentBox.frame)==opened+80); }
         previous=window; previousSidebar=owner.sidebar; previousMonitor=owner.contentsKeyMonitor; previousCell=owner.recordingCell;
         // Closing ends a recording and takes the field away with the other controls.
         { TSMacroOutlineView *rows=[owner valueForKey:@"outlineView"]; TSMacroTreeNode *macro=nil; SampleRoot=MakeSampleRoot(&macro,NULL); [rows reloadData]; [rows expandItem:nil expandChildren:YES];
@@ -1401,6 +1455,7 @@ int main(int argc,char **argv) { @autoreleasepool {
     [window setFrame:frame display:NO]; [window.contentView layoutSubtreeIfNeeded];
     NSArray<NSValue *> *backFrames=MainFrames(owner);
     for(NSUInteger i=0;i<openedFrames.count;i++) { if(!NSEqualRects(openedFrames[i].rectValue,backFrames[i].rectValue)) fprintf(stderr,"MOVED %s -> %s\n",NSStringFromRect(openedFrames[i].rectValue).UTF8String,NSStringFromRect(backFrames[i].rectValue).UTF8String); REQUIRE(NSEqualRects(openedFrames[i].rectValue,backFrames[i].rectValue)); }
+    if(round==0) CheckLineDrag(owner,window);
     [window setFrame:frame display:NO];
     if(round==1) { NSRect resized=window.frame; resized.size.height+=80; [window setFrame:resized display:NO]; }
     savedHeight=window.frame.size.height;
