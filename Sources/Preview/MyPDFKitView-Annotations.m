@@ -1568,15 +1568,7 @@ static BOOL TSIsCommentIcon(NSView *view)
     PDFPage *page = [self pageForPoint: [self convertPoint: NSMakePoint(NSMidX([sheet bounds]), NSMidY([sheet bounds])) fromView: sheet] nearest: YES];
     if (page == nil)
         return nil;
-    NSMutableArray<PDFAnnotation *> *comments = [NSMutableArray array];
-    for (PDFAnnotation *annotation in [page annotations])
-    {
-        if (! [TSAnnotationTextPopover isComment: annotation])
-            continue;
-        // One for each of its icons.
-        for (NSUInteger i = 0; i < [TSAnnotationTextPopover iconCountOf: annotation]; i++)
-            [comments addObject: annotation];
-    }
+    NSArray<PDFAnnotation *> *comments = [TSAnnotationTextPopover commentsOfIconsOnPage: page];
     NSMutableArray<NSView *> *icons = [NSMutableArray array];
     for (NSView *view in [sheet subviews])
     {

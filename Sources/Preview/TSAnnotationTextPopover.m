@@ -74,16 +74,32 @@ CGFloat const TSAnnotationTextFontSize = 15;
 + (BOOL)isComment:(PDFAnnotation *)annotation
 {
     NSString *type = annotation.type;
-    if (type.length == 0 || [self iconCountOf:annotation] == 0)
+    // A text that was deleted counts: its icon stays on the page.
+    if (type.length == 0 || (annotation.contents == nil && annotation.popup == nil))
         return NO;
     return [@[@"Highlight", @"Underline", @"StrikeOut"] containsObject:type];
 }
 
-// PDFKit has one for the text and one for the popup, at the same place. A text that was deleted
-// counts: its icon stays on the page.
-+ (NSUInteger)iconCountOf:(PDFAnnotation *)comment
+// PDFKit goes through the annotations of the page: a comment has an icon for its text, and its popup,
+// wherever it is among them, has another at the same place.
++ (NSArray<PDFAnnotation *> *)commentsOfIconsOnPage:(PDFPage *)page
 {
-    return (comment.contents != nil ? 1 : 0) + (comment.popup != nil ? 1 : 0);
+    NSArray<PDFAnnotation *> *annotations = page.annotations;
+    NSMapTable<PDFAnnotation *, PDFAnnotation *> *commentOfPopup = [NSMapTable strongToStrongObjectsMapTable];
+    for (PDFAnnotation *annotation in annotations) {
+        PDFAnnotation *popup = annotation.popup;
+        if (popup != nil && [self isComment:annotation])
+            [commentOfPopup setObject:annotation forKey:popup];
+    }
+    NSMutableArray<PDFAnnotation *> *comments = [NSMutableArray array];
+    for (PDFAnnotation *annotation in annotations) {
+        PDFAnnotation *comment = [commentOfPopup objectForKey:annotation];
+        if (comment == nil && annotation.contents != nil && [self isComment:annotation])
+            comment = annotation;
+        if (comment != nil)
+            [comments addObject:comment];
+    }
+    return comments;
 }
 
 // PDFKit puts the icon of a comment at the top right corner of its first line, 2 points off it, at

@@ -48,8 +48,8 @@ FOUNDATION_EXPORT CGFloat const TSAnnotationTextFontSize;
 /// YES for a highlight, an underline or a strikethrough with a text or a popup of its own, as
 /// other applications write them: PDFKit shows a small icon beside it, which opens the text.
 + (BOOL)isComment:(nullable PDFAnnotation *)annotation;
-/// How many icons PDFKit has of a highlight, an underline or a strikethrough.
-+ (NSUInteger)iconCountOf:(PDFAnnotation *)comment;
+/// The comment of each icon PDFKit has on a page, in the order of the icons.
++ (NSArray<PDFAnnotation *> *)commentsOfIconsOnPage:(PDFPage *)page;
 /// Where the icon of a note or a comment is on its page.
 + (NSRect)iconPlaceOf:(PDFAnnotation *)annotation;
 
