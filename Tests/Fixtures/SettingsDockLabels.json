@@ -9,6 +9,7 @@
     "Classic Triangle",
     "Retina Triangle",
     "Classic Circle",
+    "White Frame",
     "Current (Default)",
     "Before 1.0"
   ],
@@ -21,6 +22,7 @@
       "Classic Triangle",
       "Retina Triangle",
       "Classic Circle",
+      "White Frame",
       "Current (Default)",
       "Before 1.0"
     ],
@@ -32,6 +34,7 @@
       "従来の三角",
       "Retinaの三角",
       "従来の丸",
+      "白枠",
       "現在（標準）",
       "1.0より前"
     ],
@@ -43,6 +46,7 @@
       "Klassisches Dreieck",
       "Retina-Dreieck",
       "Klassischer Kreis",
+      "Weißer Rahmen",
       "Aktuell (Standard)",
       "Vor 1.0"
     ],
@@ -54,6 +58,7 @@
       "Triángulo clásico",
       "Triángulo Retina",
       "Círculo clásico",
+      "Marco blanco",
       "Actual (predeterminado)",
       "Anterior a 1.0"
     ],
@@ -65,6 +70,7 @@
       "Triangle classique",
       "Triangle Retina",
       "Cercle classique",
+      "Cadre blanc",
       "Actuelle (par défaut)",
       "Avant la version 1.0"
     ],
@@ -76,6 +82,7 @@
       "Triangolo classico",
       "Triangolo Retina",
       "Cerchio classico",
+      "Cornice bianca",
       "Attuale (predefinita)",
       "Prima della versione 1.0"
     ],
@@ -87,6 +94,7 @@
       "기존 삼각형",
       "Retina 삼각형",
       "기존 원형",
+      "흰색 테두리",
       "현재 (기본값)",
       "1.0 이전"
     ],
@@ -98,6 +106,7 @@
       "Klassieke driehoek",
       "Retina-driehoek",
       "Klassieke cirkel",
+      "Wit kader",
       "Huidig (standaard)",
       "Vóór 1.0"
     ],
@@ -109,6 +118,7 @@
       "Triângulo clássico",
       "Triângulo Retina",
       "Círculo clássico",
+      "Moldura branca",
       "Atual (predefinido)",
       "Antes de 1.0"
     ],
@@ -120,6 +130,7 @@
       "Triângulo clássico",
       "Triângulo Retina",
       "Círculo clássico",
+      "Moldura branca",
       "Atual (padrão)",
       "Antes de 1.0"
     ],
@@ -131,6 +142,7 @@
       "Triunghi clasic",
       "Triunghi Retina",
       "Cerc clasic",
+      "Cadru alb",
       "Actuală (implicită)",
       "Înainte de 1.0"
     ],
@@ -142,6 +154,7 @@
       "经典三角形",
       "Retina三角形",
       "经典圆形",
+      "白色边框",
       "当前（默认）",
       "1.0之前"
     ]

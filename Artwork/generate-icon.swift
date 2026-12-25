@@ -1,10 +1,10 @@
-// added by Terada: Center the outlined TeX mark on the inherited icon background.
-// Generate Icon Composer artwork, a fallback preview, and a web avatar.
+// The icon of TeXShop 6.00 and 6.01, with a white frame: its Icon Composer artwork, the choice in
+// Settings › General, the website icon and the avatar.
 // swift Artwork/generate-icon.swift
 import AppKit
 import CoreText
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-let asset = root.appendingPathComponent("Artwork/TeXShop.icon/Assets")
+let asset = root.appendingPathComponent("Artwork/TeXShop-6.01.icon/Assets")
 let whiteFrame = !CommandLine.arguments.contains("--no-frame")
 func fit(_ path:CGPath, height:CGFloat, centerX:CGFloat, bottom:CGFloat)->CGPath {
     let b=path.boundingBoxOfPath, scale=height/b.height
@@ -135,13 +135,11 @@ func png(_ pixels:Int, inset:CGFloat = 100)->Data {
     return b.representation(using:.png,properties:[:])!
 }
 let preview=png(1024)
-try preview.write(to:root.appendingPathComponent("Artwork/Icon-preview.png"))
-try preview.write(to:root.appendingPathComponent("Resources/DockIcons/current.png"))
-try png(512).write(to:root.appendingPathComponent("website/assets/texshop.png"))
+try preview.write(to:root.appendingPathComponent("Resources/DockIcons/framed.png"))
 try png(1024,inset:24).write(to:root.appendingPathComponent("Artwork/GitHub-avatar.png"))
-print("Optically centered TeX outline; Icon Composer layers, preview, Dock icon, website icon, and avatar generated.")
+print("Optically centered TeX outline; Icon Composer layers, Dock icon and avatar generated.")
 
-let composerURL=root.appendingPathComponent("Artwork/TeXShop.icon/icon.json")
+let composerURL=root.appendingPathComponent("Artwork/TeXShop-6.01.icon/icon.json")
 var composer=try JSONSerialization.jsonObject(with:Data(contentsOf:composerURL)) as! [String:Any]
 var groups=composer["groups"] as! [[String:Any]]
 var layers=(groups[0]["layers"] as! [[String:Any]]).filter { $0["image-name"] as? String != "Frame.svg" }
