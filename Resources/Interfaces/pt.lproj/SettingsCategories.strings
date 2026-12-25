@@ -205,6 +205,7 @@
 "catalog.appearance.2.0.item.2" = "Log";
 "catalog.appearance.2.0.item.3" = "Pré-visualização";
 "catalog.appearance.2.0.item.3.heading.1" = "Páginas claras";
+"catalog.appearance.2.0.item.4" = "Comentários";
 "group.appearance.3.title" = "Código-fonte";
 "catalog.appearance.3.0.item.0" = "Inserção";
 "catalog.appearance.3.0.item.1" = "Piscar";
@@ -266,6 +267,7 @@
 "catalog.preview.0.8.title" = "Mostrar o número da página nos pop-ups de links";
 "catalog.preview.0.10.title" = "Transformar em links os URLs, números de telefone etc. no texto";
 "catalog.preview.0.7.title" = "Manter a ampliação, o formato de visualização e a divisão ao entrar em tela cheia";
+"catalog.preview.0.11.title" = "Fonte dos comentários";
 "catalog.preview.1.0.title" = "Direção das páginas";
 "catalog.preview.1.1.title" = "Mostrar a primeira página sozinha como capa";
 "catalog.preview.1.2.title" = "Em “Direção das páginas” e “Mostrar a primeira página sozinha como capa”, os comentários mágicos têm prioridade; em “Direção das páginas”, também a direção de exibição do PDF.";

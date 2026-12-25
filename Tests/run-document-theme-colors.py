@@ -337,6 +337,7 @@ PROGRAM = r'''
 @@DEFINES@@
 #define MOJAVEORHIGHER
 BOOL atLeastMojave = YES;
+static NSString * const TSThemeNoteTextKey = @"NoteText", * const TSThemeNoteBackgroundKey = @"NoteBackground";
 NSDictionary *liteColors, *darkColors;
 NSString *SourceColorChangedNotification = @"SourceColorChangedNotification";
 

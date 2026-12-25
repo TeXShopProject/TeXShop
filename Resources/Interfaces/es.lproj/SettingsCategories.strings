@@ -205,6 +205,7 @@
 "catalog.appearance.2.0.item.2" = "Log";
 "catalog.appearance.2.0.item.3" = "PDF";
 "catalog.appearance.2.0.item.3.heading.1" = "Páginas claras";
+"catalog.appearance.2.0.item.4" = "Anotaciones emergentes";
 "group.appearance.3.title" = "Código";
 "catalog.appearance.3.0.item.0" = "Inserción";
 "catalog.appearance.3.0.item.1" = "Destello";
@@ -266,6 +267,7 @@
 "catalog.preview.0.8.title" = "Mostrar el número de página al desplegar enlaces";
 "catalog.preview.0.10.title" = "Convertir en enlaces las URL, los números de teléfono, etc. del texto";
 "catalog.preview.0.7.title" = "Mantener el aumento, el formato de páginas y la división al usar pantalla completa";
+"catalog.preview.0.11.title" = "Tipo de letra de las anotaciones emergentes";
 "catalog.preview.1.0.title" = "Dirección de las páginas";
 "catalog.preview.1.1.title" = "Mostrar la primera página sola como portada";
 "catalog.preview.1.2.title" = "En «Dirección de las páginas» y «Mostrar la primera página sola como portada» tienen prioridad los comentarios mágicos; en «Dirección de las páginas», también la dirección de lectura del PDF.";

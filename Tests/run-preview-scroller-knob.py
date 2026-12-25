@@ -61,6 +61,7 @@ def fullscreen_product_calls(source):
     fail = method_body(source, '- (void)windowDidFailToEnterFullScreen:(NSNotification *)notification')
     enter = method_body(source, '- (void)windowWillEnterFullScreen:(NSNotification *)notification')
     leave = method_body(source, '- (void)windowWillExitFullScreen:(NSNotification *)notification')
+    dark_theme = method_body(source, '- (BOOL)themeIsDark')
     paper = method_body(source, '- (void)updatePreviewPaperColor')
     dark = 'TSPreviewUseDarkFullScreenChrome(self.myPDFWindow, YES)'
     clear = 'TSPreviewUseDarkFullScreenChrome(self.myPDFWindow, NO)'
@@ -76,7 +77,7 @@ def fullscreen_product_calls(source):
         'if (objc_getAssociatedObject(self.window, TSPreviewFullScreenDarkKey) != nil)\n'
         '        choosing = NSApp.effectiveAppearance;'
     )
-    return paper_guard in paper
+    return paper_guard in dark_theme and 'BOOL dark = [self themeIsDark];' in paper
 
 if args.mutation:
     name, old, new = MUTATIONS[args.mutation]

@@ -834,6 +834,10 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
     NSColor *theColor = [self colorFromDictionary: theDictionary andKey: theKey];
     if (theColor != nil)
         return theColor;
+    if ([theKey isEqualToString: TSThemeNoteTextKey])
+        return [self opaqueColorForKey: @"EditorText" fromDictionary: theDictionary isWindowDark: mode];
+    if ([theKey isEqualToString: TSThemeNoteBackgroundKey])
+        return [self opaqueColorForKey: @"EditorBackground" fromDictionary: theDictionary isWindowDark: mode];
     NSColor *builtIn = mode ? [self darkColorWithKey: theKey] : [self liteColorWithKey: theKey];
     // The group as a chain of four: the active line, the text, the background, the cursor (EntryColor -
     // EditorText - EditorBackground - EditorInsertionPoint); the console and the log use the middle two.

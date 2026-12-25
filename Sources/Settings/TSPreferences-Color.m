@@ -182,7 +182,8 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
         EditorHighlightZenkakuSymbolColorWell, FootnoteColorWell, EntryColorWell,
         XMLCommentColorWell, XMLTagColorWell, XMLSpecialColorWell, XMLParameterColorWell, XMLValueColorWell,
         explFunctionColorWell, explVariableColorWell, explIntenseFunctionColorWell, explIntenseVariableColorWell,
-        explmykeyColorWell, explmykeyArgumentColorWell, explmsgColorWell};
+        explmykeyColorWell, explmykeyArgumentColorWell, explmsgColorWell,
+        self.noteTextColorWell, self.noteBackgroundColorWell};
     for (NSUInteger i = 0; i < sizeof(wells) / sizeof(wells[0]); i++) {
         NSColorWell *well = wells[i];
         if (well == nil) continue;
@@ -205,6 +206,14 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
     [self useOpaqueColorWells];
 }
 
+// The wells of notes without their own colors in the edited theme follow those of the source.
+- (void)refreshNoteColorWells
+{
+    self.noteTextColorWell.color = [self editingColorForKey: TSThemeNoteTextKey];
+    self.noteBackgroundColorWell.color = [self editingColorForKey: TSThemeNoteBackgroundKey];
+    [self useOpaqueColorWells];
+}
+
 - (void)FillInColorWells
 {
     [self setAllThemeEditingEnabled:(EditingColors != nil)];
@@ -221,6 +230,7 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
     ConsoleBackgroundColorWell.color = [self editingColorForKey: @"ConsoleBackground"];
     LogTextColorWell.color = [self editingColorForKey: @"LogText"];
     LogBackgroundColorWell.color = [self editingColorForKey: @"LogBackground"];
+    [self refreshNoteColorWells];
     SyntaxCommentColorWell.color = [self editingColorForKey: @"SyntaxComment"];
     SyntaxCommandColorWell.color = [self editingColorForKey: @"SyntaxCommand"];
     SyntaxMarkerColorWell.color = [self editingColorForKey: @"SyntaxMarker"];
@@ -393,6 +403,7 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
     }
 
     [colorSupport changeColorValueInDictionary: EditingColors forKey: @"EditorText" fromColorWell:sender];
+    [self refreshNoteColorWells];
     [self SaveEditedStyle:sender];
     
 }
@@ -409,6 +420,7 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
         return;
     }
     [colorSupport changeColorValueInDictionary: EditingColors forKey: @"EditorBackground" fromColorWell:sender];
+    [self refreshNoteColorWells];
     [self SaveEditedStyle:sender];
     
 }
@@ -1122,6 +1134,32 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
     [colorSupport changeColorValueInDictionary: EditingColors forKey: @"explmykeyArgument" fromColorWell:sender];
     [self SaveEditedStyle:sender];
 
+}
+
+- (IBAction)noteTextColorChanged:(NSColorWell *)sender
+{
+    if ((! _prefsWindow.keyWindow ) && (! (NSColorPanel.sharedColorPanelExists && [NSColorPanel sharedColorPanel].keyWindow)))
+    {
+        [self deactivatePreferenceColorWells];
+        // Restore the well without storing its color, so a missing key stays missing.
+        sender.color = [self editingColorForKey: TSThemeNoteTextKey];
+        return;
+    }
+    [[TSColorSupport sharedInstance] changeColorValueInDictionary: EditingColors forKey: TSThemeNoteTextKey fromColorWell:sender];
+    [self SaveEditedStyle:sender];
+}
+
+- (IBAction)noteBackgroundColorChanged:(NSColorWell *)sender
+{
+    if ((! _prefsWindow.keyWindow ) && (! (NSColorPanel.sharedColorPanelExists && [NSColorPanel sharedColorPanel].keyWindow)))
+    {
+        [self deactivatePreferenceColorWells];
+        // Restore the well without storing its color, so a missing key stays missing.
+        sender.color = [self editingColorForKey: TSThemeNoteBackgroundKey];
+        return;
+    }
+    [[TSColorSupport sharedInstance] changeColorValueInDictionary: EditingColors forKey: TSThemeNoteBackgroundKey fromColorWell:sender];
+    [self SaveEditedStyle:sender];
 }
 
 - (IBAction)explmsgColorChanged:sender

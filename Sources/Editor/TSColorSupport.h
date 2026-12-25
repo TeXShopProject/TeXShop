@@ -9,6 +9,11 @@
 #import <Cocoa/Cocoa.h>
 #import "TSThemeSystemColor.h"
 
+// The text of a note of a PDF, and what it is on, where it is read and written (Issue #123). A theme without
+// them, as those made before, has the colors of its source for them.
+static NSString * const TSThemeNoteTextKey = @"NoteText";
+static NSString * const TSThemeNoteBackgroundKey = @"NoteBackground";
+
 // The names of the themes that TeXShop 6.00 and earlier copied into a folder when it was made: the names a folder
 // without a record has had.
 FOUNDATION_EXPORT NSArray<NSString *> *TSThemesBeforeDelivery(void);

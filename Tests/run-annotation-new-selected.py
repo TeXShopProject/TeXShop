@@ -71,6 +71,7 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import <Quartz/Quartz.h>
 #import <objc/message.h>
 #import "TestAppKitIsolation.h"
+#import "AnnotationToolMemoryFixture.h"
 #define ARROWMOD 0
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
@@ -90,7 +91,12 @@ static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL
 + (instancetype)lookOfAnnotation:(PDFAnnotation *)annotation { return [self new]; }
 @end
 static NSUInteger TSAnnotationContent(PDFDocument *document) { return 0; }
-static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSUInteger contentBefore) {}
+static NSUInteger annotationsRead = NSNotFound;
+static void TSAnnotationReadStyledTexts(PDFPage *page) { annotationsRead = page.annotations.count; }
+static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSUInteger contentBefore) {
+    Check(annotationsRead < annotation.page.annotations.count, @"the page is read before the annotation comes");
+    annotationsRead = NSNotFound;
+}
 ''' + rect + r'''
 @interface Probe : PDFView {
 @public
@@ -116,6 +122,7 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 // Issue #92: no annotation is made while typesetting may replace the PDF; each one made is an edit.
 - (BOOL)annotationEditAllowed { return !self.editLocked; }
 - (void)noteAnnotationEdit { self.edits++; }
+- (TSAnnotationToolMemory *)annotationToolMemory { return [[TSAnnotationToolMemory alloc] initWithDefaults:SUD]; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}

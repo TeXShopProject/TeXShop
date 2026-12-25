@@ -205,6 +205,7 @@
 "catalog.appearance.2.0.item.2" = "Logboek";
 "catalog.appearance.2.0.item.3" = "Voorvertoning";
 "catalog.appearance.2.0.item.3.heading.1" = "Lichte pagina’s";
+"catalog.appearance.2.0.item.4" = "Pop-upannotaties";
 "group.appearance.3.title" = "Bron";
 "catalog.appearance.3.0.item.0" = "Invoegpunt";
 "catalog.appearance.3.0.item.1" = "Flits";
@@ -266,6 +267,7 @@
 "catalog.preview.0.8.title" = "Paginanummer in pop-ups van links tonen";
 "catalog.preview.0.10.title" = "Van URL’s, telefoonnummers enz. in de tekst links maken";
 "catalog.preview.0.7.title" = "Vergroting, weergavetype en splitsing behouden bij overschakelen naar schermvullende weergave";
+"catalog.preview.0.11.title" = "Lettertype pop-upannotaties";
 "catalog.preview.1.0.title" = "Paginarichting";
 "catalog.preview.1.1.title" = "Eerste pagina apart als omslag tonen";
 "catalog.preview.1.2.title" = "Voor ‘Paginarichting’ en ‘Eerste pagina apart als omslag tonen’ hebben magische commentaarregels voorrang, voor ‘Paginarichting’ ook de weergaverichting van de PDF.";
