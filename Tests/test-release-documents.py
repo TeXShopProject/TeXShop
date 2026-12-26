@@ -52,6 +52,8 @@ class ReleaseDocuments(unittest.TestCase):
             'Documentation/Releases/6.00-ja.md': ['website/release-notes-ja.html'],
             'Documentation/Releases/6.01.md': ['website/release-notes.html'],
             'Documentation/Releases/6.01-ja.md': ['website/release-notes-ja.html'],
+            'Documentation/Releases/6.02.md': ['website/release-notes.html'],
+            'Documentation/Releases/6.02-ja.md': ['website/release-notes-ja.html'],
         }
         for notes, pages in copies.items():
             items = [plain_markdown(line[2:]) for line in (ROOT / notes).read_text().splitlines() if line.startswith('- ')]
@@ -70,7 +72,7 @@ class ReleaseDocuments(unittest.TestCase):
         # Markdown is also in its notes, which Changes and the update feed use.
         if not (ROOT / 'website').is_dir():
             return
-        for version in ('6.00', '6.01'):
+        for version in ('6.00', '6.01', '6.02'):
             for suffix, page in (('', 'website/release-notes.html'), ('-ja', 'website/release-notes-ja.html')):
                 notes = plain_markdown((ROOT / f'Documentation/Releases/{version}{suffix}.md').read_text())
                 text = (ROOT / page).read_text()
