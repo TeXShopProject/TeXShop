@@ -42,6 +42,7 @@
 #import "MyPDFView.h"
 #import "MyPDFKitView.h"
 #import "TSOutlineExpansion.h"
+#import "TSPreviewDrawerPanes.h"
 #import "globals.h"
 #import "TSPreviewSplitDivider.h"
 #import "TSToolbarController.h"
@@ -2235,6 +2236,8 @@ static NSString *const TSPreviewRestorationBookmarkKey = @"TSPreviewDocumentBook
 static NSString *const TSPreviewRestorationURLKey = @"TSPreviewDocumentURL";
 static NSString *const TSPreviewRestorationFrameKey = @"TSPreviewWindowFrame";
 static NSString *const TSPreviewRestorationDrawerKey = @"TSPreviewDrawerOpen";
+static NSString *const TSPreviewDrawerWidthKey = @"TSPreviewDrawerWidth";
+static NSString *const TSPreviewDrawerShowsAnnotationsKey = @"TSPreviewDrawerShowsAnnotations";
 static NSString *const TSPreviewRestorationInOneWindowKey = @"TSPreviewOfSourceInOneWindow";
 
 // A choice of the Two-Page Arrangement menu: -1 when the document's own is used.
@@ -2257,6 +2260,11 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     NSDictionary *drawerState = [first.outlineExpansion restorableState];
     if (drawerState.count)
         [coder encodeObject:drawerState forKey:@"TSPreviewDrawerLayout"];
+    // Its width, which a closed drawer has too, and whether it shows the annotations (#122).
+    CGFloat drawerWidth = [first drawer].contentSize.width;
+    if (drawerWidth > 0)
+        [coder encodeDouble:drawerWidth forKey:TSPreviewDrawerWidthKey];
+    [coder encodeBool:first.drawerPanes.showsAnnotations forKey:TSPreviewDrawerShowsAnnotationsKey];
     [coder encodeInteger:[first previewRotation] forKey:@"TSPreviewRotation"];
     // The pages turned one by one, by page index (#81).
     NSDictionary *pageRotations = [first previewPageRotations];
@@ -2281,6 +2289,21 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
         [coder encodeDouble:one / (one + two) forKey:@"TSPreviewSplitShare"];
     [coder encodeBool:self.activeView == second forKey:@"TSPreviewSecondInUse"];
     [second encodePreviewStateWithCoder:coder prefix:@"TSPreviewSecond"];
+}
+
+- (void)restoreDrawerContentsWithCoder:(NSCoder *)coder
+{
+    MyPDFKitView *first = (MyPDFKitView *)self.myPDFKitView;
+    NSDrawer *drawer = [first drawer];
+    double width = [coder decodeDoubleForKey:TSPreviewDrawerWidthKey];
+    if (drawer && isfinite(width) && width > 0) {
+        // AppKit applies the limits of the drawer only while it is dragged.
+        NSSize size = drawer.contentSize;
+        size.width = MAX(drawer.minContentSize.width, MIN(width, drawer.maxContentSize.width));
+        drawer.contentSize = size;
+    }
+    if ([coder containsValueForKey:TSPreviewDrawerShowsAnnotationsKey])
+        first.drawerPanes.showsAnnotations = [coder decodeBoolForKey:TSPreviewDrawerShowsAnnotationsKey];
 }
 
 - (BOOL)restorePreviewStateWithCoder:(NSCoder *)coder
@@ -2410,6 +2433,7 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
         [self setFrameFromString:frame];
     if (![self.identifier isEqualToString:TSPreviewWindowRestorationIdentifier])
         return;
+    [self restoreDrawerContentsWithCoder:coder];
     if ([coder containsValueForKey:TSPreviewRestorationDrawerKey]) {
         NSDrawer *drawer = [(MyPDFKitView *)self.myPDFKitView drawer];
         if ([coder decodeBoolForKey:TSPreviewRestorationDrawerKey])

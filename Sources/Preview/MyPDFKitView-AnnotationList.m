@@ -51,8 +51,14 @@ NS_ASSUME_NONNULL_BEGIN
     };
     TSPreviewDrawerPanes *panes = [[TSPreviewDrawerPanes alloc] initWithContentView:content list:list];
     panes.open = _drawer.state == NSDrawerOpenState || _drawer.state == NSDrawerOpeningState;
+    // The pane shown and the width of the drawer are kept for the next launch (#122).
+    panes.shownPaneChanged = ^{
+        [weakSelf previewStateChanged];
+    };
     self.drawerPanes = panes;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    content.postsFrameChangedNotifications = YES;
+    [center addObserver:self selector:@selector(annotationListDrawerDidResize:) name:NSViewFrameDidChangeNotification object:content];
     [center addObserver:self selector:@selector(annotationListDrawerWillOpen:) name:NSDrawerWillOpenNotification object:_drawer];
     [center addObserver:self selector:@selector(annotationListDrawerDidClose:) name:NSDrawerDidCloseNotification object:_drawer];
 }
@@ -60,6 +66,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)annotationListDrawerWillOpen:(NSNotification *)notification
 {
     self.drawerPanes.open = YES;
+}
+
+- (void)annotationListDrawerDidResize:(NSNotification *)notification
+{
+    [self previewStateChanged];
 }
 
 - (void)annotationListDrawerDidClose:(NSNotification *)notification

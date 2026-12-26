@@ -181,6 +181,8 @@ extern NSUserInterfaceItemIdentifier const TSFullSplitWindowRestorationIdentifie
 - (void)encodePreviewStateWithCoder:(NSCoder *)coder;
 // NO if the coder holds no such state, as one saved by an earlier version.
 - (BOOL)restorePreviewStateWithCoder:(NSCoder *)coder;
+// The width of the drawer and which of its panes is shown (#122); before the drawer is opened.
+- (void)restoreDrawerContentsWithCoder:(NSCoder *)coder;
 
 
 @end
