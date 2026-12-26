@@ -896,6 +896,23 @@ static NSString *TSNewTextAnnotationContents(void)
 }
 
 
+// Whether a point is at one of the ends of the selected arrow, and at which: the nearer one of a short arrow.
+- (BOOL) selectedArrowHasEndAtPoint: (NSPoint)point isStart: (BOOL *)isStart
+{
+    if (_activeAnnotation == NULL || ! [self isArrow: _activeAnnotation])
+        return NO;
+    NSRect  bounds = [_activeAnnotation bounds];
+    NSRect  startRect = NSMakeRect(bounds.origin.x - 8, bounds.origin.y - 8, 16, 16);
+    BOOL    atStart = NSPointInRect(point, startRect);
+    BOOL    atEnd = NSPointInRect(point, [self lineEndRectFromBounds: bounds]);
+    
+    if (atStart && atEnd)
+        atStart = hypot(point.x - bounds.origin.x, point.y - bounds.origin.y)
+            < hypot(point.x - bounds.origin.x - bounds.size.width, point.y - bounds.origin.y - bounds.size.height);
+    *isStart = atStart;
+    return atStart || atEnd;
+}
+
 - (NSRect) lineEndRectFromBoundsRestricted: (NSRect)bounds
 {
     NSPoint originPoint, endPoint;
@@ -1448,17 +1465,16 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     
     if (_activeAnnotation)
     {
-        // Old (current) annotation location.
-        _wasBounds = [_activeAnnotation bounds];
-        _wasPoint = _wasBounds.origin;
-        _wasPoint.x = _wasPoint.x + _wasBounds.size.width;
-        _wasPoint.y =  _wasPoint.y + _wasBounds.size.height;
-        
 #ifdef ARROWMOD
         if ([self isArrow: _activeAnnotation])
             [self specializeArrowAnnotation: _activeAnnotation];
 #endif
         
+        // Old (current) annotation location.
+        _wasBounds = [_activeAnnotation bounds];
+        _wasPoint = _wasBounds.origin;
+        _wasPoint.x = _wasPoint.x + _wasBounds.size.width;
+        _wasPoint.y =  _wasPoint.y + _wasBounds.size.height;
         
         // Force redisplay.
         [self setNeedsDisplayInRect: RectPlusScale([self convertRect: [_activeAnnotation bounds]
@@ -1742,7 +1758,12 @@ static BOOL TSIsCommentIcon(NSView *view)
     
     // From the top: the annotation drawn last is the one seen and clicked. New annotations are
     // placed in the same spot, so one may lie hidden under another.
-    for (i = numAnnotations - 1; i >= 0; i--)
+    BOOL atStart = NO;
+    // The ends of the selected arrow come first, also just outside its frame.
+    if ([_activeAnnotation page] == activePage && [annotations containsObject: _activeAnnotation]
+        && [self annotationCanBeSelected: _activeAnnotation] && [self selectedArrowHasEndAtPoint: pagePoint isStart: &atStart])
+        newActiveAnnotation = _activeAnnotation;
+    for (i = numAnnotations - 1; newActiveAnnotation == NULL && i >= 0; i--)
     {
         NSRect        annotationBounds;
         
@@ -1759,11 +1780,6 @@ static BOOL TSIsCommentIcon(NSView *view)
             
             // Update font panel.
             [self reflectFont];
-           
-            
-            // Remember click point relative to annotation origin.
-            _clickDelta.x = pagePoint.x - annotationBounds.origin.x;
-            _clickDelta.y = pagePoint.y - annotationBounds.origin.y;
             break;
         }
     }
@@ -1783,6 +1799,9 @@ static BOOL TSIsCommentIcon(NSView *view)
     else
     {
         _mouseDownInAnnotation = YES;
+        // Remember click point relative to annotation origin, which for an arrow is its start once it is selected.
+        _clickDelta.x = pagePoint.x - _wasBounds.origin.x;
+        _clickDelta.y = pagePoint.y - _wasBounds.origin.y;
         // The drag is one action, of this annotation, whatever is selected when it ends.
         _dragAnnotation = _activeAnnotation;
         _dragLook = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
@@ -1799,13 +1818,10 @@ static BOOL TSIsCommentIcon(NSView *view)
             _resizing = NO;
         
         else if ([self isArrow: _activeAnnotation])
-            {
-                
-                
-                
-                _resizing = NSPointInRect(pagePoint, [self lineEndRectFromBounds: _wasBounds]);
-               
-           }
+        {
+            _resizing = [self selectedArrowHasEndAtPoint: pagePoint isStart: &atStart];
+            _resizeLineUsingStart = atStart;
+        }
          
         else
          
@@ -1884,9 +1900,19 @@ static BOOL TSIsCommentIcon(NSView *view)
             
             if ([self isArrow: _activeAnnotation])
             {
-                newBounds.origin = _wasBounds.origin;
-                newBounds.size.width = _wasBounds.size.width + (endPt.x - startPoint.x);
-                newBounds.size.height = _wasBounds.size.height + (endPt.y - startPoint.y);
+                CGFloat deltaX = endPt.x - startPoint.x, deltaY = endPt.y - startPoint.y;
+                
+                newBounds = _wasBounds;
+                if (_resizeLineUsingStart)
+                {
+                    // The other end stays where it is.
+                    newBounds.origin.x += deltaX;
+                    newBounds.origin.y += deltaY;
+                    deltaX = - deltaX;
+                    deltaY = - deltaY;
+                }
+                newBounds.size.width += deltaX;
+                newBounds.size.height += deltaY;
                 theEndPoint.x = newBounds.size.width;
                 theEndPoint.y = newBounds.size.height;
                 [_activeAnnotation setEndPoint: theEndPoint];
@@ -2005,7 +2031,6 @@ static BOOL TSIsCommentIcon(NSView *view)
                     //newBounds = NSIntegralRect(newBounds);
                     newEnd.x = newBounds.size.width;
                     newEnd.y = newBounds.size.height;
-                    newBounds.origin = currentBounds.origin;
                     [_activeAnnotation setEndPoint: newEnd];
                 }
                 [self annotationChanged];
@@ -2051,7 +2076,8 @@ static BOOL TSIsCommentIcon(NSView *view)
         }
         
         // Force redraw.
-        dirtyRect = NSUnionRect(currentBounds, newBounds);
+        // The bounds of an arrow may have a negative or no width or height.
+        dirtyRect = NSRectFromCGRect(CGRectUnion(NSRectToCGRect(currentBounds), NSRectToCGRect(newBounds)));
         [self setNeedsDisplayInRect:
                 RectPlusScale([self convertRect: dirtyRect fromPage: [_activeAnnotation page]], [self scaleFactor])];
         return YES;
@@ -2594,46 +2620,19 @@ static BOOL TSIsCommentIcon(NSView *view)
 
 - (void)specializeArrowAnnotation: (PDFAnnotation *) theAnnotation
     {
-        NSPoint oldStartPoint, oldEndPoint, newStartPoint, newEndPoint;
-        NSRect  oldBounds, newBounds;
-        float   width, height;
-        
         if (! [self isArrow: theAnnotation])
             return;
-        // Already with its start at the origin (selected again, or put back by Undo): nothing to do.
-        if (NSEqualPoints(theAnnotation.startPoint, NSZeroPoint))
+        NSRect  bounds = theAnnotation.bounds;
+        NSPoint startPoint = theAnnotation.startPoint, endPoint = theAnnotation.endPoint;
+        // Already with its ends at the corners (selected again, or put back by Undo): nothing to do.
+        if (NSEqualPoints(startPoint, NSZeroPoint) && endPoint.x == bounds.size.width && endPoint.y == bounds.size.height)
             return;
         
-        oldStartPoint = theAnnotation.startPoint;
-        oldEndPoint = theAnnotation.endPoint;
-        oldBounds = theAnnotation.bounds;
-        width = oldEndPoint.x - oldStartPoint.x;
-        height = oldEndPoint.y - oldStartPoint.y;
-        newStartPoint.x = 0; newStartPoint.y = 0;
-        newEndPoint.x = width; newEndPoint.y = height;
-        newBounds.size.width = width; newBounds.size.height = height;
-        
-        if ((width >= 0) && (height >= 0))
-        {
-            newBounds.origin.x = oldBounds.origin.x; newBounds.origin.y = oldBounds.origin.y;
-        }
-        else if ((width < 0) && (height >= 0))
-        {
-            newBounds.origin.x = oldBounds.origin.x - width; newBounds.origin.y = oldBounds.origin.y;
-         }
-        else if ((width >= 0) && (height < 0))
-        {
-            newBounds.origin.x = oldBounds.origin.x; newBounds.origin.y = oldBounds.origin.y - height;
-        }
-        else
-        {
-            newBounds.origin.x = oldBounds.origin.x - width; newBounds.origin.y = oldBounds.origin.y- height;
-        }
-        
-        [theAnnotation setBounds: newBounds];
-        [theAnnotation setStartPoint: newStartPoint];
-        [theAnnotation setEndPoint: newEndPoint];
-        
+        // The arrow stays where it is, also one whose ends lie inside its bounds, as other applications write it.
+        NSSize size = NSMakeSize(endPoint.x - startPoint.x, endPoint.y - startPoint.y);
+        [theAnnotation setBounds: NSMakeRect(bounds.origin.x + startPoint.x, bounds.origin.y + startPoint.y, size.width, size.height)];
+        [theAnnotation setStartPoint: NSZeroPoint];
+        [theAnnotation setEndPoint: NSMakePoint(size.width, size.height)];
     }
 
     

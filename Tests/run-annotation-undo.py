@@ -37,6 +37,12 @@ files = {n: source_file(root, n).read_text(encoding='utf-8')
          for n in ('TSAnnotationHistory.m', 'TSAnnotationGuard.m', 'TSAnnotationTextPopover.m')}
 
 MUTATIONS = {
+    'arrow-start-not-dragged': ('s', '            _resizeLineUsingStart = atStart;\n', '            _resizeLineUsingStart = NO;\n'),
+    'arrow-head-follows-start': ('s', '                    deltaX = - deltaX;\n', '                    deltaX = 0;\n'),
+    'arrow-farther-end': ('s', '            < hypot(', '            > hypot('),
+    'arrow-end-in-frame-only': ('s', '        newActiveAnnotation = _activeAnnotation;\n', '        ;\n'),
+    'arrow-moves-when-selected': ('s', 'NSMakeRect(bounds.origin.x + startPoint.x, bounds.origin.y + startPoint.y, size.width', 'NSMakeRect(bounds.origin.x, bounds.origin.y, size.width'),
+    'arrow-jumps-when-moved': ('s', '        _clickDelta.x = pagePoint.x - _wasBounds.origin.x;\n', '        _clickDelta.x = pagePoint.x - CGRectStandardize(_wasBounds).origin.x;\n'),
     'arrowhead-color-kept': ('TSAnnotationHistory.m', '\n        || [type isEqualToString:@"Line"]', ''),
     'old-pdf-kept': ('kit', '    TSAnnotationHistoryForgetAllBut(undo, shown);\n', ''),
     'undo-while-locked': ('kit', '    return !TSAnnotationHistoryIsNext(undo, redo) || TSAnnotationEditingAllowed(self.document);\n', '    return YES;\n'),
@@ -124,6 +130,7 @@ delete = between(s, '- (void) delete: (id) sender', '\n}\n') + '\n}\n'
 font = between(s, '- (void) changeFont: (id) sender', '\n}\n') + '\n}\n'
 color = between(s, '- (void) changeColor: (id) sender', '\n}\n') + '\n}\n'
 arrows = between(s, '- (void)normalizeArrowAnnotation:', '// The routine below reverses') + between(s, '- (void)specializeArrowAnnotation:', '- (void)endTheSheetWithOK')
+ends = between(s, '- (NSRect) lineEndRectFromBounds:', '- (NSRect) lineEndRectFromBoundsRestricted:')
 thumb = between(s, '- (NSRect) resizeThumbForRect: (NSRect) inRect rotation:', '- (NSRect) resizeThumbForRectSmall')
 streams = between(s, '- (void) removeStreams', '\n}\n') + '\n}\n'
 allowed = between(s, '- (BOOL) annotationEditAllowed', '\n}\n') + '\n}\n'
@@ -231,8 +238,7 @@ static int jumps;
 - (BOOL)isPopup:(PDFAnnotation *)a { return [_activeAnnotation.type isEqualToString:@"Text"]; }
 ''' + seen + r'''- (BOOL)isTextLine:(PDFAnnotation *)a { return NO; }
 - (BOOL)isCircleOrSquare:(PDFAnnotation *)a { return NO; }
-- (NSRect)lineEndRectFromBounds:(NSRect)bounds { return NSZeroRect; }
-- (void)annotationChanged {}
+''' + ends + r'''- (void)annotationChanged {}
 // What -[MyPDFKitView setDocument:] does for the annotations before PDFKit shows another PDF.
 - (void)setDocument:(PDFDocument *)document {
     PDFDocument *previousDocument = self.document;
@@ -664,7 +670,7 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     }
 
     // An arrow pointing to the left keeps its ends when its color is undone.
-    PDFAnnotation *arrow = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(80, 100, 100, 50) forType:PDFAnnotationSubtypeLine withProperties:nil];
+    __block PDFAnnotation *arrow = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(80, 100, 100, 50) forType:PDFAnnotationSubtypeLine withProperties:nil];
     arrow.startPoint = NSMakePoint(100, 0); arrow.endPoint = NSMakePoint(0, 50);
     arrow.color = arrow.interiorColor = NSColor.purpleColor;
     [fresh addAnnotation:arrow];
@@ -682,6 +688,53 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     Redo();
     C(NSEqualPoints(End(YES), from) && NSEqualPoints(End(NO), to), @"Redo too");
     C(Red(arrow.color) && Red(arrow.interiorColor), @"Redo colors the head as well");
+
+    // Either end of an arrow is dragged, whatever way it points; the other end stays.
+    [view deSelectAll]; [fresh removeAnnotation:arrow];
+    NSPoint tails[] = {{200, 300}, {300, 300}, {300, 360}, {200, 360}}, tips[] = {{300, 360}, {200, 360}, {200, 300}, {300, 300}};
+    #define NEAR(a, b) (hypot((a).x - (b).x, (a).y - (b).y) < 1.01)
+    for (int way = 0; way < 4; way++) for (int start = 0; start < 2; start++) for (int again = 0; again < 2; again++) {
+        // In a PDF the bounds are never negative, and those of other applications have room around the line.
+        CGFloat room = way == 1 ? 12 : 0;
+        arrow = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(200 - room, 300 - room, 100 + 2 * room, 60 + 2 * room) forType:PDFAnnotationSubtypeLine withProperties:nil];
+        arrow.startPoint = NSMakePoint(tails[way].x - 200 + room, tails[way].y - 300 + room);
+        arrow.endPoint = NSMakePoint(tips[way].x - 200 + room, tips[way].y - 300 + room);
+        [fresh addAnnotation:arrow];
+        NSString *what = [NSString stringWithFormat:@"arrow %d, its %@, %@", way, start ? @"start" : @"head", again ? @"selected before" : @"not selected"];
+        // An arrow selected before is taken also just outside its frame, another one inside.
+        CGFloat out = again ? 4 : -4;
+        if (again) {
+            [view selectAnnotation:arrow];
+            C(NEAR(End(YES), tails[way]) && NEAR(End(NO), tips[way]), @"%@: selecting it moves nothing (%@, %@)", what, NSStringFromPoint(End(YES)), NSStringFromPoint(End(NO)));
+        }
+        NSPoint held = start ? tails[way] : tips[way], other = start ? tips[way] : tails[way];
+        NSPoint grab = NSMakePoint(held.x + (held.x > 250 ? out : -out), held.y + (held.y > 330 ? out : -out));
+        Drag(view, fresh, grab, -30, 20);
+        NSPoint want = NSMakePoint(held.x - 30, held.y + 20);
+        C(NEAR(End(start), want) && NEAR(End(!start), other), @"%@: dragged to %@, the other end at %@ (expected %@, %@)", what,
+          NSStringFromPoint(End(start)), NSStringFromPoint(End(!start)), NSStringFromPoint(want), NSStringFromPoint(other));
+        Undo();
+        C(NEAR(End(YES), tails[way]) && NEAR(End(NO), tips[way]), @"%@: Undo puts it back (%@, %@)", what, NSStringFromPoint(End(YES)), NSStringFromPoint(End(NO)));
+        Redo();
+        C(NEAR(End(start), want) && NEAR(End(!start), other), @"%@: Redo drags it again", what);
+        [view deSelectAll]; [fresh removeAnnotation:arrow];
+        if (start || again) continue;
+        // Held in the middle, the arrow moves as it is.
+        arrow = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(200, 300, 100, 60) forType:PDFAnnotationSubtypeLine withProperties:nil];
+        arrow.startPoint = NSMakePoint(tails[way].x - 200, tails[way].y - 300); arrow.endPoint = NSMakePoint(tips[way].x - 200, tips[way].y - 300);
+        [fresh addAnnotation:arrow];
+        Drag(view, fresh, NSMakePoint(250, 330), 14, -10);
+        C(NEAR(End(YES), NSMakePoint(tails[way].x + 14, tails[way].y - 10)) && NEAR(End(NO), NSMakePoint(tips[way].x + 14, tips[way].y - 10)),
+          @"arrow %d held in the middle moves with the mouse (%@, %@)", way, NSStringFromPoint(End(YES)), NSStringFromPoint(End(NO)));
+        [view deSelectAll]; [fresh removeAnnotation:arrow];
+    }
+    // The two ends of a short arrow are told apart.
+    arrow = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(200, 300, 10, 0) forType:PDFAnnotationSubtypeLine withProperties:nil];
+    arrow.startPoint = NSZeroPoint; arrow.endPoint = NSMakePoint(10, 0);
+    [fresh addAnnotation:arrow]; [view selectAnnotation:arrow];
+    Drag(view, fresh, NSMakePoint(202, 301), -40, 0);
+    C(NEAR(End(YES), NSMakePoint(160, 300)) && NEAR(End(NO), NSMakePoint(210, 300)), @"the start of a short, level arrow (%@, %@)", NSStringFromPoint(End(YES)), NSStringFromPoint(End(NO)));
+    [view deSelectAll]; [fresh removeAnnotation:arrow];
 
     // Something else during a drag: the drag so far is one action, before it.
     __block int rotated = 0;
