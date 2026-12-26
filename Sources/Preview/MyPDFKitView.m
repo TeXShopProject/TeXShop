@@ -56,6 +56,7 @@
 #import "TSExternalPDFReload.h"
 #import "TSPreviewHorizontalPosition.h"
 #import "TSPreviewScrollerKeeper.h"
+#import "TSAnnotationSharpness.h"
 #import "TSScrollPageTurn.h"
 #import "TSLinkPreviewGeometry.h"
 #import "TSLinkPreviewView.h"
@@ -10597,6 +10598,7 @@ else
     // A new document view: the outlines go over its pages.
     [self updateBoxOutlines];
     [TSPreviewScrollerKeeper installInView:self];
+    [TSAnnotationSharpness installInView:self];
     // A selection in the PDF shown before would still be copied, with text no longer shown (#60).
     if (document != previousDocument && self.currentSelection)
         [super setCurrentSelection:nil];
@@ -10745,6 +10747,7 @@ else
 {
     [super viewDidMoveToWindow];
     [TSPreviewScrollerKeeper installInView:self];
+    [TSAnnotationSharpness installInView:self];
     // Another window of the same size does not lay the view out again: the band under its
     // toolbar is placed here (#85).
     if (self.window)

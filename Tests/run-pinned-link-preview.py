@@ -355,6 +355,7 @@ program = r'''
 #import "TSLinkPreviewView.h"
 #import "TSScrollPageTurn.h"
 #import "TSPreviewScrollerKeeper.h"
+#import "TSAnnotationSharpness.h"
 #import "TSContentWidth.h"
 #import "TSAdvancedFindController.h"
 #import "TSPreviewAppearance.h"
@@ -2448,7 +2449,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-pinned-link-') as directory:
     exe = temporary / 'probe'
     subprocess.run(['xcrun','clang','-fobjc-arc','-framework','Cocoa','-framework','Quartz','-framework','PDFKit',
                     *include_args(root),'-I'+str(root/'Tests'),str(native),
-                    str(root/'Sources/Preview/OverView.m'),str(root/'Tests/PageBoxOutlineStubs.m'),str(preview_file),str(root/'Sources/Preview/TSPreviewScrollerKeeper.m'),str(root/'Sources/Preview/TSContentWidth.m'),str(root/'Sources/Preview/TSExternalPDFSnapshot.m'),
+                    str(root/'Sources/Preview/OverView.m'),str(root/'Tests/PageBoxOutlineStubs.m'),str(preview_file),str(root/'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root/'Sources/Preview/TSAnnotationSharpness.m'),str(root/'Sources/Preview/TSContentWidth.m'),str(root/'Sources/Preview/TSExternalPDFSnapshot.m'),
                     str(root/'Sources/Windows/TSDocumentWindowGlass.m'),'-o',str(exe)],check=True)
     home = temporary/'home'
     (home/'Library/Preferences').mkdir(parents=True)
