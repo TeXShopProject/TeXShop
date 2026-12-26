@@ -40,7 +40,7 @@ MUTATIONS = {
     'drawer-not-restored': ('window', '    if ([coder containsValueForKey:TSPreviewRestorationDrawerKey]) {', '    if (NO) {'),
     # #122: the drawer came back as wide as at first, and with the outline instead of the annotations.
     'drawer-width-not-kept': ('window', '    if (drawerWidth > 0)\n', '    if (NO)\n'),
-    'drawer-width-unbounded': ('window', 'MAX(drawer.minContentSize.width, MIN(width, drawer.maxContentSize.width))', 'width'),
+    'drawer-width-unbounded': ('window', 'MAX([first drawer].minContentSize.width, MIN(width, [first drawer].maxContentSize.width))', 'width'),
     'drawer-pane-not-kept': ('window', 'encodeBool:first.drawerPanes.showsAnnotations', 'encodeBool:NO'),
     'drawer-set-after-opening': ('window',
         ['    [self restoreDrawerContentsWithCoder:coder];\n', '    [self restorePreviewStateWithCoder:coder];\n}'],

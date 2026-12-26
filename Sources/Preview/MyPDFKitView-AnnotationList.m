@@ -55,6 +55,7 @@ NS_ASSUME_NONNULL_BEGIN
     panes.shownPaneChanged = ^{
         [weakSelf previewStateChanged];
     };
+    panes.notedWidth = NSWidth(content.frame);
     self.drawerPanes = panes;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     content.postsFrameChangedNotifications = YES;
@@ -68,8 +69,13 @@ NS_ASSUME_NONNULL_BEGIN
     self.drawerPanes.open = YES;
 }
 
+// The height follows the window and is not kept.
 - (void)annotationListDrawerDidResize:(NSNotification *)notification
 {
+    CGFloat width = NSWidth(_drawer.contentView.frame);
+    if (width == self.drawerPanes.notedWidth)
+        return;
+    self.drawerPanes.notedWidth = width;
     [self previewStateChanged];
 }
 

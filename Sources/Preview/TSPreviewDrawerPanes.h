@@ -21,6 +21,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSSegmentedControl *control;
 /// The annotations are shown, not the outline.
 @property (nonatomic) BOOL showsAnnotations;
+/// The width of the drawer when it was last noted for the next launch.
+@property (nonatomic) CGFloat notedWidth;
 /// Called after the pane shown has changed.
 @property (nonatomic, copy, nullable) void (^shownPaneChanged)(void);
 /// The drawer is open: the list is kept up to date only then.

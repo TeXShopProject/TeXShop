@@ -2294,13 +2294,12 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
 - (void)restoreDrawerContentsWithCoder:(NSCoder *)coder
 {
     MyPDFKitView *first = (MyPDFKitView *)self.myPDFKitView;
-    NSDrawer *drawer = [first drawer];
     double width = [coder decodeDoubleForKey:TSPreviewDrawerWidthKey];
-    if (drawer && isfinite(width) && width > 0) {
+    if (isfinite(width) && width > 0) {
         // AppKit applies the limits of the drawer only while it is dragged.
-        NSSize size = drawer.contentSize;
-        size.width = MAX(drawer.minContentSize.width, MIN(width, drawer.maxContentSize.width));
-        drawer.contentSize = size;
+        NSSize size = [first drawer].contentSize;
+        size.width = MAX([first drawer].minContentSize.width, MIN(width, [first drawer].maxContentSize.width));
+        [first drawer].contentSize = size;
     }
     if ([coder containsValueForKey:TSPreviewDrawerShowsAnnotationsKey])
         first.drawerPanes.showsAnnotations = [coder decodeBoolForKey:TSPreviewDrawerShowsAnnotationsKey];

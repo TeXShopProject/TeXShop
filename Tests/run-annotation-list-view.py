@@ -44,6 +44,7 @@ MUTATIONS = {
     'both-parts-set-up': ('MyPDFKitView-AnnotationList.m', ' || _searchField == nil', ''),
     'pane-choice-not-noted': ('TSPreviewDrawerPanes.m', '    if (changed && self.shownPaneChanged != nil)', '    if (NO)'),
     'width-not-noted': ('MyPDFKitView-AnnotationList.m', 'name:NSViewFrameDidChangeNotification', 'name:@"never"'),
+    'height-noted': ('MyPDFKitView-AnnotationList.m', '    if (width == self.drawerPanes.notedWidth)\n        return;\n', ''),
     'outline-stays': ('TSPreviewDrawerPanes.m', '        view.hidden = shows;\n', '        view.hidden = NO;\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -199,6 +200,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     [content setFrameSize:NSMakeSize(260, 560)]; [content setFrameSize:NSMakeSize(216, 560)];
     Check(first.stateChanges > changes, @"another width of the drawer renews the state kept");
     changes = first.stateChanges;
+    [content setFrameSize:NSMakeSize(216, 500)]; [content setFrameSize:NSMakeSize(216, 560)];
+    Check(first.stateChanges == changes, @"another height does not");
     panes.control.selectedSegment = 1; [panes.control sendAction:panes.control.action to:panes.control.target];
     Check(first.stateChanges == changes + 1, @"another pane renews the state kept");
     Check(outline.hidden && !list.view.hidden && list.shown, @"the annotations take the place of the outline");
