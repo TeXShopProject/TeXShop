@@ -934,6 +934,27 @@ static const double TSSplitGripContrast = 3;
     return TSGrayOfLuminance(between - 0.05);
 }
 
+// In a dark window whose parts are all light, the color of the window, so that the band goes on from the
+// toolbar above it instead of standing out below it as a light strip (#124); else as above.
++ (NSColor *)bandColorBesideColors:(NSArray<NSColor *> *)colors inAppearance:(NSAppearance *)appearance
+{
+    NSColor *band = [self bandColorBesideColors:colors];
+    if (colors.count == 0)
+        return band;
+    __block NSColor *window = nil;
+    [appearance performAsCurrentDrawingAppearance:^{
+        window = [NSColor.windowBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    }];
+    if (window == nil)
+        return band;
+    // No color is that much lighter than a light window, whose band thus stays gray.
+    double farEnough = (TSLuminance(window) + 0.05) * TSSplitBandContrast;
+    for (NSColor *color in colors)
+        if (TSLuminance(color) + 0.05 < farEnough)
+            return band;
+    return window;
+}
+
 // Lighter than the band where a gray far enough exists, as the light grip on the dark band of Split View
 // (#114); else darker.
 + (NSColor *)gripColorOnBand:(NSColor *)band
@@ -1191,7 +1212,7 @@ static NSRect TSSplitDividerMarkRect(BOOL vertical, CGFloat a, CGFloat c, CGFloa
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
         colors = [TSSplitDividerMark bandColorsBesideSplitView:self.splitView];
     }];
-    NSColor *bandColor = [TSSplitDividerMark bandColorBesideColors:colors];
+    NSColor *bandColor = [TSSplitDividerMark bandColorBesideColors:colors inAppearance:self.effectiveAppearance];
     // The mark is a sibling of the split view: while a part is folded away and thinner than the
     // corners, nothing is drawn outside the split view, such as on the status bar below the source.
     NSRectClip([self convertRect:self.splitView.bounds fromView:self.splitView]);
