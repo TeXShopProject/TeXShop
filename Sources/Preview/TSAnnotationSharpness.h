@@ -18,8 +18,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (void)installInView:(PDFView *)view;
 
 /// The pixels per point for a view with this many pixels per point of the page, and pictures
-/// with this area in square points: a power of two, so that a magnification in progress draws
-/// them again only now and then, and less where they would take too much memory.
+/// with this area in square points: those of the display, but no less than one, and less where
+/// the pictures would take too much memory.
 + (CGFloat)scaleForPixelsPerPoint:(CGFloat)pixels area:(CGFloat)area;
 
 - (instancetype)init NS_UNAVAILABLE;
