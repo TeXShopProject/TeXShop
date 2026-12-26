@@ -21,3 +21,9 @@ static void TSInstallAppKitIsolation(void) {
     TSReplaceTestMethod(class_getInstanceMethod(NSWindow.class, @selector(setFrameAutosaveName:)), (IMP)TSPreventTestFrameName);
     NSCAssert(NSUserDefaults.standardUserDefaults == TSIsolatedAppKitDefaults, @"AppKit defaults must remain in memory");
 }
+// The settings without the widths of the columns of the lists, which AppKit saves whenever a list is laid out.
+static inline NSDictionary *TSSettingsWithoutColumnWidths(NSDictionary *settings) {
+    NSMutableDictionary *others = [settings mutableCopy];
+    for (NSString *key in settings) if ([key hasPrefix:@"NSTableView "]) [others removeObjectForKey:key];
+    return others;
+}

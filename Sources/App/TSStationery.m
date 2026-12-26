@@ -7,6 +7,7 @@
 //
 
 #import "TSStationery.h"
+#import "TSTableColumns.h"
 #import "globals.h"
 #import "TSDocument.h"
 #import "TSListBottomBar.h"
@@ -147,7 +148,6 @@ static NSString *TSStationeryOneLine(NSString *text)
 	table.gridStyleMask = NSTableViewGridNone;
 	table.allowsMultipleSelection = NO;
 	table.allowsEmptySelection = YES;
-	table.allowsColumnReordering = NO;
 	table.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle;
 	table.identifier = @"stationery.table";
 	table.accessibilityLabel = NSLocalizedString(@"Stationery", @"File > New from Stationery: list column and list name");
@@ -175,6 +175,7 @@ static NSString *TSStationeryOneLine(NSString *text)
 	scroll.hasVerticalScroller = YES;
 	scroll.autohidesScrollers = YES;
 	scroll.documentView = table;
+	TSKeepTableColumns(table, @"Stationery");
 	scroll.identifier = @"stationery.list";
 
 	// The list from the title bar to the window's sides, with + and - in the bar at its bottom

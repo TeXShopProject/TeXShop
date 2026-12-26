@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSMultipleReplaceWindowController.h"
+#import "TSTableColumns.h"
 #import "TSAdvancedFindFieldScanners.h"
 #import "TSAdvancedFindFieldStyle.h"
 #import "TSSyntaxTeXScanner.h"
@@ -209,6 +210,7 @@ static const CGFloat TSSidebarWidth = 240;
     NSTextField *heading = [NSTextField labelWithString:TSLocalized(@"MultipleReplace.RulesHeading", @"Apply the rules from the top down:")];
     heading.translatesAutoresizingMaskIntoConstraints = NO;
     NSScrollView *scroll = [self scroll:self.ruleTable.tableView];
+    TSKeepTableColumns(self.ruleTable.tableView, @"MultipleReplaceRules");
 
     NSImage *plus = [NSImage imageWithSystemSymbolName:@"plus" accessibilityDescription:TSLocalized(@"MultipleReplace.AddRule", @"Add a Rule")] ?: [NSImage new];
     NSImage *minus = [NSImage imageWithSystemSymbolName:@"minus" accessibilityDescription:TSLocalized(@"MultipleReplace.RemoveRule", @"Remove the Selected Rules")] ?: [NSImage new];

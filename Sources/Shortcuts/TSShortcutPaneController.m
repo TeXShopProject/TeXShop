@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSShortcutInternal.h"
+#import "TSTableColumns.h"
 #import "TSSystemShortcuts.h"
 #import "TSPreferenceKey.h"
 #import "TSPrefPaneLayout.h"
@@ -252,6 +253,7 @@ typedef NS_ENUM(NSInteger, TSShortcutSearchMode) {
     shortcut.title = NSLocalizedString(@"Shortcut", @""); shortcut.width = 150; shortcut.minWidth = 130;
     [self.table addTableColumn:command]; [self.table addTableColumn:shortcut];
     scroll.documentView = self.table;
+    TSKeepTableColumns(self.table, @"SettingsMenuShortcuts");
     scroll.contentView.postsFrameChangedNotifications = YES;
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(listFrameDidChange:) name:NSViewFrameDidChangeNotification object:scroll.contentView];
     // The command list shows at least six commands and takes, with the key

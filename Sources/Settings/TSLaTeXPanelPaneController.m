@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSLaTeXPanelPaneController.h"
+#import "TSTableColumns.h"
 #import "TSLaTeXPanelButtonGrid.h"
 #import "TSLaTeXPanelIconPicker.h"
 #import "TSLaTeXPanelLayout.h"
@@ -564,8 +565,9 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 		NSTableColumn *one = [[NSTableColumn alloc] initWithIdentifier:column[0]];
 		one.title = column[1];
 		// As wide as its title in the language too.
-		one.width = MAX([column[2] doubleValue], ceil(one.headerCell.cellSize.width) + 12);
-		one.resizingMask = [column[0] isEqualToString:TSContentColumn] ? NSTableColumnAutoresizingMask : NSTableColumnNoResizing;
+		one.minWidth = ceil(one.headerCell.cellSize.width) + 12;
+		one.width = MAX([column[2] doubleValue], one.minWidth);
+		one.resizingMask = [column[0] isEqualToString:TSContentColumn] ? NSTableColumnAutoresizingMask : NSTableColumnUserResizingMask;
 		[table addTableColumn:one];
 	}
 	table.style = NSTableViewStyleFullWidth;
@@ -587,6 +589,7 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 	tableScroll.autoresizingMask = NSViewWidthSizable;
 	// Content takes what the other columns leave.
 	[table sizeLastColumnToFit];
+	TSKeepTableColumns(table, @"SettingsLaTeXPanelShapes");
 	[editor addSubview:tableScroll];
 	self.shapeTable = table;
 
@@ -2248,7 +2251,11 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 			NSImageView *image = [NSImageView imageViewWithImage:picture];
 			image.imageScaling = NSImageScaleProportionallyDown;
 			image.accessibilityLabel = [self titleOfShape:shape];
-			[image.widthAnchor constraintEqualToConstant:MAX(0, MIN(picture.size.width, column.width - 6))].active = YES;
+			// As wide as the picture, or as the column while that is narrower.
+			[image setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+			NSLayoutConstraint *whole = [image.widthAnchor constraintEqualToConstant:picture.size.width];
+			whole.priority = NSLayoutPriorityDefaultHigh;
+			whole.active = YES;
 			return [self centered:image height:22 inset:2];
 		}
 		NSTextField *title = [NSTextField labelWithString:[self titleOfShape:shape]];

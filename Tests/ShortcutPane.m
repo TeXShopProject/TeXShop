@@ -467,7 +467,7 @@ int main(int argc,char **argv){@autoreleasepool{
  REQUIRE([pane.search.stringValue isEqual:@"pre-existing query"]);
  [shell selectCategoryIdentifier:@"keyboard"];
  pane.search.stringValue=@"First";[pane reloadCommands];REQUIRE(pane.visibleCommands.count==1);
- NSDictionary *saved=[TSIsolatedAppKitDefaults.values copy];
+ NSDictionary *saved=TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values);
  pane.searchMode.selectedSegment=1;[pane changeSearchMode:pane.searchMode];
  REQUIRE(pane.searchingByKey && !pane.search.editable && shell.window.firstResponder==pane.keySearchView);
  REQUIRE(![shell setSettingsSearchQuery:@"PDF"] && shell.searchQuery.length==0);
@@ -643,7 +643,7 @@ int main(int argc,char **argv){@autoreleasepool{
  CheckKeySearchDisplayMatchesMenu();
  fixtureCharacters=@"\033";[shell.window performKeyEquivalent:Event(@"\033",S,53)];
  REQUIRE(pane.searchingByKey && [pane.search.stringValue isEqual:[TSShortcutStore displayKey:@"\033" modifiers:S]]);
- REQUIRE([TSIsolatedAppKitDefaults.values isEqual:saved]);
+ REQUIRE([TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values) isEqual:saved]);
  REQUIRE([shell.window performKeyEquivalent:Event(@"\033",0,53)] && !pane.searchingByKey && pane.search.editable && [pane.search.stringValue isEqual:@"First"]);
  for(NSUInteger reason=0;reason<4;reason++){
   [shell selectCategoryIdentifier:TSSettingsCategoryKeyboard];pane.searchMode.selectedSegment=1;[pane changeSearchMode:pane.searchMode];REQUIRE(pane.searchingByKey);
@@ -682,13 +682,13 @@ int main(int argc,char **argv){@autoreleasepool{
  // Changing any captured value while a confirmation is pending must cancel the write.
  for(NSUInteger change=0;change<3;change++){
   pane.editingCommand=firstCommand;pane.capturedKey=@"z";pane.capturedModifiers=C;pane.capturedBindings=nil;
-  NSDictionary *before=[TSIsolatedAppKitDefaults.values copy];NSString *originalKey=[first.keyEquivalent copy];
+  NSDictionary *before=TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values);NSString *originalKey=[first.keyEquivalent copy];
   sheetReply=nil;sheetParent=nil;[pane applyCapturedShortcut:nil];REQUIRE(sheetReply!=nil && sheetParent==shell.window);
   if(change==0)pane.editingCommand=coordinator.store.commands.lastObject;
   if(change==1)pane.capturedKey=@"v";
   if(change==2)pane.capturedModifiers=C|S;
   sheetReply(NSAlertFirstButtonReturn);
-  REQUIRE([TSIsolatedAppKitDefaults.values isEqual:before] && [first.keyEquivalent isEqual:originalKey]);
+  REQUIRE([TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values) isEqual:before] && [first.keyEquivalent isEqual:originalKey]);
   [pane endRecording];
  }
  // The macro reservation is checked again when the asynchronous reply arrives.
@@ -914,10 +914,10 @@ int main(int argc,char **argv){@autoreleasepool{
   {NSArray *children=NSAccessibilityUnignoredChildren(pane.recorder.accessibilityChildren ?: @[]);
    BOOL hasButton=NO;for(id child in children) if(child==pane.recorder.removeButton || child==pane.recorder.removeButton.cell) hasButton=YES;
    REQUIRE(pane.recorder.isAccessibilityElement && ![children containsObject:pane.recorder.label] && ![children containsObject:pane.recorder.label.cell] && hasButton);}
-  NSDictionary *saved=[TSIsolatedAppKitDefaults.values copy];
+  NSDictionary *saved=TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values);
   // Escape ends recording, keeps the shortcut and gives the list the focus.
   REQUIRE([shell.window performKeyEquivalent:Event(@"\033",0,53)]);
-  REQUIRE(pane.editingCommand==nil && shell.window.firstResponder==pane.table && [first.keyEquivalent isEqual:@"k"] && [TSIsolatedAppKitDefaults.values isEqual:saved]);
+  REQUIRE(pane.editingCommand==nil && shell.window.firstResponder==pane.table && [first.keyEquivalent isEqual:@"k"] && [TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values) isEqual:saved]);
   REQUIRE(![pane.recorder isDescendantOf:pane.table] && [[pane.table viewAtColumn:shortcutColumn row:firstRow makeIfNecessary:YES] isKindOfClass:TSShortcutKeyLabel.class]);
   // A double click on a row records in it.
   fixtureClickedRow=secondRow;[pane editShortcut:pane.table];REQUIRE(pane.editingCommand==secondCommand && pane.table.selectedRow==secondRow);
@@ -929,7 +929,7 @@ int main(int argc,char **argv){@autoreleasepool{
   [pane.table keyDown:Event(@"\r",0,36)];REQUIRE(pane.editingCommand==firstCommand && shell.window.firstResponder==pane.recorder);
   // A key in use is refused: recording goes on, a triangle marks the row and the reason replaces the default under the list.
   fixtureCharacters=@"=";REQUIRE([shell.window performKeyEquivalent:Event(@"=",C,24)]);
-  REQUIRE(pane.editingCommand==firstCommand && shell.window.firstResponder==pane.recorder && [first.keyEquivalent isEqual:@"k"] && [TSIsolatedAppKitDefaults.values isEqual:saved]);
+  REQUIRE(pane.editingCommand==firstCommand && shell.window.firstResponder==pane.recorder && [first.keyEquivalent isEqual:@"k"] && [TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values) isEqual:saved]);
   REQUIRE([pane.recordingError containsString:equals.title] && [pane.statusText.stringValue isEqual:pane.recordingError] && !status.arrangedSubviews[0].hidden);
   REQUIRE(!pane.recordingWarning.hidden && [pane.recorder.shortcut isEqual:[TSShortcutStore displayKey:@"=" modifiers:C]]);
   // A key that cannot be a shortcut says so, through the window as typed.
@@ -1143,7 +1143,7 @@ int main(int argc,char **argv){@autoreleasepool{
    if(pane.searchingByKey){pane.searchMode.selectedSegment=0;[pane changeSearchMode:pane.searchMode];}
    pane.search.stringValue=@"";[pane reloadCommands];
    NSString *keptKey=first.keyEquivalent;NSEventModifierFlags keptFlags=first.keyEquivalentModifierMask&TSShortcutModifiers;
-   NSDictionary *unchanged=[TSIsolatedAppKitDefaults.values copy];
+   NSDictionary *unchanged=TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values);
    // What key search finds for a key typed with these flags.
    NSArray<TSShortcutMatch *> *(^search)(NSString *,NSUInteger,unsigned short)=^NSArray<TSShortcutMatch *> *(NSString *c,NSUInteger flags,unsigned short code){
     pane.searchMode.selectedSegment=1;[pane changeSearchMode:pane.searchMode];
@@ -1154,7 +1154,7 @@ int main(int argc,char **argv){@autoreleasepool{
    fixtureCharacters=@"b";[shell.window performKeyEquivalent:Event(@"b",C|K|G,11)];
    NSDictionary *globeStored=TSIsolatedAppKitDefaults.values[TSMenuShortcutOverridesKey][firstCommand.commandID];
    printf("Recorded fn+ctrl+cmd+B -> item %s, stored %s, message %s\n",[TSShortcutStore displayKey:first.keyEquivalent modifiers:first.keyEquivalentModifierMask].UTF8String,globeStored?[TSShortcutStore displayKey:globeStored[@"key"] modifiers:[globeStored[@"modifiers"] unsignedIntegerValue]].UTF8String:"(none)",pane.statusText.stringValue.UTF8String);
-   REQUIRE(pane.editingCommand==firstCommand && shell.window.firstResponder==pane.recorder && [first.keyEquivalent isEqual:keptKey] && (first.keyEquivalentModifierMask&TSShortcutModifiers)==keptFlags && [TSIsolatedAppKitDefaults.values isEqual:unchanged]);
+   REQUIRE(pane.editingCommand==firstCommand && shell.window.firstResponder==pane.recorder && [first.keyEquivalent isEqual:keptKey] && (first.keyEquivalentModifierMask&TSShortcutModifiers)==keptFlags && [TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values) isEqual:unchanged]);
    REQUIRE([pane.recordingError isEqual:globeRefusal] && [pane.statusText.stringValue isEqual:globeRefusal] && !status.arrangedSubviews[0].hidden && !pane.recordingWarning.hidden);
    REQUIRE([pane.recorder.shortcut isEqual:[TSShortcutStore displayKey:keptKey modifiers:keptFlags]]);
    [shell.window performKeyEquivalent:Event(@"\033",0,53)];REQUIRE(pane.editingCommand==nil && [first.keyEquivalent isEqual:keptKey]);
@@ -1168,7 +1168,7 @@ int main(int argc,char **argv){@autoreleasepool{
     sheetReply=nil;fixtureCharacters=globeKeys[i].c;[shell.window performKeyEquivalent:Event(globeKeys[i].c,C|K|G,globeKeys[i].code)];
     NSDictionary *stored=TSIsolatedAppKitDefaults.values[TSMenuShortcutOverridesKey][firstCommand.commandID];
     printf("Recorded fn+ctrl+cmd+U+%04X -> item %s, stored %s, message %s\n",[globeKeys[i].c characterAtIndex:0],[TSShortcutStore displayKey:first.keyEquivalent modifiers:first.keyEquivalentModifierMask].UTF8String,stored?[TSShortcutStore displayKey:stored[@"key"] modifiers:[stored[@"modifiers"] unsignedIntegerValue]].UTF8String:"(none)",pane.statusText.stringValue.UTF8String);
-    REQUIRE(sheetReply==nil && pane.editingCommand==firstCommand && [first.keyEquivalent isEqual:keptKey] && (first.keyEquivalentModifierMask&TSShortcutModifiers)==keptFlags && [TSIsolatedAppKitDefaults.values isEqual:unchanged]);
+    REQUIRE(sheetReply==nil && pane.editingCommand==firstCommand && [first.keyEquivalent isEqual:keptKey] && (first.keyEquivalentModifierMask&TSShortcutModifiers)==keptFlags && [TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values) isEqual:unchanged]);
     REQUIRE([pane.recordingError isEqual:globeRefusal] && [pane.statusText.stringValue isEqual:globeRefusal] && !pane.recordingWarning.hidden);
     [shell.window performKeyEquivalent:Event(@"\033",0,53)];REQUIRE(pane.editingCommand==nil && [first.keyEquivalent isEqual:keptKey]);
    }
@@ -1183,12 +1183,12 @@ int main(int argc,char **argv){@autoreleasepool{
     // The field of key search shows the Globe key with it, as with 🌐︎F.
     REQUIRE([TSShortcutDisplayKey(@"\uFF0C",C|K|G) isEqual:@"⌃⌘\U0001F310\uFE0E\uFF0C"] && [TSShortcutDisplayKey(@"\uF700",C|G) isEqual:@"⌘↑"]);
     REQUIRE([store setKey:keptKey modifiers:keptFlags forCommand:firstCommand]==nil);[coordinator refreshMenuAndMacros];[pane reloadCommands];
-    unchanged=[TSIsolatedAppKitDefaults.values copy];
+    unchanged=TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values);
    }
    // Enter with fn (fn-Return on a laptop) ends the recording as Enter does: neither refused for fn nor recorded.
    [pane beginRecordingAtRow:[pane rowForCommand:firstCommand]];REQUIRE(pane.editingCommand==firstCommand);fixtureCharacters=@"\x03";
    [shell.window performKeyEquivalent:Event(@"\x03",G,36)];
-   REQUIRE(pane.editingCommand==nil && pane.recordingError==nil && [first.keyEquivalent isEqual:keptKey] && [TSIsolatedAppKitDefaults.values isEqual:unchanged]);
+   REQUIRE(pane.editingCommand==nil && pane.recordingError==nil && [first.keyEquivalent isEqual:keptKey] && [TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values) isEqual:unchanged]);
    // ⌘Enter with fn meets the rule for keys that cannot be shortcuts, as ⌘Enter does, not the refusal for fn.
    [pane beginRecordingAtRow:[pane rowForCommand:firstCommand]];REQUIRE(pane.editingCommand==firstCommand);fixtureCharacters=@"\x03";
    [shell.window performKeyEquivalent:Event(@"\x03",C|G,36)];
@@ -1295,7 +1295,7 @@ int main(int argc,char **argv){@autoreleasepool{
   @try { REQUIRE([translated handleKeySearchEvent:flagsEvent] && translated.searchEvent==nil && translated.table.numberOfRows==beforeFlags); } @catch(NSException *exception) { Check(NO,@"Modifier-only events must not reach character translation"); }
   for(id trigger in @[@"TAB",@"ESCAPE",NSNull.null,@"unexpected",@"ESC",@"NONE",@"none",@"TAB"]){
    [TSIsolatedAppKitDefaults setObject:trigger==NSNull.null?nil:trigger forKey:@"CommandCompletionChar"];
-   NSDictionary *unchanged=[TSIsolatedAppKitDefaults.values copy];fixtureCharacters=@"\t";
+   NSDictionary *unchanged=TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values);fixtureCharacters=@"\t";
    REQUIRE([translated handleKeySearchEvent:Event(@"\t",0,48)]);
    BOOL reserved=![trigger isEqual:@"ESCAPE"] && ![trigger isEqual:@"NONE"];
    REQUIRE([translated.searchMessage isEqual:NSLocalizedString(@"This key is reserved for command completion.",@"")]==reserved);
@@ -1309,7 +1309,7 @@ int main(int argc,char **argv){@autoreleasepool{
     REQUIRE(NSContainsRect(translated.view.bounds,row));
     REQUIRE(NSHeight(translated.table.enclosingScrollView.frame)>40);
    }
-   REQUIRE([TSIsolatedAppKitDefaults.values isEqual:unchanged]);
+   REQUIRE([TSSettingsWithoutColumnWidths(TSIsolatedAppKitDefaults.values) isEqual:unchanged]);
   }
   [TSIsolatedAppKitDefaults setObject:@"ESCAPE" forKey:@"CommandCompletionChar"];
   [NSNotificationCenter.defaultCenter postNotificationName:@"CommandCompletionCharNotification" object:nil];

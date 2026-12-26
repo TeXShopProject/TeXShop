@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSAdvancedFindResultsView.h"
+#import "TSTableColumns.h"
 #import "TSAdvancedFindHighlights.h"
 #import "TSAdvancedFindController.h"
 
@@ -146,6 +147,7 @@ static NSUserInterfaceItemIdentifier const TSTextColumn = @"text";
     self.tableView = [self makeTable];
     NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 600, 200)];
     scroll.documentView = self.tableView;
+    TSKeepTableColumns(self.tableView, @"AdvancedFindResults");
     scroll.hasVerticalScroller = YES;
     scroll.borderType = NSNoBorder;
     [scroll setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationVertical];

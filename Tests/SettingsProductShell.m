@@ -716,7 +716,7 @@ int main(int argc,char **argv){@autoreleasepool{
  }
  NSMutableDictionary *current=[[TSIsolatedAppKitDefaults dictionaryRepresentation]mutableCopy];[current removeObjectForKey:TSSettingsSelectedCategoryKey];NSMutableDictionary *before=[saved mutableCopy];[before removeObjectForKey:TSSettingsSelectedCategoryKey];
  // AppKit records NSVisualBidiSelectionEnabled once text is set in a text view (the fields of LaTeX Panel); not a setting of TeXShop.
- [current removeObjectForKey:@"NSVisualBidiSelectionEnabled"];[before removeObjectForKey:@"NSVisualBidiSelectionEnabled"];Check([current isEqual:before],@"Opening and navigating changes only remembered category");
+ [current removeObjectForKey:@"NSVisualBidiSelectionEnabled"];[before removeObjectForKey:@"NSVisualBidiSelectionEnabled"];Check([TSSettingsWithoutColumnWidths(current) isEqual:TSSettingsWithoutColumnWidths(before)],@"Opening and navigating changes only remembered category");
  [shell selectCategoryIdentifier:TSSettingsCategoryDocuments];
  id windowManager=[NSClassFromString(@"TSWindowManager") performSelector:@selector(sharedInstance)];
  NSWindow *sourceWindow=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,200,200) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
