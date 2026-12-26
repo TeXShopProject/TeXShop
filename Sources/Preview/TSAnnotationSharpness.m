@@ -9,6 +9,9 @@ static NSString *const TSAnnotationSharpnessMark = @"TSAnnotationSharpness";
 // All the pictures of a view together: up to 128 MB, with 8 bytes a pixel.
 static const CGFloat TSAnnotationMaximumPixels = 16 * 1024 * 1024;
 
+// In pixels of the display.
+static const CGFloat TSAnnotationNudge = 0.1234567;
+
 // Just before Core Animation draws what changed (its own observer has the order 2000000), so
 // that a new picture is never seen in the coarse resolution.
 static const CFIndex TSAnnotationBeforeDrawing = 1999000;
@@ -102,6 +105,13 @@ static void TSCollectPictures(CALayer *layer, IMP plainDrawing, BOOL coarse, NSM
             continue;
         [picture setValue:@YES forKey:TSAnnotationSharpnessMark];
         picture.contentsScale = scale;
+        // PDFKit has the picture shown without smoothing. Fitted to a size with a fraction of a
+        // pixel, it would lose a row or a column, a step in a slanted line: it is shown pixel by
+        // pixel instead. Between two pixels of the display, half of it would go to either side,
+        // with the same step: it is moved by a part of a pixel no position has.
+        picture.contentsGravity = kCAGravityBottomLeft;
+        picture.contentsRect = CGRectMake(TSAnnotationNudge / ceil(NSWidth(picture.bounds) * scale),
+                                          TSAnnotationNudge / ceil(NSHeight(picture.bounds) * scale), 1, 1);
         [picture setNeedsDisplay];
     }
 }
