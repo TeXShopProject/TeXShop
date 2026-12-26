@@ -98,6 +98,8 @@ static NSString * const TSSplitDividerColorsDidChangeNotification = @"TSSplitDiv
 - (void)takeAway;
 // The gray of the band beside parts that show these colors, and that of the grip on it.
 + (NSColor *)bandColorBesideColors:(NSArray<NSColor *> *)colors;
+// The band as it is drawn in a window of this appearance: the color of a dark window beside light parts (#124).
++ (NSColor *)bandColorBesideColors:(NSArray<NSColor *> *)colors inAppearance:(NSAppearance *)appearance;
 + (NSColor *)gripColorOnBand:(NSColor *)band;
 // The colors the band of a split view's divider is set apart from: those of every part of the window's
 // split around it, so that every divider in a window is of one gray (#114). Resolved in the current
