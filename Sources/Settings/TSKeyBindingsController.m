@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSKeyBindingsController.h"
+#import "TSTableColumns.h"
 #import "TSListBottomBar.h"
 #import "GlobalData.h"
 #import "globals.h"
@@ -266,6 +267,7 @@ static NSString *TSKeyBindingInputCharacter(NSString *text)
     scroll.hasVerticalScroller = YES;
     scroll.autohidesScrollers = YES;
     scroll.documentView = table;
+    TSKeepTableColumns(table, @"SettingsKeyBindings");
     scroll.identifier = @"keybindings.list";
 
     // +, -, Insert and the symbols help in the bar at the bottom of the list, in a rounded

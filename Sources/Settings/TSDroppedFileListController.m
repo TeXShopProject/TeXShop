@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSDroppedFileListController.h"
+#import "TSTableColumns.h"
 #import "TSKeyBindingsController.h"
 #import "TSListBottomBar.h"
 #import "TSPlaceholderToken.h"
@@ -121,6 +122,7 @@ static NSFont *TSDroppedFileExtensionsFont(void) { return [NSFont systemFontOfSi
     scroll.hasVerticalScroller = YES;
     scroll.autohidesScrollers = YES;
     scroll.documentView = table;
+    TSKeepTableColumns(table, @"SettingsDroppedFiles");
     scroll.identifier = @"droppedfiles.list";
 
     // +, -, Insert and the symbols help in the bar at the bottom of the list, in a rounded frame, as the key bindings.
