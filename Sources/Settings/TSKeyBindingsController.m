@@ -251,6 +251,8 @@ static NSString *TSKeyBindingInputCharacter(NSString *text)
     // The inset rows take 16 points on each side; the list starts narrow enough for the
     // narrowest Settings window, and this column grows with the list.
     output.width = MAX(120, 300 - paste.width); output.minWidth = 120;
+    // Its edge cannot be dragged, as Paste beside it has one width: it takes what the input characters leave.
+    output.resizingMask = NSTableColumnAutoresizingMask;
     [table addTableColumn:key];
     [table addTableColumn:output];
     [table addTableColumn:paste];
@@ -268,6 +270,8 @@ static NSString *TSKeyBindingInputCharacter(NSString *text)
     scroll.autohidesScrollers = YES;
     scroll.documentView = table;
     TSKeepTableColumns(table, @"SettingsKeyBindings");
+    // The output column fills the list whatever width was kept for it.
+    [table sizeToFit];
     scroll.identifier = @"keybindings.list";
 
     // +, -, Insert and the symbols help in the bar at the bottom of the list, in a rounded

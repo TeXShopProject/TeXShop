@@ -485,6 +485,23 @@ int main(int argc, char **argv) { @autoreleasepool {
     for (NSString *typed in @[@"#SEL#", @"#INS#", @"#PASTE#", @"⌥↩", @"⌥⇥", @"•"]) named &= [texts containsObject:typed];
     Check(named, @"The symbol list shows how each symbol is typed");
 
+    // The edge between the output strings and Paste cannot be dragged, and a gap kept for it does not come back.
+    Check(table.tableColumns[1].resizingMask == NSTableColumnAutoresizingMask && pasteColumn.resizingMask == NSTableColumnNoResizing && pasteColumn.minWidth == pasteColumn.maxWidth, @"Neither edge of Paste changes a width");
+    for (NSNumber *width in @[@560, @900]) {
+        table.tableColumns[0].width = 150;
+        table.tableColumns[1].width = 200;
+        NSWindow *again = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, width.doubleValue, 400) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+        again.releasedWhenClosed = NO;
+        TestBindings *other = [TestBindings new];
+        [again.contentView addSubview:other.view];
+        [NSLayoutConstraint activateConstraints:@[[other.view.leadingAnchor constraintEqualToAnchor:again.contentView.leadingAnchor], [other.view.trailingAnchor constraintEqualToAnchor:again.contentView.trailingAnchor], [other.view.topAnchor constraintEqualToAnchor:again.contentView.topAnchor]]];
+        [again.contentView layoutSubtreeIfNeeded];
+        NSTableView *list2 = other.tableView;
+        CGFloat clip = NSWidth(list2.enclosingScrollView.contentView.bounds);
+        Check(fabs(list2.tableColumns[0].width - 150) < 1 && NSWidth(list2.frame) <= clip + 0.5 && NSMaxX([list2 rectOfColumn:2]) >= clip - 20,
+              [NSString stringWithFormat:@"Opened again %@ points wide, the kept width of the input characters and Paste at the right end (%.0f %.0f %.0f of %.0f)", width, list2.tableColumns[0].width, list2.tableColumns[1].width, list2.tableColumns[2].width, clip]);
+    }
+
     Check(!window.visible, @"No window was ordered");
     [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
     return failures ? 1 : 0;
