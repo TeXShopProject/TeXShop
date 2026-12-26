@@ -29,6 +29,9 @@ typedef NS_ENUM(NSInteger, TSAnnotationToolTrait) {
     TSAnnotationToolFont,
 };
 
+/// Gives an annotation a color. The head of an arrow filled with its color stays filled with it.
+FOUNDATION_EXPORT void TSAnnotationSetColor(PDFAnnotation *annotation, NSColor *color);
+
 /// The memory is kept in the settings under this key.
 FOUNDATION_EXPORT NSString * const TSAnnotationToolLooksKey;
 

@@ -63,6 +63,27 @@ static BOOL TSIsArrowhead(PDFLineStyle style)
     return style == kPDFLineStyleOpenArrow || style == kPDFLineStyleClosedArrow;
 }
 
+// Opacity aside: a PDF keeps one for the whole annotation, not one for each color.
+static BOOL TSSameHue(NSColor *_Nullable one, NSColor *_Nullable other)
+{
+    NSArray<NSNumber *> *a = TSComponentsOfColor(one), *b = TSComponentsOfColor(other);
+    if (a == nil || b == nil)
+        return NO;
+    for (NSUInteger i = 0; i < 3; i++)
+        if (fabs(a[i].doubleValue - b[i].doubleValue) > 0.01)
+            return NO;
+    return YES;
+}
+
+void TSAnnotationSetColor(PDFAnnotation *annotation, NSColor *color)
+{
+    // An arrow of another application may have a head of another color, or an empty one.
+    BOOL filled = [annotation.type isEqualToString:@"Line"] && TSSameHue(annotation.interiorColor, annotation.color);
+    annotation.color = color;
+    if (filled)
+        annotation.interiorColor = color;
+}
+
 static BOOL TSTakesText(TSAnnotationToolName tool)
 {
     return [tool isEqualToString:TSAnnotationToolText] || [tool isEqualToString:TSAnnotationToolBorderedText];
@@ -93,6 +114,9 @@ static BOOL TSTakesText(TSAnnotationToolName tool)
     NSColor *color = TSColorOfComponents(look[TSLookColorKey]);
     if (color != nil)
         annotation.color = color;
+    // PDFKit draws only the outline of the head, which leaves gaps beside the line.
+    if ([tool isEqualToString:TSAnnotationToolArrow])
+        annotation.interiorColor = annotation.color;
     if (!TSTakesText(tool))
         return;
     NSColor *textColor = TSColorOfComponents(look[TSLookTextColorKey]);

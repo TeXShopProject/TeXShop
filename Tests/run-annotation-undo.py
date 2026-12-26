@@ -37,6 +37,7 @@ files = {n: source_file(root, n).read_text(encoding='utf-8')
          for n in ('TSAnnotationHistory.m', 'TSAnnotationGuard.m', 'TSAnnotationTextPopover.m')}
 
 MUTATIONS = {
+    'arrowhead-color-kept': ('TSAnnotationHistory.m', '\n        || [type isEqualToString:@"Line"]', ''),
     'old-pdf-kept': ('kit', '    TSAnnotationHistoryForgetAllBut(undo, shown);\n', ''),
     'undo-while-locked': ('kit', '    return !TSAnnotationHistoryIsNext(undo, redo) || TSAnnotationEditingAllowed(self.document);\n', '    return YES;\n'),
     'menu-without-lock': ('kit', '        return enabled;\n', '        return isUndo ? undo.canUndo : undo.canRedo;\n'),
@@ -665,18 +666,22 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     // An arrow pointing to the left keeps its ends when its color is undone.
     PDFAnnotation *arrow = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(80, 100, 100, 50) forType:PDFAnnotationSubtypeLine withProperties:nil];
     arrow.startPoint = NSMakePoint(100, 0); arrow.endPoint = NSMakePoint(0, 50);
+    arrow.color = arrow.interiorColor = NSColor.purpleColor;
     [fresh addAnnotation:arrow];
     [view selectAnnotation:arrow];
     NSPoint (^End)(BOOL) = ^NSPoint(BOOL start) { NSPoint p = start ? arrow.startPoint : arrow.endPoint; return NSMakePoint(arrow.bounds.origin.x + p.x, arrow.bounds.origin.y + p.y); };
     NSPoint from = End(YES), to = End(NO);
+    BOOL (^Red)(NSColor *) = ^BOOL(NSColor *c) { c = [c colorUsingColorSpace:NSColorSpace.sRGBColorSpace]; return c.redComponent > 0.9 && c.blueComponent < 0.1; };
     TSAnnotationNoteFullSave(next, TSAnnotationEditGeneration(next));
     panel.color = NSColor.redColor;
     Act(undo, ^{ [view changeColor:(id)panel]; });
     Undo();
     C(NSEqualPoints(End(YES), from) && NSEqualPoints(End(NO), to) && !TSAnnotationIsDirty(next),
       @"Undo of an arrow's color leaves its ends (%@ -> %@, was %@ -> %@), saved", NSStringFromPoint(End(YES)), NSStringFromPoint(End(NO)), NSStringFromPoint(from), NSStringFromPoint(to));
+    C(!Red(arrow.color) && [arrow.interiorColor isEqual:arrow.color], @"Undo gives the filled head its color back as well");
     Redo();
     C(NSEqualPoints(End(YES), from) && NSEqualPoints(End(NO), to), @"Redo too");
+    C(Red(arrow.color) && Red(arrow.interiorColor), @"Redo colors the head as well");
 
     // Something else during a drag: the drag so far is one action, before it.
     __block int rotated = 0;
