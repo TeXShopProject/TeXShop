@@ -17,6 +17,8 @@ and split (edited in the top part or in the bottom part, undone in the same part
   away from it as unsaved; "Don't Save" given before an Undo no longer lets the PDF be discarded;
 - while typesetting may replace the PDF, Undo and Redo of the annotations are refused (the menu item is
   off and nothing changes), Undo of a page turn still works;
+- in edit mode a double click opens the text of a text, a note or a commented highlight; a single or a
+  third click, one that moved the annotation, or one on a shape or a highlight without a comment does not;
 - once no part shows the PDF any more, and after Remove Image Streams, the actions of its annotations
   leave the history; a page turn stays;
 - the seven names are in each of the 12 Localizable.strings.
@@ -62,6 +64,11 @@ MUTATIONS = {
     'stale-delete-edits': ('s', '        if (page == nil || [order indexOfObjectIdenticalTo: removed] == NSNotFound)\n', '        if (page == nil)\n'),
     'not-selected-after': ('s', '        [self selectAnnotation: annotation];\n        // An open Fonts panel', '        // An open Fonts panel'),
     'streams-kept': ('s', '          TSAnnotationHistoryForget([self annotationUndoManager], [self document]);\n', ''),
+    'double-click-opens-nothing': ('s', '            if (opensText)\n                [self.myDocument editAnnotationText: self];\n', ''),
+    'any-click-opens': ('s', '[theEvent clickCount] == 2 && _dragAnnotation', '_dragAnnotation'),
+    'third-click-opens': ('s', '[theEvent clickCount] == 2 && _dragAnnotation', '[theEvent clickCount] >= 2 && _dragAnnotation'),
+    'drag-opens': ('s', '                && _dragEditContent == _dragContent && [TSAnnotationTextPopover', '                && [TSAnnotationTextPopover'),
+    'shape-opens': ('s', '_dragEditContent == _dragContent && [TSAnnotationTextPopover canEditAnnotation: _activeAnnotation];', '_dragEditContent == _dragContent;'),
     'drag-not-recorded': ('s', '        TSAnnotationHistoryRecordChange(self, moved, before,', '        if (0) TSAnnotationHistoryRecordChange(self, moved, before,'),
     'drag-undo-allowed': ('kit', '        if ([part isKindOfClass:[MyPDFKitView class]] && [(MyPDFKitView *)part annotationDragUnderway])\n            return NO;\n', ''),
     'arrow-specialized-again': ('s', '        if (NSEqualPoints(theAnnotation.startPoint, NSZeroPoint))\n            return;\n', ''),
@@ -166,6 +173,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 @property(strong) PDFView *myPDFKitView2;
 @property(strong) NSUndoManager *undo;
 @property(strong) NSMutableArray *removed;
+@property int edits;
 // The page box of Preview › Page Box: CropBox, as in a new document.
 @property PDFDisplayBox previewDisplayBox;
 - (BOOL)useFullSplitWindow;
@@ -177,6 +185,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 - (NSWindow *)fullSplitWindow { return nil; }
 - (void)annotationWillBeRemoved:(PDFAnnotation *)annotation { [self.removed addObject:annotation]; }
 - (void)closeAnnotationNote {}
+- (void)editAnnotationText:(id)sender { self.edits++; }
 @end
 #define MyPDFKitView Probe
 ''' + rect + r'''
@@ -610,6 +619,48 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, grab, fresh)]; });
     C(NSEqualRects(T.bounds, tWas) && !TSAnnotationIsDirty(next) && [Title(actor, NO) isEqual:undoTitle],
       @"a drag back to its start leaves it saved and adds no action (%@, %@)", NSStringFromRect(T.bounds), Title(actor, NO));
+
+    // A double click opens the text.
+    {
+        int (^Opens)(PDFAnnotation *, NSInteger, CGFloat) = ^int(PDFAnnotation *annotation, NSInteger count, CGFloat dx) {
+            NSPoint at = NSMakePoint(NSMidX(annotation.bounds), NSMidY(annotation.bounds)), to = NSMakePoint(at.x + dx, at.y);
+            int before = owner.edits;
+            for (NSInteger each = 1; each <= count; each++) {
+                NSEvent *(^press)(NSEventType, NSPoint) = ^NSEvent *(NSEventType type, NSPoint point) {
+                    NSPoint place = [view convertPoint:[view convertPoint:point fromPage:fresh] toView:nil];
+                    return [NSEvent mouseEventWithType:type location:place modifierFlags:0 timestamp:0 windowNumber:view.window.windowNumber
+                                               context:nil eventNumber:0 clickCount:each pressure:1];
+                };
+                Act(undo, ^{ [view annotationMouseDown:press(NSEventTypeLeftMouseDown, at)]; });
+                if (dx != 0 && each == count) Act(undo, ^{ [view annotationMouseDragged:press(NSEventTypeLeftMouseDragged, to)]; });
+                Act(undo, ^{ [view annotationMouseUp:press(NSEventTypeLeftMouseUp, to)]; });
+            }
+            C(view->_activeAnnotation == annotation, @"the clicks select the %@", annotation.type);
+            return owner.edits - before;
+        };
+        NSMutableArray<PDFAnnotation *> *added = [NSMutableArray array];
+        PDFAnnotation *(^Put)(PDFAnnotationSubtype, NSString *) = ^PDFAnnotation *(PDFAnnotationSubtype type, NSString *text) {
+            PDFAnnotation *annotation = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(400, 60 + 50 * added.count, 60, 24) forType:type withProperties:nil];
+            annotation.contents = text;
+            [fresh addAnnotation:annotation];
+            [added addObject:annotation];
+            return annotation;
+        };
+        PDFAnnotation *text = Put(PDFAnnotationSubtypeFreeText, @"text");
+        C(Opens(text, 1, 0) == 0, @"a single click does not open the text");
+        C(Opens(text, 2, 0) == 1, @"a double click opens the text");
+        C(Opens(text, 3, 0) == 1, @"a third click does not open or close it again");
+        C(Opens(Put(PDFAnnotationSubtypeText, @"note"), 2, 0) == 1, @"a double click opens a note");
+        C(Opens(Put(PDFAnnotationSubtypeHighlight, @"comment"), 2, 0) == 1, @"a double click opens the comment of a highlight");
+        C(Opens(Put(PDFAnnotationSubtypeHighlight, nil), 2, 0) == 0, @"a highlight without a comment has no text to open");
+        C(Opens(Put(PDFAnnotationSubtypeSquare, @"square"), 2, 0) == 0, @"a square has no text to open");
+        C(!TSAnnotationIsDirty(next), @"the clicks leave the PDF saved");
+        C(Opens(text, 2, 20) == 0, @"a double click that moves the annotation does not open the text");
+        Undo();
+        for (PDFAnnotation *annotation in added) [fresh removeAnnotation:annotation];
+        [view deSelectAll];
+        C(!TSAnnotationIsDirty(next), @"Undo puts it back, saved");
+    }
 
     // An arrow pointing to the left keeps its ends when its color is undone.
     PDFAnnotation *arrow = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(80, 100, 100, 50) forType:PDFAnnotationSubtypeLine withProperties:nil];
