@@ -122,6 +122,7 @@ static void LoggedRemove(PDFPage *self, SEL _cmd, PDFAnnotation *a) { [Log addOb
 - (NSWindow *)fullSplitWindow { return nil; }
 - (void)annotationWillBeRemoved:(PDFAnnotation *)annotation {}
 - (void)closeAnnotationNote {}
+- (void)editAnnotationText:(id)sender {}
 @end
 static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 #define MyPDFKitView Probe

@@ -2086,7 +2086,12 @@ static BOOL TSIsCommentIcon(NSView *view)
         if (_mouseDownInAnnotation)
         {
             _mouseDownInAnnotation = NO;
+            // A double click opens the text of the annotation, unless it moved or resized it.
+            BOOL opensText = [theEvent clickCount] == 2 && _dragAnnotation != nil && _dragAnnotation == _activeAnnotation
+                && _dragEditContent == _dragContent && [TSAnnotationTextPopover canEditAnnotation: _activeAnnotation];
             [self endAnnotationDrag];
+            if (opensText)
+                [self.myDocument editAnnotationText: self];
             return YES;
         }
         else
