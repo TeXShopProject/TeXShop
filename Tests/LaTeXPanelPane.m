@@ -490,6 +490,12 @@ static void CheckPanel(NSString *nib)
 	NSRect content = [pane.view convertRect:pane.commandField.bounds fromView:pane.commandField];
 	Check(NSHeight(addRemove) >= pane.addRemoveControl.fittingSize.height && NSMinY(addRemove) >= NSMaxY(list) + 4 && NSMaxY(addRemove) + 4 <= NSMinY(content),
 		[NSString stringWithFormat:@"+ and - are clear of the list of shapes and the fields (list to %.0f, + and - %.0f to %.0f, fields from %.0f)", NSMaxY(list), NSMinY(addRemove), NSMaxY(addRemove), NSMinY(content)]);
+	// The columns of the shapes: dragged wider and narrower, never moved, and the list never wider than its frame.
+	NSTableView *shapes = pane.shapeTable;
+	NSTableColumn *front = shapes.tableColumns[0], *display = shapes.tableColumns[1];
+	Check(!shapes.allowsColumnReordering && (front.resizingMask & NSTableColumnUserResizingMask) && (display.resizingMask & NSTableColumnUserResizingMask) && display.maxWidth > 300 &&
+		  [shapes.autosaveName isEqualToString:@"SettingsLaTeXPanelShapes"] && shapes.autosaveTableColumns && NSWidth(shapes.frame) <= NSWidth(shapes.enclosingScrollView.contentView.bounds) + 0.5,
+		  @"The widths of the columns of the shapes can be dragged and are kept, and the columns stay in their order");
 	SettingsStandIn *settings = [SettingsStandIn new];
 	settings.pane = pane;
 	settings.asked = [NSMutableArray array];
