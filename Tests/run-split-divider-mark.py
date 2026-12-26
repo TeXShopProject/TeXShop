@@ -27,7 +27,10 @@ MUTATIONS = {
     'hidden-unwatched': ('TSPreviewSplitDivider.m', '    if (context == TSSplitDividerMarkHiddenContext || context == TSSplitDividerMarkSuperviewContext || context == TSSplitDividerMarkLayoutContext)\n        [self place];\n', '    if (context == TSSplitDividerMarkHiddenContext)\n        return;\n    if (context == TSSplitDividerMarkSuperviewContext || context == TSSplitDividerMarkLayoutContext)\n        [self place];\n'),
     'shown-when-folded': ('TSPreviewSplitDivider.m', '        if (part.isHidden || [splitView isSubviewCollapsed:part])\n            show = NO;\n', ''),
     'takes-clicks': ('TSPreviewSplitDivider.m', '- (NSView *)hitTest:(NSPoint)point\n{\n    return nil;\n}\n', ''),
-    'window-band': ('TSPreviewSplitDivider.m', '    NSColor *bandColor = [TSSplitDividerMark bandColorBesideColors:colors];\n', '    NSColor *bandColor = NSColor.windowBackgroundColor;\n'),
+    'window-band': ('TSPreviewSplitDivider.m', '    NSColor *bandColor = [TSSplitDividerMark bandColorBesideColors:colors inAppearance:self.effectiveAppearance];\n', '    NSColor *bandColor = NSColor.windowBackgroundColor;\n'),
+    'light-strip-in-dark': ('TSPreviewSplitDivider.m', '    NSColor *bandColor = [TSSplitDividerMark bandColorBesideColors:colors inAppearance:self.effectiveAppearance];\n', '    NSColor *bandColor = [TSSplitDividerMark bandColorBesideColors:colors];\n'),
+    'window-color-beside-dark': ('TSPreviewSplitDivider.m', '        if (TSLuminance(color) + 0.05 < farEnough)\n            return band;\n', '        if (NO)\n            return band;\n'),
+    'first-light-is-enough': ('TSPreviewSplitDivider.m', '        if (TSLuminance(color) + 0.05 < farEnough)\n            return band;\n', '        return TSLuminance(color) + 0.05 < farEnough ? band : window;\n'),
     'lighter-first': ('TSPreviewSplitDivider.m', '    if (low / t >= 0.05)\n        return TSGrayOfLuminance(low / t - 0.05);\n', ''),
     'no-between': ('TSPreviewSplitDivider.m', '    if (darkest / 0.05 >= MAX(lightest, sqrt(best)))\n', '    if (darkest / 0.05 >= MAX(lightest, 0))\n'),
     'band-too-dark': ('TSPreviewSplitDivider.m', 'static const double TSSplitBandContrast = 1.5;', 'static const double TSSplitBandContrast = 3;'),
@@ -271,6 +274,30 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(Lum([TSSplitDividerMark gripColorOnBand:Gray(120)]) > Lum(Gray(120)) && Lum([TSSplitDividerMark gripColorOnBand:Gray(210)]) < Lum(Gray(210)),
               @"the grip is light on the band beside a Preview and dark on the band of a source alone");
     }
+    // In a dark window whose parts are all light, the band is of the window's color (#124); beside a dark part,
+    // and in a light window, it is the gray above.
+    {
+        NSAppearance *darkLook = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua], *lightLook = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+        __block NSColor *window = nil;
+        [darkLook performAsCurrentDrawingAppearance:^{ window = [NSColor.windowBackgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace]; }];
+        NSColor *cream = [NSColor colorWithSRGBRed:243 / 255.0 green:242 / 255.0 blue:219 / 255.0 alpha:1];
+        NSArray<NSColor *> *light = @[cream, NSColor.whiteColor, Gray(230)];
+        Check(Same([TSSplitDividerMark bandColorBesideColors:light inAppearance:darkLook], window) && Lum(window) < 0.05,
+              @"the band beside light parts in a dark window is of the color of the window");
+        Check(Same([TSSplitDividerMark bandColorBesideColors:light inAppearance:lightLook], [TSSplitDividerMark bandColorBesideColors:light]),
+              @"the band beside light parts in a light window is a gray");
+        int kept = 0, apart = 0, sets = 0;
+        for (int a = 0; a <= 255; a += 5) for (int b = 0; b <= 255; b += 5) {
+            NSArray<NSColor *> *colors = @[Gray(a), Gray(b)];
+            NSColor *band = [TSSplitDividerMark bandColorBesideColors:colors inAppearance:darkLook], *gray = [TSSplitDividerMark bandColorBesideColors:colors];
+            BOOL allLight = Lum(Gray(MIN(a, b))) > Lum(window) && Contrast(Gray(MIN(a, b)), window) >= 1.5;
+            sets++;
+            if (Same(band, allLight ? window : gray)) kept++;
+            if (Nearest(band, colors) >= MIN(1.45, Nearest(gray, colors) - 0.03)) apart++;
+        }
+        Check(kept == sets, [NSString stringWithFormat:@"in a dark window the band is of the window's color only where every part is lighter (%d of %d)", kept, sets]);
+        Check(apart == sets, [NSString stringWithFormat:@"in a dark window the band stays apart from the parts (%d of %d)", apart, sets]);
+    }
     // The Preview tells its paper and the backdrop between its pages as they are drawn, in light and dark
     // windows with the pages shown light, dark or as the system: the backdrop as its pixels when the pages
     // are shown light, and both dark through the luminosity filter when the pages are shown dark.
@@ -442,7 +469,7 @@ int main(int argc, char **argv) { @autoreleasepool {
                 NSPoint (^at)(CGFloat, CGFloat) = ^NSPoint(CGFloat a, CGFloat c) {
                     return v ? NSMakePoint(NSMinX(b) + c, NSMinY(b) + a) : NSMakePoint(NSMinX(b) + a, NSMinY(b) + c);
                 };
-                NSColor *band = [TSSplitDividerMark bandColorBesideColors:@[pair[0], Gray(246), pair[1]]];
+                NSColor *band = [TSSplitDividerMark bandColorBesideColors:@[pair[0], Gray(246), pair[1]] inAppearance:window.effectiveAppearance];
                 if (Same(Pixel(bitmap, container, at(along / 5, across / 2)), band)) drawn++;
                 if (Same(Pixel(bitmap, container, at(along / 2, across / 2)), [TSSplitDividerMark gripColorOnBand:band])
                     && Same(Pixel(bitmap, container, at(along / 2 - 20, across / 2)), [TSSplitDividerMark gripColorOnBand:band])) gripDrawn++;
@@ -563,7 +590,7 @@ int main(int argc, char **argv) { @autoreleasepool {
             Check(mark && !mark.isHidden && NSEqualRects(mark.frame, expected),
                   [NSString stringWithFormat:@"%@: the mark starts below the toolbar (%@, not %@)", kind, NSStringFromRect(mark.frame), NSStringFromRect(expected)]);
             // The rounded corners are just below the toolbar, and nothing of the band is under it.
-            NSColor *band = [TSSplitDividerMark bandColorBesideColors:@[NSColor.whiteColor, NSColor.whiteColor]];
+            NSColor *band = [TSSplitDividerMark bandColorBesideColors:@[NSColor.whiteColor, NSColor.whiteColor] inAppearance:window.effectiveAppearance];
             NSBitmapImageRep *bitmap = Snapshot(container);
             CGFloat below = NSMaxY(b) - top;
             Check(Same(Pixel(bitmap, container, NSMakePoint(NSMinX(b) - 1, below - 1)), band) &&
