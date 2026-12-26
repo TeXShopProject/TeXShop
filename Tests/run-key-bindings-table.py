@@ -12,8 +12,9 @@ import subprocess, sys, tempfile
 from source_tree import include_args
 root = Path(__file__).resolve().parents[1]
 source = root / 'Sources/Settings/TSKeyBindingsController.m'
+tokens = root / 'Sources/Editor/TSPlaceholderToken.m'  # the symbols; a fault is put in the file that has its text
 mutations = {
-    'line-break-not-a-token': ('@"#PASTE#", @"\\n", @"\\t", TSKeyBindingMark]', '@"#PASTE#", @"\\t", TSKeyBindingMark]', 'Symbols, line breaks and tabs are tokens'),
+    'line-break-not-a-token': ('@"#PASTE#", @"\\n", @"\\t", @"\\u2022"]', '@"#PASTE#", @"\\t", @"\\u2022"]', 'Symbols, line breaks and tabs are tokens'),
     'not-used-at-once': ('    [GlobalData sharedGlobalData].g_autocompletionDictionary = dictionary;\n', '', 'save a real line break and tab, at once'),
     'replacement-character-dropped': ('        } else if (value == nil) {', '        } else if (value == nil && NO) {', 'A pasted U+FFFC without an attachment is saved'),
     'rows-not-striped': ('    table.usesAlternatingRowBackgroundColors = YES;', '    table.usesAlternatingRowBackgroundColors = NO;', 'Neighboring rows have different backgrounds'),
@@ -31,13 +32,14 @@ mutations = {
     'box-read-after-editing': ('    BOOL checked = sender.state == NSControlStateValueOn;\n    NSTextField *field = [self editedField];\n    if (field && [self.tableView rowForView:field] == row) [self.tableView.window makeFirstResponder:self.tableView];\n', '    NSTextField *field = [self editedField];\n    if (field && [self.tableView rowForView:field] == row) [self.tableView.window makeFirstResponder:self.tableView];\n    BOOL checked = sender.state == NSControlStateValueOn;\n', 'Checking Paste while the output is edited'),
     'input-not-limited': ('    if (text.length == 0 || [text rangeOfComposedCharacterSequenceAtIndex:0].length == text.length) return;', '    return;', 'Typing in an input character keeps only the new character'),
 }
-def run(text):
+def run(text, symbols=None):
     with tempfile.TemporaryDirectory(prefix='texshop-key-bindings-') as tmp:
         tmp = Path(tmp); controller = tmp / 'TSKeyBindingsController.m'; controller.write_text(text)
+        token = tmp / 'TSPlaceholderToken.m'; token.write_text(symbols or tokens.read_text())
         binary = tmp / 'test'
         subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Werror', '-Wno-deprecated-declarations', '-mmacosx-version-min=14.6', '-DNSBeep=TSTestBeep',
                         '-include', str(root / 'Tests/KeyBindingsBeep.h'), '-framework', 'Cocoa', '-I', str(root / 'Tests'), *include_args(root),
-                        str(root / 'Tests/KeyBindingsTable.m'), str(controller), str(root / 'Sources/Editor/TSPlaceholderToken.m'), str(root / 'Sources/App/GlobalData.m'), str(root / 'Sources/App/globals.m'), str(root / 'Sources/Windows/TSListBottomBar.m'), '-o', str(binary)], check=True)
+                        str(root / 'Tests/KeyBindingsTable.m'), str(controller), str(token), str(root / 'Sources/App/GlobalData.m'), str(root / 'Sources/App/globals.m'), str(root / 'Sources/Windows/TSListBottomBar.m'), '-o', str(binary)], check=True)
         return subprocess.run([str(binary), str(root / 'Resources/TeXShop/Keyboard/autocompletion.plist')], capture_output=True, text=True, timeout=120)
 original = source.read_text()
 # The bundled key bindings: ¥ gives a backslash and is checked for pasting; every row checked for
@@ -54,7 +56,8 @@ result = run(original); print(result.stdout, end=''); print(result.stderr, end='
 assert result.returncode == 0, 'key binding list test failed'
 if '--mutations' in sys.argv:
     for name, (before, after, expected) in mutations.items():
-        assert original.count(before) == 1, name
-        result = run(original.replace(before, after))
+        symbols = tokens.read_text()
+        assert original.count(before) + symbols.count(before) == 1, name
+        result = run(original.replace(before, after), symbols.replace(before, after))
         assert result.returncode != 0 and expected in result.stderr, (name, result.stderr)
         print('DETECTED', name)
