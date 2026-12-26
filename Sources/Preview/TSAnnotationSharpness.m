@@ -48,12 +48,12 @@ static const CFIndex TSAnnotationBeforeDrawing = 1999000;
 
 + (CGFloat)scaleForPixelsPerPoint:(CGFloat)pixels area:(CGFloat)area
 {
-    CGFloat scale = 1;
-    while (scale < pixels && scale < 64)
-        scale *= 2;
+    // Exactly the resolution of the display: Core Animation makes a finer picture smaller
+    // without averaging its pixels, which leaves steps in the edges of letters and lines.
+    CGFloat scale = MIN(pixels, 64);
     while (scale > 1 && area * scale * scale > TSAnnotationMaximumPixels)
         scale /= 2;
-    return scale;
+    return MAX(scale, 1);
 }
 
 // The pieces PDFKit draws a page in: squares of 1024 pixels, whatever the magnification.

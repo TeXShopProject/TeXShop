@@ -20,6 +20,8 @@ MUTATIONS = {
     'magnification-ignored': ('view.scaleFactor * view.window.backingScaleFactor', 'view.window.backingScaleFactor'),
     'no-memory-bound': ('    while (scale > 1 && area * scale * scale > TSAnnotationMaximumPixels)\n        scale /= 2;\n', ''),
     'never-smaller-again': ('        if (picture.contentsScale == scale)\n', '        if (picture.contentsScale >= scale)\n'),
+    'finer-than-the-display': ('MIN(pixels, 64)', 'exp2(ceil(log2(MIN(pixels, 64))))'),
+    'below-one-pixel': ('    return MAX(scale, 1);\n', '    return scale;\n'),
     'page-tiles-too': (' && !TSIsPieceOfPage(sublayer)', ''),
     'form-fields-too': ('coarse && sublayer.contentsScale == 1 &&', 'coarse &&'),
     'observer-stays': ('    CFRunLoopObserverInvalidate(_observer);\n', ''),
@@ -59,13 +61,13 @@ static PDFAnnotation *Add(PDFPage *page, NSRect bounds, PDFAnnotationSubtype typ
     a.color = NSColor.greenColor; a.contents = @"text"; [page addAnnotation:a]; return a;
 }
 static CGFloat Expected(PDFView *view) {
-    CGFloat want = view.scaleFactor * view.window.backingScaleFactor, scale = 1; while (scale < want) scale *= 2; return scale;
+    CGFloat want = view.scaleFactor * view.window.backingScaleFactor, scale = MAX(want, 1); return scale;
 }
 static void CheckSharp(PDFView *view, NSUInteger atLeast, NSString *when) {
     NSArray<CALayer *> *layers = Shown(view);
     Check(layers.count >= atLeast, [NSString stringWithFormat:@"%@: %lu pictures of annotations", when, (unsigned long)layers.count]);
     for (CALayer *l in layers)
-        Check(l.contentsScale == Expected(view), [NSString stringWithFormat:@"%@: a picture has the resolution of the view (%.1f, expected %.1f)", when, l.contentsScale, Expected(view)]);
+        Check(fabs(l.contentsScale - Expected(view)) < 0.001, [NSString stringWithFormat:@"%@: a picture has the resolution of the view (%.2f, expected %.2f)", when, l.contentsScale, Expected(view)]);
 }
 int main(void) { @autoreleasepool {
     [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
@@ -110,8 +112,10 @@ int main(void) { @autoreleasepool {
     Check(tile.contentsScale == 1, @"a layer that is no annotation is left alone");
     Check(field.contentsScale == 4, @"a field of a form is left alone");
     Check(picture.contentsScale == Expected(view) && draws == 1, [NSString stringWithFormat:@"a picture is drawn again once in its new resolution (%.1f, %ld)", picture.contentsScale, (long)draws]);
+    Spin(0.2);
+    Check(draws == 1, @"it is not drawn again while the magnification stays");
     view.scaleFactor = 5.2; Spin(0.2);
-    Check(draws == 1, @"a small change of the magnification does not draw it again");
+    Check(fabs(picture.contentsScale - Expected(view)) < 0.001 && draws == 2, @"a small change of the magnification draws it again, exactly in the resolution of the display");
     [tile removeFromSuperlayer]; [picture removeFromSuperlayer]; [field removeFromSuperlayer];
     view.scaleFactor = 2;
     [view goToPage:[document pageAtIndex:0]]; Spin(0.3);
@@ -125,8 +129,8 @@ int main(void) { @autoreleasepool {
 
     // The memory: no more than the bound, and never less than PDFKit's own resolution.
     Check([TSAnnotationSharpness scaleForPixelsPerPoint:0.4 area:100] == 1, @"never below one pixel per point");
-    Check([TSAnnotationSharpness scaleForPixelsPerPoint:2 area:100] == 2, @"2 pixels per point");
-    Check([TSAnnotationSharpness scaleForPixelsPerPoint:5 area:100] == 8, @"the next power of two");
+    Check([TSAnnotationSharpness scaleForPixelsPerPoint:2.48 area:100] == 2.48, @"2.48 pixels per point");
+    Check([TSAnnotationSharpness scaleForPixelsPerPoint:5 area:100] == 5, @"no finer than the display");
     CGFloat bounded = [TSAnnotationSharpness scaleForPixelsPerPoint:16 area:600 * 800];
     Check(bounded == 4 && bounded * bounded * 600 * 800 <= 16 * 1024 * 1024, [NSString stringWithFormat:@"a picture of a whole page stays within the bound (%.0f)", bounded]);
     Check([TSAnnotationSharpness scaleForPixelsPerPoint:4 area:1e9] == 1, @"very many pictures keep PDFKit's resolution");
