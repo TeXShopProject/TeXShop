@@ -2396,7 +2396,7 @@ static BOOL TSIsCommentIcon(NSView *view)
         TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
         NSUInteger contentBefore = TSAnnotationContent([self document]);
         TSAnnotationToolName tool = [[self annotationToolMemory] toolOfAnnotation: _activeAnnotation];
-        [_activeAnnotation setColor: theColor];
+        TSAnnotationSetColor(_activeAnnotation, theColor);
         [[self annotationToolMemory] noteTrait: TSAnnotationToolColor ofAnnotation: _activeAnnotation tool: tool];
         [self noteAnnotationEdit];
         TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeColor, contentBefore);

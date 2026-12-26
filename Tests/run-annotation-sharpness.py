@@ -15,6 +15,8 @@ import tempfile
 root = pathlib.Path(__file__).resolve().parents[1]
 MUTATIONS = {
     'left-coarse': ('        picture.contentsScale = scale;\n', ''),
+    'fitted-to-its-size': ('        picture.contentsGravity = kCAGravityBottomLeft;\n', ''),
+    'between-two-pixels': ('TSAnnotationNudge = 0.1234567', 'TSAnnotationNudge = 0'),
     'not-drawn-again': ('        [picture setNeedsDisplay];\n', ''),
     'retina-ignored': ('view.scaleFactor * view.window.backingScaleFactor', 'view.scaleFactor'),
     'magnification-ignored': ('view.scaleFactor * view.window.backingScaleFactor', 'view.window.backingScaleFactor'),
@@ -66,6 +68,14 @@ static CGFloat Expected(PDFView *view) {
 static void CheckSharp(PDFView *view, NSUInteger atLeast, NSString *when) {
     NSArray<CALayer *> *layers = Shown(view);
     Check(layers.count >= atLeast, [NSString stringWithFormat:@"%@: %lu pictures of annotations", when, (unsigned long)layers.count]);
+    for (CALayer *l in layers)
+        Check([l.contentsGravity isEqual:kCAGravityBottomLeft], [NSString stringWithFormat:@"%@: a picture is shown pixel by pixel, not fitted to its size", when]);
+    // Moved by a part of a pixel, less than half of one, so that none lies between two pixels.
+    for (CALayer *l in layers) {
+        CGFloat x = l.contentsRect.origin.x * NSWidth(l.bounds) * l.contentsScale, y = l.contentsRect.origin.y * NSHeight(l.bounds) * l.contentsScale;
+        Check(x > 0.05 && x < 0.2 && y > 0.05 && y < 0.2 && NSEqualSizes(l.contentsRect.size, NSMakeSize(1, 1)),
+              [NSString stringWithFormat:@"%@: a picture lies between two pixels of the display (%.3f, %.3f)", when, x, y]);
+    }
     for (CALayer *l in layers)
         Check(fabs(l.contentsScale - Expected(view)) < 0.001, [NSString stringWithFormat:@"%@: a picture has the resolution of the view (%.2f, expected %.2f)", when, l.contentsScale, Expected(view)]);
 }

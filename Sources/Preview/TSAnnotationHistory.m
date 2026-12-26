@@ -28,7 +28,8 @@ static BOOL TSIsMarkup(PDFAnnotation *annotation)
 static BOOL TSHasInterior(PDFAnnotation *annotation)
 {
     NSString *type = annotation.type;
-    return [type isEqualToString:@"Square"] || [type isEqualToString:@"Circle"];
+    return [type isEqualToString:@"Square"] || [type isEqualToString:@"Circle"]
+        || [type isEqualToString:@"Line"]; // the head of an arrow
 }
 
 static BOOL TSIsFreeText(PDFAnnotation *annotation)

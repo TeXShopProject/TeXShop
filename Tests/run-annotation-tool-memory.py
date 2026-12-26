@@ -16,6 +16,11 @@ MUTATIONS = {
     'by-look-each-time': ('    if (tool != nil)\n        objc_setAssociatedObject', '    if (tool == nil)\n        objc_setAssociatedObject'),
     'any-line': ('TSIsArrowhead(annotation.endLineStyle) ? TSAnnotationToolArrow', 'YES ? TSAnnotationToolArrow'),
     'size-not-kept-in-range': ('@(MIN(MAX(font.pointSize, TSSmallestFontSize), TSLargestFontSize))', '@(font.pointSize)'),
+    'head-not-filled': ('        annotation.interiorColor = annotation.color;\n', '        (void)0;\n'),
+    'head-keeps-old-color': ('    if (filled)\n', '    if (filled && annotation == nil)\n'),
+    'fills-any-head': ('[annotation.type isEqualToString:@"Line"] && TSSameHue', '[annotation.type isEqualToString:@"Line"] || TSSameHue'),
+    'opacity-tells': ('i < 3; i++', 'i < 4; i++'),
+    'fills-shapes': ('[annotation.type isEqualToString:@"Line"] && TSSameHue', 'TSSameHue'),
     'any-opacity': ('    if (alpha < 0 || alpha > 1)\n        return nil;\n', ''),
     'trusts-settings': ('    if (components.count != 4)\n        return nil;\n', ''),
 }
@@ -99,6 +104,34 @@ int main(int argc, const char **argv) { @autoreleasepool {
     PDFAnnotation *plainLine = Make(PDFAnnotationSubtypeLine), *arrow = Make(PDFAnnotationSubtypeLine);
     arrow.endLineStyle = kPDFLineStyleClosedArrow;
     REQUIRE([memory toolOfAnnotation:plainLine] == nil && [[memory toolOfAnnotation:arrow] isEqualToString:TSAnnotationToolArrow]);
+
+    // The head of a new arrow is filled with its color, also the one last chosen, and stays so.
+    PDFAnnotation *drawn = Make(PDFAnnotationSubtypeLine);
+    drawn.endLineStyle = kPDFLineStyleClosedArrow;
+    drawn.color = NSColor.purpleColor;
+    [memory prepareNewAnnotation:drawn ofTool:TSAnnotationToolArrow];
+    REQUIRE([drawn.interiorColor isEqual:drawn.color]);
+    TSAnnotationSetColor(drawn, teal);
+    REQUIRE(Is(drawn.color, 0.1, 0.6, 0.7, 0.5) && Is(drawn.interiorColor, 0.1, 0.6, 0.7, 0.5));
+    [memory noteTrait:TSAnnotationToolColor ofAnnotation:drawn tool:TSAnnotationToolArrow];
+    PDFAnnotation *drawn2 = Make(PDFAnnotationSubtypeLine);
+    drawn2.color = NSColor.purpleColor;
+    [memory prepareNewAnnotation:drawn2 ofTool:TSAnnotationToolArrow];
+    REQUIRE(Is(drawn2.color, 0.1, 0.6, 0.7, 0.5) && Is(drawn2.interiorColor, 0.1, 0.6, 0.7, 0.5));
+    // A PDF may give the two colors another opacity.
+    drawn2.interiorColor = [teal colorWithAlphaComponent:1];
+    TSAnnotationSetColor(drawn2, NSColor.redColor);
+    REQUIRE(Is(drawn2.interiorColor, 1, 0, 0, 1));
+    // An empty head, one of another color, and the inside of a shape stay as they are.
+    TSAnnotationSetColor(arrow, NSColor.redColor);
+    REQUIRE(arrow.interiorColor == nil && Is(arrow.color, 1, 0, 0, 1));
+    arrow.interiorColor = NSColor.yellowColor;
+    TSAnnotationSetColor(arrow, NSColor.blueColor);
+    REQUIRE(Is(arrow.interiorColor, 1, 1, 0, 1));
+    PDFAnnotation *shape = Make(PDFAnnotationSubtypeSquare);
+    shape.color = shape.interiorColor = NSColor.yellowColor;
+    TSAnnotationSetColor(shape, NSColor.blueColor);
+    REQUIRE(Is(shape.interiorColor, 1, 1, 0, 1) && Is(shape.color, 0, 0, 1, 1));
 
     // A font larger than the memory takes is kept at the largest size.
     text.font = [NSFont fontWithName:@"Helvetica" size:300];
