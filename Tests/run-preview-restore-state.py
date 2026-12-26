@@ -38,6 +38,13 @@ MUTATIONS = {
     # #71 follow-up: a PDF opened by itself did not remember whether the drawer was out.
     'drawer-not-kept': ('window', '    NSInteger drawerState = [[(MyPDFKitView *)self.myPDFKitView drawer] state];', '    NSInteger drawerState = NSDrawerClosedState;'),
     'drawer-not-restored': ('window', '    if ([coder containsValueForKey:TSPreviewRestorationDrawerKey]) {', '    if (NO) {'),
+    # #122: the drawer came back as wide as at first, and with the outline instead of the annotations.
+    'drawer-width-not-kept': ('window', '    if (drawerWidth > 0)\n', '    if (NO)\n'),
+    'drawer-width-unbounded': ('window', 'MAX([first drawer].minContentSize.width, MIN(width, [first drawer].maxContentSize.width))', 'width'),
+    'drawer-pane-not-kept': ('window', 'encodeBool:first.drawerPanes.showsAnnotations', 'encodeBool:NO'),
+    'drawer-set-after-opening': ('window',
+        ['    [self restoreDrawerContentsWithCoder:coder];\n', '    [self restorePreviewStateWithCoder:coder];\n}'],
+        ['', '    [self restoreDrawerContentsWithCoder:coder];\n    [self restorePreviewStateWithCoder:coder];\n}']),
     # #71 follow-up: what the drawer shows of the outline after the next launch.
     'drawer-layout-not-kept': ('window', '    if (drawerState.count)\n', '    if (NO)\n'),
     'drawer-layout-not-restored': ('window', '        [one.outlineExpansion restoreState:drawerState];\n', ''),
@@ -108,6 +115,12 @@ def region(source, start_marker, end_marker):
     end_start = source.index(end_marker, start)
     return source[start:closing_brace(source, source.index('{', end_start))]
 
+# A source sets the width before it opens the drawer, too.
+document_source = (root / 'Sources/Document/TSDocument.m').read_text(encoding='latin1')
+restoring = method(document_source, '- (void)restoreStateWithCoder:(NSCoder *)coder')
+if not 0 < restoring.find('[self.pdfKitWindow restoreDrawerContentsWithCoder: coder];') < restoring.find('[self restoreDrawerOpen:'):
+    sys.exit('FAIL: a source does not restore the width of the drawer before it opens it')
+
 # The part: its state, place, popup, other view and rotation (MyPDFKitView.m).
 view_text = region(view_source, '// Restoring the Preview on the next launch of TeXShop, as macOS does', '- (void)previewStateChanged')
 # The product's own magnification and pinning, which the restoration goes through.
@@ -159,6 +172,13 @@ program = r'''
 @end
 #define TSDocument TestDocument
 
+// The panes of the drawer: only which one is shown matters here.
+@interface TestPanes : NSObject
+@property BOOL showsAnnotations;
+@end
+@implementation TestPanes
+@end
+
 @interface MyPDFKitView : PDFView {
 @public
     NSInteger pageStyle, firstPageStyle, resizeOption, totalRotation, scaleMag, mouseMode;
@@ -184,6 +204,7 @@ program = r'''
 @property BOOL oldUsed;
 @property (strong) TSOutlineExpansion *outlineExpansion;
 @property (strong) NSOutlineView *outlineToScroll;
+@property (strong) TestPanes *drawerPanes;
 @property NSInteger handlingLink, arrangements, contentWidthFits, activations, otherViewObserved;
 - (void)applyPreviewArrangement;
 - (void)becomeActiveView;
@@ -221,14 +242,17 @@ program = r'''
 #define TSPreviewWindow TestWindow
 static void TSSplitToggleItemsFollowSplit(void) {}
 
-// The outline drawer: only whether it is out matters here.
+// The outline drawer: whether it is out and how wide it is, with the limits of the nib.
 @interface TestDrawer : NSObject
 @property NSInteger state;
+@property NSSize contentSize, minContentSize, maxContentSize;
+@property CGFloat widthWhenOpened;
 - (void)open;
 - (void)close;
 @end
 @implementation TestDrawer
-- (void)open { self.state = NSDrawerOpenState; }
+- (instancetype)init { self = [super init]; _contentSize = NSMakeSize(200, 200); _minContentSize = NSMakeSize(50, 50); _maxContentSize = NSMakeSize(600, 400); return self; }
+- (void)open { self.state = NSDrawerOpenState; self.widthWhenOpened = self.contentSize.width; }
 - (void)close { self.state = NSDrawerClosedState; }
 @end
 static TestDrawer *drawerOf(MyPDFKitView *v) {
@@ -746,6 +770,31 @@ int main(void) { @autoreleasepool {
             [target restoreStateWithCoder:unarchiver(kept)]; pump();
             check((drawerOf((MyPDFKitView *)target.myPDFKitView).state == NSDrawerOpenState) == out.boolValue,
                   [NSString stringWithFormat:@"the drawer comes back %@", out.boolValue ? @"out" : @"in"]);
+        }
+        // Its width and its pane come back as well, both ways, whether it was out or not (#122).
+        for (NSArray<NSNumber *> *kind in @[@[@330, @YES, @YES, @330], @[@120, @NO, @YES, @120], @[@330, @YES, @NO, @330], @[@5000, @NO, @YES, @600], @[@10, @NO, @YES, @50]]) {
+            TestWindow *source = preview(pdf), *target = preview(pdf);
+            for (TestWindow *w in @[source, target]) {
+                w.restorationClass = [TestWindow class]; w.identifier = TSPreviewWindowRestorationIdentifier;
+                ((MyPDFKitView *)w.myPDFKitView).drawerPanes = [TestPanes new];
+            }
+            MyPDFKitView *from = (MyPDFKitView *)source.myPDFKitView, *to = (MyPDFKitView *)target.myPDFKitView;
+            drawerOf(from).contentSize = NSMakeSize(kind[0].doubleValue, 321);
+            from.drawerPanes.showsAnnotations = kind[1].boolValue; to.drawerPanes.showsAnnotations = !kind[1].boolValue;
+            if (kind[2].boolValue) [drawerOf(from) open];
+            NSData *kept = archive(^(NSKeyedArchiver *a) { [source encodeRestorableStateWithCoder:a]; });
+            [target restoreStateWithCoder:unarchiver(kept)]; pump();
+            check(NSEqualSizes(drawerOf(to).contentSize, NSMakeSize(kind[3].doubleValue, 200)),
+                  [NSString stringWithFormat:@"the drawer %@ wide comes back %@ wide (%@)", kind[0], kind[3], NSStringFromSize(drawerOf(to).contentSize)]);
+            check(!kind[2].boolValue || drawerOf(to).widthWhenOpened == kind[3].doubleValue, @"the drawer has its width before it opens");
+            check(to.drawerPanes.showsAnnotations == kind[1].boolValue, @"the drawer comes back with the same pane");
+        }
+        {   // A state saved by an earlier version leaves the drawer as it is.
+            TestWindow *target = preview(pdf);
+            MyPDFKitView *to = (MyPDFKitView *)target.myPDFKitView;
+            to.drawerPanes = [TestPanes new]; to.drawerPanes.showsAnnotations = YES;
+            [target restoreDrawerContentsWithCoder:unarchiver(archive(^(NSKeyedArchiver *a) { [a encodeBool:YES forKey:@"other"]; }))];
+            check(drawerOf(to).contentSize.width == 200 && to.drawerPanes.showsAnnotations, @"a state without the drawer changes nothing");
         }
     }
     {   // A popup away from its place, because its page is not shown in Single Page display, goes back to

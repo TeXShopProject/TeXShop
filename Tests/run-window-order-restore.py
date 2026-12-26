@@ -156,6 +156,7 @@ static BOOL atLeastSierra = YES;
 @property (readonly) BOOL orderedIn;
 - (void)encodePreviewStateWithCoder:(NSCoder *)coder;
 - (BOOL)restorePreviewStateWithCoder:(NSCoder *)coder;
+- (void)restoreDrawerContentsWithCoder:(NSCoder *)coder;
 @end
 @interface TestDocumentBase : NSDocument
 @end
@@ -186,6 +187,7 @@ CONSTANTS
 
 @implementation TSPreviewWindow
 - (void)encodePreviewStateWithCoder:(NSCoder *)coder { [calls addObject:@"encodePreviewState"]; }
+- (void)restoreDrawerContentsWithCoder:(NSCoder *)coder {}
 - (BOOL)restorePreviewStateWithCoder:(NSCoder *)coder { [calls addObject:@"restorePreviewState"]; return YES; }
 WINENCODE
 WINRESTORE
