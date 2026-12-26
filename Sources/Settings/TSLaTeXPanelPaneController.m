@@ -568,6 +568,11 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 		one.minWidth = ceil(one.headerCell.cellSize.width) + 12;
 		one.width = MAX([column[2] doubleValue], one.minWidth);
 		one.resizingMask = [column[0] isEqualToString:TSContentColumn] ? NSTableColumnAutoresizingMask : NSTableColumnUserResizingMask;
+		if ([column[0] isEqualToString:TSFrontColumn]) {
+			// Only a radio button: always as wide as it needs.
+			one.minWidth = one.maxWidth = one.width;
+			one.resizingMask = NSTableColumnNoResizing;
+		}
 		[table addTableColumn:one];
 	}
 	table.style = NSTableViewStyleFullWidth;
