@@ -49,12 +49,15 @@ static const CGFloat TSPanesControlBand = 34;
 
 - (void)setShowsAnnotations:(BOOL)shows
 {
+    BOOL changed = _showsAnnotations != shows;
     _showsAnnotations = shows;
     _control.selectedSegment = shows ? 1 : 0;
     for (NSView *view in _outlineViews)
         view.hidden = shows;
     _list.view.hidden = !shows;
     [self updateList];
+    if (changed && self.shownPaneChanged != nil)
+        self.shownPaneChanged();
 }
 
 - (void)setOpen:(BOOL)open

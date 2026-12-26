@@ -958,6 +958,7 @@ static void TSDocumentLetGo(void *context)
     if ([coder containsValueForKey:@"ForFullSplitWindow"])
         [self restoreUseOfFullSplitWindow: [coder decodeBoolForKey:@"ForFullSplitWindow"]];
 
+    [self.pdfKitWindow restoreDrawerContentsWithCoder: coder];
     if (atLeastSierra)
     {
         tabPreference = [SUD integerForKey:OpenAsTabsKey];

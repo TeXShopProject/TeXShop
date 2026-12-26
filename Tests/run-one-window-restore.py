@@ -54,7 +54,8 @@ drawer_text = method(source, DRAWER)
 assert source.count(CALL) == 1 and source.count(DRAWER_START) == 1
 start = source.index(CALL)
 drawer = source.index(DRAWER_START, start)
-assert source[start + len(CALL):drawer].strip() == '', 'the call no longer comes right before the drawer'
+assert source[start + len(CALL):drawer].strip() == '[self.pdfKitWindow restoreDrawerContentsWithCoder: coder];', \
+    'the call no longer comes right before the width of the drawer and the drawer'
 end = source.index('\n    }\n', drawer) + len('\n    }\n')
 restore_text = source[start:end]
 fragments = [('complete method: ' + MOVE, source, move_text), ('complete method: ' + DRAWER, source, drawer_text), ('statements: restoreStateWithCoder: (windows and drawer)', source, restore_text)]
@@ -113,6 +114,14 @@ static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAI
 }
 - (void)toggle:(id)sender { if (self.state == NSDrawerOpenState || self.state == NSDrawerOpeningState) [self close]; else [self open]; }
 - (void)setParent:(NSWindow *)window { if (self.state == NSDrawerClosedState) self.parentWindow = window; else self.waitingParent = window; }
+@end
+
+// The width and the pane of the drawer (#122) are checked in run-preview-restore-state.py.
+@interface NSWindow (DrawerContents)
+- (void)restoreDrawerContentsWithCoder:(NSCoder *)coder;
+@end
+@implementation NSWindow (DrawerContents)
+- (void)restoreDrawerContentsWithCoder:(NSCoder *)coder {}
 @end
 
 @interface TSDocument : NSObject {

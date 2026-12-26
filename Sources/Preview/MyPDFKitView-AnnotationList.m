@@ -51,8 +51,15 @@ NS_ASSUME_NONNULL_BEGIN
     };
     TSPreviewDrawerPanes *panes = [[TSPreviewDrawerPanes alloc] initWithContentView:content list:list];
     panes.open = _drawer.state == NSDrawerOpenState || _drawer.state == NSDrawerOpeningState;
+    // The pane shown and the width of the drawer are kept for the next launch (#122).
+    panes.shownPaneChanged = ^{
+        [weakSelf previewStateChanged];
+    };
+    panes.notedWidth = NSWidth(content.frame);
     self.drawerPanes = panes;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    content.postsFrameChangedNotifications = YES;
+    [center addObserver:self selector:@selector(annotationListDrawerDidResize:) name:NSViewFrameDidChangeNotification object:content];
     [center addObserver:self selector:@selector(annotationListDrawerWillOpen:) name:NSDrawerWillOpenNotification object:_drawer];
     [center addObserver:self selector:@selector(annotationListDrawerDidClose:) name:NSDrawerDidCloseNotification object:_drawer];
 }
@@ -60,6 +67,16 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)annotationListDrawerWillOpen:(NSNotification *)notification
 {
     self.drawerPanes.open = YES;
+}
+
+// The height follows the window and is not kept.
+- (void)annotationListDrawerDidResize:(NSNotification *)notification
+{
+    CGFloat width = NSWidth(_drawer.contentView.frame);
+    if (width == self.drawerPanes.notedWidth)
+        return;
+    self.drawerPanes.notedWidth = width;
+    [self previewStateChanged];
 }
 
 - (void)annotationListDrawerDidClose:(NSNotification *)notification
