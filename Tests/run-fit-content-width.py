@@ -87,6 +87,7 @@ program = r'''
 #import <PDFKit/PDFKit.h>
 #import "TestAppKitIsolation.h"
 #import "TSPreviewScrollerKeeper.h"
+#import "TSAnnotationSharpness.h"
 #import "TSPreviewAppearance.h"
 #import "TSPreviewHorizontalPosition.h"
 // Links found in the text have a test of their own (run-preview-detected-links.py).
@@ -868,7 +869,7 @@ with tempfile.TemporaryDirectory() as temp:
     build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
                             '-I', str(root / 'Tests'), *include_args(root), str(temp / 'test.m'),
                             str(root / 'Sources/Preview/TSContentWidth.m'), str(root / 'Sources/Preview/TSExternalPDFSnapshot.m'),
-                            str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
+                            str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Preview/TSAnnotationSharpness.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
     if build.returncode:
         broken('the probe did not compile: ' + build.stderr[-2000:])
     result = subprocess.run([str(temp / 'test')], capture_output=True, text=True, timeout=600)
