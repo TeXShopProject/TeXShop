@@ -59,7 +59,7 @@ press = view_source[start:view_source.index('    if (drawMark) {', start)] + '  
 MUTATIONS = {
     'drag-after-zoom': ('            [self endAnnotationDrag];\n        return;\n', '            ;\n        return;\n'),
     'keyboard-stays': ('        [[self window] makeFirstResponder: self];\n', ''),
-    'bottom-first': ('    for (i = numAnnotations - 1; i >= 0; i--)\n', '    for (i = 0; i < numAnnotations; i++)\n'),
+    'bottom-first': ('    for (i = numAnnotations - 1; newActiveAnnotation == NULL && i >= 0; i--)\n', '    for (i = 0; newActiveAnnotation == NULL && i < numAnnotations; i++)\n'),
     'popup-clicked': ('        if (! [self annotationCanBeSelected: [annotations objectAtIndex: i]])\n            continue;\n', ''),
     'tab-to-popup': ('            if ([self annotationCanBeSelected: [annotations objectAtIndex: index]])\n', '            if (YES)\n'),
     'open-popup-passed': ('(! [theAnnotation.type isEqualToString: @"Popup"] || theAnnotation.isOpen)', '! [theAnnotation.type isEqualToString: @"Popup"]'),
@@ -141,6 +141,7 @@ static void TSAnnotationReadStyledTexts(PDFPage *page) {}
     NSPoint _clickDelta;
     BOOL _mouseDownInAnnotation;
     BOOL _resizing;
+    BOOL _resizeLineUsingStart;
     TSAnnotationLook *_dragLook;
     NSUInteger _dragContent;
     PDFAnnotation *_dragAnnotation;
@@ -164,7 +165,7 @@ static void TSAnnotationReadStyledTexts(PDFPage *page) {}
 - (void)noteAnnotationEdit {}
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (BOOL)isPopup:(PDFAnnotation *)a { return [a.type isEqualToString:@"Text"]; }
-- (NSRect)lineEndRectFromBounds:(NSRect)bounds { return NSZeroRect; }
+- (BOOL)selectedArrowHasEndAtPoint:(NSPoint)point isStart:(BOOL *)isStart { return NO; }
 - (NSRect)resizeThumbForRect:(NSRect)rect rotation:(int)rotation { return NSZeroRect; }
 - (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}
