@@ -85,7 +85,10 @@ MUTATIONS = {
     'close-discards-text': ('TSDocument-AnnotationBar.m', '    [_annotationBar.textPopover commitBeforeSaving];\n    [self setAnnotationEditMode:NO];\n', '    [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n    [self setAnnotationEditMode:NO];\n'),
     'bar-spans-one-window': ('TSDocument-AnnotationBar.m',
         '    return side.window == [self fullSplitWindow] ? side : nil;\n', '    return nil;\n'),
-    'place-of-the-pane-kept': ('TSAnnotationBar.m', '    self.view.frame = NSMakeRect(0, 0, NSWidth(window.frame), TSAnnotationBarHeight);\n', ''),
+    'place-of-the-pane-kept': ('TSAnnotationBar.m', '    self.view.frame = NSMakeRect(0, 0, NSWidth(place ? place.bounds : window.frame), TSAnnotationBarHeight);\n', ''),
+    'width-set-before-title-bar': ('TSAnnotationBar.m',
+        '    [window addTitlebarAccessoryViewController:self];\n    // The title bar changes the width the view comes with by as much as the window was resized since\n    // the bar was last in it, so the view gets the width of its place only now that it is there.\n    NSView *place = self.view.superview;\n    self.view.frame = NSMakeRect(0, 0, NSWidth(place ? place.bounds : window.frame), TSAnnotationBarHeight);\n',
+        '    self.view.frame = NSMakeRect(0, 0, NSWidth(window.frame), TSAnnotationBarHeight);\n    [window addTitlebarAccessoryViewController:self];\n'),
     'no-pane-band': ('TSAnnotationBar.m', '    TSDocumentWindowSetPaneBand(pane, TSAnnotationBarHeight);\n', ''),
     'band-stays': ('TSAnnotationBar.m', '        TSDocumentWindowSetPaneBand(pane, 0);\n', ''),
     'narrow-pane-clips': ('TSAnnotationBar.m',
@@ -730,6 +733,21 @@ static void TestEditModeAndTargets(void) {
                previewInsetWithBar, after, NSHeight(barFrame)]);
         preview.styleMask &= ~NSWindowStyleMaskFullSizeContentView;
         TSPreviewViewDidLayout(first);
+    }
+
+    // The window resized while the bar is hidden: shown again, the bar is as wide as the window,
+    // and stays so when the window is resized with it.
+    for (NSNumber *shown in @[@600, @1400, @1000]) {
+        for (NSNumber *later in @[shown, @(shown.doubleValue + 150)]) {
+            NSRect sized = preview.frame; sized.size.width = later.doubleValue;
+            [preview setFrame:sized display:NO];
+            if (bar.attachedWindow == nil) [document showAnnotationBar];
+            [preview layoutIfNeeded];
+            CGFloat width = NSWidth(bar.view.frame), window = NSWidth(preview.frame);
+            Check(fabs(width - window) < 0.5 && fabs(NSMinX(bar.view.frame)) < 0.5 && bar.compact == (window < bar.fullWidth),
+                  [NSString stringWithFormat:@"shown again after a resize, the bar is as wide as the window (%.0f, window %.0f)", width, window]);
+        }
+        [document hideAnnotationBar];
     }
 
     // A narrow window gets wider when the bar is shown.
