@@ -5,7 +5,62 @@
 <link rel="stylesheet" href="style.css"><link rel="icon" href="assets/texshop.png"></head><body>
 <header class="subpage-header"><a class="site-brand" href="en.html"><img src="assets/texshop.png" width="36" height="36" alt=""><span>TeXShop</span></a><nav aria-label="Navigation"><span class="languages"><span lang="en" aria-current="page">English</span><span aria-hidden="true"> / </span><a href="release-notes-ja.html" lang="ja">日本語</a></span><a class="whats-new-nav" href="whats-new.html">What’s New in TeXShop 6</a><a href="downloads.html">Downloads</a><a href="contact.html">Contact</a><a class="github-link" href="@@CONTACT_URL@@" aria-label="GitHub" title="TeXShop on GitHub"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg></a><a class="history-archive" href="archive/index.html">History Archive</a><a class="previous-site" href="https://pages.uoregon.edu/koch/texshop/">Previous website</a></nav></header>
 <main class="archive-content release-notes"><h1>Release Notes</h1>
-<nav class="release-notes-contents" aria-label="Contents"><ul><li><a href="#v6.01">TeXShop 6.01</a><ul><li><a href="#v6.01-main-changes">Main changes</a></li><li><a href="#v6.01-latex-panel">LaTeX Panel</a></li><li><a href="#v6.01-preview">Preview</a></li><li><a href="#v6.01-toolbar">Toolbar</a></li><li><a href="#v6.01-macros">Macros</a></li><li><a href="#v6.01-source">Source</a></li><li><a href="#v6.01-console">Console</a></li><li><a href="#v6.01-changes-in-behavior-from-earlier-versions">Changes in behavior from earlier versions</a></li><li><a href="#v6.01-fixes-preview">Fixes: preview</a></li><li><a href="#v6.01-fixes-keyboard-shortcuts">Fixes: keyboard shortcuts</a></li><li><a href="#v6.01-fixes-macros">Fixes: macros</a></li><li><a href="#v6.01-fixes-programs">Fixes: typesetting and external programs</a></li><li><a href="#v6.01-bundled-tools">Bundled tools</a></li></ul></li><li><a href="#v6.00">TeXShop 6.00</a><ul><li><a href="#v6.00-main-changes">Main changes</a></li><li><a href="#v6.00-advanced-find-panel">Advanced Find panel</a></li><li><a href="#v6.00-latex-aware-spell-checking">LaTeX-aware spell checking</a></li><li><a href="#v6.00-preview">Preview</a></li><li><a href="#v6.00-editing">Editing</a></li><li><a href="#v6.00-settings-window">Settings window</a></li><li><a href="#v6.00-app-icon-and-appearance">App icon and appearance</a></li><li><a href="#v6.00-changes-in-behavior-from-earlier-versions">Changes in behavior from earlier versions</a></li><li><a href="#v6.00-fixes-typesetting-and-the-console">Fixes: typesetting and the console</a></li><li><a href="#v6.00-fixes-preview">Fixes: preview</a></li><li><a href="#v6.00-fixes-opening-and-saving-documents">Fixes: opening and saving documents</a></li><li><a href="#v6.00-fixes-editing-and-other">Fixes: editing and other</a></li><li><a href="#v6.00-manual-help-and-bundled-tools">Manual, help and bundled tools</a></li></ul></li><li><a href="#v5.59">TeXShop 5.59</a></li></ul></nav>
+<nav class="release-notes-contents" aria-label="Contents"><ul><li><a href="#v6.02">TeXShop 6.02</a><ul><li><a href="#v6.02-main-changes">Main changes</a></li><li><a href="#v6.02-app-icon">App icon</a></li><li><a href="#v6.02-annotations">Annotations</a></li><li><a href="#v6.02-latex-panel">LaTeX Panel</a></li><li><a href="#v6.02-macro-editor">Macro Editor</a></li><li><a href="#v6.02-fixes-annotations">Fixes: annotations</a></li><li><a href="#v6.02-fixes-preview">Fixes: preview</a></li><li><a href="#v6.02-fixes-editor">Fixes: editor</a></li></ul></li><li><a href="#v6.01">TeXShop 6.01</a><ul><li><a href="#v6.01-main-changes">Main changes</a></li><li><a href="#v6.01-latex-panel">LaTeX Panel</a></li><li><a href="#v6.01-preview">Preview</a></li><li><a href="#v6.01-toolbar">Toolbar</a></li><li><a href="#v6.01-macros">Macros</a></li><li><a href="#v6.01-source">Source</a></li><li><a href="#v6.01-console">Console</a></li><li><a href="#v6.01-changes-in-behavior-from-earlier-versions">Changes in behavior from earlier versions</a></li><li><a href="#v6.01-fixes-preview">Fixes: preview</a></li><li><a href="#v6.01-fixes-keyboard-shortcuts">Fixes: keyboard shortcuts</a></li><li><a href="#v6.01-fixes-macros">Fixes: macros</a></li><li><a href="#v6.01-fixes-programs">Fixes: typesetting and external programs</a></li><li><a href="#v6.01-bundled-tools">Bundled tools</a></li></ul></li><li><a href="#v6.00">TeXShop 6.00</a><ul><li><a href="#v6.00-main-changes">Main changes</a></li><li><a href="#v6.00-advanced-find-panel">Advanced Find panel</a></li><li><a href="#v6.00-latex-aware-spell-checking">LaTeX-aware spell checking</a></li><li><a href="#v6.00-preview">Preview</a></li><li><a href="#v6.00-editing">Editing</a></li><li><a href="#v6.00-settings-window">Settings window</a></li><li><a href="#v6.00-app-icon-and-appearance">App icon and appearance</a></li><li><a href="#v6.00-changes-in-behavior-from-earlier-versions">Changes in behavior from earlier versions</a></li><li><a href="#v6.00-fixes-typesetting-and-the-console">Fixes: typesetting and the console</a></li><li><a href="#v6.00-fixes-preview">Fixes: preview</a></li><li><a href="#v6.00-fixes-opening-and-saving-documents">Fixes: opening and saving documents</a></li><li><a href="#v6.00-fixes-editing-and-other">Fixes: editing and other</a></li><li><a href="#v6.00-manual-help-and-bundled-tools">Manual, help and bundled tools</a></li></ul></li><li><a href="#v5.59">TeXShop 5.59</a></li></ul></nav>
+<article id="v6.02"><h2>TeXShop 6.02</h2><p class="release-date">In preparation · <a href="https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.1">Try beta 1</a></p>
+<h3 id="v6.02-main-changes">Main changes</h3>
+<ul>
+<li><strong>App icon:</strong> a new Liquid Glass app icon, with its own look for the dark, clear and tinted styles of macOS.</li>
+<li><strong>Annotations:</strong> the drawer of the Preview now lists the annotations of the PDF, comments are written in a larger field, and annotations can be saved automatically.</li>
+<li><strong>Custom page:</strong> a page for buttons of your own can be added to the LaTeX Panel.</li>
+</ul>
+<h3 id="v6.02-app-icon">App icon</h3>
+<ul>
+<li>Added a new app icon for Liquid Glass. In <code>Settings › General</code>, the Dock icon can be set to one of seven other colors, or to the icon of TeXShop 6.00 and 6.01. Contributed by <a href="https://github.com/tylermixa">tylermixa</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/121">#121</a>).</li>
+</ul>
+<h3 id="v6.02-annotations">Annotations</h3>
+<ul>
+<li>Added a list of the annotations of the PDF to the drawer of the Preview. Choose an annotation to go to it. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/123">#123</a>).</li>
+<li>Popup annotations and the comments of highlights, underlines and strikethroughs are now displayed and edited in a larger field. Its font can be changed in <code>Settings › Preview</code> and its colors in <code>Settings › Themes</code>. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/123">#123</a>).</li>
+<li>Double-clicking a text, popup or comment in <code>Edit Mode</code> now opens its text for editing.</li>
+<li>Both ends of an arrow annotation can now be dragged in <code>Edit Mode</code>.</li>
+<li>The annotation tools now remember the last color used, and the text tools the last font. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/123">#123</a>).</li>
+<li>Annotations are now saved automatically after a PDF has been saved with <code>Save Annotations…</code> and <code>All Pages</code>. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/123">#123</a>).</li>
+<li>For a PDF such as <code>Fourier-Annotated.pdf</code>, <code>Save Annotations…</code> now proposes a numbered name such as <code>Fourier-Annotated-2.pdf</code>. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/123">#123</a>).</li>
+<li>The Preview now keeps your place when the annotation toolbar is shown or hidden. Suggested by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/123">#123</a>).</li>
+</ul>
+<h3 id="v6.02-latex-panel">LaTeX Panel</h3>
+<ul>
+<li>Added a <code>Custom</code> page to the LaTeX Panel in <code>Settings › LaTeX Panel</code>, for buttons of your own. The page can be exported to a file and loaded from one, and a page of buttons for plain TeX is included.</li>
+</ul>
+<h3 id="v6.02-macro-editor">Macro Editor</h3>
+<ul>
+<li>The <code>Try It</code> area of the Macro Editor can now be enlarged by dragging the line above it.</li>
+</ul>
+<h3 id="v6.02-fixes-annotations">Fixes: annotations</h3>
+<ul>
+<li>Fixed an issue where the Preview scrolled to the top of the first page when <code>Edit Mode</code> was turned on for the first time. Reported by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/123">#123</a>).</li>
+<li>Fixed an issue where <code>Show Colors</code>, <code>Show Fonts</code> and <code>Edit Text…</code> in the annotation toolbar looked disabled when they were available. Reported by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/123">#123</a>).</li>
+<li>Fixed an issue where annotations were displayed at a low resolution.</li>
+<li>Fixed an issue where there were small gaps in the heads of arrow annotations.</li>
+<li>Fixed an issue where an arrow annotation pointing left or down jumped when it was dragged.</li>
+<li>Fixed an issue where the buttons in the annotation toolbar disappeared when <code>Use One Window</code> was turned off.</li>
+<li>Fixed an issue where Delete and Undo did not work on an annotation clicked while the insertion point was in a text field such as the search field.</li>
+<li>Fixed an issue where pages with only handwriting or stamps were missing from a PDF saved with <code>Save Annotations…</code> when <code>All Pages</code> was off.</li>
+<li>Fixed an issue where a PDF could be lost when <code>Save Annotations…</code> replaced it on a disk without enough free space.</li>
+</ul>
+<h3 id="v6.02-fixes-preview">Fixes: preview</h3>
+<ul>
+<li>Fixed an issue where the drawer disappeared immediately in full screen. The drawer can also be resized in full screen by dragging its edge. Reported by <a href="https://github.com/Uwe-Schmock">Uwe Schmock</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/122">#122</a>).</li>
+<li>Fixed an issue where TeXShop could crash when the pointer was over the Preview. Reported by Justin C. Walker.</li>
+<li>Fixed an issue where the divider between the source and the Preview stood out as a light strip in Dark Mode when both were light. Reported by <a href="https://github.com/xyh-cosmo">xyh-cosmo</a> (<a href="https://github.com/TeXShopProject/TeXShop/issues/124">#124</a>).</li>
+</ul>
+<h3 id="v6.02-fixes-editor">Fixes: editor</h3>
+<ul>
+<li>Fixed an issue where undoing an insertion from the LaTeX Panel or a macro could crash TeXShop.</li>
+<li>Fixed an issue where the <code>+</code> and <code>−</code> buttons overlapped the list of shapes in <code>Settings › LaTeX Panel</code>.</li>
+<li>Fixed an issue where an extra frame was displayed around the <code>Try It</code> area of the Macro Editor.</li>
+</ul>
+</article>
 <article id="v6.01"><h2>TeXShop 6.01</h2><p class="release-date">Released: <time datetime="2026-12-24">December 24, 2026</time></p>
 <h3 id="v6.01-main-changes">Main changes</h3>
 <ul>
