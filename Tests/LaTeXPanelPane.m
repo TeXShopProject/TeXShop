@@ -493,9 +493,9 @@ static void CheckPanel(NSString *nib)
 	// The columns of the shapes: dragged wider and narrower, never moved, and the list never wider than its frame.
 	NSTableView *shapes = pane.shapeTable;
 	NSTableColumn *front = shapes.tableColumns[0], *display = shapes.tableColumns[1];
-	Check(!shapes.allowsColumnReordering && (front.resizingMask & NSTableColumnUserResizingMask) && (display.resizingMask & NSTableColumnUserResizingMask) && display.maxWidth > 300 &&
+	Check(!shapes.allowsColumnReordering && front.resizingMask == NSTableColumnNoResizing && front.minWidth == front.width && front.maxWidth == front.width && (display.resizingMask & NSTableColumnUserResizingMask) && display.maxWidth > 300 &&
 		  [shapes.autosaveName isEqualToString:@"SettingsLaTeXPanelShapes"] && shapes.autosaveTableColumns && NSWidth(shapes.frame) <= NSWidth(shapes.enclosingScrollView.contentView.bounds) + 0.5,
-		  @"The widths of the columns of the shapes can be dragged and are kept, and the columns stay in their order");
+		  @"The width of Display can be dragged and is kept, Front has one width, and the columns stay in their order");
 	SettingsStandIn *settings = [SettingsStandIn new];
 	settings.pane = pane;
 	settings.asked = [NSMutableArray array];

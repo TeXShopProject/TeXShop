@@ -64,5 +64,14 @@ int main(void) { @autoreleasepool {
     NSTableView *wide = List(900), *narrow = List(400);
     Check(fabs(Width(wide, 0) - 170) < 1 && Fits(wide) && Width(wide, 1) > 600, @"In a wider window the last column takes the rest");
     Check(fabs(Width(narrow, 0) - 170) < 1 && Fits(narrow), @"In a narrower window the last column gives way and the list fits");
+    // A column given one width since: the wider one kept for it is not used.
+    NSTableView *fixed = [NSTableView new];
+    for (NSString *name in @[@"name", @"text"]) [fixed addTableColumn:[[NSTableColumn alloc] initWithIdentifier:name]];
+    fixed.tableColumns[0].width = 80;
+    fixed.tableColumns[0].minWidth = fixed.tableColumns[0].maxWidth = 80;
+    NSScrollView *scroll = [NSScrollView new];
+    scroll.documentView = fixed;
+    TSKeepTableColumns(fixed, @"Test");
+    Check(Width(fixed, 0) == 80, @"A column of one width keeps it whatever width was kept before");
     return failures ? 1 : 0;
 }}
