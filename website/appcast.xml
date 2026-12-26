@@ -3,6 +3,50 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <item>
+      <title>TeXShop 6.02 beta-1</title>
+      <pubDate>Sat, 26 Dec 2026 15:01:19 +0000</pubDate>
+      <sparkle:version>4961</sparkle:version>
+      <sparkle:shortVersionString>6.02 beta-1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
+      <sparkle:channel>prerelease</sparkle:channel>
+      <description xml:lang="en" sparkle:format="markdown">This is the first **beta** of TeXShop 6.02, for testing before the release. TeXShop 6.01 remains the current release. Please keep a copy of 6.01 if you depend on TeXShop for daily work.
+
+## Installation
+
+If you use TeXShop 6.01 with `Settings › Updates` → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.02-beta.1.zip`, extract it, and copy `TeXShop.app` to Applications (replacing 6.01), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
+
+## Changes since 6.01
+
+- Added a new app icon for Liquid Glass. In `Settings › General`, the Dock icon can be set to one of seven other colors, or to the icon of TeXShop 6.00 and 6.01. Contributed by [tylermixa](https://github.com/tylermixa) ([#121](https://github.com/TeXShopProject/TeXShop/issues/121)).
+- Added a list of the annotations of the PDF to the drawer of the Preview. Choose an annotation to go to it. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
+- Popup annotations and the comments of highlights, underlines and strikethroughs are now displayed and edited in a larger field. Its font can be changed in `Settings › Preview` and its colors in `Settings › Themes`. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
+- Double-clicking a text, popup or comment in `Edit Mode` now opens its text for editing.
+- Both ends of an arrow annotation can now be dragged in `Edit Mode`.
+- The annotation tools now remember the last color used, and the text tools the last font. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
+- Annotations are now saved automatically after a PDF has been saved with `Save Annotations…` and `All Pages`. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
+- For a PDF such as `Fourier-Annotated.pdf`, `Save Annotations…` now proposes a numbered name such as `Fourier-Annotated-2.pdf`. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
+- The Preview now keeps your place when the annotation toolbar is shown or hidden. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
+- Added a `Custom` page to the LaTeX Panel in `Settings › LaTeX Panel`, for buttons of your own. The page can be exported to a file and loaded from one, and a page of buttons for plain TeX is included.
+- The `Try It` area of the Macro Editor can now be enlarged by dragging the line above it.
+- Fixed an issue where the Preview scrolled to the top of the first page when `Edit Mode` was turned on for the first time. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
+- Fixed an issue where `Show Colors`, `Show Fonts` and `Edit Text…` in the annotation toolbar looked disabled when they were available. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
+- Fixed an issue where annotations were displayed at a low resolution.
+- Fixed an issue where there were small gaps in the heads of arrow annotations.
+- Fixed an issue where an arrow annotation pointing left or down jumped when it was dragged.
+- Fixed an issue where the buttons in the annotation toolbar disappeared when `Use One Window` was turned off.
+- Fixed an issue where Delete and Undo did not work on an annotation clicked while the insertion point was in a text field such as the search field.
+- Fixed an issue where pages with only handwriting or stamps were missing from a PDF saved with `Save Annotations…` when `All Pages` was off.
+- Fixed an issue where a PDF could be lost when `Save Annotations…` replaced it on a disk without enough free space.
+- Fixed an issue where the drawer disappeared immediately in full screen. The drawer can also be resized in full screen by dragging its edge. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#122](https://github.com/TeXShopProject/TeXShop/issues/122)).
+- Fixed an issue where TeXShop could crash when the pointer was over the Preview. Reported by Justin C. Walker.
+- Fixed an issue where the divider between the source and the Preview stood out as a light strip in Dark Mode when both were light. Reported by [xyh-cosmo](https://github.com/xyh-cosmo) ([#124](https://github.com/TeXShopProject/TeXShop/issues/124)).
+- Fixed an issue where undoing an insertion from the LaTeX Panel or a macro could crash TeXShop.
+- Fixed an issue where the `+` and `−` buttons overlapped the list of shapes in `Settings › LaTeX Panel`.
+- Fixed an issue where an extra frame was displayed around the `Try It` area of the Macro Editor.</description>
+      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.1</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.1/TeXShop-6.02-beta.1.zip" length="95606282" type="application/octet-stream" sparkle:edSignature="2aJZvStWF3ECwA0Tb+8B6dPsrwZoS3YO11XHES2SniJfory6+yeMyBQSey6yKEhWoNLb/CqXkZdYwcOXwQPmCQ=="></enclosure>
+    </item>
+    <item>
       <title>TeXShop 6.01</title>
       <pubDate>Wed, 23 Dec 2026 18:07:31 +0000</pubDate>
       <sparkle:version>4811</sparkle:version>
@@ -588,6 +632,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい設定画面、LaTeX
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: NaQQF454/4VG/r/bcM6o06HRrI4OgEBrObEonrIac/KfioFTcTW1M+JqhMc0Nqolw3buhin4TbdWklZ3TFfDBA==
-length: 79207
+edSignature: oQf9Bm5Xp0S97gLGCtBRxgU2+QvMxWGcvV3XVPyEiOGVMcSy1Tp61kR2wUHhVEZC7a621yE9iOt8RJmntbMMDA==
+length: 85211
 -->
