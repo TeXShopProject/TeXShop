@@ -55,6 +55,7 @@ MUTATIONS = {
     'whole-view': ('    NSRect seen = NSIntersectionRect(self.bounds, self.safeAreaRect);\n', '    NSRect seen = self.bounds;\n'),
     'gaps-missed': ('                [columns addObject: @(x)];\n', '                ;\n'),
     'rounding-ignored': ('    return fabs(a - b) < distance - 1e-6;\n', '    return fabs(a - b) < distance + 0.01;\n'),
+    'rounding-too-wide': ('    return fabs(a - b) < distance - 1e-6;\n', '    return fabs(a - b) < distance - 0.001;\n'),
     'small-step-first': ('corners, TSNewAnnotationStep, NSMakeSize(dx, dy))\n', 'corners, TSSameCornerDistance, NSMakeSize(dx, dy))\n'),
     'whole-steps-only': ('\n        ?: TSNearestFreeCorner(corner, area, corners, TSSameCornerDistance, NSMakeSize(dx, dy))', ''),
     'no-reflect': ('            [self selectAnnotation: theAnnotation];\n            [self reflectFont];\n',
@@ -64,7 +65,7 @@ mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.arg
 if mutation:
     old, new = MUTATIONS[mutation]
     expected = 1 if mutation in ('fixed-place', 'shown-page', 'not-inside', 'whole-view', 'no-shrink', 'small-note') else 8
-    if mutation in ('edit-not-noted', 'gaps-missed', 'rounding-ignored', 'small-step-first', 'whole-steps-only'):
+    if mutation in ('edit-not-noted', 'gaps-missed', 'rounding-ignored', 'rounding-too-wide', 'small-step-first', 'whole-steps-only'):
         assert put.count(old) == 1, (mutation, put.count(old))
         put = put.replace(old, new)
     else:
@@ -349,6 +350,14 @@ int main(void) { @autoreleasepool {
             Check(fabs(NSMinX(aside) - strip.pointValue.y) < 0.02 && NSMinY(aside) == 0 && NSMaxX(aside) <= NSMaxX(lowBox) + 1e-6,
                   [NSString stringWithFormat:@"on a page %g wide the new annotation goes to %g (%@)", strip.pointValue.x, strip.pointValue.y, NSStringFromRect(aside)]);
         }
+        // A hair less than the distance is not enough.
+        PDFDocument *hairDocument = [PDFDocument new];
+        PDFPage *hairPage = [PDFPage new];
+        [hairPage setBounds:NSMakeRect(0, 0, 112, 100) forBox:kPDFDisplayBoxMediaBox]; [hairPage setBounds:NSMakeRect(0, 0, 112, 100) forBox:kPDFDisplayBoxCropBox];
+        [hairDocument insertPage:hairPage atIndex:0];
+        [hairPage addAnnotation:[[PDFAnnotation alloc] initWithBounds:NSMakeRect(0.0005, 0, 100, 100) forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+        NSRect hairPlace = [seen boundsClearOfAnnotations:NSMakeRect(4, 0, 100, 100) onPage:hairPage];
+        Check(fabs(NSMinX(hairPlace) - 4.0005) < 1e-4, [NSString stringWithFormat:@"3.9995 points beside another is the same place (%.5f)", NSMinX(hairPlace)]);
         // A tall page with hundreds of annotations on it does not take long.
         PDFDocument *tallDocument = [PDFDocument new];
         PDFPage *tall = [PDFPage new];
