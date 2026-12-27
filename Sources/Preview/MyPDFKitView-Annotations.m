@@ -2701,10 +2701,16 @@ static BOOL TSAnnotationMarksText(PDFAnnotation *annotation)
 // An annotation that starts at the same corner would hide the new one, or be hidden by it.
 static const CGFloat TSSameCornerDistance = 4;
 
+// Nearer than the distance; just that far, give or take the rounding, is far enough.
+static BOOL TSIsNearer(CGFloat a, CGFloat b, CGFloat distance)
+{
+    return fabs(a - b) < distance - 0.001;
+}
+
 static BOOL TSCornerIsFree(NSPoint corner, NSArray<NSValue *> *corners, CGFloat distance)
 {
     for (NSValue *other in corners)
-        if (fabs(other.pointValue.x - corner.x) < distance && fabs(other.pointValue.y - corner.y) < distance)
+        if (TSIsNearer(other.pointValue.x, corner.x, distance) && TSIsNearer(other.pointValue.y, corner.y, distance))
             return NO;
     return YES;
 }
@@ -2714,12 +2720,11 @@ static BOOL TSCornerIsFree(NSPoint corner, NSArray<NSValue *> *corners, CGFloat 
 // from another one, so the places to try follow from the other corners. corners: sorted by y. way: the direction taken when two are as near.
 static NSValue *TSNearestFreeCorner(NSPoint from, NSRect area, NSArray<NSValue *> *corners, CGFloat distance, NSSize way)
 {
-    static const CGFloat beyond = 0.01;     // past the rounding
     NSMutableSet<NSNumber *> *columns = [NSMutableSet setWithObjects: @(from.x), nil];
     for (NSValue *other in corners)
         for (NSNumber *side in @[@(-1), @1])
         {
-            CGFloat x = other.pointValue.x + side.doubleValue * (distance + beyond);
+            CGFloat x = other.pointValue.x + side.doubleValue * distance;
             if (x >= NSMinX(area) && x <= NSMaxX(area))
                 [columns addObject: @(x)];
         }
@@ -2739,11 +2744,11 @@ static NSValue *TSNearestFreeCorner(NSPoint from, NSRect area, NSArray<NSValue *
         // The first free place up and down this column.
         CGFloat up = from.y, down = from.y;
         for (NSValue *other in corners)
-            if (fabs(other.pointValue.x - x) < distance && fabs(other.pointValue.y - up) < distance)
-                up = other.pointValue.y + distance + beyond;
+            if (TSIsNearer(other.pointValue.x, x, distance) && TSIsNearer(other.pointValue.y, up, distance))
+                up = other.pointValue.y + distance;
         for (NSValue *other in corners.reverseObjectEnumerator)
-            if (fabs(other.pointValue.x - x) < distance && fabs(other.pointValue.y - down) < distance)
-                down = other.pointValue.y - distance - beyond;
+            if (TSIsNearer(other.pointValue.x, x, distance) && TSIsNearer(other.pointValue.y, down, distance))
+                down = other.pointValue.y - distance;
         for (NSNumber *y in way.height > 0 ? @[@(up), @(down)] : @[@(down), @(up)])
         {
             CGFloat length = hypot(x - from.x, y.doubleValue - from.y);

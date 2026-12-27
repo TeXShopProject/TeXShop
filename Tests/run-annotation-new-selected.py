@@ -54,6 +54,8 @@ MUTATIONS = {
                    '        theBounds.size.width = 20.0; theBounds.size.height = 20.0;\n        theBounds = [self boundsForNewAnnotationOfSize:'),
     'whole-view': ('    NSRect seen = NSIntersectionRect(self.bounds, self.safeAreaRect);\n', '    NSRect seen = self.bounds;\n'),
     'gaps-missed': ('                [columns addObject: @(x)];\n', '                ;\n'),
+    'rounding-ignored': ('    return fabs(a - b) < distance - 0.001;\n', '    return fabs(a - b) < distance + 0.01;\n'),
+    'small-step-first': ('corners, TSNewAnnotationStep, NSMakeSize(dx, dy))\n', 'corners, TSSameCornerDistance, NSMakeSize(dx, dy))\n'),
     'whole-steps-only': ('\n        ?: TSNearestFreeCorner(corner, area, corners, TSSameCornerDistance, NSMakeSize(dx, dy))', ''),
     'no-reflect': ('            [self selectAnnotation: theAnnotation];\n            [self reflectFont];\n',
                    '            [self selectAnnotation: theAnnotation];\n'),
@@ -62,7 +64,7 @@ mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.arg
 if mutation:
     old, new = MUTATIONS[mutation]
     expected = 1 if mutation in ('fixed-place', 'shown-page', 'not-inside', 'whole-view', 'no-shrink', 'small-note') else 8
-    if mutation in ('edit-not-noted', 'gaps-missed', 'whole-steps-only'):
+    if mutation in ('edit-not-noted', 'gaps-missed', 'rounding-ignored', 'small-step-first', 'whole-steps-only'):
         assert put.count(old) == 1, (mutation, put.count(old))
         put = put.replace(old, new)
     else:
@@ -323,7 +325,7 @@ int main(void) { @autoreleasepool {
                 NSRect place = [seen boundsClearOfAnnotations:wanted onPage:tight];
                 BOOL taken = NO;
                 for (PDFAnnotation *o in tight.annotations)
-                    if (fabs(NSMinX(o.bounds) - NSMinX(place)) < 4 && fabs(NSMinY(o.bounds) - NSMinY(place)) < 4) taken = YES;
+                    if (fabs(NSMinX(o.bounds) - NSMinX(place)) < 3.99 && fabs(NSMinY(o.bounds) - NSMinY(place)) < 3.99) taken = YES;
                 Check(NSContainsRect(NSInsetRect(tightBox, -0.001, -0.001), place), @"a new annotation stays on a page with little room");
                 Check(!(taken && room), [NSString stringWithFormat:@"a free place on a page of %gx%g with %d annotations is used", width, height, i]);
                 if (!room) break;
@@ -331,6 +333,19 @@ int main(void) { @autoreleasepool {
                 if (i % 2) place.origin = NSMakePoint(NSMinX(tightBox) + (random() % 1000) / 1000.0 * (width - 100), NSMinY(tightBox) + (random() % 1000) / 1000.0 * (height - 100));
                 [tight addAnnotation:[[PDFAnnotation alloc] initWithBounds:place forType:PDFAnnotationSubtypeSquare withProperties:nil]];
             }
+        }
+        // Room of just the distance is used, and a whole step where there is room for one. (width, wanted x)
+        for (NSValue *strip in @[[NSValue valueWithPoint:NSMakePoint(104.0078, 4.0078)], [NSValue valueWithPoint:NSMakePoint(104, 4)],
+                                 [NSValue valueWithPoint:NSMakePoint(112.0078, 12)], [NSValue valueWithPoint:NSMakePoint(112, 12)], [NSValue valueWithPoint:NSMakePoint(125, 12)]]) {
+            PDFDocument *stripDocument = [PDFDocument new];
+            PDFPage *low = [PDFPage new];
+            NSRect lowBox = NSMakeRect(0, 0, strip.pointValue.x, 100);
+            [low setBounds:lowBox forBox:kPDFDisplayBoxMediaBox]; [low setBounds:lowBox forBox:kPDFDisplayBoxCropBox];
+            [stripDocument insertPage:low atIndex:0];
+            [low addAnnotation:[[PDFAnnotation alloc] initWithBounds:NSMakeRect(0, 0, 100, 100) forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+            NSRect aside = [seen boundsClearOfAnnotations:NSMakeRect(0, 0, 100, 100) onPage:low];
+            Check(fabs(NSMinX(aside) - strip.pointValue.y) < 0.02 && NSMinY(aside) == 0 && NSMaxX(aside) <= NSMaxX(lowBox) + 1e-6,
+                  [NSString stringWithFormat:@"on a page %g wide the new annotation goes to %g (%@)", strip.pointValue.x, strip.pointValue.y, NSStringFromRect(aside)]);
         }
         // A tall page with hundreds of annotations on it does not take long.
         PDFDocument *tallDocument = [PDFDocument new];
