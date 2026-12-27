@@ -125,3 +125,15 @@ nav .history-archive{font-size:11px;white-space:nowrap}
 code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:85%;padding:.2em .4em;border-radius:6px;background:rgba(129,139,152,.12)}:root[data-theme=dark] code{background:rgba(101,108,118,.35)}@media(prefers-color-scheme:dark){:root:not([data-theme]) code{background:rgba(101,108,118,.35)}}
 .feature figure a{display:inline-block;width:100%}
 .release-notes-contents{display:block;font-size:inherit}.release-notes-contents ul{margin:14px 0 6px;padding-left:22px}.release-notes-contents ul ul{margin:2px 0 4px}.release-notes-contents a{color:var(--link)}.release-notes-contents li{margin:2px 0}.release-notes article[id],.release-notes h3[id]{scroll-margin-top:16px}
+
+/* The colors of the current icon in the icon history. */
+.icon-colors{position:relative;display:block;width:96px;max-width:100%;margin:0 auto}
+.icon-color-toggle{position:absolute;right:-4px;bottom:-2px;display:grid;place-items:center;width:24px;height:24px;padding:0;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:50%;box-shadow:0 1px 4px #0003;cursor:pointer}
+.icon-color-toggle:hover,.icon-color-toggle[aria-expanded=true]{background:color-mix(in srgb,var(--ink) 12%,var(--bg))}
+.icon-color-toggle:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.icon-color-toggle svg{width:12px;height:12px}
+.icon-color-menu{position:absolute;z-index:20;padding:5px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 18px #0004;font-size:14px}
+.icon-color-menu[hidden]{display:none}
+.icon-color-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:3px 12px 3px 7px;border:0;border-radius:4px;background:transparent;color:inherit;text-align:left;white-space:nowrap;font:inherit;cursor:pointer}
+.icon-color-menu button:hover,.icon-color-menu button:focus{background:color-mix(in srgb,var(--ink) 10%,transparent);outline:0}
+.icon-color-menu [aria-checked=true] .theme-check{visibility:visible}

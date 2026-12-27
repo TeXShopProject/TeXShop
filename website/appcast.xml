@@ -3,25 +3,26 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <item>
-      <title>TeXShop 6.02 beta-2</title>
-      <pubDate>Sun, 27 Dec 2026 11:17:56 +0000</pubDate>
-      <sparkle:version>4975</sparkle:version>
-      <sparkle:shortVersionString>6.02 beta-2</sparkle:shortVersionString>
+      <title>TeXShop 6.02 beta-3</title>
+      <pubDate>Sun, 27 Dec 2026 14:18:42 +0000</pubDate>
+      <sparkle:version>4989</sparkle:version>
+      <sparkle:shortVersionString>6.02 beta-3</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <sparkle:channel>prerelease</sparkle:channel>
-      <description xml:lang="en" sparkle:format="markdown">This is the second **beta** of TeXShop 6.02, for testing before the release. TeXShop 6.01 remains the current release. Please keep a copy of 6.01 if you depend on TeXShop for daily work.
+      <description xml:lang="en" sparkle:format="markdown">This is the third **beta** of TeXShop 6.02, for testing before the release. TeXShop 6.01 remains the current release. Please keep a copy of 6.01 if you depend on TeXShop for daily work.
 
 ## Installation
 
-If you use TeXShop 6.01 or 6.02 beta 1 with `Settings › Updates` → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.02-beta.2.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
+If you use TeXShop 6.01 or an earlier beta of 6.02 with `Settings › Updates` → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.02-beta.3.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
 
-## Changes since 6.02 beta 1
+## Changes since 6.02 beta 2
 
-- Fixed an issue where the width of the drawer and the choice of `Annotations` in it were not restored after relaunching TeXShop. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#122](https://github.com/TeXShopProject/TeXShop/issues/122)).
+- Fixed an issue where the current icon and its colors in `Settings › General` were always displayed in their light style, whatever icon style was chosen in System Settings.
+- Fixed an issue where pressing Tab in the replacement field of the Advanced Find panel did not move back to the find field.
 
 See the [release notes](https://texshop.app/release-notes.html#v6.02) for all changes since 6.01.</description>
-      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.2</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.2/TeXShop-6.02-beta.2.zip" length="95609834" type="application/octet-stream" sparkle:edSignature="mWHaKnRAFhZtwDd3IyJJdf75U+Nb6c1FwzNPHlNtJSBRWjE2seC9lDeYBgGLVxMPiZdtxfXcyUgbKclqJKuRAA=="></enclosure>
+      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.3</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.3/TeXShop-6.02-beta.3.zip" length="95611684" type="application/octet-stream" sparkle:edSignature="msFsNwbRBSd0plCCnJVSHMmNO+UxQ99yYwUC7ViWmifEexeHhhvFzdtlKCz2rgMpJV1LN0UyLKyCzE7utxj+Aw=="></enclosure>
     </item>
     <item>
       <title>TeXShop 6.01</title>
@@ -609,6 +610,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい設定画面、LaTeX
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 2635VnzQ1EoR2kz3vhvD432INLigwZWlaWtQFCT+2tNIvXkP6AnMWFxwsN/Ve8XpKmdWJz2qhFLAc4IzTkmnBQ==
-length: 81170
+edSignature: mr5iWHusW9bX6A5Mk+N60AaGr/ayxFqI/JA2WfN2tJ5Zvzs4Md1vaMQKwQBJNLSgerVYWnWWEWjPfNw5ovPhDg==
+length: 81230
 -->
