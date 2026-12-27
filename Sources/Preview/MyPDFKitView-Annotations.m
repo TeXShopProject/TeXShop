@@ -2701,10 +2701,10 @@ static BOOL TSAnnotationMarksText(PDFAnnotation *annotation)
 // An annotation that starts at the same corner would hide the new one, or be hidden by it.
 static const CGFloat TSSameCornerDistance = 4;
 
-// Nearer than the distance; just that far, give or take the rounding, is far enough.
+// Nearer than the distance; just that far, but for the rounding of the calculation, is far enough.
 static BOOL TSIsNearer(CGFloat a, CGFloat b, CGFloat distance)
 {
-    return fabs(a - b) < distance - 0.001;
+    return fabs(a - b) < distance - 1e-6;
 }
 
 static BOOL TSCornerIsFree(NSPoint corner, NSArray<NSValue *> *corners, CGFloat distance)

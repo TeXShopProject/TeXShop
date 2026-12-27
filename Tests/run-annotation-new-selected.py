@@ -54,7 +54,7 @@ MUTATIONS = {
                    '        theBounds.size.width = 20.0; theBounds.size.height = 20.0;\n        theBounds = [self boundsForNewAnnotationOfSize:'),
     'whole-view': ('    NSRect seen = NSIntersectionRect(self.bounds, self.safeAreaRect);\n', '    NSRect seen = self.bounds;\n'),
     'gaps-missed': ('                [columns addObject: @(x)];\n', '                ;\n'),
-    'rounding-ignored': ('    return fabs(a - b) < distance - 0.001;\n', '    return fabs(a - b) < distance + 0.01;\n'),
+    'rounding-ignored': ('    return fabs(a - b) < distance - 1e-6;\n', '    return fabs(a - b) < distance + 0.01;\n'),
     'small-step-first': ('corners, TSNewAnnotationStep, NSMakeSize(dx, dy))\n', 'corners, TSSameCornerDistance, NSMakeSize(dx, dy))\n'),
     'whole-steps-only': ('\n        ?: TSNearestFreeCorner(corner, area, corners, TSSameCornerDistance, NSMakeSize(dx, dy))', ''),
     'no-reflect': ('            [self selectAnnotation: theAnnotation];\n            [self reflectFont];\n',
@@ -335,14 +335,16 @@ int main(void) { @autoreleasepool {
             }
         }
         // Room of just the distance is used, and a whole step where there is room for one. (width, wanted x)
-        for (NSValue *strip in @[[NSValue valueWithPoint:NSMakePoint(104.0078, 4.0078)], [NSValue valueWithPoint:NSMakePoint(104, 4)],
+        for (NSValue *strip in @[[NSValue valueWithPoint:NSMakePoint(104.0078, 4.0078)], [NSValue valueWithPoint:NSMakePoint(104, 4)], [NSValue valueWithPoint:NSMakePoint(104.0005, 4.0005)],
                                  [NSValue valueWithPoint:NSMakePoint(112.0078, 12)], [NSValue valueWithPoint:NSMakePoint(112, 12)], [NSValue valueWithPoint:NSMakePoint(125, 12)]]) {
             PDFDocument *stripDocument = [PDFDocument new];
             PDFPage *low = [PDFPage new];
             NSRect lowBox = NSMakeRect(0, 0, strip.pointValue.x, 100);
             [low setBounds:lowBox forBox:kPDFDisplayBoxMediaBox]; [low setBounds:lowBox forBox:kPDFDisplayBoxCropBox];
             [stripDocument insertPage:low atIndex:0];
-            [low addAnnotation:[[PDFAnnotation alloc] initWithBounds:NSMakeRect(0, 0, 100, 100) forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+            // The annotation there may be a hair off the wanted place.
+            CGFloat hair = strip.pointValue.x == 104.0005 ? 0.0005 : 0;
+            [low addAnnotation:[[PDFAnnotation alloc] initWithBounds:NSMakeRect(hair, 0, 100, 100) forType:PDFAnnotationSubtypeSquare withProperties:nil]];
             NSRect aside = [seen boundsClearOfAnnotations:NSMakeRect(0, 0, 100, 100) onPage:low];
             Check(fabs(NSMinX(aside) - strip.pointValue.y) < 0.02 && NSMinY(aside) == 0 && NSMaxX(aside) <= NSMaxX(lowBox) + 1e-6,
                   [NSString stringWithFormat:@"on a page %g wide the new annotation goes to %g (%@)", strip.pointValue.x, strip.pointValue.y, NSStringFromRect(aside)]);
