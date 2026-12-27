@@ -3,7 +3,7 @@
 
 Builds the production Text and Bordered Text tools, annotationMouseDown:, selectAnnotation: and
 specialPointInRect: of MyPDFKitView-Annotations.m into a PDFView stand-in and checks:
-- two new text annotations made one after the other lie in the same spot; a click there selects the
+- of two text annotations in the same spot (new ones are put beside each other), a click there selects the
   one made last, which is drawn on top and seen, not the one hidden under it, so Edit Text shows
   and changes the text seen;
 - a click on a part of the lower annotation that the upper one does not cover still selects the lower one;
@@ -46,7 +46,7 @@ select = between('- (void) selectAnnotation: (PDFAnnotation *) annotation', '- (
 rect = between('static NSRect RectPlusScale', '\n}\n') + '\n}\n'
 reflect = between('- (void) reflectFont', '// ----------------------------------------------------------------------------------------------------------- changeFont')
 inside = between('- (BOOL) specialPointInRect: (NSPoint)point : (NSRect)bounds', '- (void) setEditMode: (id)sender')
-put = between('// A new annotation goes on its page, and Undo takes it off again.', '// The popover wrote a new text')
+put = between('static const CGFloat TSNewAnnotationStep', '// The popover wrote a new text')
 seen = between('// PDFKit does not draw a closed Popup annotation', '- (BOOL) isTextLine')
 tab = between('// Tab key was hit; move focus to the next widget.', '- (void) delete: (id) sender')
 click = between('- (BOOL)annotationMouseDown: (NSEvent *)theEvent', '// -------------------------------------------------------------------------------------------------------- mouseDragged')
@@ -229,7 +229,7 @@ int main(void) { @autoreleasepool {
     PDFPage *page = [document pageAtIndex:0];
     view->_editMode = YES;
 
-    // Text, then Bordered Text: the second covers the first in the same spot.
+    // Text, then Bordered Text, moved so that the second covers the first in the same spot.
     [view textAnnotation:nil];
     PDFAnnotation *under = page.annotations.lastObject;
     [view btextAnnotation:nil];
@@ -238,7 +238,8 @@ int main(void) { @autoreleasepool {
     Check(under != over && [under.contents isEqual:@"Text of a new text annotation"] && [over.contents isEqual:@"Text of a new text annotation"],
           [NSString stringWithFormat:@"Text and Bordered Text make two text annotations with the localized first text (%@, %@)", under.contents, over.contents]);
     Check(under.color.alphaComponent == 0 && over.color.alphaComponent > 0, @"the lower one is the plain text, the upper one has a background");
-    Check(NSEqualRects(under.bounds, over.bounds), @"the two new annotations lie in the same spot");
+    Check(!NSEqualRects(under.bounds, over.bounds), @"the second new annotation is beside the first, not on it");
+    over.bounds = under.bounds;
     [view deSelectAll];
     NSPoint middle = NSMakePoint(NSMidX(over.bounds), NSMidY(over.bounds));
     PDFAnnotation *picked = Click(view, page, middle);

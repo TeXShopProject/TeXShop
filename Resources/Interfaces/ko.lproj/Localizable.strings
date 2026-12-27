@@ -443,6 +443,8 @@
 "Show Fonts" = "서체 보기";
 /* Annotation toolbar and annotation menu: edits the text of a text annotation */
 "Edit Text…" = "텍스트 편집…";
+"Show Annotation" = "주석 보기";
+"Do you want to discard your changes to this text?" = "이 텍스트의 변경 사항을 폐기하시겠습니까?";
 /* Annotation toolbar: menu of the commands that are not shown */
 "More" = "더 보기";
 /* Annotation toolbar: removes the image streams of the annotations */

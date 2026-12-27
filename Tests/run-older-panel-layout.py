@@ -62,7 +62,11 @@ CHOSEN = {
                                        'fromMenuItem:other[@"path"]] != NSAlertFirstButtonReturn) return;'],
 }
 # Only these confirm an action the user did not choose (a change discarded on the way): their button stays red.
-DESTRUCTIVE_ALLOWED = {'Sources/Document/TSDocument.m': 1, 'Sources/Document/TSDocument-AnnotationGuard.m': 1}
+DESTRUCTIVE_ALLOWED = {
+    'Sources/Document/TSDocument.m': 1, 'Sources/Document/TSDocument-AnnotationGuard.m': 1,
+    # Discard Changes in the question after Escape or Cancel: Escape is easily pressed by mistake, as with an input method.
+    'Sources/Preview/TSAnnotationTextPopover.m': 1,
+}
 OLD_BEZELS = re.compile(r'NSBezelStyle(ShadowlessSquare|SmallSquare|TexturedSquare|RoundRect|TexturedRounded|ThickSquare|ThickerSquare)\b'
                         r'|NS(ShadowlessSquare|SmallSquare|TexturedSquare|RoundRect|TexturedRounded|ThickSquare|ThickerSquare)BezelStyle\b')
 # Uses that other work on those windows replaces; each is counted per file.

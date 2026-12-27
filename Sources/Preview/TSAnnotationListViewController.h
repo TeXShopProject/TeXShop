@@ -21,6 +21,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithNibName:(nullable NSNibName)nibName bundle:(nullable NSBundle *)bundle NS_UNAVAILABLE;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 
+/// The Preview whose PDF is listed.
+@property (nonatomic, readonly, weak, nullable) PDFView *pdfView;
+
 /// Called with the annotation of the row that was chosen.
 @property (nonatomic, copy, nullable) void (^showAnnotation)(PDFAnnotation *annotation);
 

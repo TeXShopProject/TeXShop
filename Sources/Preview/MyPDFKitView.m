@@ -2628,6 +2628,8 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
 
 - (void)undoOrRedo:(BOOL)redo
 {
+    // Text still being written for an annotation is the last change: it goes in first.
+    [self.myDocument keepPendingAnnotationText];
     if (![self mayUndoOrRedo:redo]) {
         NSBeep();
         return;
@@ -2639,6 +2641,7 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     else
         [undo undo];
     TSAnnotationHistorySetActingView(nil);
+    [self.myDocument annotationTextMayHaveChanged];
 }
 
 // Rotate All Page Views Clockwise and Counterclockwise.
@@ -10137,11 +10140,14 @@ else
             [theMenu insertItem: linkItem atIndex: 2];
         }
         
-        aMenu = [self.myDocument getContextMenu];
-        if (aMenu)
-            theMenu = aMenu;
-        // if (self.useAnnotationMenu)
-        //    theMenu = [self.myDocument getAnnotationMenu];
+        // The commands of the annotation menu go to the part in use, which is the one clicked from now on.
+        if (_editMode) {
+            aMenu = [self.myDocument getAnnotationMenu];
+            if (aMenu) {
+                theMenu = aMenu;
+                [self.window makeFirstResponder: self];
+            }
+        }
 	}
     return theMenu;
 }

@@ -173,6 +173,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property (weak) TSPreviewWindow *pdfKitWindow;
 @property NSInteger layoutControlUpdates, numberingCorrection;
 - (void)annotationPartWillCollapse:(id)view;
+- (void)annotationPartsWillSwitch;
 - (BOOL)previewDisplaysAsBook;
 - (BOOL)previewDisplaysRTL;
 - (void)updatePreviewLayoutControls;
@@ -183,6 +184,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 // The document's choice of the part with the line is checked in run-active-part-frame.py (#89).
 - (void)showActivePart { [(id)self.pdfKitWindow showActivePartOfPreview]; }
 - (void)annotationPartWillCollapse:(id)view {}
+- (void)annotationPartsWillSwitch {}
 - (BOOL)previewDisplaysAsBook { return NO; }
 - (BOOL)previewDisplaysRTL { return NO; }
 - (void)updatePreviewLayoutControls { self.layoutControlUpdates++; }

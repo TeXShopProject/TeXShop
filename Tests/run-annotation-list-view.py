@@ -4,7 +4,8 @@
 TSAnnotationListViewController.m, TSPreviewDrawerPanes.m and MyPDFKitView-AnnotationList.m run unchanged in windows that
 are never shown, with a drawer made by the test and connected as in the nib; that the TSDocument nib of every
 localization connects it so is checked in its source. MyPDFKitView and TSDocument are stand-ins. Checked: the outline is shown first and
-keeps its views; the list is read only while it is in view; rows, order and search; the selected annotation stays
+keeps its views; the control that switches to the annotations is there while the PDF has any or the annotation toolbar
+is shown; the list is read only while it is in view; rows, order and search; the selected annotation stays
 selected through a change without the Preview moving; choosing a row, also one already selected, brings the annotation
 into view, in the part in use, and leaves the PDF, its selection and its unsaved state as they are; an annotation in
 view does not move the page; the rows of another PDF replace those of the one before.
@@ -45,6 +46,12 @@ MUTATIONS = {
     'pane-choice-not-noted': ('TSPreviewDrawerPanes.m', '    if (changed && self.shownPaneChanged != nil)', '    if (NO)'),
     'width-not-noted': ('MyPDFKitView-AnnotationList.m', 'name:NSViewFrameDidChangeNotification', 'name:@"never"'),
     'height-noted': ('MyPDFKitView-AnnotationList.m', '    if (width == self.drawerPanes.notedWidth)\n        return;\n', ''),
+    'control-always': ('TSPreviewDrawerPanes.m', '    BOOL shown = _hasAnnotations || self.annotationBarShown;\n', '    BOOL shown = YES;\n'),
+    'bar-ignored': ('TSPreviewDrawerPanes.m', '    BOOL shown = _hasAnnotations || self.annotationBarShown;\n', '    BOOL shown = _hasAnnotations;\n'),
+    'links-count': ('TSPreviewDrawerPanes.m', 'if (TSAnnotationIsListed(annotation) && TSAnnotationIsShown(annotation)) {', 'if (YES) {'),
+    'first-pages-only': ('TSPreviewDrawerPanes.m', '            [panes goOnLookingLater];\n', '            ;\n'),
+    'closed-goes-on': ('TSPreviewDrawerPanes.m', '        if (!panes.open) {\n', '        if (NO) {\n'),
+    'choice-lost': ('TSPreviewDrawerPanes.m', '    return _showsAnnotations && !_control.hidden;\n', '    if (_control.hidden) _showsAnnotations = NO;\n    return _showsAnnotations;\n'),
     'outline-stays': ('TSPreviewDrawerPanes.m', '        view.hidden = shows;\n', '        view.hidden = NO;\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -125,6 +132,15 @@ MAIN = r'''
     [pages.enclosingScrollView reflectScrolledClipView:clip];
 }
 @end
+// A page that takes longer than one turn of the search, and the last page asked for.
+@interface SlowPDF : PDFDocument @property NSUInteger slowPage, furthest; @end
+@implementation SlowPDF
+- (PDFPage *)pageAtIndex:(NSUInteger)index {
+    if (index == self.slowPage) usleep(8000);
+    self.furthest = MAX(self.furthest, index);
+    return [super pageAtIndex:index];
+}
+@end
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
 static void Pump(double s) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s]]; }
@@ -186,7 +202,21 @@ int main(int argc, char **argv) { @autoreleasepool {
     if (!panes) return 1;
     TSAnnotationListViewController *list = panes.list;
     Check(!panes.showsAnnotations && !outline.hidden && list.view.hidden, @"the outline is shown first");
-    Check(NSMaxY(outline.frame) <= NSMinY(panes.control.frame), @"the outline is below the control");
+    // A PDF without annotations, only links: the outline alone, as high as the drawer (#123).
+    [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerWillOpenNotification object:drawer];
+    [[pdf pageAtIndex:0] addAnnotation:[[PDFAnnotation alloc] initWithBounds:NSMakeRect(10, 10, 50, 10) forType:PDFAnnotationSubtypeLink withProperties:nil]];
+    TSAnnotationNoteEdit(pdf); Pump(0.3);
+    Check(panes.control.hidden && NSEqualRects(outline.frame, content.bounds), @"without annotations there is the outline alone");
+    // The toolbar brings the control, and takes it away.
+    panes.annotationBarShown = YES;
+    Check(!panes.control.hidden && NSMaxY(outline.frame) <= NSMinY(panes.control.frame), @"with the toolbar, the outline is below the control");
+    panes.showsAnnotations = YES;
+    Check(outline.hidden && !list.view.hidden, @"the list can be chosen before the first annotation is made");
+    panes.annotationBarShown = NO;
+    Check(panes.control.hidden && !outline.hidden && list.view.hidden && panes.showsAnnotations && NSEqualRects(outline.frame, content.bounds),
+          @"without the toolbar the outline comes back; the choice is kept for a PDF with annotations");
+    panes.showsAnnotations = NO;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerDidCloseNotification object:drawer];
 
     PDFAnnotation *a = Note([pdf pageAtIndex:0], 700, @"First remark", @"Uwe", 3000);
     PDFAnnotation *b = Note([pdf pageAtIndex:2], 200, @"Is Theorem 4 needed here? The bound also follows from the estimate in the section before, which does not need it.", @"Student", 9000);
@@ -194,6 +224,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     TSAnnotationNoteFullSave(pdf, 0);
     [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerWillOpenNotification object:drawer];
     TSAnnotationNoteEdit(pdf); Pump(0.4);
+    Check(!panes.control.hidden && NSMaxY(outline.frame) <= NSMinY(panes.control.frame), @"with annotations, the outline is below the control");
     Check(list.rows.count == 0, @"nothing is read while the outline is shown");
     // The pane and the width are kept for the next launch (#122).
     NSInteger changes = first.stateChanges;
@@ -367,11 +398,37 @@ int main(int argc, char **argv) { @autoreleasepool {
     first.document = locked; Pump(0.4);
     Check(locked.isLocked && list.rows.count == 0 && list.emptyLabel.hidden, @"nothing is claimed of a locked PDF");
     [locked unlockWithPassword:@"secret"]; Pump(0.5);
-    Check(list.rows.count == 1, @"unlocked, its annotations are listed");
+    Check(list.rows.count == 1 && !panes.control.hidden, @"unlocked, its annotations are listed");
     // Another PDF.
     first.document = Make(); Pump(0.05);
     Check(list.rows.count == 0, @"the rows of the PDF before are gone");
     Pump(1.6);
+    Check(panes.control.hidden && !outline.hidden && panes.showsAnnotations, @"a PDF without annotations shows its outline");
+    // One annotation on the last page of a long PDF is found, a little at a time.
+    SlowPDF *far = [[SlowPDF alloc] initWithData:Make().dataRepresentation];
+    for (int i = 0; i < 40000; i++) [far insertPage:[PDFPage new] atIndex:far.pageCount];
+    far.slowPage = 501;
+    Note([far pageAtIndex:far.pageCount - 1], 100, @"Far", nil, 1);
+    first.document = far;
+    for (int i = 0; i < 100 && panes.control.hidden; i++) Pump(0.05);
+    Check(!panes.control.hidden && !list.view.hidden && outline.hidden, @"an annotation far into the PDF brings the list chosen before");
+    // The drawer closed in the middle of the search: it stops, and is begun again when the drawer opens.
+    first.document = Make(); Pump(0.3);
+    Check(panes.control.hidden, @"the PDF without annotations is shown first");
+    far.furthest = 0;
+    first.document = far;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerDidCloseNotification object:drawer];
+    far.furthest = 0; Pump(1);
+    Check(far.furthest < 1000 && panes.control.hidden, [NSString stringWithFormat:@"closed, the drawer goes through no more pages (%lu)", (unsigned long)far.furthest]);
+    [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerWillOpenNotification object:drawer];
+    for (int i = 0; i < 100 && panes.control.hidden; i++) Pump(0.05);
+    Check(!panes.control.hidden, @"open again, the search goes to its end");
+    // Closed while the PDF is replaced: looked for when it opens again.
+    [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerDidCloseNotification object:drawer];
+    first.document = Make(); Pump(0.3);
+    Check(!panes.control.hidden, @"nothing is looked for while the drawer is closed");
+    [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerWillOpenNotification object:drawer]; Pump(0.3);
+    Check(panes.control.hidden, @"open again, the control is up to date");
     if (failures == 0) puts("PASS: the list of the annotations in the drawer");
 } return failures ? 1 : 0; }
 '''

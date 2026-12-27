@@ -131,7 +131,7 @@ program = r'''
 #import "TSScrollPageTurn.h"
 @interface NSObject (ChromeDocumentMessages)
 - (void)updatePreviewLayoutControls;
-- (NSMenu *)getContextMenu;
+- (NSMenu *)getAnnotationMenu;
 @end
 #define SUD NSUserDefaults.standardUserDefaults
 #define NoScrollPageTurnKey @"NoScrollPageTurn"
@@ -239,6 +239,7 @@ static void CheckChrome(NSWindow *window, PDFView *pdf, NSString *systemName, BO
 @end
 @interface MyPDFKitView : PDFView {
     BOOL _fittingContentWidth;
+    BOOL _editMode;
     NSInteger resizeOption;
     NSInteger pageStyle;
     NSPoint menuPoint;

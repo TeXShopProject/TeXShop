@@ -5,18 +5,18 @@ Builds the production TSAnnotationBar, TSAnnotationTextPopover and TSDocument's 
 category (with stand-ins for TSDocument, MyPDFKitView and TSPreviewWindow) and checks:
 - the bar in every language: both layouts, their widths (the narrow one at most 480 points, or 560 with the glass pieces of macOS 26),
   labels that fit, names for VoiceOver, the order of the » menu;
-- edit mode: one way in and out for the document, both parts of the Preview,
-  the annotation menu, the bar shown while in edit mode, More and Remove Image Streams only in edit mode;
+- edit mode: one way in and out for each part of the Preview, on its own; the bar shown while in edit mode, More and Remove Image Streams only in edit mode;
 - the part the tools act on, the Preview menu item, moving between the Preview window and the
   window that shows both, closing a window;
 - in the window that shows both, the bar over the Preview side only (#82): as wide as that side,
   not in the title bar, its band in that side's safe area (and gone with the bar), the toolbar's
   hit area and the area below it, the minimum size of the window kept, the side changed with
   Switch Sides, and groups of tools moved into » where the side is narrow;
-- the text popover: what commits and what discards (spec §3.6.3), the binding to the annotation,
+- the window of the text: what commits and what discards, the question before changes are discarded (#123),
+  that it stays open while the Preview is used, its size and place, the binding to the annotation,
   that a commit is an edit of the PDF, and that closing the bar's window keeps the text (Issue #92):
-  also Close (Command-W) typed in the popover, which closes the window the annotation is in, the
-  popover closed by AppKit itself, and the Preview moving to another window; the window closing with the bar
+  also Close (Command-W) typed in it, which closes the window the annotation is in,
+  and the Preview moving to another window; the window closing with the bar
   leaves no band under the toolbar when it is shown again;
 - the text of the Preview, which stays where it is in the window when the bar is shown and hidden (#123), except at the
   beginning of the PDF, which goes below the bar, and in a split into a top and a bottom part;
@@ -36,11 +36,17 @@ from source_tree import source_file
 MUTATIONS = {
     'fonts-for-notes': ('TSAnnotationBar.m', '    _fontButton.enabled = edit && [self selectionTakesFont];', '    _fontButton.enabled = edit;'),
     'text-button-pale': ('TSAnnotationBar.m', '    for (NSButton *button in @[_colorButton, _fontButton, _textButton])\n', '    for (NSButton *button in @[_colorButton, _fontButton])\n'),
-    'click-commits-at-once': ('TSAnnotationTextPopover.m',
-        '    [self performSelector:@selector(outsideClickIsOver) withObject:nil afterDelay:0\n                  inModes:@[NSDefaultRunLoopMode]];\n',
-        '    [self outsideClickIsOver];\n'),
-    'one-part-only': ('TSDocument-AnnotationBar.m',
-        '    [(MyPDFKitView *)self.myPDFKitView2 applyAnnotationEditMode:on];\n', ''),
+    'discards-without-asking': ('TSAnnotationTextPopover.m', '    if (![self changed] || ![self bindingIsValid]) {\n', '    if (YES) {\n'),
+    'always-asks': ('TSAnnotationTextPopover.m', '    if (![self changed] || ![self bindingIsValid]) {\n', '    if (NO) {\n'),
+    'late-answer-used': ('TSAnnotationTextPopover.m', ' || popover->_opening != opening)', ')'),
+    'close-button-discards': ('TSAnnotationTextPopover.m', '    [self cancel:window];\n    return NO;\n', '    [self finishWithReason:TSAnnotationTextFinishCancel];\n    return NO;\n'),
+    'place-forgotten': ('TSAnnotationTextPopover.m', '        _wasMoved = YES;\n', ''),
+    'both-parts-edit': ('TSDocument-AnnotationBar.m', '    [(MyPDFKitView *)part applyAnnotationEditMode:on];\n',
+                        '    for (PDFView *each in [self annotationBarParts])\n        [(MyPDFKitView *)each applyAnnotationEditMode:on];\n'),
+    'switch-keeps-modes': ('TSDocument-AnnotationBar.m', '    if (firstEdits == secondEdits)\n        return;\n', '    if (YES)\n        return;\n'),
+    'split-again-edits': ('TSDocument-AnnotationBar.m', '    [_annotationReader discardIfBoundToView:view];\n    // It is out of edit mode when the Preview is split again.\n    [self setAnnotationEditMode:NO ofPart:view];\n', '    [_annotationReader discardIfBoundToView:view];\n'),
+    'saving-closes-unchanged': ('TSDocument-AnnotationBar.m', '    if ([self annotationTextPending])\n        [_annotationBar', '    if (YES)\n        [_annotationBar'),
+    'drawer-not-told': ('TSDocument-AnnotationBar.m', '    [self annotationBarShownChanged];\n', ''),
     'any-active-view': ('TSDocument-AnnotationBar.m',
         '    if (active != nil && active == self.myPDFKitView2 && window.windowIsSplit)\n', '    if (active != nil)\n'),
     'panels-never-change-hands': ('TSAnnotationBar.m',
@@ -50,7 +56,7 @@ MUTATIONS = {
         '                 && [self changed] && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);\n',
         '                 && [self changed] && TSAnnotationEditingAllowed(_boundDocument);\n'),
     'hide-keeps-edit-mode': ('TSDocument-AnnotationBar.m',
-        '    if (window == nil)\n        return;\n    [self setAnnotationEditMode:NO];\n', '    if (window == nil)\n        return;\n'),
+        '    if (window == nil)\n        return;\n    [self endAnnotationEditing];\n', '    if (window == nil)\n        return;\n'),
     'no-minimum-width': ('TSAnnotationBar.m', '    minSize.width = MAX(minSize.width, _compactWidth);\n', ''),
     'no-glass': ('TSAnnotationBar.m',
         '    if (@available(macOS 26.0, *))\n        return YES;\n    return NO;\n', '    return NO;\n'),
@@ -68,21 +74,22 @@ MUTATIONS = {
         '    if (! self.myDocument.closingDocument)\n        [[self.myDocument textWindow] close];\n    [self.myDocument annotationWindowWillClose: self];\n',
         '    [self.myDocument annotationWindowWillClose: self];\n    if (! self.myDocument.closingDocument)\n        [[self.myDocument textWindow] close];\n'),
     'popover-while-locked': ('TSAnnotationTextPopover.m', '    if (!TSAnnotationEditingAllowed(view.document)) {\n', '    if (NO) {\n'),
-    'write-while-locked': ('TSAnnotationTextPopover.m', ' && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);', ' && [self bindingIsValid];'),
+    'write-while-locked': ('TSAnnotationTextPopover.m', '    if (write && !TSAnnotationEditingAllowed(_boundDocument)) {\n', '    if (NO) {\n'),
+    'undo-not-shown': ('TSAnnotationTextPopover.m', '    [self readAnnotation:_boundAnnotation];\n', ''),
+    'window-never-released': ('TSAnnotationBar.m', '    [_textPopover letGoOfPanel];\n', ''),
+    'button-in-the-other-part': ('TSAnnotationBar.m', '_textButton.enabled = edit && (_textPopover.shown || ', '_textButton.enabled = _textPopover.shown || (edit && '),
     'pending-text-unseen': ('TSAnnotationTextPopover.m', '    return self.shown && document != nil && _boundDocument == document && [self changed];', '    return NO;'),
     'commit-is-no-edit': ('TSAnnotationTextPopover.m', '        TSAnnotationNoteEdit(_boundDocument);\n', ''),
     'command-w-closes-popover-only': ('TSAnnotationTextPopover.m', '    if (window != nil)\n        [window performClose:sender];\n', ''),
     'command-w-discards': ('TSAnnotationTextPopover.m', '    NSWindow *window = _boundView.window;\n    [self commitBeforeSaving];\n',
                            '    NSWindow *window = _boundView.window;\n    [self finishWithReason:TSAnnotationTextFinishDiscard];\n'),
-    'appkit-close-discards': ('TSAnnotationTextPopover.m', '    if (notification.object == _popover)\n        [self finishWithReason:TSAnnotationTextFinishCommit];\n',
-                              '    if (notification.object == _popover)\n        [self finishWithReason:TSAnnotationTextFinishDiscard];\n'),
     'move-discards-text': ('TSDocument-AnnotationBar.m', '    [bar.textPopover commitBeforeSaving];\n    [self placeAnnotationBarInWindow:nil pane:nil];\n',
                            '    [bar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n    [self placeAnnotationBarInWindow:nil pane:nil];\n'),
     'note-stays-with-old-pdf': ('TSDocument-AnnotationBar.m', '        [_annotationReader discardIfBoundToView:(PDFView *)view];\n', ''),
     'note-stays-without-bar': ('TSDocument-AnnotationBar.m', '    if (window == nil || _annotationReader.boundView.window == window)\n        [self closeAnnotationNote];\n', ''),
-    'mode-off-discards-text': ('TSDocument-AnnotationBar.m', '    if (!on)\n        [_annotationBar.textPopover commitBeforeSaving];\n', '    if (!on)\n        [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n'),
+    'mode-off-discards-text': ('TSDocument-AnnotationBar.m', '        // The text being written is kept: only Cancel drops it.\n        [_annotationBar.textPopover commitBeforeSaving];\n', '        [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n'),
     'split-end-discards-text': ('TSDocument-AnnotationBar.m', '    if (_annotationBar.textPopover.boundView == view)\n        [_annotationBar.textPopover commitBeforeSaving];\n', '    [_annotationBar.textPopover discardIfBoundToView:view];\n'),
-    'close-discards-text': ('TSDocument-AnnotationBar.m', '    [_annotationBar.textPopover commitBeforeSaving];\n    [self setAnnotationEditMode:NO];\n', '    [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n    [self setAnnotationEditMode:NO];\n'),
+    'close-discards-text': ('TSDocument-AnnotationBar.m', '    [_annotationBar.textPopover commitBeforeSaving];\n    [self endAnnotationEditing];\n', '    [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];\n    [self endAnnotationEditing];\n'),
     'bar-spans-one-window': ('TSDocument-AnnotationBar.m',
         '    return side.window == [self fullSplitWindow] ? side : nil;\n', '    return nil;\n'),
     'place-of-the-pane-kept': ('TSAnnotationBar.m', '    self.view.frame = NSMakeRect(0, 0, NSWidth(place ? place.bounds : window.frame), TSAnnotationBarHeight);\n', ''),
@@ -190,7 +197,6 @@ stub_document = r'''#import <Cocoa/Cocoa.h>
 @public
     TSAnnotationBar *_annotationBar;
     TSAnnotationTextPopover *_annotationReader;
-    BOOL _annotationEditMode;
     BOOL _annotationSaveAllPages;
 }
 @property (strong) PDFView *myPDFKitView;
@@ -198,7 +204,6 @@ stub_document = r'''#import <Cocoa/Cocoa.h>
 @property (strong) TSPreviewWindow *pdfKitWindow;
 @property (strong) NSWindow *oneWindow;
 @property BOOL oneWindowShown;
-@property BOOL docUseAnnotationMenu;
 - (BOOL)useFullSplitWindow;
 - (id)fullSplitWindow;
 @end
@@ -207,7 +212,11 @@ stub_document = r'''#import <Cocoa/Cocoa.h>
 stub_view = r'''#import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
 #import "TSAnnotationBar.h"
+#import "TSPreviewDrawerPanes.h"
 @interface MyPDFKitView : PDFView <TSAnnotationSelecting>
+@property (strong) TSPreviewDrawerPanes *drawerPanes;
+@property (strong) PDFAnnotation *gone;   // where the button of the window of the text went
+- (BOOL)annotationEditMode;
 @property BOOL editModeValue;
 @property NSInteger applied;
 @property (strong) PDFAnnotation *selected;
@@ -258,6 +267,8 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 // Close is recorded, not done.
 - (void)performClose:(id)sender { self.closeRequests++; }
 @end
+@implementation TSPreviewDrawerPanes
+@end
 @implementation TSDocument
 - (BOOL)useFullSplitWindow { return self.oneWindowShown; }
 - (id)fullSplitWindow { return self.oneWindow; }
@@ -266,6 +277,8 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 @implementation MyPDFKitView
 - (instancetype)initWithFrame:(NSRect)frame { if ((self = [super initWithFrame:frame])) _commands = [NSMutableArray array]; return self; }
 - (void)applyAnnotationEditMode:(BOOL)edit { self.applied++; self.editModeValue = edit; }
+- (BOOL)annotationEditMode { return self.editModeValue; }
+- (void)showEditedAnnotation:(PDFAnnotation *)annotation { self.gone = annotation; }
 - (PDFAnnotation *)selectedAnnotationForEditing { return self.selected; }
 // As in MyPDFKitView.m.
 - (NSPoint)readableTopInWindow {
@@ -368,13 +381,13 @@ static void TestBar(NSString *lang, NSString *stringsPath, NSString *images, BOO
         CheckLabels(bar, lang, layout ? @"narrow" : @"full");
         if (images && ([lang isEqual:@"en"] || [lang isEqual:@"ja"])) {
             for (int edit = 0; edit < 2; edit++) {
-                document->_annotationEditMode = edit;
+                first.editModeValue = edit;
                 [bar updateControls];
                 for (NSAppearanceName a in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua])
                     WriteImage(view, [images stringByAppendingPathComponent:[NSString stringWithFormat:@"bar-%@-%@-%@-%@.png", lang, layout ? @"narrow" : @"full",
                                                                               edit ? @"edit" : @"run", a == NSAppearanceNameAqua ? @"light" : @"dark"]], a);
             }
-            document->_annotationEditMode = NO;
+            first.editModeValue = NO;
             [bar updateControls];
         }
     }
@@ -387,7 +400,7 @@ static void TestBar(NSString *lang, NSString *stringsPath, NSString *images, BOO
     Check(seen.count == 11, [lang stringByAppendingString:@": the 11 tools have 11 names"]);
     for (NSView *c in @[bar.editModeButton, bar.colorButton, bar.fontButton, bar.textButton, bar.moreButton, bar.overflowButton, bar.closeButton])
         Check(c.accessibilityLabel.length > 0, [NSString stringWithFormat:@"%@: %@ has a name", lang, c.className]);
-    // The text popover: the three alignments and OK fit side by side.
+    // The window of the text: the alignments and the buttons fit side by side.
     TSAnnotationTextPopover *popover = bar.textPopover;
     NSView *content = popover.view;
     content.frame = (NSRect){NSZeroPoint, content.fittingSize};
@@ -395,11 +408,15 @@ static void TestBar(NSString *lang, NSString *stringsPath, NSString *images, BOO
     NSSegmentedControl *alignment = popover.alignmentControl;
     Check(alignment.segmentCount == 3, [lang stringByAppendingString:@": three alignments"]);
     Check(NSWidth(alignment.frame) + 0.5 >= alignment.intrinsicContentSize.width
-          && NSMaxX(alignment.frame) + 12 <= NSMinX(popover.okButton.frame) + 0.5
+          && NSMaxX([popover.showButton convertRect:popover.showButton.bounds toView:content]) + 12 <= NSMinX(popover.cancelButton.frame) + 0.5
+          && NSWidth(popover.showButton.frame) + 0.5 >= popover.showButton.intrinsicContentSize.width
+          && NSWidth(popover.cancelButton.frame) + 0.5 >= popover.cancelButton.intrinsicContentSize.width
+          && NSMaxX(popover.cancelButton.frame) <= NSMinX(popover.okButton.frame)
           && NSMaxX(popover.okButton.frame) <= NSWidth(content.bounds),
-          [NSString stringWithFormat:@"%@: the alignments (%@ / %@ / %@) and OK fit", lang,
+          [NSString stringWithFormat:@"%@: the alignments (%@ / %@ / %@) and the buttons fit", lang,
            [alignment labelForSegment:0], [alignment labelForSegment:1], [alignment labelForSegment:2]]);
-    Check(NSWidth(content.frame) <= 430, [NSString stringWithFormat:@"%@: the text popover is at most 430 points wide (%.0f)", lang, NSWidth(content.frame)]);
+    if (widths) printf("%-6s text %4.0f\n", lang.UTF8String, NSWidth(content.frame));
+    Check(NSWidth(content.frame) <= 620, [NSString stringWithFormat:@"%@: the window of the text can be 620 points narrow (%.0f)", lang, NSWidth(content.frame)]);
     [holder close];
 }
 
@@ -421,11 +438,13 @@ static void TestEditModeAndTargets(void) {
     document.pdfKitWindow = preview;
     NSSize originalMin = preview.minSize;
 
-    // Into edit mode: both parts, once each; the bar is shown; the guard rails are armed.
+    // Into edit mode: the part in use alone (#123); the bar is shown.
+    first.drawerPanes = [TSPreviewDrawerPanes new];
     [document setAnnotationEditMode:YES];
-    Check(document.annotationEditMode && first.editModeValue && second.editModeValue, @"edit mode reaches both parts");
-    Check(first.applied == 1 && second.applied == 1, @"each part is told once");
-    Check(document.docUseAnnotationMenu && !TSAnnotationIsDirty(first.document), @"edit mode shows the annotation menu; the PDF is not changed by it");
+    Check(document.annotationEditMode && first.editModeValue && !second.editModeValue, @"edit mode is that of the part in use");
+    Check(first.applied == 1 && second.applied == 0, @"the part is told once, the other not");
+    Check(!TSAnnotationIsDirty(first.document), @"the PDF is not changed by edit mode");
+    Check(first.drawerPanes.annotationBarShown, @"the drawer is told that the bar is shown");
     TSAnnotationBar *bar = document.annotationBar;
     Check(bar.attachedWindow == preview && [preview.titlebarAccessoryViewControllers containsObject:bar], @"edit mode shows the bar in the Preview window");
     Check(preview.minSize.width >= bar.compactWidth && preview.contentMinSize.width >= bar.compactWidth && NSWidth(preview.frame) >= bar.compactWidth,
@@ -462,11 +481,25 @@ static void TestEditModeAndTargets(void) {
             Check(![v isKindOfClass:NSBox.class], @"no separators between pieces of glass");
     }
     [document setAnnotationEditMode:YES];
-    Check(first.applied == 1 && second.applied == 1, @"no change, no calls");
+    Check(first.applied == 1 && second.applied == 0, @"no change, no calls");
     Check(bar.editModeButton.state == NSControlStateValueOn, @"the switch shows edit mode");
-    // Out of edit mode: both parts; the bar stays.
+    // The other part has a mode of its own, and the bar shows and switches that of the part in use.
+    preview.windowIsSplit = YES; preview.activeView = second; [bar updateControls];
+    Check(!document.annotationEditMode && bar.editModeButton.state == NSControlStateValueOff && !bar.toolButtons[0].enabled, @"in the other part, the bar shows run mode");
+    [bar.editModeButton performClick:nil];
+    Check(first.editModeValue && second.editModeValue && document.annotationEditMode, @"the switch turns it on in the part in use");
+    preview.activeView = first; [bar.editModeButton performClick:nil];
+    Check(!first.editModeValue && second.editModeValue, @"and off in the part in use, not in the other");
+    // Switch Views and the end of a split take the modes along; split again, the new part is out of edit mode.
+    [document annotationPartsWillSwitch];
+    Check(first.editModeValue && !second.editModeValue, @"the modes change places with the parts");
+    [document setAnnotationEditMode:YES ofPart:second];
+    [document annotationPartWillCollapse:second];
+    Check(first.editModeValue && !second.editModeValue && bar.attachedWindow == preview, @"the part that goes leaves edit mode, the other stays in it");
+    preview.windowIsSplit = NO; preview.activeView = nil; [bar updateControls];
+    // Out of edit mode: the bar stays.
     [document setAnnotationEditMode:NO];
-    Check(!first.editModeValue && !second.editModeValue && !document.docUseAnnotationMenu, @"run mode reaches both parts and the menu");
+    Check(!first.editModeValue && !second.editModeValue, @"out of edit mode");
     Check(bar.attachedWindow == preview && bar.editModeButton.state == NSControlStateValueOff, @"the bar stays, showing run mode");
     for (NSButton *tool in bar.toolButtons) Check(!tool.enabled, @"tools are off in run mode");
     Check(!bar.textButton.enabled && !bar.colorButton.enabled, @"color, font and text are off in run mode");
@@ -537,6 +570,7 @@ static void TestEditModeAndTargets(void) {
     [document displayChoicesPanel:item];
     Check(!document.annotationEditMode && !first.editModeValue && !second.editModeValue, @"hiding the bar leaves edit mode");
     Check(bar.attachedWindow == nil && ![preview.titlebarAccessoryViewControllers containsObject:bar], @"hiding takes the bar off the window");
+    Check(!first.drawerPanes.annotationBarShown, @"the drawer is told that the bar is gone");
     Check(preview.minSize.width == originalMin.width, @"hiding gives the window its minimum width back");
     [document validateAnnotationBarItem:item];
     Check([item.title isEqual:@"Show Annotation Toolbar"], @"the menu item shows the hidden bar");
@@ -576,7 +610,7 @@ static void TestEditModeAndTargets(void) {
           @"the Preview side, not the source, counts the bar as a band under the toolbar");
     Check(preview.placements > placed, @"the parts of the Preview are placed again for the band");
     Check(NSEqualSizes(one.contentMinSize, oneMin), @"the window that shows both keeps its minimum size");
-    Check(document.annotationEditMode && first.editModeValue, @"edit mode survives the move");
+    Check(document.annotationEditMode && first.editModeValue + second.editModeValue == 1, @"edit mode survives the move, in its part");
     Check(preview.minSize.width == originalMin.width, @"the Preview window gets its minimum width back");
     // Where the bar is, points belong to it, not to the pages; the area below the band is below it.
     NSPoint onBar = NSMakePoint(NSMidX(barFrame), NSMidY(barFrame));
@@ -708,7 +742,7 @@ static void TestEditModeAndTargets(void) {
 
     // Closing another window does nothing; closing the bar's window leaves edit mode and takes the bar off.
     [document annotationWindowWillClose:one];
-    Check(bar.attachedWindow == preview && document.annotationEditMode, @"another window closing changes nothing");
+    Check(bar.attachedWindow == preview && (first.editModeValue || second.editModeValue), @"another window closing changes nothing");
     // The Preview window with the bar under its toolbar, its content under the toolbar: closing it
     // places the Preview again for the band without the bar, as it is shown again at the same size (Issue #92).
     NSScrollView *previewScroll = nil;
@@ -938,8 +972,9 @@ static void TestPopover(void) {
     // While typesetting may replace the PDF, the text is not put in, and the popover does not open.
     TSAnnotationLockEditing(first.document, 16);
     [popover.okButton performClick:nil];
-    Check(!popover.shown && [a.contents isEqual:@"New text"] && TSAnnotationEditGeneration(first.document) == generation + 1,
-          @"OK while typesetting writes nothing");
+    Check(popover.shown && [popover.textView.string isEqual:@"Typed"] && [a.contents isEqual:@"New text"] && TSAnnotationEditGeneration(first.document) == generation + 1,
+          @"OK while typesetting writes nothing and keeps the text in its window");
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
     open(a, first);
     Check(!popover.shown, @"the popover does not open while typesetting");
     TSAnnotationUnlockEditing(first.document, 16);
@@ -948,27 +983,129 @@ static void TestPopover(void) {
     [popover finishWithReason:TSAnnotationTextFinishCancel];
     Check(!popover.shown && [a.contents isEqual:@"New text"], @"Escape writes nothing");
 
-    // A click outside commits once what it started is over.
-    open(a, first); popover.textView.string = @"Clicked away";
-    [popover noteOutsideClick];
-    Check(popover.shown && [a.contents isEqual:@"New text"], @"a click outside does not commit at once");
-    RunLoopUntil(^BOOL { return !popover.shown; });
-    Check(!popover.shown && [a.contents isEqual:@"Clicked away"], @"a click outside commits after its actions");
+    // Escape, Cancel and the close button (#123): nothing changed, they close; changed, they ask first.
+    __block int asked = 0;
+    __block void (^answer)(BOOL) = nil;
+    void (^question)(void (^)(BOOL)) = popover.askToDiscard;
+    popover.askToDiscard = ^(void (^reply)(BOOL)) { asked++; answer = reply; };
+    void (^escape)(void) = ^{ [(id<NSTextViewDelegate>)popover textView:popover.textView doCommandBySelector:@selector(cancelOperation:)]; };
+    void (^cancel)(void) = ^{ [popover.cancelButton performClick:nil]; };
+    void (^closeButton)(void) = ^{ Check(![popover.panel.delegate windowShouldClose:popover.panel], @"the close button leaves the closing to the window of the text"); };
+    for (void (^way)(void) in @[escape, cancel, closeButton]) {
+        asked = 0;
+        open(a, first); way();
+        Check(!popover.shown && asked == 0, @"nothing changed: closed without a question");
+        open(a, first); popover.textView.string = @"Half a comment"; way();
+        Check(popover.shown && asked == 1, @"changed: asked first");
+        if (answer) answer(NO);
+        Check(popover.shown && [popover.textView.string isEqual:@"Half a comment"], @"Continue Editing keeps the text");
+        way(); if (answer) answer(YES);
+        Check(!popover.shown && asked == 2 && [a.contents isEqual:@"New text"], @"Discard Changes writes nothing");
+    }
+    open(a, first); popover.alignmentControl.selectedSegment = 2; cancel();
+    Check(popover.shown && asked == 3, @"another alignment is a change, too");
+    // An answer that comes after the window was closed and opened for another text does nothing.
+    void (^late)(BOOL) = answer;
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
+    open(a, first); popover.textView.string = @"Later text"; if (late) late(YES);
+    Check(popover.shown, @"an answer to an earlier question closes nothing");
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
+    Check(popover.cancelButton.keyEquivalent.length == 0, @"Escape stays with the input method: it is not the key of Cancel");
+    Check([popover.okButton.keyEquivalent isEqual:@"\r"] && popover.okButton.keyEquivalentModifierMask == NSEventModifierFlagCommand, @"Return alone writes a new line");
+    popover.askToDiscard = question;
 
-    // A click whose action closes the popover (the bar's close button, the end of the split) keeps the text, too.
+    // The window stays open while the Preview is clicked, scrolled and searched (#123).
+    open(a, first); popover.textView.string = @"Still open";
+    NSEvent *click = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:NSMakePoint(50, 50) modifierFlags:0 timestamp:0
+                                    windowNumber:preview.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+    [NSApp postEvent:click atStart:NO];
+    NSEvent *taken = [NSApp nextEventMatchingMask:NSEventMaskLeftMouseDown untilDate:[NSDate dateWithTimeIntervalSinceNow:0.2] inMode:NSDefaultRunLoopMode dequeue:YES];
+    if (taken) [NSApp sendEvent:taken];
+    [first goToPage:[first.document pageAtIndex:3]]; RunLoop();
+    Check(popover.shown && [popover.textView.string isEqual:@"Still open"] && [a.contents isEqual:@"New text"], @"clicks and scrolling leave the text open");
+    [popover.showButton performClick:nil];
+    Check(first.gone == a && popover.shown, @"the button goes back to the annotation");
+    // Opened again for the same annotation: the text being written stays.
+    first.selected = a; [document editAnnotationText:nil];
+    Check(popover.shown && popover.boundAnnotation == a && [popover.textView.string isEqual:@"Still open"], @"a double click on the annotation leaves its text open");
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
+    // For another one: the text goes into the first.
+    PDFAnnotation *another = AddText(page, @"Another");
+    [document editAnnotationText:nil]; popover.textView.string = @"New text";
+    first.selected = another; [bar editText:nil];
+    Check(popover.shown && popover.boundAnnotation == another && [a.contents isEqual:@"New text"], @"the text of another annotation takes the place of the first");
+    popover.textView.string = @"Another one";
+    [bar editText:nil];
+    Check(popover.shown && [popover.textView.string isEqual:@"Another one"] && [another.contents isEqual:@"Another"], @"the text button leaves the open text open");
+    first.selected = nil; [bar editText:nil];
+    Check(popover.shown && [popover.textView.string isEqual:@"Another one"], @"also with nothing selected");
+    // The part in use is out of edit mode: the button is off there, and the text stays.
+    [document setAnnotationEditMode:NO ofPart:second];
+    id inUse = preview.activeView; BOOL wasSplit = preview.windowIsSplit; preview.windowIsSplit = YES; preview.activeView = second; [bar updateControls];
+    Check([document annotationTargetView] == second, @"the second part is in use");
+    Check(!bar.textButton.enabled, @"the text button is off in the part out of edit mode");
+    [bar editText:nil];
+    Check(popover.shown && [another.contents isEqual:@"Another"], @"and does nothing there");
+    preview.activeView = inUse; preview.windowIsSplit = wasSplit; [document setAnnotationEditMode:YES ofPart:second]; [bar updateControls];
+    // Undo changed the annotation: an unchanged window shows it, a changed one is left alone.
+    another.contents = @"Undone"; [document annotationTextMayHaveChanged];
+    Check([popover.textView.string isEqual:@"Another one"], @"typed text is not replaced");
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
+    open(another, first); another.contents = @"Before"; another.alignment = NSTextAlignmentRight; [document annotationTextMayHaveChanged];
+    Check([popover.textView.string isEqual:@"Before"] && popover.alignmentControl.selectedSegment == 2 && ![popover hasUncommittedTextForDocument:first.document],
+          @"an unchanged window shows the text and the alignment Undo brought back");
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
+    // A bar that goes away takes its window with it.
+    __weak TSAnnotationTextPopover *gone = nil; __weak NSPanel *gonePanel = nil;
+    @autoreleasepool {
+        TSAnnotationBar *other = [[TSAnnotationBar alloc] initWithHost:document];
+        [other view]; first.selected = another; [other editText:nil];
+        gone = other.textPopover; gonePanel = other.textPopover.panel;
+        Check(gone.shown && gonePanel != nil, @"another bar opens a window of its own");
+        [other.textPopover finishWithReason:TSAnnotationTextFinishDiscard];
+    }
+    for (int i = 0; i < 20 && gone != nil; i++) @autoreleasepool { RunLoop(); }
+    Check(gone == nil, @"the window for the text is released with its bar");
+    // Its size, and the place it is moved to, are kept.
+    [preview setFrameOrigin:NSMakePoint(200, 200)];
+    first.selected = a; [document editAnnotationText:nil];
+    NSPanel *panel = popover.panel;
+    Check(panel.parentWindow == preview && (panel.styleMask & NSWindowStyleMaskResizable) && !panel.hidesOnDeactivate, @"a window of its own over the Preview, that can be resized");
+    Check([panel.title isEqual:@"Text"], [@"named after the annotation: " stringByAppendingString:panel.title]);
+    NSRect frame = panel.frame;
+    [panel setFrame:NSMakeRect(NSMinX(frame) + 30, NSMinY(frame) - 40, NSWidth(frame) + 50, NSHeight(frame) + 60) display:NO];
+    NSRect moved = panel.frame;
+    CGFloat field = NSHeight(popover.textView.enclosingScrollView.frame);
+    [panel layoutIfNeeded];
+    Check(NSHeight(popover.textView.enclosingScrollView.frame) >= field, @"the text field grows with the window");
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
+    Check(panel.parentWindow == nil, @"closed, it is no longer with the Preview");
+    [preview setFrameOrigin:NSMakePoint(210, 190)];
+    [document editAnnotationText:nil];
+    Check(NSEqualRects(panel.frame, NSOffsetRect(moved, 10, -10)),
+          [NSString stringWithFormat:@"opened again with the size and at the place it was left at (%@, %@)", NSStringFromRect(panel.frame), NSStringFromRect(moved)]);
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
+    first.selected = nil;
+
+    // Saving with nothing typed leaves the window open.
+    open(a, first); [document annotationsWillBeSaved];
+    Check(popover.shown, @"saving leaves an unchanged text open");
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
+
+    // What ends the editing of the annotation (the bar's close button, the end of the split) keeps the text.
     open(a, first); popover.textView.string = @"Bar closed";
-    [popover noteOutsideClick];
     [document hideAnnotationBar];
     RunLoop();
     Check(!popover.shown && [a.contents isEqual:@"Bar closed"], @"closing the bar keeps the text");
     [document setAnnotationEditMode:YES];
     open(a, second); popover.textView.string = @"Split ended";
-    [popover noteOutsideClick];
     [document annotationPartWillCollapse:second];
     RunLoop();
     Check([a.contents isEqual:@"Split ended"], @"ending the split keeps the second part's text");
+    [document setAnnotationEditMode:YES ofPart:second];
     open(a, first); popover.textView.string = @"Mode left";
-    [popover noteOutsideClick];
+    [document setAnnotationEditMode:NO ofPart:second];
+    Check(popover.shown, @"the other part leaving edit mode leaves the text open");
     [document setAnnotationEditMode:NO];
     RunLoop();
     Check([a.contents isEqual:@"Mode left"], @"leaving edit mode keeps the text");
@@ -976,7 +1113,6 @@ static void TestPopover(void) {
 
     // Saving commits first.
     open(a, first); popover.textView.string = @"Saved";
-    [popover noteOutsideClick];
     [document annotationsWillBeSaved];
     Check(!popover.shown && [a.contents isEqual:@"Saved"], @"saving commits the text first");
     RunLoop();
@@ -1005,8 +1141,8 @@ static void TestPopover(void) {
     Check(!popover.shown && [kept.contents isEqual:@"Kept when the window closes"], @"closing the window keeps the text being edited");
     [document showAnnotationBar]; [document setAnnotationEditMode:YES];
 
-    // Close (Command-W) typed in the popover goes to the popover first (it is in the responder chain
-    // before the popover's own window, which would only close the popover): the text goes in, and
+    // Close (Command-W) typed in the text goes to its controller first (it is in the responder chain
+    // before the window of the text): the text goes in, and
     // the window the annotation is in is asked to close (Issue #92).
     PDFAnnotation *commandW = AddText(page, @"Before Command-W");
     open(commandW, first); popover.textView.string = @"Kept by Command-W";
@@ -1015,15 +1151,6 @@ static void TestPopover(void) {
     Check([popover.textView tryToPerform:@selector(performClose:) with:nil], @"Close typed in the popover reaches the popover");
     Check(!popover.shown && [commandW.contents isEqual:@"Kept by Command-W"], @"Close typed in the popover keeps the text");
     Check(preview.closeRequests == requests + 1, @"Close typed in the popover closes the window the annotation is in");
-
-    // AppKit closing the popover by itself (its window hidden, a sheet on it): the text is kept.
-    PDFAnnotation *byItself = AddText(page, @"Before AppKit");
-    open(byItself, first); popover.textView.string = @"Kept when AppKit closes it";
-    [(id<NSPopoverDelegate>)popover popoverDidClose:[NSNotification notificationWithName:NSPopoverDidCloseNotification object:[popover valueForKey:@"popover"]]];
-    Check(!popover.shown && [byItself.contents isEqual:@"Kept when AppKit closes it"], @"the popover closed by AppKit keeps the text");
-    open(byItself, first); popover.textView.string = @"Escaped again";
-    [popover finishWithReason:TSAnnotationTextFinishCancel];
-    Check([byItself.contents isEqual:@"Kept when AppKit closes it"], @"Escape still writes nothing");
 
     // The Preview moving to the window that shows the source too, and back: the text is kept.
     PDFAnnotation *moving = AddText(page, @"Before moving");
@@ -1172,6 +1299,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-annotation-toolbar-') as tmp:
     (tmp / 'TSDocument.h').write_text(stub_document, encoding='utf-8')
     (tmp / 'MyPDFKitView.h').write_text(stub_view, encoding='utf-8')
     (tmp / 'probe.m').write_text(program, encoding='utf-8')
+    (tmp / 'TSPreviewDrawerPanes.h').write_text('#import <Cocoa/Cocoa.h>\n@interface TSPreviewDrawerPanes : NSObject\n@property BOOL annotationBarShown;\n@end\n', encoding='utf-8')
     sources = [tmp / n for n in ('probe.m', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.m', 'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.m',
                                  'TSPreviewScrollerKeeper.m', 'TSAnnotationGuard.m', 'TSAnnotationHistory.m')]
     build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-framework', 'Cocoa', '-framework', 'Quartz',

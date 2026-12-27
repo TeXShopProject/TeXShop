@@ -443,6 +443,8 @@
 "Show Fonts" = "Afișați fonturile";
 /* Annotation toolbar and annotation menu: edits the text of a text annotation */
 "Edit Text…" = "Editați textul…";
+"Show Annotation" = "Afișați adnotarea";
+"Do you want to discard your changes to this text?" = "Doriți să abandonați modificările făcute acestui text?";
 /* Annotation toolbar: menu of the commands that are not shown */
 "More" = "Mai multe";
 /* Annotation toolbar: removes the image streams of the annotations */

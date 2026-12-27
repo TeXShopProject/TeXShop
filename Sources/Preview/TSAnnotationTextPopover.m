@@ -11,6 +11,7 @@
 // The size of the text field: notes are paragraphs of comments, read and written here (Issue #123).
 static const CGFloat TSAnnotationTextFieldWidth = 400;
 static const CGFloat TSAnnotationTextFieldHeight = 180;
+static const CGFloat TSAnnotationTextFieldMinHeight = 60;
 static const CGFloat TSAnnotationTextMargin = 12;
 
 CGFloat const TSAnnotationTextFontSize = 15;
@@ -30,19 +31,23 @@ CGFloat const TSAnnotationTextFontSize = 15;
 
 @end
 
-@interface TSAnnotationTextPopover () <NSPopoverDelegate, NSTextViewDelegate>
+@interface TSAnnotationTextPopover () <NSPopoverDelegate, NSTextViewDelegate, NSWindowDelegate>
 @end
 
 @implementation TSAnnotationTextPopover {
-    NSPopover *_popover;
+    NSPanel *_panel;        // for writing
+    NSPopover *_popover;    // for reading
     id _monitor;
+    BOOL _shown;
+    NSUInteger _opening;    // an answer to a question of an earlier opening is not used
+    NSPoint _placed;        // the top left corner of the panel, from that of the Preview's window
+    NSPoint _movedTo;       // where the user moved it
+    BOOL _wasMoved;
     __weak PDFView *_boundView;
     __weak PDFAnnotation *_boundAnnotation;
     __weak PDFDocument *_boundDocument;
     NSString *_shownText;
     NSTextAlignment _shownAlignment;
-    BOOL _finished;
-    BOOL _commitScheduled;
     BOOL _note;
     BOOL _readOnly;
     NSRect _notePlace;
@@ -51,7 +56,7 @@ CGFloat const TSAnnotationTextFontSize = 15;
     NSArray<NSLayoutConstraint *> *_readingConstraints;
     NSTextView *_textView;
     NSSegmentedControl *_alignmentControl;
-    NSButton *_okButton;
+    NSButton *_okButton, *_cancelButton, *_showButton;
 }
 
 + (BOOL)canEditAnnotation:(PDFAnnotation *)annotation
@@ -126,7 +131,14 @@ static BOOL TSColorIsDark(NSColor *color);
 
 - (instancetype)init
 {
-    return [super initWithNibName:nil bundle:nil];
+    self = [super initWithNibName:nil bundle:nil];
+    if (self == nil)
+        return nil;
+    __weak TSAnnotationTextPopover *weakSelf = self;
+    _askToDiscard = ^(void (^answer)(BOOL discard)) {
+        [weakSelf showDiscardQuestion:answer];
+    };
+    return self;
 }
 
 - (void)loadView
@@ -165,29 +177,45 @@ static BOOL TSColorIsDark(NSColor *color);
     _okButton.keyEquivalent = @"\r";
     _okButton.keyEquivalentModifierMask = NSEventModifierFlagCommand;
     _okButton.translatesAutoresizingMaskIntoConstraints = NO;
+    // Escape is not its key equivalent: that would take the key from an input method that is converting.
+    _cancelButton = [NSButton buttonWithTitle:NSLocalizedString(@"Cancel", @"Cancel") target:self action:@selector(cancel:)];
+    _cancelButton.translatesAutoresizingMaskIntoConstraints = NO;
+    NSString *showName = NSLocalizedString(@"Show Annotation", @"Window of the text of an annotation: scrolls the Preview back to the annotation");
+    _showButton = [NSButton buttonWithTitle:showName target:self action:@selector(showAnnotation:)];
+    _showButton.translatesAutoresizingMaskIntoConstraints = NO;
+    // The alignment is left out for a note.
+    NSStackView *left = [NSStackView stackViewWithViews:@[_alignmentControl, _showButton]];
+    left.spacing = TSAnnotationTextMargin;
+    left.translatesAutoresizingMaskIntoConstraints = NO;
 
     NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, TSAnnotationTextFieldWidth + 2 * TSAnnotationTextMargin,
                                                             TSAnnotationTextFieldHeight + 2 * TSAnnotationTextMargin)];
     [view addSubview:scroll];
-    [view addSubview:_alignmentControl];
+    [view addSubview:left];
+    [view addSubview:_cancelButton];
     [view addSubview:_okButton];
     [NSLayoutConstraint activateConstraints:@[
         [scroll.topAnchor constraintEqualToAnchor:view.topAnchor constant:TSAnnotationTextMargin],
         [scroll.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:TSAnnotationTextMargin],
         [scroll.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-TSAnnotationTextMargin],
-        [scroll.heightAnchor constraintEqualToConstant:TSAnnotationTextFieldHeight],
-        [scroll.widthAnchor constraintGreaterThanOrEqualToConstant:TSAnnotationTextFieldWidth],
-        [_alignmentControl.leadingAnchor constraintEqualToAnchor:scroll.leadingAnchor],
-        [_alignmentControl.centerYAnchor constraintEqualToAnchor:_okButton.centerYAnchor],
         [_okButton.trailingAnchor constraintEqualToAnchor:scroll.trailingAnchor],
-        [_okButton.leadingAnchor constraintGreaterThanOrEqualToAnchor:_alignmentControl.trailingAnchor constant:TSAnnotationTextMargin],
+        [_cancelButton.centerYAnchor constraintEqualToAnchor:_okButton.centerYAnchor],
+        [_cancelButton.trailingAnchor constraintEqualToAnchor:_okButton.leadingAnchor constant:-8],
     ]];
     // Reading a note shows its text alone.
     _editingConstraints = @[
+        [scroll.heightAnchor constraintGreaterThanOrEqualToConstant:TSAnnotationTextFieldMinHeight],
+        [left.leadingAnchor constraintEqualToAnchor:scroll.leadingAnchor],
+        [left.centerYAnchor constraintEqualToAnchor:_okButton.centerYAnchor],
+        [_cancelButton.leadingAnchor constraintGreaterThanOrEqualToAnchor:left.trailingAnchor constant:TSAnnotationTextMargin],
         [_okButton.topAnchor constraintEqualToAnchor:scroll.bottomAnchor constant:10],
         [_okButton.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-TSAnnotationTextMargin],
     ];
     _readingConstraints = @[
+        [scroll.heightAnchor constraintEqualToConstant:TSAnnotationTextFieldHeight],
+        [scroll.widthAnchor constraintEqualToConstant:TSAnnotationTextFieldWidth],
+        [left.leadingAnchor constraintEqualToAnchor:scroll.leadingAnchor],
+        [left.topAnchor constraintEqualToAnchor:scroll.topAnchor],
         [_okButton.topAnchor constraintEqualToAnchor:scroll.topAnchor],
         [scroll.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-TSAnnotationTextMargin],
     ];
@@ -198,9 +226,12 @@ static BOOL TSColorIsDark(NSColor *color);
 - (NSTextView *)textView { [self view]; return _textView; }
 - (NSSegmentedControl *)alignmentControl { [self view]; return _alignmentControl; }
 - (NSButton *)okButton { [self view]; return _okButton; }
+- (NSButton *)cancelButton { [self view]; return _cancelButton; }
+- (NSButton *)showButton { [self view]; return _showButton; }
+- (NSPanel *)panel { return _panel; }
 - (PDFView *)boundView { return _boundView; }
 - (PDFAnnotation *)boundAnnotation { return _boundAnnotation; }
-- (BOOL)shown { return _popover != nil && !_finished; }
+- (BOOL)shown { return _shown; }
 - (BOOL)readOnly { return _readOnly; }
 
 static NSInteger TSSegmentForAlignment(NSTextAlignment alignment)
@@ -254,28 +285,53 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     _boundView = view;
     _boundAnnotation = annotation;
     _boundDocument = view.document;
-    _finished = NO;
-    _commitScheduled = NO;
+    _shown = YES;
+    _opening++;
     _note = [TSAnnotationTextPopover isNote:annotation] || [TSAnnotationTextPopover isComment:annotation];
     _readOnly = readOnly;
-    // The field is filled here only; nothing writes into it while it is open.
-    _shownText = annotation.contents ?: @"";
-    // A note has no alignment: it is neither shown nor written.
-    _shownAlignment = _note ? NSTextAlignmentNatural : annotation.alignment;
     _textView.editable = !readOnly;
     _textView.selectable = YES;
     // The Fonts panel is for the text on the page, not for a note, which has no font of its own.
     _textView.usesFontPanel = !_note;
-    _textView.string = _shownText;
+    [self readAnnotation:annotation];
     _alignmentControl.hidden = _note;
-    _alignmentControl.selectedSegment = TSSegmentForAlignment(_shownAlignment);
-    _okButton.hidden = readOnly;
+    _okButton.hidden = _cancelButton.hidden = _showButton.hidden = readOnly;
     [NSLayoutConstraint deactivateConstraints:readOnly ? _editingConstraints : _readingConstraints];
     [NSLayoutConstraint activateConstraints:readOnly ? _readingConstraints : _editingConstraints];
     [self updateStyle];
     _textView.alignment = _shownAlignment;
+    if (readOnly)
+        [self openPopoverAtRect:rect ofView:anchor];
+    else
+        [self openPanelOverView:view atRect:rect ofView:anchor];
     [_textView.undoManager removeAllActions];
+    [self.view.window makeFirstResponder:_textView];
+    // A text on the page starts as a word to type over; a note is gone on with at its end, and read from its start.
+    if (_note)
+        _textView.selectedRange = NSMakeRange(readOnly ? 0 : _textView.string.length, 0);
+    else
+        [_textView selectAll:nil];
+    [_textView scrollRangeToVisible:_textView.selectedRange];
+    if (readOnly) {
+        [self startMonitor];
+        [self followPlaceInView:view];
+    }
+}
 
+// Fills the field; nothing else writes into it while it is open.
+- (void)readAnnotation:(PDFAnnotation *)annotation
+{
+    _shownText = annotation.contents ?: @"";
+    // A note has no alignment: it is neither shown nor written.
+    _shownAlignment = _note ? NSTextAlignmentNatural : annotation.alignment;
+    _textView.string = _shownText;
+    _textView.alignment = _shownAlignment;
+    _alignmentControl.selectedSegment = TSSegmentForAlignment(_shownAlignment);
+    [_textView.undoManager removeAllActions];
+}
+
+- (void)openPopoverAtRect:(NSRect)rect ofView:(NSView *)anchor
+{
     _popover = [[NSPopover alloc] init];
     // Not transient: AppKit would close it on a click before that click's action decides
     // whether the text is kept.
@@ -284,17 +340,157 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     _popover.delegate = self;
     if (anchor.window)
         [_popover showRelativeToRect:rect ofView:anchor preferredEdge:NSRectEdgeMaxY];
-    [self.view.window makeFirstResponder:_textView];
-    // A text on the page starts as a word to type over; a note is gone on with at its end, and read from its start.
-    if (_note)
-        _textView.selectedRange = NSMakeRange(readOnly ? 0 : _textView.string.length, 0);
-    else
-        [_textView selectAll:nil];
-    [_textView scrollRangeToVisible:_textView.selectedRange];
-    [self startMonitor];
-    if (readOnly)
-        [self followPlaceInView:view];
 }
+
+#pragma mark The window for writing
+
+// The panel floats over the window of the Preview and goes with it: into full screen, into the Dock, behind other windows.
+- (void)openPanelOverView:(PDFView *)view atRect:(NSRect)rect ofView:(NSView *)anchor
+{
+    if (_panel == nil) {
+        _panel = [[NSPanel alloc] initWithContentRect:self.view.frame
+                                            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable | NSWindowStyleMaskUtilityWindow
+                                              backing:NSBackingStoreBuffered defer:YES];
+        _panel.releasedWhenClosed = NO;
+        _panel.hidesOnDeactivate = NO;
+        _panel.floatingPanel = NO;
+        _panel.restorable = NO;
+        _panel.excludedFromWindowsMenu = YES;
+        _panel.tabbingMode = NSWindowTabbingModeDisallowed;
+        _panel.collectionBehavior = NSWindowCollectionBehaviorFullScreenAuxiliary;
+        _panel.animationBehavior = NSWindowAnimationBehaviorUtilityWindow;
+        _panel.delegate = self;
+        _panel.contentViewController = self;
+        [_panel setContentSize:NSMakeSize(TSAnnotationTextFieldWidth + 2 * TSAnnotationTextMargin,
+                                          TSAnnotationTextFieldHeight + 3 * TSAnnotationTextMargin + _okButton.fittingSize.height)];
+    }
+    _panel.title = [self annotationName];
+    NSWindow *window = view.window;
+    // Without a window, as in the tests, nothing is shown.
+    if (window == nil || anchor.window == nil)
+        return;
+    // As wide as the buttons need, before it is placed.
+    NSSize content = _panel.contentView.frame.size, least = self.view.fittingSize;
+    [_panel setContentSize:NSMakeSize(fmax(content.width, least.width), fmax(content.height, least.height))];
+    NSRect under = [anchor.window convertRectToScreen:[anchor convertRect:rect toView:nil]];
+    NSPoint corner = NSMakePoint(NSMidX(under) - NSWidth(_panel.frame) / 2, NSMinY(under) - 6);
+    if (_wasMoved)
+        corner = NSMakePoint(NSMinX(window.frame) + _movedTo.x, NSMaxY(window.frame) + _movedTo.y);
+    [_panel setFrameTopLeftPoint:[self corner:corner onScreen:window.screen]];
+    _placed = [self cornerInWindow:window];
+    [window addChildWindow:_panel ordered:NSWindowAbove];
+    [_panel makeKeyAndOrderFront:nil];
+}
+
+- (NSPoint)corner:(NSPoint)corner onScreen:(NSScreen *)screen
+{
+    NSRect free = screen.visibleFrame;
+    if (NSIsEmptyRect(free))
+        return corner;
+    NSSize size = _panel.frame.size;
+    corner.x = fmax(NSMinX(free), fmin(corner.x, NSMaxX(free) - size.width));
+    corner.y = fmin(NSMaxY(free), fmax(corner.y, NSMinY(free) + size.height));
+    return corner;
+}
+
+- (NSPoint)cornerInWindow:(NSWindow *)window
+{
+    return NSMakePoint(NSMinX(_panel.frame) - NSMinX(window.frame), NSMaxY(_panel.frame) - NSMaxY(window.frame));
+}
+
+- (void)closePanel
+{
+    NSWindow *sheet = _panel.attachedSheet;
+    if (sheet != nil)
+        [_panel endSheet:sheet returnCode:NSModalResponseCancel];
+    NSWindow *window = _panel.parentWindow;
+    if (window == nil)
+        return;
+    // A window the user moved aside comes back there for the next annotation.
+    NSPoint corner = [self cornerInWindow:window];
+    if (fabs(corner.x - _placed.x) > 1 || fabs(corner.y - _placed.y) > 1) {
+        _movedTo = corner;
+        _wasMoved = YES;
+    }
+    BOOL wasKey = _panel.keyWindow || sheet.keyWindow;
+    [window removeChildWindow:_panel];
+    [_panel orderOut:nil];
+    if (wasKey && window.visible)
+        [window makeKeyWindow];
+}
+
+// The name of the tool that makes such an annotation.
+- (NSString *)annotationName
+{
+    NSString *type = _boundAnnotation.type ?: @"";
+    if ([type isEqualToString:@"Highlight"])
+        return NSLocalizedString(@"Highlight", @"Annotation tool");
+    if ([type isEqualToString:@"Underline"])
+        return NSLocalizedString(@"Underline", @"Annotation tool");
+    if ([type isEqualToString:@"StrikeOut"])
+        return NSLocalizedString(@"Strikeout", @"Annotation tool");
+    if ([type isEqualToString:@"Text"])
+        return NSLocalizedString(@"Popup", @"Annotation tool");
+    return NSLocalizedString(@"Text Annotation", @"Annotation tool: text without a background");
+}
+
+- (void)bringToFront
+{
+    if (_panel.visible)
+        [_panel makeKeyAndOrderFront:nil];
+}
+
+- (void)showAnnotation:(id)sender
+{
+    PDFView *view = _boundView;
+    PDFAnnotation *annotation = _boundAnnotation;
+    if (annotation == nil || ![self bindingIsValid])
+        return;
+    if ([view conformsToProtocol:@protocol(TSAnnotationSelecting)] && [view respondsToSelector:@selector(showEditedAnnotation:)])
+        [(id<TSAnnotationSelecting>)view showEditedAnnotation:annotation]; // Swift: (view as? TSAnnotationSelecting)?.showEditedAnnotation?(annotation)
+}
+
+// The close button.
+- (BOOL)windowShouldClose:(NSWindow *)window
+{
+    [self cancel:window];
+    return NO;
+}
+
+- (void)cancel:(id)sender
+{
+    if (!self.shown || _panel.attachedSheet != nil)
+        return;
+    if (![self changed] || ![self bindingIsValid]) {
+        [self finishWithReason:TSAnnotationTextFinishCancel];
+        return;
+    }
+    NSUInteger opening = _opening;
+    __weak TSAnnotationTextPopover *weakSelf = self;
+    self.askToDiscard(^(BOOL discard) {
+        TSAnnotationTextPopover *popover = weakSelf;
+        if (popover == nil || !popover.shown || popover->_opening != opening)
+            return;
+        if (discard)
+            [popover finishWithReason:TSAnnotationTextFinishCancel];
+        else
+            [popover->_panel makeFirstResponder:popover->_textView];
+    });
+}
+
+- (void)showDiscardQuestion:(void (^)(BOOL discard))answer
+{
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = NSLocalizedString(@"Do you want to discard your changes to this text?", @"Asked when Cancel or Escape would lose the text written for an annotation");
+    // Return pressed once more, as with an input method, goes on with the text.
+    [alert addButtonWithTitle:NSLocalizedString(@"Continue Editing", @"Continue Editing")];
+    [alert addButtonWithTitle:NSLocalizedString(@"Reinterpret: Discard Changes", @"Discard Changes")].hasDestructiveAction = YES;
+    [alert beginSheetModalForWindow:_panel completionHandler:^(NSModalResponse response) {
+        answer(response == NSAlertSecondButtonReturn);
+    }];
+}
+
+#pragma mark Style
 
 - (void)updateNoteStyle
 {
@@ -341,8 +537,9 @@ static BOOL TSColorIsDark(NSColor *color)
     _monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown
                                                      handler:^NSEvent *(NSEvent *event) {
         TSAnnotationTextPopover *strongSelf = weakSelf;
+        // A click outside a note being read closes it, once what the click does is over.
         if (strongSelf && strongSelf.shown && [strongSelf isOutsideClick:event])
-            [strongSelf noteOutsideClick];
+            [strongSelf performSelector:@selector(outsideClickIsOver) withObject:nil afterDelay:0 inModes:@[NSDefaultRunLoopMode]];
         return event;
     }];
 }
@@ -392,43 +589,10 @@ static BOOL TSColorIsDark(NSColor *color)
     _monitor = nil;
 }
 
-// The popovers whose commit after a click outside has not run yet.
-static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
-{
-    static NSHashTable<TSAnnotationTextPopover *> *table;
-    if (!table)
-        table = [NSHashTable weakObjectsHashTable];
-    return table;
-}
-
-+ (void)finishPendingOutsideClicks
-{
-    for (TSAnnotationTextPopover *popover in [TSPendingOutsideClicks() allObjects])
-        if (popover->_commitScheduled) {
-            [NSObject cancelPreviousPerformRequestsWithTarget:popover selector:@selector(outsideClickIsOver) object:nil];
-            [popover outsideClickIsOver];
-        }
-    [TSPendingOutsideClicks() removeAllObjects];
-}
-
-- (void)noteOutsideClick
-{
-    if (!self.shown || _commitScheduled)
-        return;
-    _commitScheduled = YES;
-    [TSPendingOutsideClicks() addObject:self];
-    // Runs only in the default mode: after the click's button action, after a menu it
-    // opened is tracked and its item's action is sent, after a drag it started.
-    [self performSelector:@selector(outsideClickIsOver) withObject:nil afterDelay:0
-                  inModes:@[NSDefaultRunLoopMode]];
-}
-
 - (void)outsideClickIsOver
 {
-    _commitScheduled = NO;
-    [TSPendingOutsideClicks() removeObject:self];
     if (self.shown)
-        [self finishWithReason:TSAnnotationTextFinishOutsideClick];
+        [self finishWithReason:TSAnnotationTextFinishDiscard];
 }
 
 - (BOOL)bindingIsValid
@@ -459,18 +623,18 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
 
 - (void)finishWithReason:(TSAnnotationTextFinish)reason
 {
-    if (!_popover || _finished)
+    if (!_shown)
         return;
-    _finished = YES;
-    if (_commitScheduled) {
-        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(outsideClickIsOver) object:nil];
-        _commitScheduled = NO;
-        [TSPendingOutsideClicks() removeObject:self];
+    BOOL write = reason == TSAnnotationTextFinishCommit && [self changed] && [self bindingIsValid];
+    // Text that cannot be put in now is not given up: the window stays open with it.
+    if (write && !TSAnnotationEditingAllowed(_boundDocument)) {
+        NSBeep();
+        return;
     }
+    _shown = NO;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(outsideClickIsOver) object:nil];
     [self stopMonitor];
     [NSNotificationCenter.defaultCenter removeObserver:self];
-    BOOL write = (reason == TSAnnotationTextFinishCommit || reason == TSAnnotationTextFinishOutsideClick)
-                 && [self changed] && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);
     // The one place where the popover writes into an annotation.
     if (write) {
         PDFAnnotation *annotation = _boundAnnotation;
@@ -501,6 +665,7 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
     NSPopover *popover = _popover;
     _popover = nil;
     [popover close];
+    [self closePanel];
     _boundView = nil;
     _boundAnnotation = nil;
     _boundDocument = nil;
@@ -510,6 +675,21 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
 {
     if (self.shown)
         [self finishWithReason:TSAnnotationTextFinishCommit];
+}
+
+- (void)annotationMayHaveChanged
+{
+    if (!self.shown || _readOnly || [self changed] || ![self bindingIsValid])
+        return;
+    [self readAnnotation:_boundAnnotation];
+}
+
+- (void)letGoOfPanel
+{
+    [self closePanel];
+    // The panel keeps its content view controller, and this keeps the panel.
+    _panel.contentViewController = nil;
+    _panel = nil;
 }
 
 - (BOOL)hasUncommittedTextForDocument:(PDFDocument *)document
@@ -541,20 +721,20 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
 
 - (void)cancelOperation:(id)sender
 {
-    [self finishWithReason:TSAnnotationTextFinishCancel];
+    [self cancel:sender];
 }
 
 - (BOOL)textView:(NSTextView *)textView doCommandBySelector:(SEL)selector
 {
     if (selector == @selector(cancelOperation:)) {
-        [self finishWithReason:TSAnnotationTextFinishCancel];
+        [self cancel:textView];
         return YES;
     }
     return NO;
 }
 
 // Close (Command-W) while the text is typed closes the window the annotation is in, as it does
-// elsewhere; the popover's own window would only close the popover. The text goes in first.
+// elsewhere; the window of the text alone would ask about the text. The text goes in first.
 - (void)performClose:(id)sender
 {
     NSWindow *window = _boundView.window;
@@ -563,13 +743,11 @@ static NSHashTable<TSAnnotationTextPopover *> *TSPendingOutsideClicks(void)
         [window performClose:sender];
 }
 
-// AppKit can still close the popover by itself (its window hidden or closing, a sheet shown on it,
-// the place it hangs from gone): the text typed is kept as if clicked away. What drops the text
-// (Escape, leaving edit mode, another PDF in the part) has finished the popover before.
+// AppKit closed the popover of a note being read by itself.
 - (void)popoverDidClose:(NSNotification *)notification
 {
     if (notification.object == _popover)
-        [self finishWithReason:TSAnnotationTextFinishCommit];
+        [self finishWithReason:TSAnnotationTextFinishDiscard];
 }
 
 - (void)dealloc

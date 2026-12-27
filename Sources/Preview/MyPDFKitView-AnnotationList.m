@@ -92,6 +92,11 @@ NS_ASSUME_NONNULL_BEGIN
     [target goToListedAnnotation:annotation];
 }
 
+- (void)showEditedAnnotation:(PDFAnnotation *)annotation
+{
+    [self goToListedAnnotation:annotation];
+}
+
 - (void)goToListedAnnotation:(PDFAnnotation *)annotation
 {
     PDFPage *page = annotation.page;
