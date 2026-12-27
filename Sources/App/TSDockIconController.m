@@ -47,7 +47,7 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
     // macOS does not announce a new icon style. Whoever changed it leaves System Settings next.
     __weak typeof(self) weakSelf = self;
     self.activationObserver = [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *notification) {
-        [weakSelf drawDockIcon];
+        [weakSelf drawAgainInIconStyle];
     }];
 }
 - (void)stopFollowingIconStyle {
@@ -62,7 +62,12 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
         return;
     }
     __weak typeof(self) weakSelf = self;
-    dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf drawDockIcon]; });
+    dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf drawAgainInIconStyle]; });
+}
+- (void)drawAgainInIconStyle {
+    if ([self drawsColor]) [self drawDockIcon];
+    [self updateColorButton];
+    if (self.colorButton.window.visible) [self prepareColors];
 }
 - (void)drawDockIcon {
     TSApplyDockIcon(NSApp.dockTile, self.bundle, self.selection, self.color);
@@ -74,7 +79,8 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
         button.layer.borderColor = NSColor.controlAccentColor.CGColor;
     }
     [self updateColorButton];
-    if ([self drawsColor]) [self followIconStyle]; else [self stopFollowingIconStyle];
+    // The icon in Settings follows the icon style too, whichever icon is chosen.
+    if ([self drawsColor] || self.colorButton != nil) [self followIconStyle]; else [self stopFollowingIconStyle];
     [self drawDockIcon];
 }
 /// The current icon shows the color chosen for it.
@@ -106,6 +112,13 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
         item.state = [self.selection isEqualToString:@"current"] && [colors[index] isEqualToString:self.color] ? NSControlStateValueOn : NSControlStateValueOff;
     }
     return menu;
+}
+/// macOS takes a moment to draw an icon for the first time in a style. Done before the menu opens; macOS keeps the icons.
+- (void)prepareColors {
+    NSBundle *bundle = self.bundle;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        for (NSString *color in TSDockIconColors()) @autoreleasepool { (void)TSDockIconColorSample(bundle, color); }
+    });
 }
 - (void)showColors:(NSButton *)sender {
     CGFloat below = sender.flipped ? NSMaxY(sender.bounds) + 4 : NSMinY(sender.bounds) - 4;
@@ -184,6 +197,7 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
         if ([TSDockIconNames()[index] isEqualToString:@"current"] && TSDockIconColorPath(self.bundle, TSDockIconColors().lastObject) != nil) {
             NSButton *colorButton = [self makeColorButton];
             self.colorButton = colorButton;
+            [self prepareColors];
             line = [self lineWithCaption:caption colorButton:colorButton];
         }
         NSStackView *option = [NSStackView stackViewWithViews:@[button, line]];
