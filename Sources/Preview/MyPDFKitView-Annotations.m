@@ -980,7 +980,7 @@ static NSString *TSNewTextAnnotationContents(void)
     
 - (void) setEditMode: (id)sender
 {
-    [self.myDocument setAnnotationEditMode: YES];
+    [self.myDocument setAnnotationEditMode: YES ofPart: self];
 }
 
 - (void) removeStreams: (id)sender
@@ -1024,11 +1024,11 @@ static NSString *TSNewTextAnnotationContents(void)
 
 - (void) setRunMode: (id)sender
 {
-    [self.myDocument setAnnotationEditMode: NO];
+    [self.myDocument setAnnotationEditMode: NO ofPart: self];
 }
 
-// Puts this part of the Preview in or out of edit mode. The document calls it for both
-// parts at once; see -[TSDocument setAnnotationEditMode:].
+// Puts this part of the Preview in or out of edit mode; the other part keeps its own.
+// The document calls it; see -[TSDocument setAnnotationEditMode:ofPart:].
 - (void) applyAnnotationEditMode: (BOOL)edit
 {
     if (_editMode == edit)
@@ -1673,8 +1673,6 @@ static BOOL TSIsCommentIcon(NSView *view)
     {
         [self endAnnotationDrag];
         _mouseDownInAnnotation = NO;
-        // Text being written for another annotation is kept before this one is selected.
-        [TSAnnotationTextPopover finishPendingOutsideClicks];
         [self selectAnnotation: note];
     }
     return YES;
@@ -1729,9 +1727,6 @@ static BOOL TSIsCommentIcon(NSView *view)
     // A new press: nothing is left of an earlier drag.
     [self endAnnotationDrag];
     _mouseDownInAnnotation = NO;
-    // Text a click outside the popover keeps is written before the drag starts, so that the drag
-    // is an action of its own after it.
-    [TSAnnotationTextPopover finishPendingOutsideClicks];
     
     // Mouse in display view coordinates.
     _mouseDownLoc = [self convertPoint: [theEvent locationInWindow] fromView: NULL];
@@ -2232,6 +2227,17 @@ static BOOL TSIsCommentIcon(NSView *view)
         if (! [self annotationEditAllowed])
             return;
         PDFAnnotation *removed = _activeAnnotation;
+        // Text still being written for it goes in first, as an action of its own, so that Undo brings
+        // the annotation back with it.
+        NSUInteger contentBeforeText = TSAnnotationContent([self document]);
+        [self.myDocument keepAnnotationTextOf: removed];
+        NSUndoManager *undo = [self rotationUndoManager];
+        if (TSAnnotationContent([self document]) != contentBeforeText && undo.groupsByEvent && undo.groupingLevel == 1)
+        {
+            // The group of this event ends with the text; its end closes the one begun here.
+            [undo endUndoGrouping];
+            [undo beginUndoGrouping];
+        }
         PDFPage *page = [removed page];
         NSArray<PDFAnnotation *> *order = [[page annotations] copy];
         // One already taken off (a popup that went with its note in the other part) is only deselected.
@@ -2299,7 +2305,7 @@ static BOOL TSIsCommentIcon(NSView *view)
 
 - (void) toggleEditMode: (id) sender
 {
-    [self.myDocument setAnnotationEditMode: ! self.myDocument.annotationEditMode];
+    [self.myDocument setAnnotationEditMode: ! _editMode ofPart: self];
 }
 
 // ---------------------------------------------------------------------------------------------------------- reflectFont

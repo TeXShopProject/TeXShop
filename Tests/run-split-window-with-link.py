@@ -161,16 +161,21 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (id)myPDFKitView;
 - (NSWindow *)pagenumberPanel;
 - (void)annotationPartWillCollapse:(id)view;
+- (void)annotationPartsWillSwitch;
 @end
 @implementation TestDocument
 - (void)annotationPartWillCollapse:(id)view {}
+- (void)annotationPartsWillSwitch {}
 - (id)topView { return self.window.myPDFKitView; }
 - (id)myPDFKitView { return self.window.myPDFKitView; }
 - (NSWindow *)pagenumberPanel { return nil; }
 - (void)updatePreviewLayoutControls {}
-- (NSMenu *)getContextMenu { return self.annotationMenu; }
+- (NSMenu *)getAnnotationMenu { return self.annotationMenu; }
 @end
 @interface MyPDFKitView : PDFView {
+@public
+    BOOL _editMode;
+@protected
     TSPreviewPanePlace splitPlace;
     NSInteger pageStyle, firstPageStyle, resizeOption, mouseMode, scaleMag;
     TSLinkPreviewView *linkPreview;
@@ -444,7 +449,10 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSMenu *m = menuAt(p.upper, 1, NSMakePoint(NSMinX(text) - 30, NSMidY(text)));
         check(m && !linkItem(m), @"menu: no item next to the link");
         p.document.annotationMenu = [[NSMenu alloc] initWithTitle:@"Annotations"];
-        check(menuAt(p.upper, 1, middle(forward)) == p.document.annotationMenu, @"menu: the annotation menu replaces the menu as before");
+        check(menuAt(p.upper, 1, middle(forward)) != p.document.annotationMenu, @"menu: out of edit mode, the annotation menu is not used");
+        p.upper->_editMode = YES;
+        check(menuAt(p.upper, 1, middle(forward)) == p.document.annotationMenu, @"menu: in edit mode, the annotation menu replaces the menu");
+        p.upper->_editMode = NO;
         [p.window close];
     }
 

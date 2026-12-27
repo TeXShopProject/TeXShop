@@ -303,9 +303,13 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (id)myPDFKitView2;
 - (NSWindow *)pagenumberPanel;
 - (void)annotationPartWillCollapse:(id)view;
+- (void)annotationPartsWillSwitch;
+- (void)keepPendingAnnotationText;
 @end
 @implementation TestDocument
 - (void)annotationPartWillCollapse:(id)view {}
+- (void)annotationPartsWillSwitch {}
+- (void)keepPendingAnnotationText {}
 - (id)topView { return self.window.myPDFKitView; }
 - (id)myPDFKitView { return self.window.myPDFKitView; }
 - (id)myPDFKitView2 { return self.window.myPDFKitView2; }

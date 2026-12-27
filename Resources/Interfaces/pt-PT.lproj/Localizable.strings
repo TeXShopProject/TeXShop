@@ -443,6 +443,8 @@
 "Show Fonts" = "Mostrar tipos de letra";
 /* Annotation toolbar and annotation menu: edits the text of a text annotation */
 "Edit Text…" = "Editar texto…";
+"Show Annotation" = "Mostrar anotação";
+"Do you want to discard your changes to this text?" = "Pretende ignorar as alterações efetuadas a este texto?";
 /* Annotation toolbar: menu of the commands that are not shown */
 "More" = "Mais";
 /* Annotation toolbar: removes the image streams of the annotations */

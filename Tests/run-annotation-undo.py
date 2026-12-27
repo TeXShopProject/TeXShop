@@ -182,6 +182,8 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 @property(strong) NSUndoManager *undo;
 @property(strong) NSMutableArray *removed;
 @property int edits;
+// The window of the text being written.
+@property(strong) TSAnnotationTextPopover *writing;
 // The page box of Preview › Page Box: CropBox, as in a new document.
 @property PDFDisplayBox previewDisplayBox;
 - (BOOL)useFullSplitWindow;
@@ -194,6 +196,8 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 - (void)annotationWillBeRemoved:(PDFAnnotation *)annotation { [self.removed addObject:annotation]; }
 - (void)closeAnnotationNote {}
 - (void)editAnnotationText:(id)sender { self.edits++; }
+- (void)keepPendingAnnotationText { if ([self.writing hasUncommittedTextForDocument:self.myPDFKitView.document]) [self.writing commitBeforeSaving]; }
+- (void)keepAnnotationTextOf:(PDFAnnotation *)annotation { if (self.writing.boundAnnotation == annotation) [self.writing commitBeforeSaving]; }
 @end
 #define MyPDFKitView Probe
 ''' + rect + r'''
@@ -788,28 +792,50 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     Undo();
     C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next), @"and Undo puts it back where it was (%@)", NSStringFromRect(D.bounds));
 
-    // A click outside the popover that starts a drag: the text is kept first, the drag is after it.
+    // Undo while text is written: the text goes in first, and Undo takes that back.
+    Fresh();
+    [view selectAnnotation:E];
+    owner.writing = [TSAnnotationTextPopover new];
+    [owner.writing showForAnnotation:E inView:view relativeToView:[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)]];
+    owner.writing.textView.string = @"half written";
+    Undo();
+    C(!owner.writing.shown && [E.contents isEqual:@"before"] && !TSAnnotationIsDirty(next), @"Undo while writing takes back the text (%@)", E.contents);
+    Redo();
+    C([E.contents isEqual:@"half written"], @"and Redo puts it in (%@)", E.contents);
+    // Deleted while its text is written: Undo brings it back with the text.
+    Fresh();
+    [view selectAnnotation:E];
+    [owner.writing showForAnnotation:E inView:view relativeToView:[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)]];
+    owner.writing.textView.string = @"deleted while written";
+    Act(undo, ^{ [view delete:nil]; });
+    C([fresh.annotations indexOfObjectIdenticalTo:E] == NSNotFound, @"Delete while writing takes the annotation off");
+    Undo();
+    C([fresh.annotations indexOfObjectIdenticalTo:E] != NSNotFound && [E.contents isEqual:@"deleted while written"], @"and Undo brings it back with the text (%@)", E.contents);
+    owner.writing = nil;
+
+    // Another annotation is dragged while text is written: the text is an action of its own after it.
     for (int moveIt = 0; moveIt < 2; moveIt++) {
         Fresh();
         [view selectAnnotation:E];
         TSAnnotationTextPopover *outside = [TSAnnotationTextPopover new];
         [outside showForAnnotation:E inView:view relativeToView:[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)]];
         outside.textView.string = @"edited";
-        [outside noteOutsideClick];
         NSPoint end = moveIt ? awayD : grabD;
         Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grabD, fresh)]; });
         Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, awayD, fresh)]; });
         Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, end, fresh)]; });
         Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, end, fresh)]; });
-        C([E.contents isEqual:@"edited"] && TSAnnotationIsDirty(next), @"%s: the text kept by the click is unsaved (%@)", moveIt ? "moved" : "dragged back", E.contents);
-        if (moveIt) {
-            Undo();
-            C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && [E.contents isEqual:@"edited"] && TSAnnotationIsDirty(next),
-              @"Undo of the move after the text: back in place, the text still unsaved (%@)", NSStringFromRect(D.bounds));
-        }
+        C(outside.shown && [E.contents isEqual:@"before"], @"%s: the text is still being written (%@)", moveIt ? "moved" : "dragged back", E.contents);
+        Act(undo, ^{ [outside finishWithReason:TSAnnotationTextFinishCommit]; });
+        C([E.contents isEqual:@"edited"] && TSAnnotationIsDirty(next), @"%s: the text goes into its own annotation, unsaved (%@)", moveIt ? "moved" : "dragged back", E.contents);
         C([Title(actor, NO) isEqual:@"Undo Change Annotation Text"], @"%s: then Edit says '%@'", moveIt ? "moved" : "dragged back", Title(actor, NO));
         Undo();
-        C([E.contents isEqual:@"before"] && !TSAnnotationIsDirty(next), @"%s: Undo of the text: saved again (%@)", moveIt ? "moved" : "dragged back", E.contents);
+        C([E.contents isEqual:@"before"] && TSAnnotationIsDirty(next) == (moveIt == 1), @"%s: Undo of the text (%@)", moveIt ? "moved" : "dragged back", E.contents);
+        if (moveIt) {
+            Undo();
+            C(NSEqualRects(D.bounds, NSMakeRect(200, 300, 100, 30)) && !TSAnnotationIsDirty(next),
+              @"Undo of the move before the text: back in place, saved again (%@)", NSStringFromRect(D.bounds));
+        }
     }
 
     // Edit mode ends during the drag (Close Window with the keyboard): the drag so far is one action, Undo works.

@@ -765,7 +765,7 @@ static BOOL TSIsSharedPanel(NSWindow *window)
     _colorButton.enabled = edit;
     _fontButton.enabled = edit && [self selectionTakesFont];
     _moreButton.enabled = edit;
-    _textButton.enabled = edit && (_textPopover.shown || [self selectedTextAnnotation] != nil);
+    _textButton.enabled = _textPopover.shown || (edit && [self selectedTextAnnotation] != nil);
     _saveAllCheckBox.state = host.annotationSaveAllPages ? NSControlStateValueOn : NSControlStateValueOff;
 }
 
@@ -817,15 +817,25 @@ static BOOL TSIsSharedPanel(NSWindow *window)
 
 - (void)editText:(id)sender
 {
-    if (_textPopover.shown) {
+    PDFAnnotation *selected = _host.annotationEditMode ? [self selectedTextAnnotation] : nil;
+    if (_textPopover.shown && (selected == nil || selected == _textPopover.boundAnnotation)) {
         [_textPopover finishWithReason:TSAnnotationTextFinishCommit];
         [self updateControls];
         return;
     }
+    [self openText:sender];
+}
+
+- (void)openText:(id)sender
+{
     PDFAnnotation *annotation = [self selectedTextAnnotation];
     PDFView *view = [_host annotationTargetView];
     if (!_host.annotationEditMode || !annotation || !view)
         return;
+    if (_textPopover.shown && _textPopover.boundAnnotation == annotation) {
+        [_textPopover bringToFront];
+        return;
+    }
     NSView *anchor = _compact ? _overflowButton : _textButton;
     [_textPopover showForAnnotation:annotation inView:view relativeToView:anchor];
 }

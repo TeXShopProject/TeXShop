@@ -136,7 +136,6 @@ enum RootCommand
     // The annotation toolbar and the state it shows; see TSDocument-AnnotationBar.m.
     TSAnnotationBar             *_annotationBar;
     TSAnnotationTextPopover     *_annotationReader;  // shows a note outside edit mode
-    BOOL                        _annotationEditMode;
     BOOL                        _annotationSaveAllPages;
     // Unsaved annotations (Issue #92); see TSDocument-AnnotationGuard.m.
     NSMutableArray<NSURL *>     *_annotationRescueURLs;
@@ -560,7 +559,6 @@ enum RootCommand
 @property           BOOL                syntaxcolorEntry;
 @property           BOOL                coloringWaitsForMarkedText;
 @property           BOOL                blockCursor;
-@property           BOOL                docUseAnnotationMenu;
 // Set once -close has begun: AppKit then closes each window of the document itself.
 @property (readonly) BOOL                closingDocument;
 
@@ -721,7 +719,6 @@ enum RootCommand
 
 
 
-- (NSMenu *)getContextMenu;
 
 - (IBAction)changeMouseMode: sender;
 
@@ -1140,7 +1137,14 @@ enum RootCommand
 - (void)annotationWindowWillClose:(NSWindow *)window;
 // The second part of the Preview stops being shown.
 - (void)annotationPartWillCollapse:(PDFView *)view;
+// The two parts of a split Preview change places with everything they show, edit mode too.
+- (void)annotationPartsWillSwitch;
+// Edit mode of one part of the Preview; the bar and its tools follow the part in use.
+- (void)setAnnotationEditMode:(BOOL)on ofPart:(PDFView *)part;
 - (void)annotationsWillBeSaved;
+// Text changed in the window of the annotation's text goes into the annotation, and the window closes.
+- (void)keepPendingAnnotationText;
+- (void)keepAnnotationTextOf:(PDFAnnotation *)annotation;
 // Text being typed for an annotation of the Preview's PDF, not in the annotation yet.
 - (BOOL)annotationTextPending;
 - (void)annotationWillBeRemoved:(PDFAnnotation *)annotation;

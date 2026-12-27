@@ -458,6 +458,8 @@
 "Show Fonts" = "フォントパネルを表示";
 /* Annotation toolbar and annotation menu: edits the text of a text annotation */
 "Edit Text…" = "テキストを編集…";
+"Show Annotation" = "注釈を表示";
+"Do you want to discard your changes to this text?" = "このテキストの変更内容を破棄しますか?";
 /* Annotation toolbar: menu of the commands that are not shown */
 "More" = "その他";
 /* Annotation toolbar: removes the image streams of the annotations */

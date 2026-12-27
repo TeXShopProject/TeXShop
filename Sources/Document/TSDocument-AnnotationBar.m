@@ -3,7 +3,7 @@
  * TSDocument-AnnotationBar.m
  *
  * The annotation toolbar of a document (Issue #49). The document is the bar's host: it
- * keeps edit mode for both parts of its Preview, chooses the part the tools act on, and
+ * turns edit mode on and off in each part of its Preview, chooses the part the tools act on, and
  * shows the bar under the toolbar of the window that shows its Preview: across the Preview
  * window, and over the Preview side only in the window that shows the source too (#82).
  */
@@ -14,6 +14,7 @@
 #import "TSAnnotationTextPopover.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewPanePlace.h"
+#import "TSPreviewDrawerPanes.h"
 
 @implementation TSDocument (AnnotationBar)
 
@@ -24,9 +25,14 @@
     return _annotationBar;
 }
 
+static BOOL TSPartIsInEditMode(PDFView *part)
+{
+    return [part isKindOfClass:MyPDFKitView.class] && [(MyPDFKitView *)part annotationEditMode];
+}
+
 - (BOOL)annotationEditMode
 {
-    return _annotationEditMode;
+    return TSPartIsInEditMode([self annotationTargetView]);
 }
 
 - (BOOL)annotationSaveAllPages
@@ -64,7 +70,27 @@
         [bar detach];
     else
         [bar attachToWindow:window pane:pane];
+    [self annotationBarShownChanged];
     [self.pdfKitWindow placeSplitViewForToolbar];
+}
+
+// The drawer offers the list of the annotations while the bar is shown.
+- (void)annotationBarShownChanged
+{
+    BOOL shown = _annotationBar.attachedWindow != nil;
+    for (PDFView *part in [self annotationBarParts])
+        ((MyPDFKitView *)part).drawerPanes.annotationBarShown = shown;
+}
+
+- (NSArray<PDFView *> *)annotationBarParts
+{
+    NSMutableArray<PDFView *> *parts = [NSMutableArray array];
+    PDFView *first = self.myPDFKitView, *second = self.myPDFKitView2;
+    if ([first isKindOfClass:MyPDFKitView.class])
+        [parts addObject:first];
+    if ([second isKindOfClass:MyPDFKitView.class] && second != first)
+        [parts addObject:second];
+    return parts;
 }
 
 - (PDFView *)annotationTargetView
@@ -103,29 +129,60 @@
     [NSApp sendAction:command to:view from:_annotationBar];
 }
 
-// The one way into and out of edit mode (Issue #49 spec §3.4.1).
 - (void)setAnnotationEditMode:(BOOL)on
 {
-    if (_annotationEditMode == on) {
+    PDFView *part = [self annotationTargetView];
+    if (part != nil)
+        [self setAnnotationEditMode:on ofPart:part];
+}
+
+// The one way into and out of edit mode (Issue #49 spec §3.4.1). Each part of a split Preview has
+// its own, so that links can be followed in one while annotations are written in the other (#123).
+- (void)setAnnotationEditMode:(BOOL)on ofPart:(PDFView *)part
+{
+    if (TSPartIsInEditMode(part) == on || ![part isKindOfClass:MyPDFKitView.class]) {
         [_annotationBar updateControls];
         return;
     }
-    // The text being written is kept: only Escape drops it.
-    if (!on)
-        [_annotationBar.textPopover commitBeforeSaving];
-    _annotationEditMode = on;
     if (on) {
-        [self closeAnnotationNote];
+        if (_annotationReader.boundView == part)
+            [self closeAnnotationNote];
         // Edit mode is shown and left with the bar.
         if (_annotationBar.attachedWindow == nil)
             [self showAnnotationBar];
-    } else {
-        [_annotationBar closeSharedPanelsIfOwned];
+    } else if (_annotationBar.textPopover.boundView == part) {
+        // The text being written is kept: only Cancel drops it.
+        [_annotationBar.textPopover commitBeforeSaving];
     }
-    [(MyPDFKitView *)self.myPDFKitView applyAnnotationEditMode:on];
-    [(MyPDFKitView *)self.myPDFKitView2 applyAnnotationEditMode:on];
-    self.docUseAnnotationMenu = on;
+    [(MyPDFKitView *)part applyAnnotationEditMode:on];
+    if (!on && ![self annotationsAreEdited])
+        [_annotationBar closeSharedPanelsIfOwned];
     [_annotationBar updateControls];
+}
+
+- (BOOL)annotationsAreEdited
+{
+    for (PDFView *part in [self annotationBarParts])
+        if (TSPartIsInEditMode(part))
+            return YES;
+    return NO;
+}
+
+- (void)endAnnotationEditing
+{
+    for (PDFView *part in [self annotationBarParts])
+        [self setAnnotationEditMode:NO ofPart:part];
+}
+
+- (void)annotationPartsWillSwitch
+{
+    PDFView *first = self.myPDFKitView, *second = self.myPDFKitView2;
+    BOOL firstEdits = TSPartIsInEditMode(first), secondEdits = TSPartIsInEditMode(second);
+    if (firstEdits == secondEdits)
+        return;
+    // On first, so that the bar's panels stay open.
+    [self setAnnotationEditMode:YES ofPart:firstEdits ? second : first];
+    [self setAnnotationEditMode:NO ofPart:firstEdits ? first : second];
 }
 
 #pragma mark Showing the bar
@@ -149,7 +206,7 @@
     NSWindow *window = bar.attachedWindow;
     if (window == nil)
         return;
-    [self setAnnotationEditMode:NO];
+    [self endAnnotationEditing];
     [bar.textPopover commitBeforeSaving];
     [bar closeSharedPanelsIfOwned];
     // Unsaved annotations stay unsaved: they are still asked about before they are lost.
@@ -180,14 +237,14 @@
 {
     if (_annotationBar.attachedWindow == nil)
         return;
-    [_annotationBar editText:sender];
+    [_annotationBar openText:sender];
 }
 
 #pragma mark Reading a note
 
 - (void)showAnnotationNote:(PDFAnnotation *)note inView:(PDFView *)view
 {
-    if (_annotationEditMode || note == nil || view == nil)
+    if (note == nil || view == nil || TSPartIsInEditMode(view))
         return;
     if (_annotationReader == nil)
         _annotationReader = [[TSAnnotationTextPopover alloc] init];
@@ -241,7 +298,7 @@
         return;
     // The PDF stays open with its unsaved annotations: the text being edited is kept in it.
     [_annotationBar.textPopover commitBeforeSaving];
-    [self setAnnotationEditMode:NO];
+    [self endAnnotationEditing];
     [_annotationBar closeSharedPanelsIfOwned];
     // As when the bar is hidden: the top insets follow the band, also under the toolbar, where the
     // window shows the Preview again at the same size.
@@ -256,6 +313,8 @@
     if (_annotationBar.textPopover.boundView == view)
         [_annotationBar.textPopover commitBeforeSaving];
     [_annotationReader discardIfBoundToView:view];
+    // It is out of edit mode when the Preview is split again.
+    [self setAnnotationEditMode:NO ofPart:view];
 }
 
 - (BOOL)annotationTextPending
@@ -263,9 +322,22 @@
     return [_annotationBar.textPopover hasUncommittedTextForDocument:self.myPDFKitView.document];
 }
 
+// A window whose text is as it was stays open.
 - (void)annotationsWillBeSaved
 {
-    [_annotationBar.textPopover commitBeforeSaving];
+    [self keepPendingAnnotationText];
+}
+
+- (void)keepPendingAnnotationText
+{
+    if ([self annotationTextPending])
+        [_annotationBar.textPopover commitBeforeSaving];
+}
+
+- (void)keepAnnotationTextOf:(PDFAnnotation *)annotation
+{
+    if (_annotationBar.textPopover.boundAnnotation == annotation)
+        [_annotationBar.textPopover commitBeforeSaving];
 }
 
 - (void)annotationWillBeRemoved:(PDFAnnotation *)annotation

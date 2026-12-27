@@ -190,9 +190,11 @@ VIEWMETHODS
 // The document: it hears that the second part goes away (annotation text being edited for it is dropped).
 @interface TestHost : NSObject
 - (void)annotationPartWillCollapse:(id)view;
+- (void)annotationPartsWillSwitch;
 @end
 @implementation TestHost
 - (void)annotationPartWillCollapse:(id)view {}
+- (void)annotationPartsWillSwitch {}
 @end
 @interface TestWindow : NSWindow
 @property (strong) TestHost *myDocument;

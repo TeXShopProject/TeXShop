@@ -29,6 +29,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)annotationTextChanged:(PDFAnnotation *)annotation from:(TSAnnotationLook *)before content:(NSUInteger)contentBefore;
 // An annotation of the view's PDF is about to change: a drag still going on ends first.
 - (void)annotationWillChange;
+// Scrolls the Preview to the annotation whose text is being written.
+- (void)showEditedAnnotation:(PDFAnnotation *)annotation;
 // The font and the colors notes are read and written in.
 - (nullable TSAnnotationNoteStyle *)annotationNoteStyle;
 - (void)strikeoutAnnotation:(nullable id)sender;
@@ -50,7 +52,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// The document whose window shows the bar.
 @protocol TSAnnotationBarHost <NSObject>
-/// Edit mode of the document's Preview: both parts of a split Preview are in it or out of it.
+/// Edit mode of the part of the Preview the tools act on: each part of a split Preview has its own.
 @property (nonatomic, readonly) BOOL annotationEditMode;
 - (void)setAnnotationEditMode:(BOOL)on;
 /// The part of the Preview the tools act on: the active part, or the first part.
@@ -96,9 +98,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// document (see the Issue #49 spec, §3.7). Called when the bar closes or edit mode ends.
 - (void)closeSharedPanelsIfOwned;
 
-/// The text button: opens the text popover for the selected text annotation, or commits
-/// and closes it when it is open.
+/// The text button: opens the text of the selected annotation, or keeps the text and closes
+/// it when it is open.
 - (IBAction)editText:(nullable id)sender;
+/// Opens the text of the selected annotation, or brings it to the front when it is open. The
+/// text of another annotation that is open is kept first.
+- (void)openText:(nullable id)sender;
 
 // For tests: the two layouts and the controls.
 @property (nonatomic, readonly) BOOL compact;

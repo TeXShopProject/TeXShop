@@ -1332,6 +1332,7 @@ static BOOL TSPreviewWindowsTerminating = NO;
 
     [upperView cleanupMarqueeKeepingPinnedLinkPreview];
     [lowerView cleanupMarqueeKeepingPinnedLinkPreview];
+    [self.myDocument annotationPartsWillSwitch];
 
     // What can be read at the top of each part: the top part lies under the toolbar, and only
     // its part below the band can be read, so the place goes from there to there (#83).
