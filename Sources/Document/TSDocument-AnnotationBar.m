@@ -237,7 +237,7 @@ static BOOL TSPartIsInEditMode(PDFView *part)
 {
     if (_annotationBar.attachedWindow == nil)
         return;
-    [_annotationBar openText:sender];
+    [_annotationBar editText:sender];
 }
 
 #pragma mark Reading a note
@@ -298,6 +298,7 @@ static BOOL TSPartIsInEditMode(PDFView *part)
         return;
     // The PDF stays open with its unsaved annotations: the text being edited is kept in it.
     [_annotationBar.textPopover commitBeforeSaving];
+    [_annotationBar.textPopover finishWithReason:TSAnnotationTextFinishDiscard];
     [self endAnnotationEditing];
     [_annotationBar closeSharedPanelsIfOwned];
     // As when the bar is hidden: the top insets follow the band, also under the toolbar, where the
@@ -332,6 +333,16 @@ static BOOL TSPartIsInEditMode(PDFView *part)
 {
     if ([self annotationTextPending])
         [_annotationBar.textPopover commitBeforeSaving];
+}
+
+- (void)keepAndCloseAnnotationText
+{
+    [_annotationBar.textPopover commitBeforeSaving];
+}
+
+- (void)annotationTextMayHaveChanged
+{
+    [_annotationBar.textPopover annotationMayHaveChanged];
 }
 
 - (void)keepAnnotationTextOf:(PDFAnnotation *)annotation

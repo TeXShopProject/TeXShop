@@ -78,6 +78,10 @@ request_class = category[category.index('@interface TSScriptTypesetRequest : NSO
 request_class = request_class[:request_class.index('@implementation TSScriptTypesetRequest\n@end\n') + len('@implementation TSScriptTypesetRequest\n@end\n')]
 fragments += [('TSScriptTypesetRequest', category, request_class)]
 jobs_source = (root / 'Sources/Typesetting/TSDocument-Jobs.m').read_text(encoding='utf-8')
+lets = category[category.index('- (BOOL)annotationsLetTypesetStart'):]
+lets = lets[:lets.index('\n}\n')]
+assert 0 <= lets.find('[self keepAndCloseAnnotationText];') < lets.index('guardAnnotationsWithToken:') < lets.index('TSAnnotationLockEditing('), \
+    'the text being written is put in and its window closed before typesetting asks about the annotations and locks them'
 start = jobs_source.index('    if (! [self annotationsLetTypesetStart]) {')
 refused = jobs_source[start:jobs_source.index('        return;\n    }\n', start) + len('        return;\n    }\n')]
 fragments += [('completeSaveFinished: the start refused', jobs_source, refused)]
@@ -224,6 +228,7 @@ static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url;
 - (NSURL *)fileURL { return [NSURL fileURLWithPath:self.pdfPath]; }
 + (BOOL)illustratorProtectsURL:(NSURL *)url { return NO; }
 - (BOOL)isIllustratorPreview { return _illustratorPreview; }
+- (void)keepAndCloseAnnotationText { [user.log addObject:@"text closed"]; }
 - (void)annotationsWillBeSaved { self.commits++; [user.log addObject:@"committed"]; if (self.annotationModel && !nothingTyped) TSAnnotationNoteEdit(self.annotationModel); }
 METHODS
 @end

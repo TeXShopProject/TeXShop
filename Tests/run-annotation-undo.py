@@ -197,6 +197,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 - (void)closeAnnotationNote {}
 - (void)editAnnotationText:(id)sender { self.edits++; }
 - (void)keepPendingAnnotationText { if ([self.writing hasUncommittedTextForDocument:self.myPDFKitView.document]) [self.writing commitBeforeSaving]; }
+- (void)annotationTextMayHaveChanged { [self.writing annotationMayHaveChanged]; }
 - (void)keepAnnotationTextOf:(PDFAnnotation *)annotation { if (self.writing.boundAnnotation == annotation) [self.writing commitBeforeSaving]; }
 @end
 #define MyPDFKitView Probe
@@ -802,6 +803,14 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     C(!owner.writing.shown && [E.contents isEqual:@"before"] && !TSAnnotationIsDirty(next), @"Undo while writing takes back the text (%@)", E.contents);
     Redo();
     C([E.contents isEqual:@"half written"], @"and Redo puts it in (%@)", E.contents);
+    // Open with nothing typed: the window shows what Undo brought back, and gives it as the text to go on from.
+    [view selectAnnotation:E];
+    [owner.writing showForAnnotation:E inView:view relativeToView:[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)]];
+    Undo();
+    C(owner.writing.shown && [E.contents isEqual:@"before"] && [owner.writing.textView.string isEqual:@"before"], @"an open window follows Undo (%@)", owner.writing.textView.string);
+    Redo();
+    C([owner.writing.textView.string isEqual:@"half written"], @"and Redo (%@)", owner.writing.textView.string);
+    [owner.writing finishWithReason:TSAnnotationTextFinishDiscard];
     // Deleted while its text is written: Undo brings it back with the text.
     Fresh();
     [view selectAnnotation:E];

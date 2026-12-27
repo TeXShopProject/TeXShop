@@ -2708,7 +2708,7 @@ static BOOL TSAnnotationMarksText(PDFAnnotation *annotation)
 }
 
 // Where a new annotation goes: off the ones already at its place, a step to the right and down on
-// the screen for each, also on a turned page; at the edge of the page, to the other side.
+// the screen for each, also on a turned page; where that leaves the page, the nearest free place.
 - (NSRect) boundsClearOfAnnotations: (NSRect) bounds onPage: (PDFPage *) page
 {
     NSMutableArray<PDFAnnotation *> *others = [NSMutableArray array];
@@ -2723,26 +2723,29 @@ static BOOL TSAnnotationMarksText(PDFAnnotation *annotation)
     CGFloat dx = there.x < here.x ? -TSNewAnnotationStep : TSNewAnnotationStep;
     CGFloat dy = there.y < here.y ? -TSNewAnnotationStep : TSNewAnnotationStep;
     NSRect box = [page boundsForBox: [self displayBox]];
-    for (NSNumber *way in @[@1, @(-1)])
-    {
-        NSRect place = NSOffsetRect(bounds, way.doubleValue * dx, way.doubleValue * dy);
-        while (NSContainsRect(box, place))
-        {
-            if (! [self annotationsOf: others startAt: place])
-                return place;
-            place = NSOffsetRect(place, way.doubleValue * dx, way.doubleValue * dy);
-        }
-    }
+    for (NSRect place = NSOffsetRect(bounds, dx, dy); NSContainsRect(box, place); place = NSOffsetRect(place, dx, dy))
+        if (! [self annotationsOf: others startAt: place])
+            return place;
+    NSInteger steps = (NSInteger)ceil(fmax(NSWidth(box), NSHeight(box)) / TSNewAnnotationStep);
+    for (NSInteger ring = 1; ring <= steps; ring++)
+        for (NSInteger down = ring; down >= -ring; down--)
+            for (NSInteger right = ring; right >= -ring; right -= labs(down) == ring ? 1 : 2 * ring)
+            {
+                NSRect place = NSOffsetRect(bounds, right * dx, down * dy);
+                if (NSContainsRect(box, place) && ! [self annotationsOf: others startAt: place])
+                    return place;
+            }
     return bounds;
 }
 
 // The same words marked again in the same way would only lie on the first mark.
 - (BOOL) page: (PDFPage *) page hasMarkLike: (PDFAnnotation *) annotation
 {
-    if (! TSAnnotationMarksText(annotation))
+    NSString *type = annotation.type;
+    if (type == nil || ! TSAnnotationMarksText(annotation))
         return NO;
     for (PDFAnnotation *other in page.annotations)
-        if ([other.type isEqualToString: annotation.type] && [self annotationCanBeSelected: other]
+        if ([other.type isEqualToString: type] && [self annotationCanBeSelected: other]
             && NSContainsRect(NSInsetRect(other.bounds, -0.5, -0.5), annotation.bounds)
             && NSContainsRect(NSInsetRect(annotation.bounds, -0.5, -0.5), other.bounds))
             return YES;

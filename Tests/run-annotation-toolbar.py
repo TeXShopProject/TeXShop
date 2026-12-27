@@ -74,7 +74,10 @@ MUTATIONS = {
         '    if (! self.myDocument.closingDocument)\n        [[self.myDocument textWindow] close];\n    [self.myDocument annotationWindowWillClose: self];\n',
         '    [self.myDocument annotationWindowWillClose: self];\n    if (! self.myDocument.closingDocument)\n        [[self.myDocument textWindow] close];\n'),
     'popover-while-locked': ('TSAnnotationTextPopover.m', '    if (!TSAnnotationEditingAllowed(view.document)) {\n', '    if (NO) {\n'),
-    'write-while-locked': ('TSAnnotationTextPopover.m', ' && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);', ' && [self bindingIsValid];'),
+    'write-while-locked': ('TSAnnotationTextPopover.m', '    if (write && !TSAnnotationEditingAllowed(_boundDocument)) {\n', '    if (NO) {\n'),
+    'undo-not-shown': ('TSAnnotationTextPopover.m', '    [self readAnnotation:_boundAnnotation];\n', ''),
+    'window-never-released': ('TSAnnotationBar.m', '    [_textPopover letGoOfPanel];\n', ''),
+    'button-in-the-other-part': ('TSAnnotationBar.m', '_textButton.enabled = edit && (_textPopover.shown || ', '_textButton.enabled = _textPopover.shown || (edit && '),
     'pending-text-unseen': ('TSAnnotationTextPopover.m', '    return self.shown && document != nil && _boundDocument == document && [self changed];', '    return NO;'),
     'commit-is-no-edit': ('TSAnnotationTextPopover.m', '        TSAnnotationNoteEdit(_boundDocument);\n', ''),
     'command-w-closes-popover-only': ('TSAnnotationTextPopover.m', '    if (window != nil)\n        [window performClose:sender];\n', ''),
@@ -969,8 +972,9 @@ static void TestPopover(void) {
     // While typesetting may replace the PDF, the text is not put in, and the popover does not open.
     TSAnnotationLockEditing(first.document, 16);
     [popover.okButton performClick:nil];
-    Check(!popover.shown && [a.contents isEqual:@"New text"] && TSAnnotationEditGeneration(first.document) == generation + 1,
-          @"OK while typesetting writes nothing");
+    Check(popover.shown && [popover.textView.string isEqual:@"Typed"] && [a.contents isEqual:@"New text"] && TSAnnotationEditGeneration(first.document) == generation + 1,
+          @"OK while typesetting writes nothing and keeps the text in its window");
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
     open(a, first);
     Check(!popover.shown, @"the popover does not open while typesetting");
     TSAnnotationUnlockEditing(first.document, 16);
@@ -1030,8 +1034,38 @@ static void TestPopover(void) {
     [document editAnnotationText:nil]; popover.textView.string = @"New text";
     first.selected = another; [bar editText:nil];
     Check(popover.shown && popover.boundAnnotation == another && [a.contents isEqual:@"New text"], @"the text of another annotation takes the place of the first");
+    popover.textView.string = @"Another one";
     [bar editText:nil];
-    Check(!popover.shown, @"the text button closes the open text");
+    Check(popover.shown && [popover.textView.string isEqual:@"Another one"] && [another.contents isEqual:@"Another"], @"the text button leaves the open text open");
+    first.selected = nil; [bar editText:nil];
+    Check(popover.shown && [popover.textView.string isEqual:@"Another one"], @"also with nothing selected");
+    // The part in use is out of edit mode: the button is off there, and the text stays.
+    [document setAnnotationEditMode:NO ofPart:second];
+    id inUse = preview.activeView; BOOL wasSplit = preview.windowIsSplit; preview.windowIsSplit = YES; preview.activeView = second; [bar updateControls];
+    Check([document annotationTargetView] == second, @"the second part is in use");
+    Check(!bar.textButton.enabled, @"the text button is off in the part out of edit mode");
+    [bar editText:nil];
+    Check(popover.shown && [another.contents isEqual:@"Another"], @"and does nothing there");
+    preview.activeView = inUse; preview.windowIsSplit = wasSplit; [document setAnnotationEditMode:YES ofPart:second]; [bar updateControls];
+    // Undo changed the annotation: an unchanged window shows it, a changed one is left alone.
+    another.contents = @"Undone"; [document annotationTextMayHaveChanged];
+    Check([popover.textView.string isEqual:@"Another one"], @"typed text is not replaced");
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
+    open(another, first); another.contents = @"Before"; another.alignment = NSTextAlignmentRight; [document annotationTextMayHaveChanged];
+    Check([popover.textView.string isEqual:@"Before"] && popover.alignmentControl.selectedSegment == 2 && ![popover hasUncommittedTextForDocument:first.document],
+          @"an unchanged window shows the text and the alignment Undo brought back");
+    [popover finishWithReason:TSAnnotationTextFinishDiscard];
+    // A bar that goes away takes its window with it.
+    __weak TSAnnotationTextPopover *gone = nil; __weak NSPanel *gonePanel = nil;
+    @autoreleasepool {
+        TSAnnotationBar *other = [[TSAnnotationBar alloc] initWithHost:document];
+        [other view]; first.selected = another; [other editText:nil];
+        gone = other.textPopover; gonePanel = other.textPopover.panel;
+        Check(gone.shown && gonePanel != nil, @"another bar opens a window of its own");
+        [other.textPopover finishWithReason:TSAnnotationTextFinishDiscard];
+    }
+    for (int i = 0; i < 20 && gone != nil; i++) @autoreleasepool { RunLoop(); }
+    Check(gone == nil, @"the window for the text is released with its bar");
     // Its size, and the place it is moved to, are kept.
     [preview setFrameOrigin:NSMakePoint(200, 200)];
     first.selected = a; [document editAnnotationText:nil];

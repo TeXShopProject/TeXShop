@@ -50,6 +50,7 @@ MUTATIONS = {
     'bar-ignored': ('TSPreviewDrawerPanes.m', '    BOOL shown = _hasAnnotations || self.annotationBarShown;\n', '    BOOL shown = _hasAnnotations;\n'),
     'links-count': ('TSPreviewDrawerPanes.m', 'if (TSAnnotationIsListed(annotation) && TSAnnotationIsShown(annotation)) {', 'if (YES) {'),
     'first-pages-only': ('TSPreviewDrawerPanes.m', '            [panes goOnLookingLater];\n', '            ;\n'),
+    'closed-goes-on': ('TSPreviewDrawerPanes.m', '        if (!panes.open) {\n', '        if (NO) {\n'),
     'choice-lost': ('TSPreviewDrawerPanes.m', '    return _showsAnnotations && !_control.hidden;\n', '    if (_control.hidden) _showsAnnotations = NO;\n    return _showsAnnotations;\n'),
     'outline-stays': ('TSPreviewDrawerPanes.m', '        view.hidden = shows;\n', '        view.hidden = NO;\n'),
 }
@@ -129,6 +130,15 @@ MAIN = r'''
     NSRect place = [pages convertRect:[self convertRect:rect fromPage:page] fromView:self];
     [clip scrollToPoint:NSMakePoint(NSMinX(clip.bounds), pages.flipped ? NSMinY(place) : NSMaxY(place) - NSHeight(clip.bounds))];
     [pages.enclosingScrollView reflectScrolledClipView:clip];
+}
+@end
+// A page that takes longer than one turn of the search, and the last page asked for.
+@interface SlowPDF : PDFDocument @property NSUInteger slowPage, furthest; @end
+@implementation SlowPDF
+- (PDFPage *)pageAtIndex:(NSUInteger)index {
+    if (index == self.slowPage) usleep(8000);
+    self.furthest = MAX(self.furthest, index);
+    return [super pageAtIndex:index];
 }
 @end
 static int failures;
@@ -395,12 +405,24 @@ int main(int argc, char **argv) { @autoreleasepool {
     Pump(1.6);
     Check(panes.control.hidden && !outline.hidden && panes.showsAnnotations, @"a PDF without annotations shows its outline");
     // One annotation on the last page of a long PDF is found, a little at a time.
-    PDFDocument *far = Make();
+    SlowPDF *far = [[SlowPDF alloc] initWithData:Make().dataRepresentation];
     for (int i = 0; i < 40000; i++) [far insertPage:[PDFPage new] atIndex:far.pageCount];
+    far.slowPage = 501;
     Note([far pageAtIndex:far.pageCount - 1], 100, @"Far", nil, 1);
     first.document = far;
     for (int i = 0; i < 100 && panes.control.hidden; i++) Pump(0.05);
     Check(!panes.control.hidden && !list.view.hidden && outline.hidden, @"an annotation far into the PDF brings the list chosen before");
+    // The drawer closed in the middle of the search: it stops, and is begun again when the drawer opens.
+    first.document = Make(); Pump(0.3);
+    Check(panes.control.hidden, @"the PDF without annotations is shown first");
+    far.furthest = 0;
+    first.document = far;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerDidCloseNotification object:drawer];
+    far.furthest = 0; Pump(1);
+    Check(far.furthest < 1000 && panes.control.hidden, [NSString stringWithFormat:@"closed, the drawer goes through no more pages (%lu)", (unsigned long)far.furthest]);
+    [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerWillOpenNotification object:drawer];
+    for (int i = 0; i < 100 && panes.control.hidden; i++) Pump(0.05);
+    Check(!panes.control.hidden, @"open again, the search goes to its end");
     // Closed while the PDF is replaced: looked for when it opens again.
     [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerDidCloseNotification object:drawer];
     first.document = Make(); Pump(0.3);

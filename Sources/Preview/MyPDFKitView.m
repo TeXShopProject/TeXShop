@@ -2641,6 +2641,7 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     else
         [undo undo];
     TSAnnotationHistorySetActingView(nil);
+    [self.myDocument annotationTextMayHaveChanged];
 }
 
 // Rotate All Page Views Clockwise and Counterclockwise.

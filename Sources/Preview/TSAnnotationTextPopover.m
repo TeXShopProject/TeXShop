@@ -289,17 +289,12 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     _opening++;
     _note = [TSAnnotationTextPopover isNote:annotation] || [TSAnnotationTextPopover isComment:annotation];
     _readOnly = readOnly;
-    // The field is filled here only; nothing writes into it while it is open.
-    _shownText = annotation.contents ?: @"";
-    // A note has no alignment: it is neither shown nor written.
-    _shownAlignment = _note ? NSTextAlignmentNatural : annotation.alignment;
     _textView.editable = !readOnly;
     _textView.selectable = YES;
     // The Fonts panel is for the text on the page, not for a note, which has no font of its own.
     _textView.usesFontPanel = !_note;
-    _textView.string = _shownText;
+    [self readAnnotation:annotation];
     _alignmentControl.hidden = _note;
-    _alignmentControl.selectedSegment = TSSegmentForAlignment(_shownAlignment);
     _okButton.hidden = _cancelButton.hidden = _showButton.hidden = readOnly;
     [NSLayoutConstraint deactivateConstraints:readOnly ? _editingConstraints : _readingConstraints];
     [NSLayoutConstraint activateConstraints:readOnly ? _readingConstraints : _editingConstraints];
@@ -321,6 +316,18 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
         [self startMonitor];
         [self followPlaceInView:view];
     }
+}
+
+// Fills the field; nothing else writes into it while it is open.
+- (void)readAnnotation:(PDFAnnotation *)annotation
+{
+    _shownText = annotation.contents ?: @"";
+    // A note has no alignment: it is neither shown nor written.
+    _shownAlignment = _note ? NSTextAlignmentNatural : annotation.alignment;
+    _textView.string = _shownText;
+    _textView.alignment = _shownAlignment;
+    _alignmentControl.selectedSegment = TSSegmentForAlignment(_shownAlignment);
+    [_textView.undoManager removeAllActions];
 }
 
 - (void)openPopoverAtRect:(NSRect)rect ofView:(NSView *)anchor
@@ -618,12 +625,16 @@ static BOOL TSColorIsDark(NSColor *color)
 {
     if (!_shown)
         return;
+    BOOL write = reason == TSAnnotationTextFinishCommit && [self changed] && [self bindingIsValid];
+    // Text that cannot be put in now is not given up: the window stays open with it.
+    if (write && !TSAnnotationEditingAllowed(_boundDocument)) {
+        NSBeep();
+        return;
+    }
     _shown = NO;
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(outsideClickIsOver) object:nil];
     [self stopMonitor];
     [NSNotificationCenter.defaultCenter removeObserver:self];
-    BOOL write = reason == TSAnnotationTextFinishCommit
-                 && [self changed] && [self bindingIsValid] && TSAnnotationEditingAllowed(_boundDocument);
     // The one place where the popover writes into an annotation.
     if (write) {
         PDFAnnotation *annotation = _boundAnnotation;
@@ -664,6 +675,21 @@ static BOOL TSColorIsDark(NSColor *color)
 {
     if (self.shown)
         [self finishWithReason:TSAnnotationTextFinishCommit];
+}
+
+- (void)annotationMayHaveChanged
+{
+    if (!self.shown || _readOnly || [self changed] || ![self bindingIsValid])
+        return;
+    [self readAnnotation:_boundAnnotation];
+}
+
+- (void)letGoOfPanel
+{
+    [self closePanel];
+    // The panel keeps its content view controller, and this keeps the panel.
+    _panel.contentViewController = nil;
+    _panel = nil;
 }
 
 - (BOOL)hasUncommittedTextForDocument:(PDFDocument *)document

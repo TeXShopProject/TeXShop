@@ -98,12 +98,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// document (see the Issue #49 spec, §3.7). Called when the bar closes or edit mode ends.
 - (void)closeSharedPanelsIfOwned;
 
-/// The text button: opens the text of the selected annotation, or keeps the text and closes
-/// it when it is open.
+/// The text button: opens the text of the selected annotation, or brings it to the front when it
+/// is open. The text of another annotation that is open is kept first.
 - (IBAction)editText:(nullable id)sender;
-/// Opens the text of the selected annotation, or brings it to the front when it is open. The
-/// text of another annotation that is open is kept first.
-- (void)openText:(nullable id)sender;
 
 // For tests: the two layouts and the controls.
 @property (nonatomic, readonly) BOOL compact;

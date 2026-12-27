@@ -73,6 +73,10 @@ FOUNDATION_EXPORT CGFloat const TSAnnotationTextFontSize;
 
 /// Saving is about to start: what is shown goes into the annotation first.
 - (void)commitBeforeSaving;
+/// The annotation may have another text or alignment, as after Undo: shown, unless something was typed.
+- (void)annotationMayHaveChanged;
+/// The owner goes away: the window for writing is closed and released.
+- (void)letGoOfPanel;
 /// Text typed into the popover for an annotation of this PDF and not written into it yet.
 - (BOOL)hasUncommittedTextForDocument:(PDFDocument *)document;
 /// The view's PDF was replaced, or the view stops being a part of the Preview.

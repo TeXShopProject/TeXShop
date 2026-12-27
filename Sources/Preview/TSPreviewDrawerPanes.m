@@ -93,6 +93,12 @@ static const CGFloat TSPanesControlBand = 34;
         TSPreviewDrawerPanes *panes = weakSelf;
         if (panes == nil || !panes->_isSearching)
             return;
+        // Begun again when the drawer opens.
+        if (!panes.open) {
+            panes->_isSearching = NO;
+            panes->_searchIsDue = YES;
+            return;
+        }
         if ([panes lookForSeconds:0.005])
             panes->_isSearching = NO;
         else

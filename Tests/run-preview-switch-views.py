@@ -305,11 +305,13 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)annotationPartWillCollapse:(id)view;
 - (void)annotationPartsWillSwitch;
 - (void)keepPendingAnnotationText;
+- (void)annotationTextMayHaveChanged;
 @end
 @implementation TestDocument
 - (void)annotationPartWillCollapse:(id)view {}
 - (void)annotationPartsWillSwitch {}
 - (void)keepPendingAnnotationText {}
+- (void)annotationTextMayHaveChanged {}
 - (id)topView { return self.window.myPDFKitView; }
 - (id)myPDFKitView { return self.window.myPDFKitView; }
 - (id)myPDFKitView2 { return self.window.myPDFKitView2; }

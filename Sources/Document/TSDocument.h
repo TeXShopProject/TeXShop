@@ -1144,6 +1144,8 @@ enum RootCommand
 - (void)annotationsWillBeSaved;
 // Text changed in the window of the annotation's text goes into the annotation, and the window closes.
 - (void)keepPendingAnnotationText;
+- (void)keepAndCloseAnnotationText;
+- (void)annotationTextMayHaveChanged;
 - (void)keepAnnotationTextOf:(PDFAnnotation *)annotation;
 // Text being typed for an annotation of the Preview's PDF, not in the annotation yet.
 - (BOOL)annotationTextPending;
