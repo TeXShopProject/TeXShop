@@ -39,7 +39,7 @@ tools = between('// A new annotation with nothing selected goes to the middle', 
 select = between('- (void) selectAnnotation: (PDFAnnotation *) annotation', '- (void) annotationChanged')
 rect = between('static NSRect RectPlusScale', '\n}\n') + '\n}\n'
 reflect = between('- (void) reflectFont', '// ----------------------------------------------------------------------------------------------------------- changeFont')
-put = between('// A new annotation goes on its page, and Undo takes it off again.', '// The popover wrote a new text')
+put = between('static const CGFloat TSNewAnnotationStep', '// The popover wrote a new text')
 MUTATIONS = {
     'no-select': ('            [self selectAnnotation: theAnnotation];\n', ''),
     'no-page-check': ('        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked\n',
@@ -127,6 +127,7 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 - (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)normalizeArrowAnnotation:(PDFAnnotation *)a {}
 - (void)delete:(id)sender {}
+- (BOOL)annotationCanBeSelected:(PDFAnnotation *)a { return ![a.type isEqualToString:@"Popup"]; }
 - (void)annotationWillChange {}
 - (void)endAnnotationDrag {}
 ''' + tools + put + select + reflect + r'''
@@ -229,6 +230,8 @@ int main(void) { @autoreleasepool {
             for (NSString *name in tools) {
                 [seen deSelectAll];
                 [seen clearSelection];
+                // Nothing at the place of the new one.
+                for (PDFAnnotation *a in there.annotations.copy) [there removeAnnotation:a];
                 ((void (*)(id, SEL, id))objc_msgSend)(seen, NSSelectorFromString(name), nil);
                 PDFAnnotation *made = there.annotations.lastObject;
                 NSPoint centre = [seen convertPoint:middle toPage:there];
@@ -241,6 +244,46 @@ int main(void) { @autoreleasepool {
                        name, pageIndex + 1, made ? NSStringFromRect(made.bounds) : @"nothing", made.page.label, NSStringFromPoint(centre)]);
             }
         }
+        // The same tool again: beside the one there, not on it, each to the right and down on the screen;
+        // also on a turned page. A mark of text and a link are not in the way.
+        for (int turned = 0; turned < 2; turned++) {
+            PDFDocument *one = [PDFDocument new];
+            PDFPage *target = [[PDFPage alloc] initWithImage:image];
+            target.rotation = turned ? 90 : 0;
+            [one insertPage:target atIndex:0];
+            seen.document = one; [seen layoutDocumentView];
+            for (NSString *name in tools) {
+                for (PDFAnnotation *a in target.annotations.copy) [target removeAnnotation:a];
+                NSRect last = NSZeroRect;
+                for (int i = 0; i < 4; i++) {
+                    [seen deSelectAll];
+                    ((void (*)(id, SEL, id))objc_msgSend)(seen, NSSelectorFromString(name), nil);
+                    PDFAnnotation *made = seen->_activeAnnotation;
+                    NSRect now = [seen convertRect:made.bounds fromPage:target];
+                    if (i > 0)
+                        Check(made.page == target && NSMinX(now) > NSMinX(last) + 1 && NSMidY(now) < NSMidY(last) - 1,
+                              [NSString stringWithFormat:@"%@ number %d on a page turned by %ld is to the right of and below the one before (%@, %@)", name, i + 1, (long)target.rotation, NSStringFromRect(now), NSStringFromRect(last)]);
+                    last = now;
+                }
+            }
+            for (PDFAnnotation *a in target.annotations.copy) [target removeAnnotation:a];
+            [seen deSelectAll]; [seen squareAnnotation:nil];
+            NSRect place = seen->_activeAnnotation.bounds;
+            [target removeAnnotation:seen->_activeAnnotation];
+            for (PDFAnnotationSubtype type in @[PDFAnnotationSubtypeHighlight, PDFAnnotationSubtypeLink])
+                [target addAnnotation:[[PDFAnnotation alloc] initWithBounds:place forType:type withProperties:nil]];
+            [seen deSelectAll]; [seen squareAnnotation:nil];
+            Check(NSEqualRects(seen->_activeAnnotation.bounds, place), @"a mark of text and a link do not push a new annotation aside");
+            // The same words marked again: one mark. In another way: two.
+            NSUInteger marks = target.annotations.count;
+            PDFAnnotation *mark = [[PDFAnnotation alloc] initWithBounds:place forType:PDFAnnotationSubtypeHighlight withProperties:nil];
+            [seen putNewAnnotation:mark onPage:target withoutPopup:YES];
+            Check(target.annotations.count == marks, @"the same words highlighted twice have one mark");
+            mark = [[PDFAnnotation alloc] initWithBounds:place forType:PDFAnnotationSubtypeUnderline withProperties:nil];
+            [seen putNewAnnotation:mark onPage:target withoutPopup:YES];
+            Check(target.annotations.count == marks + 1, @"highlighted words can be underlined");
+        }
+        seen.document = pages; [seen layoutDocumentView];
         // Zoomed in near the top left corner of the first page: the middle is near the edge; the annotation stays inside.
         seen.scaleFactor = 8;
         PDFPage *first = [pages pageAtIndex:0];

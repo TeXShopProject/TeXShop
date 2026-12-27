@@ -2685,9 +2685,71 @@ static BOOL TSIsCommentIcon(NSView *view)
     return [[TSAnnotationToolMemory alloc] initWithDefaults: SUD];
 }
 
+static const CGFloat TSNewAnnotationStep = 12;
+
+static BOOL TSAnnotationMarksText(PDFAnnotation *annotation)
+{
+    return [@[@"Highlight", @"Underline", @"StrikeOut"] containsObject: annotation.type ?: @""];
+}
+
+// An annotation that starts at the same corner would hide the new one, or be hidden by it.
+- (BOOL) annotationsOf: (NSArray<PDFAnnotation *> *) annotations startAt: (NSRect) bounds
+{
+    for (PDFAnnotation *other in annotations)
+        if (fabs(NSMinX(other.bounds) - NSMinX(bounds)) < 4 && fabs(NSMaxY(other.bounds) - NSMaxY(bounds)) < 4)
+            return YES;
+    return NO;
+}
+
+// Where a new annotation goes: off the ones already at its place, a step to the right and down on
+// the screen for each, also on a turned page; at the edge of the page, to the other side.
+- (NSRect) boundsClearOfAnnotations: (NSRect) bounds onPage: (PDFPage *) page
+{
+    NSMutableArray<PDFAnnotation *> *others = [NSMutableArray array];
+    for (PDFAnnotation *other in page.annotations)
+        if ([self annotationCanBeSelected: other] && ! TSAnnotationMarksText(other)
+            && ! [@[@"Link", @"Widget"] containsObject: other.type ?: @""])
+            [others addObject: other];
+    if (! [self annotationsOf: others startAt: bounds])
+        return bounds;
+    NSPoint here = [self convertPoint: NSZeroPoint toPage: page];
+    NSPoint there = [self convertPoint: NSMakePoint(1, self.isFlipped ? 1 : -1) toPage: page];
+    CGFloat dx = there.x < here.x ? -TSNewAnnotationStep : TSNewAnnotationStep;
+    CGFloat dy = there.y < here.y ? -TSNewAnnotationStep : TSNewAnnotationStep;
+    NSRect box = [page boundsForBox: [self displayBox]];
+    for (NSNumber *way in @[@1, @(-1)])
+    {
+        NSRect place = NSOffsetRect(bounds, way.doubleValue * dx, way.doubleValue * dy);
+        while (NSContainsRect(box, place))
+        {
+            if (! [self annotationsOf: others startAt: place])
+                return place;
+            place = NSOffsetRect(place, way.doubleValue * dx, way.doubleValue * dy);
+        }
+    }
+    return bounds;
+}
+
+// The same words marked again in the same way would only lie on the first mark.
+- (BOOL) page: (PDFPage *) page hasMarkLike: (PDFAnnotation *) annotation
+{
+    if (! TSAnnotationMarksText(annotation))
+        return NO;
+    for (PDFAnnotation *other in page.annotations)
+        if ([other.type isEqualToString: annotation.type] && [self annotationCanBeSelected: other]
+            && NSContainsRect(NSInsetRect(other.bounds, -0.5, -0.5), annotation.bounds)
+            && NSContainsRect(NSInsetRect(annotation.bounds, -0.5, -0.5), other.bounds))
+            return YES;
+    return NO;
+}
+
 // A new annotation goes on its page, and Undo takes it off again.
 - (void) putNewAnnotation: (PDFAnnotation *) annotation onPage: (PDFPage *) page withoutPopup: (BOOL) withoutPopup
 {
+    if ([self page: page hasMarkLike: annotation])
+        return;
+    if (! TSAnnotationMarksText(annotation))
+        annotation.bounds = [self boundsClearOfAnnotations: annotation.bounds onPage: page];
     [self annotationWillChange];
     NSUInteger contentBefore = TSAnnotationContent([self document]);
     TSAnnotationReadStyledTexts(page);
