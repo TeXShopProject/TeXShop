@@ -1010,6 +1010,39 @@ static void TestPanel(NSString *_Nullable imageDirectory)
           @"Highlight All, Select All and Remove Highlights under Find All, then the TeX sources of the root");
     Check([panel.window.title isEqualToString:L(@"AdvancedFind.Title", @"Find and Replace")], @"the panel's title");
 
+    // Tab and Shift-Tab go to and fro between the two fields; Control-Tab goes through the panel and comes back.
+    // The keys are read as AppKit reads them, by the window's first responder.
+    void (^press)(NSString *, NSEventModifierFlags) = ^(NSString *characters, NSEventModifierFlags flags) {
+        [panel.window.firstResponder keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags timestamp:0
+            windowNumber:panel.window.windowNumber context:nil characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:48]];
+    };
+    [panel.window makeFirstResponder:panel.findField];
+    for (NSUInteger round = 0; round < 2; round++) {
+        press(@"\t", 0);
+        Check(panel.window.firstResponder == panel.replaceField, @"Tab goes from the find field to the replacement field");
+        press(@"\t", 0);
+        Check(panel.window.firstResponder == panel.findField, @"Tab goes from the replacement field back to the find field");
+    }
+    press(@"\x19", NSEventModifierFlagShift);
+    Check(panel.window.firstResponder == panel.replaceField, @"Shift-Tab goes from the find field to the replacement field");
+    press(@"\x19", NSEventModifierFlagShift);
+    Check(panel.window.firstResponder == panel.findField, @"Shift-Tab goes from the replacement field back to the find field");
+    Check(panel.findField.string.length == 0 && panel.replaceField.string.length == 0, @"Tab types nothing in the fields");
+    // Whether the other controls take the focus depends on Keyboard navigation in System Settings; the loop has them always.
+    [panel.window recalculateKeyViewLoop];
+    NSMutableSet<NSView *> *loop = [NSMutableSet set];
+    for (NSView *view = panel.findField; view && ![loop containsObject:view]; view = view.nextKeyView)
+        [loop addObject:view];
+    Check([loop containsObject:panel.replaceField] && [[NSSet setWithArray:panel.optionBoxes] isSubsetOfSet:loop]
+          && [[NSSet setWithArray:panel.buttons] isSubsetOfSet:loop] && [loop containsObject:panel.multipleReplaceButton],
+          @"Control-Tab reaches every control of the panel");
+    for (NSUInteger step = 0; step < loop.count; step++) {
+        press(@"\t", NSEventModifierFlagControl);
+        if (panel.window.firstResponder == panel.findField)
+            break;
+    }
+    Check(panel.window.firstResponder == panel.findField, @"Control-Tab goes through the panel and comes back to the find field");
+
     // The panel acts on the target text view; read-only gray-out of the replacing buttons
     TestDocument *document = [[TestDocument alloc] initWithText:@"one two one"];
     TSAdvancedFindController.testTargetTextView = document.upper;
