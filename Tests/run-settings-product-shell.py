@@ -168,8 +168,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp, forgo
      ('dock-color-follow','TSDockIconController.m','        [weakSelf drawAgainInIconStyle];\n    }];','    }];','The icon in Settings follows the icon style while an earlier icon is chosen'),
      ('dock-color-wrong','TSDockIconController.m','TSApplyDockIcon(NSApp.dockTile, self.bundle, self.selection, self.color);','TSApplyDockIcon(NSApp.dockTile, self.bundle, self.selection, self.drawsColor ? @"gold" : self.color);','The Dock shows the chosen color'),
      ('dock-color-appearance','TSDockIconController.m','^{ [weakSelf drawAgainInIconStyle]; }','^{ (void)weakSelf; }','A new appearance draws the color again'),
-     ('dock-sample-follow','TSDockIconController.m','    [self updateColorButton];\n}\n- (void)drawDockIcon','}\n- (void)drawDockIcon','The icon in Settings follows the icon style while an earlier icon is chosen'),
+     ('dock-sample-follow','TSDockIconController.m','    [self updateColorButton];\n    if (self.colorButton','    if (self.colorButton','The icon in Settings follows the icon style while an earlier icon is chosen'),
      ('dock-sample-observer','TSDockIconController.m','[self drawsColor] || self.colorButton != nil','[self drawsColor]','The icon in Settings follows the icon style in every color'),
+     ('dock-colors-prepared','TSDockIconController.m','            [self prepareColors];\n','','The colors of the menu are drawn before it opens, outside the main thread'),
      ('dock-earlier-redrawn','TSDockIconController.m','if ([self drawsColor]) [self drawDockIcon];','[self drawDockIcon];','An earlier icon in the Dock is not drawn again'),
     ])
     cases=[]
