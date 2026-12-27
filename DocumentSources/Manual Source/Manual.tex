@@ -3377,8 +3377,8 @@ field with its page and the text around it. Click one to go there.
 The \mnu{Search PDF} field of the toolbar searches too: type a word and press Return to select its first occurrence,
 and press \cmdkey-G for the next one. While the Preview window is in front, \cmdkey-F goes to this field.
 
-Click \mnu{Annotations} at the top of the drawer to list the annotations of the PDF file instead of the outline, by page, by
-date or by author; click one to go there. See \cref{chap:annotations}.
+When the PDF file has annotations or the annotation toolbar is shown, click \mnu{Annotations} at the top of the drawer to list
+the annotations instead of the outline, by page, by date or by author; click one to go there. See \cref{chap:annotations}.
 
 \section{Links}\label{LinksSection}
 
@@ -3831,7 +3831,7 @@ When the window is too narrow for the whole toolbar, the buttons from \mnu{Show 
 
 Annotations are created, moved, resized and changed only in Edit Mode. Click \mnu{Edit Mode} at the left end of the annotation toolbar to turn it on; the button stays highlighted while Edit Mode is on, and the other tools are available only then. Click it again to turn Edit Mode off. Outside Edit Mode the Preview works as usual: annotations are shown, and clicking a popup note or, on macOS 27, the comment icon beside marked text opens its text.
 
-When the Preview is split, both parts are in the same mode, and the tools act on the part you last clicked in.
+When the Preview is split, each part has its own Edit Mode, so you can follow links in one part while you write annotations in the other. \mnu{Edit Mode} and the tools act on the part you last clicked in.
 
 In Edit Mode, Control-click in the Preview opens a contextual menu for annotations instead of the usual Preview menu. Its submenus \mnu{Selections}, \mnu{Objects} and \mnu{Strings} hold the annotation tools, and \mnu{Panels} holds \mnu{Open Color Panel}, \mnu{Open Font Panel} and \mnu{Edit Text…}. \mnu{Set Run Mode} turns Edit Mode off, and \mnu{Save Annotations} and \mnu{Remove Streams} do the same as \mnu{Save Annotations…} and \mnu{Remove Image Streams} of the toolbar.
 
@@ -3855,7 +3855,7 @@ In Edit Mode, Control-click in the Preview opens a contextual menu for annotatio
 
 \section{Editing Text}\label{sec:annotation-text}
 
-To change the text of a Text or Bordered Text annotation, double-click it in Edit Mode, or select it and click \mnu{Edit Text…}, the speech bubble to the right of \mnu{Show Fonts}; it is available only while an annotation with text is selected. A new Text or Bordered Text annotation is already selected, so you can change its text at once. An editing area with the text of the annotation opens at the button. Below the text, \mnu{Left}, \mnu{Center} and \mnu{Right} set the alignment; the whole text has one alignment. Click \mnu{OK} or press \cmdkey-Return to apply the change. Clicking elsewhere also keeps the change; \esckey\ closes the editing area and leaves the annotation as it was.
+To change the text of a Text or Bordered Text annotation, double-click it in Edit Mode, or select it and click \mnu{Edit Text…}, the speech bubble to the right of \mnu{Show Fonts}; it is available only while an annotation with text is selected. A new Text or Bordered Text annotation is already selected, so you can change its text at once. The text opens in a small window that you can move and resize. It stays open while you scroll the PDF file, select text in it and copy; \mnu{Show Annotation} scrolls back to the annotation. For a Text or Bordered Text annotation, \mnu{Left}, \mnu{Center} and \mnu{Right} set the alignment; the whole text has one alignment. Click \mnu{OK} or press \cmdkey-Return to apply the change. Click \mnu{Cancel} or press \esckey\ to leave the annotation as it was; TeXShop asks before it discards what you typed.
 
 \section{Colors and Fonts}\label{sec:annotation-colors}
 
