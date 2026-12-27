@@ -2699,53 +2699,94 @@ static BOOL TSAnnotationMarksText(PDFAnnotation *annotation)
 }
 
 // An annotation that starts at the same corner would hide the new one, or be hidden by it.
-- (BOOL) annotationsOf: (NSArray<PDFAnnotation *> *) annotations startAt: (NSRect) bounds
+static const CGFloat TSSameCornerDistance = 4;
+
+static BOOL TSCornerIsFree(NSPoint corner, NSArray<NSValue *> *corners, CGFloat distance)
 {
-    for (PDFAnnotation *other in annotations)
-        if (fabs(NSMinX(other.bounds) - NSMinX(bounds)) < 4 && fabs(NSMaxY(other.bounds) - NSMaxY(bounds)) < 4)
-            return YES;
-    return NO;
+    for (NSValue *other in corners)
+        if (fabs(other.pointValue.x - corner.x) < distance && fabs(other.pointValue.y - corner.y) < distance)
+            return NO;
+    return YES;
+}
+
+// The nearest corner in the area that is at least the distance away from every other one, in x or in y; nil when there
+// is none. Such a corner can always be moved sideways until it is above or below the first one or at that distance
+// from another one, so the places to try follow from the other corners. corners: sorted by y. way: the direction taken when two are as near.
+static NSValue *TSNearestFreeCorner(NSPoint from, NSRect area, NSArray<NSValue *> *corners, CGFloat distance, NSSize way)
+{
+    static const CGFloat beyond = 0.01;     // past the rounding
+    NSMutableSet<NSNumber *> *columns = [NSMutableSet setWithObjects: @(from.x), nil];
+    for (NSValue *other in corners)
+        for (NSNumber *side in @[@(-1), @1])
+        {
+            CGFloat x = other.pointValue.x + side.doubleValue * (distance + beyond);
+            if (x >= NSMinX(area) && x <= NSMaxX(area))
+                [columns addObject: @(x)];
+        }
+    NSArray<NSNumber *> *nearestFirst = [columns.allObjects sortedArrayUsingComparator: ^NSComparisonResult(NSNumber *a, NSNumber *b) {
+        CGFloat aWay = (a.doubleValue - from.x) * way.width, bWay = (b.doubleValue - from.x) * way.width;
+        if (fabs(aWay) != fabs(bWay))
+            return fabs(aWay) < fabs(bWay) ? NSOrderedAscending : NSOrderedDescending;
+        return aWay > bWay ? NSOrderedAscending : aWay < bWay ? NSOrderedDescending : NSOrderedSame;
+    }];
+    NSValue *best = nil;
+    CGFloat bestDistance = CGFLOAT_MAX;
+    for (NSNumber *column in nearestFirst)
+    {
+        CGFloat x = column.doubleValue;
+        if (fabs(x - from.x) >= bestDistance)
+            break;
+        // The first free place up and down this column.
+        CGFloat up = from.y, down = from.y;
+        for (NSValue *other in corners)
+            if (fabs(other.pointValue.x - x) < distance && fabs(other.pointValue.y - up) < distance)
+                up = other.pointValue.y + distance + beyond;
+        for (NSValue *other in corners.reverseObjectEnumerator)
+            if (fabs(other.pointValue.x - x) < distance && fabs(other.pointValue.y - down) < distance)
+                down = other.pointValue.y - distance - beyond;
+        for (NSNumber *y in way.height > 0 ? @[@(up), @(down)] : @[@(down), @(up)])
+        {
+            CGFloat length = hypot(x - from.x, y.doubleValue - from.y);
+            if (y.doubleValue < NSMinY(area) || y.doubleValue > NSMaxY(area) || length >= bestDistance)
+                continue;
+            best = [NSValue valueWithPoint: NSMakePoint(x, y.doubleValue)];
+            bestDistance = length;
+        }
+    }
+    return best;
 }
 
 // Where a new annotation goes: off the ones already at its place, a step to the right and down on
 // the screen for each, also on a turned page; where that leaves the page, the nearest free place.
 - (NSRect) boundsClearOfAnnotations: (NSRect) bounds onPage: (PDFPage *) page
 {
-    NSMutableArray<PDFAnnotation *> *others = [NSMutableArray array];
+    NSMutableArray<NSValue *> *corners = [NSMutableArray array];
     for (PDFAnnotation *other in page.annotations)
         if ([self annotationCanBeSelected: other] && ! TSAnnotationMarksText(other)
             && ! [@[@"Link", @"Widget"] containsObject: other.type ?: @""])
-            [others addObject: other];
-    if (! [self annotationsOf: others startAt: bounds])
+            [corners addObject: [NSValue valueWithPoint: NSMakePoint(NSMinX(other.bounds), NSMaxY(other.bounds))]];
+    NSPoint corner = NSMakePoint(NSMinX(bounds), NSMaxY(bounds));
+    if (TSCornerIsFree(corner, corners, TSSameCornerDistance))
+        return bounds;
+    // Where the corner can be with the whole annotation on the page.
+    NSRect box = [page boundsForBox: [self displayBox]];
+    NSRect area = NSMakeRect(NSMinX(box), NSMinY(box) + NSHeight(bounds), NSWidth(box) - NSWidth(bounds), NSHeight(box) - NSHeight(bounds));
+    if (NSWidth(area) < 0 || NSHeight(area) < 0)
         return bounds;
     NSPoint here = [self convertPoint: NSZeroPoint toPage: page];
     NSPoint there = [self convertPoint: NSMakePoint(1, self.isFlipped ? 1 : -1) toPage: page];
     CGFloat dx = there.x < here.x ? -TSNewAnnotationStep : TSNewAnnotationStep;
     CGFloat dy = there.y < here.y ? -TSNewAnnotationStep : TSNewAnnotationStep;
-    NSRect box = [page boundsForBox: [self displayBox]];
     for (NSRect place = NSOffsetRect(bounds, dx, dy); NSContainsRect(box, place); place = NSOffsetRect(place, dx, dy))
-        if (! [self annotationsOf: others startAt: place])
+        if (TSCornerIsFree(NSMakePoint(NSMinX(place), NSMaxY(place)), corners, TSSameCornerDistance))
             return place;
-    // A place off the page counts as the one at its edge, so that also little room is used.
-    CGFloat roomX = NSWidth(box) - NSWidth(bounds), roomY = NSHeight(box) - NSHeight(bounds);
-    if (roomX < 0 || roomY < 0)
-        return bounds;
-    for (NSNumber *part in @[@1, @3])
-    {
-        CGFloat stepX = dx / part.doubleValue, stepY = dy / part.doubleValue;
-        NSInteger rings = (NSInteger)ceil(fmax(roomX, roomY) / fabs(stepX));
-        for (NSInteger ring = 1; ring <= rings; ring++)
-            for (NSInteger down = ring; down >= -ring; down--)
-                for (NSInteger right = ring; right >= -ring; right -= labs(down) == ring ? 1 : 2 * ring)
-                {
-                    NSRect place = bounds;
-                    place.origin.x = fmax(NSMinX(box), fmin(NSMinX(box) + roomX, NSMinX(bounds) + right * stepX));
-                    place.origin.y = fmax(NSMinY(box), fmin(NSMinY(box) + roomY, NSMinY(bounds) + down * stepY));
-                    if (! [self annotationsOf: others startAt: place])
-                        return place;
-                }
-    }
-    return bounds;
+    [corners sortUsingComparator: ^NSComparisonResult(NSValue *a, NSValue *b) {
+        return a.pointValue.y < b.pointValue.y ? NSOrderedAscending : a.pointValue.y > b.pointValue.y ? NSOrderedDescending : NSOrderedSame;
+    }];
+    // A whole step away; with too little room for that, just off the others.
+    NSValue *free = TSNearestFreeCorner(corner, area, corners, TSNewAnnotationStep, NSMakeSize(dx, dy))
+        ?: TSNearestFreeCorner(corner, area, corners, TSSameCornerDistance, NSMakeSize(dx, dy));
+    return free == nil ? bounds : NSOffsetRect(bounds, free.pointValue.x - corner.x, free.pointValue.y - corner.y);
 }
 
 // The same words marked again in the same way would only lie on the first mark.
