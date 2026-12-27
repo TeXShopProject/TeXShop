@@ -77,6 +77,18 @@ static NSArray<NSTextField *> *TSTextFieldsIn(NSView *view)
 @end
 static ProductDockTile *testDockTile;
 static id IsolatedProductDock(id object,SEL selector){return testDockTile;}
+// Stands for the icon style of macOS, which a test must not change.
+static NSColor *testIconStyle;
+static NSString *testIconFile;
+static NSImage *StyledIconForFile(id object,SEL selector,NSString *path){
+ testIconFile=path;NSColor *style=testIconStyle;
+ return [NSImage imageWithSize:NSMakeSize(32,32) flipped:NO drawingHandler:^BOOL(NSRect rect){[style setFill];NSRectFill(rect);return YES;}];
+}
+static BOOL ShowsIconStyle(NSImage *image){
+ NSBitmapImageRep *rep=[NSBitmapImageRep imageRepWithData:image.TIFFRepresentation];
+ NSColor *color=[[rep colorAtX:rep.pixelsWide/2 y:rep.pixelsHigh/2] colorUsingColorSpace:NSColorSpace.deviceRGBColorSpace];
+ return (color.redComponent>0.5)==[testIconStyle isEqual:NSColor.redColor] && (color.blueComponent>0.5)==[testIconStyle isEqual:NSColor.blueColor];
+}
 static NSBundle *fixture;
 static id MainBundle(id object,SEL selector){return fixture;}
 static void Check(BOOL yes,NSString *reason){if(!yes){fprintf(stderr,"FAIL: %s\n",reason.UTF8String);exit(1);}}
@@ -774,17 +786,33 @@ int main(int argc,char **argv){@autoreleasepool{
    Check(index==0 || ([drawnIcon isKindOfClass:NSBitmapImageRep.class] && [drawnIcon colorAtX:drawnIcon.pixelsWide/2 y:drawnIcon.pixelsHigh/5].alphaComponent>0.5),@"The Dock gets a finished picture, not an icon still being made");
    if(index!=0){
     NSString *file=[fixture pathForResource:TSDockIconColors()[index] ofType:@"app" inDirectory:@"DockIconColors"];
-    NSBitmapImageRep *expected=(NSBitmapImageRep *)TSDockIconOfFile(file ?: @"").representations.firstObject;
+    NSBitmapImageRep *expected=(NSBitmapImageRep *)TSDockIconOfFile(file ?: @"",512).representations.firstObject;
     Check(file!=nil && [[drawnIcon TIFFRepresentation] isEqual:[expected TIFFRepresentation]],@"The Dock shows the chosen color");
    }
-   Check(([dock valueForKey:@"activationObserver"]!=nil)==(index!=0),@"Only a color drawn by TeXShop follows the icon style");
+   Check([dock valueForKey:@"activationObserver"]!=nil,@"The icon in Settings follows the icon style in every color");
    Check(dockButtons[5].state==NSControlStateValueOn && [[picture() TIFFRepresentation]isEqual:standard]==(index==0),@"The button shows the chosen color");
    Check([dockButtons[5].toolTip hasPrefix:index?title:[fixture localizedStringForKey:@"Current (Default)" value:nil table:@"SettingsDock"]],@"The button names the chosen color");
    for(NSMenuItem *other in colorMenu().itemArray)Check((other.state==NSControlStateValueOn)==(other.tag==(NSInteger)index),@"Exactly the chosen color is marked");
   }
   Check(pictures.count==colorKeys.count,@"The pictures of the colors differ");
   // The color stays chosen while an earlier icon is shown, and a new application or style draws it again.
-  [dockButtons[3] performClick:nil];Check([dock valueForKey:@"activationObserver"]==nil,@"An earlier icon does not follow the icon style");
+  {
+   Method icon=class_getInstanceMethod(NSWorkspace.class,@selector(iconForFile:));IMP original=method_getImplementation(icon);
+   testIconStyle=NSColor.redColor;method_setImplementation(icon,(IMP)StyledIconForFile);
+   [dockButtons[3] performClick:nil];
+   NSView *earlier=testDockTile.contentView;
+   Check(ShowsIconStyle(picture()),@"The icon in Settings is drawn in the icon style");
+   testIconStyle=NSColor.blueColor;
+   [NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceDidActivateApplicationNotification object:NSWorkspace.sharedWorkspace];
+   [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+   Check(ShowsIconStyle(picture()),@"The icon in Settings follows the icon style while an earlier icon is chosen");
+   Check(testDockTile.contentView==earlier,@"An earlier icon in the Dock is not drawn again");
+   for(NSMenuItem *item in colorMenu().itemArray)Check(item.tag==0 || ShowsIconStyle(item.image),@"The colors in the menu follow the icon style");
+   NSString *application=[fixture pathForResource:@"gold" ofType:@"app" inDirectory:@"DockIconColors"];
+   Check(ShowsIconStyle(TSDockIconColorSample([NSBundle bundleWithPath:application],@"gray-green")) && [testIconFile.stringByResolvingSymlinksInPath isEqual:application.stringByResolvingSymlinksInPath],@"The standard color is the icon of TeXShop itself");
+   method_setImplementation(icon,original);
+   @autoreleasepool{TSDockIconController *closed=[[TSDockIconController alloc]initWithBundle:fixture defaults:TSIsolatedAppKitDefaults];[closed restoreSavedIcon];Check([closed valueForKey:@"activationObserver"]==nil,@"An earlier icon does not follow the icon style before Settings is opened");}
+  }
   [dockButtons[5] performClick:nil];
   Check([[dock valueForKey:@"color"]isEqual:@"chalkboard"] && testDockTile.contentView!=nil,@"The current icon keeps its color");
   NSView *drawn=testDockTile.contentView;

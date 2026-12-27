@@ -47,7 +47,7 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
     // macOS does not announce a new icon style. Whoever changed it leaves System Settings next.
     __weak typeof(self) weakSelf = self;
     self.activationObserver = [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *notification) {
-        [weakSelf drawDockIcon];
+        [weakSelf drawAgainInIconStyle];
     }];
 }
 - (void)stopFollowingIconStyle {
@@ -62,7 +62,11 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
         return;
     }
     __weak typeof(self) weakSelf = self;
-    dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf drawDockIcon]; });
+    dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf drawAgainInIconStyle]; });
+}
+- (void)drawAgainInIconStyle {
+    if ([self drawsColor]) [self drawDockIcon];
+    [self updateColorButton];
 }
 - (void)drawDockIcon {
     TSApplyDockIcon(NSApp.dockTile, self.bundle, self.selection, self.color);
@@ -74,7 +78,8 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
         button.layer.borderColor = NSColor.controlAccentColor.CGColor;
     }
     [self updateColorButton];
-    if ([self drawsColor]) [self followIconStyle]; else [self stopFollowingIconStyle];
+    // The icon in Settings follows the icon style too, whichever icon is chosen.
+    if ([self drawsColor] || self.colorButton != nil) [self followIconStyle]; else [self stopFollowingIconStyle];
     [self drawDockIcon];
 }
 /// The current icon shows the color chosen for it.
