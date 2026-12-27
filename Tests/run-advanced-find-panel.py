@@ -42,6 +42,8 @@ MUTATIONS = {
     'Shift-Tab stays in the find field': ('TSAdvancedFindPanelController.m',
         '        [self.window makeFirstResponder:other];\n    else\n        [self.window selectPreviousKeyView:self];',
         '        [self.window makeFirstResponder:self];\n    else\n        [self.window selectPreviousKeyView:self];'),
+    'Control-Tab does nothing in the fields': ('TSAdvancedFindPanelController.m',
+        '- (void)insertTab:(id)sender\n', '- (void)selectNextKeyView:(id)sender {}\n- (void)insertTab:(id)sender\n'),
     'the panel ignores the setting of Settings': ('TSAdvancedFindPanelController.m',
         'BOOL floats = self.findController.settings.panelFloats || ', 'BOOL floats = '),
     'the panel stays under a floating target': ('TSAdvancedFindPanelController.m',

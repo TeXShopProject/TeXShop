@@ -1013,8 +1013,11 @@ static void TestPanel(NSString *_Nullable imageDirectory)
     // Tab and Shift-Tab go to and fro between the two fields; Control-Tab goes through the panel and comes back.
     // The keys are read as AppKit reads them, by the window's first responder.
     void (^press)(NSString *, NSEventModifierFlags) = ^(NSString *characters, NSEventModifierFlags flags) {
-        [panel.window.firstResponder keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags timestamp:0
-            windowNumber:panel.window.windowNumber context:nil characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:48]];
+        NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags timestamp:0
+            windowNumber:panel.window.windowNumber context:nil characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:48];
+        Check(event != nil, @"the key event is made");
+        if (event)
+            [panel.window.firstResponder keyDown:event];
     };
     [panel.window makeFirstResponder:panel.findField];
     for (NSUInteger round = 0; round < 2; round++) {
@@ -1036,12 +1039,14 @@ static void TestPanel(NSString *_Nullable imageDirectory)
     Check([loop containsObject:panel.replaceField] && [[NSSet setWithArray:panel.optionBoxes] isSubsetOfSet:loop]
           && [[NSSet setWithArray:panel.buttons] isSubsetOfSet:loop] && [loop containsObject:panel.multipleReplaceButton],
           @"Control-Tab reaches every control of the panel");
+    BOOL throughReplacement = NO;
     for (NSUInteger step = 0; step < loop.count; step++) {
         press(@"\t", NSEventModifierFlagControl);
+        throughReplacement = throughReplacement || panel.window.firstResponder == panel.replaceField;
         if (panel.window.firstResponder == panel.findField)
             break;
     }
-    Check(panel.window.firstResponder == panel.findField, @"Control-Tab goes through the panel and comes back to the find field");
+    Check(throughReplacement && panel.window.firstResponder == panel.findField, @"Control-Tab goes through the panel and comes back to the find field");
 
     // The panel acts on the target text view; read-only gray-out of the replacing buttons
     TestDocument *document = [[TestDocument alloc] initWithText:@"one two one"];
