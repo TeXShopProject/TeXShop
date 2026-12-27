@@ -980,7 +980,7 @@ static NSString *TSNewTextAnnotationContents(void)
     
 - (void) setEditMode: (id)sender
 {
-    [self.myDocument setAnnotationEditMode: YES];
+    [self.myDocument setAnnotationEditMode: YES ofPart: self];
 }
 
 - (void) removeStreams: (id)sender
@@ -1024,11 +1024,11 @@ static NSString *TSNewTextAnnotationContents(void)
 
 - (void) setRunMode: (id)sender
 {
-    [self.myDocument setAnnotationEditMode: NO];
+    [self.myDocument setAnnotationEditMode: NO ofPart: self];
 }
 
-// Puts this part of the Preview in or out of edit mode. The document calls it for both
-// parts at once; see -[TSDocument setAnnotationEditMode:].
+// Puts this part of the Preview in or out of edit mode; the other part keeps its own.
+// The document calls it; see -[TSDocument setAnnotationEditMode:ofPart:].
 - (void) applyAnnotationEditMode: (BOOL)edit
 {
     if (_editMode == edit)
@@ -1673,8 +1673,6 @@ static BOOL TSIsCommentIcon(NSView *view)
     {
         [self endAnnotationDrag];
         _mouseDownInAnnotation = NO;
-        // Text being written for another annotation is kept before this one is selected.
-        [TSAnnotationTextPopover finishPendingOutsideClicks];
         [self selectAnnotation: note];
     }
     return YES;
@@ -1729,9 +1727,6 @@ static BOOL TSIsCommentIcon(NSView *view)
     // A new press: nothing is left of an earlier drag.
     [self endAnnotationDrag];
     _mouseDownInAnnotation = NO;
-    // Text a click outside the popover keeps is written before the drag starts, so that the drag
-    // is an action of its own after it.
-    [TSAnnotationTextPopover finishPendingOutsideClicks];
     
     // Mouse in display view coordinates.
     _mouseDownLoc = [self convertPoint: [theEvent locationInWindow] fromView: NULL];
@@ -2232,6 +2227,17 @@ static BOOL TSIsCommentIcon(NSView *view)
         if (! [self annotationEditAllowed])
             return;
         PDFAnnotation *removed = _activeAnnotation;
+        // Text still being written for it goes in first, as an action of its own, so that Undo brings
+        // the annotation back with it.
+        NSUInteger contentBeforeText = TSAnnotationContent([self document]);
+        [self.myDocument keepAnnotationTextOf: removed];
+        NSUndoManager *undo = [self rotationUndoManager];
+        if (TSAnnotationContent([self document]) != contentBeforeText && undo.groupsByEvent && undo.groupingLevel == 1)
+        {
+            // The group of this event ends with the text; its end closes the one begun here.
+            [undo endUndoGrouping];
+            [undo beginUndoGrouping];
+        }
         PDFPage *page = [removed page];
         NSArray<PDFAnnotation *> *order = [[page annotations] copy];
         // One already taken off (a popup that went with its note in the other part) is only deselected.
@@ -2299,7 +2305,7 @@ static BOOL TSIsCommentIcon(NSView *view)
 
 - (void) toggleEditMode: (id) sender
 {
-    [self.myDocument setAnnotationEditMode: ! self.myDocument.annotationEditMode];
+    [self.myDocument setAnnotationEditMode: ! _editMode ofPart: self];
 }
 
 // ---------------------------------------------------------------------------------------------------------- reflectFont
@@ -2685,9 +2691,130 @@ static BOOL TSIsCommentIcon(NSView *view)
     return [[TSAnnotationToolMemory alloc] initWithDefaults: SUD];
 }
 
+static const CGFloat TSNewAnnotationStep = 12;
+
+static BOOL TSAnnotationMarksText(PDFAnnotation *annotation)
+{
+    return [@[@"Highlight", @"Underline", @"StrikeOut"] containsObject: annotation.type ?: @""];
+}
+
+// An annotation that starts at the same corner would hide the new one, or be hidden by it.
+static const CGFloat TSSameCornerDistance = 4;
+
+// Nearer than the distance; just that far, but for the rounding of the calculation, is far enough.
+static BOOL TSIsNearer(CGFloat a, CGFloat b, CGFloat distance)
+{
+    return fabs(a - b) < distance - 1e-6;
+}
+
+static BOOL TSCornerIsFree(NSPoint corner, NSArray<NSValue *> *corners, CGFloat distance)
+{
+    for (NSValue *other in corners)
+        if (TSIsNearer(other.pointValue.x, corner.x, distance) && TSIsNearer(other.pointValue.y, corner.y, distance))
+            return NO;
+    return YES;
+}
+
+// The nearest corner in the area that is at least the distance away from every other one, in x or in y; nil when there
+// is none. Such a corner can always be moved sideways until it is above or below the first one or at that distance
+// from another one, so the places to try follow from the other corners. corners: sorted by y. way: the direction taken when two are as near.
+static NSValue *TSNearestFreeCorner(NSPoint from, NSRect area, NSArray<NSValue *> *corners, CGFloat distance, NSSize way)
+{
+    NSMutableSet<NSNumber *> *columns = [NSMutableSet setWithObjects: @(from.x), nil];
+    for (NSValue *other in corners)
+        for (NSNumber *side in @[@(-1), @1])
+        {
+            CGFloat x = other.pointValue.x + side.doubleValue * distance;
+            if (x >= NSMinX(area) && x <= NSMaxX(area))
+                [columns addObject: @(x)];
+        }
+    NSArray<NSNumber *> *nearestFirst = [columns.allObjects sortedArrayUsingComparator: ^NSComparisonResult(NSNumber *a, NSNumber *b) {
+        CGFloat aWay = (a.doubleValue - from.x) * way.width, bWay = (b.doubleValue - from.x) * way.width;
+        if (fabs(aWay) != fabs(bWay))
+            return fabs(aWay) < fabs(bWay) ? NSOrderedAscending : NSOrderedDescending;
+        return aWay > bWay ? NSOrderedAscending : aWay < bWay ? NSOrderedDescending : NSOrderedSame;
+    }];
+    NSValue *best = nil;
+    CGFloat bestDistance = CGFLOAT_MAX;
+    for (NSNumber *column in nearestFirst)
+    {
+        CGFloat x = column.doubleValue;
+        if (fabs(x - from.x) >= bestDistance)
+            break;
+        // The first free place up and down this column.
+        CGFloat up = from.y, down = from.y;
+        for (NSValue *other in corners)
+            if (TSIsNearer(other.pointValue.x, x, distance) && TSIsNearer(other.pointValue.y, up, distance))
+                up = other.pointValue.y + distance;
+        for (NSValue *other in corners.reverseObjectEnumerator)
+            if (TSIsNearer(other.pointValue.x, x, distance) && TSIsNearer(other.pointValue.y, down, distance))
+                down = other.pointValue.y - distance;
+        for (NSNumber *y in way.height > 0 ? @[@(up), @(down)] : @[@(down), @(up)])
+        {
+            CGFloat length = hypot(x - from.x, y.doubleValue - from.y);
+            if (y.doubleValue < NSMinY(area) || y.doubleValue > NSMaxY(area) || length >= bestDistance)
+                continue;
+            best = [NSValue valueWithPoint: NSMakePoint(x, y.doubleValue)];
+            bestDistance = length;
+        }
+    }
+    return best;
+}
+
+// Where a new annotation goes: off the ones already at its place, a step to the right and down on
+// the screen for each, also on a turned page; where that leaves the page, the nearest free place.
+- (NSRect) boundsClearOfAnnotations: (NSRect) bounds onPage: (PDFPage *) page
+{
+    NSMutableArray<NSValue *> *corners = [NSMutableArray array];
+    for (PDFAnnotation *other in page.annotations)
+        if ([self annotationCanBeSelected: other] && ! TSAnnotationMarksText(other)
+            && ! [@[@"Link", @"Widget"] containsObject: other.type ?: @""])
+            [corners addObject: [NSValue valueWithPoint: NSMakePoint(NSMinX(other.bounds), NSMaxY(other.bounds))]];
+    NSPoint corner = NSMakePoint(NSMinX(bounds), NSMaxY(bounds));
+    if (TSCornerIsFree(corner, corners, TSSameCornerDistance))
+        return bounds;
+    // Where the corner can be with the whole annotation on the page.
+    NSRect box = [page boundsForBox: [self displayBox]];
+    NSRect area = NSMakeRect(NSMinX(box), NSMinY(box) + NSHeight(bounds), NSWidth(box) - NSWidth(bounds), NSHeight(box) - NSHeight(bounds));
+    if (NSWidth(area) < 0 || NSHeight(area) < 0)
+        return bounds;
+    NSPoint here = [self convertPoint: NSZeroPoint toPage: page];
+    NSPoint there = [self convertPoint: NSMakePoint(1, self.isFlipped ? 1 : -1) toPage: page];
+    CGFloat dx = there.x < here.x ? -TSNewAnnotationStep : TSNewAnnotationStep;
+    CGFloat dy = there.y < here.y ? -TSNewAnnotationStep : TSNewAnnotationStep;
+    for (NSRect place = NSOffsetRect(bounds, dx, dy); NSContainsRect(box, place); place = NSOffsetRect(place, dx, dy))
+        if (TSCornerIsFree(NSMakePoint(NSMinX(place), NSMaxY(place)), corners, TSSameCornerDistance))
+            return place;
+    [corners sortUsingComparator: ^NSComparisonResult(NSValue *a, NSValue *b) {
+        return a.pointValue.y < b.pointValue.y ? NSOrderedAscending : a.pointValue.y > b.pointValue.y ? NSOrderedDescending : NSOrderedSame;
+    }];
+    // A whole step away; with too little room for that, just off the others.
+    NSValue *free = TSNearestFreeCorner(corner, area, corners, TSNewAnnotationStep, NSMakeSize(dx, dy))
+        ?: TSNearestFreeCorner(corner, area, corners, TSSameCornerDistance, NSMakeSize(dx, dy));
+    return free == nil ? bounds : NSOffsetRect(bounds, free.pointValue.x - corner.x, free.pointValue.y - corner.y);
+}
+
+// The same words marked again in the same way would only lie on the first mark.
+- (BOOL) page: (PDFPage *) page hasMarkLike: (PDFAnnotation *) annotation
+{
+    NSString *type = annotation.type;
+    if (type == nil || ! TSAnnotationMarksText(annotation))
+        return NO;
+    for (PDFAnnotation *other in page.annotations)
+        if ([other.type isEqualToString: type] && [self annotationCanBeSelected: other]
+            && NSContainsRect(NSInsetRect(other.bounds, -0.5, -0.5), annotation.bounds)
+            && NSContainsRect(NSInsetRect(annotation.bounds, -0.5, -0.5), other.bounds))
+            return YES;
+    return NO;
+}
+
 // A new annotation goes on its page, and Undo takes it off again.
 - (void) putNewAnnotation: (PDFAnnotation *) annotation onPage: (PDFPage *) page withoutPopup: (BOOL) withoutPopup
 {
+    if ([self page: page hasMarkLike: annotation])
+        return;
+    if (! TSAnnotationMarksText(annotation))
+        annotation.bounds = [self boundsClearOfAnnotations: annotation.bounds onPage: page];
     [self annotationWillChange];
     NSUInteger contentBefore = TSAnnotationContent([self document]);
     TSAnnotationReadStyledTexts(page);

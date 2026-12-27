@@ -652,6 +652,8 @@ static BOOL TSAnnotationScriptMayInteract(NSScriptCommand *command)
     PDFDocument *model = self.annotationModel;
     BOOL locked = NO;
     if (model && [self typesetMayReplacePreviewWithEngine:engine]) {
+        // Nothing can be typed into a text that could not be put in until the run ends.
+        [self keepAndCloseAnnotationText];
         if (!TSAnnotationGuardGoesOn([self guardAnnotationsWithToken:token interactive:_typesetMayAsk]))
             return NO;
         TSAnnotationLockEditing(model, token);

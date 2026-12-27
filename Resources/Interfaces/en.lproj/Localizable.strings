@@ -439,6 +439,8 @@
 "Show Fonts" = "Show Fonts";
 /* Annotation toolbar and annotation menu: edits the text of a text annotation */
 "Edit Text…" = "Edit Text…";
+"Show Annotation" = "Show Annotation";
+"Do you want to discard your changes to this text?" = "Do you want to discard your changes to this text?";
 /* Annotation toolbar: menu of the commands that are not shown */
 "More" = "More";
 /* Annotation toolbar: removes the image streams of the annotations */

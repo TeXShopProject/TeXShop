@@ -440,6 +440,8 @@
 "Show Fonts" = "显示字体";
 /* Annotation toolbar and annotation menu: edits the text of a text annotation */
 "Edit Text…" = "编辑文本…";
+"Show Annotation" = "显示批注";
+"Do you want to discard your changes to this text?" = "要放弃对此文本的更改吗？";
 /* Annotation toolbar: menu of the commands that are not shown */
 "More" = "更多";
 /* Annotation toolbar: removes the image streams of the annotations */

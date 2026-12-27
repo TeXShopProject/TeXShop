@@ -343,16 +343,6 @@ withDarkColors = NO;
 }
 
 
--  (NSMenu *)getContextMenu
-{
-    
-    if (self.docUseAnnotationMenu)
-        return [self getAnnotationMenu];
-    else
-        return nil;
-        
-}
-
 - (id)init
 {
 	//id result = [super init];
@@ -360,7 +350,6 @@ withDarkColors = NO;
     self = result;
     [TSDocument installConsoleReturnTracker];
     
-    self.docUseAnnotationMenu = NO;
     self.previewDisplayBox = kPDFDisplayBoxCropBox;
     // The Appearance of the Preview this document opens with (Issue #117); the Appearance item changes it for this
     // document only.

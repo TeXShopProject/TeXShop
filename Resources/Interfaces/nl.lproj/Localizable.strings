@@ -443,6 +443,8 @@
 "Show Fonts" = "Toon lettertypen";
 /* Annotation toolbar and annotation menu: edits the text of a text annotation */
 "Edit Text…" = "Wijzig tekst…";
+"Show Annotation" = "Toon annotatie";
+"Do you want to discard your changes to this text?" = "Wilt u de wijzigingen in deze tekst verwijderen?";
 /* Annotation toolbar: menu of the commands that are not shown */
 "More" = "Meer";
 /* Annotation toolbar: removes the image streams of the annotations */

@@ -817,14 +817,15 @@ static BOOL TSIsSharedPanel(NSWindow *window)
 
 - (void)editText:(id)sender
 {
-    if (_textPopover.shown) {
-        [_textPopover finishWithReason:TSAnnotationTextFinishCommit];
-        [self updateControls];
+    if (!_host.annotationEditMode)
+        return;
+    PDFAnnotation *annotation = [self selectedTextAnnotation];
+    if (_textPopover.shown && (annotation == nil || annotation == _textPopover.boundAnnotation)) {
+        [_textPopover bringToFront];
         return;
     }
-    PDFAnnotation *annotation = [self selectedTextAnnotation];
     PDFView *view = [_host annotationTargetView];
-    if (!_host.annotationEditMode || !annotation || !view)
+    if (!annotation || !view)
         return;
     NSView *anchor = _compact ? _overflowButton : _textButton;
     [_textPopover showForAnnotation:annotation inView:view relativeToView:anchor];
@@ -906,6 +907,7 @@ static BOOL TSIsSharedPanel(NSWindow *window)
 
 - (void)dealloc
 {
+    [_textPopover letGoOfPanel];
     NSWindow *window = _attachedWindow;
     if (window)
         [self stopObservingWindow:window];
