@@ -201,7 +201,6 @@ static NSString *TSDetails(TSAnnotationListItem *item)
 @end
 
 @interface TSAnnotationListViewController () <NSTableViewDataSource, NSTableViewDelegate>
-@property (nonatomic, readonly, weak, nullable) PDFView *pdfView;
 @property (nonatomic, copy) NSArray<TSAnnotationListItem *> *items;
 @property (nonatomic, readwrite, copy) NSArray<TSAnnotationListItem *> *rows;
 @end
