@@ -2726,15 +2726,25 @@ static BOOL TSAnnotationMarksText(PDFAnnotation *annotation)
     for (NSRect place = NSOffsetRect(bounds, dx, dy); NSContainsRect(box, place); place = NSOffsetRect(place, dx, dy))
         if (! [self annotationsOf: others startAt: place])
             return place;
-    NSInteger steps = (NSInteger)ceil(fmax(NSWidth(box), NSHeight(box)) / TSNewAnnotationStep);
-    for (NSInteger ring = 1; ring <= steps; ring++)
-        for (NSInteger down = ring; down >= -ring; down--)
-            for (NSInteger right = ring; right >= -ring; right -= labs(down) == ring ? 1 : 2 * ring)
-            {
-                NSRect place = NSOffsetRect(bounds, right * dx, down * dy);
-                if (NSContainsRect(box, place) && ! [self annotationsOf: others startAt: place])
-                    return place;
-            }
+    // A place off the page counts as the one at its edge, so that also little room is used.
+    CGFloat roomX = NSWidth(box) - NSWidth(bounds), roomY = NSHeight(box) - NSHeight(bounds);
+    if (roomX < 0 || roomY < 0)
+        return bounds;
+    for (NSNumber *part in @[@1, @3])
+    {
+        CGFloat stepX = dx / part.doubleValue, stepY = dy / part.doubleValue;
+        NSInteger rings = (NSInteger)ceil(fmax(roomX, roomY) / fabs(stepX));
+        for (NSInteger ring = 1; ring <= rings; ring++)
+            for (NSInteger down = ring; down >= -ring; down--)
+                for (NSInteger right = ring; right >= -ring; right -= labs(down) == ring ? 1 : 2 * ring)
+                {
+                    NSRect place = bounds;
+                    place.origin.x = fmax(NSMinX(box), fmin(NSMinX(box) + roomX, NSMinX(bounds) + right * stepX));
+                    place.origin.y = fmax(NSMinY(box), fmin(NSMinY(box) + roomY, NSMinY(bounds) + down * stepY));
+                    if (! [self annotationsOf: others startAt: place])
+                        return place;
+                }
+    }
     return bounds;
 }
 

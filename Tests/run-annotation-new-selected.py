@@ -283,20 +283,22 @@ int main(void) { @autoreleasepool {
             [seen putNewAnnotation:mark onPage:target withoutPopup:YES];
             Check(target.annotations.count == marks + 1, @"highlighted words can be underlined");
         }
-        // Pages with room in one direction only.
-        for (NSValue *size in @[[NSValue valueWithSize:NSMakeSize(100, 500)], [NSValue valueWithSize:NSMakeSize(500, 100)]]) {
+        // Pages with room in one direction only, or with little room.
+        for (NSValue *size in @[[NSValue valueWithSize:NSMakeSize(100, 500)], [NSValue valueWithSize:NSMakeSize(500, 100)],
+                                [NSValue valueWithSize:NSMakeSize(110, 110)]]) {
             PDFDocument *strip = [PDFDocument new];
             PDFPage *narrow = [[PDFPage alloc] initWithImage:[NSImage imageWithSize:size.sizeValue flipped:NO drawingHandler:^BOOL(NSRect r) { NSRectFill(r); return YES; }]];
             [strip insertPage:narrow atIndex:0];
             seen.document = strip; [seen layoutDocumentView];
             NSMutableSet<NSString *> *places = [NSMutableSet set];
-            for (int i = 0; i < 6; i++) {
+            int count = size.sizeValue.width == size.sizeValue.height ? 4 : 6;
+            for (int i = 0; i < count; i++) {
                 [seen deSelectAll]; [seen squareAnnotation:nil];
                 NSRect made = seen->_activeAnnotation.bounds;
                 Check(NSContainsRect(NSInsetRect([narrow boundsForBox:seen.displayBox], -0.5, -0.5), made), @"on a narrow page a new annotation stays on the page");
                 [places addObject:NSStringFromPoint(made.origin)];
             }
-            Check(places.count == 6, [NSString stringWithFormat:@"six squares on a page of %@ are at %lu places", NSStringFromSize(size.sizeValue), (unsigned long)places.count]);
+            Check(places.count == count, [NSString stringWithFormat:@"%d squares on a page of %@ are at %lu places", count, NSStringFromSize(size.sizeValue), (unsigned long)places.count]);
         }
         seen.document = pages; [seen layoutDocumentView];
         // Zoomed in near the top left corner of the first page: the middle is near the edge; the annotation stays inside.
