@@ -40,8 +40,28 @@
         self.box.focused = NO;
     return resigned;
 }
-- (void)insertTab:(id)sender { [self.window selectNextKeyView:self]; }
-- (void)insertBacktab:(id)sender { [self.window selectPreviousKeyView:self]; }
+/// In the panel, Tab and Shift-Tab go to and fro between the two fields. Control-Tab reaches the other controls.
+- (nullable TSAdvancedFindFieldView *)otherField
+{
+    TSAdvancedFindPanelController *controller = [self panelController];
+    return self == controller.findFieldView ? controller.replaceFieldView : controller.findFieldView;
+}
+- (void)insertTab:(id)sender
+{
+    TSAdvancedFindFieldView *other = [self otherField];
+    if (other)
+        [self.window makeFirstResponder:other];
+    else
+        [self.window selectNextKeyView:self];
+}
+- (void)insertBacktab:(id)sender
+{
+    TSAdvancedFindFieldView *other = [self otherField];
+    if (other)
+        [self.window makeFirstResponder:other];
+    else
+        [self.window selectPreviousKeyView:self];
+}
 - (void)insertTabIgnoringFieldEditor:(id)sender { [self insertText:@"\t" replacementRange:self.selectedRange]; }
 - (void)insertNewlineIgnoringFieldEditor:(id)sender { [self insertText:@"\n" replacementRange:self.selectedRange]; }
 - (void)insertNewline:(id)sender { [NSApp sendAction:@selector(advancedFindNext:) to:self.window.windowController from:self]; }
@@ -310,8 +330,7 @@ static TSAdvancedFindPanelController *TSSharedPanelController;
     if (size.width < self.window.contentMinSize.width)
         [self.window setContentSize:NSMakeSize(self.window.contentMinSize.width, size.height)];
     self.window.initialFirstResponder = self.findFieldView;
-    self.findFieldView.nextKeyView = self.replaceFieldView;
-    self.replaceFieldView.nextKeyView = self.regexBox;
+    self.window.autorecalculatesKeyViewLoop = YES;
 }
 
 #pragma mark State
