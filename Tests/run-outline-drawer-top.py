@@ -87,7 +87,10 @@ NSString *UseOutlineKey = @"UseOutline";
 @end
 
 // The parts of MyPDFKitView that build the drawer's outline, verbatim.
+@class PreviewHarness;
+typedef PreviewHarness MyPDFKitView;
 @interface PreviewHarness : NSObject <NSOutlineViewDataSource> {
+    @public BOOL focusDrawerSearchWhenOpen; @protected
     NSOutlineView *_outlineView;
     id _drawer;
 }
@@ -96,6 +99,7 @@ NSString *UseOutlineKey = @"UseOutline";
 @property (strong) PDFDocument *shownDocument;
 @end
 @implementation PreviewHarness
+- (PreviewHarness *)drawerSearchOwner { return self; }
 - (instancetype)initWithOutlineView:(NSOutlineView *)view drawer:(id)drawer
 {
     self = [super init];

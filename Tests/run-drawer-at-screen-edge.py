@@ -48,6 +48,8 @@ MUTATIONS = {
     'never-came-out': ('        TSDrawerSetFollowsPointer(drawer, NO);\n        return NO;\n', '        return NO;\n'),
     'asked-for-in-vain': ('        TSDrawerSlide(drawer, YES);\n        [drawer.parentWindow invalidateRestorableState];\n    } else if', '        ;\n    } else if'),
     'asked-for-too-late': ('        // Already unseen there, and AppKit does not open it before it has closed.\n        objc_setAssociatedObject(drawer, TSOpensAgainKey, @YES,', '        objc_setAssociatedObject(drawer, TSOpensAgainKey, nil,'),
+    'opened-too-late': ('        TSDrawerAskFor(drawer);\n        return;\n', '        return;\n'),
+    'only-in-full-screen': (' || TSDrawerIsSentAway(drawer))) {', ')) {'),
     'cannot-take-it-back': ('        objc_setAssociatedObject(drawer, TSOpensAgainKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n        return;', '        return;'),
     'glass:jumps-when-turning-back': ('            start = [[layer.presentationLayer ?: layer valueForKeyPath:path] doubleValue];', '            ;'),
     'glass:left-past-the-edge': ('    if (!moves)\n        [layer removeAnimationForKey:TSDrawerSlideName];\n', ''),
@@ -404,6 +406,8 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(drawer.itsState == NSDrawerClosedState, say(@"the command after that search leaves it closed"));
         [view toggleDrawer:nil]; Run(0.6);
         Check(Out(drawer) && view.focused == 2, say(@"and opens it next without its search field"));
+        [view toggleDrawer:nil]; Run(0.45); [view toggleDrawer:nil]; Run(0.9);
+        Check(Out(drawer), say(@"the command opens it again then as well"));
         [view toggleDrawer:nil]; Run(0.45); [view toggleDrawer:nil]; [view toggleDrawer:nil]; Run(0.9);
         Check(drawer.itsState == NSDrawerClosedState, say(@"two more commands then leave it closed"));
         Check(!drawerWindow.ignoresMouseEvents, say(@"closed it takes clicks again"));
@@ -474,6 +478,11 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(drawer.itsState == NSDrawerOpeningState, say(@"closed by the command while it opens"));
         Post(NSWindowWillExitFullScreenNotification, window); Run(1.2);
         Check(drawer.itsState == NSDrawerClosedState, say(@"it stays closed when the window leaves full screen right then"));
+        TSDocumentWindowDidFailToExitFullScreen(window);
+        [view toggleDrawer:nil]; Run(0.2); [view toggleDrawer:nil];
+        Post(NSWindowWillExitFullScreenNotification, window); window.windowed = YES; [view toggleDrawer:nil]; Run(1.2);
+        Check(Out(drawer), say(@"the command keeps it open once the window has left"));
+        window.windowed = NO; [drawer close]; Run(0.5);
         drawer.openingTime = 0;
         window.windowed = YES; Post(NSWindowDidExitFullScreenNotification, window);
         Check(![window.contentView.trackingAreas containsObject:area], say(@"nothing follows the pointer afterwards"));
