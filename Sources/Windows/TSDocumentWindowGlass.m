@@ -7,6 +7,8 @@
 #import "TSDrawerPlace.h"
 #import <objc/runtime.h>
 
+NSNotificationName const TSWindowDidFailToExitFullScreenNotification = @"TSWindowDidFailToExitFullScreenNotification";
+
 static const void *TSDrawerBaseOffsetKey = &TSDrawerBaseOffsetKey;
 static const void *TSDrawerWidthHandleKey = &TSDrawerWidthHandleKey;
 static const void *TSPreparedWindowKey = &TSPreparedWindowKey;
@@ -347,6 +349,7 @@ void TSDocumentWindowDidFailToExitFullScreen(NSWindow *window)
             // Where it lies already, only its place behind the window changed.
             TSOrderDrawerWindow(drawer.contentView.window, window, NSWindowAbove);
         }
+    [NSNotificationCenter.defaultCenter postNotificationName:TSWindowDidFailToExitFullScreenNotification object:window];
 }
 
 #pragma clang diagnostic pop

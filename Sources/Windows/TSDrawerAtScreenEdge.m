@@ -4,11 +4,12 @@
  */
 
 #import "TSDrawerAtScreenEdge.h"
+#import "TSDocumentWindowGlass.h"
 #import "globals.h"
 
 // The pointer cannot stop at an edge beside another display, so a strip of this width counts as the edge.
 static const CGFloat TSEdgeWidth = 4;
-// Hot corners, the menu bar and the toolbar.
+// Hot corners, and at the top the menu bar and the toolbar.
 static const CGFloat TSCornerHeight = 40;
 static const NSTimeInterval TSRestBeforeOpening = 0.1;
 static const NSTimeInterval TSTimeBeforeClosing = 0.15;
@@ -24,6 +25,10 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
 @interface TSDrawerEdgeFollower : NSObject
 - (instancetype)initWithWindow:(NSWindow *)window;
 - (void)stop;
+// Puts away a drawer that the pointer brought out, and looks at the pointer again only when it moves.
+- (void)rest;
+// A command keeps the drawer open that the pointer brought out.
+- (void)drawerWasKept:(NSDrawer *)drawer;
 - (void)drawerDidOpen:(NSDrawer *)drawer;
 - (void)drawerDidClose;
 @end
@@ -59,12 +64,16 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
 
 - (void)stop
 {
-    [self stopLooking];
-    NSWindow *window = _window;
     if (_area)
-        [window.contentView removeTrackingArea:_area];
+        [_window.contentView removeTrackingArea:_area];
     _area = nil;
-    NSDrawer *drawer = window.drawers.firstObject;
+    [self rest];
+}
+
+- (void)rest
+{
+    [self stopLooking];
+    NSDrawer *drawer = _window.drawers.firstObject;
     if (TSDrawerFollowsPointer(drawer))
         [self closeDrawer:drawer];
 }
@@ -133,7 +142,7 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
     if (((id<TSDrawerWindow>)window).fullScreenDrawerEdge == NSMaxXEdge)
         edge.origin.x = NSMaxX(edge) - TSEdgeWidth;
     edge.size.width = TSEdgeWidth;
-    edge.size.height -= TSCornerHeight;
+    edge = NSInsetRect(edge, 0, TSCornerHeight);
     return NSMouseInRect(NSEvent.mouseLocation, edge, NO);
 }
 
@@ -206,7 +215,7 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
     if (![self pointerIsAtEdge]) {
         _hasToLeave = NO;
         [self stopLooking];
-    } else if (_hasToLeave || drawer.state == NSDrawerOpenState || drawer.state == NSDrawerOpeningState) {
+    } else if (_hasToLeave || ![self windowTakesPart] || drawer.state == NSDrawerOpenState || drawer.state == NSDrawerOpeningState) {
         [self stopLooking];
     } else if (![self mayOpen]) {
         // After a drag to the edge the pointer has to leave it first.
@@ -244,6 +253,15 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
     [self startLooking];
 }
 
+- (void)drawerWasKept:(NSDrawer *)drawer
+{
+    [self stopLooking];
+    // It was hidden to go in as soon as it had come out.
+    if (_leftWhileOpening)
+        drawer.contentView.window.alphaValue = 1;
+    _leftWhileOpening = NO;
+}
+
 - (void)drawerDidClose
 {
     // Not when the pointer left and came back while the drawer went in.
@@ -253,12 +271,19 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
 
 @end
 
+static TSDrawerEdgeFollower *_Nullable TSEdgeFollowerOf(NSWindow *_Nullable window)
+{
+    return window ? objc_getAssociatedObject((NSWindow *_Nonnull)window, TSEdgeFollowerKey) : nil;
+}
+
 BOOL TSDrawerKeepOpen(NSDrawer *drawer)
 {
-    if (!TSDrawerFollowsPointer(drawer))
+    // Closed, it was not let out: the command opens it.
+    if (!TSDrawerFollowsPointer(drawer) || drawer.state == NSDrawerClosedState)
         return NO;
     if (drawer.state == NSDrawerOpenState || drawer.state == NSDrawerOpeningState) {
         TSDrawerSetFollowsPointer(drawer, NO);
+        [TSEdgeFollowerOf(drawer.parentWindow) drawerWasKept:drawer];
         [drawer.parentWindow invalidateRestorableState];
     } else {
         // AppKit does not open a drawer on its way in.
@@ -278,34 +303,47 @@ void TSDrawerGiveKeysTo(NSView *view)
     });
 }
 
+static void TSFollowEdge(NSWindow *window)
+{
+    if ([window respondsToSelector:@selector(fullScreenDrawerEdge)] && !TSEdgeFollowerOf(window))
+        objc_setAssociatedObject(window, TSEdgeFollowerKey, [[TSDrawerEdgeFollower alloc] initWithWindow:window], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 void TSDrawerAtScreenEdgeInstall(void)
 {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-        [center addObserverForName:NSWindowDidEnterFullScreenNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
-            NSWindow *window = notification.object;
-            if (![window respondsToSelector:@selector(fullScreenDrawerEdge)] || objc_getAssociatedObject(window, TSEdgeFollowerKey))
-                return;
-            objc_setAssociatedObject(window, TSEdgeFollowerKey, [[TSDrawerEdgeFollower alloc] initWithWindow:window], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }];
+        // Also when the window stays in full screen after all.
+        for (NSNotificationName name in @[NSWindowDidEnterFullScreenNotification, TSWindowDidFailToExitFullScreenNotification])
+            [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *notification) {
+                NSWindow *window = notification.object;
+                if (window)
+                    TSFollowEdge(window);
+            }];
         [center addObserverForName:NSWindowWillExitFullScreenNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
-            TSDrawerEdgeFollower *follower = objc_getAssociatedObject(notification.object, TSEdgeFollowerKey);
-            [follower stop];
-            objc_setAssociatedObject(notification.object, TSEdgeFollowerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            NSWindow *window = notification.object;
+            [TSEdgeFollowerOf(window) stop];
+            if (window)
+                objc_setAssociatedObject(window, TSEdgeFollowerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }];
+        [center addObserverForName:NSWindowWillCloseNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
+            [TSEdgeFollowerOf(notification.object) rest];
         }];
         [center addObserverForName:NSDrawerDidOpenNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
             NSDrawer *drawer = notification.object;
-            TSDrawerEdgeFollower *follower = objc_getAssociatedObject(drawer.parentWindow, TSEdgeFollowerKey);
+            TSDrawerEdgeFollower *follower = TSEdgeFollowerOf(drawer.parentWindow);
             if (follower)
                 [follower drawerDidOpen:drawer];
-            else if (TSDrawerFollowsPointer(drawer))
+            else if (TSDrawerFollowsPointer(drawer)) {
                 // Its window started to leave full screen while it opened.
                 [drawer close];
+                drawer.contentView.window.alphaValue = 0;
+            }
         }];
         [center addObserverForName:NSDrawerDidCloseNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
             NSDrawer *drawer = notification.object;
-            TSDrawerEdgeFollower *follower = objc_getAssociatedObject(drawer.parentWindow, TSEdgeFollowerKey);
+            TSDrawerEdgeFollower *follower = TSEdgeFollowerOf(drawer.parentWindow);
             [follower drawerDidClose];
             TSDrawerSetFollowsPointer(drawer, NO);
             if (objc_getAssociatedObject(drawer, TSOpensAgainKey)) {

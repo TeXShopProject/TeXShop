@@ -22,7 +22,7 @@ static const void *TSDrawerSymbolKey = &TSDrawerSymbolKey;
 
 static void TSDrawerSideShow(NSToolbarItem *item, NSDrawer *_Nullable drawer)
 {
-    NSString *name = TSDrawerSideSymbolName(drawer ? TSDrawerShownEdge(drawer) : NSMinXEdge);
+    NSString *name = TSDrawerSideSymbolName(drawer ? TSDrawerShownEdge((NSDrawer *_Nonnull)drawer) : NSMinXEdge);
     if ([objc_getAssociatedObject(item, TSDrawerSymbolKey) isEqual:name])
         return;
     NSImage *image = [NSImage imageWithSystemSymbolName:name accessibilityDescription:item.image.accessibilityDescription];

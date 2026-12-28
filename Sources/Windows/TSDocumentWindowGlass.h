@@ -41,6 +41,8 @@ void TSDocumentWindowPlaceDrawers(NSWindow * _Nullable window);
 // For windowDidFailToExitFullScreen: of the window's delegate, as AppKit posts no notification then:
 // the window stays in full screen, and an open drawer lies over its edge again.
 void TSDocumentWindowDidFailToExitFullScreen(NSWindow * _Nullable window);
+// Posted by that function, with the window as its object.
+extern NSNotificationName const TSWindowDidFailToExitFullScreenNotification;
 
 // The height of the band at the top of a view that lies under the title bar and the
 // toolbar, or 0 in a window whose content does not run under them.

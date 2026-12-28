@@ -34,7 +34,7 @@ static inline NSRectEdge TSDrawerShownEdge(NSDrawer *drawer)
 // YES from when the pointer at the edge of the screen opens the drawer until it has closed or is kept open.
 static inline BOOL TSDrawerFollowsPointer(NSDrawer *_Nullable drawer)
 {
-    return drawer != nil && [objc_getAssociatedObject(drawer, @selector(showsPreviewOfDrawer)) boolValue];
+    return drawer != nil && [objc_getAssociatedObject((NSDrawer *_Nonnull)drawer, @selector(showsPreviewOfDrawer)) boolValue];
 }
 
 static inline void TSDrawerSetFollowsPointer(NSDrawer *drawer, BOOL follows)

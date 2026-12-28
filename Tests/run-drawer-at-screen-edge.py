@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
+from production_fragments import closing_brace
 from source_tree import include_args, source_file
 
 MUTATIONS = {
@@ -33,17 +34,46 @@ MUTATIONS = {
     'flashes': ('    if (_leftWhileOpening)\n        drawer.contentView.window.alphaValue = 0;\n', ''),
     'comes-back-at-once': ('    _hasToLeave = !_closedAsPointerLeft && [self pointerIsAtEdge];\n', ''),
     'stays-after-full-screen': ('    if (TSDrawerFollowsPointer(drawer))\n        [self closeDrawer:drawer];\n', ''),
-    'command-closes': ('        TSDrawerSetFollowsPointer(drawer, NO);\n        [drawer.parentWindow', '        [drawer.parentWindow'),
+    'command-closes': ('        TSDrawerSetFollowsPointer(drawer, NO);\n        [TSEdge', '        [TSEdge'),
     'command-lost': ('                [drawer open];\n            }', '            }'),
-    'through-the-toolbar': ('    edge.size.height -= TSCornerHeight;\n', ''),
+    'kept-but-hidden': ('    if (_leftWhileOpening)\n        drawer.contentView.window.alphaValue = 1;\n', ''),
+    'not-after-a-failed-exit': (', TSWindowDidFailToExitFullScreenNotification]', ']'),
+    'looks-on-without-the-setting': ('_hasToLeave || ![self windowTakesPart] || ', '_hasToLeave || '),
+    'looks-on-after-closing': ('            [TSEdgeFollowerOf(notification.object) rest];\n', ''),
+    'keys-stay-in-the-drawer': ('        [view.window makeFirstResponder:view];\n', ''),
+    'takes-keys-from-a-kept-drawer': ('    if (!TSDrawerFollowsPointer(view.window.drawers.firstObject))\n        return;\n', ''),
+    'through-the-toolbar': ('NSInsetRect(edge, 0, TSCornerHeight)', 'NSMakeRect(NSMinX(edge), NSMinY(edge) + TSCornerHeight, NSWidth(edge), NSHeight(edge) - TSCornerHeight)'),
+    'at-the-lower-corner': ('NSInsetRect(edge, 0, TSCornerHeight)', 'NSMakeRect(NSMinX(edge), NSMinY(edge), NSWidth(edge), NSHeight(edge) - TSCornerHeight)'),
+    'goes-in-visibly': ('                drawer.contentView.window.alphaValue = 0;\n            }', '            }'),
+    'menu-only-toggles': ('\tif (!TSDrawerKeepOpen(_drawer))\n', ''),
+    'always-right': ('return side != nil && side == side.superview.subviews.firstObject ? NSMinXEdge : NSMaxXEdge;', 'return NSMaxXEdge;'),
+    'folded-not-told': ('return ![self.myDocument.fullSplitDivider isFolded:NO];', 'return YES;'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = source_file(root, 'TSDrawerAtScreenEdge.m').read_text()
+
+
+def method(name, signature):
+    text = source_file(root, name).read_text(encoding='latin1')
+    assert text.count(signature) == 1, f'{signature!r} is not in {name} once'
+    begin = text.index(signature)
+    return text[begin:closing_brace(text, text.index('{', begin))]
+
+
+# What the menu command and the single window have of their own.
+command = method('MyPDFKitView.m', '- (IBAction) toggleDrawer: (id) sender\n')
+sides = method('TSFullSplitWindow.m', '- (NSRectEdge)fullScreenDrawerEdge\n') + '\n' + method('TSFullSplitWindow.m', '- (BOOL)showsPreviewOfDrawer\n')
 if args.mutation:
-    source = replace_counted(source, *MUTATIONS[args.mutation], args.mutation)
+    mutation = MUTATIONS[args.mutation]
+    if args.mutation == 'menu-only-toggles':
+        command = replace_counted(command, *mutation, args.mutation)
+    elif args.mutation in ('always-right', 'folded-not-told'):
+        sides = replace_counted(sides, *mutation, args.mutation)
+    else:
+        source = replace_counted(source, *mutation, args.mutation)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -62,6 +92,7 @@ static BOOL active = YES;
 @property (copy) NSArray<NSDrawer *> *itsDrawers;
 @property NSRectEdge side;
 @property BOOL folded, windowed;
+@property NSUInteger madeKey;
 @end
 @implementation Window
 - (NSWindowStyleMask)styleMask { return super.styleMask | (self.windowed ? 0 : NSWindowStyleMaskFullScreen); }
@@ -69,6 +100,7 @@ static BOOL active = YES;
 - (BOOL)isOnActiveSpace { return YES; }
 - (NSRectEdge)fullScreenDrawerEdge { return self.side; }
 - (BOOL)showsPreviewOfDrawer { return !self.folded; }
+- (void)makeKeyWindow { self.madeKey++; }
 - (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen { return frame; }
 @end
 @interface Child : NSWindow
@@ -114,13 +146,51 @@ static void Post(NSString *name, id object) { [NSNotificationCenter.defaultCente
 - (void)toggle:(id)sender { self.itsState == NSDrawerOpenState ? [self close] : [self open]; }
 @end
 
+// The command of the Preview, and the side the single window tells.
+@interface Preview : NSObject { @public NSDrawer *_drawer; }
+@end
+@implementation Preview
+- (void)didUnlock {}
+COMMAND
+@end
+@interface Divider : NSObject
+@property BOOL previewFolded;
+@end
+@implementation Divider
+- (BOOL)isFolded:(BOOL)source { return !source && self.previewFolded; }
+@end
+@interface PreviewParts : NSObject
+@property NSSplitView *pdfKitSplitView;
+@end
+@implementation PreviewParts
+@end
+@interface Owner : NSObject
+@property PreviewParts *pdfKitWindow;
+@property Divider *fullSplitDivider;
+@end
+@implementation Owner
+@end
+@interface SingleWindow : NSObject
+@property Owner *myDocument;
+@end
+@implementation SingleWindow
+SIDES
+@end
+
 static int failures;
 static void Check(BOOL ok, NSString *what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.UTF8String); if (!ok) failures++; }
 static void Run(NSTimeInterval time) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:time]]; }
 static void Replace(Class cls, SEL name, id block) { method_setImplementation(class_getClassMethod(cls, name), imp_implementationWithBlock(block)); }
 static BOOL Out(Drawer *drawer) { return drawer.itsState == NSDrawerOpenState && drawer.contentView.window.alphaValue == 1; }
 
-int main(void) { @autoreleasepool {
+@interface KeyView : NSView
+@end
+@implementation KeyView
+- (BOOL)acceptsFirstResponder { return YES; }
+@end
+static BOOL Looks(id follower) { return [[follower valueForKey:@"_timer"] isValid]; }
+
+int main(int argc, char **argv) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
@@ -129,7 +199,7 @@ int main(void) { @autoreleasepool {
     Replace(NSWindow.class, @selector(windowNumberAtPoint:belowWindowWithWindowNumber:), ^(id self, NSPoint point, NSInteger below) { return underPointer; });
     method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(isActive)), imp_implementationWithBlock(^BOOL(id self) { return active; }));
     NSRect screen = NSScreen.screens.firstObject.frame;
-    for (NSNumber *edge in @[@(NSMaxXEdge), @(NSMinXEdge)]) {
+    for (NSNumber *edge in @[!strcmp(argv[1], "right") ? @(NSMaxXEdge) : @(NSMinXEdge)]) {
         BOOL right = edge.integerValue == NSMaxXEdge;
         NSString *(^say)(NSString *) = ^(NSString *text) { return [(right ? @"right: " : @"left: ") stringByAppendingString:text]; };
         Window *window = [[Window alloc] initWithContentRect:screen styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:YES];
@@ -155,7 +225,7 @@ int main(void) { @autoreleasepool {
         pointer = page;
         Post(NSWindowDidEnterFullScreenNotification, window);
         NSTrackingArea *area = window.contentView.trackingAreas.lastObject;
-        id follower = area.owner;
+        __block id follower = area.owner;
         void (^go)(NSPoint) = ^(NSPoint point) { pointer = point; [follower mouseMoved:NSApp.currentEvent]; };
         void (^away)(void) = ^{ go(page); Run(0.8); };
 
@@ -168,6 +238,8 @@ int main(void) { @autoreleasepool {
         Check(drawer.openings == 0, say(@"a pointer that only passes the edge does not bring the drawer out"));
         go(far); Run(0.6);
         Check(drawer.openings == 0, say(@"the other edge does not either"));
+        go(NSMakePoint(atEdge.x, NSMinY(screen) + 5)); Run(0.6);
+        Check(drawer.openings == 0, say(@"nor the lower corner"));
         go(NSMakePoint(atEdge.x, NSMaxY(screen) - 5)); Run(0.6);
         Check(drawer.openings == 0, say(@"nor the corner under the menu bar and the toolbar"));
         go(page);
@@ -231,12 +303,14 @@ int main(void) { @autoreleasepool {
         [defaults setBool:YES forKey:DrawerAtScreenEdgeKey]; away();
 
         go(atEdge); Run(0.7);
-        Check(TSDrawerKeepOpen(drawer), say(@"the command keeps it open"));
+        Preview *view = [Preview new]; view->_drawer = drawer;
+        [view toggleDrawer:nil];
+        Check(drawer.itsState == NSDrawerOpenState, say(@"the command keeps it open"));
         Check(TSDrawerChosenState(drawer) == NSDrawerOpenState, say(@"then it counts as opened by the user"));
         go(page); Run(0.6);
         Check(Out(drawer), say(@"kept open it stays when the pointer leaves"));
         Check(!TSDrawerKeepOpen(drawer), say(@"the next command closes it"));
-        go(atEdge); before = drawer.openings; [drawer close]; Run(1.0);
+        go(atEdge); before = drawer.openings; [view toggleDrawer:nil]; Run(1.0);
         Check(drawer.itsState == NSDrawerClosedState && drawer.openings == before, say(@"closed by the command it does not come back while the pointer stays at the edge"));
         go(page); go(atEdge); Run(0.7);
         Check(Out(drawer), say(@"it comes out again once the pointer has left the edge"));
@@ -246,15 +320,79 @@ int main(void) { @autoreleasepool {
         Check(Out(drawer) && TSDrawerChosenState(drawer) == NSDrawerOpenState, say(@"then it opens and stays"));
         [drawer close]; Run(0.5);
 
+        // The command comes when the drawer has opened, before the follower puts it away.
+        drawer.openingTime = 0.6;
+        away(); go(atEdge); Run(0.2); go(page);
+        for (int i = 0; i < 200 && drawerWindow.alphaValue > 0; i++) Run(0.01);
+        Check(drawer.itsState == NSDrawerOpeningState && drawerWindow.alphaValue == 0, say(@"hidden while it opens, once more"));
+        __block BOOL kept = NO;
+        id opened = [NSNotificationCenter.defaultCenter addObserverForName:NSDrawerDidOpenNotification object:drawer queue:nil usingBlock:^(NSNotification *n) { kept = TSDrawerKeepOpen(drawer); }];
+        Run(1.0);
+        [NSNotificationCenter.defaultCenter removeObserver:opened];
+        Check(kept && Out(drawer), say(@"kept open right then it is seen"));
+        drawer.openingTime = 0;
+        [drawer close]; Run(0.5); away();
+
+        KeyView *pages = [[KeyView alloc] initWithFrame:NSMakeRect(0, 0, 50, 50)];
+        [window.contentView addSubview:pages];
+        go(atEdge); Run(0.7); [window makeFirstResponder:nil]; window.madeKey = 0;
+        TSDrawerGiveKeysTo(pages); Run(0.05);
+        Check(window.firstResponder == pages && window.madeKey == 1, say(@"after a click in it the pages take the keys"));
+        TSDrawerKeepOpen(drawer); [window makeFirstResponder:nil]; window.madeKey = 0;
+        TSDrawerGiveKeysTo(pages); Run(0.05);
+        Check(window.firstResponder != pages && window.madeKey == 0, say(@"but not when it is kept open"));
+        [drawer close]; Run(0.5); away();
+
+        go(atEdge); Run(0.04);
+        Check(Looks(follower), say(@"it looks at the pointer at the edge"));
+        [defaults setBool:NO forKey:DrawerAtScreenEdgeKey]; Run(0.1);
+        Check(!Looks(follower), say(@"but not once the setting is turned off"));
+        [defaults setBool:YES forKey:DrawerAtScreenEdgeKey]; away();
+        go(atEdge); Run(0.7); go(inDrawer);
+        Post(NSWindowWillCloseNotification, window);
+        Check(!Looks(follower), say(@"nor when the window closes"));
+        Run(0.5);
+        Check(drawer.itsState == NSDrawerClosedState, say(@"where the drawer goes in"));
+        away();
+
+        Post(NSWindowWillExitFullScreenNotification, window);
+        Check(window.contentView.trackingAreas.count == 0 || ![window.contentView.trackingAreas containsObject:area], say(@"nothing follows the pointer on the way out"));
+        TSDocumentWindowDidFailToExitFullScreen(window);
+        area = window.contentView.trackingAreas.lastObject;
+        follower = area.owner;
         go(atEdge); Run(0.7);
+        Check(Out(drawer), say(@"it comes out again when the window stayed in full screen after all"));
         Post(NSWindowWillExitFullScreenNotification, window); Run(0.5);
         Check(drawer.itsState == NSDrawerClosedState, say(@"it goes in when the window leaves full screen"));
+        Post(NSWindowDidEnterFullScreenNotification, window); area = window.contentView.trackingAreas.lastObject; follower = area.owner;
+        away(); drawer.openingTime = 0.6; go(atEdge); Run(0.2);
+        Check(drawer.itsState == NSDrawerOpeningState, say(@"it opens as the window leaves full screen"));
+        __block CGFloat alpha = 1;
+        opened = [NSNotificationCenter.defaultCenter addObserverForName:NSDrawerDidOpenNotification object:drawer queue:nil usingBlock:^(NSNotification *n) { alpha = drawerWindow.alphaValue; }];
+        Post(NSWindowWillExitFullScreenNotification, window); Run(1.2);
+        [NSNotificationCenter.defaultCenter removeObserver:opened];
+        Check(alpha == 0 && drawer.itsState == NSDrawerClosedState, say(@"then it goes in without being seen"));
+        drawer.openingTime = 0;
         window.windowed = YES; Post(NSWindowDidExitFullScreenNotification, window);
         Check(![window.contentView.trackingAreas containsObject:area], say(@"nothing follows the pointer afterwards"));
         Check(!window.isVisible, say(@"nothing is shown on screen"));
         [window removeChildWindow:drawerWindow];
         window.itsDrawers = @[];
     }
+    SingleWindow *single = [SingleWindow new];
+    single.myDocument = [Owner new];
+    single.myDocument.pdfKitWindow = [PreviewParts new];
+    single.myDocument.fullSplitDivider = [Divider new];
+    NSSplitView *both = [[NSSplitView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)], *parts = [[NSSplitView alloc] initWithFrame:NSMakeRect(0, 0, 50, 100)];
+    NSView *text = [NSView new], *preview = [NSView new];
+    [preview addSubview:parts]; single.myDocument.pdfKitWindow.pdfKitSplitView = parts;
+    both.subviews = @[text, preview];
+    Check(single.fullScreenDrawerEdge == NSMaxXEdge, @"in the single window the drawer lies on the right with the Preview there");
+    both.subviews = @[preview, text];
+    Check(single.fullScreenDrawerEdge == NSMinXEdge, @"and on the left with the Preview there");
+    Check(single.showsPreviewOfDrawer, @"the Preview is shown");
+    single.myDocument.fullSplitDivider.previewFolded = YES;
+    Check(!single.showsPreviewOfDrawer, @"and not when it is folded away");
     if (failures) { printf("%d failed\n", failures); return 1; }
     printf("PASS: in full screen the drawer follows the pointer at the edge of the screen\n");
 } return 0; }
@@ -262,16 +400,24 @@ int main(void) { @autoreleasepool {
 
 with tempfile.TemporaryDirectory(prefix='texshop-drawer-edge-') as tmp:
     tmp = Path(tmp)
-    (tmp / 'test.m').write_text(program, encoding='utf-8')
+    (tmp / 'test.m').write_text(program.replace('COMMAND', command).replace('SIDES', sides), encoding='utf-8')
     (tmp / 'TSDrawerAtScreenEdge.m').write_text(source, encoding='utf-8')
     built = subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa',
                             '-I', str(root / 'Tests'), *include_args(root), str(tmp / 'test.m'), str(tmp / 'TSDrawerAtScreenEdge.m'),
                             str(source_file(root, 'TSDocumentWindowGlass.m')), '-o', str(tmp / 'test')], capture_output=True, text=True)
     if built.returncode:
         broken('the probe did not compile: ' + built.stderr[-1500:])
-    (tmp / 'home/Library/Preferences').mkdir(parents=True)
-    env = dict(os.environ, HOME=str(tmp / 'home'), CFFIXED_USER_HOME=str(tmp / 'home'), TMPDIR=str(tmp))
-    result = subprocess.run([str(tmp / 'test')], capture_output=True, text=True, timeout=120, env=env)
+    # The waits add up: both sides at the same time, each with a home of its own.
+    runs = []
+    for side in ('right', 'left'):
+        home = tmp / side
+        (home / 'Library/Preferences').mkdir(parents=True)
+        env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(home))
+        runs.append(subprocess.Popen([str(tmp / 'test'), side], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env))
+    ended = [(run, *run.communicate(timeout=120)) for run in runs]
+    # The side that failed decides.
+    result = subprocess.CompletedProcess('test', next((run.returncode for run, _, _ in ended if run.returncode), 0),
+                                         ''.join(out for _, out, _ in ended), ''.join(err for _, _, err in ended))
     print(result.stdout, end='')
     if args.mutation:
         if not require_failed_check(args.mutation, result):
