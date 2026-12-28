@@ -2240,6 +2240,8 @@ static NSString *const TSPreviewRestorationDrawerKey = @"TSPreviewDrawerOpen";
 static NSString *const TSPreviewDrawerWidthKey = @"TSPreviewDrawerWidth";
 static NSString *const TSPreviewDrawerShowsAnnotationsKey = @"TSPreviewDrawerShowsAnnotations";
 static NSString *const TSPreviewAnnotationListKey = @"TSPreviewAnnotationList";
+static NSString *const TSPreviewAnnotationSearchKey = @"TSPreviewAnnotationSearch";
+static NSString *const TSPreviewDrawerSearchKey = @"TSPreviewDrawerSearch";
 static NSString *const TSPreviewAnnotationBarShownKey = @"TSPreviewAnnotationBarShown";
 static NSString *const TSPreviewRestorationInOneWindowKey = @"TSPreviewOfSourceInOneWindow";
 
@@ -2271,6 +2273,11 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     NSDictionary *annotationList = [first.drawerPanes.list restorableState];
     if (annotationList.count)
         [coder encodeObject:annotationList forKey:TSPreviewAnnotationListKey];
+    // The two searches of the drawer.
+    if (first.drawerPanes.list.search.length)
+        [coder encodeObject:first.drawerPanes.list.search forKey:TSPreviewAnnotationSearchKey];
+    if ([first drawerSearch].length)
+        [coder encodeObject:[first drawerSearch] forKey:TSPreviewDrawerSearchKey];
     [coder encodeBool:self.myDocument.annotationBar.attachedWindow != nil forKey:TSPreviewAnnotationBarShownKey];
     [coder encodeInteger:[first previewRotation] forKey:@"TSPreviewRotation"];
     // The pages turned one by one, by page index (#81).
@@ -2344,7 +2351,10 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
         [first restorePreviewRotation:[coder decodeIntegerForKey:@"TSPreviewRotation"]
                                 pages:[pageRotations isKindOfClass:[NSDictionary class]] ? pageRotations : nil];
     }
-    // The list of the annotations of a page follows the way it is turned.
+    // The list of the annotations of a page follows the way it is turned. Its place is one among the rows found.
+    NSString *annotationSearch = [coder decodeObjectOfClass:[NSString class] forKey:TSPreviewAnnotationSearchKey];
+    if ([annotationSearch isKindOfClass:[NSString class]])
+        first.drawerPanes.list.search = annotationSearch;
     NSDictionary *annotationList = [coder decodeObjectOfClasses:[NSSet setWithObjects:[NSDictionary class], [NSString class], [NSNumber class], nil]
                                                          forKey:TSPreviewAnnotationListKey];
     if ([annotationList isKindOfClass:[NSDictionary class]])
@@ -2375,6 +2385,7 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     NSDictionary *drawerState = [coder decodeObjectOfClasses:[NSSet setWithObjects:[NSDictionary class], [NSArray class],
                                                                [NSString class], [NSNumber class], nil]
                                                       forKey:@"TSPreviewDrawerLayout"];
+    NSString *drawerSearch = [coder decodeObjectOfClass:[NSString class] forKey:TSPreviewDrawerSearchKey];
     // The places and pinned popups are put back once the window and its parts are laid out.
     __weak TSPreviewWindow *weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -2394,6 +2405,8 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
         // the page, which would move the scroll position that was kept. The outline of the drawer is
         // shared by the parts, and only the first part has the record of its open entries.
         [one.outlineExpansion restoreState:drawerState];
+        if ([drawerSearch isKindOfClass:[NSString class]])
+            [one restoreDrawerSearch:drawerSearch];
     });
     return YES;
 }

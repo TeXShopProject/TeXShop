@@ -4646,9 +4646,24 @@ TeXShop supports search through the drawer in the Preview Window using sample co
 }
 
 
+// The search beside the outline, for the next launch (#122).
+- (NSString *)drawerSearch
+{
+    return _searchField.stringValue ?: @"";
+}
+
+// Searched for again, as the PDF can be another one by now. The page in view stays.
+- (void)restoreDrawerSearch:(NSString *)search
+{
+    if (_searchField == nil || search.length == 0)
+        return;
+    _searchField.stringValue = search;
+    [self doFind:_searchField];
+}
+
 - (void) doFind: (id) sender
 {
-   
+    [self previewStateChanged];
     // E. Lazarr discovered that one single space crashes TeXShop; two or more are fine
     if ([[sender stringValue] isEqualToString:@" "])
       return;

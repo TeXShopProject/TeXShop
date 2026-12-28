@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check that choosing a search result in the Preview drawer brings the result into view,
 also when it is lower on the page already shown, with the production methods in hidden
-PDFKit views."""
+PDFKit views. Check also that the search put back on the next launch searches the PDF shown then,
+and leaves the page in view."""
 import argparse
 import os
 from pathlib import Path
@@ -10,7 +11,7 @@ import tempfile
 from source_tree import include_args
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['page-only'])
+parser.add_argument('--mutation', choices=['page-only', 'not-searched-again', 'goes-to-result'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
@@ -21,12 +22,18 @@ methods = '\n'.join(method(signature) for signature in (
     '- (void)keepHorizontalPositionDuring:', '- (BOOL)scrollingKeepsPage', '- (BOOL)isPageTurnFromScrolling:',
     '- (NSPoint)shownTopOfPage:', '- (void)revealCurrentPageBelowToolbar', '- (void)goToPage:(PDFPage *)page',
     '- (void)revealSelectionBelowToolbar', 'static NSRect TSSyncResultInBox(', '- (void)putSyncResult:', '- (void)scrollSelectionToVisible:',
-    '- (void) tableViewSelectionDidChange:'))
+    '- (void) tableViewSelectionDidChange:',
+    '- (NSString *)drawerSearch', '- (void)restoreDrawerSearch:', '- (void) doFind: (id) sender',
+    '- (void) documentDidBeginDocumentFind:', '- (void) documentDidFindMatch:'))
 if args.mutation == 'page-only':
     # The behavior up to 6.00 RC5: only the page of the result was shown.
     old = '            [self scrollSelectionToVisible: self];\n'
     assert old in methods
     methods = methods.replace(old, '')
+for name, new in (('not-searched-again', ''), ('goes-to-result', '    [self doFind:_searchField];\n    [self goToPage:[self.document pageAtIndex:0]];\n')):
+    if args.mutation == name:
+        assert methods.count('    [self doFind:_searchField];\n') == 1
+        methods = methods.replace('    [self doFind:_searchField];\n', new)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -60,15 +67,20 @@ static void pump(void) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWi
 @implementation FakeWindow @end
 @interface FakeDocument:NSObject @property (weak) PreviewView *topView; @property FakeWindow *pdfKitWindow; @end
 @implementation FakeDocument @end
-@interface PreviewView:PDFView { NSInteger pageStyle, resizeOption; @public NSTableView *_searchTable; NSMutableArray *_searchResults; }
+@interface PreviewView:PDFView { NSInteger pageStyle, resizeOption; BOOL protectFind; NSProgressIndicator *_searchProgress; @public NSSearchField *_searchField; NSTableView *_searchTable; NSMutableArray *_searchResults; }
 @property (weak) FakeDocument *myDocument;
 @property (nonatomic) BOOL showingSyncResult;
+@property BOOL toolbarFind;
+@property NSInteger stateChanges;
+-(NSString *)drawerSearch;
+-(void)restoreDrawerSearch:(NSString *)search;
 -(void)keepContentWidthPlaceDuring:(void (NS_NOESCAPE ^)(void))navigation;
 -(NSMutableArray *)getSearchResults;
 @end
 @implementation PreviewView
 -(void)keepContentWidthPlaceDuring:(void (NS_NOESCAPE ^)(void))navigation { navigation(); }
 -(void)keepPinnedLinkPreviewThroughMove {}
+-(void)previewStateChanged { self.stateChanges++; }
 -(NSMutableArray *)getSearchResults { return _searchResults; }
 METHODS
 @end
@@ -131,6 +143,31 @@ int main(void) { @autoreleasepool {
   // Back to the first result: it comes into view again.
   [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];pump();
   check(inView(v,found[0]),@"the first result comes into view again");
+  v.document=nil;[w close];
+ }
+ // The next launch: the PDF shown then is searched, and the page in view stays.
+ context=@"next launch";
+ {
+  NSWindow *w=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,500,500) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+  w.releasedWhenClosed=NO;
+  PreviewView *v=[[PreviewView alloc]initWithFrame:NSMakeRect(0,0,500,500)];
+  FakeDocument *document=[FakeDocument new];FakeWindow *pdfWindow=[FakeWindow new];
+  document.topView=v;document.pdfKitWindow=pdfWindow;pdfWindow.activeView=v;v.myDocument=document;
+  PDFDocument *now=makePDF();[now removePageAtIndex:0];now.delegate=(id)v;
+  [w.contentView addSubview:v];v.document=now;v.displayMode=kPDFDisplaySinglePageContinuous;v.scaleFactor=1.5;pump();
+  [v goToPage:[now pageAtIndex:1]];pump();
+  NSRect place=clipOf(v).bounds;
+  v->_searchField=[[NSSearchField alloc]initWithFrame:NSMakeRect(0,0,100,22)];
+  NSTableView *table=[[NSTableView alloc]initWithFrame:NSMakeRect(0,0,100,100)];
+  v->_searchTable=table;
+  [v restoreDrawerSearch:@""];
+  check(!now.isFinding&&v->_searchResults==nil,@"without a search nothing is searched for");
+  [v restoreDrawerSearch:@"pression"];
+  for(NSInteger i=0;i<200&&(now.isFinding||v->_searchResults.count<1);i++) pump();
+  check([v.drawerSearch isEqual:@"pression"]&&[v->_searchField.stringValue isEqual:@"pression"],@"the search is in its field");
+  check(v->_searchResults.count==1&&[now indexForPage:[v->_searchResults.firstObject pages].firstObject]==1,[NSString stringWithFormat:@"the PDF shown now is searched (%lu results)",v->_searchResults.count]);
+  check(NSEqualRects(clipOf(v).bounds,place)&&v.currentSelection==nil,@"the place in view stays");
+  check(v.stateChanges>0,@"a search renews the state kept");
   v.document=nil;[w close];
  }
  check(checked==12,@"all results in all modes were checked");

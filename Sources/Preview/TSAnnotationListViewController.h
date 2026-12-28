@@ -34,7 +34,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSString *search;
 
 /// The order and the place the list is scrolled to, for the next launch: a dictionary of numbers.
-/// The search is not kept, as in other applications.
+/// The search is kept apart, and set before the place.
 - (NSDictionary<NSString *, NSNumber *> *)restorableState;
 /// Takes over such a state. The place is found once the rows are there.
 - (void)restoreState:(NSDictionary<NSString *, NSNumber *> *)state;
