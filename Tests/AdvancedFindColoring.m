@@ -158,7 +158,7 @@ static void TestPatternTokens(void)
     CheckTokens(plain, @"a\\", @"BAD:\\");
     CheckTokens(plain, @"[[:alpha:]\\]]x", @"class:[[:alpha:]\\]]");
     CheckTokens(plain, @"あ+い*", @"quant:+ quant:*");
-    CheckTokens(plain, @"\\つ(?ぢ)", @"esc:\\つ BAD:(?ぢ BAD:)"); // U+3064 and U+3062 must not be read as the letters d and b
+    CheckTokens(plain, @"\\つ(?ぢ)", @"esc:\\つ BAD:(?ぢ sym:)"); // U+3064 and U+3062 must not be read as the letters d and b
     CheckTokens(plain, @"\\Qa.b\\E.", @"esc:\\Q esc:\\E class:.");
     CheckTokens(plain, @"😀+", @"quant:+");
     CheckTokens([[TSAdvancedFindPatternScanner alloc] initWithOptions:base | TSRegexFindYenIsBackslash], @"¥d+", @"class:¥d quant:+");
@@ -169,6 +169,19 @@ static void TestPatternTokens(void)
     NSArray<TSSyntaxDiagnostic *> *marks = [plain diagnosticsInString:@"(a"];
     Check(marks.count == 1 && [marks.firstObject.message isEqualToString:TSAdvancedFindLocalized(@"AdvancedFind.Mark.UnclosedParen", @"This group is not closed.")],
           @"an open group has its message");
+    // One mistake is one mark: the ) of a group of an unknown kind closes it, and a ) that an unclosed [ or name takes
+    // in does not leave its group open.
+    CheckTokens(plain, @"(?*a|b)c", @"BAD:(?* sym:| sym:)");
+    CheckTokens(plain, @"(?*a", @"BAD:(?*");
+    CheckTokens(plain, @"((?*a)b", @"BAD:( BAD:(?* sym:)");
+    CheckTokens(plain, @"(?*a))", @"BAD:(?* sym:) BAD:)");
+    CheckTokens(plain, @"(?(1)a|b)", @"BAD:(? sym:( sym:) sym:| sym:)");
+    CheckTokens(plain, @"([a-z)", @"sym:( BAD:[a-z)");
+    CheckTokens(plain, @"(([a-z)", @"BAD:( sym:( BAD:[a-z)");
+    CheckTokens(plain, @"([a-z", @"BAD:( BAD:[a-z");
+    for (NSString *one in @[@"(?*アルデヒド|ケトン)基", @"(?P<n>a)", @"(?'n'a)", @"(?*a)+", @"(?**a)", @"(?*", @"(?", @"(?[a)]b)", @"(?\\)a)", @"(?{a})",
+                            @"([a-z)", @"(a\\k<n)", @"(a(?<n)", @"(\\g<n)"])
+        Check([plain diagnosticsInString:one].count == 1, [NSString stringWithFormat:@"%@ is one mark (%lu)", one, (unsigned long)[plain diagnosticsInString:one].count]);
 }
 
 static void TestReplacementTokens(void)
@@ -322,6 +335,7 @@ static void TestDifferences(void)
     // A pair of braces by themselves is one place for the message line: {picture} is not "1 more".
     Check([scanner diagnosticsInString:@"{picture}"].count == 1, @"{picture} is one mark");
     Check([scanner diagnosticsInString:@"\\begin{a}\\end{a}"].count == 2, @"two pairs of braces are two marks");
+    Check([scanner diagnosticsInString:@"{a{b}c}"].count == 2, @"a pair of braces in another is two marks");
     Check([scanner diagnosticsInString:@"a}b{"].count == 2, @"a } before a { closes nothing: two marks");
 }
 

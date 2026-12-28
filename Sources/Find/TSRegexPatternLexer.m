@@ -125,6 +125,27 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
     [self addToken:NSMakeRange(start, end - start) role:TSSyntaxRoleInvalid problem:problem incompatibility:NSNotFound];
 }
 
+/// YES when a group of an unknown kind starts at `location`.
+- (BOOL)isBadGroupAt:(NSUInteger)location
+{
+    const TSRegexLexerToken *tokens = _tokens.bytes;
+    for (NSUInteger i = 0; i < self.numberOfTokens; i++)
+        if (tokens[i].range.location == location && tokens[i].problem == TSRegexLexerProblemBadGroup)
+            return YES;
+    return NO;
+}
+
+/// An unclosed class, name or call takes in the rest of the pattern from `start`. The groups that a ) in it would
+/// close are not marked too: that is the same mistake.
+- (void)closeGroupsInRestFrom:(NSUInteger)start
+{
+    for (NSUInteger j = start; j < _n && _openGroups.count > 0; j++)
+        if ([self at:j] == ')') {
+            [_openGroups removeLastObject];
+            [_openExtended removeLastObject];
+        }
+}
+
 - (void)scan
 {
     NSUInteger i = 0;
@@ -184,6 +205,8 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
         }
     }
     for (NSNumber *start in _openGroups) {
+        if ([self isBadGroupAt:start.unsignedIntegerValue])
+            continue; // marked already
         [self removeTokensAtLocation:start.unsignedIntegerValue];
         [self add:start.unsignedIntegerValue end:start.unsignedIntegerValue + 1 problem:TSRegexLexerProblemUnclosedParen];
     }
@@ -207,6 +230,7 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
         NSUInteger close = [self find:'>' from:end];
         if (close == NSNotFound) {
             [self add:i end:_n problem:TSRegexLexerProblemUnclosedName];
+            [self closeGroupsInRestFrom:end];
             return _n;
         }
         end = close + 1;
@@ -232,6 +256,8 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
     } else if (d == 'g') {
         if ([self at:end] == '<') {
             NSUInteger close = [self find:'>' from:end];
+            if (close == NSNotFound)
+                [self closeGroupsInRestFrom:end];
             end = close == NSNotFound ? _n : close + 1;
         }
         [self add:i end:end incompatibility:TSRegexOnigmoIncompatibilityCall];
@@ -308,6 +334,7 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
         [_pairs addObjectsFromArray:pairs];
     if (depth > 0) {
         [self add:i end:_n problem:TSRegexLexerProblemUnclosedClass];
+        [self closeGroupsInRestFrom:i];
         return _n;
     }
     [self add:i end:j role:TSSyntaxRoleRegexCharacterClass];
@@ -344,6 +371,7 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
         NSUInteger close = [self find:'>' from:i + 3];
         if (close == NSNotFound) {
             [self add:i end:_n problem:TSRegexLexerProblemUnclosedName];
+            [self closeGroupsInRestFrom:i];
             return _n;
         }
         end = close + 1;
@@ -370,8 +398,13 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
         }
         unichar close = [self at:j];
         if (close != ')' && close != ':') {
-            [self add:i end:MIN(j + 1, _n) problem:TSRegexLexerProblemBadGroup];
-            return MIN(j + 1, _n);
+            // The mark takes in the character that says the kind, but not one that starts an item of its own, as in
+            // (?(1)a|b). The ) closes this group as any other.
+            NSUInteger markEnd = close == '(' || close == '[' || [self isBackslash:close] ? j : MIN(j + 1, _n);
+            [self add:i end:markEnd problem:TSRegexLexerProblemBadGroup];
+            [self openGroupAt:i];
+            _canRepeat = YES; // no second mark for a quantifier after it
+            return markEnd;
         }
         if (multiline)
             [self add:i end:j + 1 incompatibility:TSRegexOnigmoIncompatibilityMultiline];

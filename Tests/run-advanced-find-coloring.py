@@ -43,13 +43,17 @@ MUTATIONS = {
     'a bracket with a mark is widened to the pair': ('TSAdvancedFindPanelController+Coloring.m', ' || proposed.length > 1 || usual.length != 1)', ' || proposed.length > 1)'),
     'a selection shows a partner': ('TSAdvancedFindPanelController+Coloring.m', '    if (caret.length > 0 || caret.location == 0)\n', '    if (caret.location == 0)\n'),
     '\\h has another message': ('TSAdvancedFindFieldScanners.m',
-        '            ? [TSRegexFindPattern onigmoIncompatibilityOfKind:(TSRegexOnigmoIncompatibilityKind)token.incompatibility].message',
-        '            ? [TSRegexFindPattern onigmoIncompatibilityOfKind:TSRegexOnigmoIncompatibilityKeep].message'),
+        '            ? [TSRegexFindPattern onigmoIncompatibilityOfKind:(TSRegexOnigmoIncompatibilityKind)token.incompatibility].fieldMessage',
+        '            ? [TSRegexFindPattern onigmoIncompatibilityOfKind:TSRegexOnigmoIncompatibilityKeep].fieldMessage'),
     '\\( counts as a bracket': ('TSRegexPatternLexer.m', '    if (d >= \'1\' && d <= \'9\') {', '    if (d == \'(\') [_openGroups addObject:@(i + 1)];\n    if (d >= \'1\' && d <= \'9\') {'),
     # Inline flags and comment ends as ICU reads them (first audit F1, F2)
     'an inline x is ignored': ('TSRegexPatternLexer.m', '        _extended = extended;     // (?x): until the enclosing group ends\n', ''),
     'a group does not end its x': ('TSRegexPatternLexer.m', '                _extended = _openExtended.lastObject.boolValue;\n', ''),
     'U+2028 does not end a comment': ('TSRegexPatternLexer.m', ' && [self at:j] != 0x2028)', ')'),
+    # One mistake is one mark
+    'a group of an unknown kind stays unopened': ('TSRegexPatternLexer.m', '            [self openGroupAt:i];\n            _canRepeat = YES; // no second', '            _canRepeat = YES; // no second'),
+    'an unclosed class leaves its group open': ('TSRegexPatternLexer.m', '        [self closeGroupsInRestFrom:i];\n        return _n;\n    }\n    [self add:i end:j', '        return _n;\n    }\n    [self add:i end:j'),
+    'a pair of braces in another counts twice': ('TSAdvancedFindFieldScanners.m', '                openBraces++;\n        } else', '                openBraces = 1;\n        } else'),
     # The coloring itself
     'quantifiers are text': ('TSRegexPatternLexer.m', '        [self add:i end:end role:TSSyntaxRoleRegexQuantifier];', '        [self add:i end:end role:TSSyntaxRoleNone];'),
     'a quantifier after nothing is valid': ('TSRegexPatternLexer.m', '    if (!_canRepeat)\n        [self add:i end:end problem:TSRegexLexerProblemNothingToRepeat];',
