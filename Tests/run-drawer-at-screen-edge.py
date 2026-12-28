@@ -61,6 +61,7 @@ MUTATIONS = {
     'place:counts-as-open-on-its-way-out': (' || TSDrawerIsSentAway(drawer) ? NSDrawerClosedState', ' ? NSDrawerClosedState'),
     'search:does-not-ask-for-it': ('    TSDrawerAskFor(drawer);\n', ''),
     'focus-without-a-search': ('        owner->focusDrawerSearchWhenOpen = NO;\n', '        ;\n'),
+    'focus-of-the-other-part': ('        owner->focusDrawerSearchWhenOpen = NO;', '        self->focusDrawerSearchWhenOpen = NO;'),
     'menu-only-toggles': ('TSDrawerToggle(_drawer, self);', '[_drawer toggle: self];'),
     'always-right': ('return side != nil && side == side.superview.subviews.firstObject ? NSMinXEdge : NSMaxXEdge;', 'return NSMaxXEdge;'),
     'folded-not-told': ('return ![self.myDocument.fullSplitDivider isFolded:NO];', 'return YES;'),
@@ -87,7 +88,7 @@ search = method('MyPDFKitView.m', '- (void)focusDrawerSearchField\n') + '\n' + m
 sides = method('TSFullSplitWindow.m', '- (NSRectEdge)fullScreenDrawerEdge\n') + '\n' + method('TSFullSplitWindow.m', '- (BOOL)showsPreviewOfDrawer\n')
 if args.mutation:
     mutation = MUTATIONS[args.mutation]
-    if args.mutation in ('menu-only-toggles', 'focus-without-a-search'):
+    if args.mutation in ('menu-only-toggles', 'focus-without-a-search', 'focus-of-the-other-part'):
         command = replace_counted(command, *mutation, args.mutation)
     elif args.mutation in ('always-right', 'folded-not-told'):
         sides = replace_counted(sides, *mutation, args.mutation)
@@ -182,10 +183,12 @@ static void Post(NSString *name, id object) { [NSNotificationCenter.defaultCente
 @interface MyPDFKitView : NSObject { @public NSDrawer *_drawer; NSSearchField *_searchField; BOOL focusDrawerSearchWhenOpen; }
 @property (readonly) Panes *drawerPanes;
 @property NSUInteger focused;
+// The part of a split Preview that has the search field.
+@property (weak) MyPDFKitView *searchOwner;
 @end
 @implementation MyPDFKitView
 - (void)didUnlock {}
-- (MyPDFKitView *)drawerSearchOwner { return self; }
+- (MyPDFKitView *)drawerSearchOwner { return self.searchOwner ?: self; }
 - (void)observePreviewDrawerFind {}
 - (void)attachDrawerFindFieldEditor {}
 - (void)focusSearchField:(NSSearchField *)field { self.focused++; }
@@ -402,9 +405,10 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(drawer.itsState == NSDrawerClosingState, say(@"unseen, AppKit still closes it"));
         [view focusDrawerSearchField]; Run(0.9);
         Check(Out(drawer) && view.focused == 2, say(@"a search opens it again then too"));
-        [view toggleDrawer:nil]; Run(0.45); [view focusDrawerSearchField]; [view toggleDrawer:nil]; Run(0.9);
+        MyPDFKitView *other = [MyPDFKitView new]; other->_drawer = drawer; other.searchOwner = view;
+        [view toggleDrawer:nil]; Run(0.45); [other focusDrawerSearchField]; [other toggleDrawer:nil]; Run(0.9);
         Check(drawer.itsState == NSDrawerClosedState, say(@"the command after that search leaves it closed"));
-        [view toggleDrawer:nil]; Run(0.6);
+        [other toggleDrawer:nil]; Run(0.6);
         Check(Out(drawer) && view.focused == 2, say(@"and opens it next without its search field"));
         [view toggleDrawer:nil]; Run(0.45); [view toggleDrawer:nil]; Run(0.9);
         Check(Out(drawer), say(@"the command opens it again then as well"));
