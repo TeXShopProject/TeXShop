@@ -988,7 +988,7 @@
                 <menuItem title="미리보기" id="159">
                     <menu key="submenu" title="미리보기" id="160">
                         <items>
-                            <menuItem title="서랍 여닫기" id="161" identifier="TSShortcut.toggleDrawer:.0">
+                            <menuItem title="서랍 보기" id="161" identifier="TSShortcut.toggleDrawer:.0">
                                 <connections>
                                     <action selector="toggleDrawer:" target="-1" id="398"/>
                                 </connections>
