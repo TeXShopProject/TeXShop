@@ -455,6 +455,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
         [self placeRowsKeepingPlace];
     else
         [self updateEmptyLabel];
+    [self restorePlace];
     [self readTitlesSoon];
 }
 
@@ -613,14 +614,16 @@ static NSArray<PDFAnnotation *> *TSListedAnnotations(PDFPage *_Nullable page)
     if (NSHeight(_tableView.enclosingScrollView.contentView.bounds) < 1)
         return;
     NSDictionary<NSString *, NSNumber *> *state = _placeToRestore;
-    _placeToRestore = nil;
     NSUInteger page = state[TSListPageKey].unsignedIntegerValue, number = state[TSListNumberKey].unsignedIntegerValue;
     PDFDocument *document = self.pdfView.document;
-    if (page >= document.pageCount)
+    NSArray<PDFAnnotation *> *listed = page < document.pageCount ? TSListedAnnotations([document pageAtIndex:page]) : @[];
+    PDFAnnotation *annotation = number < listed.count ? listed[number] : nil;
+    NSInteger row = [self rowOfAnnotation:annotation];
+    // A search can find it once the marked words are read.
+    if (annotation != nil && row < 0 && [self hasUnreadTitles])
         return;
-    NSArray<PDFAnnotation *> *listed = TSListedAnnotations([document pageAtIndex:page]);
-    if (number < listed.count)
-        [self putRow:[self rowOfAnnotation:listed[number]] atPlace:state[TSListPlaceKey].doubleValue];
+    _placeToRestore = nil;
+    [self putRow:row atPlace:state[TSListPlaceKey].doubleValue];
 }
 
 // The rows for the order and the search. The row of the selected annotation stays selected.

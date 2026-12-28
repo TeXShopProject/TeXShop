@@ -58,6 +58,8 @@ MUTATIONS = {
     'place-lost-with-pdf': ('TSAnnotationListViewController.m', '    if (place != nil)\n        _placeToRestore = place;\n', ''),
     'before-layout': ('TSAnnotationListViewController.m', '    [self.view layoutSubtreeIfNeeded];\n    if (NSHeight(_tableView.enclosingScrollView.contentView.bounds) < 1)\n        return;\n', ''),
     'without-size-given-up': ('TSAnnotationListViewController.m', '    if (_placeToRestore == nil || !self.shown)\n        return;\n    __weak', '    if (YES)\n        return;\n    __weak'),
+    'words-not-awaited': ('TSAnnotationListViewController.m', '    if (annotation != nil && row < 0 && [self hasUnreadTitles])\n        return;\n', ''),
+    'place-after-words-not-restored': ('TSAnnotationListViewController.m', '        [self updateEmptyLabel];\n    [self restorePlace];\n', '        [self updateEmptyLabel];\n'),
     'number-as-shown': ('TSAnnotationListViewController.m', '    return listed;\n', '    return page.rotation == 180 ? listed.reverseObjectEnumerator.allObjects : listed;\n'),
     'place-not-restored': ('TSAnnotationListViewController.m', '    [self restorePlace];\n    [self readTitlesSoon];\n', '    [self readTitlesSoon];\n'),
     'place-given-up-early': ('TSAnnotationListViewController.m', '_placeToRestore == nil || self.items.count == 0 ||', '_placeToRestore == nil ||'),
@@ -478,6 +480,32 @@ int main(int argc, char **argv) { @autoreleasepool {
     list.showAnnotation(mark);
     Check([first.currentSelection.string isEqualToString:@"marked"], @"the text selected stays selected");
     list.search = @""; [content setHidden:NO];
+    // A search for marked words goes on in the PDF read again, at the same place: they are not read at once.
+    PDFDocument *(^marks)(void) = ^PDFDocument *{
+        PDFDocument *d = [PDFDocument new];
+        for (int p = 0; p < 4; p++) {
+            [d insertPage:[[[PDFDocument alloc] initWithData:data] pageAtIndex:0] atIndex:(NSUInteger)p];
+            PDFPage *page = [d pageAtIndex:(NSUInteger)p];
+            for (int i = 0; i < 40; i++) {
+                PDFAnnotation *m = [[PDFAnnotation alloc] initWithBounds:mark.bounds forType:PDFAnnotationSubtypeHighlight withProperties:nil];
+                m.modificationDate = [NSDate dateWithTimeIntervalSinceReferenceDate:p * 40 + i];
+                [page addAnnotation:m];
+            }
+        }
+        return d;
+    };
+    [content setHidden:NO]; first.document = marks(); list.order = TSAnnotationOrderNewest; list.search = @"marked";
+    for (int i = 0; i < 40 && list.rows.count < 160; i++) Pump(0.1);
+    Check(list.rows.count == 160, [NSString stringWithFormat:@"all marks are found (%lu)", (unsigned long)list.rows.count]);
+    [table layoutSubtreeIfNeeded];
+    [table.enclosingScrollView.contentView scrollToPoint:NSMakePoint(0, NSMinY([table rectOfRow:90]) + 7)]; [table.enclosingScrollView reflectScrolledClipView:table.enclosingScrollView.contentView];
+    NSDictionary *found = [list restorableState];
+    first.document = marks();
+    for (int i = 0; i < 40 && list.rows.count < 160; i++) Pump(0.1);
+    Pump(0.2);
+    Check([found[@"page"] isEqual:@1] && [[list restorableState] isEqual:found], [NSString stringWithFormat:@"the search goes on at its place (%@, before %@)", [list restorableState], found]);
+    Check(fabs(Place(table, 90) + 7) < 1, [NSString stringWithFormat:@"which is in view (%.0f)", Place(table, 90)]);
+    list.order = TSAnnotationOrderPage; list.search = @"";
     // A PDF with a password, unlocked while it is shown.
     NSString *path = [NSProcessInfo.processInfo.environment[@"TEST_FOLDER"] stringByAppendingPathComponent:@"locked.pdf"];
     [words writeToFile:path withOptions:@{PDFDocumentUserPasswordOption: @"secret", PDFDocumentOwnerPasswordOption: @"owner"}];
