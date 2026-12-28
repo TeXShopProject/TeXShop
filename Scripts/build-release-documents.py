@@ -184,8 +184,7 @@ def main():
             built.append((tex, pdf))
         for tex, pdf in built:
             for destination in [tex.with_suffix('.pdf'),
-                                ROOT / 'Resources/Interfaces/Base.lproj' / pdf.name,
-                                ROOT / 'Resources/Interfaces/en.lproj' / pdf.name]:
+                                ROOT / 'Resources/Interfaces/Base.lproj' / pdf.name]:
                 shutil.copy2(pdf, destination)
             print(f'Built and synchronized {pdf.name}')
 
