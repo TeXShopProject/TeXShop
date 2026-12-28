@@ -267,7 +267,7 @@
 "catalog.preview.0.8.title" = "Mostrar o número da página nos pop-ups de links";
 "catalog.preview.0.10.title" = "Converter em links os URL, números de telefone, etc. no texto";
 "catalog.preview.0.7.title" = "Manter a ampliação, o formato de apresentação e a divisão ao passar para ecrã completo";
-"catalog.preview.0.12.title" = "Em ecrã completo, mostrar a gaveta ao mover o ponteiro para a margem do ecrã";
+"catalog.preview.0.12.title" = "Em ecrã completo, mostrar temporariamente a gaveta ao mover o ponteiro para a margem do ecrã";
 "catalog.preview.0.11.title" = "Tipo de letra das anotações pop-up";
 "catalog.preview.1.0.title" = "Direção das páginas";
 "catalog.preview.1.1.title" = "Mostrar a primeira página como capa";
