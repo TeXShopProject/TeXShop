@@ -3962,6 +3962,10 @@ static NSRect TSSyncResultInBox(NSRect rect, NSRect box)
 
 - (IBAction) toggleDrawer: (id) sender
 {
+    // The command takes the place of a search that still waits for the drawer.
+    MyPDFKitView *owner = [self drawerSearchOwner];
+    if (owner)
+        owner->focusDrawerSearchWhenOpen = NO;
 	TSDrawerToggle(_drawer, self);
     [self didUnlock];
 }

@@ -57,6 +57,8 @@ MUTATIONS = {
     'glass:slides-the-other-way': ('? NSWidth(drawerWindow.frame) : -NSWidth(drawerWindow.frame);', '? -NSWidth(drawerWindow.frame) : NSWidth(drawerWindow.frame);'),
     'glass:back-before-it-is-hidden': ('        slide.removedOnCompletion = shown;\n', ''),
     'place:counts-as-open-on-its-way-out': (' || TSDrawerIsSentAway(drawer) ? NSDrawerClosedState', ' ? NSDrawerClosedState'),
+    'search:does-not-ask-for-it': ('    TSDrawerAskFor(drawer);\n', ''),
+    'focus-without-a-search': ('        owner->focusDrawerSearchWhenOpen = NO;\n', '        ;\n'),
     'menu-only-toggles': ('TSDrawerToggle(_drawer, self);', '[_drawer toggle: self];'),
     'always-right': ('return side != nil && side == side.superview.subviews.firstObject ? NSMinXEdge : NSMaxXEdge;', 'return NSMaxXEdge;'),
     'folded-not-told': ('return ![self.myDocument.fullSplitDivider isFolded:NO];', 'return YES;'),
@@ -79,13 +81,16 @@ def method(name, signature):
 
 # What the menu command and the single window have of their own.
 command = method('MyPDFKitView.m', '- (IBAction) toggleDrawer: (id) sender\n')
+search = method('MyPDFKitView.m', '- (void)focusDrawerSearchField\n') + '\n' + method('MyPDFKitView.m', '- (void)previewDrawerDidOpen:(NSNotification *)notification\n')
 sides = method('TSFullSplitWindow.m', '- (NSRectEdge)fullScreenDrawerEdge\n') + '\n' + method('TSFullSplitWindow.m', '- (BOOL)showsPreviewOfDrawer\n')
 if args.mutation:
     mutation = MUTATIONS[args.mutation]
-    if args.mutation == 'menu-only-toggles':
+    if args.mutation in ('menu-only-toggles', 'focus-without-a-search'):
         command = replace_counted(command, *mutation, args.mutation)
     elif args.mutation in ('always-right', 'folded-not-told'):
         sides = replace_counted(sides, *mutation, args.mutation)
+    elif args.mutation.startswith('search:'):
+        search = replace_counted(search, *mutation, args.mutation)
     elif args.mutation.startswith('glass:'):
         glass = replace_counted(glass, *mutation, args.mutation)
     elif args.mutation.startswith('place:'):
@@ -167,11 +172,23 @@ static void Post(NSString *name, id object) { [NSNotificationCenter.defaultCente
 @end
 
 // The command of the Preview, and the side the single window tells.
-@interface Preview : NSObject { @public NSDrawer *_drawer; }
+@interface Panes : NSObject
+@property BOOL showsAnnotations;
 @end
-@implementation Preview
+@implementation Panes
+@end
+@interface MyPDFKitView : NSObject { @public NSDrawer *_drawer; NSSearchField *_searchField; BOOL focusDrawerSearchWhenOpen; }
+@property (readonly) Panes *drawerPanes;
+@property NSUInteger focused;
+@end
+@implementation MyPDFKitView
 - (void)didUnlock {}
+- (MyPDFKitView *)drawerSearchOwner { return self; }
+- (void)observePreviewDrawerFind {}
+- (void)attachDrawerFindFieldEditor {}
+- (void)focusSearchField:(NSSearchField *)field { self.focused++; }
 COMMAND
+SEARCH
 @end
 @interface Divider : NSObject
 @property BOOL previewFolded;
@@ -201,7 +218,8 @@ static int failures;
 static void Check(BOOL ok, NSString *what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.UTF8String); if (!ok) failures++; }
 static void Run(NSTimeInterval time) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:time]]; }
 static void Replace(Class cls, SEL name, id block) { method_setImplementation(class_getClassMethod(cls, name), imp_implementationWithBlock(block)); }
-static BOOL Out(Drawer *drawer) { return drawer.itsState == NSDrawerOpenState && drawer.contentView.window.alphaValue == 1; }
+// Not on its way out either, which lasts longer than some of the waits.
+static BOOL Out(Drawer *drawer) { return !TSDrawerIsSentAway(drawer) && drawer.itsState == NSDrawerOpenState && drawer.contentView.window.alphaValue == 1; }
 
 @interface KeyView : NSView
 @end
@@ -332,7 +350,8 @@ int main(int argc, char **argv) { @autoreleasepool {
         [defaults setBool:YES forKey:DrawerAtScreenEdgeKey]; away();
 
         go(atEdge); Run(0.7);
-        Preview *view = [Preview new]; view->_drawer = drawer;
+        MyPDFKitView *view = [MyPDFKitView new]; view->_drawer = drawer; view->_searchField = [NSSearchField new];
+        [NSNotificationCenter.defaultCenter addObserver:view selector:@selector(previewDrawerDidOpen:) name:NSDrawerDidOpenNotification object:drawer];
         [view toggleDrawer:nil];
         Check(drawer.itsState == NSDrawerOpenState, say(@"the command keeps it open"));
         Check(TSDrawerChosenState(drawer) == NSDrawerOpenState, say(@"then it counts as opened by the user"));
@@ -373,14 +392,18 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(drawerWindow.ignoresMouseEvents, say(@"and clicks go to the pages"));
         Check([Slide(drawer).toValue doubleValue] == (right ? 200 : -200) && !Slide(drawer).removedOnCompletion, say(@"it slides past the edge it lies at, and does not come back before it is hidden"));
         midway = [CALayer layer]; [midway setValue:@(right ? 71 : -71) forKeyPath:@"transform.translation.x"];
-        TSDrawerAskFor(drawer);
+        view.focused = 0; [view focusDrawerSearchField];
         Check([Slide(drawer).fromValue doubleValue] == (right ? 71 : -71), say(@"it turns back from where it has come to"));
         midway = nil; Run(0.9);
-        Check(Out(drawer) && !drawerWindow.ignoresMouseEvents && TSDrawerChosenState(drawer) == NSDrawerOpenState, say(@"a search in it brings it back, to stay"));
+        Check(Out(drawer) && !drawerWindow.ignoresMouseEvents && view.focused == 1 && TSDrawerChosenState(drawer) == NSDrawerOpenState, say(@"a search in it brings it back, to stay"));
         [view toggleDrawer:nil]; Run(0.45);
         Check(drawer.itsState == NSDrawerClosingState, say(@"unseen, AppKit still closes it"));
-        TSDrawerAskFor(drawer); Run(0.9);
-        Check(Out(drawer), say(@"a search opens it again then too"));
+        [view focusDrawerSearchField]; Run(0.9);
+        Check(Out(drawer) && view.focused == 2, say(@"a search opens it again then too"));
+        [view toggleDrawer:nil]; Run(0.45); [view focusDrawerSearchField]; [view toggleDrawer:nil]; Run(0.9);
+        Check(drawer.itsState == NSDrawerClosedState, say(@"the command after that search leaves it closed"));
+        [view toggleDrawer:nil]; Run(0.6);
+        Check(Out(drawer) && view.focused == 2, say(@"and opens it next without its search field"));
         [view toggleDrawer:nil]; Run(0.45); [view toggleDrawer:nil]; [view toggleDrawer:nil]; Run(0.9);
         Check(drawer.itsState == NSDrawerClosedState, say(@"two more commands then leave it closed"));
         Check(!drawerWindow.ignoresMouseEvents, say(@"closed it takes clicks again"));
@@ -479,7 +502,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 
 with tempfile.TemporaryDirectory(prefix='texshop-drawer-edge-') as tmp:
     tmp = Path(tmp)
-    (tmp / 'test.m').write_text(program.replace('COMMAND', command).replace('SIDES', sides), encoding='utf-8')
+    (tmp / 'test.m').write_text(program.replace('COMMAND', command).replace('SEARCH', search).replace('SIDES', sides), encoding='utf-8')
     (tmp / 'TSDrawerAtScreenEdge.m').write_text(source, encoding='utf-8')
     (tmp / 'TSDocumentWindowGlass.m').write_text(glass, encoding='utf-8')
     (tmp / 'TSDrawerPlace.h').write_text(place, encoding='utf-8')
