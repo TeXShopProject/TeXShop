@@ -267,6 +267,7 @@
 "catalog.preview.0.8.title" = "링크 팝업에 페이지 번호 표시";
 "catalog.preview.0.10.title" = "본문의 URL, 전화번호 등을 링크로 만들기";
 "catalog.preview.0.7.title" = "전체 화면 시작 시 배율, 보기 형식, 분할 상태 유지";
+"catalog.preview.0.12.title" = "전체 화면에서 포인터를 화면 가장자리로 이동하면 서랍을 일시적으로 표시";
 "catalog.preview.0.11.title" = "팝업 주석 서체";
 "catalog.preview.1.0.title" = "페이지 방향";
 "catalog.preview.1.1.title" = "첫 페이지를 표지로 따로 표시";

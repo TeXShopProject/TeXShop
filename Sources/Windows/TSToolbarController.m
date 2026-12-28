@@ -30,6 +30,7 @@
 #import "TSWindowTheme.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSDrawerSide.h"
+#import "TSDrawerAtScreenEdge.h"
 #import "TSSavedFrame.h"
 #import "globals.h"
 
@@ -929,6 +930,7 @@ tempWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
    [[self htmlWindow] setToolbar: [self makeToolbar: kHtmlWindowToolbarIdentifier]];
     // The Preview window has its own entry. Today that entry prepares it like the others.
     TSDocumentWindowPrepareTrio((NSWindow *)[self textWindow], (NSWindow *)self.pdfKitWindow, (NSWindow *)[self fullSplitWindow]);
+    TSDrawerAtScreenEdgeInstall();
     // From now on AppKit saves these windows as they are made: with their content under the toolbar on
     // macOS 26 and later (#71).
     NSMutableArray<NSWindow *> *windowsToSave = [NSMutableArray array];

@@ -148,8 +148,9 @@ static void CheckOwnerPresentation(TSSettingsWindowController *shell) {
     // Default of Editor was added; the system color check boxes of the cursor and the selection of Themes were added;
     // Open Empty Document of General became the When Nothing Else Is Open menu; Show full path in window titles of
     // General was added (Issue #117); Trash aux files when aborting typesetting of Console was added;
-    // Turn URLs, phone numbers, etc. in the text into links of Preview was added (Issue #120).
-    Check(expected[0] == 56 && expected[1] == 17 && expected[2] == 2, @"Reference contains fifty-six switches and two exclusive spelling choices");
+    // Turn URLs, phone numbers, etc. in the text into links of Preview was added (Issue #120);
+    // the drawer at the edge of the screen of Preview was added (Issue #122).
+    Check(expected[0] == 57 && expected[1] == 17 && expected[2] == 2, @"Reference contains fifty-seven switches and two exclusive spelling choices");
     {
         // Updates: Updates to Include above Automatic Checks; the last check and Check for Updates below the cards.
         NSView *updates=[shell viewForCategoryIdentifier:@"updates"];

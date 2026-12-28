@@ -119,6 +119,7 @@ if args.mutation:
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
+#import "TSDrawerPlace.h"
 static int failures;
 static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAIL", what.UTF8String); if (!ok) failures++; }
 static NSMutableArray *calls;
@@ -455,7 +456,7 @@ verify_embedded(program, fragments if not args.mutation else [])
 with tempfile.TemporaryDirectory(prefix='texshop-window-order-restore-') as directory:
     temp = Path(directory)
     (temp / 'test.m').write_text(program, encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(root / 'Tests'),
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(root / 'Tests'), '-I', str(root / 'Sources/Windows'),
                     str(temp / 'test.m'), '-o', str(temp / 'test')], check=True)
     home = temp / 'home'
     (home / 'Library' / 'Preferences').mkdir(parents=True)

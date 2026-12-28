@@ -255,6 +255,8 @@
 @property (strong) NSPopUpButton *previewAppearancePopup;
 // Display and Navigation in Preview: links that PDFKit makes of what it finds in the text (Issue #120).
 @property (strong) NSButton *detectedLinksButton;
+// The drawer comes out at the edge of the screen in full screen (Issue #122).
+@property (strong) NSButton *drawerAtScreenEdgeButton;
 // The font of notes in Preview, and their colors in the themes (Issue #123).
 @property (strong) NSTextField *noteFontTextField;
 @property (strong) NSButton *noteFontDefaultButton;
@@ -347,6 +349,7 @@
 - (IBAction)fullScreenKeepsDisplayChanged:(NSButton *)sender;
 - (IBAction)linkPopupPageLabelChanged:(NSButton *)sender;
 - (IBAction)detectedLinksChanged:(NSButton *)sender;
+- (IBAction)drawerAtScreenEdgeChanged:(NSButton *)sender;
 - (IBAction)changeNoteFont:(NSButton *)sender;
 - (IBAction)restoreDefaultNoteFont:(NSButton *)sender;
 - (IBAction)dictionaryPressed: sender;

@@ -159,6 +159,8 @@
 	<string></string>
 	<key>NoteFontSize</key>
 	<string>15.0</string>
+	<key>DrawerAtScreenEdge</key>
+	<string>NO</string>
 	<key>PreviewDetectedLinks</key>
 	<string>YES</string>
 	<key>LineBreakMode</key>

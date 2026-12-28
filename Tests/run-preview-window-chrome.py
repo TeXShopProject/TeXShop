@@ -129,6 +129,8 @@ program = r'''
 #import "TSPageBoxGeometry.h"
 #import "TSPreviewScrollerKeeper.h"
 #import "TSScrollPageTurn.h"
+// The drawer that follows the pointer has a test of its own (run-drawer-at-screen-edge.py).
+static void TSDrawerGiveKeysTo(NSView *view) { (void)view; }
 @interface NSObject (ChromeDocumentMessages)
 - (void)updatePreviewLayoutControls;
 - (NSMenu *)getAnnotationMenu;

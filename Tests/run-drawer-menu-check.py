@@ -66,7 +66,7 @@ output_responder = objc_class(scrap_pdf, 'TSExperimentOutputResponder')
 if experiment_check not in method(output_responder, '- (BOOL)validateMenuItem:(NSMenuItem *)item\n'):
     failures.append('the Experiment output leaves a check of Drawer')
 # Both toggle the drawer they check; the application takes the command and does nothing.
-assert '[_drawer toggle: self];' in view, 'toggleDrawer: of the Preview view does not toggle _drawer'
+assert 'TSDrawerToggle(_drawer, self);' in view, 'toggleDrawer: of the Preview view does not toggle _drawer'
 assert '[[self myDocument].myPDFKitView toggleDrawer:sender];' in window, 'the single window does not pass toggleDrawer: to the Preview'
 assert '- (IBAction)toggleDrawer:(id)sender\n{\n}\n' in app, 'the application does not take Drawer when no Preview does'
 assert app_check in method(app, '- (BOOL)validateMenuItem:(NSMenuItem *)anItem\n'), 'the application does not validate Drawer'
@@ -186,7 +186,7 @@ if not args.mutation:
     verify_embedded(program, fragments)
 with tempfile.TemporaryDirectory(prefix='texshop-drawer-menu-') as directory:
     temp = Path(directory)
-    (temp / 'test.m').write_text('#import "TSDrawerSide.h"\n' + program, encoding='utf-8')
+    (temp / 'test.m').write_text('#import "TSDrawerSide.h"\n#import "TSDrawerPlace.h"\n' + program, encoding='utf-8')
     built = subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa',
                             *include_args(root), str(temp / 'test.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
     if built.returncode:

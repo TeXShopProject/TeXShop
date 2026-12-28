@@ -29,6 +29,8 @@
 #import "TSDocumentController.h"
 #import "MyPDFKitView.h"
 #import "TSDrawerSide.h"
+#import "TSDrawerPlace.h"
+#import "TSFullSplitDivider.h"
 #import "TSAdvancedFindResultsView.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewTitlePathMenu.h"
@@ -37,10 +39,22 @@
 
 
 // The list of Advanced Find opens the source when it is folded away.
-@interface TSFullSplitWindow () <TSRevealsSideOfView>
+@interface TSFullSplitWindow () <TSRevealsSideOfView, TSDrawerWindow>
 @end
 
 @implementation TSFullSplitWindow : NSWindow
+
+// The drawer lies on the side of the Preview.
+- (NSRectEdge)fullScreenDrawerEdge
+{
+    NSView *side = self.myDocument.pdfKitWindow.pdfKitSplitView.superview;
+    return side != nil && side == side.superview.subviews.firstObject ? NSMinXEdge : NSMaxXEdge;
+}
+
+- (BOOL)showsPreviewOfDrawer
+{
+    return ![self.myDocument.fullSplitDivider isFolded:NO];
+}
 
 - (void)toggleDrawer: sender
 {

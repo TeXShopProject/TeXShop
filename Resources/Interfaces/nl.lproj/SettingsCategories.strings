@@ -267,6 +267,7 @@
 "catalog.preview.0.8.title" = "Paginanummer in pop-ups van links tonen";
 "catalog.preview.0.10.title" = "Van URL’s, telefoonnummers enz. in de tekst links maken";
 "catalog.preview.0.7.title" = "Vergroting, weergavetype en splitsing behouden bij overschakelen naar schermvullende weergave";
+"catalog.preview.0.12.title" = "In schermvullende weergave de navigatiekolom tijdelijk tonen wanneer de aanwijzer naar de schermrand gaat";
 "catalog.preview.0.11.title" = "Lettertype pop-upannotaties";
 "catalog.preview.1.0.title" = "Paginarichting";
 "catalog.preview.1.1.title" = "Eerste pagina apart als omslag tonen";

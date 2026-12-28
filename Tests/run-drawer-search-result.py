@@ -52,6 +52,8 @@ program = r'''
 #import "TSScrollPageTurn.h"
 #import "TSPreviewAppearance.h"
 #import "TSPreviewScrollerKeeper.h"
+static NSView *keysTo;
+void TSDrawerGiveKeysTo(NSView *view) { keysTo=view; }
 #define SUD NSUserDefaults.standardUserDefaults
 #define LeftRightArrowsAlwaysPageKey @"LeftRightArrowsAlwaysPage"
 #define NoScrollPageTurnKey @"NoScrollPageTurn"
@@ -142,7 +144,8 @@ int main(void) { @autoreleasepool {
   v->_searchTable=table;v->_searchResults=[found mutableCopy];Rows *rows=[Rows new];rows.count=found.count;table.dataSource=rows;table.delegate=(id)v;[table reloadData];
   check(inView(v,found[0])&&!inView(v,found[1]),@"Fixture: the first result shows, the one lower on page 1 does not");
   for(NSInteger row=0;row<3;row++) {
-   [table selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];pump();
+   keysTo=nil;[table selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];pump();
+   check(keysTo==v,@"the pages take the keys");
    check(v.currentSelection!=nil,[NSString stringWithFormat:@"result %ld is selected",row+1]);
    check(inView(v,found[row]),[NSString stringWithFormat:@"result %ld comes into view",row+1]);
    checked++;

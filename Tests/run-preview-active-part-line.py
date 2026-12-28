@@ -270,7 +270,7 @@ if not args.mutation:
 with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
     (temp/'test.m').write_text(program)
-    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-deprecated-declarations', '-framework', 'Cocoa', '-framework', 'PDFKit', '-I', str(root/'Tests'),
+    built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-deprecated-declarations', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'PDFKit', '-I', str(root/'Tests'),
                             *include_args(root), str(temp/'test.m'), str(root/'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp/'test')], capture_output=True, text=True)
     if built.returncode:
         broken('the probe did not compile: ' + built.stderr[-1500:])

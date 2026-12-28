@@ -6,6 +6,7 @@
  */
 
 #import "TSDrawerSide.h"
+#import "TSDrawerPlace.h"
 #import <objc/runtime.h>
 
 #pragma clang diagnostic push
@@ -21,7 +22,7 @@ static const void *TSDrawerSymbolKey = &TSDrawerSymbolKey;
 
 static void TSDrawerSideShow(NSToolbarItem *item, NSDrawer *_Nullable drawer)
 {
-    NSString *name = TSDrawerSideSymbolName(drawer ? drawer.edge : NSMinXEdge);
+    NSString *name = TSDrawerSideSymbolName(drawer ? TSDrawerShownEdge((NSDrawer *_Nonnull)drawer) : NSMinXEdge);
     if ([objc_getAssociatedObject(item, TSDrawerSymbolKey) isEqual:name])
         return;
     NSImage *image = [NSImage imageWithSystemSymbolName:name accessibilityDescription:item.image.accessibilityDescription];
@@ -58,7 +59,7 @@ void TSDrawerSideRefresh(NSDrawer *drawer)
 
 void TSCheckDrawerItem(NSMenuItem *item, NSDrawer *_Nullable drawer)
 {
-    NSInteger state = drawer ? drawer.state : NSDrawerClosedState;
+    NSInteger state = TSDrawerChosenState(drawer);
     item.state = (state == NSDrawerOpenState || state == NSDrawerOpeningState) ? NSControlStateValueOn : NSControlStateValueOff;
 }
 
@@ -72,7 +73,8 @@ void TSDrawerSideTrackToolbarItem(NSToolbarItem *item, NSDrawer *_Nullable (^dra
         // or closes; the screens change.
         for (NSNotificationName name in @[NSWindowDidMoveNotification, NSWindowDidResizeNotification,
                                           NSWindowDidChangeScreenNotification, NSWindowDidBecomeKeyNotification,
-                                          NSWindowDidBecomeMainNotification, NSDrawerWillOpenNotification,
+                                          NSWindowDidBecomeMainNotification, NSWindowDidEnterFullScreenNotification,
+                                          NSWindowDidExitFullScreenNotification, NSDrawerWillOpenNotification,
                                           NSDrawerDidOpenNotification, NSDrawerDidCloseNotification,
                                           NSApplicationDidChangeScreenParametersNotification])
             [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *notification) {

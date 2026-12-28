@@ -63,6 +63,8 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
 #import "TSOutlineExpansion.h"
+// The drawer that follows the pointer has a test of its own (run-drawer-at-screen-edge.py).
+static void TSDrawerGiveKeysTo(NSView *view) { (void)view; }
 #define SUD [NSUserDefaults standardUserDefaults]
 NSString *UseOutlineKey = @"UseOutline";
 // The production code reaches the first part of the window as MyPDFKitView.

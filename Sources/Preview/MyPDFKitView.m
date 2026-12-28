@@ -48,6 +48,7 @@
 
 #import "MyPDFKitView.h"
 #import "TSDrawerSide.h"
+#import "TSDrawerAtScreenEdge.h"
 #import "TSPreviewDrawerPanes.h"
 #import "TSPreviewPageBox.h"
 #import "TSAnnotationGuard.h"
@@ -3963,7 +3964,11 @@ static NSRect TSSyncResultInBox(NSRect rect, NSRect box)
 
 - (IBAction) toggleDrawer: (id) sender
 {
-	[_drawer toggle: self];
+    // The command takes the place of a search that still waits for the drawer.
+    MyPDFKitView *owner = [self drawerSearchOwner];
+    if (owner)
+        owner->focusDrawerSearchWhenOpen = NO;
+	TSDrawerToggle(_drawer, self);
     [self didUnlock];
 }
 
@@ -3977,6 +3982,8 @@ static NSRect TSSyncResultInBox(NSRect rect, NSRect box)
 	if (destination)
 		[self keepPinnedLinkPreviewThroughMove];
 	[self goToDestination: destination];
+	if (destination)
+		TSDrawerGiveKeysTo(self);
 	// The single window opens a Preview folded away (TSFullSplitWindow).
 	if ([self.window respondsToSelector: @selector(revealSideOfView:)])
 		[self.window performSelector: @selector(revealSideOfView:) withObject: self];
@@ -4357,6 +4364,7 @@ TeXShop supports search through the drawer in the Preview Window using sample co
     NSDrawer *drawer = owner->_drawer;
     if (!field || !drawer)
         return;
+    TSDrawerAskFor(drawer);
     [owner observePreviewDrawerFind];
     // The search field is beside the outline.
     owner.drawerPanes.showsAnnotations = NO;
@@ -4728,6 +4736,7 @@ TeXShop supports search through the drawer in the Preview Window using sample co
         // Bring the result itself into view, as the toolbar search field does: a result
         // lower on the page shown was left out of view.
         [self scrollSelectionToVisible: self];
+        TSDrawerGiveKeysTo(self);
         // The single window opens a Preview folded away (TSFullSplitWindow).
         if ([self.window respondsToSelector: @selector(revealSideOfView:)])
             [self.window performSelector: @selector(revealSideOfView:) withObject: self];

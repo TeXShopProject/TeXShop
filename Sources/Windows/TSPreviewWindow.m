@@ -34,6 +34,7 @@
  */
 
 #import "TSDocumentWindowGlass.h"
+#import "TSDrawerPlace.h"
 
 #import <AppKit/AppKit.h>
 #import "TSPreviewWindow.h"
@@ -334,7 +335,7 @@ static void *TSActivePartLineLayoutRectContext = &TSActivePartLineLayoutRectCont
 
 @end
 
-@interface TSPreviewWindow ()
+@interface TSPreviewWindow () <TSDrawerWindow>
 // While the window unsplits because a part was dragged away: that part, and the lengths of the
 // parts before the drag, which the next split goes back to.
 @property (weak, nullable) NSView *foldedSplitPart;
@@ -345,6 +346,16 @@ static void *TSActivePartLineLayoutRectContext = &TSActivePartLineLayoutRectCont
 @end
 
 @implementation TSPreviewWindow
+
+- (NSRectEdge)fullScreenDrawerEdge
+{
+    return NSMaxXEdge;
+}
+
+- (BOOL)showsPreviewOfDrawer
+{
+    return YES;
+}
 
 
 - (id)initWithContentRect:(NSRect)contentRect styleMask:(NSWindowStyleMask)styleMask backing:(NSBackingStoreType)backingType defer:(BOOL)flag
@@ -2401,7 +2412,7 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
         return;
     }
     // Whether the outline drawer was out (a source keeps this in its own state).
-    NSInteger drawerState = [[(MyPDFKitView *)self.myPDFKitView drawer] state];
+    NSInteger drawerState = TSDrawerChosenState([(MyPDFKitView *)self.myPDFKitView drawer]);
     [coder encodeBool:(drawerState == NSDrawerOpenState || drawerState == NSDrawerOpeningState)
                forKey:TSPreviewRestorationDrawerKey];
     [self encodePreviewStateWithCoder:coder];

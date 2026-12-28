@@ -136,7 +136,7 @@ parser.add_argument('--widths', action='store_true')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 names = ['TSAnnotationBar.h', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.h', 'TSAnnotationTextPopover.m',
-         'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.h', 'TSDocumentWindowGlass.m', 'TSPreviewPanePlace.h',
+         'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.h', 'TSDocumentWindowGlass.m', 'TSDrawerPlace.h', 'TSPreviewPanePlace.h',
          'TSPreviewScrollerKeeper.h', 'TSPreviewScrollerKeeper.m', 'TSPageBoxGeometry.h', 'TSAnnotationGuard.h', 'TSAnnotationGuard.m',
          'TSAnnotationHistory.h', 'TSAnnotationHistory.m', 'TSExternalPDFReload.h']
 text = {n: source_file(root, n).read_text(encoding='utf-8') for n in names}
@@ -1302,7 +1302,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-annotation-toolbar-') as tmp:
     (tmp / 'TSPreviewDrawerPanes.h').write_text('#import <Cocoa/Cocoa.h>\n@interface TSPreviewDrawerPanes : NSObject\n@property BOOL annotationBarShown;\n@end\n', encoding='utf-8')
     sources = [tmp / n for n in ('probe.m', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.m', 'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.m',
                                  'TSPreviewScrollerKeeper.m', 'TSAnnotationGuard.m', 'TSAnnotationHistory.m')]
-    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-framework', 'Cocoa', '-framework', 'Quartz',
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'Quartz',
                             '-I', str(tmp), '-I', str(root / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')],
                            capture_output=True, text=True)
     if build.returncode:

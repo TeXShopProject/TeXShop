@@ -267,6 +267,7 @@
 "catalog.preview.0.8.title" = "Show page number in link popups";
 "catalog.preview.0.10.title" = "Turn URLs, phone numbers, etc. in the text into links";
 "catalog.preview.0.7.title" = "Keep magnification, display format and split when entering full screen";
+"catalog.preview.0.12.title" = "In full screen, temporarily show the drawer when the pointer moves to the screen edge";
 "catalog.preview.0.11.title" = "Popup Annotation Font";
 "catalog.preview.1.0.title" = "Page direction";
 "catalog.preview.1.1.title" = "Show first page alone as cover";

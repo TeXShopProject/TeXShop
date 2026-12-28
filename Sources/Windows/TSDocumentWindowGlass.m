@@ -4,7 +4,11 @@
  */
 
 #import "TSDocumentWindowGlass.h"
+#import "TSDrawerPlace.h"
 #import <objc/runtime.h>
+#import <QuartzCore/QuartzCore.h>
+
+NSNotificationName const TSWindowDidFailToExitFullScreenNotification = @"TSWindowDidFailToExitFullScreenNotification";
 
 static const void *TSDrawerBaseOffsetKey = &TSDrawerBaseOffsetKey;
 static const void *TSDrawerWidthHandleKey = &TSDrawerWidthHandleKey;
@@ -156,7 +160,7 @@ static CGFloat TSHiddenTopBand(NSWindow *window)
     if (!drawerWindow || !window || self.hidden)
         return;
     [NSCursor.resizeLeftRightCursor set];
-    BOOL right = drawer.edge == NSMaxXEdge;
+    BOOL right = TSDrawerShownEdge(drawer) == NSMaxXEdge;
     CGFloat moved = [drawerWindow convertPointToScreen:event.locationInWindow].x - startX;
     CGFloat border = NSWidth(drawerWindow.frame) - NSWidth(drawer.contentView.frame);
     CGFloat least = drawer.minContentSize.width + border;
@@ -188,7 +192,7 @@ static void TSShowDrawerWidthHandle(NSDrawer *drawer)
     }
     if (handle.superview != around)
         [around addSubview:handle positioned:NSWindowAbove relativeTo:nil];
-    BOOL right = drawer.edge == NSMaxXEdge;
+    BOOL right = TSDrawerShownEdge(drawer) == NSMaxXEdge;
     CGFloat inner = right ? NSMinX(content.frame) : NSMaxX(content.frame);
     handle.frame = NSMakeRect(right ? 0 : inner, 0, right ? inner : NSWidth(around.bounds) - inner, NSHeight(around.bounds));
     handle.autoresizingMask = NSViewHeightSizable | (right ? NSViewMaxXMargin : NSViewMinXMargin);
@@ -239,7 +243,8 @@ static BOOL TSDrawerLiesOverWindow(NSDrawer *drawer)
     if (!(window.styleMask & NSWindowStyleMaskFullScreen) || !objc_getAssociatedObject(window, TSPreparedWindowKey) ||
         objc_getAssociatedObject(window, TSLeavingFullScreenKey))
         return NO;
-    return drawer.edge == NSMinXEdge || drawer.edge == NSMaxXEdge;
+    NSRectEdge edge = TSDrawerShownEdge(drawer);
+    return edge == NSMinXEdge || edge == NSMaxXEdge;
 }
 
 // The bottom of the toolbar in full screen, which is a child window as wide as the window. It stays above the
@@ -255,6 +260,109 @@ static CGFloat TSFullScreenToolbarBottom(NSWindow *window, NSWindow *drawerWindo
     return bottom;
 }
 
+// Set from the start of the opening until the drawer is at its place over the window.
+static const void *TSDrawerNotShownYetKey = &TSDrawerNotShownYetKey;
+
+static const void *TSDrawerHideTimerKey = &TSDrawerHideTimerKey;
+static NSString *const TSDrawerSlideName = @"TSDrawerSlide";
+static const NSTimeInterval TSDrawerSlideInTime = 0.35;
+static const NSTimeInterval TSDrawerSlideOutTime = 0.3;
+
+// Everything the window of the drawer shows. The window itself stays at its place: beside another display,
+// a window that moves past the edge would be seen there.
+static CALayer *_Nullable TSDrawerSlideLayer(NSDrawer *drawer)
+{
+    NSView *content = drawer.contentView.window.contentView;
+    return (content.superview ?: content).layer;
+}
+
+static void TSSetDrawerHideTimer(NSDrawer *drawer, NSTimer *_Nullable timer)
+{
+    [(NSTimer *)objc_getAssociatedObject(drawer, TSDrawerHideTimerKey) invalidate];
+    objc_setAssociatedObject(drawer, TSDrawerHideTimerKey, timer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+// Setting it at all takes the clicks through clear parts of the window from AppKit.
+static void TSDrawerIgnoreClicks(NSDrawer *drawer, BOOL ignored)
+{
+    NSWindow *drawerWindow = drawer.contentView.window;
+    if (drawerWindow.ignoresMouseEvents != ignored)
+        drawerWindow.ignoresMouseEvents = ignored;
+}
+
+static void TSEndDrawerSlide(NSDrawer *drawer)
+{
+    TSSetDrawerHideTimer(drawer, nil);
+    TSDrawerSetSlideDirection(drawer, nil);
+    TSDrawerIgnoreClicks(drawer, NO);
+    [TSDrawerSlideLayer(drawer) removeAnimationForKey:TSDrawerSlideName];
+}
+
+// Hides a drawer that was sent away and lets AppKit close it, which it does not do while the drawer opens.
+static void TSCloseDrawerSentAway(NSDrawer *drawer, NSTimeInterval delay)
+{
+    __weak NSDrawer *weakDrawer = drawer;
+    NSTimer *timer = [NSTimer timerWithTimeInterval:delay repeats:NO block:^(NSTimer *fired) {
+        NSDrawer *sent = weakDrawer;
+        if (!sent)
+            return;
+        TSSetDrawerHideTimer(sent, nil);
+        sent.contentView.window.alphaValue = 0;
+        [sent close];
+    }];
+    [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+    TSSetDrawerHideTimer(drawer, timer);
+}
+
+void TSDrawerSlide(NSDrawer *drawer, BOOL shown)
+{
+    NSWindow *drawerWindow = drawer.contentView.window;
+    if (!TSDrawerLiesOverWindow(drawer)) {
+        TSEndDrawerSlide(drawer);
+        // AppKit does not close it while it opens: TSDrawerDidOpen does.
+        if (!shown && drawer.state == NSDrawerOpeningState)
+            TSDrawerSetSlideDirection(drawer, @NO);
+        else if (!shown)
+            [drawer close];
+        drawerWindow.alphaValue = shown ? 1 : 0;
+        return;
+    }
+    NSNumber *before = TSDrawerSlideDirection(drawer);
+    if (before && before.boolValue == shown)
+        return;
+    TSSetDrawerHideTimer(drawer, nil);
+    // Not at its place yet: it slides in from there on, or is not seen at all.
+    BOOL waits = objc_getAssociatedObject(drawer, TSDrawerNotShownYetKey) != nil;
+    TSDrawerSetSlideDirection(drawer, waits && shown ? nil : @(shown));
+    // On its way out, clicks go to the pages.
+    TSDrawerIgnoreClicks(drawer, !shown);
+    if (waits)
+        return;
+    CALayer *layer = TSDrawerSlideLayer(drawer);
+    BOOL moves = layer && !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+    if (moves) {
+        static NSString *const path = @"transform.translation.x";
+        CGFloat away = TSDrawerShownEdge(drawer) == NSMaxXEdge ? NSWidth(drawerWindow.frame) : -NSWidth(drawerWindow.frame);
+        CGFloat start = shown ? away : 0;
+        if ([layer animationForKey:TSDrawerSlideName])
+            start = [[layer.presentationLayer ?: layer valueForKeyPath:path] doubleValue];
+        CASpringAnimation *slide = [[CASpringAnimation alloc] initWithPerceptualDuration:shown ? TSDrawerSlideInTime : TSDrawerSlideOutTime bounce:0];
+        slide.keyPath = path;
+        slide.fromValue = @(start);
+        slide.toValue = @(shown ? 0 : away);
+        slide.duration = slide.settlingDuration;
+        // Out, it stays there until its window is hidden.
+        slide.fillMode = kCAFillModeBoth;
+        slide.removedOnCompletion = shown;
+        [layer addAnimation:slide forKey:TSDrawerSlideName];
+    }
+    drawerWindow.alphaValue = shown || moves ? 1 : 0;
+    if (!moves)
+        [layer removeAnimationForKey:TSDrawerSlideName];
+    if (!shown)
+        TSCloseDrawerSentAway(drawer, moves ? TSDrawerSlideOutTime : 0);
+}
+
 // A window that is a child already keeps its place in front of or behind its parent when it is added again.
 static void TSOrderDrawerWindow(NSWindow *drawerWindow, NSWindow *window, NSWindowOrderingMode place)
 {
@@ -267,26 +375,37 @@ static void TSOrderDrawerWindow(NSWindow *drawerWindow, NSWindow *window, NSWind
 static void TSPlaceDrawerOverWindow(NSDrawer *drawer)
 {
     NSWindow *drawerWindow = drawer.contentView.window, *window = drawer.parentWindow;
-    if (drawer.state != NSDrawerOpenState || !drawerWindow || !TSDrawerLiesOverWindow(drawer))
+    BOOL opening = drawer.state == NSDrawerOpeningState;
+    if ((drawer.state != NSDrawerOpenState && !opening) || !drawerWindow || !TSDrawerLiesOverWindow(drawer))
         return;
-    TSShowDrawerWidthHandle(drawer);
+    if (!opening)
+        TSShowDrawerWidthHandle(drawer);
     NSRect old = drawerWindow.frame, frame = old;
-    frame.origin.x = drawer.edge == NSMaxXEdge ? NSMaxX(window.frame) - NSWidth(old) : NSMinX(window.frame);
+    frame.origin.x = TSDrawerShownEdge(drawer) == NSMaxXEdge ? NSMaxX(window.frame) - NSWidth(old) : NSMinX(window.frame);
     frame.origin.y = NSMinY(window.frame);
     frame.size.height = TSFullScreenToolbarBottom(window, drawerWindow) - NSMinY(window.frame);
-    if (NSEqualRects(frame, old))
-        return;
-    [drawerWindow setFrame:frame display:YES];
-    if (NSMinX(frame) != NSMinX(old))
+    if (!NSEqualRects(frame, old))
+        [drawerWindow setFrame:frame display:!opening];
+    if (opening ? objc_getAssociatedObject(drawer, TSDrawerNotShownYetKey) != nil : NSMinX(frame) != NSMinX(old))
         TSOrderDrawerWindow(drawerWindow, window, NSWindowAbove);
+    if (opening && objc_getAssociatedObject(drawer, TSDrawerNotShownYetKey)) {
+        objc_setAssociatedObject(drawer, TSDrawerNotShownYetKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (!TSDrawerIsSentAway(drawer))
+            TSDrawerSlide(drawer, YES);
+    }
 }
 
-// AppKit slides a drawer from behind its window to the place beside it and back. In full screen
-// the drawer is not shown while it does that.
+// AppKit slides a drawer from behind its window to the place beside it and back, for 0.3 seconds each way. In full
+// screen its window is held at its place from the first step on, and what it shows slides instead; it closes when
+// it has slid out, unseen.
 static void TSDrawerDidOpen(NSDrawer *drawer)
 {
+    objc_setAssociatedObject(drawer, TSDrawerNotShownYetKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     TSPlaceDrawerOverWindow(drawer);
-    drawer.contentView.window.alphaValue = 1;
+    if (!TSDrawerIsSentAway(drawer))
+        TSDrawerSlide(drawer, YES);
+    else if (!objc_getAssociatedObject(drawer, TSDrawerHideTimerKey))
+        TSCloseDrawerSentAway(drawer, 0);
 }
 
 static void TSDrawerWillClose(NSDrawer *drawer)
@@ -298,6 +417,7 @@ static void TSDrawerWillClose(NSDrawer *drawer)
 
 static void TSDrawerDidClose(NSDrawer *drawer)
 {
+    TSEndDrawerSlide(drawer);
     drawer.contentView.window.alphaValue = 1;
 }
 
@@ -320,6 +440,11 @@ static void TSWindowWillExitFullScreen(NSWindow *window)
     objc_setAssociatedObject(window, TSLeavingFullScreenKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     for (NSDrawer *drawer in window.drawers) {
         TSHideDrawerWidthHandle(drawer);
+        // One on its way out still closes.
+        if (TSDrawerIsSentAway(drawer))
+            TSDrawerSlide(drawer, NO);
+        else
+            TSEndDrawerSlide(drawer);
         if (drawer.state == NSDrawerOpenState && drawer.contentView.window)
             TSOrderDrawerWindow(drawer.contentView.window, window, NSWindowBelow);
     }
@@ -336,6 +461,7 @@ void TSDocumentWindowDidFailToExitFullScreen(NSWindow *window)
             // Where it lies already, only its place behind the window changed.
             TSOrderDrawerWindow(drawer.contentView.window, window, NSWindowAbove);
         }
+    [NSNotificationCenter.defaultCenter postNotificationName:TSWindowDidFailToExitFullScreenNotification object:window];
 }
 
 #pragma clang diagnostic pop
@@ -347,8 +473,11 @@ static void TSDrawerWillOpen(NSNotification *notification)
     if (![drawer isKindOfClass:NSDrawer.class] || !window || !objc_getAssociatedObject(window, TSPreparedWindowKey))
         return;
     TSPlaceDrawer(drawer, window);
-    if (TSDrawerLiesOverWindow(drawer))
+    TSEndDrawerSlide(drawer);
+    if (TSDrawerLiesOverWindow(drawer)) {
         drawer.contentView.window.alphaValue = 0;
+        objc_setAssociatedObject(drawer, TSDrawerNotShownYetKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     // The frame of the drawer takes the window's colors. The backing lies below the drawer's
     // content and, as the content does not clip, also covers the frame around it.
     NSView *content = drawer.contentView;
