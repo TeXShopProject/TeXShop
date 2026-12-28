@@ -89,6 +89,21 @@ static NSImage *IconOfItsOwnForFile(id object,SEL selector,NSString *path){
  testIconFile=path;NSUInteger color=[TSDockIconColors() indexOfObject:path.lastPathComponent.stringByDeletingPathExtension];
  return [NSImage imageWithSize:NSMakeSize(32,32) flipped:NO drawingHandler:^BOOL(NSRect rect){[[NSColor colorWithDeviceRed:color/10.0 green:0.5 blue:0 alpha:1] setFill];NSRectFill(rect);return YES;}];
 }
+// The clear and tinted styles: macOS shows every color with hardly a difference.
+static NSImage *NearlyAlikeIconForFile(id object,SEL selector,NSString *path){
+ CGFloat green=[path.stringByDeletingLastPathComponent.lastPathComponent isEqual:@"DockIconColors"]?0.5:0.52;
+ return [NSImage imageWithSize:NSMakeSize(32,32) flipped:NO drawingHandler:^BOOL(NSRect rect){[[NSColor colorWithDeviceRed:0.5 green:green blue:0.5 alpha:1] setFill];NSRectFill(rect);return YES;}];
+}
+@interface TestApplication:NSObject
+@property(copy) NSString *bundleIdentifier;
+@end
+@implementation TestApplication
+@end
+static void Activate(NSString *identifier){
+ TestApplication *application=[TestApplication new];application.bundleIdentifier=identifier;
+ [NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceDidActivateApplicationNotification object:NSWorkspace.sharedWorkspace userInfo:@{NSWorkspaceApplicationKey:application}];
+ [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+}
 static NSMutableSet<NSString *> *testPreparedIcons;
 static IMP realIconForFile;
 static NSImage *RecordedIconForFile(id object,SEL selector,NSString *path){
@@ -843,6 +858,44 @@ int main(int argc,char **argv){@autoreleasepool{
    Check(ShowsIconStyle(TSDockIconColorSample([NSBundle bundleWithPath:application],@"gray-green")) && [testIconFile.stringByResolvingSymlinksInPath isEqual:application.stringByResolvingSymlinksInPath],@"The standard color is the icon of TeXShop itself");
    method_setImplementation(icon,original);
    @autoreleasepool{TSDockIconController *closed=[[TSDockIconController alloc]initWithBundle:fixture defaults:TSIsolatedAppKitDefaults];[closed restoreSavedIcon];Check([closed valueForKey:@"activationObserver"]==nil,@"An earlier icon does not follow the icon style before Settings is opened");}
+  }
+  // Where macOS shows the colors alike, it draws the icon in the Dock itself.
+  {
+   Method icon=class_getInstanceMethod(NSWorkspace.class,@selector(iconForFile:));IMP original=method_getImplementation(icon);
+   NSString *folder=[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString],*resources=[folder stringByAppendingPathComponent:@"Probe.app/Contents/Resources"];
+   NSString *colors=[fixture.resourcePath stringByAppendingPathComponent:@"DockIconColors"];
+   Check([NSFileManager.defaultManager createDirectoryAtPath:resources withIntermediateDirectories:YES attributes:nil error:NULL] && [NSFileManager.defaultManager createSymbolicLinkAtPath:[resources stringByAppendingPathComponent:@"DockIconColors"] withDestinationPath:colors.stringByResolvingSymlinksInPath error:NULL],@"The test application is made");
+   NSBundle *application=[NSBundle bundleWithPath:[folder stringByAppendingPathComponent:@"Probe.app"]];
+   Check(TSDockIconColorPath(application,@"gold")!=nil,@"The test application has the colors");
+   method_setImplementation(icon,(IMP)IconOfItsOwnForFile);
+   TSApplyDockIcon((NSDockTile *)testDockTile,application,@"current",@"gold");
+   Check(testDockTile.contentView!=nil,@"A color that differs from the icon of TeXShop is drawn in the Dock");
+   method_setImplementation(icon,(IMP)NearlyAlikeIconForFile);
+   TSApplyDockIcon((NSDockTile *)testDockTile,application,@"current",@"gold");
+   Check(testDockTile.contentView==nil,@"The clear and tinted styles leave the Dock icon to macOS");
+   method_setImplementation(icon,original);
+   [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
+  }
+  // A new style shows while System Settings is still in front, and nothing is looked for once it is not.
+  {
+   Method icon=class_getInstanceMethod(NSWorkspace.class,@selector(iconForFile:));IMP original=method_getImplementation(icon);
+   testIconStyle=NSColor.redColor;method_setImplementation(icon,(IMP)StyledIconForFile);
+   [dockButtons[5] performClick:nil];
+   Activate(@"com.apple.finder");
+   Check([dock valueForKey:@"styleTimer"]==nil,@"The icon style is looked for only while System Settings is in front");
+   Activate(@"com.apple.systempreferences");
+   NSTimer *timer=[dock valueForKey:@"styleTimer"];NSView *red=testDockTile.contentView;
+   Check(timer.valid && timer.timeInterval<=0.5,@"The icon style is looked for while System Settings is in front");
+   [timer fire];
+   Check(testDockTile.contentView==red,@"The same style is not drawn again");
+   testIconStyle=NSColor.blueColor;[timer fire];
+   Check(testDockTile.contentView!=red && ShowsIconStyle(((NSImageView *)testDockTile.contentView).image) && ShowsIconStyle(picture()),@"A new style is drawn while System Settings is in front");
+   Activate(@"com.apple.finder");
+   Check(!timer.valid && [dock valueForKey:@"styleTimer"]==nil,@"The icon style is no longer looked for after System Settings");
+   Activate(@"com.apple.systempreferences");timer=[dock valueForKey:@"styleTimer"];[dock performSelector:@selector(stopFollowingIconStyle)];
+   Check(!timer.valid,@"The search for a new style ends with the observer");
+   method_setImplementation(icon,original);
+   [dockButtons[3] performClick:nil];
   }
   [dockButtons[5] performClick:nil];
   Check([[dock valueForKey:@"color"]isEqual:@"chalkboard"] && testDockTile.contentView!=nil,@"The current icon keeps its color");
