@@ -278,9 +278,13 @@ static TSDrawerEdgeFollower *_Nullable TSEdgeFollowerOf(NSWindow *_Nullable wind
 
 BOOL TSDrawerKeepOpen(NSDrawer *drawer)
 {
-    // Closed, it was not let out: the command opens it.
-    if (!TSDrawerFollowsPointer(drawer) || drawer.state == NSDrawerClosedState)
+    if (!TSDrawerFollowsPointer(drawer))
         return NO;
+    if (drawer.state == NSDrawerClosedState) {
+        // It never came out: the command opens it, to stay.
+        TSDrawerSetFollowsPointer(drawer, NO);
+        return NO;
+    }
     if (drawer.state == NSDrawerOpenState || drawer.state == NSDrawerOpeningState) {
         TSDrawerSetFollowsPointer(drawer, NO);
         [TSEdgeFollowerOf(drawer.parentWindow) drawerWasKept:drawer];

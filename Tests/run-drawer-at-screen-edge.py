@@ -45,6 +45,7 @@ MUTATIONS = {
     'through-the-toolbar': ('NSInsetRect(edge, 0, TSCornerHeight)', 'NSMakeRect(NSMinX(edge), NSMinY(edge) + TSCornerHeight, NSWidth(edge), NSHeight(edge) - TSCornerHeight)'),
     'at-the-lower-corner': ('NSInsetRect(edge, 0, TSCornerHeight)', 'NSMakeRect(NSMinX(edge), NSMinY(edge), NSWidth(edge), NSHeight(edge) - TSCornerHeight)'),
     'goes-in-visibly': ('                drawer.contentView.window.alphaValue = 0;\n            }', '            }'),
+    'never-came-out': ('        TSDrawerSetFollowsPointer(drawer, NO);\n        return NO;\n', '        return NO;\n'),
     'menu-only-toggles': ('\tif (!TSDrawerKeepOpen(_drawer))\n', ''),
     'always-right': ('return side != nil && side == side.superview.subviews.firstObject ? NSMinXEdge : NSMaxXEdge;', 'return NSMaxXEdge;'),
     'folded-not-told': ('return ![self.myDocument.fullSplitDivider isFolded:NO];', 'return YES;'),
@@ -341,6 +342,11 @@ int main(int argc, char **argv) { @autoreleasepool {
         TSDrawerKeepOpen(drawer); [window makeFirstResponder:nil]; window.madeKey = 0;
         TSDrawerGiveKeysTo(pages); Run(0.05);
         Check(window.firstResponder != pages && window.madeKey == 0, say(@"but not when it is kept open"));
+        [drawer close]; Run(0.5); away();
+
+        TSDrawerSetFollowsPointer(drawer, YES);
+        [view toggleDrawer:nil]; Run(0.8);
+        Check(Out(drawer) && TSDrawerChosenState(drawer) == NSDrawerOpenState, say(@"a drawer that never came out opens with the command, and stays"));
         [drawer close]; Run(0.5); away();
 
         go(atEdge); Run(0.04);
