@@ -26,7 +26,11 @@ MUTATIONS = {
     'behind-after-failing': ('            TSOrderDrawerWindow(drawer.contentView.window, window, NSWindowAbove);\n', ''),
     'beside-after-failing': ('            TSPlaceDrawerOverWindow(drawer);\n            // Where', '            // Where'),
     'not-placed-again': ('usingBlock:^(NSNotification *notification) { TSChildWindowDidMove(notification.object); }', 'usingBlock:^(NSNotification *notification) { (void)TSChildWindowDidMove; }'),
-    'slide-shown': ('    if (TSDrawerLiesOverWindow(drawer))\n        drawer.contentView.window.alphaValue = 0;\n    // The frame of', '    // The frame of'),
+    'slide-shown': ('    if (TSDrawerLiesOverWindow(drawer)) {\n        drawer.contentView.window.alphaValue = 0;\n', '    if (TSDrawerLiesOverWindow(drawer)) {\n'),
+    'shown-only-when-open': ('        drawerWindow.alphaValue = 1;\n', ''),
+    'slides-in-view': (' && !opening) || !drawerWindow', ') || !drawerWindow'),
+    'handle-while-opening': ('    if (!opening)\n        TSShowDrawer', '        TSShowDrawer'),
+    'behind-while-opening': ('opening ? objc_getAssociatedObject(drawer, TSDrawerNotShownYetKey) != nil : NSMinX(frame)', '!opening && NSMinX(frame)'),
     'stays-hidden': ('    TSPlaceDrawerOverWindow(drawer);\n    drawer.contentView.window.alphaValue = 1;\n', '    TSPlaceDrawerOverWindow(drawer);\n'),
     'hidden-after-closing': ('static void TSDrawerDidClose(NSDrawer *drawer)\n{\n    drawer.contentView.window.alphaValue = 1;\n', 'static void TSDrawerDidClose(NSDrawer *drawer)\n{\n'),
     'held-while-leaving': ('    objc_setAssociatedObject(window, TSLeavingFullScreenKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n', ''),
@@ -34,7 +38,7 @@ MUTATIONS = {
     'in-front-after-leaving': ('            TSOrderDrawerWindow(drawer.contentView.window, window, NSWindowBelow);\n', '            ;\n'),
     'order-not-changed': ('    [window removeChildWindow:drawerWindow];\n', ''),
     'open-drawer-not-moved-in': ('            TSPlaceDrawer(drawer, window);\n            TSPlaceDrawerOverWindow(drawer);\n', '            TSPlaceDrawer(drawer, window);\n'),
-    'no-handle': ('    TSShowDrawerWidthHandle(drawer);\n', ''),
+    'no-handle': ('        TSShowDrawerWidthHandle(drawer);\n', '            ;\n'),
     'handle-at-the-screen-edge': ('right ? 0 : inner, 0, right ? inner : NSWidth(around.bounds) - inner', 'right ? NSMaxX(content.frame) : 0, 0, 8'),
     'handle-left-when-leaving': ('        TSHideDrawerWidthHandle(drawer);\n        if (drawer.state', '        if (drawer.state'),
     'handle-left-when-closing': ('    TSHideDrawerWidthHandle(drawer);\n    if (TSDrawerLies', '    if (TSDrawerLies'),
@@ -250,9 +254,23 @@ int main(void) { @autoreleasepool {
         Check(drawerWindow.alphaValue == 1, [name stringByAppendingString:@": a closed drawer is ready to be shown"]);
         open();
         Check(drawerWindow.alphaValue == 0, [name stringByAppendingString:@": the slide off the screen is not shown"]);
+        window.lastPlace = NSWindowBelow;
+        for (int step = 1; step <= 3; step++) {
+            [drawerWindow setFrame:NSOffsetRect(beside, (right ? -40 : 40) * (4 - step), 0) display:NO];
+            Post(NSWindowDidMoveNotification, drawerWindow);
+            CheckFrame(drawerWindow, over, [name stringByAppendingString:@": from the first step of its slide the drawer is held over the edge"]);
+            Check(drawerWindow.alphaValue == 1, [name stringByAppendingString:@": and shown there, before AppKit is done with it"]);
+            Check(window.lastPlace == NSWindowAbove, [name stringByAppendingString:@": in front of the pages"]);
+        }
+        Check(DragBy(drawerWindow, pagesEdge(), 0) == nil, [name stringByAppendingString:@": it is not resized before it is open"]);
         opened();
         Check(drawerWindow.alphaValue == 1, [name stringByAppendingString:@": the open drawer is shown"]);
         CheckFrame(drawerWindow, over, [name stringByAppendingString:@": opened in full screen it lies over the edge of the window"]);
+
+        drawer.itsState = NSDrawerClosingState; Post(NSDrawerWillCloseNotification, drawer);
+        drawer.itsState = NSDrawerClosedState; Post(NSDrawerDidCloseNotification, drawer);
+        open(); drawer.itsState = NSDrawerOpenState; Post(NSDrawerDidOpenNotification, drawer);
+        Check(drawerWindow.alphaValue == 1, [name stringByAppendingString:@": a drawer opened without a slide is shown too"]);
 
         // The window cannot leave full screen: with the drawer where it was, and moved by AppKit on the way.
         for (NSNumber *moved in @[@NO, @YES]) {

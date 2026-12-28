@@ -10,10 +10,9 @@
 static const CGFloat TSEdgeWidth = 4;
 // Hot corners, the menu bar and the toolbar.
 static const CGFloat TSCornerHeight = 40;
-// AppKit takes another 0.3 seconds to open a drawer.
-static const NSTimeInterval TSRestBeforeOpening = 0.2;
+static const NSTimeInterval TSRestBeforeOpening = 0.1;
 static const NSTimeInterval TSTimeBeforeClosing = 0.15;
-static const NSTimeInterval TSLookInterval = 0.05;
+static const NSTimeInterval TSLookInterval = 0.025;
 
 static const void *TSEdgeFollowerKey = &TSEdgeFollowerKey;
 static const void *TSOpensAgainKey = &TSOpensAgainKey;
@@ -39,6 +38,7 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
     // The pointer has to leave the edge before the drawer comes out again.
     BOOL _hasToLeave;
     BOOL _leftWhileOpening;
+    BOOL _closedAsPointerLeft;
 }
 
 - (instancetype)initWithWindow:(NSWindow *)window
@@ -104,7 +104,7 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
 {
     if (_timer)
         return;
-    _since = 0;
+    _since = NSProcessInfo.processInfo.systemUptime;
     __weak TSDrawerEdgeFollower *weakSelf = self;
     // Not while a menu is open or a button is held in a control: the default mode only.
     _timer = [NSTimer timerWithTimeInterval:TSLookInterval repeats:YES block:^(NSTimer *timer) {
@@ -178,15 +178,27 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
     }
     NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
     if (TSDrawerFollowsPointer(drawer)) {
-        if (drawer.state != NSDrawerOpenState)
+        // AppKit does not close a drawer on its way out, so it is only hidden until then.
+        BOOL opening = drawer.state == NSDrawerOpeningState;
+        if (drawer.state != NSDrawerOpenState && !opening)
             return;
-        if (_leftWhileOpening || ![self windowTakesPart]) {
+        if (![self windowTakesPart]) {
+            [self closeDrawer:drawer];
+        } else if (_leftWhileOpening && opening) {
+            if ([self pointerIsAtEdge]) {
+                _leftWhileOpening = NO;
+                _since = 0;
+                drawer.contentView.window.alphaValue = 1;
+            }
+        } else if (_leftWhileOpening) {
+            _closedAsPointerLeft = YES;
             [self closeDrawer:drawer];
         } else if ([self pointerIsInDrawer:drawer] || NSEvent.pressedMouseButtons != 0 || [self isTypingInDrawer:drawer]) {
             _since = 0;
         } else if (_since == 0) {
             _since = now;
         } else if (now - _since >= TSTimeBeforeClosing) {
+            _closedAsPointerLeft = !opening;
             [self closeDrawer:drawer];
         }
         return;
@@ -205,6 +217,7 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
     } else if (now - _since >= TSRestBeforeOpening && drawer.state == NSDrawerClosedState) {
         _since = 0;
         _leftWhileOpening = NO;
+        _closedAsPointerLeft = NO;
         TSDrawerSetFollowsPointer(drawer, YES);
         [drawer open];
     }
@@ -213,6 +226,7 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
 - (void)closeDrawer:(NSDrawer *)drawer
 {
     _since = 0;
+    _leftWhileOpening = drawer.state == NSDrawerOpeningState;
     [drawer close];
     // Also when the window is on its way out of full screen, where a drawer is seen as it goes in.
     drawer.contentView.window.alphaValue = 0;
@@ -222,7 +236,8 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
 {
     if (!TSDrawerFollowsPointer(drawer))
         return;
-    _leftWhileOpening = ![self windowTakesPart] || !(_area && [self pointerIsInDrawer:drawer]);
+    if (!_area || ![self windowTakesPart])
+        _leftWhileOpening = YES;
     // It is not seen at all when the pointer has left already.
     if (_leftWhileOpening)
         drawer.contentView.window.alphaValue = 0;
@@ -231,7 +246,9 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
 
 - (void)drawerDidClose
 {
-    _hasToLeave = [self pointerIsAtEdge];
+    // Not when the pointer left and came back while the drawer went in.
+    _hasToLeave = !_closedAsPointerLeft && [self pointerIsAtEdge];
+    _closedAsPointerLeft = NO;
 }
 
 @end

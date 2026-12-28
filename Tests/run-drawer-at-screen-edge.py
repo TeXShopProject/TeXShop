@@ -17,6 +17,11 @@ from source_tree import include_args, source_file
 MUTATIONS = {
     'no-setting': ('return [NSUserDefaults.standardUserDefaults boolForKey:DrawerAtScreenEdgeKey] && NSApp', 'return NSApp'),
     'at-once': ('now - _since >= TSRestBeforeOpening', 'YES'),
+    'old-reason': ('_closedAsPointerLeft = !opening;', '_closedAsPointerLeft = YES;'),
+    'late': ('TSRestBeforeOpening = 0.1;', 'TSRestBeforeOpening = 0.3;'),
+    'stays-away': ('_hasToLeave = !_closedAsPointerLeft && ', '_hasToLeave = '),
+    'not-hidden-while-opening': ('    _leftWhileOpening = drawer.state == NSDrawerOpeningState;\n', ''),
+    'does-not-turn-back': ('                _leftWhileOpening = NO;\n', ''),
     'other-side': ('.fullScreenDrawerEdge == NSMaxXEdge)', '.fullScreenDrawerEdge != NSMaxXEdge)'),
     'during-a-drag': ('NSEvent.pressedMouseButtons == 0 && window.attachedSheet', 'window.attachedSheet'),
     'after-a-drag': ('        _hasToLeave = NSEvent.pressedMouseButtons != 0;\n', ''),
@@ -26,7 +31,7 @@ MUTATIONS = {
     'closes-while-dragging': (' || NSEvent.pressedMouseButtons != 0 || [self isTyping', ' || [self isTyping'),
     'never-closes': ('now - _since >= TSTimeBeforeClosing', 'NO'),
     'flashes': ('    if (_leftWhileOpening)\n        drawer.contentView.window.alphaValue = 0;\n', ''),
-    'comes-back-at-once': ('    _hasToLeave = [self pointerIsAtEdge];\n}\n\n@end', '}\n\n@end'),
+    'comes-back-at-once': ('    _hasToLeave = !_closedAsPointerLeft && [self pointerIsAtEdge];\n', ''),
     'stays-after-full-screen': ('    if (TSDrawerFollowsPointer(drawer))\n        [self closeDrawer:drawer];\n', ''),
     'command-closes': ('        TSDrawerSetFollowsPointer(drawer, NO);\n        [drawer.parentWindow', '        [drawer.parentWindow'),
     'command-lost': ('                [drawer open];\n            }', '            }'),
@@ -81,6 +86,7 @@ static void Post(NSString *name, id object) { [NSNotificationCenter.defaultCente
 @property (weak) Window *itsWindow;
 @property (strong) NSView *itsContent;
 @property NSUInteger openings;
+@property NSTimeInterval openingTime;
 @property BOOL seen;
 @end
 @implementation Drawer
@@ -91,7 +97,12 @@ static void Post(NSString *name, id object) { [NSNotificationCenter.defaultCente
 - (void)open {
     if (self.itsState != NSDrawerClosedState) return;
     self.openings++; self.itsState = NSDrawerOpeningState; Post(NSDrawerWillOpenNotification, self);
-    [self performSelector:@selector(finish) withObject:nil afterDelay:0.3];
+    [self performSelector:@selector(step) withObject:nil afterDelay:0.01];
+    [self performSelector:@selector(finish) withObject:nil afterDelay:self.openingTime ?: 0.3];
+}
+- (void)step {
+    [self.itsContent.window setFrameOrigin:NSMakePoint(-30, 9)];
+    Post(NSWindowDidMoveNotification, self.itsContent.window);
 }
 - (void)finish { self.itsState = NSDrawerOpenState; Post(NSDrawerDidOpenNotification, self); if (self.itsContent.window.alphaValue > 0) self.seen = YES; }
 - (void)close {
@@ -153,7 +164,7 @@ int main(void) { @autoreleasepool {
         Check(drawer.openings == 0, say(@"without the setting the drawer stays in"));
         away();
         [defaults setBool:YES forKey:DrawerAtScreenEdgeKey];
-        go(atEdge); Run(0.15); go(page); Run(0.4);
+        go(atEdge); Run(0.05); go(page); Run(0.4);
         Check(drawer.openings == 0, say(@"a pointer that only passes the edge does not bring the drawer out"));
         go(far); Run(0.6);
         Check(drawer.openings == 0, say(@"the other edge does not either"));
@@ -171,7 +182,9 @@ int main(void) { @autoreleasepool {
         Check(drawer.openings == 0, say(@"nor a window that shares the screen with another app"));
         [window setFrame:screen display:NO]; away();
 
-        go(atEdge); Run(0.7);
+        go(atEdge); Run(0.22);
+        Check(drawer.itsState == NSDrawerOpeningState && drawerWindow.alphaValue == 1, say(@"it is seen soon, while AppKit still opens it"));
+        Run(0.5);
         Check(Out(drawer), say(@"a pointer resting at the edge brings the drawer out"));
         Check((right ? NSMaxX(drawerWindow.frame) == NSMaxX(screen) : NSMinX(drawerWindow.frame) == NSMinX(screen)), say(@"on the side of the Preview, whatever side AppKit chose"));
         Check(TSDrawerChosenState(drawer) == NSDrawerClosedState, say(@"it does not count as opened by the user"));
@@ -186,9 +199,29 @@ int main(void) { @autoreleasepool {
         buttons = 0; Run(0.7);
         Check(drawer.itsState == NSDrawerClosedState, say(@"it goes in once the pointer has left it"));
 
+        // Longer than AppKit takes, so that a busy computer does not decide the outcome.
+        drawer.openingTime = 1.2;
         drawer.seen = NO; NSUInteger before = drawer.openings;
-        go(atEdge); Run(0.35); go(page); Run(1.0);
-        Check(drawer.openings == before + 1 && !drawer.seen && drawer.itsState == NSDrawerClosedState, say(@"it is not seen at all when the pointer leaves while it opens"));
+        go(atEdge); Run(0.25); go(page); Run(0.4);
+        Check(drawer.itsState == NSDrawerOpeningState && drawerWindow.alphaValue == 0, say(@"it is hidden again when the pointer leaves while it opens"));
+        Run(1.4);
+        Check(drawer.openings == before + 1 && !drawer.seen && drawer.itsState == NSDrawerClosedState, say(@"and then goes in"));
+        before = drawer.openings;
+        go(atEdge); Run(0.25); go(page); Run(0.4);
+        Check(drawerWindow.alphaValue == 0, say(@"hidden once more"));
+        go(atEdge); Run(0.15);
+        Check(drawer.itsState == NSDrawerOpeningState && drawerWindow.alphaValue == 1, say(@"it is seen again when the pointer turns back"));
+        Run(1.2);
+        Check(Out(drawer) && drawer.openings == before + 1, say(@"and stays"));
+        drawer.openingTime = 0;
+        before = drawer.openings; [drawer close]; Run(0.8);
+        Check(drawer.itsState == NSDrawerClosedState && drawer.openings == before, say(@"closed by the command after that it does not come back either"));
+        away(); go(atEdge); Run(0.7);
+        go(page); Run(0.25);
+        Check(drawer.itsState == NSDrawerClosingState, say(@"the pointer comes back while the drawer goes in"));
+        go(atEdge); Run(0.9);
+        Check(Out(drawer), say(@"then it comes out again"));
+        away();
 
         go(atEdge); Run(0.7); active = NO; Run(0.6);
         Check(drawer.itsState == NSDrawerClosedState, say(@"it goes in when another app comes to the front"));
