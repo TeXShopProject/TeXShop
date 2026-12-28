@@ -2239,6 +2239,8 @@ static NSString *const TSPreviewRestorationFrameKey = @"TSPreviewWindowFrame";
 static NSString *const TSPreviewRestorationDrawerKey = @"TSPreviewDrawerOpen";
 static NSString *const TSPreviewDrawerWidthKey = @"TSPreviewDrawerWidth";
 static NSString *const TSPreviewDrawerShowsAnnotationsKey = @"TSPreviewDrawerShowsAnnotations";
+static NSString *const TSPreviewAnnotationListKey = @"TSPreviewAnnotationList";
+static NSString *const TSPreviewAnnotationBarShownKey = @"TSPreviewAnnotationBarShown";
 static NSString *const TSPreviewRestorationInOneWindowKey = @"TSPreviewOfSourceInOneWindow";
 
 // A choice of the Two-Page Arrangement menu: -1 when the document's own is used.
@@ -2266,6 +2268,10 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     if (drawerWidth > 0)
         [coder encodeDouble:drawerWidth forKey:TSPreviewDrawerWidthKey];
     [coder encodeBool:first.drawerPanes.showsAnnotations forKey:TSPreviewDrawerShowsAnnotationsKey];
+    NSDictionary *annotationList = [first.drawerPanes.list restorableState];
+    if (annotationList.count)
+        [coder encodeObject:annotationList forKey:TSPreviewAnnotationListKey];
+    [coder encodeBool:self.myDocument.annotationBar.attachedWindow != nil forKey:TSPreviewAnnotationBarShownKey];
     [coder encodeInteger:[first previewRotation] forKey:@"TSPreviewRotation"];
     // The pages turned one by one, by page index (#81).
     NSDictionary *pageRotations = [first previewPageRotations];
@@ -2304,6 +2310,10 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     }
     if ([coder containsValueForKey:TSPreviewDrawerShowsAnnotationsKey])
         first.drawerPanes.showsAnnotations = [coder decodeBoolForKey:TSPreviewDrawerShowsAnnotationsKey];
+    NSDictionary *annotationList = [coder decodeObjectOfClasses:[NSSet setWithObjects:[NSDictionary class], [NSString class], [NSNumber class], nil]
+                                                         forKey:TSPreviewAnnotationListKey];
+    if ([annotationList isKindOfClass:[NSDictionary class]])
+        [first.drawerPanes.list restoreState:annotationList];
 }
 
 - (BOOL)restorePreviewStateWithCoder:(NSCoder *)coder
@@ -2312,6 +2322,9 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     if (![[first document] pageCount] || ![coder containsValueForKey:@"TSPreviewFirstPageStyle"]) return NO;
 
     TSDocument *document = self.myDocument;
+    // Before the magnification and the places, which depend on the room it leaves. Edit Mode stays off.
+    if ([coder decodeBoolForKey:TSPreviewAnnotationBarShownKey])
+        [document showAnnotationBar];
     if ([coder containsValueForKey:@"TSPreviewDirection"]) {
         document.previewDirectionOverride = TSPreviewOverrideValue([coder decodeIntegerForKey:@"TSPreviewDirection"]);
         document.previewBookOverride = TSPreviewOverrideValue([coder decodeIntegerForKey:@"TSPreviewBook"]);

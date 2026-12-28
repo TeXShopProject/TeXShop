@@ -52,6 +52,15 @@ MUTATIONS = {
     'first-pages-only': ('TSPreviewDrawerPanes.m', '            [panes goOnLookingLater];\n', '            ;\n'),
     'closed-goes-on': ('TSPreviewDrawerPanes.m', '        if (!panes.open) {\n', '        if (NO) {\n'),
     'choice-lost': ('TSPreviewDrawerPanes.m', '    return _showsAnnotations && !_control.hidden;\n', '    if (_control.hidden) _showsAnnotations = NO;\n    return _showsAnnotations;\n'),
+    # The next launch (#122).
+    'scrolling-not-noted': ('TSAnnotationListViewController.m', 'name:NSViewBoundsDidChangeNotification', 'name:@"never"'),
+    'order-not-noted': ('TSAnnotationListViewController.m', '    [self revealSelectedRow];\n    [self noteStateChanged];\n', '    [self revealSelectedRow];\n'),
+    'place-not-restored': ('TSAnnotationListViewController.m', '    [self restorePlace];\n    [self readTitlesSoon];\n', '    [self readTitlesSoon];\n'),
+    'place-given-up-early': ('TSAnnotationListViewController.m', '_placeToRestore == nil || self.items.count == 0 ||', '_placeToRestore == nil ||'),
+    'waiting-place-not-kept': ('TSAnnotationListViewController.m', '    if (_placeToRestore != nil)\n        [state', '    if (NO)\n        [state'),
+    'order-not-restored': ('TSAnnotationListViewController.m', '        self.order = (TSAnnotationOrder)order.integerValue;\n', '        ;\n'),
+    'place-of-another-page': ('TSAnnotationListViewController.m', ' || self.items[first + number].pageIndex != page', ''),
+    'place-after-search': ('TSAnnotationListViewController.m', '- (void)setSearch:(NSString *)search\n{\n    _placeToRestore = nil;\n', '- (void)setSearch:(NSString *)search\n{\n'),
     'outline-stays': ('TSPreviewDrawerPanes.m', '        view.hidden = shows;\n', '        view.hidden = NO;\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -362,6 +371,53 @@ int main(int argc, char **argv) { @autoreleasepool {
     [gone.page removeAnnotation:gone];
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)chosen + 2] byExtendingSelection:NO];
     Check(shows == 0, @"an annotation taken off the page is not gone to");
+    // The next launch: the order and the place, also of a list that is not in view, but not the search (#122).
+    TSAnnotationNoteEdit(longPDF); Pump(0.4);
+    [table deselectAll:nil]; [table scrollRowToVisible:0]; [table layoutSubtreeIfNeeded]; Pump(0.1);
+    // At its top, the list does not scroll in another order.
+    NSInteger changesBefore = first.stateChanges;
+    list.order = TSAnnotationOrderNewest;
+    Check(first.stateChanges > changesBefore, @"another order renews the state kept");
+    NSClipView *clip = table.enclosingScrollView.contentView;
+    // The heights of the rows on the way are known only once they were in view.
+    for (NSInteger row = 0; row < 120; row++) [table scrollRowToVisible:row];
+    [table layoutSubtreeIfNeeded];
+    changesBefore = first.stateChanges;
+    [clip scrollToPoint:NSMakePoint(0, NSMinY([table rectOfRow:100]) + 7)]; [table.enclosingScrollView reflectScrolledClipView:clip];
+    Check(first.stateChanges > changesBefore, @"scrolling the list renews the state kept");
+    TSAnnotationListItem *top = list.rows[100];
+    NSDictionary *kept = [list restorableState];
+    Check(fabs([kept[@"place"] doubleValue] + 7) < 1, [@"the place of the first row in view is kept: " stringByAppendingString:kept.description]);
+    panes.showsAnnotations = NO;
+    Check([[list restorableState] isEqual:kept], @"also while the outline is shown");
+    panes.showsAnnotations = YES;
+    PDFView *later = [[PDFView alloc] initWithFrame:first.frame];
+    TSAnnotationListViewController *(^launch)(NSDictionary *) = ^(NSDictionary *state) {
+        TSAnnotationListViewController *next = [[TSAnnotationListViewController alloc] initWithPDFView:later];
+        next.view.frame = list.view.frame; [side.contentView addSubview:next.view];
+        [next restoreState:state];
+        return next;
+    };
+    BOOL (^atTop)(TSAnnotationListViewController *) = ^BOOL(TSAnnotationListViewController *next) { return next.tableView.enclosingScrollView.documentVisibleRect.origin.y < 1; };
+    TSAnnotationListViewController *next = launch(kept);
+    Check(next.order == TSAnnotationOrderNewest && [[next restorableState] isEqual:kept], @"a list not shown yet keeps the state for another launch");
+    next.shown = YES;
+    Check([[next restorableState] isEqual:kept], @"so does one without a PDF yet");
+    later.document = longPDF; Pump(0.5);
+    NSRect seen = next.tableView.enclosingScrollView.documentVisibleRect;
+    NSInteger topRow = (NSInteger)[next.tableView rowsInRect:seen].location;
+    Check(next.rows[(NSUInteger)topRow].annotation == top.annotation && fabs(NSMinY([next.tableView rectOfRow:topRow]) - NSMinY(seen) + 7) < 1,
+          [NSString stringWithFormat:@"the list comes back at its place (row %ld)", (long)topRow]);
+    [next.view removeFromSuperview];
+    // The user searches first; an annotation that is gone; a state that is not one.
+    next = launch(kept); next.search = @"o"; next.search = @""; next.shown = YES; Pump(0.1);
+    Check(atTop(next), @"after a search the place kept before is not gone to"); [next.view removeFromSuperview];
+    NSMutableDictionary *gonePlace = [kept mutableCopy]; gonePlace[@"page"] = @0; gonePlace[@"number"] = @((NSInteger)list.rows.count - 1);
+    next = launch(gonePlace); next.shown = YES; Pump(0.1);
+    Check(atTop(next) && next.order == TSAnnotationOrderNewest, @"without the annotation the list begins at the top"); [next.view removeFromSuperview];
+    next = launch(@{@"order": @99, @"page": @"x", @"number": @1, @"place": @0}); next.shown = YES; Pump(0.1);
+    Check(atTop(next) && next.order == TSAnnotationOrderPage, @"a state that is not one is left"); [next.view removeFromSuperview];
+    list.order = TSAnnotationOrderPage;
     list.showAnnotation = show;
     // A small part, magnified: the whole annotation comes into view.
     first.scaleFactor = 3; first.frame = NSMakeRect(0, 800, 600, 100); [first layoutDocumentView];

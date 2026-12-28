@@ -80,6 +80,8 @@ static BOOL TSPartIsInEditMode(PDFView *part)
     BOOL shown = _annotationBar.attachedWindow != nil;
     for (PDFView *part in [self annotationBarParts])
         ((MyPDFKitView *)part).drawerPanes.annotationBarShown = shown;
+    // Kept for the next launch (#122). The window renews the document's state as well.
+    [self.pdfKitWindow invalidateRestorableState];
 }
 
 - (NSArray<PDFView *> *)annotationBarParts

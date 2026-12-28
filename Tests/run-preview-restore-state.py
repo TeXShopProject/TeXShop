@@ -45,6 +45,10 @@ MUTATIONS = {
     'drawer-set-after-opening': ('window',
         ['    [self restoreDrawerContentsWithCoder:coder];\n', '    [self restorePreviewStateWithCoder:coder];\n}'],
         ['', '    [self restoreDrawerContentsWithCoder:coder];\n    [self restorePreviewStateWithCoder:coder];\n}']),
+    'annotation-list-not-kept': ('window', '    if (annotationList.count)\n', '    if (NO)\n'),
+    'annotation-list-not-restored': ('window', '        [first.drawerPanes.list restoreState:annotationList];\n', '        ;\n'),
+    'annotation-bar-not-kept': ('window', 'encodeBool:self.myDocument.annotationBar.attachedWindow != nil', 'encodeBool:NO'),
+    'annotation-bar-not-restored': ('window', '        [document showAnnotationBar];\n', '        ;\n'),
     # #71 follow-up: what the drawer shows of the outline after the next launch.
     'drawer-layout-not-kept': ('window', '    if (drawerState.count)\n', '    if (NO)\n'),
     'drawer-layout-not-restored': ('window', '        [one.outlineExpansion restoreState:drawerState];\n', ''),
@@ -156,27 +160,46 @@ program = r'''
 #import "TSLinkPreviewGeometry.h"
 #import "globals.h"
 
+@interface TestBar : NSObject
+@property (strong) NSWindow *attachedWindow;
+@end
+@implementation TestBar
+@end
 @interface TestDocument : NSObject
 @property (strong) NSNumber *previewBookOverride, *previewDirectionOverride;
 @property (strong) NSURL *fileURL;
 @property NSInteger invalidations, layoutUpdates, toolbarTool;
 @property BOOL useFullSplitWindow;
+@property (strong) TestBar *annotationBar;
+@property (weak) PDFView *shownPart;
+@property CGFloat scaleWhenBarShown;
+- (void)showAnnotationBar;
 - (void)invalidateRestorableState;
 - (void)updatePreviewLayoutControls;
 - (void)showMouseToolInToolbars:(NSInteger)tool;
 @end
 @implementation TestDocument
 - (void)showMouseToolInToolbars:(NSInteger)tool { self.toolbarTool = tool; }
+- (void)showAnnotationBar { self.annotationBar = [TestBar new]; self.annotationBar.attachedWindow = [NSWindow new]; self.scaleWhenBarShown = self.shownPart.scaleFactor; }
 - (void)invalidateRestorableState { self.invalidations++; }
 - (void)updatePreviewLayoutControls { self.layoutUpdates++; }
 @end
 #define TSDocument TestDocument
 
 // The panes of the drawer: only which one is shown matters here.
+@interface TestList : NSObject
+@property (copy) NSDictionary *restorableState;
+- (void)restoreState:(NSDictionary *)state;
+@end
+@implementation TestList
+- (void)restoreState:(NSDictionary *)state { self.restorableState = state; }
+@end
 @interface TestPanes : NSObject
 @property BOOL showsAnnotations;
+@property (strong) TestList *list;
 @end
 @implementation TestPanes
+- (instancetype)init { self = [super init]; _list = [TestList new]; return self; }
 @end
 
 @interface MyPDFKitView : PDFView {
@@ -788,6 +811,25 @@ int main(void) { @autoreleasepool {
                   [NSString stringWithFormat:@"the drawer %@ wide comes back %@ wide (%@)", kind[0], kind[3], NSStringFromSize(drawerOf(to).contentSize)]);
             check(!kind[2].boolValue || drawerOf(to).widthWhenOpened == kind[3].doubleValue, @"the drawer has its width before it opens");
             check(to.drawerPanes.showsAnnotations == kind[1].boolValue, @"the drawer comes back with the same pane");
+        }
+        // The order and the place of the list of the annotations, and the annotation toolbar (#122).
+        for (NSNumber *shown in @[@YES, @NO]) {
+            TestWindow *source = preview(pdf), *target = preview(pdf);
+            for (TestWindow *w in @[source, target]) {
+                w.restorationClass = [TestWindow class]; w.identifier = TSPreviewWindowRestorationIdentifier;
+                ((MyPDFKitView *)w.myPDFKitView).drawerPanes = [TestPanes new];
+            }
+            NSDictionary *list = @{@"order": @1, @"page": @3, @"number": @2, @"place": @-7.5};
+            ((MyPDFKitView *)source.myPDFKitView).drawerPanes.list.restorableState = list;
+            [(MyPDFKitView *)source.myPDFKitView setMagnification:173];
+            if (shown.boolValue) [source.myDocument showAnnotationBar];
+            target.myDocument.shownPart = target.myPDFKitView;
+            CGFloat before = target.myPDFKitView.scaleFactor;
+            NSData *kept = archive(^(NSKeyedArchiver *a) { [source encodeRestorableStateWithCoder:a]; });
+            [target restoreStateWithCoder:unarchiver(kept)]; pump();
+            check([((MyPDFKitView *)target.myPDFKitView).drawerPanes.list.restorableState isEqual:list], @"the list of the annotations gets its state back");
+            check((target.myDocument.annotationBar.attachedWindow != nil) == shown.boolValue, @"the annotation toolbar comes back as it was");
+            check(!shown.boolValue || (target.myDocument.scaleWhenBarShown == before && target.myPDFKitView.scaleFactor != before), @"the toolbar is there before the magnification");
         }
         {   // A state saved by an earlier version leaves the drawer as it is.
             TestWindow *target = preview(pdf);

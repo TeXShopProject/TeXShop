@@ -33,6 +33,14 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) TSAnnotationOrder order;
 @property (nonatomic, copy) NSString *search;
 
+/// The order and the place the list is scrolled to, for the next launch: a dictionary of numbers.
+/// The search is not kept, as in other applications.
+- (NSDictionary<NSString *, NSNumber *> *)restorableState;
+/// Takes over such a state. The place is found once the rows are there.
+- (void)restoreState:(NSDictionary<NSString *, NSNumber *> *)state;
+/// Called after the order or the place has changed.
+@property (nonatomic, copy, nullable) void (^stateChanged)(void);
+
 /// The rows, in the order they are shown.
 @property (nonatomic, readonly, copy) NSArray<TSAnnotationListItem *> *rows;
 
