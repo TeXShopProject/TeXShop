@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""In full screen the drawer comes out while the pointer rests at the edge of the screen (#122).
+
+The production TSDrawerAtScreenEdge.m and TSDocumentWindowGlass.m run with windows that are never ordered on
+screen and only tell that they are in full screen, with a drawer that tells its state as AppKit does, 0.3 seconds
+behind, and with a pointer and mouse buttons that the test sets.
+"""
+from pathlib import Path
+import argparse
+import os
+import subprocess
+import sys
+import tempfile
+from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
+from source_tree import include_args, source_file
+
+MUTATIONS = {
+    'no-setting': ('return [NSUserDefaults.standardUserDefaults boolForKey:DrawerAtScreenEdgeKey] && NSApp', 'return NSApp'),
+    'at-once': ('now - _since >= TSRestBeforeOpening', 'YES'),
+    'other-side': ('.fullScreenDrawerEdge == NSMaxXEdge)', '.fullScreenDrawerEdge != NSMaxXEdge)'),
+    'during-a-drag': ('NSEvent.pressedMouseButtons == 0 && window.attachedSheet', 'window.attachedSheet'),
+    'after-a-drag': ('        _hasToLeave = NSEvent.pressedMouseButtons != 0;\n', ''),
+    'split-view': ('        && NSWidth(window.frame) >= NSWidth(screen.frame)\n', ''),
+    'folded-preview': ('        && ((id<TSDrawerWindow>)window).showsPreviewOfDrawer;', ';'),
+    'closes-while-typing': (' || [self isTypingInDrawer:drawer])', ')'),
+    'closes-while-dragging': (' || NSEvent.pressedMouseButtons != 0 || [self isTyping', ' || [self isTyping'),
+    'never-closes': ('now - _since >= TSTimeBeforeClosing', 'NO'),
+    'flashes': ('    if (_leftWhileOpening)\n        drawer.contentView.window.alphaValue = 0;\n', ''),
+    'comes-back-at-once': ('    _hasToLeave = [self pointerIsAtEdge];\n}\n\n@end', '}\n\n@end'),
+    'stays-after-full-screen': ('    if (TSDrawerFollowsPointer(drawer))\n        [self closeDrawer:drawer];\n', ''),
+    'command-closes': ('        TSDrawerSetFollowsPointer(drawer, NO);\n        [drawer.parentWindow', '        [drawer.parentWindow'),
+    'command-lost': ('                [drawer open];\n            }', '            }'),
+    'through-the-toolbar': ('    edge.size.height -= TSCornerHeight;\n', ''),
+}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--mutation', choices=sorted(MUTATIONS))
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+source = source_file(root, 'TSDrawerAtScreenEdge.m').read_text()
+if args.mutation:
+    source = replace_counted(source, *MUTATIONS[args.mutation], args.mutation)
+
+program = r'''
+#import <Cocoa/Cocoa.h>
+#import <objc/runtime.h>
+#import "TSDocumentWindowGlass.h"
+#import "TSDrawerAtScreenEdge.h"
+#import "TestAppKitIsolation.h"
+
+NSString *DrawerAtScreenEdgeKey = @"DrawerAtScreenEdge";
+static NSPoint pointer;
+static NSUInteger buttons;
+static NSInteger underPointer;
+static BOOL active = YES;
+
+@interface Window : NSWindow <TSDrawerWindow>
+@property (copy) NSArray<NSDrawer *> *itsDrawers;
+@property NSRectEdge side;
+@property BOOL folded, windowed;
+@end
+@implementation Window
+- (NSWindowStyleMask)styleMask { return super.styleMask | (self.windowed ? 0 : NSWindowStyleMaskFullScreen); }
+- (NSArray *)drawers { return self.itsDrawers; }
+- (BOOL)isOnActiveSpace { return YES; }
+- (NSRectEdge)fullScreenDrawerEdge { return self.side; }
+- (BOOL)showsPreviewOfDrawer { return !self.folded; }
+- (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen { return frame; }
+@end
+@interface Child : NSWindow
+@property BOOL key;
+@end
+@implementation Child
+- (BOOL)isKeyWindow { return self.key; }
+- (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen { return frame; }
+@end
+
+static void Post(NSString *name, id object) { [NSNotificationCenter.defaultCenter postNotificationName:name object:object]; }
+// Opens and closes as AppKit does: late, and not while it is on its way.
+@interface Drawer : NSDrawer
+@property NSInteger itsState;
+@property (weak) Window *itsWindow;
+@property (strong) NSView *itsContent;
+@property NSUInteger openings;
+@property BOOL seen;
+@end
+@implementation Drawer
+- (NSInteger)state { return self.itsState; }
+- (NSRectEdge)edge { return NSMinXEdge; }
+- (NSWindow *)parentWindow { return self.itsWindow; }
+- (NSView *)contentView { return self.itsContent; }
+- (void)open {
+    if (self.itsState != NSDrawerClosedState) return;
+    self.openings++; self.itsState = NSDrawerOpeningState; Post(NSDrawerWillOpenNotification, self);
+    [self performSelector:@selector(finish) withObject:nil afterDelay:0.3];
+}
+- (void)finish { self.itsState = NSDrawerOpenState; Post(NSDrawerDidOpenNotification, self); if (self.itsContent.window.alphaValue > 0) self.seen = YES; }
+- (void)close {
+    if (self.itsState != NSDrawerOpenState) return;
+    self.itsState = NSDrawerClosingState; Post(NSDrawerWillCloseNotification, self);
+    [self performSelector:@selector(finishClosing) withObject:nil afterDelay:0.3];
+}
+- (void)finishClosing { self.itsState = NSDrawerClosedState; Post(NSDrawerDidCloseNotification, self); }
+- (void)toggle:(id)sender { self.itsState == NSDrawerOpenState ? [self close] : [self open]; }
+@end
+
+static int failures;
+static void Check(BOOL ok, NSString *what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.UTF8String); if (!ok) failures++; }
+static void Run(NSTimeInterval time) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:time]]; }
+static void Replace(Class cls, SEL name, id block) { method_setImplementation(class_getClassMethod(cls, name), imp_implementationWithBlock(block)); }
+static BOOL Out(Drawer *drawer) { return drawer.itsState == NSDrawerOpenState && drawer.contentView.window.alphaValue == 1; }
+
+int main(void) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    [NSApplication sharedApplication];
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    Replace(NSEvent.class, @selector(mouseLocation), ^(id self) { return pointer; });
+    Replace(NSEvent.class, @selector(pressedMouseButtons), ^(id self) { return buttons; });
+    Replace(NSWindow.class, @selector(windowNumberAtPoint:belowWindowWithWindowNumber:), ^(id self, NSPoint point, NSInteger below) { return underPointer; });
+    method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(isActive)), imp_implementationWithBlock(^BOOL(id self) { return active; }));
+    NSRect screen = NSScreen.screens.firstObject.frame;
+    for (NSNumber *edge in @[@(NSMaxXEdge), @(NSMinXEdge)]) {
+        BOOL right = edge.integerValue == NSMaxXEdge;
+        NSString *(^say)(NSString *) = ^(NSString *text) { return [(right ? @"right: " : @"left: ") stringByAppendingString:text]; };
+        Window *window = [[Window alloc] initWithContentRect:screen styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:YES];
+        window.releasedWhenClosed = NO;
+        window.side = edge.integerValue;
+        [window setFrame:screen display:NO];
+        window.windowed = YES;
+        TSDocumentWindowPrepare(window);
+        window.windowed = NO;
+        TSDrawerAtScreenEdgeInstall();
+        Child *drawerWindow = [[Child alloc] initWithContentRect:NSMakeRect(0, 0, 200, 700) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:YES];
+        drawerWindow.releasedWhenClosed = NO;
+        Drawer *drawer = [[Drawer alloc] initWithContentSize:NSMakeSize(184, 700) preferredEdge:NSMinXEdge];
+        drawer.itsWindow = window;
+        drawer.itsContent = [[NSView alloc] initWithFrame:NSMakeRect(8, 7, 184, 686)];
+        [drawerWindow.contentView addSubview:drawer.itsContent];
+        [window addChildWindow:drawerWindow ordered:NSWindowBelow];
+        window.itsDrawers = @[drawer];
+        underPointer = window.windowNumber;
+        CGFloat y = NSMidY(screen);
+        NSPoint page = NSMakePoint(NSMidX(screen), y), atEdge = NSMakePoint(right ? NSMaxX(screen) - 1 : 1, y), far = NSMakePoint(right ? 1 : NSMaxX(screen) - 1, y);
+        NSPoint inDrawer = NSMakePoint(right ? NSMaxX(screen) - 100 : 100, y);
+        pointer = page;
+        Post(NSWindowDidEnterFullScreenNotification, window);
+        NSTrackingArea *area = window.contentView.trackingAreas.lastObject;
+        id follower = area.owner;
+        void (^go)(NSPoint) = ^(NSPoint point) { pointer = point; [follower mouseMoved:NSApp.currentEvent]; };
+        void (^away)(void) = ^{ go(page); Run(0.8); };
+
+        [defaults setBool:NO forKey:DrawerAtScreenEdgeKey];
+        go(atEdge); Run(0.7);
+        Check(drawer.openings == 0, say(@"without the setting the drawer stays in"));
+        away();
+        [defaults setBool:YES forKey:DrawerAtScreenEdgeKey];
+        go(atEdge); Run(0.15); go(page); Run(0.4);
+        Check(drawer.openings == 0, say(@"a pointer that only passes the edge does not bring the drawer out"));
+        go(far); Run(0.6);
+        Check(drawer.openings == 0, say(@"the other edge does not either"));
+        go(NSMakePoint(atEdge.x, NSMaxY(screen) - 5)); Run(0.6);
+        Check(drawer.openings == 0, say(@"nor the corner under the menu bar and the toolbar"));
+        go(page);
+        buttons = 1; go(atEdge); Run(0.4); buttons = 0; Run(0.6);
+        Check(drawer.openings == 0, say(@"nor a drag that ends at the edge"));
+        go(page);
+        window.folded = YES; go(atEdge); Run(0.6); window.folded = NO; away();
+        Check(drawer.openings == 0, say(@"nor the edge while the Preview is folded away"));
+        NSRect half = screen; half.size.width /= 2; if (!right) half.origin.x += 0;
+        [window setFrame:half display:NO];
+        go(NSMakePoint(right ? NSMaxX(half) - 1 : NSMinX(half) + 1, y)); Run(0.6);
+        Check(drawer.openings == 0, say(@"nor a window that shares the screen with another app"));
+        [window setFrame:screen display:NO]; away();
+
+        go(atEdge); Run(0.7);
+        Check(Out(drawer), say(@"a pointer resting at the edge brings the drawer out"));
+        Check((right ? NSMaxX(drawerWindow.frame) == NSMaxX(screen) : NSMinX(drawerWindow.frame) == NSMinX(screen)), say(@"on the side of the Preview, whatever side AppKit chose"));
+        Check(TSDrawerChosenState(drawer) == NSDrawerClosedState, say(@"it does not count as opened by the user"));
+        go(inDrawer); Run(0.5);
+        Check(Out(drawer), say(@"it stays while the pointer is in it"));
+        NSTextView *editor = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 50, 20)];
+        [drawer.itsContent addSubview:editor]; [drawerWindow makeFirstResponder:editor]; drawerWindow.key = YES;
+        go(page); Run(0.5);
+        Check(Out(drawer), say(@"and while its search field is edited"));
+        drawerWindow.key = NO; go(inDrawer); Run(0.1); buttons = 1; go(page); Run(0.5);
+        Check(Out(drawer), say(@"and while a button is held, as when it is resized"));
+        buttons = 0; Run(0.7);
+        Check(drawer.itsState == NSDrawerClosedState, say(@"it goes in once the pointer has left it"));
+
+        drawer.seen = NO; NSUInteger before = drawer.openings;
+        go(atEdge); Run(0.35); go(page); Run(1.0);
+        Check(drawer.openings == before + 1 && !drawer.seen && drawer.itsState == NSDrawerClosedState, say(@"it is not seen at all when the pointer leaves while it opens"));
+
+        go(atEdge); Run(0.7); active = NO; Run(0.6);
+        Check(drawer.itsState == NSDrawerClosedState, say(@"it goes in when another app comes to the front"));
+        active = YES; away();
+        go(atEdge); Run(0.7); [defaults setBool:NO forKey:DrawerAtScreenEdgeKey]; Run(0.6);
+        Check(drawer.itsState == NSDrawerClosedState, say(@"it goes in when the setting is turned off"));
+        [defaults setBool:YES forKey:DrawerAtScreenEdgeKey]; away();
+
+        go(atEdge); Run(0.7);
+        Check(TSDrawerKeepOpen(drawer), say(@"the command keeps it open"));
+        Check(TSDrawerChosenState(drawer) == NSDrawerOpenState, say(@"then it counts as opened by the user"));
+        go(page); Run(0.6);
+        Check(Out(drawer), say(@"kept open it stays when the pointer leaves"));
+        Check(!TSDrawerKeepOpen(drawer), say(@"the next command closes it"));
+        go(atEdge); before = drawer.openings; [drawer close]; Run(1.0);
+        Check(drawer.itsState == NSDrawerClosedState && drawer.openings == before, say(@"closed by the command it does not come back while the pointer stays at the edge"));
+        go(page); go(atEdge); Run(0.7);
+        Check(Out(drawer), say(@"it comes out again once the pointer has left the edge"));
+        go(page); Run(0.3);
+        Check(drawer.itsState == NSDrawerClosingState && TSDrawerKeepOpen(drawer), say(@"the command comes while the drawer goes in"));
+        Run(0.8);
+        Check(Out(drawer) && TSDrawerChosenState(drawer) == NSDrawerOpenState, say(@"then it opens and stays"));
+        [drawer close]; Run(0.5);
+
+        go(atEdge); Run(0.7);
+        Post(NSWindowWillExitFullScreenNotification, window); Run(0.5);
+        Check(drawer.itsState == NSDrawerClosedState, say(@"it goes in when the window leaves full screen"));
+        window.windowed = YES; Post(NSWindowDidExitFullScreenNotification, window);
+        Check(![window.contentView.trackingAreas containsObject:area], say(@"nothing follows the pointer afterwards"));
+        Check(!window.isVisible, say(@"nothing is shown on screen"));
+        [window removeChildWindow:drawerWindow];
+        window.itsDrawers = @[];
+    }
+    if (failures) { printf("%d failed\n", failures); return 1; }
+    printf("PASS: in full screen the drawer follows the pointer at the edge of the screen\n");
+} return 0; }
+'''
+
+with tempfile.TemporaryDirectory(prefix='texshop-drawer-edge-') as tmp:
+    tmp = Path(tmp)
+    (tmp / 'test.m').write_text(program, encoding='utf-8')
+    (tmp / 'TSDrawerAtScreenEdge.m').write_text(source, encoding='utf-8')
+    built = subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa',
+                            '-I', str(root / 'Tests'), *include_args(root), str(tmp / 'test.m'), str(tmp / 'TSDrawerAtScreenEdge.m'),
+                            str(source_file(root, 'TSDocumentWindowGlass.m')), '-o', str(tmp / 'test')], capture_output=True, text=True)
+    if built.returncode:
+        broken('the probe did not compile: ' + built.stderr[-1500:])
+    (tmp / 'home/Library/Preferences').mkdir(parents=True)
+    env = dict(os.environ, HOME=str(tmp / 'home'), CFFIXED_USER_HOME=str(tmp / 'home'), TMPDIR=str(tmp))
+    result = subprocess.run([str(tmp / 'test')], capture_output=True, text=True, timeout=120, env=env)
+    print(result.stdout, end='')
+    if args.mutation:
+        if not require_failed_check(args.mutation, result):
+            sys.exit(f'FAIL: mutation {args.mutation} was not detected')
+        first = next(line.strip() for line in (result.stdout + result.stderr).splitlines() if line.lstrip().startswith('FAIL'))
+        print(f'PASS: detected mutation {args.mutation}: {first}')
+    elif result.returncode:
+        print(result.stderr[-3000:])
+        if not probe_check_failed(result):
+            broken(f'the probe stopped without a failed check (status {result.returncode})')
+        sys.exit('FAIL')

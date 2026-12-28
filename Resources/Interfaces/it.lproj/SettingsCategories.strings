@@ -267,6 +267,7 @@
 "catalog.preview.0.8.title" = "Mostra il numero di pagina nei popup dei collegamenti";
 "catalog.preview.0.10.title" = "Trasforma in collegamenti gli URL, i numeri di telefono ecc. nel testo";
 "catalog.preview.0.7.title" = "Mantieni ingrandimento, vista documento e divisione passando a tutto schermo";
+"catalog.preview.0.12.title" = "A tutto schermo, mostra il cassetto quando il puntatore raggiunge il bordo dello schermo";
 "catalog.preview.0.11.title" = "Font delle annotazioni popup";
 "catalog.preview.1.0.title" = "Direzione delle pagine";
 "catalog.preview.1.1.title" = "Mostra la prima pagina da sola come copertina";

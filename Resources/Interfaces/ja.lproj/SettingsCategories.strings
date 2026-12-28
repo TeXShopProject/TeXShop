@@ -267,6 +267,7 @@
 "catalog.preview.0.8.title" = "リンク先のポップアップにページ番号を表示";
 "catalog.preview.0.10.title" = "文中のURLや電話番号などをリンクにする";
 "catalog.preview.0.7.title" = "フルスクリーンにするとき、倍率・ページレイアウト・分割状態を保つ";
+"catalog.preview.0.12.title" = "フルスクリーンで、ポインタを画面の端に移動するとドロワーを表示";
 "catalog.preview.0.11.title" = "ポップアップ注釈のフォント";
 "catalog.preview.1.0.title" = "ページの方向";
 "catalog.preview.1.1.title" = "先頭ページを表紙として単独表示";

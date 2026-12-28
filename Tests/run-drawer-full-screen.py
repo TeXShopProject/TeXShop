@@ -16,8 +16,8 @@ from mutation_outcome import broken, probe_check_failed, replace_counted, requir
 from source_tree import include_args, source_file
 
 MUTATIONS = {
-    'beside-the-window': ('    frame.origin.x = drawer.edge == NSMaxXEdge ? NSMaxX(window.frame) - NSWidth(old) : NSMinX(window.frame);\n', ''),
-    'right-side-only': ('drawer.edge == NSMaxXEdge ? NSMaxX(window.frame) - NSWidth(old) : NSMinX(window.frame);', 'NSMaxX(window.frame) - NSWidth(old);'),
+    'beside-the-window': ('    frame.origin.x = TSDrawerShownEdge(drawer) == NSMaxXEdge ? NSMaxX(window.frame) - NSWidth(old) : NSMinX(window.frame);\n', ''),
+    'right-side-only': ('TSDrawerShownEdge(drawer) == NSMaxXEdge ? NSMaxX(window.frame) - NSWidth(old) : NSMinX(window.frame);', 'NSMaxX(window.frame) - NSWidth(old);'),
     'over-the-toolbar': ('TSFullScreenToolbarBottom(window, drawerWindow) - NSMinY(window.frame)', 'NSHeight(window.frame)'),
     'any-child-is-the-toolbar': (' && NSWidth(child.frame) >= NSWidth(window.frame) &&', ' &&'),
     'hidden-toolbar-counts': (' && child.alphaValue > 0', ''),

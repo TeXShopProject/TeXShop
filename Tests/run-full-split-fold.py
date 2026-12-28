@@ -299,6 +299,9 @@ program = r'''
 #import "TSFullSplitDivider.h"
 #import "globals.h"
 #import "TSPreviewPanePlace.h"
+// The drawer that follows the pointer has a test of its own (run-drawer-at-screen-edge.py).
+#define TSDocumentWindowPlaceDrawers(window) ((void)0)
+#define TSDrawerSideRefresh(drawer) ((void)0)
 static int failures;
 static void Check(BOOL ok, NSString *name) { if (!ok) { printf("FAIL: %s\n", name.UTF8String); failures++; } }
 

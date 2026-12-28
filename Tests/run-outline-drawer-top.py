@@ -65,6 +65,8 @@ program = r'''
 #import <PDFKit/PDFKit.h>
 #import "TSOutlineExpansion.h"
 #import "TestAppKitIsolation.h"
+// The drawer that follows the pointer has a test of its own (run-drawer-at-screen-edge.py).
+static BOOL TSDrawerKeepOpen(id drawer) { (void)drawer; return NO; }
 #define SUD [NSUserDefaults standardUserDefaults]
 NSString *UseOutlineKey = @"UseOutline";
 

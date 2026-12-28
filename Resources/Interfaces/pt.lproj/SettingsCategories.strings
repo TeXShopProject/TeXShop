@@ -267,6 +267,7 @@
 "catalog.preview.0.8.title" = "Mostrar o número da página nos pop-ups de links";
 "catalog.preview.0.10.title" = "Transformar em links os URLs, números de telefone etc. no texto";
 "catalog.preview.0.7.title" = "Manter a ampliação, o formato de visualização e a divisão ao entrar em tela cheia";
+"catalog.preview.0.12.title" = "Em tela cheia, mostrar a gaveta ao mover o ponteiro para a borda da tela";
 "catalog.preview.0.11.title" = "Fonte dos comentários";
 "catalog.preview.1.0.title" = "Direção das páginas";
 "catalog.preview.1.1.title" = "Mostrar a primeira página sozinha como capa";

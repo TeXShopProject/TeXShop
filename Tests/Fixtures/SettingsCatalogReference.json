@@ -1579,6 +1579,13 @@
        ]
       },
       {
+       "kind": "switch",
+       "title": "フルスクリーンで、ポインタを画面の端に移動するとドロワーを表示",
+       "src": [
+        "new:preview-drawer-at-screen-edge"
+       ]
+      },
+      {
        "kind": "font",
        "title": "ポップアップ注釈のフォント",
        "value": "San Francisco 15",

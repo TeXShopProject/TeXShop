@@ -2247,6 +2247,12 @@ A tag of 0 means don't save the window position, a tag of 1 to save the setting.
     [SUD setBool:sender.state == NSControlStateValueOn forKey:PreviewDetectedLinksKey];
 }
 
+// Whether the drawer comes out in full screen when the pointer moves to the edge of the screen (#122).
+- (IBAction)drawerAtScreenEdgeChanged:(NSButton *)sender
+{
+    [SUD setBool:sender.state == NSControlStateValueOn forKey:DrawerAtScreenEdgeKey];
+}
+
 - (IBAction)sourceAndPreviewInSameWindowChanged:sender
 {
     NSInteger myTag = [sender tag];

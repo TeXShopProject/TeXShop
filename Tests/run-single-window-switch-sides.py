@@ -49,6 +49,9 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "TSFullSplitDivider.h"
+// The drawer that follows the pointer has a test of its own (run-drawer-at-screen-edge.py).
+#define TSDocumentWindowPlaceDrawers(window) ((void)0)
+#define TSDrawerSideRefresh(drawer) ((void)0)
 static NSUserDefaults *defaults;
 #define SUD defaults
 static NSString *SwitchSidesKey = @"SwitchSides";

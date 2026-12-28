@@ -136,7 +136,7 @@ parser.add_argument('--widths', action='store_true')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 names = ['TSAnnotationBar.h', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.h', 'TSAnnotationTextPopover.m',
-         'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.h', 'TSDocumentWindowGlass.m', 'TSPreviewPanePlace.h',
+         'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.h', 'TSDocumentWindowGlass.m', 'TSDrawerPlace.h', 'TSPreviewPanePlace.h',
          'TSPreviewScrollerKeeper.h', 'TSPreviewScrollerKeeper.m', 'TSPageBoxGeometry.h', 'TSAnnotationGuard.h', 'TSAnnotationGuard.m',
          'TSAnnotationHistory.h', 'TSAnnotationHistory.m', 'TSExternalPDFReload.h']
 text = {n: source_file(root, n).read_text(encoding='utf-8') for n in names}

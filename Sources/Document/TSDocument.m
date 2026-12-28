@@ -2,6 +2,7 @@
 #import "TSSearchPath.h"
 #import "TSSpecialInsertion.h"
 #import "TSDrawerSide.h"
+#import "TSDrawerPlace.h"
 #import "TSSavedFrame.h"
 #import "TSFontSupport.h"
 #import "TSSourceStatusBar.h"
@@ -1135,7 +1136,7 @@ static void TSDocumentLetGo(void *context)
     // but neither orders it out.
     [coder encodeBool:(! skipTextWindow && ! useFullSplitWindow && PDFfromKit && ! self.pdfKitWindow.orderedIn)
                forKey:@"TSPreviewClosed"];
-    [coder encodeInteger:[myDrawer state] forKey:@"TeXShopDrawerState"];
+    [coder encodeInteger:TSDrawerChosenState(myDrawer) forKey:@"TeXShopDrawerState"];
     // The display format, magnification, split and place of the Preview (#71).
     if (! skipTextWindow)
         [self.pdfKitWindow encodePreviewStateWithCoder: coder];
@@ -13540,6 +13541,9 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
     [self keepSidesInFullSplitToolbar];
     [self.pdfKitWindow placeSplitViewForToolbar];
     [self annotationBarFollowWindowChange];
+    // In full screen the drawer goes to the side of the Preview.
+    TSDocumentWindowPlaceDrawers(fullSplitWindow);
+    TSDrawerSideRefresh(myDrawer);
     if ([focus isKindOfClass: [NSView class]] && [(NSView *)focus window] == fullSplitWindow)
         [fullSplitWindow makeFirstResponder: focus];
 }

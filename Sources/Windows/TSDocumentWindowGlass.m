@@ -4,6 +4,7 @@
  */
 
 #import "TSDocumentWindowGlass.h"
+#import "TSDrawerPlace.h"
 #import <objc/runtime.h>
 
 static const void *TSDrawerBaseOffsetKey = &TSDrawerBaseOffsetKey;
@@ -156,7 +157,7 @@ static CGFloat TSHiddenTopBand(NSWindow *window)
     if (!drawerWindow || !window || self.hidden)
         return;
     [NSCursor.resizeLeftRightCursor set];
-    BOOL right = drawer.edge == NSMaxXEdge;
+    BOOL right = TSDrawerShownEdge(drawer) == NSMaxXEdge;
     CGFloat moved = [drawerWindow convertPointToScreen:event.locationInWindow].x - startX;
     CGFloat border = NSWidth(drawerWindow.frame) - NSWidth(drawer.contentView.frame);
     CGFloat least = drawer.minContentSize.width + border;
@@ -188,7 +189,7 @@ static void TSShowDrawerWidthHandle(NSDrawer *drawer)
     }
     if (handle.superview != around)
         [around addSubview:handle positioned:NSWindowAbove relativeTo:nil];
-    BOOL right = drawer.edge == NSMaxXEdge;
+    BOOL right = TSDrawerShownEdge(drawer) == NSMaxXEdge;
     CGFloat inner = right ? NSMinX(content.frame) : NSMaxX(content.frame);
     handle.frame = NSMakeRect(right ? 0 : inner, 0, right ? inner : NSWidth(around.bounds) - inner, NSHeight(around.bounds));
     handle.autoresizingMask = NSViewHeightSizable | (right ? NSViewMaxXMargin : NSViewMinXMargin);
@@ -239,7 +240,8 @@ static BOOL TSDrawerLiesOverWindow(NSDrawer *drawer)
     if (!(window.styleMask & NSWindowStyleMaskFullScreen) || !objc_getAssociatedObject(window, TSPreparedWindowKey) ||
         objc_getAssociatedObject(window, TSLeavingFullScreenKey))
         return NO;
-    return drawer.edge == NSMinXEdge || drawer.edge == NSMaxXEdge;
+    NSRectEdge edge = TSDrawerShownEdge(drawer);
+    return edge == NSMinXEdge || edge == NSMaxXEdge;
 }
 
 // The bottom of the toolbar in full screen, which is a child window as wide as the window. It stays above the
@@ -271,7 +273,7 @@ static void TSPlaceDrawerOverWindow(NSDrawer *drawer)
         return;
     TSShowDrawerWidthHandle(drawer);
     NSRect old = drawerWindow.frame, frame = old;
-    frame.origin.x = drawer.edge == NSMaxXEdge ? NSMaxX(window.frame) - NSWidth(old) : NSMinX(window.frame);
+    frame.origin.x = TSDrawerShownEdge(drawer) == NSMaxXEdge ? NSMaxX(window.frame) - NSWidth(old) : NSMinX(window.frame);
     frame.origin.y = NSMinY(window.frame);
     frame.size.height = TSFullScreenToolbarBottom(window, drawerWindow) - NSMinY(window.frame);
     if (NSEqualRects(frame, old))

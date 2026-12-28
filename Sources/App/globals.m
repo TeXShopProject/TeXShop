@@ -145,6 +145,7 @@ NSString *LeftRightArrowsAlwaysPageKey = @"LeftRightArrowsAlwaysPage";
 NSString *KeepPreviewDisplayInFullScreenKey = @"KeepPreviewDisplayInFullScreen";
 NSString *LinkPopupPageLabelKey = @"LinkPopupPageLabel"; // NO or YES
 NSString *PreviewDetectedLinksKey = @"PreviewDetectedLinks"; // NO or YES
+NSString *DrawerAtScreenEdgeKey = @"DrawerAtScreenEdge"; // NO or YES
 NSString *RedConsoleAfterErrorKey = @"RedConsoleAfterError"; // NO or YES
 NSString *PreviewDrawerOpenKey = @"PreviewDrawerOpen"; // NO or YES
 NSString *ConTeXtTagsKey = @"ConTeXtTags"; // NO or YES

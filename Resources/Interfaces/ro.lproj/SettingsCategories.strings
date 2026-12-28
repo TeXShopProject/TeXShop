@@ -267,6 +267,7 @@
 "catalog.preview.0.8.title" = "Afișați numărul paginii în ferestrele pop-up ale linkurilor";
 "catalog.preview.0.10.title" = "Transformați în linkuri adresele URL, numerele de telefon etc. din text";
 "catalog.preview.0.7.title" = "Păstrați mărirea, formatul de afișare și scindarea la trecerea pe tot ecranul";
+"catalog.preview.0.12.title" = "Pe tot ecranul, afișați sertarul când cursorul ajunge la marginea ecranului";
 "catalog.preview.0.11.title" = "Fontul adnotărilor pop-up";
 "catalog.preview.1.0.title" = "Direcția paginilor";
 "catalog.preview.1.1.title" = "Afișați prima pagină separat, ca o copertă";

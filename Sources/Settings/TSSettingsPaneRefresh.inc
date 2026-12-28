@@ -190,6 +190,7 @@
     [_linkPopupPageLabelButton setState:[defaults boolForKey:LinkPopupPageLabelKey] ? NSControlStateValueOn : NSControlStateValueOff];
     [self updateNoteFontTextField];
     self.detectedLinksButton.state = [defaults boolForKey:PreviewDetectedLinksKey] ? NSControlStateValueOn : NSControlStateValueOff;
+    self.drawerAtScreenEdgeButton.state = [defaults boolForKey:DrawerAtScreenEdgeKey] ? NSControlStateValueOn : NSControlStateValueOff;
     magnification = [defaults floatForKey:PdfMagnificationKey];
     mag = round(magnification * 100.0);
     myNumber = [NSNumber numberWithInteger:mag];

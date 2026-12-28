@@ -171,6 +171,7 @@ program = r'''
 #import "TSOutlineExpansion.h"
 #import "TSLinkPreviewGeometry.h"
 #import "globals.h"
+#import "TSDrawerPlace.h"
 
 @interface TestBar : NSObject
 @property (strong) NSWindow *attachedWindow;
