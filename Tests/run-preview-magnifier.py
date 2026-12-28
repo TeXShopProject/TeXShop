@@ -60,7 +60,6 @@ program = r'''
 #import "TSMagnifyingGlass.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewPageBox.h"
-#define NSAppKitVersionNumber10_10_Max 1349
 static TSMemoryDefaults *defaults;
 #define SUD defaults
 // The document of a part: no page box outlines here (run-preview-page-box.py).
@@ -299,7 +298,7 @@ with tempfile.TemporaryDirectory(prefix='TeXShop-preview-magnifier-') as tmp:
         'CFBundleExecutable': 'MagnifierTest', 'CFBundlePackageType': 'APPL', 'LSUIElement': True}))
     (tmp/'Test.m').write_text(program)
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fmodules', '-w', *include_args(root), '-I'+str(root/'Tests'),
-                    '-framework', 'Cocoa', '-framework', 'Quartz', str(tmp/'Test.m'), str(root/'Sources/Preview/OverView.m'),
+                    '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'Quartz', str(tmp/'Test.m'), str(root/'Sources/Preview/OverView.m'),
                     str(root/'Tests/PageBoxOutlineStubs.m'), str(root/'Tests/LinkPreviewViewStub.m'),
                     str(root/'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(mac/'MagnifierTest')], check=True)
     home = tmp/'Home'; (home/'Library/Preferences').mkdir(parents=True)

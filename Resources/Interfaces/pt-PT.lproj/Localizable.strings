@@ -33,9 +33,6 @@
 "Copy Format" = "Formato de cópia";// mitsu 1.29b
 "Autocompletion" = "Expressão associada";
 "Completion" = "Conclusão";
-"Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@" = "Caminho: %@\nTamanho: %d bytes\nData de criação: %@\nData de modificação: %@";
-"Info: %@" = "Informação: %@";
-"%@\n\nCharacters: %d" = "%@\n\nCaracteres: %d";
 "Currently open files retain their old encoding." = "Os ficheiros abertos mantêm a codificação anterior.";
 "Drag && Drop" = "Arrastar && largar";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Instale a versão mais recente do TeX Live ou do MacTeX. Depois, em Definições > Composição, escolha um perfil em “Perfil do motor” e, em seguida, escolha “Detetar caminhos”.";

@@ -41,7 +41,6 @@ program = r'''
 #define XMLINDEX 42
 #define EncodingMenuInSaveDialogKey @"EncodingMenuInSaveDialog"
 #define UseOldHeadingCommandsKey @"UseOldHeadingCommands"
-static BOOL atLeastHighSierra = YES;
 // In-memory stand-in for the user defaults: nothing is written to disk.
 @interface FakeDefaults : NSObject
 - (BOOL)boolForKey:(NSString *)key;

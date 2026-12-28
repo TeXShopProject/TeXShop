@@ -102,8 +102,6 @@ program = r'''
 #import "TestAppKitIsolation.h"
 #import "TSPreviewLayout.h"
 #import "TSPreviewAppearance.h"
-#define MITSU_PDF 1
-static BOOL atLeastMonterey = YES;
 CONSTANTS
 @interface HistoryView : NSObject
 @property NSMutableArray *log;

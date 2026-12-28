@@ -385,7 +385,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-preview-under-toolbar-') as dir
     temp = Path(directory)
     (temp / 'test.m').write_text(program)
     (temp / 'TSDocumentWindowGlass.m').write_text(glass_source, encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'PDFKit', *include_args(root), '-I' + str(root / 'Tests'),
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'PDFKit', *include_args(root), '-I' + str(root / 'Tests'),
                     str(temp / 'test.m'), str(temp / 'TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], check=True)
     home = temp / 'home'; (home / 'Library/Preferences').mkdir(parents=True)
     result = subprocess.run([str(temp / 'test')], env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)),

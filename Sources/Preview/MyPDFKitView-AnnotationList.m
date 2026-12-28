@@ -8,6 +8,7 @@
  */
 
 #import "MyPDFKitView.h"
+#import "TSDrawerAtScreenEdge.h"
 #import "TSDocument.h"
 #import "TSAnnotationListViewController.h"
 #import "TSPreviewDrawerPanes.h"
@@ -121,6 +122,7 @@ NS_ASSUME_NONNULL_BEGIN
         [self showSyncResult:[self area:annotation.bounds onPage:page withRoomAbove:room] onPage:page];
     }
     [self flashArea:annotation.bounds onPage:page];
+    TSDrawerGiveKeysTo(self);
 }
 
 // The area grown upward on the screen by so many points, also on a turned page.

@@ -22,7 +22,6 @@
  *
  */
 
-#import "UseMitsu.h"
 
 #import "TSWindowManager.h"
 #import "globals.h"

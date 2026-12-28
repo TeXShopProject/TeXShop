@@ -22,9 +22,6 @@
  *
  */
 
-#import "UseMitsu.h"
-#import "UseSparkle.h"
-
 #import <AppKit/AppKit.h>
 #import "TSSettingsCategory.h"
 
@@ -258,6 +255,8 @@
 @property (strong) NSPopUpButton *previewAppearancePopup;
 // Display and Navigation in Preview: links that PDFKit makes of what it finds in the text (Issue #120).
 @property (strong) NSButton *detectedLinksButton;
+// The drawer comes out at the edge of the screen in full screen (Issue #122).
+@property (strong) NSButton *drawerAtScreenEdgeButton;
 // The font of notes in Preview, and their colors in the themes (Issue #123).
 @property (strong) NSTextField *noteFontTextField;
 @property (strong) NSButton *noteFontDefaultButton;
@@ -350,6 +349,7 @@
 - (IBAction)fullScreenKeepsDisplayChanged:(NSButton *)sender;
 - (IBAction)linkPopupPageLabelChanged:(NSButton *)sender;
 - (IBAction)detectedLinksChanged:(NSButton *)sender;
+- (IBAction)drawerAtScreenEdgeChanged:(NSButton *)sender;
 - (IBAction)changeNoteFont:(NSButton *)sender;
 - (IBAction)restoreDefaultNoteFont:(NSButton *)sender;
 - (IBAction)dictionaryPressed: sender;
@@ -385,10 +385,6 @@
 - (IBAction)sourceAndPreviewInSameWindowChanged:sender;
 - (IBAction)sourceOnLeftChanged:sender;
 
-
-
-
-#ifdef MITSU_PDF
 - (IBAction)pageStyleChanged:sender; // mitsu 1.29 (O)
 - (IBAction)resizeOptionChanged:sender; // mitsu 1.29 (O)
 - (IBAction)imageCopyTypeChanged:sender; // mitsu 1.29 (O)
@@ -396,7 +392,6 @@
 - (IBAction)mouseModeChanged:sender; // mitsu 1.29 (O)
 - (IBAction)colorMapChanged:sender; // mitsu 1.29 (O)
 - (IBAction)colorParam1Changed:sender; // mitsu 1.29 (O)
-#endif
 
 - (IBAction)applyEngineProfile:(id)sender;
 

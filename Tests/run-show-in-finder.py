@@ -4,8 +4,7 @@
 - The MainMenu of every language has File › Show in Finder right after Revert to Saved, with the
   identifier TSShortcut.showInFinder:.0, no key, sent along the responder chain, and the title of
   the toolbar item.
-- The source window, the Preview window and the single window offer the toolbar item (with and
-  without the Sharing item); no default set has it, and the single window keeps it on the source's
+- The source window, the Preview window and the single window offer the toolbar item; no default set has it, and the single window keeps it on the source's
   side. Its image is the Finder's symbol, or a folder where macOS has no Finder symbol; its tool tip
   is its name.
 - The source window shows the source, the Preview window its PDF (a picture's window the picture),
@@ -59,7 +58,7 @@ MUTATIONS = {
     # The toolbar item of the Preview selects the source.
     'toolbar-preview': ('	if ([toolbarID isEqual: kPDFKitToolbarIdentifier])\n		return TSFinderFilesPreview;\n', ''),
     # The Preview window does not offer the item.
-    'preview-missing': ('                    kToolsKKTID,\n                    kShowInFinderTID,\n', '                    kToolsKKTID,\n'),
+    'preview-missing': ('                kToolsKKTID,\n                kShowInFinderTID,\n', '                kToolsKKTID,\n'),
     # File › Show in Finder reaches Multiple Replace, which makes and selects the folder of its sets.
     'replace-reached': ('- (void)showSetsInFinder:(id)sender', '- (void)showInFinder:(id)sender'),
     # Old positions count the new item.
@@ -128,9 +127,8 @@ for name, start, end in [('source window', 'if ([toolbarID isEqual:kSourceToolba
                          ('Preview window', 'if ([toolbarID isEqual:kPDFKitToolbarIdentifier])', 'if ([toolbarID isEqual:kFullWindowToolbarIdentifier])'),
                          ('single window', 'if ([toolbarID isEqual:kFullWindowToolbarIdentifier])', 'if ([toolbarID isEqual:kHtmlWindowToolbarIdentifier])')]:
     i = allowed.index(start)
-    lists = allowed[i:allowed.index(end, i)].split('nil]')[:2]
-    if not all('kShowInFinderTID' in l for l in lists):
-        fail(f'the {name} offers Show in Finder with and without the Sharing item')
+    if 'kShowInFinderTID' not in allowed[i:allowed.index(end, i)].split('nil]')[0]:
+        fail(f'the {name} offers Show in Finder')
 image = allowed[allowed.index('if ([toolbarID isEqual:kPDFToolbarIdentifier])'):].split('\n')[1]
 if 'kShowInFinderTID' in image:
     fail('the window of a picture keeps its own toolbar')

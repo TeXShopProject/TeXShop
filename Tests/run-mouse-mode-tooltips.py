@@ -44,11 +44,11 @@ for ident, outlet in (('kMouseModeKKTID', 'mouseModeMatrixKK'), ('skMouseModeTID
 assert item_for.count('makeMouseModeItemWithItemIdentifier') == 2
 
 if args.mutation == 'no-segment-tips':
-    old = '                [mySegmentedControl setToolTip: NSLocalizedStringFromTable(toolTipKeys[segment], @"ToolbarItems", nil)\n                                    forSegment: segment];'
+    old = '        [mySegmentedControl setToolTip: NSLocalizedStringFromTable(toolTipKeys[segment], @"ToolbarItems", nil)\n                            forSegment: segment];'
     assert methods.count(old) == 1
-    methods = methods.replace(old, '                ;')
+    methods = methods.replace(old, '        ;')
 elif args.mutation == 'keep-item-tip':
-    old = '            theToolbarItem.toolTip = nil;'
+    old = '    theToolbarItem.toolTip = nil;'
     assert methods.count(old) == 1
     methods = methods.replace(old, '')
 elif args.mutation == 'same-key':
@@ -61,9 +61,7 @@ program = r'''
 #import "TestAppKitIsolation.h"
 #import "TSPreviewLayout.h"
 #import "TSPreviewAppearance.h"
-#define MITSU_PDF 1
 #define SUD [NSUserDefaults standardUserDefaults]
-static BOOL atLeastMonterey = YES;
 static NSString *PdfKitMouseModeKey = @"PdfKitMouseMode";
 CONSTANTS
 // The Mouse Mode item marks the tool of the Preview (#71): no Preview window here, so the

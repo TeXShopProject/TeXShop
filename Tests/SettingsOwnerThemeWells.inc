@@ -12,7 +12,7 @@ static void CheckOwnerThemeWells(TSPreferences *owner,TSSettingsWindowController
     NSArray *outlets=@[@"markerParenColorWell",@"markerCurlyColorWell",@"markerSquareColorWell",@"explFunctionColorWell",@"explVariableColorWell",@"explIntenseFunctionColorWell",@"explIntenseVariableColorWell",@"explmykeyColorWell",@"explmykeyArgumentColorWell",@"explmsgColorWell"];
     SEL actions[]={@selector(markerParenColorChanged:),@selector(markerCurlyColorChanged:),@selector(markerSquareColorChanged:),@selector(explFunctionColorChanged:),@selector(explVariableColorChanged:),@selector(explIntenseFunctionColorChanged:),@selector(explIntenseVariableColorChanged:),@selector(explmykeyColorChanged:),@selector(explmykeyArgumentColorChanged:),@selector(explmsgColorChanged:)};
     NSDictionary *savedEditing=[owner valueForKey:@"EditingColors"],*savedLast=[owner valueForKey:@"lastSavedEditingColors"],*savedLite=liteColors,*savedDark=darkColors;
-    NSAppearance *savedAppearance=shell.window.appearance;BOOL savedMojave=atLeastMojave;atLeastMojave=YES;
+    NSAppearance *savedAppearance=shell.window.appearance;
     NSMutableDictionary *decoy=[base mutableCopy];for(NSString *key in keys)decoy[key]=@[@0.4,@0.4,@0.9,@1];liteColors=darkColors=decoy;
     [owner setValue:nil forKey:@"lastSavedEditingColors"]; // persistence boundary is exercised by theme-store tests
     Method keyMethod=class_getInstanceMethod(NSWindow.class,@selector(isKeyWindow)),panelMethod=class_getClassMethod(NSColorPanel.class,@selector(sharedColorPanelExists));
@@ -79,7 +79,7 @@ static void CheckOwnerThemeWells(TSPreferences *owner,TSSettingsWindowController
         Check(cursor==nil || !cursor.supportsAlpha,@"Block cursor color offers no opacity");
     }
     method_setImplementation(keyMethod,oldKey);method_setImplementation(panelMethod,oldPanel);navigationTestWindow=nil;
-    liteColors=savedLite;darkColors=savedDark;atLeastMojave=savedMojave;shell.window.appearance=savedAppearance;
+    liteColors=savedLite;darkColors=savedDark;shell.window.appearance=savedAppearance;
     [owner setValue:savedEditing forKey:@"EditingColors"];[owner setValue:savedLast forKey:@"lastSavedEditingColors"];[owner FillInColorWells];
     puts("PASS: real theme wells/actions, ten keys, three fallback variants, two appearances, inherited markers");
 }

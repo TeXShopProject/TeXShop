@@ -148,11 +148,9 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
 {
     BOOL withDarkColors;
     
-#ifdef MOJAVEORHIGHER
-    if ((atLeastMojave) && (_prefsWindow.effectiveAppearance.name == NSAppearanceNameDarkAqua))
+    if (_prefsWindow.effectiveAppearance.name == NSAppearanceNameDarkAqua)
         withDarkColors = YES;
     else
-#endif
         withDarkColors = NO;
     
     return [[TSColorSupport sharedInstance] colorForKey: theKey fromDictionary: EditingColors isWindowDark: withDarkColors];
@@ -163,9 +161,7 @@ static NSString *TSThemeTitle(NSString *title) { return title.precomposedStringW
 - (NSColor *)editingOpaqueColorForKey: (NSString *)theKey
 {
     BOOL withDarkColors = NO;
-#ifdef MOJAVEORHIGHER
-    withDarkColors = (atLeastMojave) && (_prefsWindow.effectiveAppearance.name == NSAppearanceNameDarkAqua);
-#endif
+    withDarkColors = _prefsWindow.effectiveAppearance.name == NSAppearanceNameDarkAqua;
     return [[TSColorSupport sharedInstance] opaqueColorForKey: theKey fromDictionary: EditingColors isWindowDark: withDarkColors];
 }
 

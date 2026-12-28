@@ -83,7 +83,7 @@ item_for = production_method(toolbar, '- (NSToolbarItem *) toolbar: (NSToolbar *
 check(item_for.rstrip().endswith('return nil;\n}'), 'Unknown saved identifiers get no item')
 allowed = production_method(toolbar, '- (NSArray *) toolbarAllowedItemIdentifiers: (NSToolbar *) toolbar {')
 defaults = production_method(toolbar, '- (NSArray *) toolbarDefaultItemIdentifiers: (NSToolbar *) toolbar {')
-check(len(re.findall(r'\bkTagsTID,', allowed)) == 2 and len(re.findall(r'\bskLabelsTID,', allowed)) == 2 and 'Update' not in allowed,
+check(len(re.findall(r'\bkTagsTID,', allowed)) == 1 and len(re.findall(r'\bskLabelsTID,', allowed)) == 1 and 'Update' not in allowed,
       'Allowed items keep Tags and Labels without Update')
 check('Update' not in defaults, 'Default toolbars have no Update')
 # After loading, the menus are filled once, as the Update button did; the command is internal now.
@@ -144,7 +144,6 @@ program = r'''
 #define SUD [NSUserDefaults standardUserDefaults]
 static NSString *UseNewTagsAndLabelsKey = @"UseNewTagsAndLabels";
 static NSString *TagMenuInMenuBarKey = @"TagMenuInMenuBar";
-static BOOL atLeastMonterey = YES;
 static int failures;
 static void Check(BOOL ok, NSString *what) {
     if (!ok) failures++;

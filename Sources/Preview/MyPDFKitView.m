@@ -48,6 +48,7 @@
 
 #import "MyPDFKitView.h"
 #import "TSDrawerSide.h"
+#import "TSDrawerAtScreenEdge.h"
 #import "TSPreviewDrawerPanes.h"
 #import "TSPreviewPageBox.h"
 #import "TSAnnotationGuard.h"
@@ -88,8 +89,6 @@
 
 #define NUMBER_OF_SOURCE_FILES	60
 
-#define NSAppKitVersionNumber10_9 1265
-#define NSAppKitVersionNumber10_10_Max 1349
 
 
 
@@ -1028,9 +1027,7 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
    
     // changed by Terada (from this line): Remove snapshot overlays when reinitializing after an invalid PDF.
     [self.myHideView1 removeFromSuperview];
-    [self.myHideView2 removeFromSuperview];
     self.myHideView1 = nil;
-    self.myHideView2 = nil;
     // changed by Terada (until this line)
     
     self.oldUsed = NO;
@@ -1279,7 +1276,7 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
     NSRect          visibleRect;
     
     
-    if ((floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_10_Max) || (! [self.myDocument externalEditor]))
+    if (! [self.myDocument externalEditor])
         NSDisableScreenUpdates();
 	
 	self.sourceFiles = nil;
@@ -1326,7 +1323,7 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
     // either set page 
     
     [self setupOutline];
-    if ((floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_10_Max) || ( ! [self.myDocument externalEditor]))
+    if (! [self.myDocument externalEditor])
         NSEnableScreenUpdates();
 	
    
@@ -1472,7 +1469,7 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
     
 //	 [[self window] disableFlushWindow];
     
-    if ((floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_10_Max) || (! [self.myDocument externalEditor]))
+    if (! [self.myDocument externalEditor])
         NSDisableScreenUpdates();
 
 	[self cleanupMarquee: YES];
@@ -1517,8 +1514,7 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
 		_searchResults = NULL;
 	}
     
-   if ((atLeastHighSierra) && self.PDFFlashFix && (self.myHideView1 == nil))
-// if ((atLeastHighSierra) && self.PDFFlashFix && (self.myHideView1 == nil) && ((pageStyle == PDF_MULTI_PAGE_STYLE) || (pageStyle == PDF_DOUBLE_MULTI_PAGE_STYLE)))
+   if (self.PDFFlashFix && (self.myHideView1 == nil))
     {
         NSView *myView;
         
@@ -1560,17 +1556,8 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
  //       break;
  //   }
  
-     if (atLeastMojave)
-     {
-         myView = [[self window] contentView];
-         myImage = [self screenCacheImageForView: myView];
-     }
-
-    else
-    {
-        myView = [[self documentView] enclosingScrollView];
-        myImage = [self screenCacheImageForView: myView];
-    }
+     myView = [[self window] contentView];
+     myImage = [self screenCacheImageForView: myView];
 
  //     else
  //     {
@@ -1721,14 +1708,13 @@ static NSInteger TSQuarterTurns(NSInteger degrees)
 
 	//[[self window] enableFlushWindow];
 //    [self display];
-    if ((floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_10_Max) || ( ! [self.myDocument externalEditor]))
+    if (! [self.myDocument externalEditor])
         NSEnableScreenUpdates();
     
     
 //	[self display]; //this is needed outside disableFlushWindow when the user does not bring the window forward
  
-if ((atLeastHighSierra) && (self.PDFFlashFix))
-// if ((atLeastHighSierra) && self.PDFFlashFix && ((pageStyle == PDF_MULTI_PAGE_STYLE) || (pageStyle == PDF_DOUBLE_MULTI_PAGE_STYLE)))
+if (self.PDFFlashFix)
     {
             [NSTimer scheduledTimerWithTimeInterval:self.PDFFlashDelay
                                               target:self
@@ -1761,7 +1747,7 @@ if ((atLeastHighSierra) && (self.PDFFlashFix))
     BOOL                visibleRectExists;
 
     
-    if ((floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_10_Max) || (! [self.myDocument externalEditor]))
+    if (! [self.myDocument externalEditor])
         NSDisableScreenUpdates();
 
     [self cleanupMarquee: YES];
@@ -1797,23 +1783,14 @@ if ((atLeastHighSierra) && (self.PDFFlashFix))
         _searchResults = NULL;
     }
     
-   if ((atLeastHighSierra) && self.PDFFlashFix && (self.myHideView1 == nil))
+   if (self.PDFFlashFix && (self.myHideView1 == nil))
     {
         NSView *myView;
         
          NSImage *myImage;
       
-        if (atLeastMojave)
-        {
-            myView = [[self window] contentView];
-            myImage = [self screenCacheImageForView: myView];
-        }
-
-        else
-        {
-            myView = [[self documentView] enclosingScrollView];
-            myImage = [self screenCacheImageForView: myView];
-        }
+        myView = [[self window] contentView];
+        myImage = [self screenCacheImageForView: myView];
         
         sizeRect = [myView bounds];
        
@@ -1886,10 +1863,6 @@ if ((atLeastHighSierra) && (self.PDFFlashFix))
            
            [[self documentView] scrollRectToVisible: visibleRect];
            
-           // fixingPage = [self currentPage];
-           // fixingindex = [[self document] indexForPage: fixingPage];
-           // [self fixPageChanges: fixingindex];
-           
        }
        else if (! visibleRectExists)
        {
@@ -1913,11 +1886,11 @@ if ((atLeastHighSierra) && (self.PDFFlashFix))
    
  
     
-    if ((floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_10_Max) || ( ! [self.myDocument externalEditor]))
+    if (! [self.myDocument externalEditor])
         NSEnableScreenUpdates();
     
     
-if ((atLeastHighSierra) && (self.PDFFlashFix))
+if (self.PDFFlashFix)
     {
             [NSTimer scheduledTimerWithTimeInterval:self.PDFFlashDelay
                                               target:self
@@ -2096,7 +2069,7 @@ In March, 2024, an important bug surfaced in the previous routine. The routine b
 
     
     
-    if ((floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_10_Max) || (! [self.myDocument externalEditor]))
+    if (! [self.myDocument externalEditor])
         NSDisableScreenUpdates();
 
     [self cleanupMarquee: YES];
@@ -2141,23 +2114,14 @@ In March, 2024, an important bug surfaced in the previous routine. The routine b
     
    // A closed Preview shows nothing on the screen to cover the reload with; its picture of the
    // screen would cover the PDF for a moment once the window is shown (#70).
-   if ((atLeastHighSierra) && self.PDFFlashFix && (self.myHideView1 == nil) && [[self window] isVisible])
+   if (self.PDFFlashFix && (self.myHideView1 == nil) && [[self window] isVisible])
     {
         NSView *myView;
         
          NSImage *myImage;
       
-        if (atLeastMojave)
-        {
-            myView = [[self window] contentView];
-            myImage = [self screenCacheImageForView: myView];
-        }
-
-        else
-        {
-            myView = [[self documentView] enclosingScrollView];
-            myImage = [self screenCacheImageForView: myView];
-        }
+        myView = [[self window] contentView];
+        myImage = [self screenCacheImageForView: myView];
         
         sizeRect = [myView bounds];
        
@@ -2267,11 +2231,11 @@ In March, 2024, an important bug surfaced in the previous routine. The routine b
     
     
    
-    if ((floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_10_Max) || ( ! [self.myDocument externalEditor]))
+    if (! [self.myDocument externalEditor])
         NSEnableScreenUpdates();
     
     
-if ((atLeastHighSierra) && (self.PDFFlashFix))
+if (self.PDFFlashFix)
     {
             [NSTimer scheduledTimerWithTimeInterval:self.PDFFlashDelay
                                               target:self
@@ -2305,15 +2269,6 @@ if ((atLeastHighSierra) && (self.PDFFlashFix))
                 [self.myHideView1 removeFromSuperview];
                 self.myHideView1 = nil;
                 }
-}
-
-
-- (void)removeHideView2: (NSTimer *) theTimer
-{
-    if (self.myHideView2) {
-        [self.myHideView2 removeFromSuperview];
-        self.myHideView2 = nil;
-    }
 }
 
 
@@ -2372,29 +2327,7 @@ if ((atLeastHighSierra) && (self.PDFFlashFix))
 - (void) reShowForSecond
 {
 	PDFPage	*aPage;
-    NSView  *myView;
-    NSImage *myImage2;
-    NSRect  sizeRect;
 
-if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.windowIsSplit) && (self.PDFFlashFix) && (self.myHideView2 == nil))
-    {
- 
-        myView = [[self documentView] enclosingScrollView];
-        myImage2 = [self screenCacheImageForView: myView];
-        sizeRect = [myView  frame];
-    
-        self.myHideView2 = [[HideView alloc] initWithFrame: sizeRect];
-        [self.myHideView2 setSizeRect: sizeRect];
-        self.myHideView2.originalImage = myImage2;
-        [myView addSubview: self.myHideView2];
-     }
-
-    
-    
-    if (floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_10_Max)
-    {
-        [[self window] disableFlushWindow];
-    }
 	totalPages = [[self document] pageCount];
     
 	if (secondTheIndex > totalPages)
@@ -2429,26 +2362,13 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         TSExternalPDFRestore(self, secondViewport);
     else
         [[self documentView] scrollRectToVisible: secondVisibleRect];
-    if (floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_10_Max)
-        [[self window] enableFlushWindow];
+
     //[[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow:1]];
     [self display]; //this is needed outside disableFlushWindow when the user does not bring the window forward
     // The outline may have been rebuilt while this part showed another page; when this part
     // is in use, its entry is marked now that its page is back (#59).
     if (self.myPDFWindow.activeView == self)
         [self showActivePartInOutline];
-
-
-if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.windowIsSplit) && (self.PDFFlashFix))
-    {
-        
-         [NSTimer scheduledTimerWithTimeInterval:self.PDFFlashDelay
-                                         target:self
-                                       selector:@selector(removeHideView2:)
-                                       userInfo:Nil
-                                        repeats:NO];
-    }
-
 
 }
 
@@ -2806,6 +2726,8 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
         self.displaysAsBook = self.myDocument.previewDisplaysAsBook;
         self.displaysRTL = self.myDocument.previewDisplaysRTL;
     }
+    // A locked PDF has no pages to turn dark: PDFKit makes the view that shows them now.
+    [self updateDarkModeInversion];
     if (resizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH)
         [self fitContentWidth];
 }
@@ -2858,85 +2780,9 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     romanString = [aNumber stringValue];
     romanString = [romanString stringByAppendingString:@"#"];
     return romanString;
-    
-     
-    
-// ---------------------------------
-    
-    
-    NSString *theRomanString = @"";
-    NSInteger theNumber = n;
-    NSInteger i;
-    
-    
-    /*
-     // NSLog(@"the page is %d", n);
-     
-     switch (theNumber) {
-     
-     case 1: return @"i"; break;
-     case 2: return @"ii"; break;
-     case 3: return @"iii"; break;
-     case 4: return @"iv"; break;
-     case 5: return @"v"; break;
-     default: return @"0"; break;
-     }
-     return @"0";
-     */
-    
-    if (theNumber < 1)
-        return @"0";
-    if (theNumber > 8000)
-        return @"0";
-    
-    /*
-     
-     See https://www.appypie.com/roman-numerals-swift.
-     By Aasif Khan | December 28, 2021 5:50 pm
-     
-     */
-    
-    theNumber = 7;
-    
-    NSInteger decimals[13] = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
-    //   NSString  *numerals[13] = @[@"m", @"cm", @"d", @"cd", @"c", @"xc", @"l", @"xl", @"x",  @"ix", @"v", @"iv", @"i"];
-    NSString *numerals[13] = {@"M", @"CM", @"D", @"CD", @"C", @"XC", @"L", @"XL", @"X", @"IX", @"V", @"IV", @"I"};
-    
-    
-    
-    while (theNumber > 0)
-    {
-       
-        if (theNumber >= decimals[i])
-        {
-           // NSLog(@"the number is %d", theNumber);
-            theNumber = theNumber - decimals[i];
-            theRomanString = [theRomanString stringByAppendingString: numerals[i]];
-         //   if (theNumber == 0)
-         //       return theRomanString;
-        }
-    }
-     return theRomanString;
 }
 
 
-
-- (void) fixPageChanges: (NSInteger) pageNumber
-{
-    [self displayPageChange: pageNumber];
-    
-    /*
-    NSUInteger        newPageIndex;
-    
-    newPageIndex = pageNumber + 1;
-    [currentPage0 setIntegerValue:newPageIndex];
-    [scurrentPage setIntegerValue:newPageIndex];
-    [currentPage1 setIntegerValue:newPageIndex];
-    [currentPage0 display];
-    [scurrentPage display];
-    [currentPage1 display];
-    */
-}
 
 // the next is currently unused because I don't think it necessary to revise the total page count
 - (void) displayTotalPage: (NSInteger)totalPageCount;
@@ -4074,46 +3920,6 @@ static NSRect TSSyncResultInBox(NSRect rect, NSRect box)
     if (![sender tag]) return;
     
     [self changePDFViewSizeTo:[sender tag]];
-     
-    return;
-	[self cleanupMarquee: YES];
-
-	if (![sender tag]) return;
-
-	NSMenu *previewMenu = [[[NSApp mainMenu] itemWithTitle:
-				NSLocalizedString(@"Preview", @"Preview")] submenu];
-	NSMenu *menu = [[previewMenu itemWithTitle:
-				NSLocalizedString(@"Magnification", @"Magnification")] submenu];
-	id  item = [menu itemWithTag: resizeOption];
-	[item setState: NSControlStateValueOff];
-
-	resizeOption = [sender tag];
-	[self setupMagnificationStyle];
-
-/*
-	if (resizeOption == PDF_ACTUAL_SIZE)
-	{
-		[self setMagnification: 1.0];
-	}
-	else if (resizeOption == PDF_FIT_TO_NONE)
-	{
-	}
-	else if (resizeOption == PDF_FIT_TO_WIDTH || resizeOption == PDF_FIT_TO_HEIGHT
-				|| resizeOption == PDF_FIT_TO_WINDOW)
-	{
-		[self fitToSize];
-	}
-	else // possibley called by a menu in toolbar
-	{
-		[self setMagnification: ((double)resizeOption)/100];
-		resizeOption = PDF_FIT_TO_NONE;
-	}
-*/
-
-	// mitsu: check menu item Preview=>Magnification
-	item = [menu itemWithTag: resizeOption];
-	[item setState: NSControlStateValueOn];
-	// end mitsu
 }
 
 
@@ -4158,7 +3964,11 @@ static NSRect TSSyncResultInBox(NSRect rect, NSRect box)
 
 - (IBAction) toggleDrawer: (id) sender
 {
-	[_drawer toggle: self];
+    // The command takes the place of a search that still waits for the drawer.
+    MyPDFKitView *owner = [self drawerSearchOwner];
+    if (owner)
+        owner->focusDrawerSearchWhenOpen = NO;
+	TSDrawerToggle(_drawer, self);
     [self didUnlock];
 }
 
@@ -4172,6 +3982,8 @@ static NSRect TSSyncResultInBox(NSRect rect, NSRect box)
 	if (destination)
 		[self keepPinnedLinkPreviewThroughMove];
 	[self goToDestination: destination];
+	if (destination)
+		TSDrawerGiveKeysTo(self);
 	// The single window opens a Preview folded away (TSFullSplitWindow).
 	if ([self.window respondsToSelector: @selector(revealSideOfView:)])
 		[self.window performSelector: @selector(revealSideOfView:) withObject: self];
@@ -4552,6 +4364,7 @@ TeXShop supports search through the drawer in the Preview Window using sample co
     NSDrawer *drawer = owner->_drawer;
     if (!field || !drawer)
         return;
+    TSDrawerAskFor(drawer);
     [owner observePreviewDrawerFind];
     // The search field is beside the outline.
     owner.drawerPanes.showsAnnotations = NO;
@@ -4876,16 +4689,12 @@ TeXShop supports search through the drawer in the Preview Window using sample co
 			return ([[[[_searchResults objectAtIndex: rowIndex] pages] objectAtIndex: 0] label]);
 		else if ([[theColumn identifier] isEqualToString: @"section"])
         {
-            if ((atLeastHighSierra) || (! self.outline))
-            {
             thePage = [[[_searchResults objectAtIndex: rowIndex] pages] objectAtIndex: 0];
             theSelection = [_searchResults objectAtIndex: rowIndex];
             theBounds = [theSelection boundsForPage: thePage];
             theBounds.size.width = theBounds.size.width + 100;
             newSelection = [thePage selectionForRect:theBounds];
             return ([newSelection string]);
-            }
-           else return ([[[self document] outlineItemForSelection: [_searchResults objectAtIndex: rowIndex]] label]);
         }
 		else
 			return NULL;
@@ -4921,16 +4730,13 @@ TeXShop supports search through the drawer in the Preview Window using sample co
         
        //  [self.myDocument.pdfKitWindow makeFirstResponder: self.myDocument.pdfKitWindow.activeView ];
         
-        if (atLeastSierra) {
-            NSArray *thePages = [theSelection pages];
-            PDFPage *aPage = [thePages objectAtIndex: 0];
-            [self goToPage: aPage];
-            // Bring the result itself into view, as the toolbar search field does: a result
-            // lower on the page shown was left out of view.
-            [self scrollSelectionToVisible: self];
-            }
-        else 
-            [self.myDocument.pdfKitWindow.activeView scrollSelectionToVisible: self.myDocument.pdfKitWindow.activeView];
+        NSArray *thePages = [theSelection pages];
+        PDFPage *aPage = [thePages objectAtIndex: 0];
+        [self goToPage: aPage];
+        // Bring the result itself into view, as the toolbar search field does: a result
+        // lower on the page shown was left out of view.
+        [self scrollSelectionToVisible: self];
+        TSDrawerGiveKeysTo(self);
         // The single window opens a Preview folded away (TSFullSplitWindow).
         if ([self.window respondsToSelector: @selector(revealSideOfView:)])
             [self.window performSelector: @selector(revealSideOfView:) withObject: self];
@@ -5285,7 +5091,7 @@ TeXShop supports search through the drawer in the Preview Window using sample co
     /*
     if (self.useTemporary != nil)
         myBackgroundColor = [[TSColorSupport sharedInstance] colorFromDictionary:self.useTemporary andKey: @"PreviewBackground"];
-    else if ((atLeastMojave) && (self.effectiveAppearance.name == NSAppearanceNameDarkAqua))
+    else if (self.effectiveAppearance.name == NSAppearanceNameDarkAqua)
         myBackgroundColor = [[TSColorSupport sharedInstance] colorFromDictionary:darkColors andKey: @"PreviewBackground"];
     else
         myBackgroundColor = [[TSColorSupport sharedInstance] colorFromDictionary:liteColors andKey: @"PreviewBackground"];
@@ -5614,15 +5420,11 @@ if (self.myDocument.useConTeXtSyncParser)
     switch (currentMouseMode)
     {
         case NEW_MOUSE_MODE_MAG_GLASS:
-#ifndef SELECTION_SHOUND_PERSIST
             [self cleanupMarquee: YES];
-#endif
             [self doMagnifyingGlass: theEvent level: 0];
             break;
         case NEW_MOUSE_MODE_MAG_GLASS_L:
-#ifndef SELECTION_SHOUND_PERSIST
             [self cleanupMarquee: YES];
-#endif
             [self doMagnifyingGlass: theEvent level: 1];
             break;
     }
@@ -5736,47 +5538,16 @@ if (self.myDocument.useConTeXtSyncParser)
 	//	[[self window] makeFirstResponder: [self window]]; // mitsu 1.29b
 	[[self window] makeFirstResponder: self];
 
-#ifndef IMMEDIATEMAGNIFY
-	if ([theEvent clickCount] >= 2)
-	{
-		currentMouseMode = NEW_MOUSE_MODE_MAG_GLASS;
-		[[self window] invalidateCursorRectsForView: self];
-#ifndef SELECTION_SHOUND_PERSIST
-		[self cleanupMarquee: YES];
-#endif
-		[self doMagnifyingGlass: theEvent level:
-			((mouseMode==NEW_MOUSE_MODE_MAG_GLASS_L)?1:((mouseMode==NEW_MOUSE_MODE_MAG_GLASS)?0:(-1)))];
-	}
-	else
-#endif
- 
     if ([theEvent clickCount] <= 1)
 	{
 		switch (currentMouseMode)
 		{
 			case NEW_MOUSE_MODE_SCROLL:
-#ifndef SELECTION_SHOUND_PERSIST
 				// [self cleanupMarquee: YES];
-#endif
 				[self scrollByDragging: theEvent];
 				break;
-#ifndef IMMEDIATEMAGNIFY
-			case NEW_MOUSE_MODE_MAG_GLASS:
-#ifndef SELECTION_SHOUND_PERSIST
-				[self cleanupMarquee: YES];
-#endif
-				[self doMagnifyingGlass: theEvent level: 0];
-				break;
-			case NEW_MOUSE_MODE_MAG_GLASS_L:
-#ifndef SELECTION_SHOUND_PERSIST
-				[self cleanupMarquee: YES];
-#endif
-				[self doMagnifyingGlass: theEvent level: 1];
-				break;
-#endif
  			case NEW_MOUSE_MODE_SELECT_PDF:
                 
-      //       if (atLeastMavericks && [self overView] && [self mouse: [self convertPoint:
                 if ([self overView] && [self mouse: [self convertPoint:
                                                     [theEvent locationInWindow] fromView: nil] inRect: [self convertRect:selectedRect fromView: [self documentView]]])
                  [self startDragging: theEvent];
@@ -5804,9 +5575,7 @@ if (self.myDocument.useConTeXtSyncParser)
                  
 				break;
 			case NEW_MOUSE_MODE_SELECT_TEXT:
-#ifndef SELECTION_SHOUND_PERSIST
 				[self cleanupMarquee: YES];
-#endif
 				[super mouseDown: theEvent];
 				break;
 		}
@@ -6922,8 +6691,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 // I talked to the author of PDFKit at WWDC in 2007 about the magnifying code.
 //
 // Both pieces of code broke again in OS X Mavericks. The fixes below work on Mavericks, but
-// don't work on earlier systems. So the old code is used on systems from Leopard through
-// Mountain Lion, and the new code is used on Mavericks and beyond.
+// don't work on earlier systems. The code for the earlier systems has been removed.
 //
 // The key problem with these routines is that PDFView acts "sort of like an NSView" but is not a
 // subclass of NSView. So standard techniques for drawing on top of NsView objects often fail for
@@ -6947,7 +6715,8 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 // select and copy:
 // group of routines for selecting a rectangular region and copying as an image
 // routines:
-//		selectARect: --- to be called from mouseDown: select a rect, and lauches a timer
+//		selectARectForMavericks: --- to be called from mouseDown: select a rect
+//		selectAll: --- selects the whole view, and launches a timer
 //		updateMarquee: --- a timer routine which updates the selected rectangle
 //		cleanupMarquee: --- cleans up the rect and the timer
 //		hasSelection --- check if there is a selected rectangle (by checking if there is a timer)
@@ -7089,15 +6858,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 - (void)selectARectForMavericks: (NSEvent *)theEvent
 {
   
-//    if ((floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_7) &&
-//        ([self displayMode] != kPDFDisplaySinglePageContinuous) && ([self displayMode] != kPDFDisplayTwoUpContinuous))
     
-      if (floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_7)
-        
-        return;
-    
-   //    if (floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_7)
-   //         return;
     
     
     NSPoint mouseLocWindow, startPoint, currentPoint;
@@ -7180,51 +6941,17 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 {
     if (!keepsPinnedLinkPreview && (self.handlingLink || pinnedLinkPreview)) { [self doKillPopup]; return; }
     if (self.handlingLink) [self killTransientLinkPreview];
-    // for Mavericks
-   //  if (atLeastMavericks) {
-    {
-        OverView *theOverView = [self overView];
-        if (theOverView) {
-            [theOverView removeFromSuperview];
-            [self setOverView: nil];
-            }
-        return;
+    OverView *theOverView = [self overView];
+    if (theOverView) {
+        [theOverView removeFromSuperview];
+        [self setOverView: nil];
     }
-    
-    NSRect		tempRect;
-        
-        if (self.selRectTimer)
-        {
-            NSRect visRect = [[self documentView] visibleRect];
-            // if (NSEqualRects(visRect, oldVisibleRect))
-            //	[self updateBackground: rect]; // [[self window] restoreCachedImage];
-            // change by mitsu to cleanup marquee immediately
-            if (NSEqualRects(visRect, oldVisibleRect))
-            {
-                [self updateBackground: rect]; //[[self window] restoreCachedImage];
-                [[self window] flushWindow];
-            }
-            else // the view was moved--do not use the cached image
-            {
-                rect = NSMakeRect(0, 0, 1, 1); // [[self window] discardCachedImage];
-                tempRect =  [self convertRect: NSInsetRect(
-                                                           NSIntegralRect([[self documentView] convertRect: selectedRect toView: nil]), -2, -2)
-                                     fromView: nil];
-                [self displayRect: tempRect];
-            }
-            oldVisibleRect.size.width = 0; // do not use this cache again
-            if (terminate)
-            {
-                [self.selRectTimer invalidate]; // this will release the timer
-                self.selRectTimer = nil;
-            }
-        }
 }
 
 
 
 
-// Here are the routines used only by Mountain Lion and lower
+// Here are the routines of the rubber band drawn by selectAll:
 // -------------------------------------------------------------------------
 
 // updates the frame of selected rectangle
@@ -7301,194 +7028,6 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 	return (self.selRectTimer != nil);
 }
 
-
-
-- (void)selectARect: (NSEvent *)theEvent
-{
-	NSPoint mouseLocWindow, startPoint, currentPoint;
-	NSRect myBounds, selRectWindow, selRectSuper;
-	NSBezierPath *path = [NSBezierPath bezierPath];
-	BOOL startFromCenter = NO;
-	static NSInteger phase = 0;
-	CGFloat xmin, xmax, ymin, ymax, pattern[] = {3,3};
-
-	[path setLineWidth: 0.01];
-	mouseLocWindow = [theEvent locationInWindow];
-	startPoint = [[self documentView] convertPoint: mouseLocWindow fromView:nil];
-	[NSEvent startPeriodicEventsAfterDelay: 0 withPeriod: 0.2];
-	[self cleanupMarquee: YES];
-	rect = NSMakeRect(0, 0, 1, 1); //[[self window] discardCachedImage];
-
-#ifndef DO_NOT_SHOW_SELECTION_SIZE
-	// create a small window displaying the size of selection
-	NSRect aRect;
-	aRect.origin = [[self window] convertRectToScreen: NSMakeRect(mouseLocWindow.x, mouseLocWindow.y, 0, 0)].origin;
-	aRect.origin.x -= SIZE_WINDOW_H_OFFSET;
-	aRect.origin.y += SIZE_WINDOW_V_OFFSET;
-	aRect.size = NSMakeSize(SIZE_WINDOW_WIDTH, SIZE_WINDOW_HEIGHT);
-	NSPanel *sizeWindow = [[NSPanel alloc] initWithContentRect: aRect
-			styleMask: NSWindowStyleMaskBorderless | NSWindowStyleMaskUtilityWindow
-			backing: NSBackingStoreBuffered //NSBackingStoreRetained
-			defer: NO];
-	[sizeWindow setOpaque: NO];
-	[sizeWindow setHasShadow: SIZE_WINDOW_HAS_SHADOW];
-	[sizeWindow orderFront: nil];
-	[sizeWindow setFloatingPanel: YES];
-#endif
-
-	do {
-		if ([theEvent type]==NSEventTypeLeftMouseDragged || [theEvent type]==NSEventTypeLeftMouseDown ||
-			[theEvent type]==NSEventTypeFlagsChanged || [theEvent type]==NSEventTypePeriodic)
-		{
-			// restore the cached image in order to clear the rect
-            
-            // We replace rect by [self visibleRect] to solve the bug that in MountainLion,
-            // garbage is left on the screen. This fix could be improved!
-  			 // [self updateBackground: rect]; //[[self window] restoreCachedImage];
-            [self updateBackground: [self visibleRect]];
- 			 [[self window] flushWindow];
-            
-			// get Mouse location and check if it is with the view's rect
-			if (!([theEvent type]==NSEventTypeFlagsChanged || [theEvent type]==NSEventTypePeriodic))
-			{
-				mouseLocWindow = [theEvent locationInWindow];
-				// scroll if the mouse is out of visibleRect
-				[[self documentView] autoscroll: theEvent];
-			}
-			// calculate the rect to select
-			currentPoint = [[self documentView] convertPoint: mouseLocWindow fromView:nil];
-            selectedRect.size.width =  fabs(currentPoint.x-startPoint.x);
-			selectedRect.size.height = fabs(currentPoint.y-startPoint.y);
-			if ([theEvent modifierFlags] & NSEventModifierFlagShift)
-			{
-				if (selectedRect.size.width > selectedRect.size.height)
-					selectedRect.size.height = selectedRect.size.width;
-				else
-					selectedRect.size.width = selectedRect.size.height;
-			}
-			if (currentPoint.x < startPoint.x || startFromCenter)
-				selectedRect.origin.x = startPoint.x - selectedRect.size.width;
-			else
-				selectedRect.origin.x = startPoint.x;
-			if (currentPoint.y < startPoint.y || startFromCenter)
-				selectedRect.origin.y = startPoint.y - selectedRect.size.height;
-			else
-				selectedRect.origin.y = startPoint.y;
-			if (startFromCenter)
-			{
-				selectedRect.size.width *= 2;
-				selectedRect.size.height *= 2;
-			}
-			// calculate the intersection of selectedRect with bounds
-			// -- we do not want to use NSIntersectionRect
-			// because even if it's empty, we want information on origin and edges
-			// in our case, the only way the intersection can be empty is that
-			// one of the edges has length zero.
-			myBounds = [[self documentView] bounds];
-			xmin = fmax(selectedRect.origin.x, myBounds.origin.x);
-			xmax = fmin(selectedRect.origin.x+selectedRect.size.width,
-						myBounds.origin.x+myBounds.size.width);
-			ymin = fmax(selectedRect.origin.y, myBounds.origin.y);
-			ymax = fmin(selectedRect.origin.y+selectedRect.size.height,
-						myBounds.origin.y+myBounds.size.height);
-			selectedRect = NSMakeRect(xmin,ymin,xmax-xmin,ymax-ymin);
-			// do not use selectedRect = NSIntersectionRect(selectedRect, [self bounds]);
-			selRectWindow = [[self documentView] convertRect: selectedRect toView: nil];
-			// cache the window image
-			// [[self window] cacheImageInRect:NSInsetRect(selRectWindow, -2, -2)];
-			rect = [self convertRect: NSInsetRect(selRectWindow, -2, -2) fromView: nil];
-			// draw rect frame
-			[path removeAllPoints]; // reuse path
-			// in order to draw a clear frame we draw an adjusted rect in clip view
-			// selRectSuper = [[self superview] convertRect:selRectWindow fromView: nil];
-			selRectSuper = [self convertRect:selRectWindow fromView: nil];
-			if (!NSIsEmptyRect(selRectSuper))
-			{	// shift the coordinated by a half integer
-				selRectSuper = NSInsetRect(NSIntegralRect(selRectSuper), .5, .5);
-				[path appendBezierPathWithRect: selRectSuper];
-			}
-			else // if width or height is zero, we cannot use NSIntegralRect, which returns zero rect
-			{	 // so draw a path by hand
-				selRectSuper.origin.x = floor(selRectSuper.origin.x)+0.5;
-				selRectSuper.origin.y = floor(selRectSuper.origin.y)+0.5;
-				[path appendBezierPathWithPoints: &(selRectSuper.origin) count: 1];
-				selRectSuper.origin.x += floor(selRectSuper.size.width);
-				selRectSuper.origin.y += floor(selRectSuper.size.height);
-				[path appendBezierPathWithPoints: &(selRectSuper.origin) count: 1];
-			}
-			//[path setLineWidth: 0.01];
-			// [[self superview] lockFocus];
-            
- 			[self lockFocus];
-			[[NSGraphicsContext currentContext] setShouldAntialias: NO];
-			[[NSColor whiteColor] set];
-			[path stroke];
-			[path setLineDash: pattern count: 2 phase: phase];
-			[[NSColor blackColor] set];
-			[path stroke];
-			phase = (phase+1) % 6;
-			// [[self superview] unlockFocus];
-			 [self unlockFocus];
-			// display the image drawn in the buffer
-			[[self window] flushWindow];
-  
-#ifndef DO_NOT_SHOW_SELECTION_SIZE
-
-			// update the size window
-			// first compute where to show the window
-			NSRect contentRect = [[[self window] contentView] bounds];
-			xmin = fmax(selRectWindow.origin.x, contentRect.origin.x);
-			ymin = fmax(selRectWindow.origin.y, contentRect.origin.y);
-			ymax = fmin(selRectWindow.origin.y+selRectWindow.size.height,
-						contentRect.origin.y+contentRect.size.height);
-			NSPoint aPoint = NSMakePoint(xmin, (ymin+ymax)/2);
-			aPoint = [[self window] convertRectToScreen: NSMakeRect(aPoint.x, aPoint.y, 0, 0)].origin;
-			aPoint.x -= SIZE_WINDOW_H_OFFSET;
-			aPoint.y += SIZE_WINDOW_V_OFFSET;
-			[sizeWindow setFrameOrigin: aPoint]; // set the position
-			// do the drawing
-						NSString *sizeString = [NSString stringWithFormat: @"%ld x %ld",
-				(long)floor(selRectWindow.size.width), (long)floor(selRectWindow.size.height)];
-						NSView *sizeView = [sizeWindow contentView];
-			[sizeView lockFocus];
-						[[NSColor colorWithCalibratedRed:1.0 green:1.0 blue:0.5 alpha:0.8] set];//change color?
-			NSRectFill([sizeView bounds]);
-						[sizeString drawAtPoint: NSMakePoint(SIZE_WINDOW_DRAW_X,SIZE_WINDOW_DRAW_Y)
-								withAttributes: [NSDictionary dictionary]];
-						[[NSGraphicsContext currentContext] flushGraphics];
-			[sizeView unlockFocus];
-
-#endif
-		}
-		else if ([theEvent type]==NSEventTypeLeftMouseUp)
-		{
-			break;
-		}
-		theEvent = [[self window] nextEventMatchingMask: NSEventMaskLeftMouseUp |
-				NSEventMaskLeftMouseDragged | NSEventMaskFlagsChanged | NSEventMaskPeriodic];
-	} while (YES);
-
-	[NSEvent stopPeriodicEvents];
-	if (selectedRect.size.width > 3 && selectedRect.size.height > 3)
-	{
-		self.selRectTimer = [NSTimer scheduledTimerWithTimeInterval: 0.2 target:self
-			selector:@selector(updateMarquee:) userInfo:nil repeats:YES];
-		oldVisibleRect = [[self documentView] visibleRect];
-	}
-	else
-	{
-		self.selRectTimer = nil;
-		[self updateBackground: rect]; //[[self window] restoreCachedImage];
-		[[self window] flushWindow];
-		rect = NSMakeRect(0, 0, 1, 1); //[[self window] discardCachedImage];
-	}
-	[self flagsChanged: theEvent]; // update cursor
-#ifndef DO_NOT_SHOW_SELECTION_SIZE
-	[sizeWindow close];
-#endif
-}
-
-
 - (void)selectAll: (id)sender
 {
 /*
@@ -7563,7 +7102,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 
 }
 
-// end of routines for Mountain Lion and below
+// end of the routines of the rubber band drawn by selectAll:
 // -------------------------------------------------------------------------
 
 - (void) printDocument: sender
@@ -7573,26 +7112,6 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 
 
 
-
-- (NSImage *)imageFromSelection
-{
-    
-   if ([self hasSelection])
-   {
-    NSData *theData = [self imageDataFromSelectionType:IMAGE_TYPE_PDF];
-    if (! theData)
-        return nil;
-    NSPDFImageRep *imageRep = [NSPDFImageRep imageRepWithData: theData];
-    if (! imageRep)
-        return nil;
-    NSImage *theImage = [[NSImage alloc] init];
-    [theImage addRepresentation: imageRep];
-  //  [theImage autorelease];
-    return theImage;
-    }
-else
-    return nil;
-}
 
 // Whether a rectangle is selected for an image (the selection of the Select tool, marked by its
 // overlay). It does not change the selection; hasSelection tells of the older selection only.
@@ -10565,21 +10084,16 @@ else
 
 - (void)applyDarkModeInversionFilter
 {
-#ifdef MOJAVEORHIGHER
     TSApplyPreviewInversion(self.documentView.enclosingScrollView, YES);
-#endif
 }
 
 - (void)removeDarkModeInversionFilter
 {
-#ifdef MOJAVEORHIGHER
     TSApplyPreviewInversion(self.documentView.enclosingScrollView, NO);
-#endif
 }
 
 - (void)updateDarkModeInversion
 {
-#ifdef MOJAVEORHIGHER
 // changed by Terada (from this line)
     // The hidden DarkModeInvertPreview default is no longer consulted;
     // the Appearance toolbar item (TSPreviewAppearanceModeKey) replaces it.
@@ -10595,7 +10109,6 @@ else
     [TSPageBoxOutlineView redrawInView:self];
     _updatingPreviewAppearance = NO;
 // changed by Terada (until this line)
-#endif
 }
 
 

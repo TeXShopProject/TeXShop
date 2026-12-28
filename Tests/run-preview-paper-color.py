@@ -93,7 +93,6 @@ program = r'''
 #import "TSPreviewSplitDivider.h"
 // The outlines of the page boxes (stand-ins in PageBoxOutlineStubs.m; run-preview-page-box.py).
 #import "TSPreviewPageBox.h"
-#define MOJAVEORHIGHER 1
 APPEARANCE
 @interface MemoryDefaults : NSUserDefaults
 @property (nonatomic, strong) NSMutableDictionary *values;

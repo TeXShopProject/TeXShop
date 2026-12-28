@@ -1173,59 +1173,9 @@ static void TSFixSize(NSView *view, NSSize size)
 	}
 }
 
--(void)addRow
-{
-	NSInteger i;
-	[self.rows addObject:[NSMutableArray arrayWithCapacity:[self colCount]]]; //retain]];
-	for (i = [[self.rows objectAtIndex:[self.rows count]-1] count]; i < [self colCount]; i++) {
-		[[self.rows objectAtIndex:[self.rows count]-1] addObject:@"0"];
-	}
-	activeRows++;
-
-}
-
-- (void)insertRow:(NSMutableArray*)row atIndex:(NSInteger)ind
-{
-	[self.rows insertObject:row atIndex:ind];
-}
-
 - (void)removeRow:(id )row
 {
 	[self.rows removeObject:row];
-}
-
-- (void)removeRowIdenticalTo:(id)row
-{
-	[self.rows removeObjectIdenticalTo:row];
-}
-
-- (void)removeRowAtIndex:(NSUInteger )ind
-{
-	[self.rows removeObjectAtIndex:ind];
-}
-
--(void)addCol
-{
-	NSInteger i;
-	for (i = 0; i < [self rowCount]; i++) {
- 		[[self myRowAtIndex:i] addObject:@"0"];
-	}
-	activeCols++;
-}
-
--(void)removeLastCol
-{
-	NSInteger i;
-	for (i = 0; i < [self rowCount]; i++) {
-		[[self myRowAtIndex:i] removeLastObject];
-	}
-	activeCols--;
-}
-
--(void)removeLastRow
-{
-	[self.rows removeLastObject];
-	activeRows--;
 }
 
 @end

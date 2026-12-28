@@ -22,8 +22,6 @@
  *
  */
 
-#import "UseMitsu.h"
-
 #import <Cocoa/Cocoa.h>
 #import <Foundation/Foundation.h>
 
@@ -51,10 +49,8 @@
 - (void)reReadCommandCompletionData;
 - (BOOL)commandCompletionFileIsOpen;
 - (void)openCommandCompletionList: (id)sender; // mitsu 1.29 (P)
-#ifdef MITSU_PDF
 - (void)syncImageCopyTypeMenu;
 - (void)changeImageCopyType: (id)sender; // mitsu 1.29 (O)
-#endif
 - (void)finishAutoCompletionConfigure;
 - (void)finishMenuKeyEquivalentsConfigure;
 - (void)configureExternalEditor;

@@ -181,9 +181,7 @@
     double magnification;
     NSInteger mag;
     NSNumber *myNumber;
-#ifdef MITSU_PDF
     NSInteger myTag, itemIndex;
-#endif
     [_autoPDFButton setState:[defaults boolForKey:PdfRefreshKey]];
     [_linkPopupsButton setState:[defaults boolForKey:LinkPopupsKey] ? NSControlStateValueOn : NSControlStateValueOff];
     [_scrollPageTurnButton setState:[defaults boolForKey:NoScrollPageTurnKey] ? NSControlStateValueOff : NSControlStateValueOn];
@@ -192,11 +190,11 @@
     [_linkPopupPageLabelButton setState:[defaults boolForKey:LinkPopupPageLabelKey] ? NSControlStateValueOn : NSControlStateValueOff];
     [self updateNoteFontTextField];
     self.detectedLinksButton.state = [defaults boolForKey:PreviewDetectedLinksKey] ? NSControlStateValueOn : NSControlStateValueOff;
+    self.drawerAtScreenEdgeButton.state = [defaults boolForKey:DrawerAtScreenEdgeKey] ? NSControlStateValueOn : NSControlStateValueOff;
     magnification = [defaults floatForKey:PdfMagnificationKey];
     mag = round(magnification * 100.0);
     myNumber = [NSNumber numberWithInteger:mag];
     [_magTextField setStringValue:[myNumber stringValue]];
-#ifdef MITSU_PDF
     myTag = [defaults integerForKey:PdfFirstPageStyleKey];
     if (!myTag)
         myTag = PDF_FIRST_RIGHT;
@@ -236,7 +234,6 @@
     if (itemIndex == -1)
         itemIndex = 2;
     [_colorParam1Popup selectItemAtIndex:itemIndex];
-#endif
     // An empty field stands for the default, shown as the placeholder.
     _HtmlHomeField.stringValue = TSPreferenceTextBesideDefault(defaults, HtmlHomeKey);
     _HtmlHomeField.placeholderString = TSPreferenceRegisteredText(defaults, HtmlHomeKey);
@@ -244,9 +241,7 @@
 
 - (void)refreshTypesettingSettingsFromDefaults:(NSUserDefaults *)defaults
 {
-#ifdef MITSU_PDF
     NSInteger myTag, myInteger;
-#endif
     [_escapeWarningButton setState:[defaults boolForKey:WarnForShellEscapeKey]];
     [_ptexUtfOutputButton setState:[defaults boolForKey:ptexUtfOutputEnabledKey]];
     _kpsetoolField.stringValue = TSPreferenceTextBesideDefault(defaults, KpsetoolKey);
@@ -263,11 +258,9 @@
     self.makeIndexEngineField.stringValue = makeIndexEngine.length ? makeIndexEngine : @"makeindex";
     NSString *metaPostEngine = [defaults stringForKey:MetaPostEngineKey];
     self.metaPostEngineField.stringValue = metaPostEngine.length ? metaPostEngine : @"mpost";
-#ifdef MITSU_PDF
     myInteger = [defaults integerForKey:BringFrontOnTypesetKey];
     myTag = myInteger;
     [_afterTypesettingMatrix selectCellWithTag:myTag];
-#endif
     [_texCommandTextField setStringValue:[defaults stringForKey:TexCommandKey] ?: @""];
     [_latexCommandTextField setStringValue:[defaults stringForKey:LatexCommandKey] ?: @""];
     [_texGSCommandTextField setStringValue:[defaults stringForKey:TexGSCommandKey] ?: @""];
@@ -318,7 +311,6 @@
     [_sparkleIntervalMatrix selectCellWithTag:[defaults integerForKey:SparkleIntervalKey]];
     self.sparklePrereleaseButton.state = [defaults boolForKey:SparklePrereleaseUpdatesKey] ? NSControlStateValueOn : NSControlStateValueOff;
     if (defaults == SUD) [self refreshSparkleLastCheck];
-#ifdef USESPARKLE
     if (defaults == SUD && [TSSparkleController sharedUpdater] != nil)
     {
         SPUUpdater *updater = [TSSparkleController sharedUpdater];
@@ -327,7 +319,6 @@
         NSTimeInterval interval = updater.updateCheckInterval;
         [_sparkleIntervalMatrix selectCellWithTag:(interval < 604800 ? 1 : (interval < 2629800 ? 2 : 3))];
     }
-#endif
 }
 
 - (void)updateSettingsCategory:(TSSettingsCategoryID)identifier fromDefaults:(NSUserDefaults *)defaults

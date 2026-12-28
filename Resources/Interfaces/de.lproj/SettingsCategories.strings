@@ -267,6 +267,7 @@
 "catalog.preview.0.8.title" = "Seitenzahl in Link-Popups anzeigen";
 "catalog.preview.0.10.title" = "URLs, Telefonnummern usw. im Text als Links behandeln";
 "catalog.preview.0.7.title" = "Vergrößerung, PDF-Darstellung und Teilung beim Wechsel ins Vollbild beibehalten";
+"catalog.preview.0.12.title" = "Im Vollbild das Schubfach vorübergehend einblenden, wenn der Zeiger an den Bildschirmrand bewegt wird";
 "catalog.preview.0.11.title" = "Schriftart für Popup-Anmerkungen";
 "catalog.preview.1.0.title" = "Seitenrichtung";
 "catalog.preview.1.1.title" = "Erste Seite einzeln als Deckblatt anzeigen";

@@ -43,7 +43,6 @@
 NSPanel *pageNumberWindow = nil;
 // int imageCopyType = IMAGE_TYPE_JPEG_MEDIUM;  //koch; made this a global
 BOOL centerPage = YES; // temporary option to turn on/off the centering of the page
-NSData *draggedData;
 
 @interface MyPDFView () {
     TSImageScrollTurn scrollTurn;
@@ -2312,9 +2311,7 @@ failed. If you change the code below, be sure to test carefully!
 	{
 		currentMouseMode = MOUSE_MODE_MAG_GLASS;
 		[[self window] invalidateCursorRectsForView: self];
-				#ifndef SELECTION_SHOUND_PERSIST
 				[self cleanupMarquee: YES];
-				#endif
 		[self doMagnifyingGlass: theEvent level:
 			((mouseMode==MOUSE_MODE_MAG_GLASS_L)?1:((mouseMode==MOUSE_MODE_MAG_GLASS)?0:(-1)))];
 	}
@@ -2323,21 +2320,15 @@ failed. If you change the code below, be sure to test carefully!
 		switch (currentMouseMode)
 		{
 			case MOUSE_MODE_SCROLL:
-								#ifndef SELECTION_SHOUND_PERSIST
 								[self cleanupMarquee: YES];
-								#endif
 				[self scrollByDragging: theEvent];
 				break;
 			case MOUSE_MODE_MAG_GLASS:
-								#ifndef SELECTION_SHOUND_PERSIST
 								[self cleanupMarquee: YES];
-								#endif
 				[self doMagnifyingGlass: theEvent level: 0];
 				break;
 			case MOUSE_MODE_MAG_GLASS_L:
-								#ifndef SELECTION_SHOUND_PERSIST
 								[self cleanupMarquee: YES];
-								#endif
 				[self doMagnifyingGlass: theEvent level: 1];
 				break;
 			case MOUSE_MODE_SELECT:
@@ -2443,177 +2434,6 @@ failed. If you change the code below, be sure to test carefully!
 {
     
     [self doMagnifyingGlassMavericks:theEvent level: level];
-     return;
-     
-     
-	NSPoint mouseLocWindow = {0,0}, mouseLocView;
-	NSRect oldBounds, newBounds, magRectWindow, magRectView;
-	BOOL postNote, cursorVisible;
-	CGFloat magWidth = 0.0, magHeight = 0.0, magOffsetX = 0.0, magOffsetY = 0.0;
-	NSInteger originalLevel, currentLevel = 0.0;
-	CGFloat magScale = 0.0; 	//0.4	// you may want to change this
-
-	postNote = [self postsBoundsChangedNotifications];
-	[self setPostsBoundsChangedNotifications: NO];	// block the view from sending notification
-
-	oldBounds = [self bounds];
-	cursorVisible = YES;
-	originalLevel = level+[theEvent clickCount];
-	//[self cleanupMarquee: NO];
-	[[self window] discardCachedImage]; // make sure not use the cached image
-
-	do {
-		if ([theEvent type]==NSEventTypeLeftMouseDragged || [theEvent type]==NSEventTypeLeftMouseDown || [theEvent type]==NSEventTypeFlagsChanged)
-		{
-			// set up the size and magScale
-			if ([theEvent type]==NSEventTypeLeftMouseDown || [theEvent type]==NSEventTypeFlagsChanged)
-			{
-				currentLevel = originalLevel+(([theEvent modifierFlags] & NSEventModifierFlagOption)?1:0);
-				if (currentLevel <= 1)
-				{
-					magWidth = 150; magHeight = 100;
-					magOffsetX = magWidth/2; magOffsetY = magHeight/2;
-				}
-				else if (currentLevel == 2)
-				{
-					magWidth = 380; magHeight = 250;
-					magOffsetX = magWidth/2; magOffsetY = magHeight/2;
-				}
-				else // currentLevel >= 3 // need to cache the image
-				{
-					[[self window] restoreCachedImage];
-					[[self window] cacheImageInRect:[self convertRect:[self visibleRect] toView: nil]];
-				}
-				if (!([theEvent modifierFlags] & NSEventModifierFlagShift))
-				{
-					if ([theEvent modifierFlags] & NSEventModifierFlagCommand)
-						magScale = 0.25; 	// x4
-					else if ([theEvent modifierFlags] & NSEventModifierFlagControl)
-						magScale = 0.66666; // x1.5
-					else
-						magScale = 0.4; 	// x2.5
-				}
-				else // shrink the image with shift key -- can be very slow
-				{
-					if ([theEvent modifierFlags] & NSEventModifierFlagCommand)
-						magScale = 4.0; 	// /4
-					else if ([theEvent modifierFlags] & NSEventModifierFlagControl)
-						magScale = 1.5; 	// /1.5
-					else
-						magScale = 2.5; 	// /2.5
-				}
-			}
-			// get Mouse location and check if it is with the view's rect
-			if (!([theEvent type]==NSEventTypeFlagsChanged))
-				mouseLocWindow = [theEvent locationInWindow];
-			mouseLocView = [self convertPoint: mouseLocWindow fromView:nil];
-			// check if the mouse is in the rect
-			if([self mouse:mouseLocView inRect:[self visibleRect]])
-			{
-				if (cursorVisible)
-				{
-					[NSCursor hide];
-					cursorVisible = NO;
-				}
-				// define rect for magnification in window coordinate
-				if (currentLevel >= 3) // mitsu 1.29 (S5) set magRectWindow here
-				{
-					magRectWindow = [self convertRect:[self visibleRect] toView:nil];
-				}
-				else // currentLevel <= 2
-				{
-					magRectWindow = NSMakeRect(mouseLocWindow.x-magOffsetX, mouseLocWindow.y-magOffsetY,
-											magWidth, magHeight);
-					// restore the cached image in order to clear the rect
-					[[self window] restoreCachedImage];
-					[[self window] cacheImageInRect:
-						NSIntersectionRect(NSInsetRect(magRectWindow, -2, -2),
-						[[self superview] convertRect:[[self superview] bounds]
-						toView:nil])]; // mitsu 1.29b
-				}
-				// draw marquee
-				if (self.selRectTimer)
-					[self updateMarquee: nil];
-
-				// resize bounds around mouseLocView
-				newBounds = NSMakeRect(mouseLocView.x+magScale*(oldBounds.origin.x-mouseLocView.x),
-								mouseLocView.y+magScale*(oldBounds.origin.y-mouseLocView.y),
-								magScale*(oldBounds.size.width), magScale*(oldBounds.size.height));
-
-				// mitsu 1.29 (S1) fix for rotated view
-				if (rotationAmount == 0)
-					[self setBounds: newBounds];
-				else if (rotationAmount == 90)
-					[self setBounds: Make90Rect(newBounds)];
-				else if (rotationAmount == 180)
-				{
-					[self setBounds: Make180Rect(newBounds)];
-					[self setBoundsRotation: 180];
-				}
-				else if (rotationAmount == -90)
-					[self setBounds: Make270Rect(newBounds)];
-				// it was:
-				//[self setBounds: newBounds];
-
-				// draw it in the rect
-				magRectView = NSInsetRect([self convertRect:magRectWindow fromView:nil],1,1);
-				[self displayRect: magRectView]; // this flushes the buffer
-
-				// reset bounds
-				if (rotationAmount == 0)
-					[self setBounds: oldBounds];
-				if (rotationAmount == 90)
-					[self setBounds: Make90Rect(oldBounds)];
-				if (rotationAmount == 180)
-				{
-					[self setBounds: Make180Rect(oldBounds)];
-					[self setBoundsRotation: 180];
-				}
-				else if (rotationAmount == -90)
-					[self setBounds: Make270Rect(oldBounds)];
-				// it was:
-				//[self setBounds: oldBounds];
-			}
-			else // mouse is not in the rect
-			{
-				// show cursor
-				if (!cursorVisible)
-				{
-					[NSCursor unhide];
-					cursorVisible = YES;
-				}
-				// restore the cached image in order to clear the rect
-				[[self window] restoreCachedImage];
-				[[self window] flushWindow];
-				// autoscroll
-				if (!([theEvent type]==NSEventTypeFlagsChanged))
-					[self autoscroll: theEvent];
-				if (currentLevel >= 3)
-					[[self window] cacheImageInRect:magRectWindow];
-				else
-					[[self window] discardCachedImage];
-			}
-		}
-		else if ([theEvent type]==NSEventTypeLeftMouseUp)
-		{
-			break;
-		}
-		theEvent = [[self window] nextEventMatchingMask: NSEventMaskLeftMouseUp |
-				NSEventMaskLeftMouseDragged | NSEventMaskFlagsChanged];
-	} while (YES);
-
-	[[self window] restoreCachedImage];
-	[[self window] flushWindow];
-    if (!cursorVisible) {
-        [NSCursor unhide];
-        cursorVisible = YES;
-    }
-	[self setPostsBoundsChangedNotifications: postNote];
-	[self flagsChanged: theEvent]; // update cursor
-	// recache the image around marquee for quicker response
-	oldVisibleRect.size.width = 0;
-	[self cleanupMarquee: NO];
-	[self recacheMarquee];
 }
 // end Magnifying Glass
 
@@ -2855,7 +2675,6 @@ failed. If you change the code below, be sure to test carefully!
 	[self cleanupMarquee: YES];
 	[[self window] discardCachedImage];
 
-#ifndef DO_NOT_SHOW_SELECTION_SIZE
 	// create a small window displaying the size of selection
 	NSRect aRect;
 	aRect.origin = [[self window] convertRectToScreen: NSMakeRect(mouseLocWindow.x, mouseLocWindow.y, 0, 0)].origin;
@@ -2870,7 +2689,6 @@ failed. If you change the code below, be sure to test carefully!
 	[sizeWindow setHasShadow: SIZE_WINDOW_HAS_SHADOW];
 	[sizeWindow orderFront: nil];
 	[sizeWindow setFloatingPanel: YES];
-#endif
 
 	do {
 		if ([theEvent type]==NSEventTypeLeftMouseDragged || [theEvent type]==NSEventTypeLeftMouseDown ||
@@ -2957,8 +2775,6 @@ failed. If you change the code below, be sure to test carefully!
 			// display the image drawn in the buffer
 			[[self window] flushWindow];
 
-#ifndef DO_NOT_SHOW_SELECTION_SIZE
-
 			// update the size window
 			// first compute where to show the window
 			NSRect contentRect = [[[self window] contentView] bounds];
@@ -2983,7 +2799,6 @@ failed. If you change the code below, be sure to test carefully!
 						[[NSGraphicsContext currentContext] flushGraphics];
 			[sizeView unlockFocus];
 
-#endif
 		}
 		else if ([theEvent type]==NSEventTypeLeftMouseUp)
 		{
@@ -3008,9 +2823,7 @@ failed. If you change the code below, be sure to test carefully!
 		[[self window] discardCachedImage];
 	}
 	[self flagsChanged: theEvent]; // update cursor
-#ifndef DO_NOT_SHOW_SELECTION_SIZE
 	[sizeWindow close];
-#endif
 }
 
 - (void)selectAll: (id)sender

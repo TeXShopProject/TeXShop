@@ -71,10 +71,8 @@ program = r'''
 #import "TSPreviewLayout.h"
 #import "TSPreviewAppearance.h"
 #import "TSWindowTheme.h"
-#define MITSU_PDF 1
 #define SUD [NSUserDefaults standardUserDefaults]
 static NSString *SwitchSidesKey = @"SwitchSides";
-static BOOL sharing;
 static BOOL TSDocumentWindowsUseFullSizeContent(void) { return YES; }
 CONSTANTS
 SIDES
@@ -82,7 +80,6 @@ THEME_INDEX
 @interface TSDocument : NSObject <NSToolbarDelegate>
 @end
 @implementation TSDocument
-- (BOOL)sharingExists { return sharing; }
 METHODS
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)itemIdent willBeInsertedIntoToolbar:(BOOL)inserted
 {
@@ -125,30 +122,26 @@ int main(void) {
         TSDocument *d = [TSDocument new];
 
         // The default sets: the two toolbars of the source have the item once, on the source's side.
-        for (NSNumber *withSharing in @[@NO, @YES]) {
-            sharing = withSharing.boolValue;
-            NSToolbar *source = [[NSToolbar alloc] initWithIdentifier:kSourceToolbarIdentifier];
-            NSArray *standard = [d toolbarDefaultItemIdentifiers:source];
-            check(count(standard, TSWindowThemeToolbarID) == 1 && [standard indexOfObject:TSWindowThemeToolbarID] == [standard indexOfObject:kSplitID] + 1,
-                  @"the source toolbar's default set has the Theme item after the Split item");
-            NSToolbar *full = [[NSToolbar alloc] initWithIdentifier:kFullWindowToolbarIdentifier];
-            for (NSNumber *switched in @[@NO, @YES]) {
-                [SUD setBool:switched.boolValue forKey:SwitchSidesKey];
-                NSArray *combined = [d toolbarDefaultItemIdentifiers:full];
-                NSUInteger theme = [combined indexOfObject:TSWindowThemeToolbarID], divider = [combined indexOfObject:skSidesTID];
-                check(count(combined, TSWindowThemeToolbarID) == 1 && divider != NSNotFound, @"the single window's default set has the Theme item once");
-                check(switched.boolValue ? theme > divider : theme < divider, @"on the source's side of the divider");
-                check([combined[theme - 1] isEqual:kSplitID], @"after the Split item of the source");
-            }
-            [SUD setBool:NO forKey:SwitchSidesKey];
-            for (NSString *other in @[kPDFKitToolbarIdentifier, kPDFToolbarIdentifier, kHtmlWindowToolbarIdentifier])
-                check(count([d toolbarDefaultItemIdentifiers:[[NSToolbar alloc] initWithIdentifier:other]], TSWindowThemeToolbarID) == 0,
-                      [NSString stringWithFormat:@"the %@ is left alone", other]);
+        NSToolbar *source = [[NSToolbar alloc] initWithIdentifier:kSourceToolbarIdentifier];
+        NSArray *standard = [d toolbarDefaultItemIdentifiers:source];
+        check(count(standard, TSWindowThemeToolbarID) == 1 && [standard indexOfObject:TSWindowThemeToolbarID] == [standard indexOfObject:kSplitID] + 1,
+              @"the source toolbar's default set has the Theme item after the Split item");
+        NSToolbar *full = [[NSToolbar alloc] initWithIdentifier:kFullWindowToolbarIdentifier];
+        for (NSNumber *switched in @[@NO, @YES]) {
+            [SUD setBool:switched.boolValue forKey:SwitchSidesKey];
+            NSArray *combined = [d toolbarDefaultItemIdentifiers:full];
+            NSUInteger theme = [combined indexOfObject:TSWindowThemeToolbarID], divider = [combined indexOfObject:skSidesTID];
+            check(count(combined, TSWindowThemeToolbarID) == 1 && divider != NSNotFound, @"the single window's default set has the Theme item once");
+            check(switched.boolValue ? theme > divider : theme < divider, @"on the source's side of the divider");
+            check([combined[theme - 1] isEqual:kSplitID], @"after the Split item of the source");
         }
-        sharing = NO;
+        [SUD setBool:NO forKey:SwitchSidesKey];
+        for (NSString *other in @[kPDFKitToolbarIdentifier, kPDFToolbarIdentifier, kHtmlWindowToolbarIdentifier])
+            check(count([d toolbarDefaultItemIdentifiers:[[NSToolbar alloc] initWithIdentifier:other]], TSWindowThemeToolbarID) == 0,
+                  [NSString stringWithFormat:@"the %@ is left alone", other]);
 
         // A new user: the toolbars start from the default sets, and keep the item once.
-        NSToolbar *source = Toolbar(d, kSourceToolbarIdentifier, [d toolbarDefaultItemIdentifiers:[[NSToolbar alloc] initWithIdentifier:kSourceToolbarIdentifier]]);
+        source = Toolbar(d, kSourceToolbarIdentifier, [d toolbarDefaultItemIdentifiers:[[NSToolbar alloc] initWithIdentifier:kSourceToolbarIdentifier]]);
         [d installWindowThemeToolbarItemOnce:source];
         check(count(identifiers(source), TSWindowThemeToolbarID) == 1 && [SUD boolForKey:Key(kSourceToolbarIdentifier)], @"a new user has the item once in the source toolbar");
         Forget(source);
@@ -169,7 +162,7 @@ int main(void) {
 
         // The key is per toolbar: the single window's saved toolbar still gets the item, on the source's side.
         NSArray *saved = @[skTypesetTID, skMacrosTID, NSToolbarSpaceItemIdentifier, skSidesTID, kPreviousPageButtonKKTID, NSToolbarFlexibleSpaceItemIdentifier, skSearchTID];
-        NSToolbar *full = Toolbar(d, kFullWindowToolbarIdentifier, saved);
+        full = Toolbar(d, kFullWindowToolbarIdentifier, saved);
         [d installWindowThemeToolbarItemOnce:full];
         NSArray *now = identifiers(full);
         check(count(now, TSWindowThemeToolbarID) == 1 && [now indexOfObject:TSWindowThemeToolbarID] == 2,

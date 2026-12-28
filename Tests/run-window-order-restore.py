@@ -28,7 +28,7 @@ from production_fragments import method, verify_embedded
 DOC_RESTORE = '- (void)restoreDocumentWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state'
 DOC_PREVIEW = '- (NSWindow *)previewWindowForRestoration'
 DOC_MOVE = '- (void)restoreUseOfFullSplitWindow:(BOOL)oneWindow'
-KEPT_START = '    if (skipTextWindow) {\n //       if (NSAppKitVersionNumber > NSAppKitVersionNumber10_7_2)'
+KEPT_START = '    if (skipTextWindow) {\n          [[[self windowControllers] objectAtIndex:0] setWindow: nil];'
 KEPT_END = '        fullSplitWindow.identifier = TSFullSplitWindowRestorationIdentifier;\n    }\n'
 CONST_START = 'NSUserInterfaceItemIdentifier const TSPreviewWindowRestorationIdentifier = @"TSPreviewWindowOfPDF";\n'
 CONST_END = 'static NSString *const TSPreviewRestorationInOneWindowKey = @"TSPreviewOfSourceInOneWindow";\n'
@@ -119,13 +119,13 @@ if args.mutation:
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
+#import "TSDrawerPlace.h"
 static int failures;
 static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAIL", what.UTF8String); if (!ok) failures++; }
 static NSMutableArray *calls;
 #define SUD [NSUserDefaults standardUserDefaults]
 static NSString *const OpenAsTabsKey = @"OpenAsTabs";
 static NSString *const SourceAndPreviewInSameWindowKey = @"SourceAndPreviewInSameWindow";
-static BOOL atLeastSierra = YES;
 
 // What the production methods call on super: recorded, nothing shown.
 @interface TestWindowBase : NSWindow
@@ -456,7 +456,7 @@ verify_embedded(program, fragments if not args.mutation else [])
 with tempfile.TemporaryDirectory(prefix='texshop-window-order-restore-') as directory:
     temp = Path(directory)
     (temp / 'test.m').write_text(program, encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(root / 'Tests'),
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(root / 'Tests'), '-I', str(root / 'Sources/Windows'),
                     str(temp / 'test.m'), '-o', str(temp / 'test')], check=True)
     home = temp / 'home'
     (home / 'Library' / 'Preferences').mkdir(parents=True)

@@ -427,7 +427,7 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
         if  (! useFullSplitWindow)
             
             {
-            if ([SUD boolForKey:SyncUseTabsKey] && atLeastCatalina && (! documentIsSelf))
+            if ([SUD boolForKey:SyncUseTabsKey] && (! documentIsSelf))
             {
                 if (! documentIsAlreadyOpen)
                     [[self textWindow] addTabbedWindow: myTextWindow ordered:1];
@@ -1675,10 +1675,8 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
 	myOval.origin.x = hNumber[0]; 
 	myOval.origin.y = vNumber[0];
     
-    if (atLeastElCapitan) {
-        myOval.size.height = myOval.size.height + 40.0;
-        myOval.origin.y = myOval.origin.y - 20.0;
-    }
+    myOval.size.height = myOval.size.height + 40.0;
+    myOval.origin.y = myOval.origin.y - 20.0;
     
     // NSLog(@"The dimensions are %f and %f and %f and %f.", myOval.size.height, myOval.size.width, myOval.origin.x, myOval.origin.y);
     
@@ -1773,10 +1771,6 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
       //  [theSelection setColor: [NSColor yellowColor]];
       //  [self.pdfKitWindow.activeView setCurrentSelection: theSelection];
       //  [self.pdfKitWindow.activeView scrollSelectionToVisible:self];
-        if (atLeastSierra)
-            ;
-        else
-            [self.pdfKitWindow.activeView setCurrentSelection: nil];
         }
     
 	[self.pdfKitWindow.activeView display];
@@ -1917,10 +1911,8 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
     myOval.origin.x = hNumber[0];
     myOval.origin.y = vNumber[0];
     
-    if (atLeastElCapitan) {
-        myOval.size.height = myOval.size.height + 40.0;
-        myOval.origin.y = myOval.origin.y - 20.0;
-    }
+    myOval.size.height = myOval.size.height + 40.0;
+    myOval.origin.y = myOval.origin.y - 20.0;
     
     // NSLog(@"The dimensions are %f and %f and %f and %f.", myOval.size.height, myOval.size.width, myOval.origin.x, myOval.origin.y);
     
@@ -1947,10 +1939,6 @@ static const char *TSSyncTeXInputNameForSource(synctex_scanner_p scanner,
         //  [theSelection setColor: [NSColor yellowColor]];
         //  [self.pdfKitWindow.activeView setCurrentSelection: theSelection];
         //  [self.pdfKitWindow.activeView scrollSelectionToVisible:self];
-        if (atLeastSierra)
-            ;
-        else
-            [self.pdfKitWindow.activeView setCurrentSelection: nil];
     }
     
     [self.pdfKitWindow.activeView display];

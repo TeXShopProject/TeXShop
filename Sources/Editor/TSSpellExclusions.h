@@ -100,7 +100,6 @@
 #endif
 
 - (instancetype)initWithRulesFile:(NSString *)path;
-- (instancetype)initWithRulesText:(NSString *)text;
 
 /*" Re-read the rules file if it changed. Returns YES if it was re-read. "*/
 - (BOOL)reloadIfChanged;
@@ -112,11 +111,5 @@
 
 /*" Mask `text` according to the rules. "*/
 - (TSSpellMask *)maskForText:(NSString *)text;
-
-/*" Command names from `skip-args` and `skip-args-matching` rules without a
-    regular expression, and the `check-args` exceptions. TeXShop's syntax
-    colouring uses these for its parameter highlighting. "*/
-- (NSArray<NSString *> *)commandsWithExcludedArguments;
-- (NSArray<NSString *> *)commandsWithCheckedArguments;
 
 @end

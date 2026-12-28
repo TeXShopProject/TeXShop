@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-wording-audit-')as td:
   result=wording();p.write_bytes(original);assert result.returncode and 'Settings notes state no default value' in result.stderr,result.stderr
   print('DETECTED default in a note',lang,flush=True)
  # Revert all distributed PDF copies together: identity alone cannot catch stale content.
- hidden=['DocumentSources/CommentLinesRevised/CommentLines.pdf','Resources/Interfaces/Base.lproj/CommentLines.pdf','Resources/Interfaces/en.lproj/CommentLines.pdf']
+ hidden=['DocumentSources/CommentLinesRevised/CommentLines.pdf','Resources/Interfaces/Base.lproj/CommentLines.pdf']
  originals={name:(T/name).read_bytes() for name in hidden}
  stale=subprocess.check_output(['git','show','be4cf50613b1:DocumentSources/CommentLinesRevised/CommentLines.pdf'],cwd=R)
  for name in hidden:(T/name).write_bytes(stale)

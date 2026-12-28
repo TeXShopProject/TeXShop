@@ -862,10 +862,8 @@
     myOval.origin.x = hNumber[0];
     myOval.origin.y = vNumber[0];
     
-    if (atLeastElCapitan) {
-        myOval.size.height = myOval.size.height + 40.0;
-        myOval.origin.y = myOval.origin.y - 20.0;
-    }
+    myOval.size.height = myOval.size.height + 40.0;
+    myOval.origin.y = myOval.origin.y - 20.0;
     
     // NSLog(@"The dimensions are %f and %f and %f and %f.", myOval.size.height, myOval.size.width, myOval.origin.x, myOval.origin.y);
     
@@ -919,10 +917,6 @@
         [theSelection setColor: [NSColor yellowColor]];
         [self.pdfKitWindow.activeView setCurrentSelection: theSelection];
         [(MyPDFKitView *)self.pdfKitWindow.activeView scrollSyncSelectionToVisible:self];
-        if (atLeastSierra)
-            ;
-        else
-            [self.pdfKitWindow.activeView setCurrentSelection: nil];
     }
     
     [self.pdfKitWindow.activeView display];

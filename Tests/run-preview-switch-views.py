@@ -226,6 +226,8 @@ program = r'''
 #import "TSAnnotationGuard.h"
 #import "TSAnnotationHistory.h"
 #import "TSSpreadCombine.h"
+// The drawer that follows the pointer has a test of its own (run-drawer-at-screen-edge.py).
+static void TSDrawerGiveKeysTo(NSView *view) { (void)view; }
 // Values from globals.h.
 enum { PDF_SINGLE_PAGE_STYLE = 1, PDF_TWO_PAGE_STYLE = 2, PDF_MULTI_PAGE_STYLE = 3, PDF_DOUBLE_MULTI_PAGE_STYLE = 4 };
 enum { NEW_PDF_ACTUAL_SIZE = 1, NEW_PDF_FIT_TO_NONE = 2, NEW_PDF_FIT_TO_WINDOW = 3, NEW_PDF_FIT_TO_WIDTH = 4, NEW_PDF_FIT_TO_HEIGHT = 5, NEW_PDF_FIT_TO_CONTENT_WIDTH = 6 };
@@ -1794,7 +1796,7 @@ with tempfile.TemporaryDirectory() as temp:
         (temp / 'mutated').mkdir()
         (temp / 'mutated/TSPreviewPanePlace.h').write_text(header.replace(old, new), encoding='utf-8')
         first = ['-I', str(temp / 'mutated')]
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'PDFKit',
                     *first, '-I', str(root / 'Tests'), *include_args(root),
                     str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'),
                     str(root / 'Sources/Preview/TSAnnotationGuard.m'), str(root / 'Sources/Preview/TSAnnotationHistory.m'), str(root / 'Sources/Preview/TSSpreadCombine.m'), '-o', str(temp / 'test')], check=True)

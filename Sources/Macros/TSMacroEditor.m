@@ -1898,14 +1898,6 @@ static NSAlert *TSShortcutConflictsAlert(NSString *details)
     if (![self autosaveMacroEdits]) return NO;
     return YES;
 }
-// Compatibility for any older nib callback. Saving writes the macros; the window is not closed here.
-- (void)saveMacrosSheetDidEnd:(NSWindow *)sheet returnCode:(NSInteger)returnCode contextInfo:(void *)contextInfo
-{
-    [sheet orderOut:nil];
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (returnCode == NSAlertDefaultReturn) [self savePressed:self];
-    });
-}
 
 // delegate method for window
 - (void) windowWillClose: (NSNotification *)aNotification

@@ -71,6 +71,7 @@ MUTATIONS = {
     'waiting-place-not-kept': ('TSAnnotationListViewController.m', '_placeToRestore ?: [self placeInView]', '[self placeInView]'),
     'order-not-restored': ('TSAnnotationListViewController.m', '        self.order = (TSAnnotationOrder)order.integerValue;\n', '        ;\n'),
     'place-after-search': ('TSAnnotationListViewController.m', '- (void)setSearch:(NSString *)search\n{\n    _placeToRestore = nil;\n', '- (void)setSearch:(NSString *)search\n{\n'),
+    'keys-stay-in-the-drawer': ('MyPDFKitView-AnnotationList.m', '    TSDrawerGiveKeysTo(self);\n', ''),
     'outline-stays': ('TSPreviewDrawerPanes.m', '        view.hidden = shows;\n', '        view.hidden = NO;\n'),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -160,6 +161,9 @@ MAIN = r'''
     return [super pageAtIndex:index];
 }
 @end
+// The view that takes the keys after a click in the drawer.
+static NSView *keysTo;
+void TSDrawerGiveKeysTo(NSView *view) { keysTo = view; }
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
 static void Pump(double s) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s]]; }
@@ -307,6 +311,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     owner.active = second;
     list.showAnnotation(b); Pump(0.05);
     Check(second.moves == 1 && first.moves == 0 && Seen(second, b), @"the part in use goes to the annotation");
+    Check(keysTo == second, @"and takes the keys");
     owner.active = first;
     // Closed, then open again.
     [NSNotificationCenter.defaultCenter postNotificationName:NSDrawerDidCloseNotification object:drawer];

@@ -171,6 +171,7 @@ program = r'''
 #import "TSOutlineExpansion.h"
 #import "TSLinkPreviewGeometry.h"
 #import "globals.h"
+#import "TSDrawerPlace.h"
 
 @interface TestBar : NSObject
 @property (strong) NSWindow *attachedWindow;
@@ -1136,7 +1137,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-restore-state-') as directory:
     (temp / 'test.m').write_text(program, encoding='latin1')
     # The popup class compiles from the source tree's include paths; a mutation changes this copy only.
     (temp / 'TSLinkPreviewView.m').write_text(popup_source, encoding='latin1')
-    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'Quartz', '-framework', 'PDFKit',
                             '-I', str(root / 'Tests'), *include_args(root), str(temp / 'test.m'),
                             str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Preview/TSOutlineExpansion.m'), str(temp / 'TSLinkPreviewView.m'),
                             str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], capture_output=True, text=True)

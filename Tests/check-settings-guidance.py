@@ -302,9 +302,8 @@ for key in ('WatchServer','RestoreWindows','ExtraCommandsToCheckParameters','Ext
     section=pdf_text.split('defaults write TeXShop '+key,1)[1].split('defaults write TeXShop ',1)[0]
     assert 'Restart TeXShop after changing this setting.' in section,('Hidden PDF restart instructions',key)
 assert pdf_text.count('Restart TeXShop after changing this setting.')>=4,'Hidden PDF restart instructions'
-for target in ('Base','en'):
-    product=ROOT/f'Resources/Interfaces/{target}.lproj/CommentLines.pdf'
-    assert hidden.read_bytes()==product.read_bytes(),('Hidden PDF distribution identity',target)
+product=ROOT/'Resources/Interfaces/Base.lproj/CommentLines.pdf'
+assert hidden.read_bytes()==product.read_bytes(),'Hidden PDF distribution identity'
 print('PASS: hidden PDF current text and distribution identity')
 
 # The Settings layout sentence of the release copies is checked with Search Settings below.

@@ -41,6 +41,15 @@ void TSDocumentWindowPlaceDrawers(NSWindow * _Nullable window);
 // For windowDidFailToExitFullScreen: of the window's delegate, as AppKit posts no notification then:
 // the window stays in full screen, and an open drawer lies over its edge again.
 void TSDocumentWindowDidFailToExitFullScreen(NSWindow * _Nullable window);
+// Posted by that function, with the window as its object.
+extern NSNotificationName const TSWindowDidFailToExitFullScreenNotification;
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+// Slides an open or opening drawer over the edge of its window in full screen in from the edge of the screen, or
+// out past it and then closes it, from wherever it is on its way. Without motion where the user reduced it.
+void TSDrawerSlide(NSDrawer *drawer, BOOL shown);
+#pragma clang diagnostic pop
 
 // The height of the band at the top of a view that lies under the title bar and the
 // toolbar, or 0 in a window whose content does not run under them.

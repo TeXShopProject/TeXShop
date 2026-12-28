@@ -49,12 +49,6 @@ static id _Nullable TSAs(id _Nullable value, Class class)
 	return [value isKindOfClass:class] ? value : nil;
 }
 
-// For the models (buttons, lists of identifiers); stored values are compared by TSLaTeXPanelPropertyListsEqual.
-static BOOL TSSameValue(id _Nullable one, id _Nullable other)
-{
-	return one == other || (one != nil && other != nil && [one isEqual:other]);
-}
-
 static BOOL TSIsTruthValue(NSNumber *number)
 {
 	return CFGetTypeID((__bridge CFTypeRef)number) == CFBooleanGetTypeID();
@@ -1635,13 +1629,6 @@ static BOOL TSSharedStoreSet;
 	swapped[one] = placed[two];
 	swapped[two] = placed[one];
 	return [self value:current settingPlaced:swapped];
-}
-
-- (BOOL)canSwapButton:(NSString *)identifier withButton:(NSString *)other
-{
-	if (![self canMoveButton:identifier] || ![self canMoveButton:other])
-		return NO;
-	return [self value:self.storedValue swappingButton:identifier withButton:other] != nil;
 }
 
 - (TSLaTeXPanelStoreWrite *)swapButton:(NSString *)identifier withButton:(NSString *)other

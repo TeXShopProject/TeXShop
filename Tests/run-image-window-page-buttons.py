@@ -45,7 +45,6 @@ MUTATIONS = {
 PROGRAM = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
-BOOL atLeastMonterey = YES;
 static NSString *kPreviousPageButtonTID = @"PreviousPageButton", *kNextPageButtonTID = @"NextPageButton";
 static NSString *kPreviousPageTID = @"PreviousPage", *kNextPageTID = @"NextPage";
 static NSString *kPreviousPageKKTID = @"PreviousPageKIT", *kNextPageKKTID = @"NextPageKIT";

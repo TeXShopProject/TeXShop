@@ -28,7 +28,7 @@ methods = '\n'.join(method(signature) for signature in (
     '- (PDFSelection *)findString:(NSString *)string afterSelection:')).replace('MyPDFKitView *drawerPart', 'PreviewView *drawerPart')
 if args.mutation == 'page-only':
     # The behavior up to 6.00 RC5: only the page of the result was shown.
-    old = '            [self scrollSelectionToVisible: self];\n'
+    old = '        [self scrollSelectionToVisible: self];\n'
     assert old in methods
     methods = methods.replace(old, '')
 for name, old, new in (('not-stopped', '        [[self document] cancelFindString];\n    drawerPart.', '        ;\n    drawerPart.'),
@@ -52,13 +52,14 @@ program = r'''
 #import "TSScrollPageTurn.h"
 #import "TSPreviewAppearance.h"
 #import "TSPreviewScrollerKeeper.h"
+static NSView *keysTo;
+void TSDrawerGiveKeysTo(NSView *view) { keysTo=view; }
 #define SUD NSUserDefaults.standardUserDefaults
 #define LeftRightArrowsAlwaysPageKey @"LeftRightArrowsAlwaysPage"
 #define NoScrollPageTurnKey @"NoScrollPageTurn"
 #define PDF_SINGLE_PAGE_STYLE 1
 #define PDF_TWO_PAGE_STYLE 2
 #define NEW_PDF_FIT_TO_CONTENT_WIDTH 6
-static BOOL atLeastSierra = YES;
 static NSString *context;
 static void check(BOOL ok, NSString *message) {
  if(!ok) { fprintf(stderr,"FAIL: %s [%s]\n",message.UTF8String,context.UTF8String); exit(1); }
@@ -143,7 +144,8 @@ int main(void) { @autoreleasepool {
   v->_searchTable=table;v->_searchResults=[found mutableCopy];Rows *rows=[Rows new];rows.count=found.count;table.dataSource=rows;table.delegate=(id)v;[table reloadData];
   check(inView(v,found[0])&&!inView(v,found[1]),@"Fixture: the first result shows, the one lower on page 1 does not");
   for(NSInteger row=0;row<3;row++) {
-   [table selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];pump();
+   keysTo=nil;[table selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];pump();
+   check(keysTo==v,@"the pages take the keys");
    check(v.currentSelection!=nil,[NSString stringWithFormat:@"result %ld is selected",row+1]);
    check(inView(v,found[row]),[NSString stringWithFormat:@"result %ld comes into view",row+1]);
    checked++;

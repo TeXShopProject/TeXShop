@@ -92,17 +92,17 @@ if args.mutation == 'legacy-allowed':
     assert old in methods
     methods = methods.replace(old, '\t\t\t\t\tkNextPageButtonKKTID,\n\t\t\t\t\tkPreviousPageKKTID,\n\t\t\t\t\tkNextPageKKTID,\n\t\t\t\t\tkBackForthKKTID,')
 elif args.mutation == 'legacy-default':
-    old = '                     kPreviousPageButtonKKTID,\n                     kNextPageButtonKKTID,\n                     kDrawerKKTID,'
+    old = '                 kPreviousPageButtonKKTID,\n                 kNextPageButtonKKTID,\n                 kDrawerKKTID,'
     assert methods.count(old) == 2
-    methods = methods.replace(old, '                     kPreviousPageKKTID,\n                     kNextPageKKTID,\n                     kDrawerKKTID,')
+    methods = methods.replace(old, '                 kPreviousPageKKTID,\n                 kNextPageKKTID,\n                 kDrawerKKTID,')
 elif args.mutation == 'no-legacy-map':
     old = '    if ([itemIdent isEqual: kPreviousPageKKTID])\n        return kPreviousPageButtonKKTID;'
     assert methods.count(old) == 1
     methods = methods.replace(old, '')
 elif args.mutation == 'symbol-key':
-    old = 'return [self makeToolbarItemWithItemIdentifier:itemIdent key:itemKey\n                                                     image:symbolImage'
+    old = 'return [self makeToolbarItemWithItemIdentifier:itemIdent key:itemKey\n                                          image:symbolImage'
     assert methods.count(old) == 1
-    methods = methods.replace(old, 'return [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent\n                                                     image:symbolImage')
+    methods = methods.replace(old, 'return [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent\n                                          image:symbolImage')
 elif args.mutation == 'keep-duplicates':
     old = '            [extra addIndex: index];'
     assert methods.count(old) == 1
@@ -158,12 +158,9 @@ static NSString * const TSSpreadCombineToolbarID = @"TSSpreadCombine";
 #import "TSPreviewAppearance.h"
 #import "TSWindowTheme.h"
 #import "TSImagePageNavigation.h"
-#define MITSU_PDF 1
 static NSUserDefaults *defaults;
 #define SUD defaults
 static NSString *SwitchSidesKey = @"SwitchSides";
-static BOOL atLeastMonterey = YES;
-static BOOL sharing = YES;
 enum { isTeX = 0, isOther = 1, isPDF = 2, isJPG = 4, isTIFF = 5 };
 CONSTANTS
 static BOOL TSDocumentWindowsUseFullSizeContent(void) { return YES; }
@@ -183,7 +180,6 @@ typedef NS_ENUM(NSInteger, TSFinderFiles) { TSFinderFilesSource, TSFinderFilesPr
 @property PageView *view;
 @end
 @implementation TSDocument
-- (BOOL)sharingExists { return sharing; }
 - (BOOL)canShowFilesInFinder:(TSFinderFiles)files { return YES; }
 - (PageView *)pdfKitView { return self.view; }
 // The commands of the image window's page buttons (the image view turns its pages).
@@ -238,11 +234,11 @@ int main(int argc, char **argv) { @autoreleasepool {
 
  // Customization lists and default sets: one pair, the document arrows.
  NSUInteger lists = 0;
- for (NSString *ident in @[kPDFKitToolbarIdentifier, kFullWindowToolbarIdentifier]) for (int share = 0; share < 2; share++) for (int swap = 0; swap < 2; swap++) {
-  sharing = share; [defaults setBool:swap forKey:SwitchSidesKey];
+ for (NSString *ident in @[kPDFKitToolbarIdentifier, kFullWindowToolbarIdentifier]) for (int swap = 0; swap < 2; swap++) {
+  [defaults setBool:swap forKey:SwitchSidesKey];
   NSToolbar *bar = [[NSToolbar alloc] initWithIdentifier:ident];
   NSArray *allowed = [d toolbarAllowedItemIdentifiers:bar], *standard = [d toolbarDefaultItemIdentifiers:bar];
-  NSString *where = [NSString stringWithFormat:@"%@ sharing=%d swap=%d", ident, share, swap];
+  NSString *where = [NSString stringWithFormat:@"%@ swap=%d", ident, swap];
   for (NSString *page in legacy) {
    Check(Count(allowed, page) == 0, [@"Arrow-only item not offered: " stringByAppendingString:where]);
    Check(Count(standard, page) == 0, [@"Arrow-only item not in default set: " stringByAppendingString:where]);
@@ -259,7 +255,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   Check(pageItems == 2, [@"Exactly two page items offered: " stringByAppendingString:where]);
   lists++;
  }
- Check(lists == 8, @"All preview and single-window variants checked");
+ Check(lists == 4, @"All preview and single-window variants checked");
  // The toolbar of the image window (an image opened by itself) has its own pair, read the same way (#27).
  NSToolbar *imageBar = [[NSToolbar alloc] initWithIdentifier:kPDFToolbarIdentifier];
  NSArray *imageAllowed = [d toolbarAllowedItemIdentifiers:imageBar], *imageStandard = [d toolbarDefaultItemIdentifiers:imageBar];
@@ -420,8 +416,8 @@ int main(int argc, char **argv) { @autoreleasepool {
  }
  Check(merged == 24, @"All saved toolbars checked");
  // The default sets are left as they are.
- for (NSString *ident in @[kPDFKitToolbarIdentifier, kFullWindowToolbarIdentifier]) for (int share = 0; share < 2; share++) for (int swap = 0; swap < 2; swap++) {
-  sharing = share; [defaults setBool:swap forKey:SwitchSidesKey];
+ for (NSString *ident in @[kPDFKitToolbarIdentifier, kFullWindowToolbarIdentifier]) for (int swap = 0; swap < 2; swap++) {
+  [defaults setBool:swap forKey:SwitchSidesKey];
   NSToolbar *bar = [[NSToolbar alloc] initWithIdentifier:ident]; bar.autosavesConfiguration = NO; bar.delegate = d;
   NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 300) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
   window.releasedWhenClosed = NO; window.toolbar = bar;
@@ -434,7 +430,7 @@ int main(int argc, char **argv) { @autoreleasepool {
   [d keepOnePreviewPagePairInToolbar:bar];
   Check([[bar.items valueForKey:@"itemIdentifier"] isEqual:standard], @"Default set unchanged");
  }
- sharing = YES; [defaults setBool:NO forKey:SwitchSidesKey];
+ [defaults setBool:NO forKey:SwitchSidesKey];
  NSLog(@"%@ PASS: one previous/next pair offered and in default sets; former identifiers show working document-arrow items; saved toolbars keep one pair", language);
 }}
 '''

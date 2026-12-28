@@ -137,24 +137,19 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 	[self setSmartInsertDeleteEnabled:[SUD boolForKey:SmartInsertDeleteKey]];
 	
 	//10.5
-	if ([super respondsToSelector:@selector(setAutomaticQuoteSubstitutionEnabled:)])
-		[self setAutomaticQuoteSubstitutionEnabled: [SUD boolForKey:AutomaticQuoteSubstitutionKey]];
+	[self setAutomaticQuoteSubstitutionEnabled: [SUD boolForKey:AutomaticQuoteSubstitutionKey]];
 	
 	//10.5
-	if ([super respondsToSelector:@selector(setAutomaticLinkDetectionEnabled:)])
-		[self setAutomaticLinkDetectionEnabled: [SUD boolForKey:AutomaticLinkDetectionKey]];
+	[self setAutomaticLinkDetectionEnabled: [SUD boolForKey:AutomaticLinkDetectionKey]];
 	
 	//10.6
-	if ([super respondsToSelector:@selector(setAutomaticDataDetectionEnabled:)])
-		[self setAutomaticDataDetectionEnabled: [SUD boolForKey:AutomaticDataDetectionKey]];
+	[self setAutomaticDataDetectionEnabled: [SUD boolForKey:AutomaticDataDetectionKey]];
 
 	//10.6
-	if ([super respondsToSelector:@selector(setAutomaticTextReplacementEnabled:)])
-		[self setAutomaticTextReplacementEnabled: [SUD boolForKey:AutomaticTextReplacementKey]];
+	[self setAutomaticTextReplacementEnabled: [SUD boolForKey:AutomaticTextReplacementKey]];
 	
 	//10.6
-	if ([super respondsToSelector:@selector(setAutomaticDashSubstitutionEnabled:)])
-		[self setAutomaticDashSubstitutionEnabled: [SUD boolForKey:AutomaticDashSubstitutionKey]];
+	[self setAutomaticDashSubstitutionEnabled: [SUD boolForKey:AutomaticDashSubstitutionKey]];
 	
 }
 
@@ -392,55 +387,45 @@ static const CFAbsoluteTime MAX_WAIT_TIME = 10.0;
 {
 	BOOL value;
 	
-	if ([super respondsToSelector:@selector(isAutomaticQuoteSubstitutionEnabled)]) {
-		value = [SUD boolForKey:AutomaticQuoteSubstitutionKey];
-		[SUD setBool: (!value) forKey:AutomaticQuoteSubstitutionKey];
-		[super toggleAutomaticQuoteSubstitution:sender];
-		}
+	value = [SUD boolForKey:AutomaticQuoteSubstitutionKey];
+	[SUD setBool: (!value) forKey:AutomaticQuoteSubstitutionKey];
+	[super toggleAutomaticQuoteSubstitution:sender];
 }
 
 - (void)toggleAutomaticLinkDetection:(id)sender // at least 10.5
 {
 	BOOL value;
 	
-	if ([super respondsToSelector:@selector(isAutomaticLinkDetectionEnabled)]) {
-		value = [SUD boolForKey:AutomaticLinkDetectionKey];
-		[SUD setBool: (!value) forKey:AutomaticLinkDetectionKey];
-		[super toggleAutomaticLinkDetection:sender];
-		}
+	value = [SUD boolForKey:AutomaticLinkDetectionKey];
+	[SUD setBool: (!value) forKey:AutomaticLinkDetectionKey];
+	[super toggleAutomaticLinkDetection:sender];
 }
 
 - (void)toggleAutomaticDataDetection:(id)sender // at least 10.6
 {
 	BOOL value;
 	
-	if ([super respondsToSelector:@selector(isAutomaticDataDetectionEnabled)]) {
-		value = [SUD boolForKey:AutomaticDataDetectionKey];
-		[SUD setBool: (!value) forKey:AutomaticDataDetectionKey];
-		[super toggleAutomaticDataDetection:sender];
-		}
+	value = [SUD boolForKey:AutomaticDataDetectionKey];
+	[SUD setBool: (!value) forKey:AutomaticDataDetectionKey];
+	[super toggleAutomaticDataDetection:sender];
 }
 
 - (void)toggleAutomaticDashSubstitution:(id)sender // at least 10.6
 {
 	BOOL value;
 	
-	if ([super respondsToSelector:@selector(isAutomaticDashSubstitutionEnabled)]) {
-		value = [SUD boolForKey:AutomaticDashSubstitutionKey];
-		[SUD setBool: (!value) forKey:AutomaticDashSubstitutionKey];
-		[super toggleAutomaticDashSubstitution:sender];
-		}
+	value = [SUD boolForKey:AutomaticDashSubstitutionKey];
+	[SUD setBool: (!value) forKey:AutomaticDashSubstitutionKey];
+	[super toggleAutomaticDashSubstitution:sender];
 }
 
 - (void)toggleAutomaticTextReplacement:(id)sender // at least 10.6
 {
 	BOOL value;
 	
-	if ([super respondsToSelector:@selector(isAutomaticTextReplacementEnabled)]) {
-		value = [SUD boolForKey:AutomaticTextReplacementKey];
-		[SUD setBool: (!value) forKey:AutomaticTextReplacementKey];
-		[super toggleAutomaticTextReplacement:sender];
-		}
+	value = [SUD boolForKey:AutomaticTextReplacementKey];
+	[SUD setBool: (!value) forKey:AutomaticTextReplacementKey];
+	[super toggleAutomaticTextReplacement:sender];
 }
  
 #pragma mark =====pdfSync=====
@@ -2036,58 +2021,6 @@ static BOOL launchBibDeskAndOpenURLs(NSArray *fileURLs)
 }
 */
 
-// Beginning of the code added by Soheil Hassas Yeganeh
-- (void) autoComplete:(NSMenuItem *)theMenu
-{
-	NSDictionary *dictionary = [theMenu representedObject];
-	NSNumber *selectedLocationObj = [dictionary valueForKey:@"sloc"];
-	NSNumber *replaceLocationObj = [dictionary valueForKey:@"rloc"];
-	NSInteger selectedLocation = [selectedLocationObj integerValue];
-	NSInteger replaceLocationLocal = [replaceLocationObj integerValue];
-	NSString *originalStringNew = [dictionary valueForKey:@"originalString"];
-	NSString *newString = [theMenu title];
-	NSRange replaceRange;
-	replaceRange.location = replaceLocationLocal;
-	replaceRange.length = selectedLocation-replaceLocationLocal;
-	
-	
-	[self replaceCharactersInRange:replaceRange withString:	newString];
-	// register undo
-	if (self.document)
-		[self.document registerUndoWithString:originalStringNew location:replaceLocationLocal
-								   length:[newString length]
-									  key:NSLocalizedString(@"Completion", @"Completion")];
-	//[self registerUndoWithString:originalStringNew location:replaceLocationLocal
-	//		length:[newString length]
-	//		key:NSLocalizedString(@"Completion", @"Completion")];
-	// clean up
-	NSInteger from, to;
-	NSRange insRange;
-	static NSUInteger completionTextLocation = NSNotFound; // location of insertion point
-	if (self.document) {
-		from =replaceLocationLocal;
-		to = from + [newString length];
-		[self.document fixColor:from :to];
-		[self.document setupTags];
-     
-	}
-	// currentStringNew = [newString retain];
-	// flash the new string
-	[self setSelectedRange: NSMakeRange(replaceLocationLocal, [newString length])];
-	[self display];
-	NSDate *myDate = [NSDate date];
-	while ([myDate timeIntervalSinceNow] > - 0.050) ;
-	insRange = [newString rangeOfString:@"#INS#" options:0];
-	// set the insertion point
-	if (insRange.location != NSNotFound) // position of #INS#
-		completionTextLocation = replaceLocationLocal+insRange.location;
-	else{
-		completionTextLocation = replaceLocationLocal+[newString length];
-		[self setSelectedRange: NSMakeRange(completionTextLocation,5)];
-	}
-}
-// End of the code added by Soheil Hassas Yeganeh
-
 
 // It is easiest for MyPDFKitView to set its background color directly, since this is done within its draw routine.
 // All other colors for a given document are reset in an NSDocument routine after being triggered by this
@@ -2099,8 +2032,7 @@ static BOOL launchBibDeskAndOpenURLs(NSArray *fileURLs)
         return NULL;
     
 
-#ifdef MOJAVEORHIGHER
-    if ((atLeastMojave) && ( self.effectiveAppearance.name == NSAppearanceNameDarkAqua))
+    if (self.effectiveAppearance.name == NSAppearanceNameDarkAqua)
     {
         [self.document changeColors: YES];
         // next two lines are key
@@ -2114,7 +2046,6 @@ static BOOL launchBibDeskAndOpenURLs(NSArray *fileURLs)
         [[TSLaTeXPanelController sharedInstance] setIconTemplate:YES];
     }
     else
-#endif
     {
         [self.document changeColors: NO];
         // bext two lines are key
@@ -3353,16 +3284,6 @@ void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE
 	return YES;
 }
 
-- (CGFloat)theViewWidth
-{
-    NSView  *myContentView;
-    CGFloat myWidth;
-    
-    myContentView = [[self enclosingScrollView] contentView];
-    myWidth = myContentView.bounds.size.width;
-    return myWidth;
-}
-
 // Compute the range of characters visible in this text view (a range into the
 // NSTextStorage of this view).
 - (NSRange)visibleCharacterRange
@@ -3378,97 +3299,6 @@ void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE
 	
 	return visibleRange;
 }
-
-- (BOOL) countTest: (NSString *)word countStart: (NSUInteger)locationStart countEnd: (NSUInteger)locationEnd
-{   NSString *text;
-    NSUInteger textlength;
-    NSUInteger startCount;
-    NSUInteger endCount;
-    NSRange    searchRange, selectedRange, selectedCommentRange;
-    NSString   *searchString, *commentStart, *commentEnd;
-    
-    
-    text = [self string];
-    textlength = [text length];
-    
-    startCount = 0; endCount = 0;
-    searchRange.location = locationStart; searchRange.length = locationEnd - locationStart;
-    searchString = @"<";
-    searchString = [searchString stringByAppendingString: word];
- //   NSLog(searchString);
-    commentStart = @"<!--";
-    commentEnd = @"-->";
-  
-    do {
-        selectedRange = [text rangeOfString: searchString options:NSLiteralSearch range: searchRange];
-        selectedCommentRange = [text rangeOfString: commentStart options:NSLiteralSearch range: searchRange];
-        if ((selectedRange.location != NSNotFound) && (selectedCommentRange.location != NSNotFound)
-            && (selectedRange.location > selectedCommentRange.location))
-        {
-            selectedCommentRange = [text rangeOfString: commentEnd options:NSLiteralSearch range: searchRange];
-            if (selectedCommentRange.location != NSNotFound)
-            {
-               searchRange.location = selectedCommentRange.location + 3;
-                searchRange.length = textlength - searchRange.location;
-            }
-            else
-            {
-                return FALSE;
-            }
-        }
-        else if ( selectedRange.location != NSNotFound)
-        {
-            startCount++;
-            searchRange.location = selectedRange.location + 1;
-            searchRange.length = textlength - searchRange.location;
-        }
-    }
-    while ( selectedRange.location != NSNotFound);
-        
-        
-    searchRange.location = locationStart; searchRange.length = locationEnd - locationStart;
-    searchString = @"</";
-    searchString = [[searchString stringByAppendingString: word] stringByAppendingString: @">"];
-    
- //   NSLog(searchString);
- 
- //   selectedRange = [text rangeOfString: searchString options:NSLiteralSearch range: searchRange];
-
-    do {
-        selectedRange = [text rangeOfString: searchString options:NSLiteralSearch range: searchRange];
-        selectedCommentRange = [text rangeOfString: commentStart options:NSLiteralSearch range: searchRange];
-        if ((selectedRange.location != NSNotFound) && (selectedCommentRange.location != NSNotFound)
-            && (selectedRange.location > selectedCommentRange.location))
-        {
-            selectedCommentRange = [text rangeOfString: commentEnd options:NSLiteralSearch range: searchRange];
-            if (selectedCommentRange.location != NSNotFound)
-            {
-                searchRange.location = selectedCommentRange.location + 3;
-                searchRange.length = textlength - searchRange.location;
-            }
-            else
-            {
-                return FALSE;
-            }
-        }
-        else if ( selectedRange.location != NSNotFound)
-        {
-            endCount++;
-            searchRange.location = selectedRange.location + 1;
-            searchRange.length = textlength - searchRange.location;
-        }
-    }
-    while ( selectedRange.location != NSNotFound);
-    
- //   NSLog(@"Start = %d  End = %d", startCount, endCount);
-    
-    if (startCount ==  (endCount + 1))
-        return TRUE;
-    else
-        return FALSE;
-    
-}
-
 
 - (void) closeTag: (id)sender
 {
@@ -3619,8 +3449,6 @@ void TSMoveToStartOfLine(NSTextView *textView, BOOL extending, void (NS_NOESCAPE
         
   
     
- //   if (! [self countTest: pureword])
- //       return;
     
      
     

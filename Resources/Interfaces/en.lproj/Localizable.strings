@@ -33,9 +33,6 @@
 "Magnification" = "Magnification";// mitsu 1.29b
 "Copy Format" = "Copy Format";// mitsu 1.29b
 "Completion" = "Completion";
-"Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@" = "Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@";
-"Info: %@" = "Info: %@";
-"%@\n\nCharacters: %d" = "%@\n\nCharacters: %d";
 "Currently open files retain their old encoding." = "Currently open files retain their old encoding.";
 "Drag && Drop" = "Drag && Drop";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths.";

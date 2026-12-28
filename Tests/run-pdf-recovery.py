@@ -9,7 +9,7 @@ s=(root/'Sources/Preview/MyPDFKitView.m').read_bytes().decode('utf-8', errors='r
 s = s.replace('\n    if (document != previousDocument)\n        [self annotationDocumentWillChange];', '', 1)
 def method(signature):
     start=s.rindex(signature);return s[start:s.index('\n}',start)+2]
-methods='\n'.join(method(x) for x in ['- (void)reShowWithPath:', '- (void)reShowWithDocument:', '- (void)shareDocumentWithSecondView', '- (void)prepareSecond', '- (void) reShowForSecond', '- (void) initializeDisplay', '- (void)removeHideView1:', '- (void)removeHideView2:', '- (void)setDocument:(PDFDocument *)document', '- (instancetype)initWithFrame:'])
+methods='\n'.join(method(x) for x in ['- (void)reShowWithPath:', '- (void)reShowWithDocument:', '- (void)shareDocumentWithSecondView', '- (void)prepareSecond', '- (void) reShowForSecond', '- (void) initializeDisplay', '- (void)removeHideView1:', '- (void)setDocument:(PDFDocument *)document', '- (instancetype)initWithFrame:'])
 window_source=(root/'Sources/Windows/TSPreviewWindow.m').read_text()
 def window_method(signature):
     start=window_source.index(signature)
@@ -24,7 +24,6 @@ program=r'''
 #import "TSPreviewScrollerKeeper.h"
 #import "TSAnnotationSharpness.h"
 #import "TSContentWidth.h"
-static BOOL atLeastHighSierra=YES,atLeastMojave=YES;
 #define SUD NSUserDefaults.standardUserDefaults
 #define FlashFixKey @"flash"
 #define FlashDelayKey @"delay"
@@ -120,7 +119,7 @@ WINDOW_METHODS
 @property (weak) PDFDocument *searched;
 @property BOOL PDFFlashFix,releaseDocument;
 @property NSTimeInterval PDFFlashDelay;
-@property HideView *myHideView1,*myHideView2;
+@property HideView *myHideView1;
 -(BOOL)doReleaseDocument;
 -(void)setup;
 -(void)setupPageStyle;

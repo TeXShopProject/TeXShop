@@ -438,7 +438,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-active-part-corners-') as temp:
     (temp/'TSDocumentWindowGlass.m').write_text(glass_source)
     (temp/'TSPreviewSplitDivider.m').write_text(divider_source, encoding='latin1')
     built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wno-objc-property-no-attribute', '-Wno-deprecated-declarations',
-                            '-framework', 'Cocoa', '-framework', 'Quartz', '-I', str(root/'Tests'), *include_args(root),
+                            '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'Quartz', '-I', str(root/'Tests'), *include_args(root),
                             str(temp/'test.m'), str(temp/'TSDocumentWindowGlass.m'), str(temp/'TSPreviewSplitDivider.m'),
                             str(root/'Sources/Preview/TSPreviewScrollerKeeper.m'), '-o', str(temp/'test')], capture_output=True, text=True)
     if built.returncode:

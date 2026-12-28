@@ -90,8 +90,6 @@ FOUNDATION_EXPORT NSArray<NSString *> *TSLaTeXPanelDistinctNames(NSArray<NSStrin
 - (TSLaTeXPanelShape *)shapeWithUsage:(nullable NSString *)usage;
 /// The same shape with an icon (nil for the picture it came with) and whether it shows its title.
 - (TSLaTeXPanelShape *)shapeWithIconName:(nullable NSString *)iconName prefersTitle:(BOOL)prefersTitle;
-/// The same shape as TeXShop comes with it: its command, title, description and picture as they came.
-- (TSLaTeXPanelShape *)shapeAsItCame;
 
 @end
 

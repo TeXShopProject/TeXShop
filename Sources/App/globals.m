@@ -145,6 +145,7 @@ NSString *LeftRightArrowsAlwaysPageKey = @"LeftRightArrowsAlwaysPage";
 NSString *KeepPreviewDisplayInFullScreenKey = @"KeepPreviewDisplayInFullScreen";
 NSString *LinkPopupPageLabelKey = @"LinkPopupPageLabel"; // NO or YES
 NSString *PreviewDetectedLinksKey = @"PreviewDetectedLinks"; // NO or YES
+NSString *DrawerAtScreenEdgeKey = @"DrawerAtScreenEdge"; // NO or YES
 NSString *RedConsoleAfterErrorKey = @"RedConsoleAfterError"; // NO or YES
 NSString *PreviewDrawerOpenKey = @"PreviewDrawerOpen"; // NO or YES
 NSString *ConTeXtTagsKey = @"ConTeXtTags"; // NO or YES
@@ -355,15 +356,6 @@ extern NSArray*         userCommandsNotToSpellCheck;
 
 BOOL                doAutoSave; // this is present so changes in AutoSave only take effect on restart
 BOOL                activateBauerPatch; // this is set in
-BOOL                atLeastMavericks;
-BOOL                atLeastElCapitan;
-BOOL                atLeastSierra;
-BOOL                atLeastHighSierra;
-BOOL                atLeastMojave;
-BOOL                atLeastCatalina;
-BOOL                atLeastMonterey;
-BOOL                atLeastVentura;
-BOOL                atLeastSonoma;
 BOOL                atLeastSequoia;
 BOOL                editorCanAddBrackets; // this preference is a global since it is accessed after each keystroke in the editor
 

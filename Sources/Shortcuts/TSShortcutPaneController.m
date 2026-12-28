@@ -620,9 +620,6 @@ static NSString * const TSCompletionMarkKeysRowID = @"row.catalog.keyboard.1.3";
     for (NSView *child in view.subviews) { NSView *found = [self rowWithIdentifier:identifier inView:child]; if (found != nil) return found; }
     return nil;
 }
-- (NSView *)completionRowInView:(NSView *)view {
-    return [self rowWithIdentifier:TSCompletionTriggerRowID inView:view];
-}
 - (void)clearCompletionHighlight {
     self.highlightedCompletionRow.layer.backgroundColor = nil;
     self.highlightedCompletionRow = nil;

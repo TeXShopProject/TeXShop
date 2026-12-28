@@ -298,7 +298,7 @@ def run(mutation=None):
         (temp / 'probe.m').write_text(PROGRAM, encoding='utf-8')
         (temp / 'TSLinkPreviewView.m').write_text(source, encoding='utf-8')
         (temp / 'pages.pdf').write_bytes(with_xref(PDF))
-        built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
+        built = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'Quartz', '-framework', 'PDFKit',
                                 *include_args(root), '-I' + str(root / 'Tests'), str(temp / 'probe.m'), str(temp / 'TSLinkPreviewView.m'),
                                 str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'probe')], capture_output=True, text=True)
         if built.returncode:

@@ -11,8 +11,8 @@ from pypdf.generic import ContentStream, NameObject
 here = Path(__file__).resolve().parent
 interfaces = here.parents[1] / 'Resources/Interfaces'
 DOCUMENTS = [  # (original, bundled copies)
-    ('RecentTexFonts-original.pdf', ['Base.lproj/RecentTexFonts.pdf', 'en.lproj/RecentTexFonts.pdf']),
-    ('NotesOnApplescript-original.pdf', ['Base.lproj/Notes on Applescript in TeXShop.pdf', 'en.lproj/Notes on Applescript in TeXShop.pdf']),
+    ('RecentTexFonts-original.pdf', ['Base.lproj/RecentTexFonts.pdf']),
+    ('NotesOnApplescript-original.pdf', ['Base.lproj/Notes on Applescript in TeXShop.pdf']),
     ('TipsAndTricks-fr-original.pdf', ['fr.lproj/TeXShop Tips & Tricks.pdf']),
 ]
 def renamed_fonts(page):

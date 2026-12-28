@@ -437,7 +437,7 @@ if not args.mutation:
 with tempfile.TemporaryDirectory(prefix='texshop-preview-side-split-band-') as directory:
     temp = Path(directory)
     (temp / 'test.m').write_text(program)
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', *include_args(root), '-I' + str(root / 'Tests'),
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'QuartzCore', *include_args(root), '-I' + str(root / 'Tests'),
                     str(temp / 'test.m'), '-o', str(temp / 'test')], check=True)
     home = temp / 'home'; (home / 'Library/Preferences').mkdir(parents=True)
     result = subprocess.run([str(temp / 'test')], env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temp) + '/'),

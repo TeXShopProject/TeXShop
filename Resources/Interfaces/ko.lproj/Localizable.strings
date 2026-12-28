@@ -33,9 +33,6 @@
 "Magnification" = "배율";// mitsu 1.29b
 "Copy Format" = "복사 형식";// mitsu 1.29b
 "Completion" = "명령어 완성";
-"Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@" = "경로: %@\n파일 크기: %d바이트\n생성일: %@\n수정일: %@";
-"Info: %@" = "정보: %@";
-"%@\n\nCharacters: %d" = "%@\n\n문자 수: %d";
 "Currently open files retain their old encoding." = "현재 열려 있는 파일은 이전 인코딩을 유지합니다.";
 "Drag && Drop" = "드래그 앤 드롭";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "TeX Live 또는 MacTeX의 최신 버전을 설치하십시오. 그런 다음 설정 > 조판에서 ‘엔진 프로파일’의 프로파일을 선택하고 ‘경로 자동 감지’를 선택하십시오.";

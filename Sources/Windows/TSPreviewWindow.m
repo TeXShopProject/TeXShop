@@ -34,7 +34,7 @@
  */
 
 #import "TSDocumentWindowGlass.h"
-#import "UseMitsu.h"
+#import "TSDrawerPlace.h"
 
 #import <AppKit/AppKit.h>
 #import "TSPreviewWindow.h"
@@ -49,9 +49,6 @@
 #import "TSPreviewTitlePathMenu.h"
 #import "TSDocument-SpreadCombine.h"
 #import "TSSpreadCombineJob.h"
-
-#define ADJUST 7
-#define ADJUST1 47
 
 extern NSPanel *pageNumberWindow;
 
@@ -338,7 +335,7 @@ static void *TSActivePartLineLayoutRectContext = &TSActivePartLineLayoutRectCont
 
 @end
 
-@interface TSPreviewWindow ()
+@interface TSPreviewWindow () <TSDrawerWindow>
 // While the window unsplits because a part was dragged away: that part, and the lengths of the
 // parts before the drag, which the next split goes back to.
 @property (weak, nullable) NSView *foldedSplitPart;
@@ -349,6 +346,16 @@ static void *TSActivePartLineLayoutRectContext = &TSActivePartLineLayoutRectCont
 @end
 
 @implementation TSPreviewWindow
+
+- (NSRectEdge)fullScreenDrawerEdge
+{
+    return NSMaxXEdge;
+}
+
+- (BOOL)showsPreviewOfDrawer
+{
+    return YES;
+}
 
 
 - (id)initWithContentRect:(NSRect)contentRect styleMask:(NSWindowStyleMask)styleMask backing:(NSBackingStoreType)backingType defer:(BOOL)flag
@@ -889,9 +896,6 @@ static BOOL TSPreviewWindowsTerminating = NO;
 	
 	}
 
-
-    
-#ifdef IMMEDIATEMAGNIFY
   if (([self.myDocument fromKit]) && ([theEvent type] == NSEventTypeLeftMouseDown) && ([[self.myDocument pdfKitView] toolIsMagnification]))
   {
       NSUInteger modifiers = NSEvent.modifierFlags;
@@ -918,7 +922,6 @@ static BOOL TSPreviewWindowsTerminating = NO;
           }
       }
    }
-#endif
  
 	if (![self.myDocument fromKit]) {
 		
@@ -941,8 +944,6 @@ static BOOL TSPreviewWindowsTerminating = NO;
 
 			switch (theChar) {
 
-#ifdef MITSU_PDF
-
 				case NSUpArrowFunctionKey: [self up:self]; return;
 
 				case NSDownArrowFunctionKey: [self down:self]; return;
@@ -954,14 +955,6 @@ static BOOL TSPreviewWindowsTerminating = NO;
 				case NSPageUpFunctionKey: [[self.myDocument pdfView] pageUp: self]; return;
 
 				case NSPageDownFunctionKey: [[self.myDocument pdfView] pageDown: self]; return;
-
-#else
-
-				case NSLeftArrowFunctionKey: [self previousPage: self]; return;
-
-				case NSRightArrowFunctionKey: [self nextPage: self]; return;
-
-#endif
 
 				case NSHomeFunctionKey: [self firstPage: self]; return;
 
@@ -975,9 +968,6 @@ static BOOL TSPreviewWindowsTerminating = NO;
 					return;
 			}
 		}
-
-
-#ifdef MITSU_PDF
 
 		else if ([theEvent type] == NSEventTypeFlagsChanged) // mitsu 1.29 (S2)
 		{
@@ -1020,7 +1010,6 @@ static BOOL TSPreviewWindowsTerminating = NO;
 			}
 		}
 
-#endif
 	}
 	[super sendEvent: theEvent];
 }
@@ -1124,16 +1113,6 @@ static BOOL TSPreviewWindowsTerminating = NO;
 	if ([anItem action] == sel_getUid("displayMatrixPanel:"))
 		return NO;
 
-#ifdef MITSU_PDF
-#else
-	if ([anItem action] == @selector(rotateClockwise:) ||
-		[anItem action] == @selector(rotateCounterclockwise:))
-		return (([myDocument documentType] == isTeX) || ([myDocument documentType] == isPDF));
-	if ([anItem action] == @selector(rotatePageClockwise:) ||
-		[anItem action] == @selector(rotatePageCounterclockwise:))
-		return [myDocument fromKit] && (([myDocument documentType] == isTeX) || ([myDocument documentType] == isPDF));
-#endif
-
 	if ([anItem action] == @selector(doError:) ||
 		[anItem action] == @selector(printSource:))
 		return ((![self.myDocument externalEditor]) && ([self.myDocument documentType] == isTeX));
@@ -1162,8 +1141,6 @@ static BOOL TSPreviewWindowsTerminating = NO;
 					([self.myDocument documentType] == isTIFF));
 	}
 
-#ifdef MITSU_PDF
-
 		// mitsu 1.29 (O)
 	if ([anItem action] == @selector(changePageStyle:)) {
 		
@@ -1176,8 +1153,6 @@ static BOOL TSPreviewWindowsTerminating = NO;
 	if ([anItem action] == @selector(copy:) || [anItem action] == @selector(saveSelectionToFile:))
 		return ([[self.myDocument pdfView] hasSelection]);
 	// end mitsu 1.29 (O)
-
-#endif
 
 	// The Preview window itself, when the PDF view is not the first responder.
 	// The source window does not come through here.
@@ -1204,9 +1179,6 @@ static BOOL TSPreviewWindowsTerminating = NO;
 {
 	return self.myDocument;
 }
-
-#ifdef MITSU_PDF
-
 
 // mitsu 1.29 (O)
 - (void)changePageStyle: (id)sender
@@ -1289,9 +1261,6 @@ static BOOL TSPreviewWindowsTerminating = NO;
 }
 // end mitsu 1.29 (O)
 // end mitsu 1.29
-
-
-#endif
 
 /*
  - (void)moveSplitToCorrectSpot:(NSInteger)index;
@@ -2205,7 +2174,6 @@ if (! self.windowIsSplit)
 
 - (void) doFind: sender
 {
-  //  [self makeFirstResponder: [self.myDocument pdfKitSearchField]];
 }
 
 
@@ -2444,7 +2412,7 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
         return;
     }
     // Whether the outline drawer was out (a source keeps this in its own state).
-    NSInteger drawerState = [[(MyPDFKitView *)self.myPDFKitView drawer] state];
+    NSInteger drawerState = TSDrawerChosenState([(MyPDFKitView *)self.myPDFKitView drawer]);
     [coder encodeBool:(drawerState == NSDrawerOpenState || drawerState == NSDrawerOpeningState)
                forKey:TSPreviewRestorationDrawerKey];
     [self encodePreviewStateWithCoder:coder];

@@ -73,12 +73,8 @@
 
 /*" The words in `text` that have been learned (Learn in the Spelling panel) for
     the spell checker's current language, sorted. macOS has no call that lists all
-    learned words, so the words of the text are checked one by one with
-    -hasLearnedWord:. "*/
-+ (NSArray<NSString *> *)learnedWordsInText:(NSString *)text;
-
-/*" The same, without waiting: the words of `text` (of its masked form if
-    `masked`) are found off the main thread and looked up with -hasLearnedWord:
+    learned words, so the words of `text` (of its masked form if `masked`) are
+    found off the main thread and looked up one by one with -hasLearnedWord:,
     a batch at a time on the main thread, which goes on handling events in
     between. `completion` is called on the main thread. "*/
 + (void)findLearnedWordsInText:(NSString *)text masked:(BOOL)masked completion:(void (^)(NSArray<NSString *> *words))completion;

@@ -806,7 +806,6 @@ enum RootCommand
 - (IBAction) doTag: sender;
 - (IBAction) doLabel: sender;
 - (IBAction) chooseProgram: sender;
-- (void) chooseProgramEE: sender;
 - (id) pdfView;
 - (id) pdfKitView;
 - (void) doCompletion:(NSNotification *)notification;
@@ -890,8 +889,6 @@ enum RootCommand
 - (void) refreshTEXT;
 - (NSString *)displayName;
 - (BOOL) isTexExtension: (NSString *)extension;  //needed?
-- (BOOL) isTextExtension: (NSString *)extension; //needed?
-- (NSPDFImageRep *) myTeXRep;
 - (BOOL)isDocumentEdited;
 - (BOOL)fileIsTex; // added by zenitani, Feb 13, 2003
 - (void)bringPdfWindowFront;
@@ -976,7 +973,6 @@ enum RootCommand
 - (void)doShareSource:(id)sender;
 - (void)doSharePreview:(id)sender;
 - (BOOL)canSharePreview;
-- (void)fixUpLabels:(id)sender;
 - (void)setupTextView:(NSTextView *)aTextView;
 - (NSPopUpButton *)programButton;
 - (BOOL) useDVI;
@@ -997,7 +993,6 @@ enum RootCommand
 - (void) showActivePart; // the line along the part that last had the keyboard, in each window with a split part (#89)
 - (void) makeWindowControllers;
 - (void) runPageLayout:sender;
-- (NSSearchField *) pdfKitSearchField;
 - (NSSearchField *) mySearchField;
 - (NSSearchField *) myFullSearchField;
 - (void) addTabbedWindows;
@@ -1009,7 +1004,6 @@ enum RootCommand
 - (NSMenu *)getAnnotationMenu;
 - (BOOL)experimentActive;
 - (void)activateExperimentWindow;
-- (void)activateExperimentPDFWindow;
 - (void)switchExperimentWindows;
 
 
@@ -1044,7 +1038,6 @@ enum RootCommand
 // end addition
 
 // mitsu 1.29
-- (void)showInfo: (id)sender; // mitsu 1.29 (Q)
 - (BOOL)isDoAutoCompleteEnabled; // mitsu 1.29 (T4)
 - (BOOL)insertSpecial:(NSString *)theString undoKey:(NSString *)key;
 - (BOOL)insertSpecialTemplate:(TSSpecialInsertionTemplate *)insertion undoKey:(NSString *)key;
@@ -1059,7 +1052,6 @@ enum RootCommand
 // end mitsu 1.29
 
 // Michael Witten: mfwitten@mit.edu
-- (void)insertNewlinesFromSelectionUsingIndexes: (NSArray*)indexes withActionName: (NSString*)actionName;	//mfwitten@mit.edu 22 June 2005
 - (void)removeCharactersUsingIndexes: (NSArray*)indexes withActionName: (NSString*)actionName;				//mfwitten@mit.edu 22 June 2005
 - (void) setLineBreakMode:(id)sender;                                                                       //mfwitten@mit.edu 31 May 2005
 - (void)hardWrapSelection: (id)sender;																		//mfwitten@mit.edu 7 June 2005
@@ -1221,7 +1213,6 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 // - (void) doContext1: sender;
 - (void) doIndex: sender;
 - (void) doMetaFont: sender;
-- (void) doMetaFont1: sender;
 - (void) doTexTemp: sender;
 - (void) doLatexTemp: sender;
 - (void) doBibtexTemp: sender;

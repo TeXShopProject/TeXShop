@@ -13,6 +13,10 @@ The page count in the toolbar, the outline and the PDF's own settings could only
 once the PDF was unlocked: they are filled in then, for each part that shows the PDF. A PDF
 shown when there was no PDF at first also tells the part when it is unlocked.
 
+PDFKit has no view of pages to turn dark while the PDF is locked, so a dark Preview showed
+white pages after the password was typed. Each part is told to turn its pages dark once the
+PDF is unlocked.
+
 Stand-ins, and what they hide:
 - MyPDFKitView here has only the methods the split code and the unlock call; display styles,
   magnification and Fit to Content Width are plain (run-preview-split-position.py and
@@ -20,6 +24,8 @@ Stand-ins, and what they hide:
 - setup (of a window that had no PDF), setupOutline, makePageChanges: and
   updatePreviewLayoutControls record that they ran;
   the drawer outline, the page number box and the toolbar layout controls are not built.
+- updateDarkModeInversion turns the pages dark with the production TSApplyPreviewInversion, always;
+  the choice of the appearance is checked in check-document-preview-appearance.py.
 - The document (TestHost) gives the parts and fixed book and direction settings; the
   toolbar controller that reads the PDF's direction is not used.
 - The active-part line (#14) is the production one; it is placed by constraints, so the
@@ -65,6 +71,8 @@ MUTATIONS = {
     'outline-after-page': ('view',
                            '    [self setupOutline];\n    PDFView *activePart = self.myPDFWindow.activeView ?: self;\n    if ([activePart currentPage])\n        [self makePageChanges: [document indexForPage: [activePart currentPage]]];\n',
                            '    PDFView *activePart = self.myPDFWindow.activeView ?: self;\n    if ([activePart currentPage])\n        [self makePageChanges: [document indexForPage: [activePart currentPage]]];\n    [self setupOutline];\n'),
+    # The pages of the unlocked PDF stay white in a dark Preview.
+    'dark-not-applied': ('view', '    [self updateDarkModeInversion];\n', ''),
     'other-document': ('view', '    if (document != [self document])\n        return;\n', ''),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -128,6 +136,7 @@ program = r'''
 #import "TSPreviewPanePlace.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewSplitDivider.h"
+#import "TSPreviewAppearance.h"
 #define NEW_PDF_FIT_TO_NONE 1
 #define NEW_PDF_FIT_TO_WINDOW 4
 #define NEW_PDF_FIT_TO_CONTENT_WIDTH 6
@@ -168,6 +177,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)saveLocation;
 - (void)saveLocationAt:(TSPreviewPanePlace)place;
 - (void)restoreLocation;
+- (void)updateDarkModeInversion;
 - (void)adoptUnlockedDocument;
 @end
 @interface TestHost : NSObject
@@ -227,6 +237,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 - (void)setupPageStyle { [self setDisplayMode:kPDFDisplaySinglePageContinuous]; }
 - (void)setupMagnificationStyle { [self setAutoScales:YES]; }
 - (void)fitContentWidth { self.contentWidthFits++; }
+- (void)updateDarkModeInversion { TSApplyPreviewInversion(self.documentView.enclosingScrollView, YES); }
 - (void)measureContentLater {}
 - (void)centreContentRowLater {}
 - (void)cleanupMarqueeKeepingPinnedLinkPreview {}
@@ -329,6 +340,8 @@ static Preview makePreview(NSURL *url, BOOL underToolbar, NSInteger resizeOption
     a.document = doc; [a setupPageStyle]; [a setupMagnificationStyle];
     doc.delegate = a;
     settle(w);
+    // As when the part comes into its window.
+    [a updateDarkModeInversion]; [b updateDarkModeInversion];
     return (Preview){w, host, a, b};
 }
 static void split(Preview p) { [p.window splitPdfKitWindow:nil]; settle(p.window); }
@@ -394,6 +407,7 @@ static void checkUnlocked(Preview p, NSString *when, NSArray<MyPDFKitView *> *pa
     for (MyPDFKitView *part in parts) {
         check(part.shownTotalPages == count, [when stringByAppendingString:@": each part counts the pages"]);
         check(part.contentWidthFits == 1, [when stringByAppendingString:@": each part fits the width of the content once"]);
+        check(TSPreviewPagesInverted(part), [when stringByAppendingString:@": the pages of each part are dark in a dark Preview"]);
         check(!passwordFieldShown(part), [when stringByAppendingString:@": no part shows the password field"]);
     }
 }
@@ -519,7 +533,7 @@ with tempfile.TemporaryDirectory() as temp:
                       stdout=subprocess.DEVNULL, cwd=temp).returncode:
         broken('pdflatex could not typeset the test document')
     (temp / 'test.m').write_text(program, encoding='latin1')
-    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit', '-framework', 'CoreImage', '-framework', 'QuartzCore',
                             '-I', str(temp), '-I', str(root / 'Tests'), *include_args(root),
                             str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
     if build.returncode:

@@ -33,8 +33,6 @@
 "Copy Format" = "Kopierformat"; //"Bildkopie Format";// mitsu 1.29b
 "Autocompletion" = "Eingabe über Tastenbelegung";
 "Completion" = "Vervollständigung";
-"Info: %@" = "Info: %@";
-"%@\n\nCharacters: %d" = "%@\n\nZeichen: %d";
 "Currently open files retain their old encoding." = "Gerade geöffnete Dateien behalten ihre alte Codierung.";
 "Drag && Drop" = "Drag && Drop";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Installieren Sie die neueste Version von TeX Live oder MacTeX. Wählen Sie danach unter Einstellungen > Satz ein Profil unter „Engine-Profil“ und dann „Pfade erkennen“.";
@@ -227,7 +225,6 @@
 "Assign" = "Zuweisen";
 "Assign a shortcut used by macros?" = "Einen von Makros verwendeten Kurzbefehl zuweisen?";
 "Macro shortcut conflicts" = "Konflikte bei Makro-Kurzbefehlen";
-"Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@" = "Pfad: %@\nDateigröße: %d Byte\nErstellungsdatum: %@\nÄnderungsdatum: %@";
 "Remove Conflicting Shortcuts and Save" = "Kollidierende Kurzbefehle entfernen und sichern";
 "Return to Editing" = "Zurück zur Bearbeitung";
 "Save Anyway (Conflicting Shortcuts Inactive)" = "Trotzdem sichern (kollidierende Kurzbefehle inaktiv)";

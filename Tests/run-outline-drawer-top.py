@@ -65,6 +65,8 @@ program = r'''
 #import <PDFKit/PDFKit.h>
 #import "TSOutlineExpansion.h"
 #import "TestAppKitIsolation.h"
+// The drawer that follows the pointer has a test of its own (run-drawer-at-screen-edge.py).
+static void TSDrawerToggle(id drawer, id sender) { [drawer toggle:sender]; }
 #define SUD [NSUserDefaults standardUserDefaults]
 NSString *UseOutlineKey = @"UseOutline";
 
@@ -85,7 +87,10 @@ NSString *UseOutlineKey = @"UseOutline";
 @end
 
 // The parts of MyPDFKitView that build the drawer's outline, verbatim.
+@class PreviewHarness;
+typedef PreviewHarness MyPDFKitView;
 @interface PreviewHarness : NSObject <NSOutlineViewDataSource> {
+    @public BOOL focusDrawerSearchWhenOpen; @protected
     NSOutlineView *_outlineView;
     id _drawer;
 }
@@ -94,6 +99,7 @@ NSString *UseOutlineKey = @"UseOutline";
 @property (strong) PDFDocument *shownDocument;
 @end
 @implementation PreviewHarness
+- (PreviewHarness *)drawerSearchOwner { return self; }
 - (instancetype)initWithOutlineView:(NSOutlineView *)view drawer:(id)drawer
 {
     self = [super init];

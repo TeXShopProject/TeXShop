@@ -1,7 +1,6 @@
 #pragma once
 // What the Matrix and LaTeX panels need from the application when a check loads them with their
-// controllers: the factory defaults (LPanelOutlines; TS_FACTORY_DEFAULTS), atLeastMojave as
-// TSAppDelegate sets it, and the pictures the panels name, which come from the application's asset catalog
+// controllers: the factory defaults (LPanelOutlines; TS_FACTORY_DEFAULTS), and the pictures the panels name, which come from the application's asset catalog
 // and are read here from Resources/Images.xcassets (TS_IMAGE_ASSETS), and the store of the LaTeX Panel's buttons
 // over the catalog in the source tree (TS_LATEXPANEL_CATALOG; the generic icons beside it), the standard defaults and
 // the isolated home.
@@ -10,7 +9,6 @@
 #import <objc/runtime.h>
 #import "TSLaTeXPanelStore.h"
 #import "TSLaTeXPanelLayout.h"
-extern BOOL atLeastMojave;
 static IMP TSOriginalImageNamed;
 // An image set as the asset catalog gives it: a PDF keeps its size in points and its vectors, and an image
 // for dark appearance is drawn when the appearance in which the image is drawn is dark.
@@ -53,7 +51,6 @@ static void TSInstallImageAssets(void) {
         TSOriginalImageNamed = method_setImplementation(class_getClassMethod(NSImage.class, @selector(imageNamed:)), (IMP)TSImageNamedFromAssets);
 }
 static void TSInstallPanelEnvironment(void) {
-    atLeastMojave = YES;
     const char *factory = getenv("TS_FACTORY_DEFAULTS");
     if (factory) [NSUserDefaults.standardUserDefaults registerDefaults:[NSDictionary dictionaryWithContentsOfFile:@(factory)] ?: @{}];
     const char *catalog = getenv("TS_LATEXPANEL_CATALOG");

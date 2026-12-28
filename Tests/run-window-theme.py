@@ -74,7 +74,6 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "TSWindowTheme.h"
 #import "TSPreviewAppearance.h"
-#define MOJAVEORHIGHER 1
 #define SUD [NSUserDefaults standardUserDefaults]
 NSString *ColorPath;
 NSDictionary *liteColors, *darkColors;
@@ -104,7 +103,6 @@ static NSInteger Initializations;
     darkColors = TSWindowThemeUsableColors(DefaultDark, @"DarkTheme");
 }
 @end
-BOOL atLeastMojave = YES;
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
 static NSWindow *KeyWindow;

@@ -361,6 +361,8 @@ program = r'''
 #import "TSPreviewAppearance.h"
 #import "TSPreviewAutoscroll.h"
 #import "TSDocumentWindowGlass.h"
+// The drawer that follows the pointer has a test of its own (run-drawer-at-screen-edge.py).
+static void TSDrawerGiveKeysTo(NSView *view) { (void)view; }
 // Links found in the text have a test of their own (run-preview-detected-links.py).
 static void TSPreviewApplyDetectedLinks(PDFView *view) { (void)view; }
 #define SUD NSUserDefaults.standardUserDefaults
@@ -508,7 +510,7 @@ static void TSCheckDrawerItem(NSMenuItem *item, id drawer) {}
 @property NSString *oneOffSearchString;
 @property TestPreviewWindow *myPDFWindow;
 @property NSTimeInterval PDFFlashDelay;
-@property NSView *myHideView1,*myHideView2;
+@property NSView *myHideView1;
 @property NSTimer *selRectTimer;
 - (void)initializeDisplay;
 - (void)cleanupMarquee:(BOOL)terminate;
