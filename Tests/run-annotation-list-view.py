@@ -58,10 +58,13 @@ MUTATIONS = {
     'place-lost-with-pdf': ('TSAnnotationListViewController.m', '    if (place != nil)\n        _placeToRestore = place;\n', ''),
     'before-layout': ('TSAnnotationListViewController.m', '    [self.view layoutSubtreeIfNeeded];\n    if (NSHeight(_tableView.enclosingScrollView.contentView.bounds) < 1)\n        return;\n', ''),
     'without-size-given-up': ('TSAnnotationListViewController.m', '    if (_placeToRestore == nil || !self.shown)\n        return;\n    __weak', '    if (YES)\n        return;\n    __weak'),
-    'words-not-awaited': ('TSAnnotationListViewController.m', '    if (annotation != nil && row < 0 && [self hasUnreadTitles])\n        return;\n', ''),
+    'words-not-awaited': ('TSAnnotationListViewController.m', '    if (self.search.length == 0 || ![self hasUnreadTitles])\n        _placeToRestore = nil;\n', '    _placeToRestore = nil;\n'),
+    'some-words-enough': ('TSAnnotationListViewController.m', '    if (self.search.length == 0 || ![self hasUnreadTitles])\n', '    if (row >= 0 || ![self hasUnreadTitles])\n'),
+    'scrolling-not-heeded': ('TSAnnotationListViewController.m', '- (void)userScrolls:(NSNotification *)notification\n{\n    _placeToRestore = nil;\n', '- (void)userScrolls:(NSNotification *)notification\n{\n'),
+    'selecting-not-heeded': ('TSAnnotationListViewController.m', '    if (_isPlacingRows)\n        return;\n    _placeToRestore = nil;\n', '    if (_isPlacingRows)\n        return;\n'),
     'place-after-words-not-restored': ('TSAnnotationListViewController.m', '        [self updateEmptyLabel];\n    [self restorePlace];\n', '        [self updateEmptyLabel];\n'),
     'number-as-shown': ('TSAnnotationListViewController.m', '    return listed;\n', '    return page.rotation == 180 ? listed.reverseObjectEnumerator.allObjects : listed;\n'),
-    'place-not-restored': ('TSAnnotationListViewController.m', '    [self restorePlace];\n    [self readTitlesSoon];\n', '    [self readTitlesSoon];\n'),
+    'place-not-restored': ('TSAnnotationListViewController.m', '    }\n    [self restorePlace];\n    [self readTitlesSoon];\n', '    }\n    [self readTitlesSoon];\n'),
     'place-given-up-early': ('TSAnnotationListViewController.m', '_placeToRestore == nil || self.items.count == 0 ||', '_placeToRestore == nil ||'),
     'waiting-place-not-kept': ('TSAnnotationListViewController.m', '_placeToRestore ?: [self placeInView]', '[self placeInView]'),
     'order-not-restored': ('TSAnnotationListViewController.m', '        self.order = (TSAnnotationOrder)order.integerValue;\n', '        ;\n'),
@@ -421,6 +424,12 @@ int main(int argc, char **argv) { @autoreleasepool {
     seen = next.tableView.enclosingScrollView.documentVisibleRect;
     Check(next.rows[[next.tableView rowsInRect:seen].location].annotation == top.annotation, @"and goes to the place once it has one");
     [next.view removeFromSuperview];
+    // A list in view goes there at once, without the top in view first.
+    next = launch(@{}); next.shown = YES; Pump(0.3);
+    [next restoreState:kept];
+    seen = next.tableView.enclosingScrollView.documentVisibleRect;
+    Check(next.rows[[next.tableView rowsInRect:seen].location].annotation == top.annotation, @"a list in view goes to the place at once");
+    [next.view removeFromSuperview];
     // The place is that of the annotation, also once its page is turned.
     PDFPage *turned = top.annotation.page;
     turned.rotation = 180;
@@ -505,6 +514,42 @@ int main(int argc, char **argv) { @autoreleasepool {
     Pump(0.2);
     Check([found[@"page"] isEqual:@1] && [[list restorableState] isEqual:found], [NSString stringWithFormat:@"the search goes on at its place (%@, before %@)", [list restorableState], found]);
     Check(fabs(Place(table, 90) + 7) < 1, [NSString stringWithFormat:@"which is in view (%.0f)", Place(table, 90)]);
+    // The first rows found leave no room to scroll until the others are read.
+    PDFDocument *(^slow)(void) = ^PDFDocument *{
+        PDFDocument *d = [PDFDocument new];
+        for (int p = 0; p < 3; p++) {
+            [d insertPage:[[[PDFDocument alloc] initWithData:data] pageAtIndex:0] atIndex:(NSUInteger)p];
+            PDFPage *page = [d pageAtIndex:(NSUInteger)p];
+            for (int i = 0; i < (p == 0 ? 2 : p == 1 ? 600 : 80); i++) {
+                PDFAnnotation *m = [[PDFAnnotation alloc] initWithBounds:p == 1 ? NSMakeRect(5, 5, 4, 4) : mark.bounds forType:PDFAnnotationSubtypeHighlight withProperties:nil];
+                if (p == 1) {
+                    NSMutableArray<NSValue *> *corners = [NSMutableArray array];
+                    for (int q = 0; q < 64 * 4; q++) [corners addObject:[NSValue valueWithPoint:NSMakePoint(q % 2 * 4, q % 4 < 2 ? 4 : 0)]];
+                    m.quadrilateralPoints = corners;
+                }
+                m.modificationDate = [NSDate dateWithTimeIntervalSinceReferenceDate:(3 - p) * 1000 + i];
+                [page addAnnotation:m];
+            }
+        }
+        return d;
+    };
+    NSClipView *seenPart = table.enclosingScrollView.contentView;
+    // 0: the user waits; 1: scrolls meanwhile; 2: selects a row meanwhile.
+    for (int turn = 0; turn < 3; turn++) {
+        first.document = slow();
+        for (int i = 0; i < 100 && list.rows.count < 82; i++) Pump(0.1);
+        [table deselectAll:nil]; [table layoutSubtreeIfNeeded];
+        [seenPart scrollToPoint:NSMakePoint(0, NSMinY([table rectOfRow:1]) + 7)]; [table.enclosingScrollView reflectScrolledClipView:seenPart];
+        first.document = slow();
+        for (int i = 0; i < 1000 && list.rows.count != 2; i++) Pump(0.002);
+        Check(list.rows.count == 2, [NSString stringWithFormat:@"some rows are found first (%lu)", (unsigned long)list.rows.count]);
+        if (turn == 1) [NSNotificationCenter.defaultCenter postNotificationName:NSScrollViewWillStartLiveScrollNotification object:table.enclosingScrollView];
+        if (turn == 2) [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+        for (int i = 0; i < 100 && list.rows.count < 82; i++) Pump(0.1);
+        Pump(0.3);
+        double at = Place(table, 1);
+        Check(list.rows.count == 82 && (turn == 0 ? fabs(at + 7) < 1 : at > 0), [NSString stringWithFormat:@"%@ (%.0f, %lu rows)", @[@"the place is gone to once there is room", @"not after the user scrolled", @"nor after the user selected a row"][(NSUInteger)turn], at, (unsigned long)list.rows.count]);
+    }
     list.order = TSAnnotationOrderPage; list.search = @"";
     // A PDF with a password, unlocked while it is shown.
     NSString *path = [NSProcessInfo.processInfo.environment[@"TEST_FOLDER"] stringByAppendingPathComponent:@"locked.pdf"];

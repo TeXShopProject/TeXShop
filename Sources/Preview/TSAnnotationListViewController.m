@@ -294,6 +294,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     scroll.borderType = NSBezelBorder;
     scroll.contentView.postsBoundsChangedNotifications = YES;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(listScrolled:) name:NSViewBoundsDidChangeNotification object:scroll.contentView];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(userScrolls:) name:NSScrollViewWillStartLiveScrollNotification object:scroll];
 
     _emptyLabel.textColor = NSColor.secondaryLabelColor;
     _emptyLabel.alignment = NSTextAlignmentCenter;
@@ -535,6 +536,12 @@ static NSString *const TSListPlaceKey = @"place";
     [self noteStateChanged];
 }
 
+// The user goes elsewhere while a search still waits for the marked words.
+- (void)userScrolls:(NSNotification *)notification
+{
+    _placeToRestore = nil;
+}
+
 - (void)noteStateChanged
 {
     if (self.stateChanged != nil)
@@ -619,10 +626,9 @@ static NSArray<PDFAnnotation *> *TSListedAnnotations(PDFPage *_Nullable page)
     NSArray<PDFAnnotation *> *listed = page < document.pageCount ? TSListedAnnotations([document pageAtIndex:page]) : @[];
     PDFAnnotation *annotation = number < listed.count ? listed[number] : nil;
     NSInteger row = [self rowOfAnnotation:annotation];
-    // A search can find it once the marked words are read.
-    if (annotation != nil && row < 0 && [self hasUnreadTitles])
-        return;
-    _placeToRestore = nil;
+    // A search finds more rows while the marked words are read.
+    if (self.search.length == 0 || ![self hasUnreadTitles])
+        _placeToRestore = nil;
     [self putRow:row atPlace:state[TSListPlaceKey].doubleValue];
 }
 
@@ -731,6 +737,7 @@ static NSArray<PDFAnnotation *> *TSListedAnnotations(PDFPage *_Nullable page)
 {
     if (_isPlacingRows)
         return;
+    _placeToRestore = nil;
     _clickHasShown = YES;
     [self showItem:[self selectedItem]];
 }
