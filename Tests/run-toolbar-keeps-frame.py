@@ -284,7 +284,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-toolbar-keeps-frame-') as direc
     (temp / 'test.m').write_text(program, encoding='latin1')
     # The defaults of a program without a bundle are named after it: a name of its own for each run.
     binary = temp / ('toolbar-keeps-frame-' + temp.name.rsplit('-', 1)[-1])
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(root / 'Tests'), '-I', str(root / 'Sources/Windows'),
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-I', str(root / 'Tests'), '-I', str(root / 'Sources/Windows'),
                     str(temp / 'test.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(binary)], check=True)
     home = temp / 'home'
     (home / 'Library' / 'Preferences').mkdir(parents=True)

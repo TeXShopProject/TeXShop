@@ -22,6 +22,9 @@ void TSDrawerAtScreenEdgeInstall(void);
 // opens or closes itself.
 BOOL TSDrawerKeepOpen(NSDrawer *_Nullable drawer);
 
+// Preview › Drawer: opens the drawer to stay, or closes it.
+void TSDrawerToggle(NSDrawer *_Nullable drawer, id _Nullable sender);
+
 // The view that a click in a drawer following the pointer has moved to another place takes the keys.
 void TSDrawerGiveKeysTo(NSView *view);
 

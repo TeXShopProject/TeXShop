@@ -18,11 +18,11 @@ from source_tree import include_args, source_file
 MUTATIONS = {
     'no-setting': ('return [NSUserDefaults.standardUserDefaults boolForKey:DrawerAtScreenEdgeKey] && NSApp', 'return NSApp'),
     'at-once': ('now - _since >= TSRestBeforeOpening', 'YES'),
-    'old-reason': ('_closedAsPointerLeft = !opening;', '_closedAsPointerLeft = YES;'),
+    'old-reason': ('                _closedAsPointerLeft = NO;\n', ''),
+    'typing-elsewhere': (' && [(NSText *)responder isDescendantOf:content]', ''),
     'late': ('TSRestBeforeOpening = 0.1;', 'TSRestBeforeOpening = 0.3;'),
     'stays-away': ('_hasToLeave = !_closedAsPointerLeft && ', '_hasToLeave = '),
-    'not-hidden-while-opening': ('    _leftWhileOpening = drawer.state == NSDrawerOpeningState;\n', ''),
-    'does-not-turn-back': ('                _leftWhileOpening = NO;\n', ''),
+    'does-not-turn-back': ('                TSDrawerSlide(drawer, YES);\n', ''),
     'other-side': ('.fullScreenDrawerEdge == NSMaxXEdge)', '.fullScreenDrawerEdge != NSMaxXEdge)'),
     'during-a-drag': ('NSEvent.pressedMouseButtons == 0 && window.attachedSheet', 'window.attachedSheet'),
     'after-a-drag': ('        _hasToLeave = NSEvent.pressedMouseButtons != 0;\n', ''),
@@ -31,12 +31,13 @@ MUTATIONS = {
     'closes-while-typing': (' || [self isTypingInDrawer:drawer])', ')'),
     'closes-while-dragging': (' || NSEvent.pressedMouseButtons != 0 || [self isTyping', ' || [self isTyping'),
     'never-closes': ('now - _since >= TSTimeBeforeClosing', 'NO'),
-    'flashes': ('    if (_leftWhileOpening)\n        drawer.contentView.window.alphaValue = 0;\n', ''),
     'comes-back-at-once': ('    _hasToLeave = !_closedAsPointerLeft && [self pointerIsAtEdge];\n', ''),
     'stays-after-full-screen': ('    if (TSDrawerFollowsPointer(drawer))\n        [self closeDrawer:drawer];\n', ''),
     'command-closes': ('        TSDrawerSetFollowsPointer(drawer, NO);\n        [TSEdge', '        [TSEdge'),
     'command-lost': ('                [drawer open];\n            }', '            }'),
-    'kept-but-hidden': ('    if (_leftWhileOpening)\n        drawer.contentView.window.alphaValue = 1;\n', ''),
+    'kept-but-hidden': ('        // Also from its way out.\n        TSDrawerSlide(drawer, YES);\n', ''),
+    'command-does-not-turn-back': ('TSDrawerSlide(drawer, TSDrawerIsSentAway(drawer));', 'TSDrawerSlide(drawer, NO);'),
+    'second-command-lost': ('drawer.state == NSDrawerOpenState || drawer.state == NSDrawerOpeningState;\n    if (out', 'drawer.state == NSDrawerOpenState;\n    if (out'),
     'not-after-a-failed-exit': (', TSWindowDidFailToExitFullScreenNotification]', ']'),
     'looks-on-without-the-setting': ('_hasToLeave || ![self windowTakesPart] || ', '_hasToLeave || '),
     'looks-on-after-closing': ('            [TSEdgeFollowerOf(notification.object) rest];\n', ''),
@@ -44,9 +45,9 @@ MUTATIONS = {
     'takes-keys-from-a-kept-drawer': ('    if (!TSDrawerFollowsPointer(view.window.drawers.firstObject))\n        return;\n', ''),
     'through-the-toolbar': ('NSInsetRect(edge, 0, TSCornerHeight)', 'NSMakeRect(NSMinX(edge), NSMinY(edge) + TSCornerHeight, NSWidth(edge), NSHeight(edge) - TSCornerHeight)'),
     'at-the-lower-corner': ('NSInsetRect(edge, 0, TSCornerHeight)', 'NSMakeRect(NSMinX(edge), NSMinY(edge), NSWidth(edge), NSHeight(edge) - TSCornerHeight)'),
-    'goes-in-visibly': ('                drawer.contentView.window.alphaValue = 0;\n            }', '            }'),
+    'stays-after-leaving-while-opening': ('                TSDrawerSlide(drawer, NO);\n            }', '            }'),
     'never-came-out': ('        TSDrawerSetFollowsPointer(drawer, NO);\n        return NO;\n', '        return NO;\n'),
-    'menu-only-toggles': ('\tif (!TSDrawerKeepOpen(_drawer))\n', ''),
+    'menu-only-toggles': ('TSDrawerToggle(_drawer, self);', '[_drawer toggle: self];'),
     'always-right': ('return side != nil && side == side.superview.subviews.firstObject ? NSMinXEdge : NSMaxXEdge;', 'return NSMaxXEdge;'),
     'folded-not-told': ('return ![self.myDocument.fullSplitDivider isFolded:NO];', 'return YES;'),
 }
@@ -86,6 +87,7 @@ program = r'''
 NSString *DrawerAtScreenEdgeKey = @"DrawerAtScreenEdge";
 static NSPoint pointer;
 static NSUInteger buttons;
+static BOOL still;
 static NSInteger underPointer;
 static BOOL active = YES;
 
@@ -199,6 +201,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     Replace(NSEvent.class, @selector(pressedMouseButtons), ^(id self) { return buttons; });
     Replace(NSWindow.class, @selector(windowNumberAtPoint:belowWindowWithWindowNumber:), ^(id self, NSPoint point, NSInteger below) { return underPointer; });
     method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(isActive)), imp_implementationWithBlock(^BOOL(id self) { return active; }));
+    method_setImplementation(class_getInstanceMethod(NSWorkspace.class, @selector(accessibilityDisplayShouldReduceMotion)), imp_implementationWithBlock(^BOOL(id self) { return still; }));
     NSRect screen = NSScreen.screens.firstObject.frame;
     for (NSNumber *edge in @[!strcmp(argv[1], "right") ? @(NSMaxXEdge) : @(NSMinXEdge)]) {
         BOOL right = edge.integerValue == NSMaxXEdge;
@@ -228,7 +231,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         NSTrackingArea *area = window.contentView.trackingAreas.lastObject;
         __block id follower = area.owner;
         void (^go)(NSPoint) = ^(NSPoint point) { pointer = point; [follower mouseMoved:NSApp.currentEvent]; };
-        void (^away)(void) = ^{ go(page); Run(0.8); };
+        void (^away)(void) = ^{ go(page); Run(1.0); };
 
         [defaults setBool:NO forKey:DrawerAtScreenEdgeKey];
         go(atEdge); Run(0.7);
@@ -267,20 +270,23 @@ int main(int argc, char **argv) { @autoreleasepool {
         [drawer.itsContent addSubview:editor]; [drawerWindow makeFirstResponder:editor]; drawerWindow.key = YES;
         go(page); Run(0.5);
         Check(Out(drawer), say(@"and while its search field is edited"));
-        drawerWindow.key = NO; go(inDrawer); Run(0.1); buttons = 1; go(page); Run(0.5);
+        NSTextView *elsewhere = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 50, 20)];
+        [drawerWindow.contentView addSubview:elsewhere]; [drawerWindow makeFirstResponder:elsewhere]; Run(0.9);
+        Check(drawer.itsState == NSDrawerClosedState, say(@"but not while the source is edited, which its window tells as well"));
+        drawerWindow.key = NO; go(atEdge); Run(0.7); go(inDrawer); Run(0.1); buttons = 1; go(page); Run(0.5);
         Check(Out(drawer), say(@"and while a button is held, as when it is resized"));
-        buttons = 0; Run(0.7);
+        buttons = 0; Run(1.0);
         Check(drawer.itsState == NSDrawerClosedState, say(@"it goes in once the pointer has left it"));
 
         // Longer than AppKit takes, so that a busy computer does not decide the outcome.
         drawer.openingTime = 1.2;
         drawer.seen = NO; NSUInteger before = drawer.openings;
-        go(atEdge); Run(0.25); go(page); Run(0.4);
+        go(atEdge); Run(0.25); go(page); Run(0.6);
         Check(drawer.itsState == NSDrawerOpeningState && drawerWindow.alphaValue == 0, say(@"it is hidden again when the pointer leaves while it opens"));
         Run(1.4);
         Check(drawer.openings == before + 1 && !drawer.seen && drawer.itsState == NSDrawerClosedState, say(@"and then goes in"));
         before = drawer.openings;
-        go(atEdge); Run(0.25); go(page); Run(0.4);
+        go(atEdge); Run(0.25); go(page); Run(0.6);
         Check(drawerWindow.alphaValue == 0, say(@"hidden once more"));
         go(atEdge); Run(0.15);
         Check(drawer.itsState == NSDrawerOpeningState && drawerWindow.alphaValue == 1, say(@"it is seen again when the pointer turns back"));
@@ -290,16 +296,16 @@ int main(int argc, char **argv) { @autoreleasepool {
         before = drawer.openings; [drawer close]; Run(0.8);
         Check(drawer.itsState == NSDrawerClosedState && drawer.openings == before, say(@"closed by the command after that it does not come back either"));
         away(); go(atEdge); Run(0.7);
-        go(page); Run(0.25);
+        go(page); Run(0.55);
         Check(drawer.itsState == NSDrawerClosingState, say(@"the pointer comes back while the drawer goes in"));
         go(atEdge); Run(0.9);
         Check(Out(drawer), say(@"then it comes out again"));
         away();
 
-        go(atEdge); Run(0.7); active = NO; Run(0.6);
+        go(atEdge); Run(0.7); active = NO; Run(0.9);
         Check(drawer.itsState == NSDrawerClosedState, say(@"it goes in when another app comes to the front"));
         active = YES; away();
-        go(atEdge); Run(0.7); [defaults setBool:NO forKey:DrawerAtScreenEdgeKey]; Run(0.6);
+        go(atEdge); Run(0.7); [defaults setBool:NO forKey:DrawerAtScreenEdgeKey]; Run(0.9);
         Check(drawer.itsState == NSDrawerClosedState, say(@"it goes in when the setting is turned off"));
         [defaults setBool:YES forKey:DrawerAtScreenEdgeKey]; away();
 
@@ -315,20 +321,38 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(drawer.itsState == NSDrawerClosedState && drawer.openings == before, say(@"closed by the command it does not come back while the pointer stays at the edge"));
         go(page); go(atEdge); Run(0.7);
         Check(Out(drawer), say(@"it comes out again once the pointer has left the edge"));
-        go(page); Run(0.3);
+        go(page); Run(0.55);
         Check(drawer.itsState == NSDrawerClosingState && TSDrawerKeepOpen(drawer), say(@"the command comes while the drawer goes in"));
         Run(0.8);
         Check(Out(drawer) && TSDrawerChosenState(drawer) == NSDrawerOpenState, say(@"then it opens and stays"));
         [drawer close]; Run(0.5);
 
+        // Twice in a row, and while it opens.
+        still = NO;
+        [view toggleDrawer:nil]; Run(0.1); [view toggleDrawer:nil]; Run(1.2);
+        Check(drawer.itsState == NSDrawerClosedState, say(@"the command closes a drawer that is still opening"));
+        [view toggleDrawer:nil]; Run(0.5); [view toggleDrawer:nil]; Run(0.1);
+        Check(drawer.itsState == NSDrawerOpenState && drawerWindow.alphaValue == 1, say(@"it is seen as it slides out"));
+        [view toggleDrawer:nil]; Run(0.8);
+        Check(Out(drawer), say(@"the command brings it back from there"));
+        [view toggleDrawer:nil]; Run(0.9);
+        Check(drawer.itsState == NSDrawerClosedState, say(@"and closes it"));
+        go(atEdge); Run(0.7); go(page); Run(0.25); before = drawer.openings; go(atEdge); Run(0.6);
+        Check(Out(drawer) && drawer.openings == before, say(@"back at the edge as it slides out, it turns back"));
+        away();
+        still = YES;
+        [view toggleDrawer:nil]; Run(0.5); [view toggleDrawer:nil]; Run(0.03);
+        Check(drawerWindow.alphaValue == 0, say(@"without motion it is gone at once"));
+        still = NO; Run(0.6);
+
         // The command comes when the drawer has opened, before the follower puts it away.
-        drawer.openingTime = 0.6;
+        drawer.openingTime = 1.0;
         away(); go(atEdge); Run(0.2); go(page);
         for (int i = 0; i < 200 && drawerWindow.alphaValue > 0; i++) Run(0.01);
         Check(drawer.itsState == NSDrawerOpeningState && drawerWindow.alphaValue == 0, say(@"hidden while it opens, once more"));
         __block BOOL kept = NO;
         id opened = [NSNotificationCenter.defaultCenter addObserverForName:NSDrawerDidOpenNotification object:drawer queue:nil usingBlock:^(NSNotification *n) { kept = TSDrawerKeepOpen(drawer); }];
-        Run(1.0);
+        Run(1.4);
         [NSNotificationCenter.defaultCenter removeObserver:opened];
         Check(kept && Out(drawer), say(@"kept open right then it is seen"));
         drawer.openingTime = 0;
@@ -357,7 +381,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         go(atEdge); Run(0.7); go(inDrawer);
         Post(NSWindowWillCloseNotification, window);
         Check(!Looks(follower), say(@"nor when the window closes"));
-        Run(0.5);
+        Run(0.9);
         Check(drawer.itsState == NSDrawerClosedState, say(@"where the drawer goes in"));
         away();
 
@@ -408,7 +432,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-drawer-edge-') as tmp:
     tmp = Path(tmp)
     (tmp / 'test.m').write_text(program.replace('COMMAND', command).replace('SIDES', sides), encoding='utf-8')
     (tmp / 'TSDrawerAtScreenEdge.m').write_text(source, encoding='utf-8')
-    built = subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa',
+    built = subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'QuartzCore',
                             '-I', str(root / 'Tests'), *include_args(root), str(tmp / 'test.m'), str(tmp / 'TSDrawerAtScreenEdge.m'),
                             str(source_file(root, 'TSDocumentWindowGlass.m')), '-o', str(tmp / 'test')], capture_output=True, text=True)
     if built.returncode:

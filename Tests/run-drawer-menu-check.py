@@ -66,7 +66,7 @@ output_responder = objc_class(scrap_pdf, 'TSExperimentOutputResponder')
 if experiment_check not in method(output_responder, '- (BOOL)validateMenuItem:(NSMenuItem *)item\n'):
     failures.append('the Experiment output leaves a check of Drawer')
 # Both toggle the drawer they check; the application takes the command and does nothing.
-assert '[_drawer toggle: self];' in view, 'toggleDrawer: of the Preview view does not toggle _drawer'
+assert 'TSDrawerToggle(_drawer, self);' in view, 'toggleDrawer: of the Preview view does not toggle _drawer'
 assert '[[self myDocument].myPDFKitView toggleDrawer:sender];' in window, 'the single window does not pass toggleDrawer: to the Preview'
 assert '- (IBAction)toggleDrawer:(id)sender\n{\n}\n' in app, 'the application does not take Drawer when no Preview does'
 assert app_check in method(app, '- (BOOL)validateMenuItem:(NSMenuItem *)anItem\n'), 'the application does not validate Drawer'

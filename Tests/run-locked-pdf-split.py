@@ -519,7 +519,7 @@ with tempfile.TemporaryDirectory() as temp:
                       stdout=subprocess.DEVNULL, cwd=temp).returncode:
         broken('pdflatex could not typeset the test document')
     (temp / 'test.m').write_text(program, encoding='latin1')
-    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'PDFKit',
                             '-I', str(temp), '-I', str(root / 'Tests'), *include_args(root),
                             str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'), '-o', str(temp / 'test')], capture_output=True, text=True)
     if build.returncode:

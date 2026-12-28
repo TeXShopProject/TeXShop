@@ -846,7 +846,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         checked = [(k, document if k not in ('toggle', 'validate') else text['TSAppDelegate.m'], v) for k, v in originals.items() if k != 'filedate']
         verify_embedded(program, checked)
     (tmp / 'probe.m').write_text(program, encoding='utf-8', errors='surrogateescape')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-licucore', '-I', str(tmp), *include_args(root),
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'Quartz', '-licucore', '-I', str(tmp), *include_args(root),
                     '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(tmp / 'TSSourceStatusBar.m'), str(tmp / 'TSStatusBarCounting.m'),
                     str(tmp / 'TSDocumentWindowGlass.m'), '-o', str(tmp / 'probe')], check=True)
     for lang in LANGUAGES:

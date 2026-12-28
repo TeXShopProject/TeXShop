@@ -1029,7 +1029,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-full-size-') as tmp:
     (tmp / 'probe.m').write_text(program, encoding='latin1')
     (tmp / 'TSDocumentWindowGlass.m').write_text(text['TSDocumentWindowGlass.m'], encoding='latin1')
     (tmp / 'TSPreviewScrollerKeeper.m').write_text(text['TSPreviewScrollerKeeper.m'], encoding='latin1')
-    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit', *include_args(root),
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'Quartz', '-framework', 'PDFKit', *include_args(root),
                             '-I', str(root / 'Tests'), str(tmp / 'probe.m'), str(tmp / 'TSDocumentWindowGlass.m'),
                             str(tmp / 'TSPreviewScrollerKeeper.m'),
                             '-o', str(tmp / 'probe')], capture_output=True, text=True)

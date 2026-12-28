@@ -28,7 +28,7 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
 // Puts away a drawer that the pointer brought out, and looks at the pointer again only when it moves.
 - (void)rest;
 // A command keeps the drawer open that the pointer brought out.
-- (void)drawerWasKept:(NSDrawer *)drawer;
+- (void)drawerWasKept;
 - (void)drawerDidOpen:(NSDrawer *)drawer;
 - (void)drawerDidClose;
 @end
@@ -42,7 +42,6 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
     NSTimeInterval _since;
     // The pointer has to leave the edge before the drawer comes out again.
     BOOL _hasToLeave;
-    BOOL _leftWhileOpening;
     BOOL _closedAsPointerLeft;
 }
 
@@ -171,11 +170,13 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
         && [NSWindow windowNumberAtPoint:NSEvent.mouseLocation belowWindowWithWindowNumber:0] == window.windowNumber;
 }
 
-// A search field of the drawer is being edited.
+// A search field of the drawer is being edited. The window of a drawer tells the first responder of its parent too,
+// such as the source in the single window.
 - (BOOL)isTypingInDrawer:(NSDrawer *)drawer
 {
-    NSWindow *window = drawer.contentView.window;
-    return window.isKeyWindow && [window.firstResponder isKindOfClass:NSText.class];
+    NSView *content = drawer.contentView;
+    NSResponder *responder = content.window.firstResponder;
+    return content && content.window.isKeyWindow && [responder isKindOfClass:NSText.class] && [(NSText *)responder isDescendantOf:content];
 }
 
 - (void)look
@@ -187,27 +188,21 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
     }
     NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
     if (TSDrawerFollowsPointer(drawer)) {
-        // AppKit does not close a drawer on its way out, so it is only hidden until then.
-        BOOL opening = drawer.state == NSDrawerOpeningState;
-        if (drawer.state != NSDrawerOpenState && !opening)
+        if (drawer.state != NSDrawerOpenState && drawer.state != NSDrawerOpeningState)
             return;
         if (![self windowTakesPart]) {
             [self closeDrawer:drawer];
-        } else if (_leftWhileOpening && opening) {
+        } else if (TSDrawerIsSentAway(drawer)) {
             if ([self pointerIsAtEdge]) {
-                _leftWhileOpening = NO;
-                _since = 0;
-                drawer.contentView.window.alphaValue = 1;
+                _closedAsPointerLeft = NO;
+                TSDrawerSlide(drawer, YES);
             }
-        } else if (_leftWhileOpening) {
-            _closedAsPointerLeft = YES;
-            [self closeDrawer:drawer];
         } else if ([self pointerIsInDrawer:drawer] || NSEvent.pressedMouseButtons != 0 || [self isTypingInDrawer:drawer]) {
             _since = 0;
         } else if (_since == 0) {
             _since = now;
         } else if (now - _since >= TSTimeBeforeClosing) {
-            _closedAsPointerLeft = !opening;
+            _closedAsPointerLeft = YES;
             [self closeDrawer:drawer];
         }
         return;
@@ -225,7 +220,6 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
         _since = now;
     } else if (now - _since >= TSRestBeforeOpening && drawer.state == NSDrawerClosedState) {
         _since = 0;
-        _leftWhileOpening = NO;
         _closedAsPointerLeft = NO;
         TSDrawerSetFollowsPointer(drawer, YES);
         [drawer open];
@@ -235,10 +229,7 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
 - (void)closeDrawer:(NSDrawer *)drawer
 {
     _since = 0;
-    _leftWhileOpening = drawer.state == NSDrawerOpeningState;
-    [drawer close];
-    // Also when the window is on its way out of full screen, where a drawer is seen as it goes in.
-    drawer.contentView.window.alphaValue = 0;
+    TSDrawerSlide(drawer, NO);
 }
 
 - (void)drawerDidOpen:(NSDrawer *)drawer
@@ -246,20 +237,14 @@ static const void *TSOpensAgainKey = &TSOpensAgainKey;
     if (!TSDrawerFollowsPointer(drawer))
         return;
     if (!_area || ![self windowTakesPart])
-        _leftWhileOpening = YES;
-    // It is not seen at all when the pointer has left already.
-    if (_leftWhileOpening)
-        drawer.contentView.window.alphaValue = 0;
+        [self closeDrawer:drawer];
     [self startLooking];
 }
 
-- (void)drawerWasKept:(NSDrawer *)drawer
+- (void)drawerWasKept
 {
     [self stopLooking];
-    // It was hidden to go in as soon as it had come out.
-    if (_leftWhileOpening)
-        drawer.contentView.window.alphaValue = 1;
-    _leftWhileOpening = NO;
+    _closedAsPointerLeft = NO;
 }
 
 - (void)drawerDidClose
@@ -287,13 +272,26 @@ BOOL TSDrawerKeepOpen(NSDrawer *drawer)
     }
     if (drawer.state == NSDrawerOpenState || drawer.state == NSDrawerOpeningState) {
         TSDrawerSetFollowsPointer(drawer, NO);
-        [TSEdgeFollowerOf(drawer.parentWindow) drawerWasKept:drawer];
+        [TSEdgeFollowerOf(drawer.parentWindow) drawerWasKept];
+        // Also from its way out.
+        TSDrawerSlide(drawer, YES);
         [drawer.parentWindow invalidateRestorableState];
     } else {
         // AppKit does not open a drawer on its way in.
         objc_setAssociatedObject(drawer, TSOpensAgainKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return YES;
+}
+
+void TSDrawerToggle(NSDrawer *drawer, id sender)
+{
+    if (!drawer || TSDrawerKeepOpen(drawer))
+        return;
+    BOOL out = drawer.state == NSDrawerOpenState || drawer.state == NSDrawerOpeningState;
+    if (out && (drawer.parentWindow.styleMask & NSWindowStyleMaskFullScreen))
+        TSDrawerSlide(drawer, TSDrawerIsSentAway(drawer));
+    else
+        [drawer toggle:sender];
 }
 
 void TSDrawerGiveKeysTo(NSView *view)
@@ -341,8 +339,7 @@ void TSDrawerAtScreenEdgeInstall(void)
                 [follower drawerDidOpen:drawer];
             else if (TSDrawerFollowsPointer(drawer)) {
                 // Its window started to leave full screen while it opened.
-                [drawer close];
-                drawer.contentView.window.alphaValue = 0;
+                TSDrawerSlide(drawer, NO);
             }
         }];
         [center addObserverForName:NSDrawerDidCloseNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {

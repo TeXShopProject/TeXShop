@@ -3962,8 +3962,7 @@ static NSRect TSSyncResultInBox(NSRect rect, NSRect box)
 
 - (IBAction) toggleDrawer: (id) sender
 {
-	if (!TSDrawerKeepOpen(_drawer))
-		[_drawer toggle: self];
+	TSDrawerToggle(_drawer, self);
     [self didUnlock];
 }
 

@@ -1796,7 +1796,7 @@ with tempfile.TemporaryDirectory() as temp:
         (temp / 'mutated').mkdir()
         (temp / 'mutated/TSPreviewPanePlace.h').write_text(header.replace(old, new), encoding='utf-8')
         first = ['-I', str(temp / 'mutated')]
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit',
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'PDFKit',
                     *first, '-I', str(root / 'Tests'), *include_args(root),
                     str(temp / 'test.m'), str(divider), str(root / 'Sources/Preview/TSPreviewScrollerKeeper.m'), str(root / 'Sources/Windows/TSDocumentWindowGlass.m'),
                     str(root / 'Sources/Preview/TSAnnotationGuard.m'), str(root / 'Sources/Preview/TSAnnotationHistory.m'), str(root / 'Sources/Preview/TSSpreadCombine.m'), '-o', str(temp / 'test')], check=True)

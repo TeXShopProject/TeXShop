@@ -66,7 +66,7 @@ program = r'''
 #import "TSOutlineExpansion.h"
 #import "TestAppKitIsolation.h"
 // The drawer that follows the pointer has a test of its own (run-drawer-at-screen-edge.py).
-static BOOL TSDrawerKeepOpen(id drawer) { (void)drawer; return NO; }
+static void TSDrawerToggle(id drawer, id sender) { [drawer toggle:sender]; }
 #define SUD [NSUserDefaults standardUserDefaults]
 NSString *UseOutlineKey = @"UseOutline";
 

@@ -1302,7 +1302,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-annotation-toolbar-') as tmp:
     (tmp / 'TSPreviewDrawerPanes.h').write_text('#import <Cocoa/Cocoa.h>\n@interface TSPreviewDrawerPanes : NSObject\n@property BOOL annotationBarShown;\n@end\n', encoding='utf-8')
     sources = [tmp / n for n in ('probe.m', 'TSAnnotationBar.m', 'TSAnnotationTextPopover.m', 'TSDocument-AnnotationBar.m', 'TSDocumentWindowGlass.m',
                                  'TSPreviewScrollerKeeper.m', 'TSAnnotationGuard.m', 'TSAnnotationHistory.m')]
-    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-framework', 'Cocoa', '-framework', 'Quartz',
+    build = subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-mmacosx-version-min=14.0', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'Quartz',
                             '-I', str(tmp), '-I', str(root / 'Tests'), *map(str, sources), '-o', str(tmp / 'probe')],
                            capture_output=True, text=True)
     if build.returncode:

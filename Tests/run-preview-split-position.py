@@ -686,7 +686,7 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run([pdflatex, '-interaction=batchmode', '-output-directory', str(temp), str(tex)],
                    check=True, stdout=subprocess.DEVNULL, cwd=temp)
     (temp / 'test.m').write_text(program, encoding='latin1')
-    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'Quartz', '-framework', 'PDFKit',
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'QuartzCore', '-framework', 'Quartz', '-framework', 'PDFKit',
                     '-I', str(temp), '-I', str(root / 'Tests'), *include_args(root),
                     str(temp / 'test.m'), str(root / 'Sources/Preview/TSContentWidth.m'),
                     str(root / 'Sources/Preview/TSExternalPDFSnapshot.m'),
