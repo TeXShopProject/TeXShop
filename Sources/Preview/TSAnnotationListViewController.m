@@ -294,7 +294,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     scroll.borderType = NSBezelBorder;
     scroll.contentView.postsBoundsChangedNotifications = YES;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(listScrolled:) name:NSViewBoundsDidChangeNotification object:scroll.contentView];
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(userScrolls:) name:NSScrollViewWillStartLiveScrollNotification object:scroll];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(userScrolls:) name:NSScrollViewDidLiveScrollNotification object:scroll];
 
     _emptyLabel.textColor = NSColor.secondaryLabelColor;
     _emptyLabel.alignment = NSTextAlignmentCenter;
@@ -339,9 +339,8 @@ static NSString *TSDetails(TSAnnotationListItem *item)
 - (void)pdfChanged:(NSNotification *)notification
 {
     // The rows of a PDF that is gone lead nowhere. The PDF read again is shown at the same place.
-    NSDictionary<NSString *, NSNumber *> *place = [self placeInView];
-    if (place != nil)
-        _placeToRestore = place;
+    // It can be read again before all rows of a search are back.
+    _placeToRestore = _placeToRestore ?: [self placeInView];
     self.items = @[];
     [self placeRows];
     [self reloadSoon];
