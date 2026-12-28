@@ -80,6 +80,7 @@
 "AdvancedFind.Mark.NothingToRepeat" = "Hiervoor staat niets om te herhalen.";
 "AdvancedFind.Mark.TrailingBackslash" = "Een backslash aan het eind maskeert niets.";
 "AdvancedFind.Mark.TrailingBackslashReplacement" = "Een backslash aan het eind levert niets op.";
+"AdvancedFind.Mark.UnclosedBrace" = "Deze { wordt niet afgesloten met }.";
 "AdvancedFind.Mark.UnclosedClass" = "Deze [ wordt niet afgesloten met ].";
 "AdvancedFind.Mark.UnclosedComment" = "Deze opmerking wordt niet afgesloten met ).";
 "AdvancedFind.Mark.UnclosedName" = "De groepsnaam wordt niet afgesloten met >.";

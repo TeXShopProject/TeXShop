@@ -179,8 +179,25 @@ static void TestPatternTokens(void)
     CheckTokens(plain, @"([a-z)", @"sym:( BAD:[a-z)");
     CheckTokens(plain, @"(([a-z)", @"BAD:( sym:( BAD:[a-z)");
     CheckTokens(plain, @"([a-z", @"BAD:( BAD:[a-z");
+    CheckTokens(plain, @"([a\\)", @"BAD:( BAD:[a\\)"); // an escaped ) closes nothing
+    CheckTokens(plain, @"([a\\\\)", @"sym:( BAD:[a\\\\)");
+    CheckTokens(plain, @"([[a]", @"BAD:( BAD:[[a]");
+    CheckTokens(plain, @"(\\p{L)|x", @"sym:( BAD:\\p{L sym:) sym:|"); // only the name is marked, the rest is read as usual
+    CheckTokens(plain, @"(a\\k<n)", @"sym:( BAD:\\k<n sym:)");
+    CheckTokens(plain, @"(a(?<n)", @"BAD:( BAD:(?<n sym:)");
+    CheckTokens(plain, @"((?<n)|a)>", @"sym:( BAD:(?<n sym:) sym:| sym:)"); // a > after the ) closes no name
+    CheckTokens(plain, @"((a\\Qb)|c)", @"BAD:( sym:( esc:\\Q"); // \Q is valid: one of the groups it leaves open is marked
+    CheckTokens(plain, @"(?i((abc)", @"BAD:(?i sym:( sym:( sym:)");
+    CheckTokens(plain, @"(\\p{L(})", @"sym:( class:\\p{L(} sym:)"); // closed, with a wrong character in the name
+    CheckTokens(plain, @"(?😀a)", @"BAD:(?😀 sym:)");
+    CheckTokens(plain, @"(?d)a", @"sym:(?d)");
+    CheckTokens(plain, @"a***", @"quant:* BAD:**");
+    CheckTokens([[TSAdvancedFindPatternScanner alloc] initWithOptions:base | TSRegexFindYenIsBackslash], @"([a¥)", @"BAD:( BAD:[a¥)");
+    CheckTokens(plain, @"(?¥(a))", @"BAD:(?¥ sym:( sym:) sym:)");
+    Check([[plain diagnosticsInString:@"\\p{L"].firstObject.message isEqualToString:TSAdvancedFindLocalized(@"AdvancedFind.Mark.UnclosedBrace", @"This { is not closed with }.")],
+          @"an unclosed \\p{ has its message");
     for (NSString *one in @[@"(?*アルデヒド|ケトン)基", @"(?P<n>a)", @"(?'n'a)", @"(?*a)+", @"(?**a)", @"(?*", @"(?", @"(?[a)]b)", @"(?\\)a)", @"(?{a})",
-                            @"([a-z)", @"(a\\k<n)", @"(a(?<n)", @"(\\g<n)"])
+                            @"([a-z)", @"(a\\k<n)", @"((?<n)|a)", @"(\\g<n)", @"((\\p{L)|x)", @"((\\x{3042)|a)", @"(\\N{DIGIT ONE)", @"(\\p{L)a}", @"((a\\Qb)|c)", @"(?(", @"(?(1", @"(?\\", @"(?[a", @"**"])
         Check([plain diagnosticsInString:one].count == 1, [NSString stringWithFormat:@"%@ is one mark (%lu)", one, (unsigned long)[plain diagnosticsInString:one].count]);
 }
 
@@ -266,6 +283,10 @@ static void TestPairsAndNames(void)
         {@"(?x:#(?<fake>b)\n)(?<real>a)", NO, @[@"real"]},
         {@"(?x:#(?<fake>b)\n)(?<real>a)", YES, @[@"real"]},
         {@"(a(?x)) #(?<after>b)", NO, @[@"after"]},  // (?x) ends with its group
+        {@"((?x)(? -x)#(?<spaced>a))", NO, @[@"spaced"]}, // spaces and comments inside the opening of a group
+        {@"((?x)(?d-x)#(?<d>a))", NO, @[@"d"]},
+        {@"((?x)( ? # c)(?i#c\n-x)#(?<commented>a))", NO, @[@"commented"]},
+        {@"( ?< na #c\nme >#\na)", YES, @[@"name"]},
         {@"(?x-x)#(?<last>a)", YES, @[@"last"]},       // the last x of the flags counts
         {[NSString stringWithFormat:@"#comment%@(?<real>a)", ls], YES, @[@"real"]},
         {[NSString stringWithFormat:@"#comment%@(?<real>a)", nel], YES, @[@"real"]},

@@ -80,6 +80,7 @@
 "AdvancedFind.Mark.NothingToRepeat" = "There is nothing before this to repeat.";
 "AdvancedFind.Mark.TrailingBackslash" = "A backslash at the end escapes nothing.";
 "AdvancedFind.Mark.TrailingBackslashReplacement" = "A backslash at the end gives nothing.";
+"AdvancedFind.Mark.UnclosedBrace" = "This { is not closed with }.";
 "AdvancedFind.Mark.UnclosedClass" = "This [ is not closed with ].";
 "AdvancedFind.Mark.UnclosedComment" = "This comment is not closed with ).";
 "AdvancedFind.Mark.UnclosedName" = "The group name is not closed with >.";

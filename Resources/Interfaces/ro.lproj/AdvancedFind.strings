@@ -80,6 +80,7 @@
 "AdvancedFind.Mark.NothingToRepeat" = "Înainte de aceasta nu există nimic de repetat.";
 "AdvancedFind.Mark.TrailingBackslash" = "După bara oblică inversă finală nu urmează niciun caracter.";
 "AdvancedFind.Mark.TrailingBackslashReplacement" = "Bara oblică inversă finală nu produce nimic.";
+"AdvancedFind.Mark.UnclosedBrace" = "Acest { nu este închis cu }.";
 "AdvancedFind.Mark.UnclosedClass" = "Acest [ nu este închis cu ].";
 "AdvancedFind.Mark.UnclosedComment" = "Acest comentariu nu este închis cu ).";
 "AdvancedFind.Mark.UnclosedName" = "Numele grupului nu este închis cu >.";

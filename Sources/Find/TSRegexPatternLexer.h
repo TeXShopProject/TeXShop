@@ -17,6 +17,7 @@ typedef NS_ENUM(NSInteger, TSRegexLexerProblem) {
     TSRegexLexerProblemTrailingBackslash,       // \ at the end of a pattern
     TSRegexLexerProblemUnclosedName,            // (?<name or \k<name without >
     TSRegexLexerProblemUnclosedClass,           // [ without ]
+    TSRegexLexerProblemUnclosedBrace,           // \p{, \N{ or \x{ without }
     TSRegexLexerProblemUnclosedComment,         // (?# without )
     TSRegexLexerProblemBadGroup,                // (?…) of no known kind
     TSRegexLexerProblemNothingToRepeat,         // a quantifier after nothing

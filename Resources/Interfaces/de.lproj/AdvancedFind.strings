@@ -80,6 +80,7 @@
 "AdvancedFind.Mark.NothingToRepeat" = "Davor steht nichts, was wiederholt werden kann.";
 "AdvancedFind.Mark.TrailingBackslash" = "Ein Backslash am Ende maskiert nichts.";
 "AdvancedFind.Mark.TrailingBackslashReplacement" = "Ein Backslash am Ende ergibt nichts.";
+"AdvancedFind.Mark.UnclosedBrace" = "Diese { wird nicht mit } geschlossen.";
 "AdvancedFind.Mark.UnclosedClass" = "Diese [ wird nicht mit ] geschlossen.";
 "AdvancedFind.Mark.UnclosedComment" = "Dieser Kommentar wird nicht mit ) geschlossen.";
 "AdvancedFind.Mark.UnclosedName" = "Der Gruppenname wird nicht mit > geschlossen.";

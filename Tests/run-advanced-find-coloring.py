@@ -28,7 +28,7 @@ LANGUAGES = ['en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pt', 'pt-PT', 'ro'
 NEW_FILES = ['TSRegexPatternLexer.h', 'TSRegexPatternLexer.m', 'TSAdvancedFindFieldScanners.h', 'TSAdvancedFindFieldScanners.m',
              'TSAdvancedFindPanelController+Coloring.m', 'TSAdvancedFindFieldStyle.h', 'TSAdvancedFindFieldStyle.m']
 KEYS = ['AdvancedFind.MoreMarks', 'AdvancedFind.Mark.UnmatchedParen', 'AdvancedFind.Mark.UnclosedParen', 'AdvancedFind.Mark.TrailingBackslash',
-        'AdvancedFind.Mark.UnclosedName', 'AdvancedFind.Mark.UnclosedClass', 'AdvancedFind.Mark.UnclosedComment', 'AdvancedFind.Mark.BadGroup',
+        'AdvancedFind.Mark.UnclosedName', 'AdvancedFind.Mark.UnclosedClass', 'AdvancedFind.Mark.UnclosedBrace', 'AdvancedFind.Mark.UnclosedComment', 'AdvancedFind.Mark.BadGroup',
         'AdvancedFind.Mark.NothingToRepeat', 'AdvancedFind.Mark.TrailingBackslashReplacement', 'AdvancedFind.Mark.NoSuchGroup', 'AdvancedFind.Mark.NoSuchName']
 
 MUTATIONS = {
@@ -51,13 +51,16 @@ MUTATIONS = {
     'a group does not end its x': ('TSRegexPatternLexer.m', '                _extended = _openExtended.lastObject.boolValue;\n', ''),
     'U+2028 does not end a comment': ('TSRegexPatternLexer.m', ' && [self at:j] != 0x2028)', ')'),
     # One mistake is one mark
-    'a group of an unknown kind stays unopened': ('TSRegexPatternLexer.m', '            [self openGroupAt:i];\n            _canRepeat = YES; // no second', '            _canRepeat = YES; // no second'),
-    'an unclosed class leaves its group open': ('TSRegexPatternLexer.m', '        [self closeGroupsInRestFrom:i];\n        return _n;\n    }\n    [self add:i end:j', '        return _n;\n    }\n    [self add:i end:j'),
+    'a group of an unknown kind stays unopened': ('TSRegexPatternLexer.m', '    [self openGroupAt:i];\n    _canRepeat = YES; // no second', '    _canRepeat = YES; // no second'),
+    'an unclosed class leaves its group open': ('TSRegexPatternLexer.m', '        [self closeGroupsInRestFrom:i + 1 literal:NO];\n        return _n;\n    }\n    [self add:i end:j', '        return _n;\n    }\n    [self add:i end:j'),
     'a pair of braces in another counts twice': ('TSAdvancedFindFieldScanners.m', '                openBraces++;\n        } else', '                openBraces = 1;\n        } else'),
+    'an escaped ) in an unclosed class closes a group': ('TSRegexPatternLexer.m', '        if (!literal && [self isBackslash:c])\n            j++;\n        else if', '        if'),
+    'an unclosed \\Q leaves all its groups marked': ('TSRegexPatternLexer.m', '[self closeGroupsInRestFrom:end literal:YES]', 'nil'),
+    'an unclosed name takes in the rest': ('TSRegexPatternLexer.m', "        if (c == ')' || c == (close", "        if (c == (close"),
+    'spaces in the opening of a group are not skipped': ('TSRegexPatternLexer.m', '    while (_extended && i < _n) {', '    while (NO) {'),
     # The coloring itself
     'quantifiers are text': ('TSRegexPatternLexer.m', '        [self add:i end:end role:TSSyntaxRoleRegexQuantifier];', '        [self add:i end:end role:TSSyntaxRoleNone];'),
-    'a quantifier after nothing is valid': ('TSRegexPatternLexer.m', '    if (!_canRepeat)\n        [self add:i end:end problem:TSRegexLexerProblemNothingToRepeat];',
-                                            '    if (NO)\n        [self add:i end:end problem:TSRegexLexerProblemNothingToRepeat];'),
+    'a quantifier after nothing is valid': ('TSRegexPatternLexer.m', '    if (!_canRepeat) {', '    if (NO) {'),
     'a missing group is a reference': ('TSAdvancedFindFieldScanners.m', '                if (known && group > self.numberOfCaptureGroups) {', '                if (NO) {'),
     'a missing name is a reference': ('TSAdvancedFindFieldScanners.m', '                if (known && ![self.captureGroupNames containsObject:text]) {', '                if (NO) {'),
     'the replace field ignores the pattern': ('TSAdvancedFindPanelController+Coloring.m',

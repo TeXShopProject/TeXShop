@@ -21,6 +21,8 @@ static NSString *TSProblemMessage(TSRegexLexerProblem problem)
             return TSLocalized(@"AdvancedFind.Mark.UnclosedName", @"The group name is not closed with >.");
         case TSRegexLexerProblemUnclosedClass:
             return TSLocalized(@"AdvancedFind.Mark.UnclosedClass", @"This [ is not closed with ].");
+        case TSRegexLexerProblemUnclosedBrace:
+            return TSLocalized(@"AdvancedFind.Mark.UnclosedBrace", @"This { is not closed with }.");
         case TSRegexLexerProblemUnclosedComment:
             return TSLocalized(@"AdvancedFind.Mark.UnclosedComment", @"This comment is not closed with ).");
         case TSRegexLexerProblemBadGroup:
@@ -86,8 +88,9 @@ static NSString *TSProblemMessage(TSRegexLexerProblem problem)
             }
             if (!closes)
                 openBraces++;
-        } else if (token.problem == TSRegexLexerProblemBadGroup && [string characterAtIndex:NSMaxRange(token.range) - 1] == '{')
-            openBraces++; // (?{…}): the mark of the group takes in the {
+        } else if (token.problem == TSRegexLexerProblemUnclosedBrace
+                   || (token.problem == TSRegexLexerProblemBadGroup && [string characterAtIndex:NSMaxRange(token.range) - 1] == '{'))
+            openBraces++; // \p{…( and (?{…}: the mark takes in the {
         NSString *message = token.role == TSSyntaxRoleRegexIncompatible
             ? [TSRegexFindPattern onigmoIncompatibilityOfKind:(TSRegexOnigmoIncompatibilityKind)token.incompatibility].fieldMessage
             : token.role == TSSyntaxRoleInvalid ? TSProblemMessage(token.problem) : @"";
