@@ -215,7 +215,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     // The click going on selected another row, which showed its annotation.
     BOOL _clickHasShown;
     BOOL _isReadingTitles;
-    // The place kept from the last launch, until its row is there.
+    // The place kept from the last launch or from the PDF before it was read again, until its row is there.
     NSDictionary<NSString *, NSNumber *> *_placeToRestore;
 }
 
@@ -337,7 +337,10 @@ static NSString *TSDetails(TSAnnotationListItem *item)
 
 - (void)pdfChanged:(NSNotification *)notification
 {
-    // The rows of a PDF that is gone lead nowhere.
+    // The rows of a PDF that is gone lead nowhere. The PDF read again is shown at the same place.
+    NSDictionary<NSString *, NSNumber *> *place = [self placeInView];
+    if (place != nil)
+        _placeToRestore = place;
     self.items = @[];
     [self placeRows];
     [self reloadSoon];
@@ -495,7 +498,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
 // How far the top of a row is below the top of what is in view.
 - (CGFloat)placeOfRow:(NSInteger)row
 {
-    return row < 0 ? 0 : NSMinY([_tableView rectOfRow:row]) - NSMinY(_tableView.visibleRect);
+    return row < 0 ? 0 : NSMinY([_tableView rectOfRow:row]) - NSMinY(_tableView.enclosingScrollView.documentVisibleRect);
 }
 
 // The heights of rows are estimated until they come into view, so that the place is found in a few steps.
@@ -520,7 +523,8 @@ static NSString *TSDetails(TSAnnotationListItem *item)
 
 static NSString *const TSListOrderKey = @"order";
 // The place is that of the first annotation in view: its page, its number among the annotations
-// listed on the page, and how far its row is below the top.
+// listed on the page, in the order of the PDF, which stays when the page is turned, and how far its
+// row is below the top.
 static NSString *const TSListPageKey = @"page";
 static NSString *const TSListNumberKey = @"number";
 static NSString *const TSListPlaceKey = @"place";
@@ -536,29 +540,36 @@ static NSString *const TSListPlaceKey = @"place";
         self.stateChanged();
 }
 
-- (NSUInteger)firstItemOfPage:(NSUInteger)page
+static NSArray<PDFAnnotation *> *TSListedAnnotations(PDFPage *_Nullable page)
 {
-    return [self.items indexOfObjectPassingTest:
-        ^BOOL(TSAnnotationListItem *item, NSUInteger index, BOOL *stop) { return item.pageIndex == page; }];
+    NSMutableArray<PDFAnnotation *> *listed = [NSMutableArray array];
+    for (PDFAnnotation *annotation in page.annotations)
+        if (TSAnnotationIsListed(annotation) && TSAnnotationIsShown(annotation))
+            [listed addObject:annotation];
+    return listed;
+}
+
+// Also while the drawer is closed or shows the outline. nil without rows.
+- (nullable NSDictionary<NSString *, NSNumber *> *)placeInView
+{
+    if (!self.viewLoaded)
+        return nil;
+    NSRect seen = _tableView.enclosingScrollView.documentVisibleRect;
+    NSInteger row = (NSInteger)[_tableView rowsInRect:seen].location;
+    TSAnnotationListItem *item = [self itemAtRow:row];
+    PDFAnnotation *annotation = item.annotation;
+    NSUInteger number = annotation == nil ? NSNotFound : [TSListedAnnotations(annotation.page) indexOfObjectIdenticalTo:annotation];
+    if (number == NSNotFound)
+        return nil;
+    return @{TSListPageKey: @(item.pageIndex), TSListNumberKey: @(number),
+             TSListPlaceKey: @(NSMinY([_tableView rectOfRow:row]) - NSMinY(seen))};
 }
 
 - (NSDictionary<NSString *, NSNumber *> *)restorableState
 {
     NSMutableDictionary<NSString *, NSNumber *> *state = [NSMutableDictionary dictionary];
-    // Not restored yet, as when the drawer has stayed closed.
-    if (_placeToRestore != nil)
-        [state addEntriesFromDictionary:_placeToRestore];
-    else if (self.viewLoaded) {
-        // Also while the drawer is closed or shows the outline.
-        NSRect seen = _tableView.enclosingScrollView.documentVisibleRect;
-        NSInteger row = (NSInteger)[_tableView rowsInRect:seen].location;
-        TSAnnotationListItem *item = [self itemAtRow:row];
-        if (item != nil) {
-            state[TSListPageKey] = @(item.pageIndex);
-            state[TSListNumberKey] = @([self.items indexOfObjectIdenticalTo:item] - [self firstItemOfPage:item.pageIndex]);
-            state[TSListPlaceKey] = @(NSMinY([_tableView rectOfRow:row]) - NSMinY(seen));
-        }
-    }
+    // One not restored yet, as when the drawer has stayed closed, goes first.
+    [state addEntriesFromDictionary:_placeToRestore ?: [self placeInView] ?: @{}];
     state[TSListOrderKey] = @(self.order);
     return [state copy];
 }
@@ -576,7 +587,20 @@ static NSString *const TSListPlaceKey = @"place";
         return;
     _placeToRestore = [state copy];
     if (self.shown)
-        [self restorePlace];
+        [self reloadNow];
+}
+
+- (void)viewDidLayout
+{
+    [super viewDidLayout];
+    if (_placeToRestore == nil || !self.shown)
+        return;
+    __weak TSAnnotationListViewController *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        TSAnnotationListViewController *list = weakSelf;
+        if (list.shown)
+            [list restorePlace];
+    });
 }
 
 - (void)restorePlace
@@ -584,13 +608,19 @@ static NSString *const TSListPlaceKey = @"place";
     // Until the PDF is read: it can still be locked.
     if (_placeToRestore == nil || self.items.count == 0 || !self.viewLoaded)
         return;
+    // Nor before the list has its size: see viewDidLayout.
+    [self.view layoutSubtreeIfNeeded];
+    if (NSHeight(_tableView.enclosingScrollView.contentView.bounds) < 1)
+        return;
     NSDictionary<NSString *, NSNumber *> *state = _placeToRestore;
     _placeToRestore = nil;
     NSUInteger page = state[TSListPageKey].unsignedIntegerValue, number = state[TSListNumberKey].unsignedIntegerValue;
-    NSUInteger first = [self firstItemOfPage:page];
-    if (first == NSNotFound || number >= self.items.count - first || self.items[first + number].pageIndex != page)
+    PDFDocument *document = self.pdfView.document;
+    if (page >= document.pageCount)
         return;
-    [self putRow:[self rowOfAnnotation:self.items[first + number].annotation] atPlace:state[TSListPlaceKey].doubleValue];
+    NSArray<PDFAnnotation *> *listed = TSListedAnnotations([document pageAtIndex:page]);
+    if (number < listed.count)
+        [self putRow:[self rowOfAnnotation:listed[number]] atPlace:state[TSListPlaceKey].doubleValue];
 }
 
 // The rows for the order and the search. The row of the selected annotation stays selected.
@@ -609,6 +639,8 @@ static NSString *const TSListPlaceKey = @"place";
         [_tableView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
     _isPlacingRows = NO;
     [self updateEmptyLabel];
+    // Other rows can be in view without scrolling.
+    [self noteStateChanged];
 }
 
 - (void)updateEmptyLabel
@@ -642,7 +674,6 @@ static NSString *const TSListPlaceKey = @"place";
     [_orderButton selectItemWithTag:order];
     [self placeRows];
     [self revealSelectedRow];
-    [self noteStateChanged];
 }
 
 // In another order or search: the selected annotation, or else the first one.

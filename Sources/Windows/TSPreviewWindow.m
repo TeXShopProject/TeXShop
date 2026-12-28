@@ -2310,10 +2310,6 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     }
     if ([coder containsValueForKey:TSPreviewDrawerShowsAnnotationsKey])
         first.drawerPanes.showsAnnotations = [coder decodeBoolForKey:TSPreviewDrawerShowsAnnotationsKey];
-    NSDictionary *annotationList = [coder decodeObjectOfClasses:[NSSet setWithObjects:[NSDictionary class], [NSString class], [NSNumber class], nil]
-                                                         forKey:TSPreviewAnnotationListKey];
-    if ([annotationList isKindOfClass:[NSDictionary class]])
-        [first.drawerPanes.list restoreState:annotationList];
 }
 
 - (BOOL)restorePreviewStateWithCoder:(NSCoder *)coder
@@ -2348,6 +2344,11 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
         [first restorePreviewRotation:[coder decodeIntegerForKey:@"TSPreviewRotation"]
                                 pages:[pageRotations isKindOfClass:[NSDictionary class]] ? pageRotations : nil];
     }
+    // The list of the annotations of a page follows the way it is turned.
+    NSDictionary *annotationList = [coder decodeObjectOfClasses:[NSSet setWithObjects:[NSDictionary class], [NSString class], [NSNumber class], nil]
+                                                         forKey:TSPreviewAnnotationListKey];
+    if ([annotationList isKindOfClass:[NSDictionary class]])
+        [first.drawerPanes.list restoreState:annotationList];
     [first restorePreviewDisplayWithCoder:coder prefix:@"TSPreviewFirst"];
     BOOL secondRestoring = NO, secondInUse = NO;
     if ([coder decodeBoolForKey:@"TSPreviewSplit"] && second) {

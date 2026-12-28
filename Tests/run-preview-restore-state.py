@@ -47,6 +47,9 @@ MUTATIONS = {
         ['', '    [self restoreDrawerContentsWithCoder:coder];\n    [self restorePreviewStateWithCoder:coder];\n}']),
     'annotation-list-not-kept': ('window', '    if (annotationList.count)\n', '    if (NO)\n'),
     'annotation-list-not-restored': ('window', '        [first.drawerPanes.list restoreState:annotationList];\n', '        ;\n'),
+    'annotation-list-before-turning': ('window',
+        ['        [first.drawerPanes.list restoreState:annotationList];\n', '    // The pages turned as they were, before any place on them is put back.\n'],
+        ['        ;\n', '    [first.drawerPanes.list restoreState:[coder decodeObjectOfClasses:[NSSet setWithObjects:[NSDictionary class], [NSString class], [NSNumber class], nil] forKey:TSPreviewAnnotationListKey]];\n']),
     'annotation-bar-not-kept': ('window', 'encodeBool:self.myDocument.annotationBar.attachedWindow != nil', 'encodeBool:NO'),
     'annotation-bar-not-restored': ('window', '        [document showAnnotationBar];\n', '        ;\n'),
     # #71 follow-up: what the drawer shows of the outline after the next launch.
@@ -189,10 +192,11 @@ program = r'''
 // The panes of the drawer: only which one is shown matters here.
 @interface TestList : NSObject
 @property (copy) NSDictionary *restorableState;
+@property (copy) void (^restored)(void);
 - (void)restoreState:(NSDictionary *)state;
 @end
 @implementation TestList
-- (void)restoreState:(NSDictionary *)state { self.restorableState = state; }
+- (void)restoreState:(NSDictionary *)state { self.restorableState = state; if (self.restored) self.restored(); }
 @end
 @interface TestPanes : NSObject
 @property BOOL showsAnnotations;
@@ -824,10 +828,15 @@ int main(void) { @autoreleasepool {
             [(MyPDFKitView *)source.myPDFKitView setMagnification:173];
             if (shown.boolValue) [source.myDocument showAnnotationBar];
             target.myDocument.shownPart = target.myPDFKitView;
+            [(MyPDFKitView *)source.myPDFKitView restorePreviewRotation:90 pages:nil];
+            __block NSInteger rotationThen = -1;
+            __weak MyPDFKitView *part = (MyPDFKitView *)target.myPDFKitView;
+            part.drawerPanes.list.restored = ^{ rotationThen = [part previewRotation]; };
             CGFloat before = target.myPDFKitView.scaleFactor;
             NSData *kept = archive(^(NSKeyedArchiver *a) { [source encodeRestorableStateWithCoder:a]; });
             [target restoreStateWithCoder:unarchiver(kept)]; pump();
             check([((MyPDFKitView *)target.myPDFKitView).drawerPanes.list.restorableState isEqual:list], @"the list of the annotations gets its state back");
+            check(rotationThen == 90, [NSString stringWithFormat:@"after the pages are turned (%ld)", (long)rotationThen]);
             check((target.myDocument.annotationBar.attachedWindow != nil) == shown.boolValue, @"the annotation toolbar comes back as it was");
             check(!shown.boolValue || (target.myDocument.scaleWhenBarShown == before && target.myPDFKitView.scaleFactor != before), @"the toolbar is there before the magnification");
         }

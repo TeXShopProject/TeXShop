@@ -54,12 +54,15 @@ MUTATIONS = {
     'choice-lost': ('TSPreviewDrawerPanes.m', '    return _showsAnnotations && !_control.hidden;\n', '    if (_control.hidden) _showsAnnotations = NO;\n    return _showsAnnotations;\n'),
     # The next launch (#122).
     'scrolling-not-noted': ('TSAnnotationListViewController.m', 'name:NSViewBoundsDidChangeNotification', 'name:@"never"'),
-    'order-not-noted': ('TSAnnotationListViewController.m', '    [self revealSelectedRow];\n    [self noteStateChanged];\n', '    [self revealSelectedRow];\n'),
+    'rows-not-noted': ('TSAnnotationListViewController.m', '    // Other rows can be in view without scrolling.\n    [self noteStateChanged];\n', ''),
+    'place-lost-with-pdf': ('TSAnnotationListViewController.m', '    if (place != nil)\n        _placeToRestore = place;\n', ''),
+    'before-layout': ('TSAnnotationListViewController.m', '    [self.view layoutSubtreeIfNeeded];\n    if (NSHeight(_tableView.enclosingScrollView.contentView.bounds) < 1)\n        return;\n', ''),
+    'without-size-given-up': ('TSAnnotationListViewController.m', '    if (_placeToRestore == nil || !self.shown)\n        return;\n    __weak', '    if (YES)\n        return;\n    __weak'),
+    'number-as-shown': ('TSAnnotationListViewController.m', '    return listed;\n', '    return page.rotation == 180 ? listed.reverseObjectEnumerator.allObjects : listed;\n'),
     'place-not-restored': ('TSAnnotationListViewController.m', '    [self restorePlace];\n    [self readTitlesSoon];\n', '    [self readTitlesSoon];\n'),
     'place-given-up-early': ('TSAnnotationListViewController.m', '_placeToRestore == nil || self.items.count == 0 ||', '_placeToRestore == nil ||'),
-    'waiting-place-not-kept': ('TSAnnotationListViewController.m', '    if (_placeToRestore != nil)\n        [state', '    if (NO)\n        [state'),
+    'waiting-place-not-kept': ('TSAnnotationListViewController.m', '_placeToRestore ?: [self placeInView]', '[self placeInView]'),
     'order-not-restored': ('TSAnnotationListViewController.m', '        self.order = (TSAnnotationOrder)order.integerValue;\n', '        ;\n'),
-    'place-of-another-page': ('TSAnnotationListViewController.m', ' || self.items[first + number].pageIndex != page', ''),
     'place-after-search': ('TSAnnotationListViewController.m', '- (void)setSearch:(NSString *)search\n{\n    _placeToRestore = nil;\n', '- (void)setSearch:(NSString *)search\n{\n'),
     'outline-stays': ('TSPreviewDrawerPanes.m', '        view.hidden = shows;\n', '        view.hidden = NO;\n'),
 }
@@ -243,7 +246,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     [content setFrameSize:NSMakeSize(216, 500)]; [content setFrameSize:NSMakeSize(216, 560)];
     Check(first.stateChanges == changes, @"another height does not");
     panes.control.selectedSegment = 1; [panes.control sendAction:panes.control.action to:panes.control.target];
-    Check(first.stateChanges == changes + 1, @"another pane renews the state kept");
+    Check(first.stateChanges > changes, @"another pane renews the state kept");
     Check(outline.hidden && !list.view.hidden && list.shown, @"the annotations take the place of the outline");
     [content layoutSubtreeIfNeeded];
     Check([Titles(list) hasPrefix:@"First remark|Third|Is Theorem"], [@"page order: " stringByAppendingString:Titles(list)]);
@@ -409,6 +412,34 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check(next.rows[(NSUInteger)topRow].annotation == top.annotation && fabs(NSMinY([next.tableView rectOfRow:topRow]) - NSMinY(seen) + 7) < 1,
           [NSString stringWithFormat:@"the list comes back at its place (row %ld)", (long)topRow]);
     [next.view removeFromSuperview];
+    // Shown before it has a size, as in a drawer that is still closed.
+    next = launch(kept); next.view.frame = NSZeroRect; next.shown = YES; Pump(0.1);
+    Check([[next restorableState] isEqual:kept], @"without a size the list waits");
+    next.view.frame = list.view.frame; Pump(0.3);
+    seen = next.tableView.enclosingScrollView.documentVisibleRect;
+    Check(next.rows[[next.tableView rowsInRect:seen].location].annotation == top.annotation, @"and goes to the place once it has one");
+    [next.view removeFromSuperview];
+    // The place is that of the annotation, also once its page is turned.
+    PDFPage *turned = top.annotation.page;
+    turned.rotation = 180;
+    next = launch(kept); next.shown = YES; Pump(0.1);
+    seen = next.tableView.enclosingScrollView.documentVisibleRect;
+    Check(next.rows[[next.tableView rowsInRect:seen].location].annotation == top.annotation, [NSString stringWithFormat:@"the page turned, the list comes back to the same annotation (row %ld, it is row %lu of %lu)", (long)[next.tableView rowsInRect:seen].location, (unsigned long)[[next.rows valueForKey:@"annotation"] indexOfObjectIdenticalTo:top.annotation], (unsigned long)next.rows.count]);
+    [next.view removeFromSuperview];
+    turned.rotation = 0;
+    // The PDF read again while the outline is shown, as after typesetting.
+    PDFDocument *again = [[PDFDocument alloc] initWithData:longPDF.dataRepresentation];
+    panes.showsAnnotations = NO; first.document = again; Pump(0.4);
+    Check([[list restorableState] isEqual:kept], [@"the PDF read again, the place is kept: " stringByAppendingString:[list restorableState].description]);
+    panes.showsAnnotations = YES; Pump(0.4);
+    Check([[list restorableState] isEqual:kept], [@"and gone to when the list is shown: " stringByAppendingString:[list restorableState].description]);
+    first.document = longPDF; Pump(0.4);
+    // A search brings other rows into view without scrolling.
+    list.order = TSAnnotationOrderPage; [table scrollRowToVisible:0]; Pump(0.1);
+    changesBefore = first.stateChanges;
+    list.search = list.rows[150].title;
+    Check(first.stateChanges > changesBefore, @"a search renews the state kept");
+    list.search = @"";
     // The user searches first; an annotation that is gone; a state that is not one.
     next = launch(kept); next.search = @"o"; next.search = @""; next.shown = YES; Pump(0.1);
     Check(atTop(next), @"after a search the place kept before is not gone to"); [next.view removeFromSuperview];
