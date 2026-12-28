@@ -64,7 +64,6 @@ static BOOL IsLink(PDFView *view, NSUInteger index) {
     return ([view areaOfInterestForMouse:event] & kPDFLinkArea) != 0;
 }
 // The list of the matches in the drawer.
-static BOOL atLeastHighSierra = YES;
 @interface ListOwner : NSObject @property (weak) id topView; @end
 @implementation ListOwner @end
 @interface List : NSObject { @public NSMutableArray *_searchResults; NSTableView *_searchTable; BOOL protectFind; }

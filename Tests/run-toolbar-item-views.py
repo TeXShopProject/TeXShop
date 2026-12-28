@@ -31,7 +31,7 @@ from source_tree import include_args
 
 MUTATIONS = {
     'no-restore': ('    TSKeepToolbarViewSize(customView);\n    [toolbarItem setView: customView];\n    /*', '    [toolbarItem setView: customView];\n    /*'),
-    'no-restore-plain': ('\tTSKeepToolbarViewSize(customView);\n\t[toolbarItem setView: customView];\n    if (atLeastMonterey)', '\t[toolbarItem setView: customView];\n    if (atLeastMonterey)'),
+    'no-restore-plain': ('\tTSKeepToolbarViewSize(customView);\n\t[toolbarItem setView: customView];\n    NSButton *myButton', '\t[toolbarItem setView: customView];\n    NSButton *myButton'),
     'zero-remembered': ('        if (size.width <= 0 || size.height <= 0)\n            return;\n        objc_setAssociatedObject', '        objc_setAssociatedObject'),
     'no-constraints': ('        if (own.width == NSViewNoIntrinsicMetric && own.height', '        if (NO && own.width == NSViewNoIntrinsicMetric && own.height'),
     'constraints-for-all': ('        if (own.width == NSViewNoIntrinsicMetric && own.height == NSViewNoIntrinsicMetric)', '        if (YES)'),
@@ -255,7 +255,6 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 #import "TestAppKitIsolation.h"
-static BOOL atLeastMonterey = YES;
 static NSString *kTypesetTID = @"Typeset", *skTypesetTID = @"TypesetSplit";
 HELPER
 SCALE

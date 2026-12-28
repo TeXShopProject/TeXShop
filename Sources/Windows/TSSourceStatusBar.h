@@ -75,8 +75,6 @@ extern NSNotificationName const TSSourceStatusBarShownDidChangeNotification;
 @property (nonatomic, readonly, nullable) NSString *visibleFileSize;
 /// The text of every item, whether or not it fits.
 @property (nonatomic, readonly) NSArray<NSString *> *allItems;
-/// Counts now, on the calling thread, instead of waiting for the background queue. For the tests.
-- (void)countNow;
 /// YES while a count is waiting or running.
 @property (nonatomic, readonly, getter=isCounting) BOOL counting;
 

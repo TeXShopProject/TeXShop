@@ -63,13 +63,13 @@ split_source = (root / 'Sources/Windows/TSFullSplitWindow.m').read_text(encoding
 # Included without #pragma once, which warns in a main file.
 zoom_text = zoom_path.read_text().replace('#pragma once\n', '', 1)
 
-# The group is offered in both preview toolbars (the Preview window and the single window,
-# with and without sharing), next to the magnification field, and in none of the defaults.
+# The group is offered in both preview toolbars (the Preview window and the single window),
+# next to the magnification field, and in none of the defaults.
 allowed = method(toolbar_source, '- (NSArray *) toolbarAllowedItemIdentifiers: (NSToolbar *) toolbar {')
 default = method(toolbar_source, '- (NSArray *) toolbarDefaultItemIdentifiers: (NSToolbar *) toolbar {')
-assert allowed.count('kMagnificationKKTID,\n\t\t\t\t\tkContentZoomKKTID,') == 2, 'Preview window toolbars offer the group'
-assert allowed.count('skMagnificationKKTID,\n                    kContentZoomKKTID,') == 2, 'Single window toolbars offer the group'
-assert allowed.count('kContentZoomKKTID') == 4 and 'kContentZoomKKTID' not in default, 'Offered, not added by default'
+assert allowed.count('kMagnificationKKTID,\n\t\t\t\t\tkContentZoomKKTID,') == 1, 'Preview window toolbars offer the group'
+assert allowed.count('skMagnificationKKTID,\n                kContentZoomKKTID,') == 1, 'Single window toolbars offer the group'
+assert allowed.count('kContentZoomKKTID') == 2 and 'kContentZoomKKTID' not in default, 'Offered, not added by default'
 identifier = re.search(r'static NSString\*\s+kContentZoomKKTID\s+= (@"\w+");', toolbar_source)
 assert identifier, 'Group identifier'
 # Every language names the new button; only English keeps the English words.

@@ -94,8 +94,6 @@ PROGRAM = r'''
 #import "TSReverseSyncMark.h"
 #import "TSThemeSystemColor.h"
 #import "TSPreviewSplitDivider.h"
-#define MOJAVEORHIGHER
-BOOL atLeastMojave = YES;
 NSDictionary *liteColors, *darkColors;
 NSColor *PreviewBackgroundColor;
 

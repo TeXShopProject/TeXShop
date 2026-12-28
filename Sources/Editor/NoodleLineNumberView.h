@@ -53,8 +53,6 @@
 	NSColor				*_backgroundColor;
 }
 
-@property (weak)  NSScrollView  *myScrollView;
-
 - (id)initWithScrollView:(NSScrollView *)aScrollView;
 
 - (void)setFont:(NSFont *)aFont;
@@ -68,8 +66,5 @@
 
 - (void)setBackgroundColor:(NSColor *)color;
 - (NSColor *)backgroundColor;
-
-- (NSUInteger)lineNumberForLocation:(CGFloat)location;
-- (NoodleLineNumberMarker *)markerAtLine:(NSUInteger)line;
 
 @end

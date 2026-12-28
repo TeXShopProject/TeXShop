@@ -60,7 +60,6 @@
 - (BOOL)acceptsFirstMouse:(NSEvent *)theEvent;
 - (NSString *)resolveAlias: (NSString *)path;
 - (NSMenu *)menuForEvent:(NSEvent *)theEvent;
-- (void)autoComplete:(NSMenuItem *)theMenu; //Added by soheil
 - viewDidChangeEffectiveAppearance;
 - (void)moveForwardTo$:(id)sender;
 - (void)moveBackwardTo$:(id)sender;
@@ -86,6 +85,5 @@
 @interface NSTextView (TeXShop)
 - (BOOL)pasteFilteredTextFromPasteboard:(NSPasteboard *)pboard type:(NSString *)type japaneseFilter:(BOOL)japaneseFilter keyBindings:(BOOL)keyBindings answer:(BOOL *)answer;
 - (NSRange)visibleCharacterRange;
-- (CGFloat)theViewWidth;
 - (void) closeTag: (id)sender;
 @end

@@ -106,14 +106,6 @@ static const CGFloat TSPanesControlBand = 34;
     });
 }
 
-- (void)lookForAnnotationsNow
-{
-    _searchIsDue = NO;
-    _nextPage = 0;
-    _isSearching = NO;
-    [self lookForSeconds:INFINITY];
-}
-
 // YES when the search has ended.
 - (BOOL)lookForSeconds:(NSTimeInterval)seconds
 {

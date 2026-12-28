@@ -335,8 +335,6 @@ PROGRAM = r'''
 #import "TSReverseSyncMark.h"
 #define SUD [NSUserDefaults standardUserDefaults]
 @@DEFINES@@
-#define MOJAVEORHIGHER
-BOOL atLeastMojave = YES;
 static NSString * const TSThemeNoteTextKey = @"NoteText", * const TSThemeNoteBackgroundKey = @"NoteBackground";
 NSDictionary *liteColors, *darkColors;
 NSString *SourceColorChangedNotification = @"SourceColorChangedNotification";
@@ -1234,7 +1232,7 @@ for first, second, keys_checked in (('DarkTheme', 'LiteTheme', ('EditorHighlight
 with tempfile.TemporaryDirectory(prefix='texshop-document-theme-colors-') as tmp:
     tmp = Path(tmp)
     (tmp / 'probe.m').write_text(program, encoding='utf-8')
-    (tmp / 'keys.m').write_text('#import <Cocoa/Cocoa.h>\n' + marker_keys + '\nBOOL atLeastMonterey = YES, atLeastSonoma = YES;\n', encoding='utf-8')
+    (tmp / 'keys.m').write_text('#import <Cocoa/Cocoa.h>\n' + marker_keys + '\n', encoding='utf-8')
     (tmp / 'TSLayoutManager.m').write_text(text[LAYOUT], encoding='utf-8')
     # The mark's text color and underline, as mutated: found next to the probe before the one in Sources.
     (tmp / 'TSReverseSyncMark.h').write_text(text[MARK], encoding='utf-8')

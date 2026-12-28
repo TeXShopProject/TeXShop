@@ -54,7 +54,6 @@
 - (void)changeAutoComplete: (id)sender;
 - (void)showHideLineNumbers: (id)sender;
 - (void)showHideInvisibleCharacters: (id)sender;
-- (void)showSourcePosition: (id)sender;
 - (void)savePortableSourcePosition: (id)sender;
 - (void)doCommentOrIndent: (id)sender;
 - (void)setLineBreakMode: (id)sender;

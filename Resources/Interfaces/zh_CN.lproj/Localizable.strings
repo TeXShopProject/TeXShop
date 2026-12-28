@@ -1,4 +1,3 @@
-        "%@\n\nCharacters: %d" = "%@\n\n字符数：%d";
     "%@ does not exist." = "%@不存在。";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "请安装最新版的TeX Live或MacTeX。然后在设置 > 排版中，从“引擎配置”中选择一个配置，再选择“自动检测路径”。";
 "%@ was not found. Correct the command in Settings > Typesetting, or install the latest TeX Live or MacTeX." = "未找到%@。请在设置 > 排版中更正该命令，或安装最新版的TeX Live或MacTeX。";
@@ -24,7 +23,6 @@
     File = "\U6587\U4ef6";
     "Hard Wrap" = "\U786c\U6362\U884c";
     Indent = "\U7f29\U8fdb";
-    "Info: %@" = "信息：%@";
     "LaTeX Panel..." = "LaTeX面板…";
     Macros = "\U5b8f";
     Magnification = "放大率";
@@ -35,7 +33,6 @@
     "Open for Editing..." = "打开以编辑…";
     "Open for Preview..." = "打开以预览…";
     "Page Number" = "\U9875\U7801";
-    "Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@" = "路径：%@\n文件大小：%d字节\n创建日期：%@\n修改日期：%@";
     Preview = "\U9884\U89c8";
     "Save selection to file..." = "保存选区到文件…";
     ShowFullPath = "\U663e\U793a\U5b8c\U6574\U8def\U5f84";

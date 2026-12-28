@@ -22,8 +22,6 @@
  *
  */
 
-#import "UseMitsu.h"
-
 #import <AppKit/NSWindow.h>
 #import <Quartz/Quartz.h>
 
@@ -146,11 +144,9 @@ extern NSUserInterfaceItemIdentifier const TSFullSplitWindowRestorationIdentifie
 
 
 - (TSDocument *)document;
-#ifdef MITSU_PDF
 - (void)changePageStyle: (id)sender; // mitsu 1.29 (O)
 - (void)changePDFViewSize: (id)sender; // mitsu 1.29 (O)
 - (void)saveSelectionToFile: (id)sender; // mitsu 1.29 (O)
-#endif
 - (void) splitPdfKitWindow: (id)sender; 
 // In a full-size window, parts side by side start below the toolbar. On macOS 26 and later
 // the Preview window is full-size too, so this placement is used there. Called after the
@@ -159,7 +155,6 @@ extern NSUserInterfaceItemIdentifier const TSFullSplitWindowRestorationIdentifie
 // Hands the split view back to its frame, before it moves to another window.
 - (void) releaseSplitViewPlacement;
 - (void)toggleLinkPopups: (id)sender;
-- (void)toggleApplicationMenu: (id)sender;
 - (void)switchSplitViews: (id)sender;
 - (void) splitWindow: (id)sender; // so menu item can split both source and preview window
 - (void)showLinkDestination: (PDFDestination *)destination besideView: (PDFView *)view;

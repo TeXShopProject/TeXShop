@@ -398,8 +398,7 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *TSGenericIconList(NSStri
 {
 	[item setTitle:title];
 	if ([usage length])
-		if (@available(macOS 14.4, *))
-			[item setSubtitle:usage];
+		[item setSubtitle:usage];
 	NSImage *picture = [[self pictureNamed:name] copy];
 	if (picture == nil)
 		return;

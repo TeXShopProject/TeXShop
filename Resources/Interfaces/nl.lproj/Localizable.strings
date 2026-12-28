@@ -33,9 +33,6 @@
 "Copy Format" = "Formaat kopiëren";// mitsu 1.29b
 "Autocompletion" = "Invoer via toetsbinding";
 "Completion" = "Aanvulling";
-"Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@" = "Pad: %@\nBestandsgrootte: %d bytes\nAanmaakdatum: %@\nWijzigingsdatum: %@";
-"Info: %@" = "Info: %@";
-"%@\n\nCharacters: %d" = "%@\n\nTekens: %d";
 "Currently open files retain their old encoding." = "Geopende bestanden behouden hun oude codering.";
 "Drag && Drop" = "Slepen && neerzetten";
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "Installeer de nieuwste versie van TeX Live of MacTeX. Kies daarna bij Instellingen > Zetten een profiel bij ‘Engineprofiel’ en kies vervolgens ‘Paden detecteren’.";

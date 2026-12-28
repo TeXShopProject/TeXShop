@@ -27,26 +27,10 @@
  * Revised on August 1, 2018 by Richard Koch
  */
 
-/*
- * WARNING: This code began to fail on Mohave; discovered in January, 2025.
-   It continued to work on Catalina and above, and on High Sierra.
- * TeXShop 4.79 worked, but TS 5.00 and above failed.
- * Tests showed the failure was due to the new preference item "Use New Toolbar Icons".
- * When this item was turned off, the program worked again.
- * To get a permanant fix, all
- *     if  ([SUD boolForKey:NewToolbarIconsKey])
- * were changed to
- *      if  ([SUD boolForKey:NewToolbarIconsKey] && atLeastMonterey)
- * note that atLeastMonterey is actually code for atLeastBigSur
- * The preference item was later removed; the new icons are always used
- * when atLeastMonterey is set, and NewToolbarIconsKey is ignored.
-*/
-
 #import "TSWindowTheme.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSDrawerSide.h"
 #import "TSSavedFrame.h"
-#import "UseMitsu.h"
 #import "globals.h"
 
 #import "TSToolbarController.h"
@@ -116,11 +100,9 @@ static NSString*	kNextPageButtonTID		= @"NextPageButton";
 static NSString*	kNextPageTID 			= @"NextPage";
 static NSString*	kGotoPageTID 			= @"GotoPage";
 static NSString*	kMagnificationTID 		= @"Magnification";
-#ifdef MITSU_PDF
 static NSString*	kMouseModeTID 			= @"MouseMode";
 static NSString*	kMacrosEETID			= @"MacrosEE";
 static NSString*    kSyncMarksTID			= @"SyncMarks";
-#endif
 
 // PDFKit Window toolbar items
 static NSString*	kPreviousPageButtonKKTID 	= @"PreviousPageButtonKIT";
@@ -130,7 +112,6 @@ static NSString*	kNextPageKKTID 			= @"NextPageKIT";
 static NSString*	kGotoPageKKTID 			= @"GotoPageKIT";
 static NSString*	kMagnificationKKTID 	= @"MagnificationKIT";
 static NSString*    kContentZoomKKTID       = @"ContentZoomKIT";
-#ifdef MITSU_PDF
 static NSString*	kMouseModeKKTID 		= @"MouseModeKIT";
 static NSString*	kBackForthKKTID			= @"BackForthKIT";
 static NSString*	kDrawerKKTID			= @"DrawerKIT";
@@ -139,12 +120,7 @@ static NSString*    kSharingKKTID          = @"SharingKIT";
 static NSString*	kSplitKKTID				= @"SplitKIT";
 // static NSString*    kSplitVerticalKKTID     = @"SplitVerticalKIT";
 
-static NSString*    kHandKKTID              = @"HandKIT";
-static NSString*    kTextKKTID              = @"TextKIT";
-static NSString*    kGlassKKTID             = @"GlassKit";
-static NSString*    kDashKKTID              = @"DashKit";
 static NSString*    kToolsKKTID             = @"ToolsKit";
-#endif
 
 // FullSplitWindow special toolbar items
 static NSString*    skTypesetTID        = @"TypesetSplit";
@@ -422,13 +398,6 @@ static TSFinderFiles TSFinderFilesForToolbar(NSString *toolbarID)
 //
 // -----------------------------------------------------------------------------
 
-- (BOOL)sharingExists {
-if (floor(NSAppKitVersionNumber) > NSAppKitVersionNumber10_7)
-    return YES;
-else
-    return NO;
-}
-
 - (NSToolbar*)makeToolbar:(NSString*)inID
 {
 	// Create a new toolbar instance, and attach it to our document window
@@ -515,22 +484,10 @@ else
 
 - (NSToolbarItem*) makeToolbarSymbolsItemWithItemIdentifier:(NSString *)itemIdent key:(NSString *)itemKey symbolName: (NSString *)symbolName accessibility: (NSString *)accessibility imageName:(NSString *)imageName newImageName:(NSString *)newImageName target:(id)target action:(SEL)action
 {
-    if (atLeastMonterey)
-        {
-             if (@available(macOS 11.0, *)) {
-                NSImage *symbolImage = [NSImage imageWithSystemSymbolName: symbolName
-                                                accessibilityDescription: accessibility];
-                return [self makeToolbarItemWithItemIdentifier:itemIdent key:itemKey
-                                                     image:symbolImage target:target action:action];
-                }
-            else
-             
-                return [self makeToolbarItemWithItemIdentifier:itemIdent key:itemKey
-                                            imageName:imageName target:target action:action];
-        }
-    else
-         return [self makeToolbarItemWithItemIdentifier:itemIdent key:itemKey
-                                            imageName:imageName target:target action:action];
+     NSImage *symbolImage = [NSImage imageWithSystemSymbolName: symbolName
+                                     accessibilityDescription: accessibility];
+     return [self makeToolbarItemWithItemIdentifier:itemIdent key:itemKey
+                                          image:symbolImage target:target action:action];
 }
     
 
@@ -569,18 +526,9 @@ static void TSKeepToolbarViewSize(NSView *view)
 	NSToolbarItem*	toolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemKey];
 	TSKeepToolbarViewSize(customView);
 	[toolbarItem setView: customView];
-    if (atLeastMonterey) {
-        NSButton *myButton = customView;
-        if ([[customView class] isSubclassOfClass: [NSButton class]])
-            myButton.bezelStyle = NSBezelStyleTexturedRounded;
-    }
-    else {
-        /*
-	    [toolbarItem setMinSize:NSMakeSize(NSWidth([customView frame]), NSHeight([customView frame]))];
-	    [toolbarItem setMaxSize:NSMakeSize(NSWidth([customView frame]), NSHeight([customView frame]))];
-         */
-// removed by Terada: deprecated fixed NSToolbarItem size limits.
-    }
+    NSButton *myButton = customView;
+    if ([[customView class] isSubclassOfClass: [NSButton class]])
+        myButton.bezelStyle = NSBezelStyleTexturedRounded;
     // Liquid Glass (macOS 26 and later): the toolbar provides the glass backing,
     // so custom buttons use the automatic bezel instead of a glass button of their own.
     if (@available(macOS 26.0, *)) {
@@ -634,46 +582,35 @@ static void TSKeepToolbarViewSize(NSView *view)
 {
     NSToolbarItem *theToolbarItem;
     
-    if (atLeastMonterey)
-    {
-        if (@available(macOS 11.0, *)) {
-            NSImage *firstImage = [NSImage imageWithSystemSymbolName: @"hand.point.up.left"
-                                            accessibilityDescription: @"Move Tool"];
-            NSImage *secondImage = [NSImage imageWithSystemSymbolName: @"a"
-                                             accessibilityDescription: @"Text Tool"];
-            NSImage *thirdImage = [NSImage imageWithSystemSymbolName: @"text.magnifyingglass"
-                                             accessibilityDescription: @"Smaller Magnifying Glass"];
-            NSImage *fourthImage = [NSImage imageWithSystemSymbolName: @"magnifyingglass"
-                                            accessibilityDescription: @"Magnifying Glass"];
-            NSImage *fifthImage = [NSImage imageWithSystemSymbolName: @"rectangle.dashed"
-                                             accessibilityDescription: @"Choose Tool"];
-            NSArray *myArray = @[firstImage, secondImage, thirdImage, fourthImage, fifthImage ];
-            NSSegmentedControl *mySegmentedControl = [NSSegmentedControl segmentedControlWithImages: myArray trackingMode:NSSegmentSwitchTrackingSelectOne target: self action:@selector(changeMouseMode:)];
-            [mySegmentedControl setTag: 1 forSegment: 0];
-            [mySegmentedControl setTag: 2 forSegment: 1];
-            [mySegmentedControl setTag: 3 forSegment: 2];
-            [mySegmentedControl setTag: 4 forSegment: 3];
-            [mySegmentedControl setTag: 5 forSegment: 4];
-            NSArray *toolTipKeys = @[@"tiToolTipMouseModeScroll", @"tiToolTipMouseModeSelectText",
-                                     @"tiToolTipMouseModeMagnify", @"tiToolTipMouseModeMagnifyLarge",
-                                     @"tiToolTipMouseModeSelectPDF"];
-            for (NSInteger segment = 0; segment < 5; segment++)
-                [mySegmentedControl setToolTip: NSLocalizedStringFromTable(toolTipKeys[segment], @"ToolbarItems", nil)
-                                    forSegment: segment];
-            // The tool in use is marked also in an item that is made later (a toolbar customized).
-            NSInteger tool = [(MyPDFKitView *)self.pdfKitWindow.myPDFKitView mouseTool];
-            [mySegmentedControl selectSegmentWithTag: tool ?: [SUD integerForKey: PdfKitMouseModeKey]];
-            theToolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:mySegmentedControl];
-            // Each tool has its own tool tip, so the item has none of its own.
-            theToolbarItem.toolTip = nil;
-            }
-                
-        else
-            theToolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:theView];
-
-    }
-else
-    theToolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:theView];
+    NSImage *firstImage = [NSImage imageWithSystemSymbolName: @"hand.point.up.left"
+                                    accessibilityDescription: @"Move Tool"];
+    NSImage *secondImage = [NSImage imageWithSystemSymbolName: @"a"
+                                     accessibilityDescription: @"Text Tool"];
+    NSImage *thirdImage = [NSImage imageWithSystemSymbolName: @"text.magnifyingglass"
+                                     accessibilityDescription: @"Smaller Magnifying Glass"];
+    NSImage *fourthImage = [NSImage imageWithSystemSymbolName: @"magnifyingglass"
+                                    accessibilityDescription: @"Magnifying Glass"];
+    NSImage *fifthImage = [NSImage imageWithSystemSymbolName: @"rectangle.dashed"
+                                     accessibilityDescription: @"Choose Tool"];
+    NSArray *myArray = @[firstImage, secondImage, thirdImage, fourthImage, fifthImage ];
+    NSSegmentedControl *mySegmentedControl = [NSSegmentedControl segmentedControlWithImages: myArray trackingMode:NSSegmentSwitchTrackingSelectOne target: self action:@selector(changeMouseMode:)];
+    [mySegmentedControl setTag: 1 forSegment: 0];
+    [mySegmentedControl setTag: 2 forSegment: 1];
+    [mySegmentedControl setTag: 3 forSegment: 2];
+    [mySegmentedControl setTag: 4 forSegment: 3];
+    [mySegmentedControl setTag: 5 forSegment: 4];
+    NSArray *toolTipKeys = @[@"tiToolTipMouseModeScroll", @"tiToolTipMouseModeSelectText",
+                             @"tiToolTipMouseModeMagnify", @"tiToolTipMouseModeMagnifyLarge",
+                             @"tiToolTipMouseModeSelectPDF"];
+    for (NSInteger segment = 0; segment < 5; segment++)
+        [mySegmentedControl setToolTip: NSLocalizedStringFromTable(toolTipKeys[segment], @"ToolbarItems", nil)
+                            forSegment: segment];
+    // The tool in use is marked also in an item that is made later (a toolbar customized).
+    NSInteger tool = [(MyPDFKitView *)self.pdfKitWindow.myPDFKitView mouseTool];
+    [mySegmentedControl selectSegmentWithTag: tool ?: [SUD integerForKey: PdfKitMouseModeKey]];
+    theToolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:mySegmentedControl];
+    // Each tool has its own tool tip, so the item has none of its own.
+    theToolbarItem.toolTip = nil;
     
     return theToolbarItem;
 }
@@ -685,7 +622,7 @@ else
 - (NSToolbarItem *)makeImageMouseModeItemWithItemIdentifier:(NSString *)itemIdent
 {
     MyPDFView *imageView = pdfView;
-    if (! atLeastMonterey || ! imageView)
+    if (! imageView)
         return [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent customView:mouseModeMatrix];
     NSArray *symbols = @[@"hand.point.up.left", @"text.magnifyingglass", @"magnifyingglass", @"rectangle.dashed"];
     NSArray *descriptions = @[@"Move Tool", @"Smaller Magnifying Glass", @"Magnifying Glass", @"Choose Tool"];
@@ -925,34 +862,21 @@ static NSArray *TSImageToolbarDefaultItems(void)
     
 	// end addition
     
-    if (@available(macOS 11.0, *))
-        {
-            tempWindow = (NSWindow *)[self textWindow];
-            tempWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
-        }
+    tempWindow = (NSWindow *)[self textWindow];
+    tempWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
 	TSSetToolbarKeepingFrame((NSWindow *)[self textWindow], [self makeToolbar: kSourceToolbarIdentifier],
         TSWindowTookFrameWithToolbar((NSWindow *)[self textWindow]));
 
-#ifdef MITSU_PDF
 	// WARNING: this must be called now, because calling it when the matrix is active but offscreen causes defective toolbar display
 	NSInteger mouseMode = [SUD integerForKey: PdfKitMouseModeKey];
 	[mouseModeMatrixKK selectCellWithTag: mouseMode];
     [mouseModeMatrixFull selectCellWithTag: mouseMode];
 	
-	
-
-#endif
-
-
-
-if (@available(macOS 11.0, *))
-    {
-        tempWindow = (NSWindow *)[self pdfWindow];
-        tempWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
-        self.pdfKitWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
-        tempWindow = (NSWindow *)[self fullSplitWindow];
-        tempWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
-    }
+tempWindow = (NSWindow *)[self pdfWindow];
+tempWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
+self.pdfKitWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
+tempWindow = (NSWindow *)[self fullSplitWindow];
+tempWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
     
 	TSSetToolbarKeepingFrame((NSWindow *)[self pdfWindow], [self makeToolbar: kPDFToolbarIdentifier],
         TSWindowTookFrameWithToolbar((NSWindow *)[self pdfWindow]));
@@ -1742,61 +1666,26 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 
      if ([itemIdent isEqual: kSearchKKTID]) {
         
-        if (atLeastMonterey)
-            
-        {
-              if (@available(macOS 11.0, *)) {
-                
-              //  toolbarItem =  [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent        customView: mySearchField];
-                
-            
-                   toolbarItem =
-                    [self  makeToolbarSearchItemWithItemIdentifier:itemIdent key:itemIdent];
-                  
-                  mySearchToolbarItem = (NSSearchToolbarItem *)toolbarItem;
-                  // The copy in the customization sheet is not the document's field.
-                  if (willBeInserted)
-                      mySearchField = mySearchToolbarItem.searchField;
-                  
-                  [toolbarItem setTarget: self];
-                  [toolbarItem setAction: @selector(doPDFSearch:)];
-            
-                }
-            else
-                toolbarItem =  [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent        customView: mySearchField];
-            }
-        else
-             
-            toolbarItem =  [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent        customView: mySearchField];
+          //  toolbarItem =  [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent        customView: mySearchField];
+               toolbarItem =
+                [self  makeToolbarSearchItemWithItemIdentifier:itemIdent key:itemIdent];
+              mySearchToolbarItem = (NSSearchToolbarItem *)toolbarItem;
+              // The copy in the customization sheet is not the document's field.
+              if (willBeInserted)
+                  mySearchField = mySearchToolbarItem.searchField;
+              [toolbarItem setTarget: self];
+              [toolbarItem setAction: @selector(doPDFSearch:)];
         
         return toolbarItem;
     }
     
     if ([itemIdent isEqual: skSearchTID]) {
-        if (atLeastMonterey)
-            
-        {
-            
-             if (@available(macOS 11.0, *)) {
-                
-                toolbarItem =  [self  makeToolbarSearchItemWithItemIdentifier:itemIdent key:itemIdent];
-                
-                mySearchToolbarItem = (NSSearchToolbarItem *)toolbarItem;
-                if (willBeInserted)
-                    myFullSearchField = mySearchToolbarItem.searchField;
-                
-              [toolbarItem setTarget: self];
-              [toolbarItem setAction: @selector(doPDFSearchFullWindow:)];
-                    
-                }
-            else
-            
-        
-                toolbarItem =  [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent        customView: myFullSearchField];
-            }
-        else
-             
-            toolbarItem =  [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent        customView: myFullSearchField];
+           toolbarItem =  [self  makeToolbarSearchItemWithItemIdentifier:itemIdent key:itemIdent];
+           mySearchToolbarItem = (NSSearchToolbarItem *)toolbarItem;
+           if (willBeInserted)
+               myFullSearchField = mySearchToolbarItem.searchField;
+         [toolbarItem setTarget: self];
+         [toolbarItem setAction: @selector(doPDFSearchFullWindow:)];
         
         return toolbarItem;
     }
@@ -1853,7 +1742,6 @@ if ([itemIdent isEqual: kSplitKKTID]) {
 		return toolbarItem;
 	}
 
-#ifdef MITSU_PDF
 	// mitsu 1.29 (O)
 	if ([itemIdent isEqual: kMouseModeTID]) {
        
@@ -1913,7 +1801,6 @@ if ([itemIdent isEqual: kSplitKKTID]) {
     
 
 	// end mitsu 1.29
-#endif
 
 	if ([itemIdent isEqual: kSyncMarksTID]) {
 		toolbarItem = [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent
@@ -1935,23 +1822,11 @@ if ([itemIdent isEqual: kSplitKKTID]) {
     
      if ([itemIdent isEqual: kHtmlPreviousPageButtonTID]) {
          
-         if (atLeastMonterey)
-         {
-             if (@available(macOS 11.0, *)) {
-                 NSString *theName = @"chevron.left";
-                 NSImage *previousImage = [NSImage imageWithSystemSymbolName: theName
-                                                 accessibilityDescription: @"Previous Page"];
-                 [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent
-                                                     customView:previousImage];
-                 }
-             else
-                  [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent
-                                              customView:previousButton];
-         }
-     else
-
-          [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent
-                                              customView:previousButton];
+         NSString *theName = @"chevron.left";
+         NSImage *previousImage = [NSImage imageWithSystemSymbolName: theName
+                                         accessibilityDescription: @"Previous Page"];
+         [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent
+                                             customView:previousImage];
 
          /*
          menuFormRep = [[NSMenuItem alloc] init];
@@ -1964,23 +1839,11 @@ if ([itemIdent isEqual: kSplitKKTID]) {
     
     if ([itemIdent isEqual: kHtmlNextPageButtonTID]) {
         
-        if (atLeastMonterey)
-        {
-            if (@available(macOS 11.0, *)) {
-                NSString *theName = @"chevron.right";
-                NSImage *previousImage = [NSImage imageWithSystemSymbolName: theName
-                                                accessibilityDescription: @"Next Page"];
-                [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent
-                                                    customView:previousImage];
-                }
-            else
-                [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent
-                                         customView:nextButton];
-        }
-    else
-
-         [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent
-                                             customView:nextButton];
+        NSString *theName = @"chevron.right";
+        NSImage *previousImage = [NSImage imageWithSystemSymbolName: theName
+                                        accessibilityDescription: @"Next Page"];
+        [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent
+                                            customView:previousImage];
         /*
         menuFormRep = [[NSMenuItem alloc] init];
         [menuFormRep setTitle: [toolbarItem label]];
@@ -2010,30 +1873,13 @@ if ([itemIdent isEqual: kSplitKKTID]) {
     
     if ([itemIdent isEqual: kHtmlSearchTID]) {
         
-        if (atLeastMonterey)
-            
-        {
-              if (@available(macOS 11.0, *)) {
-                
-              //  toolbarItem =  [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent        customView: mySearchField];
-                
-            
-                   toolbarItem =
-                    [self  makeToolbarSearchItemWithItemIdentifier:itemIdent key:itemIdent];
-                  
-                  mySearchToolbarItem = (NSSearchToolbarItem *)toolbarItem;
-                  //mySearchField = mySearchToolbarItem.searchField;
-                  
-                  [toolbarItem setTarget: self];
-                  [toolbarItem setAction: @selector(doHtmlSearch:)];
-            
-                }
-            else
-                toolbarItem =  [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent        customView: mySearchField];
-            }
-        else
-             
-            toolbarItem =  [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent        customView: mySearchField];
+          //  toolbarItem =  [self makeToolbarItemWithItemIdentifier:itemIdent key:itemIdent        customView: mySearchField];
+               toolbarItem =
+                [self  makeToolbarSearchItemWithItemIdentifier:itemIdent key:itemIdent];
+              mySearchToolbarItem = (NSSearchToolbarItem *)toolbarItem;
+              //mySearchField = mySearchToolbarItem.searchField;
+              [toolbarItem setTarget: self];
+              [toolbarItem setAction: @selector(doHtmlSearch:)];
         
         return toolbarItem;
     }
@@ -2248,39 +2094,19 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 
 	if ([toolbarID isEqual:kSourceToolbarIdentifier]) {
         
-        if ([self sharingExists]) {
-            
-        return  [NSArray arrayWithObjects:
-                           kTypesetTID,
-                           kProgramTID,
-                           NSToolbarPrintItemIdentifier,
-                            kMacrosTID,
-                           kTagsTID,
-                           kLabelsTID,
-                           kTemplatesID,
-                           NSToolbarFlexibleSpaceItemIdentifier,
-                           kSharingTID,
-                           kSplitID,
-                           TSWindowThemeToolbarID,
-                           nil];
-        }
-        else {
-
-            
-
-		return [NSArray arrayWithObjects:
-					kTypesetTID,
-					kProgramTID,
-					NSToolbarPrintItemIdentifier,
-						kMacrosTID,
-					kTagsTID,
-                    kLabelsTID,
-					kTemplatesID,
-					NSToolbarFlexibleSpaceItemIdentifier,
-					kSplitID,
-					TSWindowThemeToolbarID,
-					nil];
-        }
+    return  [NSArray arrayWithObjects:
+                       kTypesetTID,
+                       kProgramTID,
+                       NSToolbarPrintItemIdentifier,
+                        kMacrosTID,
+                       kTagsTID,
+                       kLabelsTID,
+                       kTemplatesID,
+                       NSToolbarFlexibleSpaceItemIdentifier,
+                       kSharingTID,
+                       kSplitID,
+                       TSWindowThemeToolbarID,
+                       nil];
     }
 
 	// The window of an image file (JPEG, TIFF and PNG) shows one picture: its default set has the
@@ -2290,8 +2116,6 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 
 	if ([toolbarID isEqual:kPDFKitToolbarIdentifier]) {
         
-        if ([self sharingExists]) {
-
 		return [NSArray arrayWithObjects:
 					kPreviousPageButtonKKTID,
 					kNextPageButtonKKTID,
@@ -2304,169 +2128,81 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 // added by Terada (from this line)
 					TSPreviewAppearanceToolbarID,
 // added by Terada (until this line)
-                    TSPreviewLayoutToolbarID,
-                    TSPreviewArrangementToolbarID,
+                TSPreviewLayoutToolbarID,
+                TSPreviewArrangementToolbarID,
 					kSharingKKTID,
 					kSplitKKTID,
-                    // kSplitVerticalKKTID,
-                    NSToolbarFlexibleSpaceItemIdentifier,
-                    kSearchKKTID,
-                
-				nil];
-	}
-        
-        else {
-     
-        
-		return [NSArray arrayWithObjects:
-                kPreviousPageButtonKKTID,
-                kNextPageButtonKKTID,
-                kBackForthKKTID,
-                kDrawerKKTID,
-                NSToolbarPrintItemIdentifier,
-                kMagnificationKKTID,
-                kGotoPageKKTID,
-                kMouseModeKKTID, // mitsu 1.29 (O)
-// added by Terada (from this line)
-                TSPreviewAppearanceToolbarID,
-// added by Terada (until this line)
-                    TSPreviewLayoutToolbarID,
-                    TSPreviewArrangementToolbarID,
-                 kSplitKKTID,                // NSToolbarSpaceItemIdentifier,
+                // kSplitVerticalKKTID,
                 NSToolbarFlexibleSpaceItemIdentifier,
                 kSearchKKTID,
+
 				nil];
-	}
 }
   
 
     if (([toolbarID isEqual:kFullWindowToolbarIdentifier]) && (! swapWindows)) {
         
         
-        if ([self sharingExists]) {
-            
-            return  [NSArray arrayWithObjects:
-                     skTypesetTID,
-                     skProgramTID,
-                     skMacrosTID,
-                     skTagsTID,
-                     skLabelsTID, //NDS Added
-                     skTemplatesID,
-                     skSharingTID,
-                     kSplitID,
-                     TSWindowThemeToolbarID,
-                     NSToolbarSpaceItemIdentifier,
-                     NSToolbarSpaceItemIdentifier,
-                     kPreviousPageButtonKKTID,
-                     kNextPageButtonKKTID,
-                     kDrawerKKTID,
-                     NSToolbarPrintItemIdentifier,
-                     skGotoPageKKTID,
-                     skMouseModeTID,
+        return  [NSArray arrayWithObjects:
+                 skTypesetTID,
+                 skProgramTID,
+                 skMacrosTID,
+                 skTagsTID,
+                 skLabelsTID, //NDS Added
+                 skTemplatesID,
+                 skSharingTID,
+                 kSplitID,
+                 TSWindowThemeToolbarID,
+                 NSToolbarSpaceItemIdentifier,
+                 NSToolbarSpaceItemIdentifier,
+                 kPreviousPageButtonKKTID,
+                 kNextPageButtonKKTID,
+                 kDrawerKKTID,
+                 NSToolbarPrintItemIdentifier,
+                 skGotoPageKKTID,
+                 skMouseModeTID,
 // added by Terada (from this line)
-                     TSPreviewAppearanceToolbarID,
+                 TSPreviewAppearanceToolbarID,
 // added by Terada (until this line)
-                    TSPreviewLayoutToolbarID,
-                    TSPreviewArrangementToolbarID,
-                     kSplitKKTID,
-                     NSToolbarFlexibleSpaceItemIdentifier,
-                     skSearchTID,
-                      nil];
-        }
-        else {
-            
-            return [NSArray arrayWithObjects:
-					skTypesetTID,
-					skProgramTID,
-                    skMacrosTID,
-					skTagsTID,
-                    skLabelsTID, //NDS Added
-					skTemplatesID,
-					kSplitID,
-					TSWindowThemeToolbarID,
-                    NSToolbarSpaceItemIdentifier,
-                    NSToolbarSpaceItemIdentifier,
-					kPreviousPageButtonKKTID,
-					kNextPageButtonKKTID,
-					kDrawerKKTID,
-                    NSToolbarPrintItemIdentifier,
-                    skGotoPageKKTID,
-                    skMouseModeTID,
-// added by Terada (from this line)
-                    TSPreviewAppearanceToolbarID,
-// added by Terada (until this line)
-                    TSPreviewLayoutToolbarID,
-                    TSPreviewArrangementToolbarID,
-             		kSplitKKTID,
-                    NSToolbarFlexibleSpaceItemIdentifier,
-                    skSearchTID,
-                    nil];
-        }
+                TSPreviewLayoutToolbarID,
+                TSPreviewArrangementToolbarID,
+                 kSplitKKTID,
+                 NSToolbarFlexibleSpaceItemIdentifier,
+                 skSearchTID,
+                  nil];
     }
 
  
     if (([toolbarID isEqual:kFullWindowToolbarIdentifier]) && (swapWindows)) {
         
         
-        if ([self sharingExists]) {
-            
-            return  [NSArray arrayWithObjects:
-                     kPreviousPageButtonKKTID,
-                     kNextPageButtonKKTID,
-                     kDrawerKKTID,
-                     NSToolbarPrintItemIdentifier,
-                     skGotoPageKKTID,
-                     skMouseModeTID,
+        return  [NSArray arrayWithObjects:
+                 kPreviousPageButtonKKTID,
+                 kNextPageButtonKKTID,
+                 kDrawerKKTID,
+                 NSToolbarPrintItemIdentifier,
+                 skGotoPageKKTID,
+                 skMouseModeTID,
 // added by Terada (from this line)
-                     TSPreviewAppearanceToolbarID,
+                 TSPreviewAppearanceToolbarID,
 // added by Terada (until this line)
-                    TSPreviewLayoutToolbarID,
-                    TSPreviewArrangementToolbarID,
-                     kSplitKKTID,
-                     NSToolbarFlexibleSpaceItemIdentifier,
-                     skSearchTID,
-                     NSToolbarSpaceItemIdentifier,
-                     NSToolbarSpaceItemIdentifier,
-                     skTypesetTID,
-                     skProgramTID,
-                     skMacrosTID,
-                     skTagsTID,
-                     skLabelsTID, //NDS Added
-                     skTemplatesID,
-                     kSplitID,
-                     TSWindowThemeToolbarID,
-                     skSharingTID,
-                     nil];
-        }
-        else {
-            
-            return [NSArray arrayWithObjects:
-                    kPreviousPageButtonKKTID,
-                    kNextPageButtonKKTID,
-                    kDrawerKKTID,
-                    NSToolbarPrintItemIdentifier,
-                    skGotoPageKKTID,
-                    skMouseModeTID,
-// added by Terada (from this line)
-                    TSPreviewAppearanceToolbarID,
-// added by Terada (until this line)
-                    TSPreviewLayoutToolbarID,
-                    TSPreviewArrangementToolbarID,
-                    kSplitKKTID,
-                    NSToolbarFlexibleSpaceItemIdentifier,
-                    skSearchTID,
-                    NSToolbarSpaceItemIdentifier,
-                    NSToolbarSpaceItemIdentifier,
-                    skTypesetTID,
-                    skProgramTID,
-                    skMacrosTID,
-                    skTagsTID,
-                    skLabelsTID, //NDS Added
-                    skTemplatesID,
-                    kSplitID,
-                    TSWindowThemeToolbarID,
-                    nil];
-        }
+                TSPreviewLayoutToolbarID,
+                TSPreviewArrangementToolbarID,
+                 kSplitKKTID,
+                 NSToolbarFlexibleSpaceItemIdentifier,
+                 skSearchTID,
+                 NSToolbarSpaceItemIdentifier,
+                 NSToolbarSpaceItemIdentifier,
+                 skTypesetTID,
+                 skProgramTID,
+                 skMacrosTID,
+                 skTagsTID,
+                 skLabelsTID, //NDS Added
+                 skTemplatesID,
+                 kSplitID,
+                 TSWindowThemeToolbarID,
+                 skSharingTID,
+                 nil];
     }
 
     if ([toolbarID isEqual:kHtmlWindowToolbarIdentifier]) {
@@ -2511,8 +2247,6 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 
 	if ([toolbarID isEqual:kSourceToolbarIdentifier]) {
         
-        if ([self sharingExists]) {
-
 		return [NSArray arrayWithObjects:
 					kTypesetTID,
 					kProgramTID,
@@ -2523,11 +2257,11 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 					kMetaPostTID,
 					kMetaFontID,
 					kTagsTID,
-                    kLabelsTID, // NDS added
+                kLabelsTID, // NDS added
 					kTemplatesID,
 					kAutoCompleteID,
 					kShowFullPathID, // added by Terada
-                     kSharingTID,
+                 kSharingTID,
 					kSplitID,
 					TSWindowThemeToolbarID,
 					kMacrosTID,
@@ -2540,37 +2274,6 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 					NSToolbarSpaceItemIdentifier,
 					NSToolbarSeparatorItemIdentifier,
 				nil];
-	}
-        
-        else {
-            
-            return [NSArray arrayWithObjects:
-                    kTypesetTID,
-					kProgramTID,
-					kTeXTID,
-					kLaTeXTID,
-					kBibTeXTID,
-					kMakeIndexTID,
-					kMetaPostTID,
-					kMetaFontID,
-					kTagsTID,
-                    kLabelsTID, // NDS added
-					kTemplatesID,
-					kAutoCompleteID,
-					kShowFullPathID, // added by Terada
-					kSplitID,
-					TSWindowThemeToolbarID,
-					kMacrosTID,
-					kLaTeXPanelTID,
-					kMatrixPanelTID,
-					kShowInFinderTID,
-					NSToolbarPrintItemIdentifier,
-					NSToolbarCustomizeToolbarItemIdentifier,
-					NSToolbarFlexibleSpaceItemIdentifier,
-					NSToolbarSpaceItemIdentifier,
-					NSToolbarSeparatorItemIdentifier,
-                    nil];
-        }
 
         }
 
@@ -2579,8 +2282,6 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 
 	if ([toolbarID isEqual:kPDFKitToolbarIdentifier]) {
         
-        if ([self sharingExists]) {
-
 		return [NSArray arrayWithObjects:
 					kPreviousPageButtonKKTID,
 					kNextPageButtonKKTID,
@@ -2602,64 +2303,22 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 // added by Terada (from this line)
 					TSPreviewAppearanceToolbarID,
 // added by Terada (until this line)
-                    TSPreviewLayoutToolbarID,
-                    TSPreviewArrangementToolbarID,
-                    TSPreviewPageBoxToolbarID,
-                    TSSpreadCombineToolbarID,
+                TSPreviewLayoutToolbarID,
+                TSPreviewArrangementToolbarID,
+                TSPreviewPageBoxToolbarID,
+                TSSpreadCombineToolbarID,
 					kSyncMarksTID,
-                    kSearchKKTID,
-                    kSharingKKTID,
+                kSearchKKTID,
+                kSharingKKTID,
 					kSplitKKTID,
-                    kToolsKKTID,
-                    kShowInFinderTID,
+                kToolsKKTID,
+                kShowInFinderTID,
 					NSToolbarPrintItemIdentifier,
 					NSToolbarCustomizeToolbarItemIdentifier,
 					NSToolbarFlexibleSpaceItemIdentifier,
 					NSToolbarSpaceItemIdentifier,
 					NSToolbarSeparatorItemIdentifier,
 				nil];
-
-	}
-        
-        else {
-       
-            return [NSArray arrayWithObjects:
- 					kPreviousPageButtonKKTID,
-					kNextPageButtonKKTID,
-					kBackForthKKTID,
-					kDrawerKKTID,
-					kTypesetEETID,
-					kProgramEETID,
-					kMacrosEETID,
-					kTeXTID,
-					kLaTeXTID,
-					kBibTeXTID,
-					kMakeIndexTID,
-					kMetaPostTID,
-					kMetaFontID,
-					kGotoPageKKTID,
-					kMagnificationKKTID,
-					kContentZoomKKTID,
-					kMouseModeKKTID,
-// added by Terada (from this line)
-					TSPreviewAppearanceToolbarID,
-// added by Terada (until this line)
-                    TSPreviewLayoutToolbarID,
-                    TSPreviewArrangementToolbarID,
-                    TSPreviewPageBoxToolbarID,
-                    TSSpreadCombineToolbarID,
-					kSyncMarksTID,
-                    kSplitKKTID,
-                    kToolsKKTID,
-                    kShowInFinderTID,
-                    NSToolbarPrintItemIdentifier,
-					NSToolbarCustomizeToolbarItemIdentifier,
-					NSToolbarFlexibleSpaceItemIdentifier,
-					NSToolbarSpaceItemIdentifier,
-					NSToolbarSeparatorItemIdentifier,
-                    nil];
-            
-        }
             
         }
  
@@ -2667,17 +2326,15 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
   
     if ([toolbarID isEqual:kFullWindowToolbarIdentifier]) {
         
-        if ([self sharingExists]) {
-            
-            return [NSArray arrayWithObjects:
+        return [NSArray arrayWithObjects:
  					skTypesetTID,
 					skProgramTID,
-                    skMacrosTID,
-                    kLaTeXPanelTID,
-                    kMatrixPanelTID,
-                    kShowInFinderTID,
+                skMacrosTID,
+                kLaTeXPanelTID,
+                kMatrixPanelTID,
+                kShowInFinderTID,
 					skTagsTID,
-                    skLabelsTID, //NDS Added
+                skLabelsTID, //NDS Added
 					skTemplatesID,
 					skSharingTID,
 					kSplitID,
@@ -2687,68 +2344,26 @@ static NSUInteger TSWindowThemeToolbarIndex(NSArray<NSString *> *identifiers, BO
 					skBackForthKKTID,
 					kDrawerKKTID,
 	                skGotoPageKKTID,
-                    skMagnificationKKTID,
-                    kContentZoomKKTID,
+                skMagnificationKKTID,
+                kContentZoomKKTID,
 					skMouseModeTID,
 // added by Terada (from this line)
 					TSPreviewAppearanceToolbarID,
 // added by Terada (until this line)
-                    TSPreviewLayoutToolbarID,
-                    TSPreviewArrangementToolbarID,
-                    TSPreviewPageBoxToolbarID,
-                    TSSpreadCombineToolbarID,
-                    skSearchTID,
+                TSPreviewLayoutToolbarID,
+                TSPreviewArrangementToolbarID,
+                TSPreviewPageBoxToolbarID,
+                TSSpreadCombineToolbarID,
+                skSearchTID,
 					kSplitKKTID,
-                    skAutoCompleteID,
-                    skShowFullPathID,
+                skAutoCompleteID,
+                skShowFullPathID,
 					NSToolbarPrintItemIdentifier,
 					NSToolbarCustomizeToolbarItemIdentifier,
 					NSToolbarFlexibleSpaceItemIdentifier,
 					NSToolbarSpaceItemIdentifier,
 					NSToolbarSeparatorItemIdentifier,
-                    nil];
-        }
-        
-        else {
-            
-            return [NSArray arrayWithObjects:
- 					skTypesetTID,
-					skProgramTID,
-                    skMacrosTID,
-                    kLaTeXPanelTID,
-                    kMatrixPanelTID,
-                    kShowInFinderTID,
-					skTagsTID,
-                    skLabelsTID, //NDS Added
-					skTemplatesID,
-					kSplitID,
-					TSWindowThemeToolbarID,
-					kPreviousPageButtonKKTID,
-					kNextPageButtonKKTID,
-					skBackForthKKTID,
-					kDrawerKKTID,
-	                skGotoPageKKTID,
-                    skMagnificationKKTID,
-                    kContentZoomKKTID,
-					skMouseModeTID,
-// added by Terada (from this line)
-					TSPreviewAppearanceToolbarID,
-// added by Terada (until this line)
-                    TSPreviewLayoutToolbarID,
-                    TSPreviewArrangementToolbarID,
-                    TSPreviewPageBoxToolbarID,
-                    TSSpreadCombineToolbarID,
-                    skSearchTID,
-					kSplitKKTID,
- 					skAutoCompleteID,
-                    skShowFullPathID,
-					NSToolbarPrintItemIdentifier,
-					NSToolbarCustomizeToolbarItemIdentifier,
-					NSToolbarFlexibleSpaceItemIdentifier,
-					NSToolbarSpaceItemIdentifier,
-					NSToolbarSeparatorItemIdentifier,
-                    nil];
-        }
+                nil];
         
     }
 

@@ -72,11 +72,6 @@
 
 
 
-- (IBAction)newDocumentFromStationery: (id)sender
-{
-	
-}
-
 - (IBAction)openDocument:(id)sender
 {
 	[super openDocument: sender];

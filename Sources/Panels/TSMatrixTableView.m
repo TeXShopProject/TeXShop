@@ -446,11 +446,6 @@ static NSString *TSMatrixTabularString(NSArray<NSArray<NSString *> *> *rows)
 
 #pragma mark Editing
 
-- (void)editActiveCellReplacing:(BOOL)replace
-{
-	[self editCellReplacing:replace event:nil];
-}
-
 - (void)editCellReplacing:(BOOL)replace event:(NSEvent *)event
 {
 	NSInteger index = [self tableColumnIndexOfShownColumn:_activeColumn];

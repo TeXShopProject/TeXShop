@@ -74,7 +74,6 @@
 
 - (IBAction)advancedFindNext:(id)sender { [self perform:TSAdvancedFindActionNext]; }
 - (IBAction)advancedFindAll:(id)sender { [self perform:TSAdvancedFindActionFindAll]; }
-- (IBAction)advancedFindPrevious:(id)sender { [self perform:TSAdvancedFindActionPrevious]; }
 - (IBAction)advancedReplace:(id)sender { [self perform:TSAdvancedFindActionReplace]; }
 - (IBAction)advancedReplaceAndFind:(id)sender { [self perform:TSAdvancedFindActionReplaceAndFind]; }
 - (IBAction)advancedReplaceAll:(id)sender { [self perform:TSAdvancedFindActionReplaceAll]; }

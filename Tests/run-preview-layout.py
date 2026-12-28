@@ -57,7 +57,6 @@ static NSStringEncoding NSISOLatin9StringEncoding = 0x8000020f;
 #define PdfFirstPageStyleKey @"PdfFirstPageStyle"
 #define PdfMagnificationKey @"PdfMagnification"
 #define PDF_MAX_SCALE 10000
-#define atLeastHighSierra YES
 #define PDF_SINGLE_PAGE_STYLE 1
 #define PDF_TWO_PAGE_STYLE 2
 #define PDF_MULTI_PAGE_STYLE 3

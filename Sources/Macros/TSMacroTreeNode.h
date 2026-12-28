@@ -30,9 +30,7 @@
 #define SUBMENU_KEY 	@"submenu"
 #define KEYEQUIV_KEY 	@"key"
 
-#define PARENT_KEY 		@"parent"
 #define CHILDREN_KEY 	@"submenu"
-#define ICON_KEY 		@"icon"
 
 #define SEPARATOR 		@"Separator"
 
@@ -76,8 +74,6 @@
 
 - (NSInteger)numberOfChildren;
 - (NSArray*)children;
-- (TSMacroTreeNode*)firstChild;
-- (TSMacroTreeNode*)lastChild;
 - (TSMacroTreeNode*)childAtIndex:(NSInteger)idx;
 
 - (BOOL)isDescendantOfNode:(TSMacroTreeNode*)node;
@@ -125,7 +121,6 @@
 // building tree from dictionary
 + (id)nodeFromDictionary: (NSDictionary*)dict;
 + (NSArray *)nodeArrayFromPropertyList: (id)propertyList;
-- (void)appendNodesFromPropertyList: (id)propertyList;
 
 // building dictionary from tree
 - (NSMutableDictionary*)makeDictionary;
@@ -143,14 +138,3 @@
 @interface NSMutableArray (MyExtensions)
 - (void) insertObjectsFromArray:(NSArray *)array atIndex:(NSInteger)idx;
 @end
-
-
-// For debugging --to watch init, retain, release and dealloc of nodes, activate the following line
-//#define DEBUG_TREE
-
-#define PRINT(str1, str2) (printf("%s: %s\n", (str1)?[str1 cStringUsingEncoding: NSASCIIstringEncoding]:nil, (str2)?[str2 cStringUsingEncoding: NSASCIIStringEncoding]:nil))
-
-#define _PRINT_NODE_INFO(str, node, ptr) (printf("[%p] %s(%d): %s\n", (ptr), (str)?[str cStringUsingEncoding: NSASCIIStringEncoding]:nil, [node retainCount], ([node name])?[[node name] cStringUsingEncoding: NSASCIIStringEncoding]:"(no name)"))
-#define NODE_INFO(str, node) (_PRINT_NODE_INFO(str, node, node))
-#define NODE_INFO_PLUS(str, node) (_PRINT_NODE_INFO(str, node, node+1))
-#define NODE_INFO_MINUS(str, node) (_PRINT_NODE_INFO(str, node, node-1))

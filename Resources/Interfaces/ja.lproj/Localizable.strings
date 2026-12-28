@@ -33,9 +33,6 @@
 "Magnification" = "ズーム倍率";// mitsu 1.29b
 "Copy Format" = "コピーフォーマット";// mitsu 1.29b
 "Completion" = "コマンド補完";
-"Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@" = "場所： %@\nファイルサイズ： %dバイト\n作成日： %@\n変更日： %@";
-"Info: %@" = "情報: %@";
-"%@\n\nCharacters: %d" = "%@\n\n文字数: %d文字";
 "Currently open files retain their old encoding." = "現在開かれているファイルのエンコーディングは変更されません。";
 "Drag && Drop" = "ドラッグ＆ドロップ"; // zenitani 1.33
 "Install the latest TeX Live or MacTeX. Then, in Settings > Typesetting, choose a profile from Engine Profile, and then choose Detect Paths." = "TeX LiveかMacTeXの最新版をインストールしてください。そのあと、設定の「タイプセット」で「エンジンのプロファイル」からプロファイルを選び、「パスの自動検出」を選んでください。";

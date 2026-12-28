@@ -24,8 +24,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) BOOL showsAnnotations;
 /// The annotation toolbar is shown.
 @property (nonatomic, getter=isAnnotationBarShown) BOOL annotationBarShown;
-/// Looks now whether the PDF has annotations, not a little at a time. For tests.
-- (void)lookForAnnotationsNow;
 /// The width of the drawer when it was last noted for the next launch.
 @property (nonatomic) CGFloat notedWidth;
 /// Called after the pane shown has changed.

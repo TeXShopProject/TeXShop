@@ -63,13 +63,6 @@
 		
         [self setClientView:[aScrollView documentView]];
         
-        // In Monterey, a bug causes many line numbers to be omitted during scrolling. Below is a fix. 8/8/2021 Koch
-        
-        if (atLeastMonterey)
-            
-            self.myScrollView = aScrollView;
-        
-            [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(scrollEnded:) name:NSScrollViewDidEndLiveScrollNotification object:(NSScrollView *)aScrollView];
     }
     return self;
 }
@@ -240,72 +233,6 @@
 	ranges = [(NSTextView *)[self clientView] selectedRanges];
 	return (([ranges count] == 1) && NSEqualRanges([[ranges firstObject] rangeValue], _lineSelection));
 }
-
-- (void)scrollEnded:(NSNotification *)notification
-{
-    // This was introduced to fix a bug in an earlier system.
-    // It is not needed in Sonoma because Apple fixed that bug.
-    
-    if (atLeastSonoma)
-        return;
-    
-    // Invalidate the line indices. They will be recalculated and recached on demand.
-   // [self invalidateLineIndices];
-    if (notification.object == self.myScrollView)
-        [self setNeedsDisplay:YES];
-}
-
-- (NSUInteger)lineNumberForLocation:(CGFloat)location
-{
-	NSUInteger		line, count, index, rectCount, i;
-	NSRectArray		rects;
-	NSRect			visibleRect;
-	NSLayoutManager	*layoutManager;
-	NSTextContainer	*container;
-	NSRange			nullRange;
-	NSMutableArray	*lines;
-	id				view;
-		
-	view = [self clientView];
-	visibleRect = [[[self scrollView] contentView] bounds];
-	
-	lines = [self lineIndices];
-
-	location += NSMinY(visibleRect);
-	
-	if ([view isKindOfClass:[NSTextView class]])
-	{
-		nullRange = NSMakeRange(NSNotFound, 0);
-		layoutManager = [view layoutManager];
-		container = [view textContainer];
-		count = [lines count];
-		
-		for (line = 0; line < count; line++)
-		{
-			index = [[lines objectAtIndex:line] unsignedIntegerValue];
-			
-			rects = [layoutManager rectArrayForCharacterRange:NSMakeRange(index, 0)
-								 withinSelectedCharacterRange:nullRange
-											  inTextContainer:container
-													rectCount:&rectCount];
-			
-			for (i = 0; i < rectCount; i++)
-			{
-				if ((location >= NSMinY(rects[i])) && (location < NSMaxY(rects[i])))
-				{
-					return line + 1;
-				}
-			}
-		}	
-	}
-	return NSNotFound;
-}
-
-- (NoodleLineNumberMarker *)markerAtLine:(NSUInteger)line
-{
-	return [_linesToMarkers objectForKey:[NSNumber numberWithUnsignedInteger:line - 1]];
-}
-
 
 - (void)calculateLines
 {

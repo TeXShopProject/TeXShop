@@ -32,8 +32,6 @@
 #import "TSLineStartMove.h"
 
 
-#import "UseMitsu.h"
-#import "UseSparkle.h"
 
 #import "TSPreferences+LiveSettings.h"
 #import "TSLaTeXPanelPaneController.h"
@@ -62,9 +60,7 @@
 #import "TSPreferenceKey.h"
 #import "TSConsoleWindow.h"
 #import "TSConsoleWaitDetector.h"
-#ifdef USESPARKLE
     #import "TSSparkleController.h"
-#endif
 
 //#import "MyPDFView.h" // mitsu 1.29 (O)
 
@@ -663,10 +659,6 @@ static id _sharedInstance = nil;
     self.fontAttributes = nil;
 	// self.consoleFont = [NSFont userFixedPitchedFontOfSize:10.0];
 
-	// register for changes in the user defaults
-	
-	// I now believe this is not needed; Feb 24, 2009 RMK
-	// [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(userDefaultsChanged:) name:NSUserDefaultsDidChangeNotification object:nil];
 
 	return self;
 }
@@ -2282,10 +2274,6 @@ A tag of 0 means don't save the window position, a tag of 1 to save the setting.
             [(TSDocument *)document followSourceSideInFullSplitWindow];
 }
 
-
-
-#ifdef MITSU_PDF
-
 // mitsu 1.29 (O)
 /*" This method is connected to page style popup button. "*/
 - (IBAction)pageStyleChanged:sender
@@ -2362,9 +2350,6 @@ A tag of 0 means don't save the window position, a tag of 1 to save the setting.
 }
 
 // end mitsu 1.29
-#endif
-
-
 
 //==============================================================================
 - (void)cancelEnginePathDiscovery
@@ -2626,8 +2611,6 @@ static NSAlert *TSEnginePathAlert(NSDictionary *found, NSMutableDictionary *matr
     [self commitPreferenceField:_latexGSCommandTextField showError:YES reflect:YES];
 }
 
-#ifdef USESPARKLE
-
 /*" Sparkle Actions 
 "*/
 - (IBAction)sparkleAutomaticCheck:sender
@@ -2666,14 +2649,10 @@ static NSAlert *TSEnginePathAlert(NSDictionary *found, NSMutableDictionary *matr
     
 }
 
-#endif
-
 - (IBAction)sparklePrereleaseUpdates:(NSButton *)sender
 {
     [SUD setBool:sender.state == NSControlStateValueOn forKey:SparklePrereleaseUpdatesKey];
-#ifdef USESPARKLE
     [[TSSparkleController sharedUpdater] resetUpdateCycleAfterShortDelay];
-#endif
 }
 
 // Windows When Quitting: AppKit keeps the value it read first, so a change counts from the next launch (the note).
@@ -2710,20 +2689,16 @@ static NSAlert *TSEnginePathAlert(NSDictionary *found, NSMutableDictionary *matr
 
 - (IBAction)checkForUpdatesFromSettings:(id)sender
 {
-#ifdef USESPARKLE
     [[TSSparkleController sharedController] checkForUpdates:sender];
-#endif
 }
 
 - (void)sparkleStatusControlsDidLoad
 {
-#ifdef USESPARKLE
     SPUUpdater *updater = [TSSparkleController sharedUpdater];
     if (updater != nil && self.sparkleCheckNowButton != nil)
         [self.sparkleCheckNowButton bind:NSEnabledBinding toObject:updater withKeyPath:@"canCheckForUpdates" options:nil];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:TSSparkleUpdateCheckDidFinishNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(sparkleUpdateCheckDidFinish:) name:TSSparkleUpdateCheckDidFinishNotification object:nil];
-#endif
     [self refreshSparkleLastCheck];
 }
 
@@ -2736,9 +2711,7 @@ static NSAlert *TSEnginePathAlert(NSDictionary *found, NSMutableDictionary *matr
 {
     if (self.sparkleLastCheckField == nil) return;
     NSDate *date = nil;
-#ifdef USESPARKLE
     date = [TSSparkleController sharedUpdater].lastUpdateCheckDate;
-#endif
     NSBundle *bundle = [NSBundle mainBundle];
     NSString *when;
     if (date != nil)
@@ -2891,10 +2864,8 @@ person script. See also: DefaultTypesetMode.
             : rule.kind == TSDependencyCompletionTrigger ? (TSCommandCompletionTriggerFromDefaults(defaults) != TSCommandCompletionTriggerNone)
             : [defaults integerForKey:rule.key];
         BOOL enabled = value == rule.enabledValue;
-#ifdef USESPARKLE
         if ([rule.key isEqual:SparkleAutomaticUpdateKey] && defaults == SUD && [TSSparkleController sharedUpdater])
             enabled = [TSSparkleController sharedUpdater].automaticallyChecksForUpdates;
-#endif
         [rule.endpoint setEnabled:enabled];
         NSControl *control = [rule.endpoint isKindOfClass:NSCell.class] ? [(NSCell *)rule.endpoint controlView] : rule.endpoint;
         if (rule.wholeRow) [self setSettingsControl:control enabled:enabled];
@@ -3043,23 +3014,6 @@ A tag of 0 means "no", a tag of 1 means "yes".
 /*" This method is connected to the Cancel button.
 "*/
 
-
-//==============================================================================
-// notification methods
-//==============================================================================
-/*" This method will be called whenever the user defaults change. We simply update the state of the prefences window and all of its controls. This may sound like the "brute force" method (in fact it is) but since the UserDefaults aren't likely to change from outside of this class we'll ignore that for now.
-"*/
-/*" Actually, Feb 26, 2009, I discovered that this routine is often called, including at terminate time when some objects it calls may already be disposed! 
- I have no idea why we'd ever want to call this routine. Note that updateControlsFromUserDefaults is called by showPreferences, so since this only calls it when
- the window is not visible, and it will be called again when it becomes visible, I don't see what point! RMK"*/
-- (void)userDefaultsChanged:(NSNotification *)notification
-{
-	// only update the window's controls when the window is not visible.
-	// If the window is visible the user edits it directly with the mouse.
-	if ([_prefsWindow isVisible] == NO) {
-		// [self updateControlsFromUserDefaults:[notification object]];
-	}
-}
 
 //==============================================================================
 // API used by other TeXShop classes

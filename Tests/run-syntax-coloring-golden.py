@@ -107,8 +107,6 @@ PROGRAM = r'''
 @implementation TSColorSupport
 @end
 @@DEFINES@@
-#define MOJAVEORHIGHER
-BOOL atLeastMojave = YES;
 NSArray *commandsToSpellCheck, *userCommandsToSpellCheck, *commandsNotToSpellCheck, *userCommandsNotToSpellCheck;
 NSInteger g_texChar = '\\';
 static BOOL TeXAwareSpelling;

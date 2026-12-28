@@ -37,7 +37,6 @@
 
 // See MOUNTAINLIONFIX for patch for Mountain Lion and above
 
-#import "UseMitsu.h"
 #import <Carbon/Carbon.h>
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
@@ -55,11 +54,6 @@
 #import "TSExperimentConsoleController.h"
 #include <sys/xattr.h>
 #import <OgreKit/OgreKit.h> // zenitani 1.35 (A)
-
-#if 0
-#import <Security/Authorization.h>
-#import <Security/AuthorizationTags.h>
-#endif
 
 #import "MyPDFView.h"
 #import "MyPDFKitView.h"
@@ -114,8 +108,6 @@
 #import "TSSpreadCombineJob.h"
 
 
-#define COLORTIME  0.02
-#define COLORLENGTH 5000
 #define MAXNUMOFTABS 20
 
 // Refuses in a save panel a file that is, or holds, the original of an Illustrator file shown as a PDF.
@@ -182,8 +174,6 @@ static BOOL TSIllustratorIsFile(NSURL *url)
 - (void)setLogWindowBackgroundColorFromPreferences:(NSNotification *)notification;
 - (void)setLogWindowForegroundColorFromPreferences:(NSNotification *)notification;
 - (void)setLogWindowFontFromPreferences:(NSNotification *)notification;
-- (void)setSourceBackgroundColorFromPreferences:(NSNotification *)notification;
-- (void)fixPDFPageNumberBox:(NSNotification *)notification;
 @end
 
 // TeXShop's own text files are not TeX source. However one is opened, it is a plain text file:
@@ -273,14 +263,6 @@ static NSInteger strSort(id s1, id s2, void *context)
     BOOL    withDarkColors;
     NSColor *myColor1, *myColor2, *myColor3, *myColor4, *myColor5, *myColor6, *myColor7;
 
-/*
-#ifdef MOJAVEORHIGHER
-    if ((atLeastMojave) && ([self textWindow].effetiveAppearance.name == NSAppearanceNameDarkAqua))
-        withDarkColors = YES;
-    else
-#endif
-        withDarkColors = NO;
-*/
 withDarkColors = NO;
 
     {
@@ -314,11 +296,6 @@ withDarkColors = NO;
 - (void)activateExperimentWindow
 {
     [scrapWindow makeKeyAndOrderFront: self];
-}
-
-- (void)activateExperimentPDFWindow
-{
-    [scrapPDFWindow makeKeyAndOrderFront: self];
 }
 
 - (void)switchExperimentWindows
@@ -623,7 +600,7 @@ static void TSDocumentLetGo(void *context)
 	
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
 	[[NSNotificationCenter defaultCenter] removeObserver:pdfView];// mitsu 1.29 (O) need to remove here, otherwise updateCurrentPage fails
-    if ((self.pdfActivity != nil) && ([[NSProcessInfo processInfo] respondsToSelector: @selector(endActivity:)]))
+    if (self.pdfActivity != nil)
         [[NSProcessInfo processInfo] endActivity: self.pdfActivity];
     self.pdfActivity = nil;
 
@@ -901,9 +878,7 @@ static void TSDocumentLetGo(void *context)
 
 - (void)setTabBehavior: (NSWindow *) theWindow
 {
-    if (! atLeastSierra)
-        return;
-    
+
     NSInteger value = [SUD integerForKey:OpenAsTabsKey];
     
     switch (value) {
@@ -948,14 +923,11 @@ static void TSDocumentLetGo(void *context)
         [self restoreUseOfFullSplitWindow: [coder decodeBoolForKey:@"ForFullSplitWindow"]];
 
     [self.pdfKitWindow restoreDrawerContentsWithCoder: coder];
-    if (atLeastSierra)
+    tabPreference = [SUD integerForKey:OpenAsTabsKey];
+    if ((tabPreference != 1) && ([coder containsValueForKey:@"TeXShopDrawerState"]))
     {
-        tabPreference = [SUD integerForKey:OpenAsTabsKey];
-        if ((tabPreference != 1) && ([coder containsValueForKey:@"TeXShopDrawerState"]))
-        {
-            drawerState = [coder decodeIntegerForKey:@"TeXShopDrawerState"];
-            [self restoreDrawerOpen: drawerState == NSDrawerOpenState];
-        }
+        drawerState = [coder decodeIntegerForKey:@"TeXShopDrawerState"];
+        [self restoreDrawerOpen: drawerState == NSDrawerOpenState];
     }
  
     
@@ -967,10 +939,7 @@ static void TSDocumentLetGo(void *context)
             
             if ([coder containsValueForKey:@"TeXShopPDFWindow"]) {
                 
-                if ([coder respondsToSelector:@selector(decodeObjectOfClass:forKey:)])
-                    windowState = (NSString *)[coder decodeObjectOfClass:[NSString class] forKey:@"TeXShopPDFWindow"];
-                else
-                    windowState = (NSString *)[coder decodeObjectForKey:@"TeXShopPDFWindow"];
+                windowState = (NSString *)[coder decodeObjectOfClass:[NSString class] forKey:@"TeXShopPDFWindow"];
                 [self.pdfKitWindow setFrameFromString:windowState];
             }
             
@@ -1004,10 +973,7 @@ static void TSDocumentLetGo(void *context)
         if (fromFullSplitWindow) {
             if ([coder containsValueForKey:@"SplitWindow"])
             {
-                if ([coder respondsToSelector:@selector(decodeObjectOfClass:forKey:)])
-                    windowState = (NSString *)[coder decodeObjectOfClass:[NSString class] forKey:@"SplitWindow"];
-                else
-                    windowState = (NSString *)[coder decodeObjectForKey:@"SplitWindow"];
+                windowState = (NSString *)[coder decodeObjectOfClass:[NSString class] forKey:@"SplitWindow"];
                 [fullSplitWindow setFrameFromString:windowState];
             }
             
@@ -1975,11 +1941,7 @@ static void TSAddContextCopyOfSubmenu(NSMenu *contextMenu, SEL action)
 // edit window appears when opening graphic files and in external editor mode
     
     if (skipTextWindow) {
- //       if (NSAppKitVersionNumber > NSAppKitVersionNumber10_7_2) //i.e., Mountain Lion or higher
-          if (floor(NSAppKitVersionNumber) <= NSAppKitVersionNumber10_7)
-              ; // on a version of Lion or lower
-            else
-                [[[self windowControllers] objectAtIndex:0] setWindow: nil];
+          [[[self windowControllers] objectAtIndex:0] setWindow: nil];
         // [[[self windowControllers] objectAtIndex:0] setShouldCloseDocument: NO];
         // [[[self windowControllers] objectAtIndex:0] close];
         // Its only window is the Preview: macOS keeps it, and opens the file again with it on the
@@ -2165,21 +2127,6 @@ if (! skipTextWindow) {
     };
     self.sourceStatusBar.showStatistics = ^(NSView *anchor) { [weakDocument showStatisticsFromView:anchor]; };
     
-/*
-#ifdef MOJAVEORHIGHER
-    if ((atLeastMojave) && (textView1.effectiveAppearance.name == NSAppearanceNameDarkAqua))
-        [self changeColors: YES];
-    else
-#endif
-        [self changeColors: NO];
-
-    
-    [NSTimer scheduledTimerWithTimeInterval:1.0
-                                     target:self
-                                   selector:@selector(callNotification:)
-                                   userInfo:nil
-                                    repeats:NO];
- */
 	}
 
 
@@ -2197,11 +2144,9 @@ if (! skipTextWindow) {
 		showSync = YES;
 	}
     
-#ifdef MOJAVEORHIGHER
-    if ((atLeastMojave) && (textView1.effectiveAppearance.name == NSAppearanceNameDarkAqua))
+    if (textView1.effectiveAppearance.name == NSAppearanceNameDarkAqua)
         [self changeColors: YES];
     else
-#endif
         [self changeColors: NO];
 
     [NSTimer scheduledTimerWithTimeInterval:1.0
@@ -2261,8 +2206,7 @@ if (! skipTextWindow) {
 	pdfClipView = [[FlippedClipView alloc] initWithFrame: clipFrame];	// it returns YES for isFlipped
 	// The replacement is made after the window is prepared, so it has to clip on its own.
 	// A scrolled page otherwise paints into the toolbar and covers its separator.
-	if (@available(macOS 14.0, *))
-		pdfClipView.clipsToBounds = YES;
+	pdfClipView.clipsToBounds = YES;
 	[pdfScrollView setContentView: pdfClipView];
 	[pdfClipView setBackgroundColor: [NSColor windowBackgroundColor]];
 	[pdfClipView setDrawsBackground: YES];
@@ -2561,7 +2505,7 @@ if (! skipTextWindow) {
         [self performSelector: aSelector withObject: self afterDelay: .1];
     }
     
-    else if ((atLeastSierra) && (value == 1) && (! [SUD boolForKey:SourceAndPreviewInSameWindowKey])  && (! _externalEditor) && PDFfromKit && (! self.useTabs) && (! self.useTabsWithFiles))
+    else if ((value == 1) && (! [SUD boolForKey:SourceAndPreviewInSameWindowKey]) && (! _externalEditor) && PDFfromKit && (! self.useTabs) && (! self.useTabsWithFiles))
     {
         // A document macOS brings back keeps its place among the windows (#71).
         if (! self.loadingRestoredWindows) {
@@ -2756,22 +2700,6 @@ in other code when an external editor is being used. */
 			
 	return NO;
 }
-
-// Check if should read at all for source window; graphic files shoulnd't go to text window
-- (BOOL) isTextExtension: (NSString *)extension
-{
-	if (
-		([extension isEqualToString: @"dvi"]) || ([extension isEqualToString: @"ps"])
-		|| ([extension isEqualToString: @"eps"]) || ([extension isEqualToString: @"png"]) 
-		|| ([extension isEqualToString: @"tif"]) || ([extension isEqualToString: @"tiff"])
-		|| ([extension isEqualToString: @"jpg"]) || ([extension isEqualToString: @"JPG"])
-		|| ([extension isEqualToString: @"jpeg"]) 
-		)
-		return NO;
-	else
-		return YES;
-}
-
 
 // Source serialization is also used by NSDocument safe saves.
     
@@ -3150,42 +3078,35 @@ in other code when an external editor is being used. */
 
 
     
-    if (atLeastSierra)
-    {
-        done = NO;
-        linesTested = 0;
-        myRange.location = 0;
+    done = NO;
+    linesTested = 0;
+    myRange.location = 0;
+    myRange.length = 1;
+     while ((myRange.location < length) && (!done) && (linesTested < 20)) {
+        [firstBytes getLineStart: &start end: &end contentsEnd: nil forRange: myRange];
+        myRange.location = end;
         myRange.length = 1;
-        
-         while ((myRange.location < length) && (!done) && (linesTested < 20)) {
-            [firstBytes getLineStart: &start end: &end contentsEnd: nil forRange: myRange];
-            myRange.location = end;
-            myRange.length = 1;
-            linesTested++;
-     
-   
-            theRange.location = start; theRange.length = (end - start);
-            testString = [firstBytes substringWithRange: theRange];
-            tabRange = [testString rangeOfString:@"% !TEX useTabsWithFiles"];
+        linesTested++;
+        theRange.location = start; theRange.length = (end - start);
+        testString = [firstBytes substringWithRange: theRange];
+        tabRange = [testString rangeOfString:@"% !TEX useTabsWithFiles"];
+        if (tabRange.location != NSNotFound)
+            {
+            self.useTabsWithFiles = YES;
+            done = YES;
+            }
+        else
+            {
+            tabRange = [testString rangeOfString:@"% !TEX useTabs"];
             if (tabRange.location != NSNotFound)
                 {
-                self.useTabsWithFiles = YES;
+                self.useTabs = YES;
+                for (i = 0; i < MAXNUMOFTABS; i++)
+                    self.includeFileShortNames[i] = @"";
+                [self checkOptionalEntries: testString fromRange: tabRange];
                 done = YES;
                 }
-            else
-                {
-                tabRange = [testString rangeOfString:@"% !TEX useTabs"];
-                if (tabRange.location != NSNotFound)
-                    {
-                    self.useTabs = YES;
-                    for (i = 0; i < MAXNUMOFTABS; i++)
-                        self.includeFileShortNames[i] = @"";
-                    [self checkOptionalEntries: testString fromRange: tabRange];
-                    done = YES;
-                    }
-                }
-        }
-        
+            }
     }
     
 	
@@ -3946,7 +3867,6 @@ else {
         
 		if ((_documentType == isTeX) || (_documentType == isPDF)) {
             NSData * raw = [aRep PDFRepresentation];
-#if (__MAC_OS_X_VERSION_MIN_REQUIRED >= 1040)
             PDFDocument * doc = printDocument ?: [[PDFDocument alloc] initWithData:raw];
             for(NSString * entry in @[PDFDocumentTitleAttribute, PDFDocumentSubjectAttribute]) {
                 if ([[[doc documentAttributes] objectForKey:entry] length]) {
@@ -3954,27 +3874,6 @@ else {
                     break;
                 }
             }
-#else
-#define TITLESIG "/Title("
-#define SUBJCSIG "/Subject("
-            for(const void *endptr, * ptr = [raw bytes] + MAX(0, [raw length] - 16 * 1024);
-                ptr < [raw bytes] + [raw length] - MAX(sizeof(TITLESIG), sizeof(SUBJCSIG)) - 4;
-                ptr++) {
-                
-                if ((*((char*)ptr) == '/') && (bcmp(ptr,TITLESIG,sizeof(TITLESIG)-1) == 0) && ((endptr = index(ptr, ')')) != NULL)) {
-                    [printOperation setJobTitle:[[NSString alloc] initWithBytes:ptr+sizeof(TITLESIG)-1
-                                                                         length:endptr-ptr-sizeof(TITLESIG)+1
-                                                                       encoding:NSUTF8StringEncoding]];
-                    break;
-                }
-                if ((*(char*)ptr == '/') && (bcmp(ptr,SUBJCSIG,sizeof(SUBJCSIG)-1)  == 0) && ((endptr = index(ptr, ')')) != NULL)) {
-                    [printOperation setJobTitle:[[NSString alloc] initWithBytes:ptr+sizeof(SUBJCSIG)-1
-                                                                         length:endptr-ptr-sizeof(SUBJCSIG)+1
-                                                                       encoding:NSUTF8StringEncoding]];
-                    break;
-                }
-            }
-#endif
         }
         
  // Dirk-Willem van Gulik: end of job title addition
@@ -4049,7 +3948,7 @@ else {
 //	[self.tagTimer release];
 	self.tagTimer = nil;
     
-    if ((self.pdfActivity != nil) && ([[NSProcessInfo processInfo] respondsToSelector: @selector(endActivity:)]))
+    if (self.pdfActivity != nil)
         [[NSProcessInfo processInfo] endActivity: self.pdfActivity];
     self.pdfActivity = nil;
 	[self.pdfRefreshTimer invalidate];
@@ -5010,7 +4909,6 @@ static CGFloat TSSourcePartSeenLength(NSScrollView *part, BOOL sideBySide)
 
    
 if ( ! skipTextWindow) {
-   // [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateLabelsAndTagsAtClick:) name:NSPopUpButtonWillPopUpNotification object:nil];
     // The Tags and Labels menus of the toolbars are filled each time they open: from the
     // toolbar item, from the item's label when the toolbar shows text only, and from the
     // overflow menu. AppKit asks the menu's delegate before showing it in each case.
@@ -5667,20 +5565,6 @@ if ( ! skipTextWindow) {
 }
 
 
-- (void)setSourceBackgroundColorFromPreferences:(NSNotification *)notification
-{
-	/*
-     NSColor	*backgroundColor;
-	
-	backgroundColor = [NSColor colorWithCalibratedRed: [SUD floatForKey:background_RKey]
-												green: [SUD floatForKey:background_GKey]
-												blue: [SUD floatForKey:background_BKey]
-												alpha:1.0];
-	[textView1 setBackgroundColor: backgroundColor];
-	[textView2 setBackgroundColor: backgroundColor];
-     */
-}
-
 - (void)setSourceTextColorFromPreferences:(NSNotification *)notification
 {
     /*
@@ -5964,21 +5848,6 @@ if ( ! skipTextWindow) {
 }
 */
 
-- (void) chooseProgramEE: sender
-{
-	NSInteger i = [sender tag];
-	[programButton selectItemAtIndex: i];
-    [sprogramButton selectItemAtIndex: i];
-	[programButtonEE selectItemAtIndex: i];
-
-	// Deselect the previous typeset command, and select the new one.
-	[[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: NO];
-	whichEngine = i + 1;  // remember it
-	[[TSWindowManager sharedInstance] checkProgramMenuItem: whichEngine checked: YES];
-	[self fixMacroMenu];
-}
-
-
 - (void) chooseProgram: sender
 {
 	id		theItem;
@@ -6236,16 +6105,6 @@ if ( ! skipTextWindow) {
 // to the source. This is obviously very inefficient. Those methods are
 // called "setupLabels2" and "setupTags"
 
-- (void) updateLabelsAndTagsAtClick:(NSNotification *)notification
-{
-    if ( ! [SUD boolForKey:UseNewTagsAndLabelsKey])
-        return;
-    if ((notification.object == labels) || (notification.object == slabels))
-        [self setupLabels1];
-    else if ((notification.object == tags) || (notification.object == stags))
-    [self setupTags1];
-}
-
 // Called by AppKit just before one of the toolbar's Tags and Labels menus opens.
 - (void)menuNeedsUpdate:(NSMenu *)menu
 {
@@ -6361,15 +6220,6 @@ if ( ! skipTextWindow) {
     if ([SUD boolForKey:CreateLabelListKey])
         [self fixLabels];
 }
-
-- (void)fixUpLabels:(id)sender
-{
-    
-    
-//    NSLog(@"got here");
-   [self fixLabels];
-}
-
 
 - (void) setupLabels2
 {
@@ -7021,13 +6871,11 @@ static NSUInteger TSTagIndentOfHeading(NSString *heading)
 	// Not for a brace being composed with an input method.
 	if ([textView1 hasMarkedText] || [textView2 hasMarkedText])
 		return;
-	if (NSFoundationVersionNumber > LEOPARD) {
-		if(windowIsSplit){
-			[textView1 showFindIndicatorForRange:NSRangeFromString(range)];
-			[textView2 showFindIndicatorForRange:NSRangeFromString(range)];
-		}else{
-			[textView showFindIndicatorForRange:NSRangeFromString(range)];
-		}
+	if(windowIsSplit){
+		[textView1 showFindIndicatorForRange:NSRangeFromString(range)];
+		[textView2 showFindIndicatorForRange:NSRangeFromString(range)];
+	}else{
+		[textView showFindIndicatorForRange:NSRangeFromString(range)];
 	}
 }
 
@@ -7072,10 +6920,8 @@ static NSUInteger TSTagIndentOfHeading(NSString *heading)
     // (-changeColorsFromNotification:, -changeColorsUsingDictionary:), also when the theme lacks it.
     BOOL sourceDark = NO;
     BOOL withDarkColors = NO;
-#ifdef MOJAVEORHIGHER
-    sourceDark = (atLeastMojave) && (textView1.effectiveAppearance.name == NSAppearanceNameDarkAqua);
-    withDarkColors = (atLeastMojave) && (textWindow.effectiveAppearance.name == NSAppearanceNameDarkAqua);
-#endif
+    sourceDark = textView1.effectiveAppearance.name == NSAppearanceNameDarkAqua;
+    withDarkColors = textWindow.effectiveAppearance.name == NSAppearanceNameDarkAqua;
     NSDictionary *colorDictionary = [self themeColorsForDark: sourceDark];
     NSColor *backgroundColor = [[TSColorSupport sharedInstance] opaqueColorForKey: @"EditorBackground" fromDictionary: colorDictionary isWindowDark: withDarkColors];
 	if(windowIsSplit){
@@ -7371,7 +7217,7 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
 							   withObject:NSStringFromRange(NSMakeRange(MIN(originalLocation, theLocation), ABS(originalLocation - theLocation)+1)) afterDelay:0];
 				}
 				
-				if (NSFoundationVersionNumber > LEOPARD && !autoCompleting && showIndicatorForMove) {
+				if (!autoCompleting && showIndicatorForMove) {
 					[self performSelector:showIndicatorSelector
 							   withObject:NSStringFromRange(NSMakeRange(theLocation, 1)) 
 							   afterDelay:0];
@@ -7393,11 +7239,9 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
         NSDictionary *theDictionary;
         
         
-#ifdef MOJAVEORHIGHER
-        if ((atLeastMojave) && ((experiment ? scrapTextView : textView1).effectiveAppearance.name == NSAppearanceNameDarkAqua))
+        if ((experiment ? scrapTextView : textView1).effectiveAppearance.name == NSAppearanceNameDarkAqua)
             withDarkColors = YES;
         else
-#endif
             withDarkColors = NO;
         
         theDictionary = [self themeColorsForDark: withDarkColors];
@@ -7448,82 +7292,8 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
 // The else statement would limit the lines which might contain tags
 // In the new method, the first items causes all lines to "potentially" be searched, but that search is later turned off
 	
-#if 1
 	// FIXME HACK: Always rebuild the tags menu when things change...
 	tagLine = YES;
-#else
-	NSRange			tagRange, matchRange;
-	NSString		*textString;
-	NSInteger		i;
-	NSUInteger 		start, end, end1;
-	
-	//
-	// Trigger an update of the tags menu, if necessary
-	//
-	tagRange = [replacementString rangeOfString:@"%:"];
-	if (tagRange.length != 0)
-		tagLine = YES;
-	
-	// added by S. Zenitani -- "\n" increments tagLocationLine
-	tagRange = [replacementString rangeOfString:@"\n"];
-	if (tagRange.length != 0)
-		tagLine = YES;
-	// end
-	
-	
-	textString = [textView string];
-	[textString getLineStart:&start end:&end contentsEnd:&end1 forRange:affectedCharRange];
-	tagRange.location = start;
-	tagRange.length = end - start;
-	matchRange = [textString rangeOfString:@"%:" options:0 range:tagRange];
-	if (matchRange.length != 0)
-		tagLine = YES;
-	
-	// FIXME: The following check is silly. *Every* line contains a newline, so the check will
-	// *always* succeed! And thus we regenerate the tags menu after each key press...
-	// OTOH, just removing this will cause lots of bugs related to tagging: For example,
-	// if the user adds a ":" after an existing "%", this code wouldn't notice that there's
-	// now a "%:" on the line. To catch all cases, it is necessary to check for a "%:" in the
-	// textStorage both before the replacement and also after it. Checking replacementString
-	// is rather pointless in most cases.
-	
-	// for tagLocationLine (2) Zenitani
-	matchRange = [textString rangeOfString:@"\n" options:0 range:tagRange];
-	if (matchRange.length != 0)
-		tagLine = YES;
-	
-	//
-	// Update the list of sections in the tag menu, if enabled
-	//
-	if ([SUD boolForKey: TagSectionsKey]) {
-		
-		for (i = 0; i < [g_taggedTeXSections count]; ++i) {
-			tagRange = [replacementString rangeOfString:[g_taggedTeXSections objectAtIndex:i]];
-			if (tagRange.length != 0) {
-				tagLine = YES;
-				break;
-			}
-		}
-		
-		if (!tagLine) {
-			
-			textString = [textView string];
-			[textString getLineStart:&start end:&end
-						 contentsEnd:&end1 forRange:affectedCharRange];
-			tagRange.location	= start;
-			tagRange.length		= end - start;
-			
-			for (i = 0; i < [g_taggedTeXSections count]; ++i) {
-				matchRange = [textString rangeOfString: [g_taggedTeXSections objectAtIndex:i] options:0 range:tagRange];
-				if (matchRange.length != 0) {
-					tagLine = YES;
-					break;
-				}
-			}
-			
-		}
-	}
-#endif
 	
 	[self flashMatchForCharacter:replacementString range:affectedCharRange inTextView:textView];
 	return YES;
@@ -7585,7 +7355,7 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
 				// modified by Terada (from this line)
 				// For a brace being composed with an input method, the indicator is not shown
 				// (see -showIndicator:) and the selection is not moved to the partner either.
-				if ((NSFoundationVersionNumber > LEOPARD) && ([SUD boolForKey: brieflyFlashYellowForMatchKey])) {
+				if ([SUD boolForKey: brieflyFlashYellowForMatchKey]) {
 					[self performSelector:showIndicatorSelector
 							   withObject:NSStringFromRange(matchRange)
 							   afterDelay:0.0];
@@ -7647,10 +7417,6 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
 
 - (void) doError: sender
 {
-	NSDocument		*myRoot;
-	NSArray 		*wlist;
-	NSEnumerator	*en;
-	id			obj;
 	BOOL		doError;
 	NSInteger			myErrorNumber;
 	NSInteger			myErrorLine = -1;
@@ -7661,19 +7427,10 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
     myErrorPath = nil;
     myErrorText = nil;
 	
-	myRoot = nil;
 	doError = NO;
     
 if (! useFullSplitWindow) {
 	
-	if (self.rootDocument != nil) {
-		wlist = [NSApp orderedDocuments];
-		en = [wlist objectEnumerator];
-		while ((obj = [en nextObject])) {
-			if (obj == self.rootDocument)
-				myRoot = self.rootDocument;
-		}
-	}
 	
 	if (self.rootDocument == nil) {
 		if (errorNumber > 0) {
@@ -7981,7 +7738,7 @@ if (! useFullSplitWindow) {
             theDocument = [myController openDocumentWithContentsOfURL: [NSURL fileURLWithPath: thePath] display: YES error:NULL];
              if (theDocument)
               {
-                  if ((! [self.includeFileShortNames[i] isEqualToString: @""]) && (atLeastHighSierra))
+                  if (! [self.includeFileShortNames[i] isEqualToString: @""])
                       {
                           if  (([theExtension isEqualToString: @"pdf"]) || (theDocument.documentType == isPDF))
                               windowToTab = (NSWindow *)[theDocument pdfKitWindow];
@@ -7989,10 +7746,7 @@ if (! useFullSplitWindow) {
                               windowToTab = (NSWindow *)[theDocument pdfWindow];
                           else
                               windowToTab = (NSWindow *)[theDocument textWindow];
-                          // the next line requires XCode on High Sierra; comment it out for XCode on Sierra
-#ifdef HIGHSIERRAORHIGHER
                               windowToTab.tab.title = self.includeFileShortNames[i];
-#endif
                       }
                  
                   if (([theExtension isEqualToString: @"pdf"]) || (theDocument.documentType == isPDF))
@@ -8153,11 +7907,6 @@ if (! useFullSplitWindow) {
 	return self.documentType;
 }
 */
-
-- (NSPDFImageRep *) myTeXRep
-{
-	return self.texRep;
-}
 
 - (BOOL)fileIsTex
 {
@@ -10619,38 +10368,6 @@ static NSArray *tabStopArrayForFontAndTabWidth(NSFont *font, NSUInteger tabWidth
 //	If %SourceDoc, typeset from there instead
 //	If \input commands, save those documents if opened and changed
 
-- (void)showInfo: (id)sender
-{
-	NSString *filePath, *fileInfo, *infoTitle, *infoText;
-	NSDictionary *fileAttrs;
-	NSNumber *fsize;
-	NSDate *creationDate, *modificationDate;
-
-	filePath = [[self fileURL] path];
-	if (filePath &&
-		(fileAttrs = [[NSFileManager defaultManager] attributesOfItemAtPath:filePath error:NULL])) {
-		fsize = [fileAttrs objectForKey:NSFileSize];
-		creationDate = [fileAttrs objectForKey:NSFileCreationDate];
-		modificationDate = [fileAttrs objectForKey:NSFileModificationDate];
-		fileInfo = [NSString stringWithFormat:
-					NSLocalizedString(@"Path: %@\nFile size: %d bytes\nCreation date: %@\nModification date: %@", @"File Info"),
-		filePath,
-		fsize?(int)[fsize integerValue]:0,
-		creationDate?[creationDate description]:@"",
-		modificationDate?[modificationDate description]:@""];
-	} else
-		fileInfo = @"Not saved";
-
-	infoTitle = [NSString stringWithFormat:
-					NSLocalizedString(@"Info: %@", @"Info: %@"),
-					[self displayName]];
-	infoText = [NSString stringWithFormat:
-					NSLocalizedString(@"%@\n\nCharacters: %d", @"InfoText"),
-					fileInfo,
-					(int)[[textView string] length]];
-	NSRunAlertPanel(infoTitle, @"%@", nil, nil, nil, infoText);
-}
-
 - (BOOL)isDoAutoCompleteEnabled
 {
 	return doAutoComplete;
@@ -12461,22 +12178,6 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
     }
 }
 
-- (void)insertNewlinesFromSelectionUsingIndexes: (NSArray*)indexes
-                                 withActionName: (NSString*)actionName
-{
-    // Create necessary array of newline characters
-    NSMutableArray *newlines = [[NSMutableArray alloc] init];
-    for (int i = 0; i < indexes.count; i++)
-    {
-        [newlines addObject:@"\n"];
-    }
-    
-    // Insert newlines
-    [self insertCharactersFromSelectionUsingIndexes:indexes
-                                         characters:newlines
-                                     withActionName:actionName];
-}
-
 - (void)insertCharactersFromSelectionUsingIndexes: (NSArray*)indexes
                                        characters: (NSArray*)characters
                                    withActionName: (NSString*)actionName //added by mfwitten@mit.edu
@@ -13617,30 +13318,13 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
         // [thePDFKitView lockFocus];
         // theImage = [thePDFKitView imageFromSelection];
         
-        if (atLeastMavericks) {
-            data = [thePDFKitView PDFImageDataFromSelection];
-            if (data != nil) {
-                thePDFImageRep = [NSPDFImageRep imageRepWithData: data];
-                theImage = [[NSImage alloc] init] ;
-                [theImage addRepresentation:thePDFImageRep];
-                count++;
-                [items addObject: theImage];
-                }
-            }
-        
-        else {
-         
-           //  NOTE: PDF data would be preferable, but experiments show that the code sometimes works
-           //  and sometimes fails. When it fails, the error message is about drawing when the drawing context
-           //  is nil. This error MIGHT come from the mail widget in the sharing system.
-            // data = [thePDFKitView imageDataFromSelectionType: [SUD integerForKey: [SUD integerForKey: PdfExportTypeKey]]];
-        
-            data = [thePDFKitView imageDataFromSelectionType: IMAGE_TYPE_PNG];
-            if (data != nil) {
-                theImage = [[NSImage alloc] initWithData:data];
-                count++;
-                [items addObject: theImage];
-                }
+        data = [thePDFKitView PDFImageDataFromSelection];
+        if (data != nil) {
+            thePDFImageRep = [NSPDFImageRep imageRepWithData: data];
+            theImage = [[NSImage alloc] init] ;
+            [theImage addRepresentation:thePDFImageRep];
+            count++;
+            [items addObject: theImage];
             }
         
          // data = [thePDFKitView imageDataFromSelectionType: [SUD integerForKey: [SUD integerForKey: PdfExportTypeKey]]];
@@ -14104,11 +13788,6 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
        return;
     else
         [super runPageLayout: sender];
-}
-
-- (NSSearchField *) pdfKitSearchField
-{
-    return mySearchField;
 }
 
 - (NSSearchField *) mySearchField

@@ -60,7 +60,6 @@ program = r'''
 #import "TSMagnifyingGlass.h"
 #import "TSDocumentWindowGlass.h"
 #import "TSPreviewPageBox.h"
-#define NSAppKitVersionNumber10_10_Max 1349
 static TSMemoryDefaults *defaults;
 #define SUD defaults
 // The document of a part: no page box outlines here (run-preview-page-box.py).

@@ -50,7 +50,6 @@ FOUNDATION_EXPORT void TSDeliverBundledThemesAtLaunch(void);
 // The same, leaving alone the themes whose names stand for themes of the user's own.
 - (NSInteger)updateBundledThemeColorsInDirectory: (NSURL *)directory after: (NSInteger)update skipping: (NSArray<NSString *> *)usersOwn;
 - (void)initializeColors;
-- (NSMutableDictionary *) dictionaryForColorFile: (NSString *) fileTitle;
 - (NSColor *)colorFromDictionary:(NSDictionary *)theDictionary andKey: (NSString *)theKey;
 - (NSColor *)colorAndAlphaFromDictionary:(NSDictionary *)theDictionary andKey: (NSString *)theKey;
 

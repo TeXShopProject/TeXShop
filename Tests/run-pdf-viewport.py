@@ -29,7 +29,7 @@ fixture = '#define PDF_SINGLE_PAGE_STYLE 1\n#define PDF_TWO_PAGE_STYLE 2\n' + fi
 signatures = ['- (void)reShowWithPath:', '- (void)reShowWithDocument:',
               '- (void)shareDocumentWithSecondView', '- (void)prepareSecond',
               '- (void) reShowForSecond', '- (void) initializeDisplay',
-              '- (void)removeHideView1:', '- (void)removeHideView2:',
+              '- (void)removeHideView1:',
               '- (void)setDocument:(PDFDocument *)document', '- (instancetype)initWithFrame:']
 methods = '\n'.join(method(signature) for signature in signatures)
 if args.mutation == 'legacy-reload':

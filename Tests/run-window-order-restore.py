@@ -28,7 +28,7 @@ from production_fragments import method, verify_embedded
 DOC_RESTORE = '- (void)restoreDocumentWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state'
 DOC_PREVIEW = '- (NSWindow *)previewWindowForRestoration'
 DOC_MOVE = '- (void)restoreUseOfFullSplitWindow:(BOOL)oneWindow'
-KEPT_START = '    if (skipTextWindow) {\n //       if (NSAppKitVersionNumber > NSAppKitVersionNumber10_7_2)'
+KEPT_START = '    if (skipTextWindow) {\n          [[[self windowControllers] objectAtIndex:0] setWindow: nil];'
 KEPT_END = '        fullSplitWindow.identifier = TSFullSplitWindowRestorationIdentifier;\n    }\n'
 CONST_START = 'NSUserInterfaceItemIdentifier const TSPreviewWindowRestorationIdentifier = @"TSPreviewWindowOfPDF";\n'
 CONST_END = 'static NSString *const TSPreviewRestorationInOneWindowKey = @"TSPreviewOfSourceInOneWindow";\n'
@@ -125,7 +125,6 @@ static NSMutableArray *calls;
 #define SUD [NSUserDefaults standardUserDefaults]
 static NSString *const OpenAsTabsKey = @"OpenAsTabs";
 static NSString *const SourceAndPreviewInSameWindowKey = @"SourceAndPreviewInSameWindow";
-static BOOL atLeastSierra = YES;
 
 // What the production methods call on super: recorded, nothing shown.
 @interface TestWindowBase : NSWindow

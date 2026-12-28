@@ -128,7 +128,6 @@
     "Drag && Drop",
     "Editor",
     "Icon",
-    "Info: %@",
     "Labels",
     "Name:",
     "Text",
@@ -235,7 +234,6 @@
     "Console",
     "Editor",
     "File",
-    "Info: %@",
     "Popup"
    ],
    "MainMenu.nib": [
@@ -265,7 +263,6 @@
     "Console",
     "Editor",
     "Help",
-    "Info: %@",
     "Labels",
     "Letters",
     "Stop experiment",

@@ -24,7 +24,7 @@ MOVE = '- (void)restoreUseOfFullSplitWindow:(BOOL)oneWindow'
 DRAWER = '- (void)restoreDrawerOpen:(BOOL)open'
 CALL = ('    if ([coder containsValueForKey:@"ForFullSplitWindow"])\n'
         '        [self restoreUseOfFullSplitWindow: [coder decodeBoolForKey:@"ForFullSplitWindow"]];\n')
-DRAWER_START = '    if (atLeastSierra)\n    {\n        tabPreference = [SUD integerForKey:OpenAsTabsKey];'
+DRAWER_START = '    tabPreference = [SUD integerForKey:OpenAsTabsKey];'
 MUTATIONS = {
     'saved-choice-ignored': ('call', CALL, ''),
     # The drawer was put out first, and the move took it in again.
@@ -78,7 +78,6 @@ program = r'''
 #import "TestAppKitIsolation.h"
 #define SUD [NSUserDefaults standardUserDefaults]
 static NSString *OpenAsTabsKey = @"OpenAsTabs";
-static BOOL atLeastSierra = YES;
 static int failures;
 static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAIL", what.UTF8String); if (!ok) failures++; }
 

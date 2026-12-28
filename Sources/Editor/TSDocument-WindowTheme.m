@@ -29,10 +29,8 @@ static NSString * const TSWindowThemeBeforeColors = @"colors";
 
 - (BOOL) sourceIsDark
 {
-#ifdef MOJAVEORHIGHER
-    if ((atLeastMojave) && (textView1.effectiveAppearance.name == NSAppearanceNameDarkAqua))
+    if (textView1.effectiveAppearance.name == NSAppearanceNameDarkAqua)
         return YES;
-#endif
     return NO;
 }
 

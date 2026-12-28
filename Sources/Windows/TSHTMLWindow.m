@@ -385,7 +385,6 @@
 
 - (void) doFind: sender
 {
-  //  [self makeFirstResponder: [self.myDocument pdfKitSearchField]];
 }
 
 

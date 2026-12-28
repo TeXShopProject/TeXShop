@@ -358,12 +358,6 @@ NSString *TSLaTeXPanelCommandName(NSString *command)
 												   title:self.title usage:self.usage iconName:iconName prefersTitle:prefersTitle];
 }
 
-- (TSLaTeXPanelShape *)shapeAsItCame
-{
-	return [[TSLaTeXPanelShape alloc] initWithIdentifier:self.identifier command:self.defaultCommand ?: @"" defaultCommand:self.defaultCommand
-											 pictureName:self.pictureName];
-}
-
 static BOOL TSEqualOrBothNil(id _Nullable one, id _Nullable other)
 {
 	return one == other || (one != nil && other != nil && [one isEqual:other]);

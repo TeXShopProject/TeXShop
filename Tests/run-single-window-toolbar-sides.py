@@ -99,7 +99,6 @@ program = r'''
 #import "TSPreviewAppearance.h"
 #import "TSWindowTheme.h"
 #import "MemoryDefaults.h"
-#define MITSU_PDF 1
 static NSUserDefaults *defaults;
 #define SUD defaults
 static NSString *SwitchSidesKey = @"SwitchSides";
@@ -126,7 +125,6 @@ SIDES
 @end
 SHEETEND
 @implementation TSDocument
-- (BOOL)sharingExists { return YES; }
 - (NSWindow *)fullSplitWindow { return window; }
 - (void)updatePreviewLayoutControls { layoutUpdates++; }
 METHODS

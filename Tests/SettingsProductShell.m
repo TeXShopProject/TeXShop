@@ -280,7 +280,7 @@ int main(int argc,char **argv){@autoreleasepool{
    NSMutableArray *lost=[NSMutableArray array];for(NSUInteger i=0;i<keys.count;i++)if(bits&(1u<<i))[lost addObject:keys[i]];
    if(lost.count<=3)[losses addObject:lost];
   }
-  NSAppearance *savedAppearance=owner.settingsController.window.appearance;BOOL savedMojave=atLeastMojave;atLeastMojave=YES;
+  NSAppearance *savedAppearance=owner.settingsController.window.appearance;
   TSColorSupport *colors=[TSColorSupport sharedInstance];NSUInteger compared=0;
   for(NSString *name in named)for(NSAppearanceName appearance in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua])for(NSArray *lost in losses){
    owner.settingsController.window.appearance=[NSAppearance appearanceNamed:appearance];BOOL dark=[appearance isEqual:NSAppearanceNameDarkAqua];
@@ -298,7 +298,7 @@ int main(int argc,char **argv){@autoreleasepool{
     compared++;
    }
   }
-  owner.settingsController.window.appearance=savedAppearance;atLeastMojave=savedMojave;
+  owner.settingsController.window.appearance=savedAppearance;
   [owner setValue:[theme mutableCopy] forKey:@"EditingColors"];[owner FillInColorWells];
   printf("PASS: %lu wells of %lu themes without one to three paired colors, in both appearances, show the colors drawn\n",(unsigned long)compared,(unsigned long)named.count);
  }

@@ -204,20 +204,6 @@ static NSString *_Nullable TSSectionLine(NSString *key, NSString *english, const
     }
 }
 
-- (void)addSectionTitle:(NSString *)title rows:(NSArray<NSView *> *)rows
-{
-    NSTextField *label = [NSTextField labelWithString:title];
-    label.font = [NSFont boldSystemFontOfSize:NSFont.smallSystemFontSize];
-    label.identifier = @"section";
-    [self.view addArrangedSubview:label];
-    for (NSView *row in rows) {
-        if ([row isKindOfClass:[NSControl class]])
-            [TSAdvancedFindOptionsForm makeSmall:(NSControl *)row];
-        [self.view addArrangedSubview:row];
-    }
-    [self spaceSectionsOf:self.view];
-}
-
 - (void)insertTitle:(NSString *)title rows:(NSArray<NSView *> *)rows
 {
     NSStackView *stack = self.view;

@@ -819,16 +819,6 @@ static void SortWords(NSMutableArray<NSString *> *words)
     }];
 }
 
-+ (NSArray<NSString *> *)learnedWordsInText:(NSString *)text
-{
-    NSSpellChecker *checker = [NSSpellChecker sharedSpellChecker];
-    NSMutableArray<NSString *> *learned = [NSMutableArray array];
-    for (NSString *w in CandidateWords(text))
-        if ([checker hasLearnedWord:w]) [learned addObject:w];
-    SortWords(learned);
-    return learned;
-}
-
 // Look up words[start...] a batch at a time, letting the main run loop handle
 // events between batches.
 + (void)lookUpWords:(NSArray<NSString *> *)words from:(NSUInteger)start learned:(NSMutableArray<NSString *> *)learned

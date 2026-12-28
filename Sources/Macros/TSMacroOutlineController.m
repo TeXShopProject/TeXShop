@@ -48,7 +48,6 @@
 #define allowOnDropOnLeaf		NO
 #define allowBetweenDrop		YES
 #define onlyAcceptDropOnRoot	NO
-#define autoSort 				NO
 
 
 // ================================================================
@@ -184,11 +183,9 @@ static TSMacroOutlineController *_sharedOutlineViewController = nil;
 		[outlineView selectRowIndexes: myIndexSet byExtendingSelection: NO];
 		}
 	
-#ifdef TSMacroOutlineViewAddedItemNotification
 	// notify that item was added -- custom notification
 	[[NSNotificationCenter defaultCenter] postNotificationName: TSMacroOutlineViewAddedItemNotification
 														object: outlineView];
-#endif
 }
 
 - (void)addNewDataArrayToSelection:(NSArray *)newChildren
@@ -212,11 +209,9 @@ static TSMacroOutlineController *_sharedOutlineViewController = nil;
 
 	[outlineView selectItems: newChildren byExtendingSelection: NO];
 
-#ifdef TSMacroOutlineViewAddedItemNotification
 	// notify that item was added -- custom notification
 	[[NSNotificationCenter defaultCenter] postNotificationName: TSMacroOutlineViewAddedItemNotification
 					object: outlineView];
-#endif
 }
 
 - (void)deleteSelection: (id)sender
@@ -230,11 +225,9 @@ static TSMacroOutlineController *_sharedOutlineViewController = nil;
 	[outlineView deselectAll:nil];
 	[outlineView reloadData];
 
-#ifdef TSMacroOutlineViewRemovedItemNotification
 	// notify that item was deleted -- custom notification
 	[[NSNotificationCenter defaultCenter] postNotificationName: TSMacroOutlineViewRemovedItemNotification
 					object: outlineView];
-#endif
 }
 
 - (void)duplicateSelection: (id)sender
@@ -249,15 +242,6 @@ static TSMacroOutlineController *_sharedOutlineViewController = nil;
 {
 	[outlineView selectAll: sender];
 }
-
-- (void)sortData: (id)sender
-{
-	NSArray *itemsToSelect = [self selectedNodes];
-	[self.rootOfTree recursiveSortChildren];
-	[outlineView reloadData];
-	[outlineView selectItems: itemsToSelect byExtendingSelection: NO];
-}
-
 
 // ================================================================
 //  NSOutlineView data source methods. (The required ones)
@@ -285,10 +269,6 @@ static TSMacroOutlineController *_sharedOutlineViewController = nil;
 {
 	id objectValue = nil;
 	// The return value from this method is used to configure the state of the items cell via setObjectValue:
-
-#ifdef DEBUG_TREE
-	NODE_INFO(@"ObjValue", item);
-#endif
 
 	if([[tableColumn identifier] isEqualToString: COLUMNID_NAME]) {
         if ([(TSMacroTreeNode*)item isSeparator]) {
@@ -503,11 +483,9 @@ static TSMacroOutlineController *_sharedOutlineViewController = nil;
 
 	[self performDropOperation:info onNode:parentNode atIndex:childIndex];
 
-#ifdef TSMacroOutlineViewAcceptedDropNotification
 	// notify that item was moved or dropped -- custom notification
 	[[NSNotificationCenter defaultCenter] postNotificationName: TSMacroOutlineViewAcceptedDropNotification
 					object: outlineView];
-#endif
 	return YES;
 }
 
