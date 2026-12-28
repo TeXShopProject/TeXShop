@@ -182,6 +182,7 @@ static void TestPatternTokens(void)
     CheckTokens(plain, @"([a\\)", @"BAD:( BAD:[a\\)"); // an escaped ) closes nothing
     CheckTokens(plain, @"([a\\\\)", @"sym:( BAD:[a\\\\)");
     CheckTokens(plain, @"([[a\\])]", @"BAD:( BAD:[[a\\])]"); // nor one in a class inside the unclosed one
+    CheckTokens(plain, @"([[:L):]", @"BAD:( BAD:[[:L):]");
     CheckTokens(plain, @"([[[a]b)c]", @"BAD:( BAD:[[[a]b)c]");
     CheckTokens(plain, @"([[a]", @"BAD:( BAD:[[a]");
     CheckTokens(plain, @"(\\p{L)|x", @"sym:( BAD:\\p{L sym:) sym:|"); // only the name is marked, the rest is read as usual
@@ -193,6 +194,9 @@ static void TestPatternTokens(void)
     CheckTokens(plain, @"(\\p{L(})", @"sym:( class:\\p{L(} sym:)"); // closed, with a wrong character in the name
     CheckTokens(plain, @"\\p{\\u004C}(a)", @"class:\\p{\\u004C} sym:( sym:)"); // valid
     TSAdvancedFindPatternScanner *extended = [[TSAdvancedFindPatternScanner alloc] initWithOptions:base | TSRegexFindAllowCommentsAndWhitespace];
+    for (NSString *valid in @[@"\\p{\\x{4C}}", @"\\p{L\\u007D", @"\\p{L\\x7D", @"\\p{L\\x{7D}", @"\\p{L\\0175"])
+        CheckTokens(plain, valid, [@"class:" stringByAppendingString:valid]);
+    CheckTokens(plain, @"(\\p{L\\})", @"sym:( BAD:\\p{L esc:\\} sym:)"); // an escaped } closes no name
     CheckTokens(plain, @"(?<n\\d>a)", @"sym:(?<n\\d> sym:)"); // closed, with a wrong character in the name
     CheckTokens(extended, @"(? #c)a", @"comment:(? #c)");
     CheckTokens(extended, @"\\p{L # note\n(a)", @"BAD:\\p{L comment:# note sym:( sym:)");

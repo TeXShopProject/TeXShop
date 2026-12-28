@@ -169,28 +169,57 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
     return i;
 }
 
-/// The place of the `close` (> or }) of the name that starts at `i`, or the end of the name when it is not closed. A
-/// `close` before the next ) still closes a name with a wrong character in it, as in \p{L(}: ICU's error says enough.
-- (NSUInteger)closeOfNameFrom:(NSUInteger)i with:(unichar)close
+/// The end of the escape at `i`, and the character it gives when it is written with its number (\u007D, \x7D, \x{7D},
+/// \0175), or 0.
+- (NSUInteger)endOfEscapeAt:(NSUInteger)i character:(uint32_t *)character
 {
-    NSUInteger end = [self endOfNameFrom:i];
-    for (NSUInteger j = end; j < _n; j++) {
+    unichar kind = [self at:i + 1];
+    BOOL braced = kind == 'x' && [self at:i + 2] == '{', octal = kind == '0';
+    NSUInteger j = MIN(i + (braced ? 3 : 2), _n);
+    NSUInteger limit = j + (braced || kind == 'U' ? 8 : kind == 'u' ? 4 : octal ? 3 : kind == 'x' ? 2 : 0);
+    *character = 0;
+    for (; j < limit && (octal ? [self at:j] >= '0' && [self at:j] <= '7' : TSIsHex([self at:j])); j++) {
         unichar c = [self at:j];
-        if (c == close)
-            return j;
+        *character = *character * (octal ? 8 : 16) + (TSIsDigit(c) ? c - '0' : (c | 0x20) - 'a' + 10);
+    }
+    return braced && [self at:j] == '}' ? j + 1 : j;
+}
+
+/// Reads the name that starts at `i` up to its `close` (> or }): YES, and `end` is after it. NO when it is not closed,
+/// and `end` is where the name ends. A `close` before the next ) still closes a name with a wrong character in it, as
+/// in \p{L(}: ICU's error says enough.
+- (BOOL)readNameFrom:(NSUInteger)i closedWith:(unichar)close end:(NSUInteger *)end
+{
+    *end = [self endOfNameFrom:i];
+    for (NSUInteger j = *end; j < _n; j++) {
+        unichar c = [self at:j];
+        if (c == close) {
+            *end = j + 1;
+            return YES;
+        }
         if (c == ')' || c == (close == '>' ? '<' : '{'))
             break;
-        if (_extended && c == '#')
+        if ([self isBackslash:c]) {
+            // ICU reads the escapes in the name of a property or a character: \p{\x{4C}} is \p{L}.
+            uint32_t character = 0;
+            NSUInteger escapeEnd = [self endOfEscapeAt:j character:&character];
+            if (character == close) {
+                *end = escapeEnd;
+                return YES;
+            }
+            j = escapeEnd - 1;
+        } else if (_extended && c == '#')
             j = [self endOfCommentAt:j];
     }
-    while (_extended && end > i && [self isPatternWhiteSpace:[self at:end - 1]])
-        end--; // the mark leaves out the spaces before a comment or the next line
-    return end;
+    while (_extended && *end > i && [self isPatternWhiteSpace:[self at:*end - 1]])
+        --*end; // the mark leaves out the spaces before a comment or the next line
+    return NO;
 }
 
 /// An unclosed [ or \Q takes in the rest of the pattern from `start`. Takes the groups that a ) in it was written to
 /// close off the open ones, as their ( is no second mistake, and returns the last of them. A ( counts only after the
-/// first ), where the class was probably to end. `classes` are the closed classes inside the unclosed one.
+/// first ), where the class was probably to end. `classes` are the closed classes and the [:…:] inside the
+/// unclosed one.
 - (nullable NSNumber *)closeGroupsInRestFrom:(NSUInteger)start literal:(BOOL)literal classes:(NSArray<NSValue *> *)classes
 {
     NSMutableIndexSet *inClasses = [NSMutableIndexSet indexSet];
@@ -298,22 +327,18 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
             end++;
         role = TSSyntaxRoleRegexBackreference;
     } else if (d == 'k' && [self at:end] == '<') {
-        NSUInteger close = [self closeOfNameFrom:end + 1 with:'>'];
-        if ([self at:close] != '>') {
-            [self add:i end:close problem:TSRegexLexerProblemUnclosedName];
-            return close;
+        if (![self readNameFrom:end + 1 closedWith:'>' end:&end]) {
+            [self add:i end:end problem:TSRegexLexerProblemUnclosedName];
+            return end;
         }
-        end = close + 1;
         role = TSSyntaxRoleRegexBackreference;
     } else if (TSIn("dDwWsSXRvV", d)) {
         role = TSSyntaxRoleRegexCharacterClass;
     } else if (TSIn("pPNx", d) && [self at:end] == '{') {
-        NSUInteger close = [self closeOfNameFrom:end + 1 with:'}'];
-        if ([self at:close] != '}') {
-            [self add:i end:close problem:TSRegexLexerProblemUnclosedBrace];
-            return close;
+        if (![self readNameFrom:end + 1 closedWith:'}' end:&end]) {
+            [self add:i end:end problem:TSRegexLexerProblemUnclosedBrace];
+            return end;
         }
-        end = close + 1;
         role = d == 'p' || d == 'P' ? TSSyntaxRoleRegexCharacterClass : TSSyntaxRoleRegexEscape;
     } else if (d == 'p' || d == 'P' || d == 'N') {
         if (d != 'N')
@@ -383,6 +408,7 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
     NSUInteger depth = 1;
     NSMutableArray<NSNumber *> *opens = [NSMutableArray arrayWithObject:@(i)]; // nested classes: [a-z&&[^aeiou]]
     NSMutableArray<NSValue *> *pairs = [NSMutableArray array];
+    NSMutableArray<NSValue *> *sets = [NSMutableArray array]; // [:alpha:]
     while (j < _n) {
         unichar c = [self at:j];
         if ([self isBackslash:c])
@@ -391,6 +417,8 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
             NSUInteger close = j + 2;
             while (close + 1 < _n && !([self at:close] == ':' && [self at:close + 1] == ']'))
                 close++;
+            if (close + 1 < _n)
+                [sets addObject:[NSValue valueWithRange:NSMakeRange(j, close + 2 - j)]];
             j = close + 2;
         } else if (c == '[') {
             depth++;
@@ -410,7 +438,7 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
         [_pairs addObjectsFromArray:pairs];
     if (depth > 0) {
         [self add:i end:_n problem:TSRegexLexerProblemUnclosedClass];
-        [self closeGroupsInRestFrom:i + 1 literal:NO classes:pairs];
+        [self closeGroupsInRestFrom:i + 1 literal:NO classes:[pairs arrayByAddingObjectsFromArray:sets]];
         return _n;
     }
     [self add:i end:j role:TSSyntaxRoleRegexCharacterClass];
@@ -462,13 +490,11 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
             end = next + 1;
         else {
             NSMutableString *name = [NSMutableString string];
-            NSUInteger close = [self closeOfNameFrom:next with:'>'];
-            if ([self at:close] != '>')
-                return [self badGroupAt:i end:close problem:TSRegexLexerProblemUnclosedName];
-            for (NSUInteger j = next; j < close; j = [self skipIgnoredFrom:j + 1 comments:YES])
+            if (![self readNameFrom:next closedWith:'>' end:&end])
+                return [self badGroupAt:i end:end problem:TSRegexLexerProblemUnclosedName];
+            for (NSUInteger j = next; j < end - 1; j = [self skipIgnoredFrom:j + 1 comments:YES])
                 [name appendString:[_s substringWithRange:NSMakeRange(j, 1)]];
             [_names addObject:name];
-            end = close + 1;
         }
     } else if (k == '~') {
         [self add:i end:end incompatibility:TSRegexOnigmoIncompatibilityAbsent];
