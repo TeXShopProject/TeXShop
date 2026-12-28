@@ -99,6 +99,7 @@ NSString *UseOutlineKey = @"UseOutline";
 
 @implementation ReopenView
 - (void)setup { self.setupRuns++; }
+- (void)searchDrawerAgain {}
 - (void)shareDocumentWithSecondView { if (self.secondPart) self.secondPart.document = self.document; }
 - (void)keepPinnedLinkPreviewThroughMove {}
 - (void)reShowEarlyWithDocument:(PDFDocument *)pdfDoc {

@@ -2240,6 +2240,8 @@ static NSString *const TSPreviewRestorationDrawerKey = @"TSPreviewDrawerOpen";
 static NSString *const TSPreviewDrawerWidthKey = @"TSPreviewDrawerWidth";
 static NSString *const TSPreviewDrawerShowsAnnotationsKey = @"TSPreviewDrawerShowsAnnotations";
 static NSString *const TSPreviewAnnotationListKey = @"TSPreviewAnnotationList";
+static NSString *const TSPreviewAnnotationSearchKey = @"TSPreviewAnnotationSearch";
+static NSString *const TSPreviewDrawerSearchKey = @"TSPreviewDrawerSearch";
 static NSString *const TSPreviewAnnotationBarShownKey = @"TSPreviewAnnotationBarShown";
 static NSString *const TSPreviewRestorationInOneWindowKey = @"TSPreviewOfSourceInOneWindow";
 
@@ -2257,6 +2259,11 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
 - (void)encodePreviewStateWithCoder:(NSCoder *)coder
 {
     MyPDFKitView *first = (MyPDFKitView *)self.myPDFKitView, *second = (MyPDFKitView *)self.myPDFKitView2;
+    // The two searches of the drawer, also while the PDF is missing or locked.
+    if (first.drawerPanes.list.search.length)
+        [coder encodeObject:first.drawerPanes.list.search forKey:TSPreviewAnnotationSearchKey];
+    if ([first drawerSearch].length)
+        [coder encodeObject:[first drawerSearch] forKey:TSPreviewDrawerSearchKey];
     if (![[first document] pageCount]) return;
     [first encodePreviewStateWithCoder:coder prefix:@"TSPreviewFirst"];
     // What the drawer shows of the outline: open entries, scroll position, divider above the search results.
@@ -2310,6 +2317,14 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     }
     if ([coder containsValueForKey:TSPreviewDrawerShowsAnnotationsKey])
         first.drawerPanes.showsAnnotations = [coder decodeBoolForKey:TSPreviewDrawerShowsAnnotationsKey];
+    // Before the place in the list of the annotations, which is one among the rows found.
+    NSString *annotationSearch = [coder decodeObjectOfClass:[NSString class] forKey:TSPreviewAnnotationSearchKey];
+    if ([annotationSearch isKindOfClass:[NSString class]])
+        first.drawerPanes.list.search = annotationSearch;
+    NSString *drawerSearch = [coder decodeObjectOfClass:[NSString class] forKey:TSPreviewDrawerSearchKey];
+    if ([drawerSearch isKindOfClass:[NSString class]])
+        first.drawerSearch = drawerSearch;
+    [first searchDrawerAgain];
 }
 
 - (BOOL)restorePreviewStateWithCoder:(NSCoder *)coder

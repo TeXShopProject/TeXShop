@@ -2081,6 +2081,7 @@ In March, 2024, an important bug surfaced in the previous routine. The routine b
         // The drawer's outline is rebuilt from the new PDF, as on every other load. Its
         // entries for the old PDF lead nowhere (#59).
         [self setupOutline];
+        [self searchDrawerAgain];
 
         aPage = [[self document] pageAtIndex: 0];
         [self goToPage: aPage];
@@ -2194,6 +2195,7 @@ In March, 2024, an important bug surfaced in the previous routine. The routine b
         [self layoutDocumentView];
     }
     [self setupOutline];
+    [self searchDrawerAgain];
         
     // WARNING: The next 9 lines of code are very fragile. Initially I used
     // NSDisableScreenUpdates until I discovered that this call is only in 10.4.3 and above
@@ -2789,6 +2791,7 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     [totalPage setIntegerValue:totalPages];
     [stotalPage setIntegerValue:totalPages];
     [totalPage1 setIntegerValue:totalPages];
+    [(self.myDocument.myPDFKitView ?: self) searchDrawerAgain];
     // The outline is read first, so that the entry for the page can be marked in it (#59).
     [self setupOutline];
     PDFView *activePart = self.myPDFWindow.activeView ?: self;
@@ -4300,13 +4303,28 @@ TeXShop supports search through the drawer in the Preview Window using sample co
     }
 }
 
+// The searches of the toolbar and Find Next. While the search of the drawer goes on, PDFKit would find
+// nothing here and end that one early: it is stopped, and made again afterwards.
+- (PDFSelection *)findString:(NSString *)string afterSelection:(PDFSelection *)selection options:(NSStringCompareOptions)options
+{
+    MyPDFKitView *drawerPart = self.myDocument.myPDFKitView ?: self;
+    BOOL drawerSearching = [[self document] isFinding];
+    if (drawerSearching)
+        [[self document] cancelFindString];
+    drawerPart.toolbarFind = YES;
+    PDFSelection *found = [[self document] findString:string fromSelection:selection withOptions:options];
+    drawerPart.toolbarFind = NO;
+    if (drawerSearching)
+        [drawerPart searchDrawerAgain];
+    return found;
+}
+
 - (void) doFindOne: (id) sender
 {
     PDFSelection                    *searchSelection;
     
-    // Koch, May 13, 2024: I strong suspect that the next two lines are irrelevant!
+    // Koch, May 13, 2024: I strong suspect that the next line is irrelevant!
     self.oneOffSearchString = [sender stringValue];
-    self.toolbarFind = YES;
     
     searchSelection = [self currentSelection];
    
@@ -4314,13 +4332,13 @@ TeXShop supports search through the drawer in the Preview Window using sample co
  
     if (flags & NSEventModifierFlagShift)
     
-        searchSelection = [[self document] findString: [sender stringValue]
-                                        fromSelection:searchSelection withOptions:(NSCaseInsensitiveSearch | NSBackwardsSearch)];
+        searchSelection = [self findString: [sender stringValue]
+                                        afterSelection:searchSelection options:(NSCaseInsensitiveSearch | NSBackwardsSearch)];
         
    else
         
-        searchSelection = [[self document] findString: [sender stringValue]
-                                              fromSelection:searchSelection withOptions:NSCaseInsensitiveSearch];
+        searchSelection = [self findString: [sender stringValue]
+                                              afterSelection:searchSelection options:NSCaseInsensitiveSearch];
     
     
     if (searchSelection != NULL)
@@ -4356,9 +4374,8 @@ TeXShop supports search through the drawer in the Preview Window using sample co
 {
     PDFSelection                    *searchSelection;
     
-    // Koch, May 13, 2024: I strong suspect that the next two lines are irrelevant!
+    // Koch, May 13, 2024: I strong suspect that the next line is irrelevant!
     self.oneOffSearchString = [sender stringValue];
-    self.toolbarFind = YES;
     
     searchSelection = [self currentSelection];
    
@@ -4366,13 +4383,13 @@ TeXShop supports search through the drawer in the Preview Window using sample co
                            
     if (flags & NSEventModifierFlagShift)
                            
-        searchSelection = [[self document] findString: [sender stringValue]
-                fromSelection:searchSelection withOptions:(NSCaseInsensitiveSearch | NSBackwardsSearch)];
+        searchSelection = [self findString: [sender stringValue]
+                afterSelection:searchSelection options:(NSCaseInsensitiveSearch | NSBackwardsSearch)];
                                
     else
                                
-        searchSelection = [[self document] findString: [sender stringValue]
-                fromSelection:searchSelection withOptions:NSCaseInsensitiveSearch];
+        searchSelection = [self findString: [sender stringValue]
+                afterSelection:searchSelection options:NSCaseInsensitiveSearch];
 
     
     if (searchSelection != NULL)
@@ -4614,7 +4631,6 @@ TeXShop supports search through the drawer in the Preview Window using sample co
 
     backwards = previewFindBackwards;
     previewFindBackwards = NO;
-    self.toolbarFind = YES;
 
     NSString *string = [self previewToolbarSearchString];
     if (!string.length || [self document] == nil)
@@ -4623,9 +4639,9 @@ TeXShop supports search through the drawer in the Preview Window using sample co
 
     searchSelection = [self currentSelection];
 
-    searchSelection = [[self document] findString:string
-                                    fromSelection:searchSelection
-                                      withOptions:backwards ? (NSCaseInsensitiveSearch | NSBackwardsSearch) : NSCaseInsensitiveSearch];
+    searchSelection = [self findString:string
+                                    afterSelection:searchSelection
+                                      options:backwards ? (NSCaseInsensitiveSearch | NSBackwardsSearch) : NSCaseInsensitiveSearch];
 
 
     if (searchSelection != NULL)
@@ -4646,9 +4662,28 @@ TeXShop supports search through the drawer in the Preview Window using sample co
 }
 
 
+// The search beside the outline, for the next launch (#122).
+- (NSString *)drawerSearch
+{
+    return _searchField.stringValue ?: @"";
+}
+
+- (void)setDrawerSearch:(NSString *)search
+{
+    _searchField.stringValue = search;
+}
+
+// Once the text of another PDF can be read: after relaunching, typesetting, or typing the password.
+// The page in view stays.
+- (void)searchDrawerAgain
+{
+    if (self.drawerSearch.length)
+        [self doFind:_searchField];
+}
+
 - (void) doFind: (id) sender
 {
-   
+    [self previewStateChanged];
     // E. Lazarr discovered that one single space crashes TeXShop; two or more are fine
     if ([[sender stringValue] isEqualToString:@" "])
       return;

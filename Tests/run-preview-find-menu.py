@@ -149,6 +149,11 @@ expect(0 <= again.find('if (searchSelection != NULL)') <
        again.find('[(MyPDFKitView *)self.myDocument.pdfKitWindow.activeView keepPinnedLinkPreviewThroughMove]') <
        again.find('[self.myDocument.pdfKitWindow.activeView goToPage: thePage]'),
        'toolbar search no longer keeps the pinned link popup on its page')
+# With nothing to search for, Find Next left the results of a search still going on in the drawer out (#122).
+for signature in ('- (void) doFindOne:', '- (void) doFindOneFullWindow:', '- (void) doFindAgain'):
+    body = method(kit, signature)
+    expect('toolbarFind' not in body and '[self findString:' in body and '[[self document] findString:' not in body,
+           f'{signature} does not go through the search that spares the one of the drawer')
 for signature in ('- (void) doFindOne:', '- (void) doFindOneFullWindow:'):
     body = method(kit, signature)
     expect('flags & NSEventModifierFlagShift' in body and 'NSBackwardsSearch' in body, f'{signature} no longer searches backward on Shift-Return')

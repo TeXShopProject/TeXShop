@@ -53,6 +53,8 @@ MUTATIONS = {
     'placing-kept': ('window', '    [NSLayoutConstraint deactivateConstraints: placing];\n', ''),
     'no-page-count': ('view', '    [totalPage setIntegerValue:totalPages];\n', ''),
     'other-part-not-adopted': ('view', '            [part adoptUnlockedDocument];\n', '            ;\n'),
+    'not-searched-again': ('view', '    [(self.myDocument.myPDFKitView ?: self) searchDrawerAgain];\n', ''),
+    'no-pdf-not-searched': ('early', '        [self searchDrawerAgain];\n', ''),
     'no-outline': ('view', '    [self setupOutline];\n    PDFView *activePart', '    PDFView *activePart'),
     'no-content-width': ('view', '    if (resizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH)\n        [self fitContentWidth];\n', ''),
     # A PDF shown when there was no PDF at first does not tell the part it was unlocked.
@@ -161,7 +163,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property BOOL oldUsed, doScroll; @property NSRect oldVisibleRect; @property NSInteger oldIndex;
 @property (weak) TestHost *myDocument;
 @property (weak) TSPreviewWindow *myPDFWindow;
-@property NSInteger contentWidthFits, outlineSetups, shownPageIndex, outlineSetupsAtPageChange;
+@property NSInteger contentWidthFits, outlineSetups, unlockedSearches, lockedSearches, shownPageIndex, outlineSetupsAtPageChange;
 - (void)moveSplitToCorrectSpot:(NSInteger)index;
 - (void)saveLocation;
 - (void)saveLocationAt:(TSPreviewPanePlace)place;
@@ -239,6 +241,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 // The copy for the bottom part of a first split (#66) is checked in run-pinned-link-preview.py.
 - (void)showCopyOfPinnedLinkPreviewOfView:(id)other {}
 - (void)setupOutline { self.outlineSetups++; }
+- (void)searchDrawerAgain { if (self.document.isLocked) self.lockedSearches++; else self.unlockedSearches++; }
 - (void)showActivePartInOutline {}
 - (void)setup { self.setupRuns++; }
 - (void)reShowEarlyWithDocument:(PDFDocument *)pdfDoc {
@@ -383,6 +386,7 @@ static void checkUnlocked(Preview p, NSString *when, NSArray<MyPDFKitView *> *pa
     for (NSTextField *field in [p.first pageCountFields])
         check(field.integerValue == count, [NSString stringWithFormat:@"%@: the toolbar shows the page count (%ld, not %ld)", when, (long)count, (long)field.integerValue]);
     check(p.first.outlineSetups == 1, [when stringByAppendingString:@": the outline is set up once"]);
+    check(p.first.unlockedSearches == 1, [when stringByAppendingString:@": the first part searches again once the text can be read"]);
     check(p.first.shownPageIndex == 0, [when stringByAppendingString:@": the page number shows the first page"]);
     // The page is marked in the outline read from the unlocked PDF, not in the outline before it (#59).
     check(p.first.outlineSetupsAtPageChange == 1, [when stringByAppendingString:@": the outline is read before the page is marked in it"]);
@@ -473,6 +477,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         // The drawer's outline is rebuilt from the new PDF (#59), and again when it is unlocked.
         check(p.first.outlineSetups == 1, [name stringByAppendingString:@": the outline is set up for the new PDF"]);
         p.first.outlineSetups = 0;
+        check(p.first.lockedSearches == 1, [name stringByAppendingString:@": the new PDF is searched"]);
         // As with the reporter's PDF, the page count could not be read while the PDF was locked.
         for (NSTextField *field in [p.first pageCountFields]) field.integerValue = 0;
         unlockIn(p, p.first, @"secret");
