@@ -2725,6 +2725,8 @@ if (self.PDFFlashFix)
         self.displaysAsBook = self.myDocument.previewDisplaysAsBook;
         self.displaysRTL = self.myDocument.previewDisplaysRTL;
     }
+    // A locked PDF has no pages to turn dark: PDFKit makes the view that shows them now.
+    [self updateDarkModeInversion];
     if (resizeOption == NEW_PDF_FIT_TO_CONTENT_WIDTH)
         [self fitContentWidth];
 }
