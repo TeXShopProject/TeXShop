@@ -23,17 +23,17 @@ methods = '\n'.join(method(signature) for signature in (
     '- (NSPoint)shownTopOfPage:', '- (void)revealCurrentPageBelowToolbar', '- (void)goToPage:(PDFPage *)page',
     '- (void)revealSelectionBelowToolbar', 'static NSRect TSSyncResultInBox(', '- (void)putSyncResult:', '- (void)scrollSelectionToVisible:',
     '- (void) tableViewSelectionDidChange:',
-    '- (NSString *)drawerSearch', '- (void)restoreDrawerSearch:', '- (void) doFind: (id) sender',
+    '- (NSString *)drawerSearch', '- (void)setDrawerSearch:', '- (void)searchDrawerAgain', '- (void) doFind: (id) sender',
     '- (void) documentDidBeginDocumentFind:', '- (void) documentDidFindMatch:'))
 if args.mutation == 'page-only':
     # The behavior up to 6.00 RC5: only the page of the result was shown.
     old = '            [self scrollSelectionToVisible: self];\n'
     assert old in methods
     methods = methods.replace(old, '')
-for name, new in (('not-searched-again', ''), ('goes-to-result', '    [self doFind:_searchField];\n    [self goToPage:[self.document pageAtIndex:0]];\n')):
+for name, new in (('not-searched-again', '        ;\n'), ('goes-to-result', '        [self doFind:_searchField];\n    [self goToPage:[self.document pageAtIndex:0]];\n')):
     if args.mutation == name:
-        assert methods.count('    [self doFind:_searchField];\n') == 1
-        methods = methods.replace('    [self doFind:_searchField];\n', new)
+        assert methods.count('        [self doFind:_searchField];\n') == 1
+        methods = methods.replace('        [self doFind:_searchField];\n', new)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
@@ -72,8 +72,8 @@ static void pump(void) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWi
 @property (nonatomic) BOOL showingSyncResult;
 @property BOOL toolbarFind;
 @property NSInteger stateChanges;
--(NSString *)drawerSearch;
--(void)restoreDrawerSearch:(NSString *)search;
+@property (copy) NSString *drawerSearch;
+-(void)searchDrawerAgain;
 -(void)keepContentWidthPlaceDuring:(void (NS_NOESCAPE ^)(void))navigation;
 -(NSMutableArray *)getSearchResults;
 @end
@@ -160,9 +160,9 @@ int main(void) { @autoreleasepool {
   v->_searchField=[[NSSearchField alloc]initWithFrame:NSMakeRect(0,0,100,22)];
   NSTableView *table=[[NSTableView alloc]initWithFrame:NSMakeRect(0,0,100,100)];
   v->_searchTable=table;
-  [v restoreDrawerSearch:@""];
+  v.drawerSearch=@"";[v searchDrawerAgain];
   check(!now.isFinding&&v->_searchResults==nil,@"without a search nothing is searched for");
-  [v restoreDrawerSearch:@"pression"];
+  v.drawerSearch=@"pression";[v searchDrawerAgain];
   for(NSInteger i=0;i<200&&(now.isFinding||v->_searchResults.count<1);i++) pump();
   check([v.drawerSearch isEqual:@"pression"]&&[v->_searchField.stringValue isEqual:@"pression"],@"the search is in its field");
   check(v->_searchResults.count==1&&[now indexForPage:[v->_searchResults.firstObject pages].firstObject]==1,[NSString stringWithFormat:@"the PDF shown now is searched (%lu results)",v->_searchResults.count]);

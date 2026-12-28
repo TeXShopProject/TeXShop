@@ -2081,6 +2081,7 @@ In March, 2024, an important bug surfaced in the previous routine. The routine b
         // The drawer's outline is rebuilt from the new PDF, as on every other load. Its
         // entries for the old PDF lead nowhere (#59).
         [self setupOutline];
+        [self searchDrawerAgain];
 
         aPage = [[self document] pageAtIndex: 0];
         [self goToPage: aPage];
@@ -2194,6 +2195,7 @@ In March, 2024, an important bug surfaced in the previous routine. The routine b
         [self layoutDocumentView];
     }
     [self setupOutline];
+    [self searchDrawerAgain];
         
     // WARNING: The next 9 lines of code are very fragile. Initially I used
     // NSDisableScreenUpdates until I discovered that this call is only in 10.4.3 and above
@@ -2789,6 +2791,7 @@ if ((atLeastHighSierra) && (! atLeastMojave) && (self.myDocument.pdfKitWindow.wi
     [totalPage setIntegerValue:totalPages];
     [stotalPage setIntegerValue:totalPages];
     [totalPage1 setIntegerValue:totalPages];
+    [(self.myDocument.myPDFKitView ?: self) searchDrawerAgain];
     // The outline is read first, so that the entry for the page can be marked in it (#59).
     [self setupOutline];
     PDFView *activePart = self.myPDFWindow.activeView ?: self;
@@ -4652,13 +4655,17 @@ TeXShop supports search through the drawer in the Preview Window using sample co
     return _searchField.stringValue ?: @"";
 }
 
-// Searched for again, as the PDF can be another one by now. The page in view stays.
-- (void)restoreDrawerSearch:(NSString *)search
+- (void)setDrawerSearch:(NSString *)search
 {
-    if (_searchField == nil || search.length == 0)
-        return;
     _searchField.stringValue = search;
-    [self doFind:_searchField];
+}
+
+// Once the text of another PDF can be read: after relaunching, typesetting, or typing the password.
+// The page in view stays.
+- (void)searchDrawerAgain
+{
+    if (self.drawerSearch.length)
+        [self doFind:_searchField];
 }
 
 - (void) doFind: (id) sender

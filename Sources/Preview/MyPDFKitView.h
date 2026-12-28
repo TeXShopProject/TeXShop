@@ -425,8 +425,9 @@
 - (void)restorePreviewRotation:(NSInteger)rotation pages:(NSDictionary<NSNumber *, NSNumber *> *)pages;
 // The state to keep for the next launch has changed.
 - (void)previewStateChanged;
-- (NSString *)drawerSearch;
-- (void)restoreDrawerSearch:(NSString *)search;
+// The search beside the outline of the drawer.
+@property (copy) NSString *drawerSearch;
+- (void)searchDrawerAgain;
 // Shows the box of the pages (Preview › Page Box), keeping the place shown at the top of the part.
 - (void)changeDisplayBoxTo:(PDFDisplayBox)box;
 // Draws the outlines of the boxes the document has on, or none (TSPreviewPageBox.h).

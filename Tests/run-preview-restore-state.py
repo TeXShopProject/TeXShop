@@ -54,9 +54,10 @@ MUTATIONS = {
     'annotation-search-not-kept': ('window', 'if (first.drawerPanes.list.search.length)', 'if (NO)'),
     'annotation-search-after-place': ('window',
         ['        first.drawerPanes.list.search = annotationSearch;\n', '    [first restorePreviewDisplayWithCoder:coder prefix:@"TSPreviewFirst"];\n'],
-        ['        ;\n', '    if (annotationSearch) first.drawerPanes.list.search = annotationSearch;\n    [first restorePreviewDisplayWithCoder:coder prefix:@"TSPreviewFirst"];\n']),
+        ['        ;\n', '    first.drawerPanes.list.search = [coder decodeObjectOfClass:[NSString class] forKey:TSPreviewAnnotationSearchKey];\n    [first restorePreviewDisplayWithCoder:coder prefix:@"TSPreviewFirst"];\n']),
     'drawer-search-not-kept': ('window', 'if ([first drawerSearch].length)', 'if (NO)'),
-    'drawer-search-not-restored': ('window', '            [one restoreDrawerSearch:drawerSearch];\n', '            ;\n'),
+    'drawer-search-not-restored': ('window', '        first.drawerSearch = drawerSearch;\n', '        ;\n'),
+    'drawer-not-searched-again': ('window', '        [one searchDrawerAgain];\n', ''),
     'annotation-bar-not-kept': ('window', 'encodeBool:self.myDocument.annotationBar.attachedWindow != nil', 'encodeBool:NO'),
     'annotation-bar-not-restored': ('window', '        [document showAnnotationBar];\n', '        ;\n'),
     # #71 follow-up: what the drawer shows of the outline after the next launch.
@@ -242,8 +243,8 @@ program = r'''
 @property (strong) TSOutlineExpansion *outlineExpansion;
 @property (strong) NSOutlineView *outlineToScroll;
 @property (strong) TestPanes *drawerPanes;
-@property (copy) NSString *drawerSearch;
-- (void)restoreDrawerSearch:(NSString *)search;
+@property (copy) NSString *drawerSearch, *searchedFor;
+- (void)searchDrawerAgain;
 @property NSInteger handlingLink, arrangements, contentWidthFits, activations, otherViewObserved;
 - (void)applyPreviewArrangement;
 - (void)becomeActiveView;
@@ -306,7 +307,7 @@ void TSContentWidthNoteDrawingDiverged(PDFDocument *document) {}
 
 @implementation MyPDFKitView
 - (void)measureContentLater {}
-- (void)restoreDrawerSearch:(NSString *)search { self.drawerSearch = search; }
+- (void)searchDrawerAgain { self.searchedFor = self.drawerSearch; }
 // As the production methods: the tool of the mouse, and the choice of one by a menu item's tag.
 - (NSInteger)mouseTool { return mouseMode; }
 - (void)changeMouseMode:(id)sender { mouseMode = [sender tag]; }
@@ -851,7 +852,7 @@ int main(void) { @autoreleasepool {
             NSData *kept = archive(^(NSKeyedArchiver *a) { [source encodeRestorableStateWithCoder:a]; });
             [target restoreStateWithCoder:unarchiver(kept)]; pump();
             check([((MyPDFKitView *)target.myPDFKitView).drawerPanes.list.restorableState isEqual:list], @"the list of the annotations gets its state back");
-            check([part.drawerPanes.list.search isEqual:@"remark"] && [part.drawerSearch isEqual:@"theorem"], @"both searches of the drawer come back");
+            check([part.drawerPanes.list.search isEqual:@"remark"] && [part.drawerSearch isEqual:@"theorem"] && [part.searchedFor isEqual:@"theorem"], @"both searches of the drawer come back");
             check(rotationThen == 90, [NSString stringWithFormat:@"after the pages are turned (%ld)", (long)rotationThen]);
             check((target.myDocument.annotationBar.attachedWindow != nil) == shown.boolValue, @"the annotation toolbar comes back as it was");
             check(!shown.boolValue || (target.myDocument.scaleWhenBarShown == before && target.myPDFKitView.scaleFactor != before), @"the toolbar is there before the magnification");

@@ -10,7 +10,7 @@ import tempfile
 from source_tree import include_args
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['legacy-reload', 'legacy-second', 'skip-last-page', 'legacy-constraints', 'unconstrained'])
+parser.add_argument('--mutation', choices=['legacy-reload', 'legacy-second', 'skip-last-page', 'legacy-constraints', 'unconstrained', 'not-searched-again'])
 parser.add_argument('--artifacts', type=Path, help='Keep the generated Objective-C and executable for cross-OS testing')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
@@ -44,6 +44,10 @@ elif args.mutation == 'skip-last-page':
     old = 'viewport.pageIndex < self.document.pageCount'
     assert methods.count(old) == 1
     methods = methods.replace(old, 'viewport.pageIndex + 1 < self.document.pageCount')
+elif args.mutation == 'not-searched-again':
+    old = '    [self setupOutline];\n    [self searchDrawerAgain];\n'
+    assert methods.count(old) == 1
+    methods = methods.replace(old, '    [self setupOutline];\n')
 program = fixture.replace('METHODS', methods.replace('MyPDFKitView *weakSelf', 'RecoveryView *weakSelf')) + r'''
 static NSString *context;
 static void check(BOOL ok, NSString *message) {
@@ -149,6 +153,7 @@ int main(void) { @autoreleasepool {
             [view reShowWithDocument:document(bytes,count.unsignedIntegerValue,rotation.integerValue)]; pump();
             sameViewport(before,view,[NSString stringWithFormat:@"reload preserves viewport with page count %@",count]);
             check(fabs(view.scaleFactor-scale.doubleValue)<.001,@"reload preserves zoom");
+            check(view.searched && view.searched==view.document,@"the search of the drawer is made again in the new PDF");
         }
         // Exercise the first reload after zooming, before and after AppKit settles.
         for (NSNumber *settle in @[@NO, @YES]) {
