@@ -49,9 +49,12 @@ NS_ASSUME_NONNULL_BEGIN
     list.showAnnotation = ^(PDFAnnotation *annotation) {
         [weakSelf showAnnotationFromList:annotation];
     };
+    // Its order and place are kept for the next launch, as the pane shown and the width of the drawer (#122).
+    list.stateChanged = ^{
+        [weakSelf previewStateChanged];
+    };
     TSPreviewDrawerPanes *panes = [[TSPreviewDrawerPanes alloc] initWithContentView:content list:list];
     panes.open = _drawer.state == NSDrawerOpenState || _drawer.state == NSDrawerOpeningState;
-    // The pane shown and the width of the drawer are kept for the next launch (#122).
     panes.shownPaneChanged = ^{
         [weakSelf previewStateChanged];
     };
