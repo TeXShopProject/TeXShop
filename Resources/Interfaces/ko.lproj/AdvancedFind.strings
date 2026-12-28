@@ -80,6 +80,7 @@
 "AdvancedFind.Mark.NothingToRepeat" = "이 앞에 반복할 항목이 없습니다.";
 "AdvancedFind.Mark.TrailingBackslash" = "끝의 \\ 뒤에 이스케이프할 문자가 없습니다.";
 "AdvancedFind.Mark.TrailingBackslashReplacement" = "끝의 \\는 아무것도 나타내지 않습니다.";
+"AdvancedFind.Mark.UnclosedBrace" = "이 {가 }로 닫히지 않았습니다.";
 "AdvancedFind.Mark.UnclosedClass" = "이 [가 ]로 닫히지 않았습니다.";
 "AdvancedFind.Mark.UnclosedComment" = "이 주석이 )로 닫히지 않았습니다.";
 "AdvancedFind.Mark.UnclosedName" = "그룹 이름이 >로 닫히지 않았습니다.";

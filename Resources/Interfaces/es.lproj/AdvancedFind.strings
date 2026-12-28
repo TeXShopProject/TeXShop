@@ -80,6 +80,7 @@
 "AdvancedFind.Mark.NothingToRepeat" = "No hay nada antes que repetir.";
 "AdvancedFind.Mark.TrailingBackslash" = "Tras la barra invertida final no hay ningún carácter.";
 "AdvancedFind.Mark.TrailingBackslashReplacement" = "La barra invertida final no produce nada.";
+"AdvancedFind.Mark.UnclosedBrace" = "Este { no se cierra con }.";
 "AdvancedFind.Mark.UnclosedClass" = "Este [ no se cierra con ].";
 "AdvancedFind.Mark.UnclosedComment" = "Este comentario no se cierra con ).";
 "AdvancedFind.Mark.UnclosedName" = "El nombre del grupo no se cierra con >.";

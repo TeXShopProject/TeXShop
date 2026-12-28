@@ -80,6 +80,7 @@
 "AdvancedFind.Mark.NothingToRepeat" = "この前に繰り返すものがありません。";
 "AdvancedFind.Mark.TrailingBackslash" = "末尾の \\ の後に文字がありません。";
 "AdvancedFind.Mark.TrailingBackslashReplacement" = "末尾の \\ は何にもなりません。";
+"AdvancedFind.Mark.UnclosedBrace" = "この { が } で閉じていません。";
 "AdvancedFind.Mark.UnclosedClass" = "この [ が ] で閉じていません。";
 "AdvancedFind.Mark.UnclosedComment" = "このコメントが ) で閉じていません。";
 "AdvancedFind.Mark.UnclosedName" = "グループ名が > で閉じていません。";
