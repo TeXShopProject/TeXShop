@@ -2259,6 +2259,11 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
 - (void)encodePreviewStateWithCoder:(NSCoder *)coder
 {
     MyPDFKitView *first = (MyPDFKitView *)self.myPDFKitView, *second = (MyPDFKitView *)self.myPDFKitView2;
+    // The two searches of the drawer, also while the PDF is missing or locked.
+    if (first.drawerPanes.list.search.length)
+        [coder encodeObject:first.drawerPanes.list.search forKey:TSPreviewAnnotationSearchKey];
+    if ([first drawerSearch].length)
+        [coder encodeObject:[first drawerSearch] forKey:TSPreviewDrawerSearchKey];
     if (![[first document] pageCount]) return;
     [first encodePreviewStateWithCoder:coder prefix:@"TSPreviewFirst"];
     // What the drawer shows of the outline: open entries, scroll position, divider above the search results.
@@ -2273,11 +2278,6 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     NSDictionary *annotationList = [first.drawerPanes.list restorableState];
     if (annotationList.count)
         [coder encodeObject:annotationList forKey:TSPreviewAnnotationListKey];
-    // The two searches of the drawer.
-    if (first.drawerPanes.list.search.length)
-        [coder encodeObject:first.drawerPanes.list.search forKey:TSPreviewAnnotationSearchKey];
-    if ([first drawerSearch].length)
-        [coder encodeObject:[first drawerSearch] forKey:TSPreviewDrawerSearchKey];
     [coder encodeBool:self.myDocument.annotationBar.attachedWindow != nil forKey:TSPreviewAnnotationBarShownKey];
     [coder encodeInteger:[first previewRotation] forKey:@"TSPreviewRotation"];
     // The pages turned one by one, by page index (#81).
@@ -2321,10 +2321,10 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     NSString *annotationSearch = [coder decodeObjectOfClass:[NSString class] forKey:TSPreviewAnnotationSearchKey];
     if ([annotationSearch isKindOfClass:[NSString class]])
         first.drawerPanes.list.search = annotationSearch;
-    // Searched for with the rest of the state, or once a locked PDF is unlocked.
     NSString *drawerSearch = [coder decodeObjectOfClass:[NSString class] forKey:TSPreviewDrawerSearchKey];
     if ([drawerSearch isKindOfClass:[NSString class]])
         first.drawerSearch = drawerSearch;
+    [first searchDrawerAgain];
 }
 
 - (BOOL)restorePreviewStateWithCoder:(NSCoder *)coder
@@ -2409,7 +2409,6 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
         // the page, which would move the scroll position that was kept. The outline of the drawer is
         // shared by the parts, and only the first part has the record of its open entries.
         [one.outlineExpansion restoreState:drawerState];
-        [one searchDrawerAgain];
     });
     return YES;
 }

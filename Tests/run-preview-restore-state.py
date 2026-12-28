@@ -55,9 +55,10 @@ MUTATIONS = {
     'annotation-search-after-place': ('window',
         ['        first.drawerPanes.list.search = annotationSearch;\n', '    [first restorePreviewDisplayWithCoder:coder prefix:@"TSPreviewFirst"];\n'],
         ['        ;\n', '    first.drawerPanes.list.search = [coder decodeObjectOfClass:[NSString class] forKey:TSPreviewAnnotationSearchKey];\n    [first restorePreviewDisplayWithCoder:coder prefix:@"TSPreviewFirst"];\n']),
+    'searches-need-pdf': ('window', '    // The two searches of the drawer, also', '    if (![[first document] pageCount]) return;\n    // The two searches of the drawer, also'),
     'drawer-search-not-kept': ('window', 'if ([first drawerSearch].length)', 'if (NO)'),
     'drawer-search-not-restored': ('window', '        first.drawerSearch = drawerSearch;\n', '        ;\n'),
-    'drawer-not-searched-again': ('window', '        [one searchDrawerAgain];\n', ''),
+    'drawer-not-searched-again': ('window', '    [first searchDrawerAgain];\n', ''),
     'annotation-bar-not-kept': ('window', 'encodeBool:self.myDocument.annotationBar.attachedWindow != nil', 'encodeBool:NO'),
     'annotation-bar-not-restored': ('window', '        [document showAnnotationBar];\n', '        ;\n'),
     # #71 follow-up: what the drawer shows of the outline after the next launch.
@@ -681,6 +682,14 @@ int main(void) { @autoreleasepool {
         TestWindow *empty = preview(nil);
         NSData *none = archive(^(NSKeyedArchiver *a) { [empty encodePreviewStateWithCoder:a]; });
         check(![unarchiver(none) containsValueForKey:@"TSPreviewFirstPageStyle"], @"a Preview without a PDF keeps nothing");
+        // Only the searches of the drawer, which wait there for a PDF (#122).
+        MyPDFKitView *waiting = (MyPDFKitView *)empty.myPDFKitView;
+        waiting.drawerPanes = [TestPanes new]; waiting.drawerPanes.list.search = @"remark"; waiting.drawerSearch = @"theorem";
+        none = archive(^(NSKeyedArchiver *a) { [empty encodePreviewStateWithCoder:a]; });
+        TestWindow *later = preview(pdf);
+        MyPDFKitView *found = (MyPDFKitView *)later.myPDFKitView; found.drawerPanes = [TestPanes new];
+        [later restoreDrawerContentsWithCoder:unarchiver(none)]; [later restorePreviewStateWithCoder:unarchiver(none)]; pump();
+        check([found.drawerPanes.list.search isEqual:@"remark"] && [found.searchedFor isEqual:@"theorem"], @"but the searches of the drawer, for when the PDF is back");
     }
 
     {   // The pages turned by the user come back turned, and the place on them with them. With all pages

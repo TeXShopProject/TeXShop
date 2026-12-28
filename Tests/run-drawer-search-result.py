@@ -2,7 +2,7 @@
 """Check that choosing a search result in the Preview drawer brings the result into view,
 also when it is lower on the page already shown, with the production methods in hidden
 PDFKit views. Check also that the search put back on the next launch searches the PDF shown then,
-and leaves the page in view."""
+and leaves the page in view, and that a search of the toolbar meanwhile spoils neither of the two."""
 import argparse
 import os
 from pathlib import Path
@@ -11,7 +11,7 @@ import tempfile
 from source_tree import include_args
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['page-only', 'not-searched-again', 'goes-to-result'])
+parser.add_argument('--mutation', choices=['page-only', 'not-searched-again', 'goes-to-result', 'not-stopped', 'given-up', 'other-part-flag'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
@@ -24,12 +24,19 @@ methods = '\n'.join(method(signature) for signature in (
     '- (void)revealSelectionBelowToolbar', 'static NSRect TSSyncResultInBox(', '- (void)putSyncResult:', '- (void)scrollSelectionToVisible:',
     '- (void) tableViewSelectionDidChange:',
     '- (NSString *)drawerSearch', '- (void)setDrawerSearch:', '- (void)searchDrawerAgain', '- (void) doFind: (id) sender',
-    '- (void) documentDidBeginDocumentFind:', '- (void) documentDidFindMatch:'))
+    '- (void) documentDidBeginDocumentFind:', '- (void) documentDidFindMatch:',
+    '- (PDFSelection *)findString:(NSString *)string afterSelection:')).replace('MyPDFKitView *drawerPart', 'PreviewView *drawerPart')
 if args.mutation == 'page-only':
     # The behavior up to 6.00 RC5: only the page of the result was shown.
     old = '            [self scrollSelectionToVisible: self];\n'
     assert old in methods
     methods = methods.replace(old, '')
+for name, old, new in (('not-stopped', '        [[self document] cancelFindString];\n    drawerPart.', '        ;\n    drawerPart.'),
+                       ('given-up', '        [drawerPart searchDrawerAgain];\n', '        ;\n'),
+                       ('other-part-flag', 'drawerPart.toolbarFind = YES', 'self.toolbarFind = YES')):
+    if args.mutation == name:
+        assert methods.count(old) == 1
+        methods = methods.replace(old, new)
 for name, new in (('not-searched-again', '        ;\n'), ('goes-to-result', '        [self doFind:_searchField];\n    [self goToPage:[self.document pageAtIndex:0]];\n')):
     if args.mutation == name:
         assert methods.count('        [self doFind:_searchField];\n') == 1
@@ -65,7 +72,7 @@ static void pump(void) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWi
 @end
 @interface FakeWindow:NSObject @property (weak) PDFView *activeView; @end
 @implementation FakeWindow @end
-@interface FakeDocument:NSObject @property (weak) PreviewView *topView; @property FakeWindow *pdfKitWindow; @end
+@interface FakeDocument:NSObject @property (weak) PreviewView *topView, *myPDFKitView; @property FakeWindow *pdfKitWindow; @end
 @implementation FakeDocument @end
 @interface PreviewView:PDFView { NSInteger pageStyle, resizeOption; BOOL protectFind; NSProgressIndicator *_searchProgress; @public NSSearchField *_searchField; NSTableView *_searchTable; NSMutableArray *_searchResults; }
 @property (weak) FakeDocument *myDocument;
@@ -74,6 +81,7 @@ static void pump(void) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWi
 @property NSInteger stateChanges;
 @property (copy) NSString *drawerSearch;
 -(void)searchDrawerAgain;
+-(PDFSelection *)findString:(NSString *)string afterSelection:(PDFSelection *)selection options:(NSStringCompareOptions)options;
 -(void)keepContentWidthPlaceDuring:(void (NS_NOESCAPE ^)(void))navigation;
 -(NSMutableArray *)getSearchResults;
 @end
@@ -169,6 +177,28 @@ int main(void) { @autoreleasepool {
   check(NSEqualRects(clipOf(v).bounds,place)&&v.currentSelection==nil,@"the place in view stays");
   check(v.stateChanges>0,@"a search renews the state kept");
   v.document=nil;[w close];
+ }
+ // Find Next, in either part of a split, while the drawer searches a long PDF.
+ for(NSNumber *other in @[@NO,@YES]) {
+  context=[NSString stringWithFormat:@"meanwhile, other part=%@",other];
+  PDFDocument *six=makePDF(), *length=[PDFDocument new];
+  for(NSInteger i=0;i<300;i++) [length insertPage:[[six pageAtIndex:i%3] copy] atIndex:i];
+  PDFDocument *now=[[PDFDocument alloc]initWithData:length.dataRepresentation];
+  PreviewView *v=[[PreviewView alloc]initWithFrame:NSMakeRect(0,0,500,500)], *second=[[PreviewView alloc]initWithFrame:NSMakeRect(0,0,500,500)];
+  FakeDocument *document=[FakeDocument new];document.topView=document.myPDFKitView=v;v.myDocument=second.myDocument=document;
+  v.document=second.document=now;now.delegate=(id)v;
+  id began=[NSNotificationCenter.defaultCenter addObserverForName:PDFDocumentDidBeginFindNotification object:now queue:nil usingBlock:^(NSNotification *n){ [v documentDidBeginDocumentFind:n]; }];
+  v->_searchField=[[NSSearchField alloc]initWithFrame:NSMakeRect(0,0,100,22)];
+  v.drawerSearch=@"pression";[v searchDrawerAgain];
+  for(NSInteger i=0;i<200&&v->_searchResults.count<1;i++) [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.001]];
+  check(now.isFinding,@"Fixture: the drawer is still searching");
+  PreviewView *part=other.boolValue?second:v;
+  check([part findString:@"pression" afterSelection:nil options:NSCaseInsensitiveSearch]!=nil,@"Find Next finds");
+  for(NSInteger i=0;i<1000&&now.isFinding;i++) pump();
+  check(v->_searchResults.count==300,[NSString stringWithFormat:@"the drawer gets all its results (%lu)",v->_searchResults.count]);
+  [part findString:@"pression" afterSelection:nil options:NSCaseInsensitiveSearch];pump();
+  check(v->_searchResults.count==300,[NSString stringWithFormat:@"and keeps them through another Find Next (%lu)",v->_searchResults.count]);
+  [NSNotificationCenter.defaultCenter removeObserver:began];
  }
  check(checked==12,@"all results in all modes were checked");
  puts("PASS: a search result chosen in the drawer comes into view, on the page shown and on another page, in single and two-page, continuous and not");
