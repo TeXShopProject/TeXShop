@@ -174,31 +174,36 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
 - (NSUInteger)closeOfNameFrom:(NSUInteger)i with:(unichar)close
 {
     NSUInteger end = [self endOfNameFrom:i];
-    while (_extended && [self at:end] == '#')
-        end = [self endOfNameFrom:[self endOfCommentAt:end]];
     for (NSUInteger j = end; j < _n; j++) {
         unichar c = [self at:j];
         if (c == close)
             return j;
-        if (c == ')' || c == (close == '>' ? '<' : '{') || [self isBackslash:c])
+        if (c == ')' || c == (close == '>' ? '<' : '{'))
             break;
+        if (_extended && c == '#')
+            j = [self endOfCommentAt:j];
     }
+    while (_extended && end > i && [self isPatternWhiteSpace:[self at:end - 1]])
+        end--; // the mark leaves out the spaces before a comment or the next line
     return end;
 }
 
 /// An unclosed [ or \Q takes in the rest of the pattern from `start`. Takes the groups that a ) in it was written to
 /// close off the open ones, as their ( is no second mistake, and returns the last of them. A ( counts only after the
-/// first ), where the class was probably to end.
-- (nullable NSNumber *)closeGroupsInRestFrom:(NSUInteger)start literal:(BOOL)literal
+/// first ), where the class was probably to end. `classes` are the closed classes inside the unclosed one.
+- (nullable NSNumber *)closeGroupsInRestFrom:(NSUInteger)start literal:(BOOL)literal classes:(NSArray<NSValue *> *)classes
 {
+    NSMutableIndexSet *inClasses = [NSMutableIndexSet indexSet];
+    for (NSValue *range in classes)
+        [inClasses addIndexesInRange:range.rangeValue];
     NSNumber *last = nil;
     NSUInteger depth = 0;
     for (NSUInteger j = start; j < _n && _openGroups.count > 0; j++) {
         unichar c = [self at:j];
         if (!literal && [self isBackslash:c])
             j++;
-        else if (!literal && c == '[' && _lastClosingBracket != NSNotFound && _lastClosingBracket > j)
-            j = [self find:']' from:j + 1];
+        else if ([inClasses containsIndex:j])
+            continue;
         else if (c == '(' && last)
             depth++;
         else if (c == ')' && depth > 0)
@@ -341,7 +346,7 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
             return j + 2;
         }
         // Without \E, one of the groups that a ) in the text was to close keeps the mark: the \Q itself is valid.
-        NSNumber *open = [self closeGroupsInRestFrom:end literal:YES];
+        NSNumber *open = [self closeGroupsInRestFrom:end literal:YES classes:@[]];
         if (open) {
             [_openGroups addObject:open];
             [_openExtended addObject:@(_extended)];
@@ -405,7 +410,7 @@ static BOOL TSIn(const char *set, unichar c) { return c > 0 && c < 128 && strchr
         [_pairs addObjectsFromArray:pairs];
     if (depth > 0) {
         [self add:i end:_n problem:TSRegexLexerProblemUnclosedClass];
-        [self closeGroupsInRestFrom:i + 1 literal:NO];
+        [self closeGroupsInRestFrom:i + 1 literal:NO classes:pairs];
         return _n;
     }
     [self add:i end:j role:TSSyntaxRoleRegexCharacterClass];

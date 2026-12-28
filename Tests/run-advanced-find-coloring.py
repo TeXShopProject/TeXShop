@@ -52,11 +52,12 @@ MUTATIONS = {
     'U+2028 does not end a comment': ('TSRegexPatternLexer.m', ' && [self at:j] != 0x2028)', ')'),
     # One mistake is one mark
     'a group of an unknown kind stays unopened': ('TSRegexPatternLexer.m', '    [self openGroupAt:i];\n    _canRepeat = YES; // no second', '    _canRepeat = YES; // no second'),
-    'an unclosed class leaves its group open': ('TSRegexPatternLexer.m', '        [self closeGroupsInRestFrom:i + 1 literal:NO];\n        return _n;\n    }\n    [self add:i end:j', '        return _n;\n    }\n    [self add:i end:j'),
+    'an unclosed class leaves its group open': ('TSRegexPatternLexer.m', '        [self closeGroupsInRestFrom:i + 1 literal:NO classes:pairs];\n        return _n;\n    }\n    [self add:i end:j', '        return _n;\n    }\n    [self add:i end:j'),
     'a pair of braces in another counts twice': ('TSAdvancedFindFieldScanners.m', '                openBraces++;\n        } else', '                openBraces = 1;\n        } else'),
     'an escaped ) in an unclosed class closes a group': ('TSRegexPatternLexer.m', '        if (!literal && [self isBackslash:c])\n            j++;\n        else if', '        if'),
-    'an unclosed \\Q leaves all its groups marked': ('TSRegexPatternLexer.m', '[self closeGroupsInRestFrom:end literal:YES]', 'nil'),
+    'an unclosed \\Q leaves all its groups marked': ('TSRegexPatternLexer.m', '[self closeGroupsInRestFrom:end literal:YES classes:@[]]', 'nil'),
     'an unclosed name takes in the rest': ('TSRegexPatternLexer.m', "        if (c == ')' || c == (close", "        if (c == (close"),
+    'a ) in a class inside an unclosed class closes a group': ('TSRegexPatternLexer.m', '        else if ([inClasses containsIndex:j])', '        else if (NO)'),
     'spaces in the opening of a group are not skipped': ('TSRegexPatternLexer.m', '    while (_extended && i < _n) {', '    while (NO) {'),
     # The coloring itself
     'quantifiers are text': ('TSRegexPatternLexer.m', '        [self add:i end:end role:TSSyntaxRoleRegexQuantifier];', '        [self add:i end:end role:TSSyntaxRoleNone];'),
