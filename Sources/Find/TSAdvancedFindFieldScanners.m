@@ -21,6 +21,8 @@ static NSString *TSProblemMessage(TSRegexLexerProblem problem)
             return TSLocalized(@"AdvancedFind.Mark.UnclosedName", @"The group name is not closed with >.");
         case TSRegexLexerProblemUnclosedClass:
             return TSLocalized(@"AdvancedFind.Mark.UnclosedClass", @"This [ is not closed with ].");
+        case TSRegexLexerProblemUnclosedBrace:
+            return TSLocalized(@"AdvancedFind.Mark.UnclosedBrace", @"This { is not closed with }.");
         case TSRegexLexerProblemUnclosedComment:
             return TSLocalized(@"AdvancedFind.Mark.UnclosedComment", @"This comment is not closed with ).");
         case TSRegexLexerProblemBadGroup:
@@ -75,17 +77,20 @@ static NSString *TSProblemMessage(TSRegexLexerProblem problem)
 {
     TSRegexPatternLexer *lexer = [self lexerOfString:string];
     NSMutableArray<TSSyntaxDiagnostic *> *diagnostics = [NSMutableArray array];
-    BOOL braceOpen = NO; // a { by itself is marked, and the } that closes it is the same place: {picture} is one
+    NSUInteger openBraces = 0; // a { by itself is marked, and the } that closes it is the same place: {picture} is one
     for (NSUInteger i = 0; i < lexer.numberOfTokens; i++) {
         TSRegexLexerToken token = [lexer tokenAtIndex:i];
         if (token.role == TSSyntaxRoleInvalid && token.problem == TSRegexLexerProblemLiteralBrace) {
             BOOL closes = [string characterAtIndex:token.range.location] == '}';
-            if (closes && braceOpen) {
-                braceOpen = NO;
+            if (closes && openBraces > 0) {
+                openBraces--;
                 continue;
             }
-            braceOpen = !closes;
-        }
+            if (!closes)
+                openBraces++;
+        } else if (token.problem == TSRegexLexerProblemUnclosedBrace
+                   || (token.problem == TSRegexLexerProblemBadGroup && [string characterAtIndex:NSMaxRange(token.range) - 1] == '{'))
+            openBraces++; // \p{…( and (?{…}: the mark takes in the {
         NSString *message = token.role == TSSyntaxRoleRegexIncompatible
             ? [TSRegexFindPattern onigmoIncompatibilityOfKind:(TSRegexOnigmoIncompatibilityKind)token.incompatibility].fieldMessage
             : token.role == TSSyntaxRoleInvalid ? TSProblemMessage(token.problem) : @"";

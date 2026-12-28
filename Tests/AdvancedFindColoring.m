@@ -158,7 +158,7 @@ static void TestPatternTokens(void)
     CheckTokens(plain, @"a\\", @"BAD:\\");
     CheckTokens(plain, @"[[:alpha:]\\]]x", @"class:[[:alpha:]\\]]");
     CheckTokens(plain, @"あ+い*", @"quant:+ quant:*");
-    CheckTokens(plain, @"\\つ(?ぢ)", @"esc:\\つ BAD:(?ぢ BAD:)"); // U+3064 and U+3062 must not be read as the letters d and b
+    CheckTokens(plain, @"\\つ(?ぢ)", @"esc:\\つ BAD:(?ぢ sym:)"); // U+3064 and U+3062 must not be read as the letters d and b
     CheckTokens(plain, @"\\Qa.b\\E.", @"esc:\\Q esc:\\E class:.");
     CheckTokens(plain, @"😀+", @"quant:+");
     CheckTokens([[TSAdvancedFindPatternScanner alloc] initWithOptions:base | TSRegexFindYenIsBackslash], @"¥d+", @"class:¥d quant:+");
@@ -169,6 +169,48 @@ static void TestPatternTokens(void)
     NSArray<TSSyntaxDiagnostic *> *marks = [plain diagnosticsInString:@"(a"];
     Check(marks.count == 1 && [marks.firstObject.message isEqualToString:TSAdvancedFindLocalized(@"AdvancedFind.Mark.UnclosedParen", @"This group is not closed.")],
           @"an open group has its message");
+    // One mistake is one mark: the ) of a group of an unknown kind closes it, and a ) that an unclosed [ or name takes
+    // in does not leave its group open.
+    CheckTokens(plain, @"(?*a|b)c", @"BAD:(?* sym:| sym:)");
+    CheckTokens(plain, @"(?*a", @"BAD:(?*");
+    CheckTokens(plain, @"((?*a)b", @"BAD:( BAD:(?* sym:)");
+    CheckTokens(plain, @"(?*a))", @"BAD:(?* sym:) BAD:)");
+    CheckTokens(plain, @"(?(1)a|b)", @"BAD:(? sym:( sym:) sym:| sym:)");
+    CheckTokens(plain, @"([a-z)", @"sym:( BAD:[a-z)");
+    CheckTokens(plain, @"(([a-z)", @"BAD:( sym:( BAD:[a-z)");
+    CheckTokens(plain, @"([a-z", @"BAD:( BAD:[a-z");
+    CheckTokens(plain, @"([a\\)", @"BAD:( BAD:[a\\)"); // an escaped ) closes nothing
+    CheckTokens(plain, @"([a\\\\)", @"sym:( BAD:[a\\\\)");
+    CheckTokens(plain, @"([[a\\])]", @"BAD:( BAD:[[a\\])]"); // nor one in a class inside the unclosed one
+    CheckTokens(plain, @"([[:L):]", @"BAD:( BAD:[[:L):]");
+    CheckTokens(plain, @"([[[a]b)c]", @"BAD:( BAD:[[[a]b)c]");
+    CheckTokens(plain, @"([[a]", @"BAD:( BAD:[[a]");
+    CheckTokens(plain, @"(\\p{L)|x", @"sym:( BAD:\\p{L sym:) sym:|"); // only the name is marked, the rest is read as usual
+    CheckTokens(plain, @"(a\\k<n)", @"sym:( BAD:\\k<n sym:)");
+    CheckTokens(plain, @"(a(?<n)", @"BAD:( BAD:(?<n sym:)");
+    CheckTokens(plain, @"((?<n)|a)>", @"sym:( BAD:(?<n sym:) sym:| sym:)"); // a > after the ) closes no name
+    CheckTokens(plain, @"((a\\Qb)|c)", @"BAD:( sym:( esc:\\Q"); // \Q is valid: one of the groups it leaves open is marked
+    CheckTokens(plain, @"(?i((abc)", @"BAD:(?i sym:( sym:( sym:)");
+    CheckTokens(plain, @"(\\p{L(})", @"sym:( class:\\p{L(} sym:)"); // closed, with a wrong character in the name
+    CheckTokens(plain, @"\\p{\\u004C}(a)", @"class:\\p{\\u004C} sym:( sym:)"); // valid
+    TSAdvancedFindPatternScanner *extended = [[TSAdvancedFindPatternScanner alloc] initWithOptions:base | TSRegexFindAllowCommentsAndWhitespace];
+    for (NSString *valid in @[@"\\p{\\x{4C}}", @"\\p{L\\u007D", @"\\p{L\\x7D", @"\\p{L\\x{7D}", @"\\p{L\\0175"])
+        CheckTokens(plain, valid, [@"class:" stringByAppendingString:valid]);
+    CheckTokens(plain, @"(\\p{L\\})", @"sym:( BAD:\\p{L esc:\\} sym:)"); // an escaped } closes no name
+    CheckTokens(plain, @"(?<n\\d>a)", @"sym:(?<n\\d> sym:)"); // closed, with a wrong character in the name
+    CheckTokens(extended, @"(? #c)a", @"comment:(? #c)");
+    CheckTokens(extended, @"\\p{L # note\n(a)", @"BAD:\\p{L comment:# note sym:( sym:)");
+    CheckTokens(extended, @"\\p{L(a# }\n)", @"BAD:\\p{L sym:( comment:# } sym:)");
+    CheckTokens(plain, @"(?😀a)", @"BAD:(?😀 sym:)");
+    CheckTokens(plain, @"(?d)a", @"sym:(?d)");
+    CheckTokens(plain, @"a***", @"quant:* BAD:**");
+    CheckTokens([[TSAdvancedFindPatternScanner alloc] initWithOptions:base | TSRegexFindYenIsBackslash], @"([a¥)", @"BAD:( BAD:[a¥)");
+    CheckTokens(plain, @"(?¥(a))", @"BAD:(?¥ sym:( sym:) sym:)");
+    Check([[plain diagnosticsInString:@"\\p{L"].firstObject.message isEqualToString:TSAdvancedFindLocalized(@"AdvancedFind.Mark.UnclosedBrace", @"This { is not closed with }.")],
+          @"an unclosed \\p{ has its message");
+    for (NSString *one in @[@"(?*アルデヒド|ケトン)基", @"(?P<n>a)", @"(?'n'a)", @"(?*a)+", @"(?**a)", @"(?*", @"(?", @"(?[a)]b)", @"(?\\)a)", @"(?{a})",
+                            @"([a-z)", @"([a(b)", @"([a[)", @"(a\\k<n)", @"((?<n)|a)", @"(\\g<n)", @"((\\p{L)|x)", @"((\\x{3042)|a)", @"(\\N{DIGIT ONE)", @"(\\p{L)a}", @"((a\\Qb)|c)", @"(?(", @"(?(1", @"(?\\", @"(?[a", @"**"])
+        Check([plain diagnosticsInString:one].count == 1, [NSString stringWithFormat:@"%@ is one mark (%lu)", one, (unsigned long)[plain diagnosticsInString:one].count]);
 }
 
 static void TestReplacementTokens(void)
@@ -253,6 +295,10 @@ static void TestPairsAndNames(void)
         {@"(?x:#(?<fake>b)\n)(?<real>a)", NO, @[@"real"]},
         {@"(?x:#(?<fake>b)\n)(?<real>a)", YES, @[@"real"]},
         {@"(a(?x)) #(?<after>b)", NO, @[@"after"]},  // (?x) ends with its group
+        {@"((?x)(? -x)#(?<spaced>a))", NO, @[@"spaced"]}, // spaces and comments inside the opening of a group
+        {@"((?x)(?d-x)#(?<d>a))", NO, @[@"d"]},
+        {@"((?x)( ? # c)(?i#c\n-x)#(?<commented>a))", NO, @[@"commented"]},
+        {@"( ?< na #c\nme >#\na)", YES, @[@"name"]},
         {@"(?x-x)#(?<last>a)", YES, @[@"last"]},       // the last x of the flags counts
         {[NSString stringWithFormat:@"#comment%@(?<real>a)", ls], YES, @[@"real"]},
         {[NSString stringWithFormat:@"#comment%@(?<real>a)", nel], YES, @[@"real"]},
@@ -322,6 +368,7 @@ static void TestDifferences(void)
     // A pair of braces by themselves is one place for the message line: {picture} is not "1 more".
     Check([scanner diagnosticsInString:@"{picture}"].count == 1, @"{picture} is one mark");
     Check([scanner diagnosticsInString:@"\\begin{a}\\end{a}"].count == 2, @"two pairs of braces are two marks");
+    Check([scanner diagnosticsInString:@"{a{b}c}"].count == 2, @"a pair of braces in another is two marks");
     Check([scanner diagnosticsInString:@"a}b{"].count == 2, @"a } before a { closes nothing: two marks");
 }
 
@@ -1549,7 +1596,7 @@ static void TestMessagesFit(NSString *language)
     TSAdvancedFindPanelController *panel = [[TSAdvancedFindPanelController alloc] initWithFindController:MakeController()];
     [panel.window setContentSize:panel.window.contentMinSize];
     NSMutableArray<NSString *> *messages = [NSMutableArray array];
-    for (NSString *pattern in @[@"a)", @"(a", @"a\\", @"(?<a", @"[a", @"(?#a", @"(?Q)", @"*", @"a}"])
+    for (NSString *pattern in @[@"a)", @"(a", @"a\\", @"(?<a", @"[a", @"\\p{L", @"(?#a", @"(?Q)", @"*", @"a}"])
         for (TSSyntaxDiagnostic *diagnostic in [[[TSAdvancedFindPatternScanner alloc] initWithOptions:TSRegexFindRegularExpression] diagnosticsInString:pattern])
             [messages addObject:diagnostic.message];
     for (TSRegexOnigmoIncompatibility *entry in TSRegexFindPattern.onigmoIncompatibilities)
@@ -1559,7 +1606,7 @@ static void TestMessagesFit(NSString *language)
     for (TSSyntaxDiagnostic *diagnostic in [[[TSAdvancedFindReplacementScanner alloc] initWithSyntax:TSRegexReplacementSyntaxOgreKit options:TSRegexFindRegularExpression pattern:one]
                                             diagnosticsInString:@"\\9\\g<section>\\"])
         [messages addObject:diagnostic.message];
-    Check([NSSet setWithArray:messages].count == 8 + 7 + 3, [NSString stringWithFormat:@"%lu different messages", (unsigned long)[NSSet setWithArray:messages].count]);
+    Check([NSSet setWithArray:messages].count == 9 + 7 + 3, [NSString stringWithFormat:@"%lu different messages", (unsigned long)[NSSet setWithArray:messages].count]);
     NSTextField *status = panel.statusField;
     for (NSString *message in messages) {
         status.stringValue = message;

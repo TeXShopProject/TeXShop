@@ -80,6 +80,7 @@
 "AdvancedFind.Mark.NothingToRepeat" = "Il n’y a rien à répéter avant ceci.";
 "AdvancedFind.Mark.TrailingBackslash" = "Une barre oblique inverse finale n’échappe rien.";
 "AdvancedFind.Mark.TrailingBackslashReplacement" = "Une barre oblique inverse finale ne donne rien.";
+"AdvancedFind.Mark.UnclosedBrace" = "Ce { n’est pas fermé par }.";
 "AdvancedFind.Mark.UnclosedClass" = "Ce [ n’est pas fermé par ].";
 "AdvancedFind.Mark.UnclosedComment" = "Ce commentaire n’est pas fermé par ).";
 "AdvancedFind.Mark.UnclosedName" = "Le nom du groupe n’est pas fermé par >.";

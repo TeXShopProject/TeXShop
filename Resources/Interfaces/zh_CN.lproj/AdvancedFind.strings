@@ -80,6 +80,7 @@
 "AdvancedFind.Mark.NothingToRepeat" = "此处前面没有可重复的内容。";
 "AdvancedFind.Mark.TrailingBackslash" = "末尾的 \\ 后面没有要转义的字符。";
 "AdvancedFind.Mark.TrailingBackslashReplacement" = "末尾的 \\ 不产生任何内容。";
+"AdvancedFind.Mark.UnclosedBrace" = "此 { 未用 } 闭合。";
 "AdvancedFind.Mark.UnclosedClass" = "此 [ 未用 ] 闭合。";
 "AdvancedFind.Mark.UnclosedComment" = "此注释未用 ) 闭合。";
 "AdvancedFind.Mark.UnclosedName" = "分组名称未用 > 闭合。";
