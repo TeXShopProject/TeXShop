@@ -50,6 +50,15 @@ MUTATIONS = {
     'annotation-list-before-turning': ('window',
         ['        [first.drawerPanes.list restoreState:annotationList];\n', '    // The pages turned as they were, before any place on them is put back.\n'],
         ['        ;\n', '    [first.drawerPanes.list restoreState:[coder decodeObjectOfClasses:[NSSet setWithObjects:[NSDictionary class], [NSString class], [NSNumber class], nil] forKey:TSPreviewAnnotationListKey]];\n']),
+    # The searches of the drawer.
+    'annotation-search-not-kept': ('window', 'if (first.drawerPanes.list.search.length)', 'if (NO)'),
+    'annotation-search-after-place': ('window',
+        ['        first.drawerPanes.list.search = annotationSearch;\n', '    [first restorePreviewDisplayWithCoder:coder prefix:@"TSPreviewFirst"];\n'],
+        ['        ;\n', '    first.drawerPanes.list.search = [coder decodeObjectOfClass:[NSString class] forKey:TSPreviewAnnotationSearchKey];\n    [first restorePreviewDisplayWithCoder:coder prefix:@"TSPreviewFirst"];\n']),
+    'searches-need-pdf': ('window', '    // The two searches of the drawer, also', '    if (![[first document] pageCount]) return;\n    // The two searches of the drawer, also'),
+    'drawer-search-not-kept': ('window', 'if ([first drawerSearch].length)', 'if (NO)'),
+    'drawer-search-not-restored': ('window', '        first.drawerSearch = drawerSearch;\n', '        ;\n'),
+    'drawer-not-searched-again': ('window', '    [first searchDrawerAgain];\n', ''),
     'annotation-bar-not-kept': ('window', 'encodeBool:self.myDocument.annotationBar.attachedWindow != nil', 'encodeBool:NO'),
     'annotation-bar-not-restored': ('window', '        [document showAnnotationBar];\n', '        ;\n'),
     # #71 follow-up: what the drawer shows of the outline after the next launch.
@@ -193,9 +202,12 @@ program = r'''
 @interface TestList : NSObject
 @property (copy) NSDictionary *restorableState;
 @property (copy) void (^restored)(void);
+@property (nonatomic, copy) NSString *search;
 - (void)restoreState:(NSDictionary *)state;
 @end
 @implementation TestList
+// As the list does: a search gives up the place that is waited for.
+- (void)setSearch:(NSString *)search { _search = [search copy]; self.restorableState = nil; }
 - (void)restoreState:(NSDictionary *)state { self.restorableState = state; if (self.restored) self.restored(); }
 @end
 @interface TestPanes : NSObject
@@ -232,6 +244,8 @@ program = r'''
 @property (strong) TSOutlineExpansion *outlineExpansion;
 @property (strong) NSOutlineView *outlineToScroll;
 @property (strong) TestPanes *drawerPanes;
+@property (copy) NSString *drawerSearch, *searchedFor;
+- (void)searchDrawerAgain;
 @property NSInteger handlingLink, arrangements, contentWidthFits, activations, otherViewObserved;
 - (void)applyPreviewArrangement;
 - (void)becomeActiveView;
@@ -294,6 +308,7 @@ void TSContentWidthNoteDrawingDiverged(PDFDocument *document) {}
 
 @implementation MyPDFKitView
 - (void)measureContentLater {}
+- (void)searchDrawerAgain { self.searchedFor = self.drawerSearch; }
 // As the production methods: the tool of the mouse, and the choice of one by a menu item's tag.
 - (NSInteger)mouseTool { return mouseMode; }
 - (void)changeMouseMode:(id)sender { mouseMode = [sender tag]; }
@@ -667,6 +682,14 @@ int main(void) { @autoreleasepool {
         TestWindow *empty = preview(nil);
         NSData *none = archive(^(NSKeyedArchiver *a) { [empty encodePreviewStateWithCoder:a]; });
         check(![unarchiver(none) containsValueForKey:@"TSPreviewFirstPageStyle"], @"a Preview without a PDF keeps nothing");
+        // Only the searches of the drawer, which wait there for a PDF (#122).
+        MyPDFKitView *waiting = (MyPDFKitView *)empty.myPDFKitView;
+        waiting.drawerPanes = [TestPanes new]; waiting.drawerPanes.list.search = @"remark"; waiting.drawerSearch = @"theorem";
+        none = archive(^(NSKeyedArchiver *a) { [empty encodePreviewStateWithCoder:a]; });
+        TestWindow *later = preview(pdf);
+        MyPDFKitView *found = (MyPDFKitView *)later.myPDFKitView; found.drawerPanes = [TestPanes new];
+        [later restoreDrawerContentsWithCoder:unarchiver(none)]; [later restorePreviewStateWithCoder:unarchiver(none)]; pump();
+        check([found.drawerPanes.list.search isEqual:@"remark"] && [found.searchedFor isEqual:@"theorem"], @"but the searches of the drawer, for when the PDF is back");
     }
 
     {   // The pages turned by the user come back turned, and the place on them with them. With all pages
@@ -824,7 +847,9 @@ int main(void) { @autoreleasepool {
                 ((MyPDFKitView *)w.myPDFKitView).drawerPanes = [TestPanes new];
             }
             NSDictionary *list = @{@"order": @1, @"page": @3, @"number": @2, @"place": @-7.5};
+            ((MyPDFKitView *)source.myPDFKitView).drawerPanes.list.search = @"remark";
             ((MyPDFKitView *)source.myPDFKitView).drawerPanes.list.restorableState = list;
+            ((MyPDFKitView *)source.myPDFKitView).drawerSearch = @"theorem";
             [(MyPDFKitView *)source.myPDFKitView setMagnification:173];
             if (shown.boolValue) [source.myDocument showAnnotationBar];
             target.myDocument.shownPart = target.myPDFKitView;
@@ -836,6 +861,7 @@ int main(void) { @autoreleasepool {
             NSData *kept = archive(^(NSKeyedArchiver *a) { [source encodeRestorableStateWithCoder:a]; });
             [target restoreStateWithCoder:unarchiver(kept)]; pump();
             check([((MyPDFKitView *)target.myPDFKitView).drawerPanes.list.restorableState isEqual:list], @"the list of the annotations gets its state back");
+            check([part.drawerPanes.list.search isEqual:@"remark"] && [part.drawerSearch isEqual:@"theorem"] && [part.searchedFor isEqual:@"theorem"], @"both searches of the drawer come back");
             check(rotationThen == 90, [NSString stringWithFormat:@"after the pages are turned (%ld)", (long)rotationThen]);
             check((target.myDocument.annotationBar.attachedWindow != nil) == shown.boolValue, @"the annotation toolbar comes back as it was");
             check(!shown.boolValue || (target.myDocument.scaleWhenBarShown == before && target.myPDFKitView.scaleFactor != before), @"the toolbar is there before the magnification");

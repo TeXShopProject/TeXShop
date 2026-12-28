@@ -117,6 +117,7 @@ WINDOW_METHODS
 @property TestWindow *myPDFWindow;
 @property TestDocument *myDocument;
 @property id sourceFiles;
+@property (weak) PDFDocument *searched;
 @property BOOL PDFFlashFix,releaseDocument;
 @property NSTimeInterval PDFFlashDelay;
 @property HideView *myHideView1,*myHideView2;
@@ -154,6 +155,8 @@ WINDOW_METHODS
 -(void)observePreviewDrawerFind{}
 -(void)setupAnnotationList{}
 -(void)setupOutline{}
+// The search itself has its own test, run-drawer-search-result.py.
+-(void)searchDrawerAgain{self.searched=self.document;}
 // The drawer has its own test, run-preview-reopen-outline.py.
 -(void)showActivePartInOutline{}
 
