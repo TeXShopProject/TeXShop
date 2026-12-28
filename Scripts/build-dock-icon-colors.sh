@@ -15,7 +15,7 @@ make_color() {
     resources=$work/$color.app/Contents/Resources
     mkdir -p "$resources"
     xcrun actool "$source/$color.icon" --compile "$resources" --app-icon "$color" \
-        --platform macosx --minimum-deployment-target "$target" --errors --warnings \
+        --platform macosx --minimum-deployment-target "$target" --optimization space --errors --warnings \
         --output-partial-info-plist "$work/$color.plist" --output-format human-readable-text \
         > "$work/$color.log" 2>&1 || { cat "$work/$color.log" >&2; return 1; }
     for file in Assets.car "$color.icns"; do

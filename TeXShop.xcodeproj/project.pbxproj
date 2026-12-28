@@ -991,29 +991,17 @@
 		4089E4972604155300B8A795 /* ja */ = {isa = PBXFileReference; lastKnownFileType = wrapper.nib; name = ja; path = ja.lproj/matrixpanel.nib; sourceTree = "<group>"; };
 		4089E4992604155300B8A795 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.rtf; name = ja; path = ja.lproj/Credits.rtf; sourceTree = "<group>"; };
 		4089E49A2604155300B8A795 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Encodings.strings; sourceTree = "<group>"; };
-		4089E49D2604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = "en.lproj/First Steps with General Typesetting.pdf"; sourceTree = "<group>"; };
-		4089E49E2604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = "en.lproj/First Steps with Mathematical Typesetting.pdf"; sourceTree = "<group>"; };
-		4089E49F2604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = "en.lproj/First Steps with TeXShop.pdf"; sourceTree = "<group>"; };
-		4089E4A02604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = "en.lproj/GPLv2 License.pdf"; sourceTree = "<group>"; };
 		4089E4A12604155B00B8A795 /* en */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		4089E4A32604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
-		4089E4A42604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = "en.lproj/Notes on Applescript in TeXShop.pdf"; sourceTree = "<group>"; };
-		4089E4A52604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = en.lproj/RecentTexFonts.pdf; sourceTree = "<group>"; };
 		4089E4A62604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = en.lproj/TeXLiveDocumentation.pdf; sourceTree = "<group>"; };
-		4089E4A82604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = "en.lproj/TeXShop Tips & Tricks.pdf"; sourceTree = "<group>"; };
 		4089E4A92604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.scriptTerminology; name = en; path = en.lproj/TeXShop.scriptTerminology; sourceTree = "<group>"; };
 		4089E4AA2604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = folder; name = en; path = en.lproj/TeXShopHelp; sourceTree = "<group>"; };
 		4089E4AB2604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/ToolbarItems.strings; sourceTree = "<group>"; };
-		4089E4AC2604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = "en.lproj/About This Release.pdf"; sourceTree = "<group>"; };
-		4089E4AD2604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = en.lproj/Changes.pdf; sourceTree = "<group>"; };
-		4089E4AE2604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = en.lproj/CommentLines.pdf; sourceTree = "<group>"; };
-		C0C0C004C0C0C0C0C0C0C0C0 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = "en.lproj/Command Completion Quick Start.pdf"; sourceTree = "<group>"; };
 		C0C0C005C0C0C0C0C0C0C0C0 /* fr */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = fr; path = "fr.lproj/Command Completion Quick Start.pdf"; sourceTree = "<group>"; };
 		C0C0C006C0C0C0C0C0C0C0C0 /* ja */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = ja; path = "ja.lproj/Command Completion Quick Start.pdf"; sourceTree = "<group>"; };
 		C0C0C007C0C0C0C0C0C0C0C0 /* ja */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = ja; path = "ja.lproj/Command Completion For TeXShop.pdf"; sourceTree = "<group>"; };
 		4089E4AF2604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.rtf; name = en; path = en.lproj/Credits.rtf; sourceTree = "<group>"; };
 		4089E4B12604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Encodings.strings; sourceTree = "<group>"; };
-		4089E4B22604155B00B8A795 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = en; path = "en.lproj/File Encoding.pdf"; sourceTree = "<group>"; };
 		4089E4B42604156000B8A795 /* de */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		4089E4B52604156000B8A795 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
 		4089E4B62604156000B8A795 /* de */ = {isa = PBXFileReference; lastKnownFileType = wrapper.nib; name = de; path = de.lproj/MacroEditor.nib; sourceTree = "<group>"; };
@@ -2995,7 +2983,6 @@
 		402613E32144902500DE43FB /* CommentLines.pdf */ = {
 			isa = PBXVariantGroup;
 			children = (
-				4089E4AE2604155B00B8A795 /* en */,
 				400E8FBD26067D6B009AA6C9 /* Base */,
 			);
 			name = CommentLines.pdf;
@@ -3006,7 +2993,6 @@
 			children = (
 				C0C0C006C0C0C0C0C0C0C0C0 /* ja */,
 				C0C0C005C0C0C0C0C0C0C0C0 /* fr */,
-				C0C0C004C0C0C0C0C0C0C0C0 /* en */,
 				C0C0C003C0C0C0C0C0C0C0C0 /* Base */,
 			);
 			name = "Command Completion Quick Start.pdf";
@@ -3043,7 +3029,6 @@
 			isa = PBXVariantGroup;
 			children = (
 				4089E43A2604153000B8A795 /* fr */,
-				4089E4A82604155B00B8A795 /* en */,
 				40496C2226067EDA005E885D /* Base */,
 			);
 			name = "TeXShop Tips & Tricks.pdf";
@@ -3052,7 +3037,6 @@
 		4061BA9C1991979600C890DB /* RecentTexFonts.pdf */ = {
 			isa = PBXVariantGroup;
 			children = (
-				4089E4A52604155B00B8A795 /* en */,
 				40496C2126067EDA005E885D /* Base */,
 			);
 			name = RecentTexFonts.pdf;
@@ -3061,7 +3045,6 @@
 		4062E2901D7BC08300DC1518 /* GPLv2 License.pdf */ = {
 			isa = PBXVariantGroup;
 			children = (
-				4089E4A02604155B00B8A795 /* en */,
 				40496C2626067EDA005E885D /* Base */,
 			);
 			name = "GPLv2 License.pdf";
@@ -3070,7 +3053,6 @@
 		40A03E7E0F3A47580014104E /* First Steps with General Typesetting.pdf */ = {
 			isa = PBXVariantGroup;
 			children = (
-				4089E49D2604155B00B8A795 /* en */,
 				40496C2026067EDA005E885D /* Base */,
 			);
 			name = "First Steps with General Typesetting.pdf";
@@ -3079,7 +3061,6 @@
 		40A03E850F3A47760014104E /* First Steps with Mathematical Typesetting.pdf */ = {
 			isa = PBXVariantGroup;
 			children = (
-				4089E49E2604155B00B8A795 /* en */,
 				40496C2526067EDA005E885D /* Base */,
 			);
 			name = "First Steps with Mathematical Typesetting.pdf";
@@ -3088,7 +3069,6 @@
 		40A03E8A0F3A47860014104E /* First Steps with TeXShop.pdf */ = {
 			isa = PBXVariantGroup;
 			children = (
-				4089E49F2604155B00B8A795 /* en */,
 				40496C1F26067EDA005E885D /* Base */,
 			);
 			name = "First Steps with TeXShop.pdf";
@@ -3097,7 +3077,6 @@
 		40A6859D11125D0A00C67A9E /* About This Release.pdf */ = {
 			isa = PBXVariantGroup;
 			children = (
-				4089E4AC2604155B00B8A795 /* en */,
 				400E8FBC26067D6B009AA6C9 /* Base */,
 			);
 			name = "About This Release.pdf";
@@ -3106,7 +3085,6 @@
 		40AC8581181E0CCF00E69820 /* Notes on Applescript in TeXShop.pdf */ = {
 			isa = PBXVariantGroup;
 			children = (
-				4089E4A42604155B00B8A795 /* en */,
 				40496C2726067EDA005E885D /* Base */,
 			);
 			name = "Notes on Applescript in TeXShop.pdf";
@@ -3127,7 +3105,6 @@
 			isa = PBXVariantGroup;
 			children = (
 				4089E4422604153000B8A795 /* fr */,
-				4089E4B22604155B00B8A795 /* en */,
 				40496C2426067EDA005E885D /* Base */,
 			);
 			name = "File Encoding.pdf";
@@ -3164,7 +3141,6 @@
 		40F80CAC1FAD3A2E00377616 /* Changes.pdf */ = {
 			isa = PBXVariantGroup;
 			children = (
-				4089E4AD2604155B00B8A795 /* en */,
 				400E8FBB26067D6B009AA6C9 /* Base */,
 			);
 			name = Changes.pdf;
@@ -3342,6 +3318,7 @@
 				BUNDLE_VERSION = 3.14;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				ASSETCATALOG_COMPILER_APPICON_NAME = TeXShop;
+				ASSETCATALOG_COMPILER_OPTIMIZATION = space;
 				CODE_SIGN_ENTITLEMENTS = TeXShop.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				COPY_PHASE_STRIP = YES;
@@ -3389,6 +3366,7 @@
 				BUNDLE_VERSION = 3.14;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				ASSETCATALOG_COMPILER_APPICON_NAME = TeXShop;
+				ASSETCATALOG_COMPILER_OPTIMIZATION = space;
 				CODE_SIGN_ENTITLEMENTS = TeXShop.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				COPY_PHASE_STRIP = YES;
