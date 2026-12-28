@@ -49,8 +49,6 @@ extern NSNotificationName const TSWindowDidFailToExitFullScreenNotification;
 // Slides an open or opening drawer over the edge of its window in full screen in from the edge of the screen, or
 // out past it and then closes it, from wherever it is on its way. Without motion where the user reduced it.
 void TSDrawerSlide(NSDrawer *drawer, BOOL shown);
-// YES from when it starts to slide out until it has closed or slides in again.
-BOOL TSDrawerIsSentAway(NSDrawer *drawer);
 #pragma clang diagnostic pop
 
 // The height of the band at the top of a view that lies under the title bar and the

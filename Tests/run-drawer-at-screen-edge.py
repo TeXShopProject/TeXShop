@@ -45,8 +45,18 @@ MUTATIONS = {
     'takes-keys-from-a-kept-drawer': ('    if (!TSDrawerFollowsPointer(view.window.drawers.firstObject))\n        return;\n', ''),
     'through-the-toolbar': ('NSInsetRect(edge, 0, TSCornerHeight)', 'NSMakeRect(NSMinX(edge), NSMinY(edge) + TSCornerHeight, NSWidth(edge), NSHeight(edge) - TSCornerHeight)'),
     'at-the-lower-corner': ('NSInsetRect(edge, 0, TSCornerHeight)', 'NSMakeRect(NSMinX(edge), NSMinY(edge), NSWidth(edge), NSHeight(edge) - TSCornerHeight)'),
-    'stays-after-leaving-while-opening': ('                TSDrawerSlide(drawer, NO);\n            }', '            }'),
     'never-came-out': ('        TSDrawerSetFollowsPointer(drawer, NO);\n        return NO;\n', '        return NO;\n'),
+    'asked-for-in-vain': ('        TSDrawerSlide(drawer, YES);\n        [drawer.parentWindow invalidateRestorableState];\n    } else if', '        ;\n    } else if'),
+    'asked-for-too-late': ('        // Already unseen there, and AppKit does not open it before it has closed.\n        objc_setAssociatedObject(drawer, TSOpensAgainKey, @YES,', '        objc_setAssociatedObject(drawer, TSOpensAgainKey, nil,'),
+    'cannot-take-it-back': ('        objc_setAssociatedObject(drawer, TSOpensAgainKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n        return;', '        return;'),
+    'glass:jumps-when-turning-back': ('            start = [[layer.presentationLayer ?: layer valueForKeyPath:path] doubleValue];', '            ;'),
+    'glass:left-past-the-edge': ('    if (!moves)\n        [layer removeAnimationForKey:TSDrawerSlideName];\n', ''),
+    'glass:takes-clicks-on-its-way-out': ('    TSDrawerIgnoreClicks(drawer, !shown);\n', ''),
+    'glass:ignores-clicks-ever-after': ('    TSDrawerIgnoreClicks(drawer, NO);\n', ''),
+    'glass:opens-after-leaving': ('        if (TSDrawerIsSentAway(drawer))\n            TSDrawerSlide(drawer, NO);\n        else\n            TSEndDrawerSlide', '            TSEndDrawerSlide'),
+    'glass:slides-the-other-way': ('? NSWidth(drawerWindow.frame) : -NSWidth(drawerWindow.frame);', '? -NSWidth(drawerWindow.frame) : NSWidth(drawerWindow.frame);'),
+    'glass:back-before-it-is-hidden': ('        slide.removedOnCompletion = shown;\n', ''),
+    'place:counts-as-open-on-its-way-out': (' || TSDrawerIsSentAway(drawer) ? NSDrawerClosedState', ' ? NSDrawerClosedState'),
     'menu-only-toggles': ('TSDrawerToggle(_drawer, self);', '[_drawer toggle: self];'),
     'always-right': ('return side != nil && side == side.superview.subviews.firstObject ? NSMinXEdge : NSMaxXEdge;', 'return NSMaxXEdge;'),
     'folded-not-told': ('return ![self.myDocument.fullSplitDivider isFolded:NO];', 'return YES;'),
@@ -56,6 +66,8 @@ parser.add_argument('--mutation', choices=sorted(MUTATIONS))
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = source_file(root, 'TSDrawerAtScreenEdge.m').read_text()
+glass = source_file(root, 'TSDocumentWindowGlass.m').read_text()
+place = source_file(root, 'TSDrawerPlace.h').read_text()
 
 
 def method(name, signature):
@@ -74,12 +86,17 @@ if args.mutation:
         command = replace_counted(command, *mutation, args.mutation)
     elif args.mutation in ('always-right', 'folded-not-told'):
         sides = replace_counted(sides, *mutation, args.mutation)
+    elif args.mutation.startswith('glass:'):
+        glass = replace_counted(glass, *mutation, args.mutation)
+    elif args.mutation.startswith('place:'):
+        place = replace_counted(place, *mutation, args.mutation)
     else:
         source = replace_counted(source, *mutation, args.mutation)
 
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
+#import <QuartzCore/QuartzCore.h>
 #import "TSDocumentWindowGlass.h"
 #import "TSDrawerAtScreenEdge.h"
 #import "TestAppKitIsolation.h"
@@ -191,6 +208,9 @@ static BOOL Out(Drawer *drawer) { return drawer.itsState == NSDrawerOpenState &&
 @implementation KeyView
 - (BOOL)acceptsFirstResponder { return YES; }
 @end
+// Where the slide has come to: nothing is drawn here.
+static CALayer *midway;
+static CABasicAnimation *Slide(Drawer *drawer) { return (CABasicAnimation *)[drawer.contentView.window.contentView.superview.layer animationForKey:@"TSDrawerSlide"]; }
 static BOOL Looks(id follower) { return [[follower valueForKey:@"_timer"] isValid]; }
 
 int main(int argc, char **argv) { @autoreleasepool {
@@ -202,6 +222,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     Replace(NSWindow.class, @selector(windowNumberAtPoint:belowWindowWithWindowNumber:), ^(id self, NSPoint point, NSInteger below) { return underPointer; });
     method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(isActive)), imp_implementationWithBlock(^BOOL(id self) { return active; }));
     method_setImplementation(class_getInstanceMethod(NSWorkspace.class, @selector(accessibilityDisplayShouldReduceMotion)), imp_implementationWithBlock(^BOOL(id self) { return still; }));
+    IMP presentation = method_getImplementation(class_getInstanceMethod(CALayer.class, @selector(presentationLayer)));
+    method_setImplementation(class_getInstanceMethod(CALayer.class, @selector(presentationLayer)), imp_implementationWithBlock(^id(CALayer *self) { return midway ?: ((id (*)(id, SEL))presentation)(self, @selector(presentationLayer)); }));
     NSRect screen = NSScreen.screens.firstObject.frame;
     for (NSNumber *edge in @[!strcmp(argv[1], "right") ? @(NSMaxXEdge) : @(NSMinXEdge)]) {
         BOOL right = edge.integerValue == NSMaxXEdge;
@@ -345,6 +367,28 @@ int main(int argc, char **argv) { @autoreleasepool {
         Check(drawerWindow.alphaValue == 0, say(@"without motion it is gone at once"));
         still = NO; Run(0.6);
 
+        // Asked for by a search, and the state it tells, on its way out.
+        [view toggleDrawer:nil]; Run(0.6); [view toggleDrawer:nil]; Run(0.1);
+        Check(Slide(drawer) != nil && TSDrawerChosenState(drawer) == NSDrawerClosedState, say(@"closed by the command it counts as closed at once"));
+        Check(drawerWindow.ignoresMouseEvents, say(@"and clicks go to the pages"));
+        Check([Slide(drawer).toValue doubleValue] == (right ? 200 : -200) && !Slide(drawer).removedOnCompletion, say(@"it slides past the edge it lies at, and does not come back before it is hidden"));
+        midway = [CALayer layer]; [midway setValue:@(right ? 71 : -71) forKeyPath:@"transform.translation.x"];
+        TSDrawerAskFor(drawer);
+        Check([Slide(drawer).fromValue doubleValue] == (right ? 71 : -71), say(@"it turns back from where it has come to"));
+        midway = nil; Run(0.9);
+        Check(Out(drawer) && !drawerWindow.ignoresMouseEvents && TSDrawerChosenState(drawer) == NSDrawerOpenState, say(@"a search in it brings it back, to stay"));
+        [view toggleDrawer:nil]; Run(0.45);
+        Check(drawer.itsState == NSDrawerClosingState, say(@"unseen, AppKit still closes it"));
+        TSDrawerAskFor(drawer); Run(0.9);
+        Check(Out(drawer), say(@"a search opens it again then too"));
+        [view toggleDrawer:nil]; Run(0.45); [view toggleDrawer:nil]; [view toggleDrawer:nil]; Run(0.9);
+        Check(drawer.itsState == NSDrawerClosedState, say(@"two more commands then leave it closed"));
+        Check(!drawerWindow.ignoresMouseEvents, say(@"closed it takes clicks again"));
+        [view toggleDrawer:nil]; Run(0.6); [view toggleDrawer:nil]; Run(0.1);
+        still = YES; [view toggleDrawer:nil]; Run(0.6);
+        Check(Out(drawer) && Slide(drawer) == nil, say(@"brought back without motion it lies at its place"));
+        [drawer close]; Run(0.5); still = NO;
+
         // The command comes when the drawer has opened, before the follower puts it away.
         drawer.openingTime = 1.0;
         away(); go(atEdge); Run(0.2); go(page);
@@ -402,6 +446,11 @@ int main(int argc, char **argv) { @autoreleasepool {
         Post(NSWindowWillExitFullScreenNotification, window); Run(1.2);
         [NSNotificationCenter.defaultCenter removeObserver:opened];
         Check(alpha == 0 && drawer.itsState == NSDrawerClosedState, say(@"then it goes in without being seen"));
+        TSDocumentWindowDidFailToExitFullScreen(window);
+        away(); [view toggleDrawer:nil]; Run(0.2); [view toggleDrawer:nil];
+        Check(drawer.itsState == NSDrawerOpeningState, say(@"closed by the command while it opens"));
+        Post(NSWindowWillExitFullScreenNotification, window); Run(1.2);
+        Check(drawer.itsState == NSDrawerClosedState, say(@"it stays closed when the window leaves full screen right then"));
         drawer.openingTime = 0;
         window.windowed = YES; Post(NSWindowDidExitFullScreenNotification, window);
         Check(![window.contentView.trackingAreas containsObject:area], say(@"nothing follows the pointer afterwards"));
@@ -432,9 +481,14 @@ with tempfile.TemporaryDirectory(prefix='texshop-drawer-edge-') as tmp:
     tmp = Path(tmp)
     (tmp / 'test.m').write_text(program.replace('COMMAND', command).replace('SIDES', sides), encoding='utf-8')
     (tmp / 'TSDrawerAtScreenEdge.m').write_text(source, encoding='utf-8')
+    (tmp / 'TSDocumentWindowGlass.m').write_text(glass, encoding='utf-8')
+    (tmp / 'TSDrawerPlace.h').write_text(place, encoding='utf-8')
+    # A header looks beside itself first.
+    for header in ('TSDrawerAtScreenEdge.h', 'TSDocumentWindowGlass.h'):
+        (tmp / header).write_text(source_file(root, header).read_text(), encoding='utf-8')
     built = subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=14.6', '-w', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'QuartzCore',
-                            '-I', str(root / 'Tests'), *include_args(root), str(tmp / 'test.m'), str(tmp / 'TSDrawerAtScreenEdge.m'),
-                            str(source_file(root, 'TSDocumentWindowGlass.m')), '-o', str(tmp / 'test')], capture_output=True, text=True)
+                            '-I', str(tmp), '-I', str(root / 'Tests'), *include_args(root), str(tmp / 'test.m'), str(tmp / 'TSDrawerAtScreenEdge.m'),
+                            str(tmp / 'TSDocumentWindowGlass.m'), '-o', str(tmp / 'test')], capture_output=True, text=True)
     if built.returncode:
         broken('the probe did not compile: ' + built.stderr[-1500:])
     # The waits add up: both sides at the same time, each with a home of its own.

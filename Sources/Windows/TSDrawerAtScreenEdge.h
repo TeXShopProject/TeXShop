@@ -22,6 +22,10 @@ void TSDrawerAtScreenEdgeInstall(void);
 // opens or closes itself.
 BOOL TSDrawerKeepOpen(NSDrawer *_Nullable drawer);
 
+// Something in the drawer is asked for, such as its search field: a drawer that the pointer brought out stays,
+// and in full screen one on its way out comes back. Any other is left to the caller.
+void TSDrawerAskFor(NSDrawer *drawer);
+
 // Preview › Drawer: opens the drawer to stay, or closes it.
 void TSDrawerToggle(NSDrawer *_Nullable drawer, id _Nullable sender);
 

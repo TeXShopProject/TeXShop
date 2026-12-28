@@ -4358,7 +4358,7 @@ TeXShop supports search through the drawer in the Preview Window using sample co
     NSDrawer *drawer = owner->_drawer;
     if (!field || !drawer)
         return;
-    TSDrawerKeepOpen(drawer);
+    TSDrawerAskFor(drawer);
     [owner observePreviewDrawerFind];
     // The search field is beside the outline.
     owner.drawerPanes.showsAnnotations = NO;

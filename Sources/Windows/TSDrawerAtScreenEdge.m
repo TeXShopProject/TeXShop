@@ -283,14 +283,38 @@ BOOL TSDrawerKeepOpen(NSDrawer *drawer)
     return YES;
 }
 
+void TSDrawerAskFor(NSDrawer *drawer)
+{
+    if (TSDrawerKeepOpen(drawer))
+        return;
+    if (TSDrawerIsSentAway(drawer) && drawer.state != NSDrawerClosingState) {
+        TSDrawerSlide(drawer, YES);
+        [drawer.parentWindow invalidateRestorableState];
+    } else if (drawer.state == NSDrawerClosingState && (drawer.parentWindow.styleMask & NSWindowStyleMaskFullScreen)) {
+        // Already unseen there, and AppKit does not open it before it has closed.
+        objc_setAssociatedObject(drawer, TSOpensAgainKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
 void TSDrawerToggle(NSDrawer *drawer, id sender)
 {
-    if (!drawer || TSDrawerKeepOpen(drawer))
+    if (!drawer)
         return;
+    if (drawer.state == NSDrawerClosingState && objc_getAssociatedObject(drawer, TSOpensAgainKey)) {
+        objc_setAssociatedObject(drawer, TSOpensAgainKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (TSDrawerKeepOpen(drawer))
+        return;
+    if (drawer.state == NSDrawerClosingState && (drawer.parentWindow.styleMask & NSWindowStyleMaskFullScreen)) {
+        TSDrawerAskFor(drawer);
+        return;
+    }
     BOOL out = drawer.state == NSDrawerOpenState || drawer.state == NSDrawerOpeningState;
-    if (out && (drawer.parentWindow.styleMask & NSWindowStyleMaskFullScreen))
+    if (out && ((drawer.parentWindow.styleMask & NSWindowStyleMaskFullScreen) || TSDrawerIsSentAway(drawer))) {
         TSDrawerSlide(drawer, TSDrawerIsSentAway(drawer));
-    else
+        [drawer.parentWindow invalidateRestorableState];
+    } else
         [drawer toggle:sender];
 }
 
@@ -334,13 +358,7 @@ void TSDrawerAtScreenEdgeInstall(void)
         }];
         [center addObserverForName:NSDrawerDidOpenNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
             NSDrawer *drawer = notification.object;
-            TSDrawerEdgeFollower *follower = TSEdgeFollowerOf(drawer.parentWindow);
-            if (follower)
-                [follower drawerDidOpen:drawer];
-            else if (TSDrawerFollowsPointer(drawer)) {
-                // Its window started to leave full screen while it opened.
-                TSDrawerSlide(drawer, NO);
-            }
+            [TSEdgeFollowerOf(drawer.parentWindow) drawerDidOpen:drawer];
         }];
         [center addObserverForName:NSDrawerDidCloseNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
             NSDrawer *drawer = notification.object;

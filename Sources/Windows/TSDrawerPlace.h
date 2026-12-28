@@ -42,10 +42,28 @@ static inline void TSDrawerSetFollowsPointer(NSDrawer *drawer, BOOL follows)
     objc_setAssociatedObject(drawer, @selector(showsPreviewOfDrawer), follows ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
-// The state of the drawer as the user chose it: closed while the drawer only follows the pointer.
+// In full screen what a drawer shows slides (TSDrawerSlide): @YES in, @NO out, until it has closed.
+static inline NSNumber *_Nullable TSDrawerSlideDirection(NSDrawer *_Nullable drawer)
+{
+    return drawer ? objc_getAssociatedObject((NSDrawer *_Nonnull)drawer, @selector(fullScreenDrawerEdge)) : nil;
+}
+
+static inline void TSDrawerSetSlideDirection(NSDrawer *drawer, NSNumber *_Nullable direction)
+{
+    objc_setAssociatedObject(drawer, @selector(fullScreenDrawerEdge), direction, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+// YES from when it starts to slide out until it has closed or slides in again.
+static inline BOOL TSDrawerIsSentAway(NSDrawer *_Nullable drawer)
+{
+    NSNumber *direction = TSDrawerSlideDirection(drawer);
+    return direction != nil && !direction.boolValue;
+}
+
+// The state of the drawer as the user chose it: closed while it only follows the pointer or is on its way out.
 static inline NSInteger TSDrawerChosenState(NSDrawer *_Nullable drawer)
 {
-    return drawer == nil || TSDrawerFollowsPointer(drawer) ? NSDrawerClosedState : drawer.state;
+    return drawer == nil || TSDrawerFollowsPointer(drawer) || TSDrawerIsSentAway(drawer) ? NSDrawerClosedState : drawer.state;
 }
 
 #pragma clang diagnostic pop
