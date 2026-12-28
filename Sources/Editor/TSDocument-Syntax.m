@@ -20,7 +20,6 @@
  *
  */
 
-#import "UseMitsu.h"
 
 #import "TSDocument.h"
 #import "TSTextView.h"
@@ -629,7 +628,7 @@ static NSRange TSVisibleCharacterRange(NSTextView *textView)
     // are required to prevent a crash if the splitbar
     // is moved to the extreme left.
     
-    // The width of the clip view, as -[TSTextView theViewWidth].
+    // The width of the clip view.
     editWidth = aTextView.enclosingScrollView.contentView.bounds.size.width;
     // NSLog(@"the width is %f", editWidth);
     

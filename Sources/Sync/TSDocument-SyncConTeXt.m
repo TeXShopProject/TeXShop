@@ -102,35 +102,6 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
 }
 
 
-- (BOOL)checkForUniqueMatchConTeXt: (NSString *)previewString withStart: (NSInteger)start andOffsetLength: (NSInteger)offset inSource: (NSString *)sourceString returnedRange: (NSRange *)foundRangeLocation multipleMatch: (BOOL *)multiple
-{
-	NSRange		searchRange, resultRange, newResultRange;
-	NSInteger			end;
-	NSString	*searchString, *clipString;
-	
-	if (start < 0)
-		return NO;
-	end = start + offset;
-	if (end > [previewString length])
-		return NO;
-	searchRange.location = start;
-	searchRange.length = offset;
-	searchString = [previewString substringWithRange: searchRange];
-	// NSLog(searchString);
-	resultRange = [sourceString rangeOfString: searchString];
-	if (resultRange.location == NSNotFound)
-		return NO;
-	clipString = [sourceString substringFromIndex: (resultRange.location + resultRange.length)];
-	newResultRange = [clipString rangeOfString: searchString];
-	if (newResultRange.location != NSNotFound) {
-		*multiple = YES;
-		return NO;
-		}
-	*foundRangeLocation = resultRange;
-		return YES;
-}
-
-
 - (BOOL)doSyncTeXForPageConTeXt: (NSInteger)pageNumber x: (CGFloat)xPosition y: (CGFloat)yPosition yOriginal: (CGFloat)yOriginalPosition
 {
     NSString        *myFileName;
@@ -538,10 +509,8 @@ static BOOL TSContextSyncPlace(NSString *output, NSString **fileName, NSInteger 
     myOval.origin.y = vNumber[0];
 
  
-    if (atLeastElCapitan) {
-        myOval.size.height = myOval.size.height + 40.0;
-        myOval.origin.y = myOval.origin.y - 20.0;
-    }
+    myOval.size.height = myOval.size.height + 40.0;
+    myOval.origin.y = myOval.origin.y - 20.0;
  
     
     [self.pdfKitWindow.activeView goToPage: thePage];

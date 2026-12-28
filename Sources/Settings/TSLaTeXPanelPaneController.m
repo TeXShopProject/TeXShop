@@ -1672,8 +1672,7 @@ static NSString *const TSPanelsFloatKey = @"PanelsFloat";
 		item.target = self;
 		item.representedObject = shape.identifier;
 		item.indentationLevel = 1;
-		if (@available(macOS 14.4, *))
-			item.subtitle = shape.command;
+		item.subtitle = shape.command;
 		NSImage *picture = [TSLaTeXPanelPictures pictureNamed:shape.shownPictureName];
 		if (picture != nil) {
 			NSSize size = picture.size;

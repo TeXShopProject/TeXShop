@@ -14,7 +14,7 @@ source = (root/'Sources/Windows/TSPreviewWindow.m').read_text(encoding='utf-8')
 def branches(src):
     start = src.index('- (void)sendEvent:')
     a = src.index('if ([self.myDocument fromKit] && ([theEvent type] == NSEventTypeKeyDown)', start)
-    b = src.index('#ifdef IMMEDIATEMAGNIFY', a)
+    b = src.index('if (([self.myDocument fromKit]) && ([theEvent type] == NSEventTypeLeftMouseDown)', a)
     c = src.index('if (![self.myDocument fromKit])', b)
     d = src.index('switch (theChar)', c)
     return src[a:b] + src[c:d] + '(void)theChar; }}'

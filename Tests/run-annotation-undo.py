@@ -169,7 +169,6 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import "TSFontKeyZoom.h"
 #import "AnnotationToolMemoryFixture.h"
 #import "TSAnnotationList.h"
-#define ARROWMOD 0
 static int failures;
 static int beeps;
 #define NSBeep() (beeps++)

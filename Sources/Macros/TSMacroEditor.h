@@ -192,12 +192,8 @@ NSImage *TSMacroSeparatorImage(CGFloat width);
 - (void)outlineViewItemsChanged: (NSNotification *)note;
 - (void)reflectChangesInEditor: (BOOL)forceUpdate;
 
-- (void)saveMacrosSheetDidEnd:(NSWindow *)sheet returnCode:(NSInteger)returnCode contextInfo:(void *)contextInfo;
-
 - (BOOL)saveNodes: (id)nodes toFile: (NSString *)filePath;
 - (void)saveSelection: (id)sender;
-- (void)savePanelDidEnd:(NSSavePanel *)sheet returnCode:(NSInteger)returnCode contextInfo:(void  *)contextInfo;
 - (void)readDictionaryToMacroEditor: (id)sender;
-- (void)openPanelDidEnd:(NSOpenPanel *)sheet returnCode:(NSInteger)returnCode contextInfo:(void  *)contextInfo;
 
 @end

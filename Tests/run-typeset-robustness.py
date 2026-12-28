@@ -110,12 +110,10 @@ program = r'''
 #include <stdlib.h>
 #include <unistd.h>
 
-#define HIGHSIERRAORHIGHER
 enum { TexEngine = 1, LatexEngine = 2, BibtexEngine = 3, IndexEngine = 4, MetapostEngine = 5, UserEngine = 6 };
 typedef enum { kTypesetViaPDFTeX = 100, kTypesetViaGhostScript = 101, kTypesetViaPersonalScript = 102 } DefaultTypesetMode;
 static NSString *TetexBinPath = @"TetexBinPath", *GSBinPath = @"GSBinPath", *HtmlHomeKey = @"HtmlHome";
 static NSString *UseOldHeadingCommandsKey = @"UseOldHeadingCommands";
-static BOOL atLeastElCapitan = YES, atLeastHighSierra = YES;
 static int alertCount;
 #define NSBeginAlertSheet(...) (alertCount++)
 // The console helper of TSConsoleOutput.h, reduced to the probe's text calls.
@@ -367,32 +365,45 @@ int main(int argc, char **argv) {
 
         if (envPath) {
             // Launch failures (A2): the executable bit is set but the file cannot be executed.
-            for (int highSierra = 1; highSierra >= 0; highSierra--) {
-                atLeastHighSierra = highSierra;
-                NSString *name = highSierra ? @"startTask: launch failure (launchAndReturnError:)"
-                                            : @"startTask: launch failure (-launch raises)";
-                CHECK(name, {
-                    [p->outputText.text setString:@""];
-                    p.outputPipe = [NSPipe pipe]; p.inputPipe = [NSPipe pipe];
-                    p.texTask = [NSTask new];
-                    BOOL result = [p startTask:p.texTask running:bad withArgs:[NSMutableArray array]
+            NSString *name = @"startTask: launch failure";
+            CHECK(name, {
+                [p->outputText.text setString:@""];
+                p.outputPipe = [NSPipe pipe]; p.inputPipe = [NSPipe pipe];
+                p.texTask = [NSTask new];
+                BOOL result = [p startTask:p.texTask running:bad withArgs:[NSMutableArray array]
+                     inDirectoryContaining:[dir stringByAppendingPathComponent:@"doc.tex"] withEngine:LatexEngine];
+                ok = (result == FALSE) && (p.texTask == nil) && [p->outputText.text containsString:bad];
+                detail = [NSString stringWithFormat:@"result=%d texTask=%@ console=%@", result, p.texTask, p->outputText.text];
+            });
+            CHECK([name stringByAppendingString:@", bibTask and indexTask"], {
+                p.outputPipe = [NSPipe pipe]; p.inputPipe = [NSPipe pipe];
+                p.bibTask = [NSTask new];
+                BOOL r1 = [p startTask:p.bibTask running:bad withArgs:[NSMutableArray array]
+                 inDirectoryContaining:[dir stringByAppendingPathComponent:@"doc.tex"] withEngine:BibtexEngine];
+                p.outputPipe = [NSPipe pipe]; p.inputPipe = [NSPipe pipe];
+                p.indexTask = [NSTask new];
+                BOOL r2 = [p startTask:p.indexTask running:bad withArgs:[NSMutableArray array]
+                 inDirectoryContaining:[dir stringByAppendingPathComponent:@"doc.tex"] withEngine:IndexEngine];
+                ok = !r1 && !r2 && p.bibTask == nil && p.indexTask == nil;
+            });
+
+            // NSTask raises instead of returning an error for some failures.
+            CHECK(@"startTask: launch failure (an exception is raised)", {
+                [p->outputText.text setString:@""];
+                p.outputPipe = [NSPipe pipe]; p.inputPipe = [NSPipe pipe];
+                p.texTask = [NSTask new];
+                Method launch = class_getInstanceMethod(object_getClass(p.texTask), @selector(launchAndReturnError:));
+                IMP original = method_setImplementation(launch, imp_implementationWithBlock(^BOOL(id task, NSError **error) {
+                    [NSException raise:NSInvalidArgumentException format:@"raised by the test"]; return NO; }));
+                BOOL result = YES;
+                @try {
+                    result = [p startTask:p.texTask running:bad withArgs:[NSMutableArray array]
                          inDirectoryContaining:[dir stringByAppendingPathComponent:@"doc.tex"] withEngine:LatexEngine];
-                    ok = (result == FALSE) && (p.texTask == nil) && [p->outputText.text containsString:bad];
-                    detail = [NSString stringWithFormat:@"result=%d texTask=%@ console=%@", result, p.texTask, p->outputText.text];
-                });
-                CHECK([name stringByAppendingString:@", bibTask and indexTask"], {
-                    p.outputPipe = [NSPipe pipe]; p.inputPipe = [NSPipe pipe];
-                    p.bibTask = [NSTask new];
-                    BOOL r1 = [p startTask:p.bibTask running:bad withArgs:[NSMutableArray array]
-                     inDirectoryContaining:[dir stringByAppendingPathComponent:@"doc.tex"] withEngine:BibtexEngine];
-                    p.outputPipe = [NSPipe pipe]; p.inputPipe = [NSPipe pipe];
-                    p.indexTask = [NSTask new];
-                    BOOL r2 = [p startTask:p.indexTask running:bad withArgs:[NSMutableArray array]
-                     inDirectoryContaining:[dir stringByAppendingPathComponent:@"doc.tex"] withEngine:IndexEngine];
-                    ok = !r1 && !r2 && p.bibTask == nil && p.indexTask == nil;
-                });
-            }
-            atLeastHighSierra = YES;
+                }
+                @finally { method_setImplementation(launch, original); }
+                ok = (result == FALSE) && (p.texTask == nil) && [p->outputText.text containsString:@"raised by the test"];
+                detail = [NSString stringWithFormat:@"result=%d texTask=%@ console=%@", result, p.texTask, p->outputText.text];
+            });
 
             // #119: a program named without a folder is taken from the first TeX folder that has it.
             CHECK(@"startTask: the program of the first TeX folder that has it", {

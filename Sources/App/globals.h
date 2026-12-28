@@ -26,17 +26,8 @@
  Compile options. Comment out to compile on earlier versions of macOS, with limited facilities
 */
 
-// This provides short names in tabs
-#define HIGHSIERRAORHIGHER
-
-// This provides dark mode
-#define MOJAVEORHIGHER
-
 // This makes the XML tag in the Save Panel's Type List be the default for xml files
 #define XMLINDEX    42
-
-// undefine this to avoid mag fix, so the mouse must move for the glass to appear
-#define IMMEDIATEMAGNIFY 0 // undefine this to avoid mag fix, so the mouse must move for the glass to appear
 
 /*
  End
@@ -64,13 +55,10 @@
 
 // The following block defines constants used in the PDF code. 
 // TODO: Move this to a more appropriate header file.
-#if 1
-
 #define PAGE_SPACE_H	10
 #define PAGE_SPACE_V	10
 
 #define HORIZONTAL_SCROLL_AMOUNT	60
-#define VERTICAL_SCROLL_AMOUNT	60
 #define HORIZONTAL_SCROLL_OVERLAP	60
 #define VERTICAL_SCROLL_OVERLAP		60
 #define SCROLL_TOLERANCE 0.5
@@ -96,10 +84,6 @@
 #define JPEG_COMPRESSION_LOW	0.85
 
 #define PDF_MAX_SCALE           2000
-
-
-#endif
-
 
 /*" Symbolic constants for the matrix used in 'Source window Position' of the TSPreferences. "*/
 enum DocumentWindowPosition
@@ -622,15 +606,6 @@ extern NSArray*         userCommandsNotToSpellCheck;
 
 extern BOOL             doAutoSave;
 extern BOOL             activateBauerPatch; // this is set in TSAppDelegate and turns on or off Bauer's patch to watch servers and catch file changes
-extern BOOL             atLeastMavericks;
-extern BOOL             atLeastElCapitan;
-extern BOOL             atLeastSierra;
-extern BOOL             atLeastHighSierra;
-extern BOOL             atLeastMojave;
-extern BOOL             atLeastCatalina;
-extern BOOL             atLeastMonterey;
-extern BOOL             atLeastVentura;
-extern BOOL             atLeastSonoma;
 extern BOOL             atLeastSequoia;
 extern BOOL             editorCanAddBrackets;
 
@@ -638,8 +613,6 @@ extern BOOL             editorCanAddBrackets;
 extern NSString *g_commandCompletionChar;	/*" The key triggering completion (Escape or Tab), or nil when command completion is off "*/
 extern NSMutableString *g_commandCompletionList;/*" The list of completions, read from CommandCompletion.txt "*/
 extern BOOL g_canRegisterCommandCompletion;	/*" This is set to NO while e.g. CommandCompletion.txt is open "*/
-
-#define LEOPARD 568 // added by Terada
 
 extern NSString *placeholderString;
 extern NSString *startcommentString;

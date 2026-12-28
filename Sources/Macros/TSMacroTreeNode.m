@@ -188,16 +188,6 @@
 		return [NSArray array];
 }
 
-- (TSMacroTreeNode*)firstChild
-{
-	return [self.nodeChildren objectAtIndex:0];
-}
-
-- (TSMacroTreeNode*)lastChild
-{
-	return [self.nodeChildren lastObject];
-}
-
 - (TSMacroTreeNode*)childAtIndex:(NSInteger)idx
 {
 	return [self.nodeChildren objectAtIndex:idx];
@@ -279,9 +269,6 @@
 		[node setContent: aContent];
 	if (keyEquiv)
 		[node setKey: keyEquiv];
-#ifdef DEBUG_TREE
-	PRINT(@"StdNode created", aName);
-#endif
 	return node;
 }
 
@@ -290,9 +277,6 @@
 	NSMutableArray *children = [[NSMutableArray alloc] init];
 	TSMacroTreeNode *node = [[TSMacroTreeNode alloc] initWithParent: nil children: children];
 	[node setName: (aName)?aName:@""];
-#ifdef DEBUG_TREE
-	PRINT(@"SubmenuNode created", aName);
-#endif
 	return node;
 }
 
@@ -300,9 +284,6 @@
 {
 	TSMacroTreeNode *node = [[TSMacroTreeNode alloc] initWithParent: nil children: nil];
 	[node setName: SEPARATOR];
-#ifdef DEBUG_TREE
-	PRINT(@"SeparatorNode created", SEPARATOR);
-#endif
 	return node;
 }
 
@@ -463,9 +444,6 @@
 	if (![aName isKindOfClass:[NSString class]])
 		return nil;
 	node = [[TSMacroTreeNode alloc]  initWithParent: nil children: nil];
-#ifdef DEBUG_TREE
-	NODE_INFO(@"DictNode created", node);
-#endif
 	[node setName: aName];
 	aContent = [dict objectForKey: CONTENT_KEY];
 	if ([aContent isKindOfClass:[NSString class]])
@@ -482,9 +460,6 @@
 			[node addChild: child];
 		}
 	}
-#ifdef DEBUG_TREE
-	NODE_INFO(@"DictNode ready", node);
-#endif
 	return node;
 }
 
@@ -541,61 +516,6 @@
 		}
 	}
 	return nodeArray;
-}
-
-// do not add directly --for notification, use addNewDataArrayToSelection
-- (void)appendNodesFromPropertyList: (id)propertyList
-{
-	NSArray *array=nil;
-	NSEnumerator *enumerator, *keyEnum;
-	id obj, obj2, theKey;
-	TSMacroTreeNode *node, *submenu;
-	if ([propertyList isKindOfClass: [NSDictionary class]]) {
-		obj = [propertyList objectForKey: NAME_KEY];
-		if (obj && [obj isKindOfClass: [NSString class]] &&
-			[obj isEqualToString: @"ROOT"]) {
-			obj2 = [propertyList objectForKey: CHILDREN_KEY];
-			if (obj2 && [obj2 isKindOfClass: [NSArray class]])
-				array = obj2;
-		}
-	} else if ([propertyList isKindOfClass: [NSArray class]]) {
-		array = propertyList;
-	}
-	
-	if (array) {
-		enumerator = [array objectEnumerator];
-		while ((obj = [enumerator nextObject])) {
-			if ([obj isKindOfClass: [NSDictionary class]])
-			{
-				node = [TSMacroTreeNode nodeFromDictionary: obj];
-				if (node)
-					[self addChild: node];
-			}
-		}
-	} else if ([propertyList isKindOfClass: [NSDictionary class]]) {
-		// LaTeX Panel style dictionary
-		keyEnum = [propertyList keyEnumerator];
-		while ((theKey = [keyEnum nextObject])) {
-			if ([theKey isKindOfClass: [NSString class]] &&
-				(array = [propertyList objectForKey: theKey]) &&
-				[array isKindOfClass: [NSArray class]]) {
-				submenu = [TSMacroTreeNode submenuNodeWithName: theKey];
-				[self addChild: submenu];
-				enumerator = [array objectEnumerator];
-				while ((obj = [enumerator nextObject])) {
-					if ([obj isKindOfClass: [NSString class]]) {
-						NSMutableString *nameStr = [NSMutableString stringWithString:
-							[(NSString *)obj substringToIndex:
-									([(NSString *)obj length]<50)?[(NSString *)obj length]:50]];
-						[nameStr replaceOccurrencesOfString: @"\n" withString: @""
-									options: 0 range: NSMakeRange(0, [nameStr length])];
-						node = [TSMacroTreeNode nodeWithName: nameStr content: obj key: @""];
-						[submenu addChild: node];
-					}
-				}
-			}
-		}
-	}
 }
 
 // building dictionary from tree

@@ -188,7 +188,6 @@
 @property           NSInteger                       timerNumber; // 0 <= timerNumber <= 100
 @property           NSRect                          olderVisibleRect;
 @property (retain)  HideView                        *myHideView1;
-@property (retain)  HideView                        *myHideView2;
 @property BOOL                                      PDFFlashFix;
 @property double                                    PDFFlashDelay;
 
@@ -292,7 +291,6 @@
 
 // printing
 - (void) printDocument: sender;
-- (void)selectARect: (NSEvent *)theEvent;
 - (void)selectAll: (id)sender;
 - (void)updateMarquee: (NSTimer *)timer;
 - (void)cleanupMarquee: (BOOL)terminate;
@@ -384,7 +382,6 @@
 // Watches the page and magnification of this view; can be called again.
 - (void) notificationSetup;
 - (NSInteger)index;
-- (NSImage *)imageFromSelection;
 - (NSDrawer *)drawer;
 // The outline and the list of the annotations in the drawer (MyPDFKitView-AnnotationList.m); only the
 // first part has them.
@@ -446,8 +443,6 @@
 
 @interface MyPDFKitView (Magnification)
 - (void)doMagnifyingGlass:(NSEvent *)theEvent level: (NSInteger)level;
-- (void)doMagnifyingGlassMavericks:(NSEvent *)theEvent level: (NSInteger)level;
-- (void)doMagnifyingGlassML:(NSEvent *)theEvent level: (NSInteger)level;
 @end
 
 @interface MyPDFKitView (ExternalEditor)

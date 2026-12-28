@@ -1747,14 +1747,6 @@ static void TSRulesPutBack(NSString *aside, NSString *path)
     return self;
 }
 
-- (instancetype)initWithRulesText:(NSString *)text
-{
-    if ((self = [super init])) {
-        _rules = ParseRules(text ?: @"");
-    }
-    return self;
-}
-
 - (NSString *)problems
 {
     @synchronized (self) { return _loadProblems ?: _rules.problems; }
@@ -1814,20 +1806,6 @@ static void TSRulesPutBack(NSString *aside, NSString *path)
     if (same) return NO;
     [self load];
     return YES;
-}
-
-- (NSArray<NSString *> *)commandsWithExcludedArguments
-{
-    TSSpellRules *rules;
-    @synchronized (self) { rules = _rules; }
-    return [[rules.skipArgs allKeys] sortedArrayUsingSelector:@selector(compare:)];
-}
-
-- (NSArray<NSString *> *)commandsWithCheckedArguments
-{
-    TSSpellRules *rules;
-    @synchronized (self) { rules = _rules; }
-    return [[rules.checkArgs allObjects] sortedArrayUsingSelector:@selector(compare:)];
 }
 
 - (TSSpellMask *)maskForText:(NSString *)text

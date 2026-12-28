@@ -21,15 +21,13 @@ static void TSDocumentWindowClipScrollViews(NSWindow *window)
 {
     if (!window || !window.contentView)
         return;
-    if (@available(macOS 14.0, *)) {
-        NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject:window.contentView];
-        for (NSUInteger index = 0; index < views.count; index++) {
-            NSView *view = views[index];
-            for (NSView *subview in view.subviews)
-                [views addObject:subview];
-            if ([view isKindOfClass:NSClipView.class])
-                view.clipsToBounds = YES;
-        }
+    NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject:window.contentView];
+    for (NSUInteger index = 0; index < views.count; index++) {
+        NSView *view = views[index];
+        for (NSView *subview in view.subviews)
+            [views addObject:subview];
+        if ([view isKindOfClass:NSClipView.class])
+            view.clipsToBounds = YES;
     }
 }
 

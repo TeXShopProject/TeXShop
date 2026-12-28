@@ -22,9 +22,6 @@
  *
  */
 
-#import "UseMitsu.h"
-#import "UseSparkle.h"
-
 #import <AppKit/AppKit.h>
 #import "TSSettingsCategory.h"
 
@@ -385,10 +382,6 @@
 - (IBAction)sourceAndPreviewInSameWindowChanged:sender;
 - (IBAction)sourceOnLeftChanged:sender;
 
-
-
-
-#ifdef MITSU_PDF
 - (IBAction)pageStyleChanged:sender; // mitsu 1.29 (O)
 - (IBAction)resizeOptionChanged:sender; // mitsu 1.29 (O)
 - (IBAction)imageCopyTypeChanged:sender; // mitsu 1.29 (O)
@@ -396,7 +389,6 @@
 - (IBAction)mouseModeChanged:sender; // mitsu 1.29 (O)
 - (IBAction)colorMapChanged:sender; // mitsu 1.29 (O)
 - (IBAction)colorParam1Changed:sender; // mitsu 1.29 (O)
-#endif
 
 - (IBAction)applyEngineProfile:(id)sender;
 

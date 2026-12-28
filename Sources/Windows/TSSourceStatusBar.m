@@ -367,19 +367,6 @@ static NSFont *TSBarFont(void);
     [self placeButton];
 }
 
-- (void)countNow
-{
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(startCount) object:nil];
-    self.waiting = NO;
-    [self cancelJob];
-    NSTextStorage *storage = self.textStorage;
-    if (!storage)
-        return;
-    TSStatusBarCounts counts = self.counts;
-    TSStatusBarCount([storage.string copy], [self currentRanges], YES, YES, &counts, nil);
-    [self applyCounts:counts content:YES version:self.contentVersion];
-}
-
 #pragma mark File size
 
 - (void)fileDidChangeAtURL:(NSURL *)fileURL

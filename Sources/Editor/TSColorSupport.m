@@ -563,15 +563,6 @@ static BOOL TSUpdateBundledThemeFile(NSURL *url, NSString *theme, NSInteger upda
     darkColors = [NSDictionary dictionaryWithContentsOfFile:darkThemePath];
 }
 
-- (NSMutableDictionary *) dictionaryForColorFile: (NSString *) fileTitle
-{
-    
-    NSString *newColorPath = [ColorPath stringByExpandingTildeInPath];
-    NSString *colorFilePath = [[[newColorPath stringByAppendingString:@"/"] stringByAppendingString: fileTitle] stringByAppendingString: @".plist"];
-    return [NSMutableDictionary dictionaryWithContentsOfFile:colorFilePath];
-}
-
-
 // Themes made before brackets had their own colors only define SyntaxMarker.
 // A color is an array of red, green, blue and, mostly, opacity; anything else (in a theme file
 // edited by hand or by another program) counts as a color the theme does not have.

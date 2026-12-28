@@ -46,8 +46,6 @@ extern NSString *const TSMatrixRowNumberColumn;
 // Whole rows, as after a drag of their numbers; whole columns, as after a click on their header.
 - (void)selectWholeRows:(NSRange)rows;
 - (void)selectWholeColumn:(NSInteger)column extending:(BOOL)extend;
-// Starts editing the cell chosen: emptied for the characters typed when replace is YES, with its value otherwise.
-- (void)editActiveCellReplacing:(BOOL)replace;
 // Ends the editing of a cell, keeping what was typed.
 - (BOOL)endCellEditing;
 @property BOOL rowDragStarted;

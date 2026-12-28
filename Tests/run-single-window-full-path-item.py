@@ -14,8 +14,7 @@ from pathlib import Path
 from source_tree import source_file
 
 MUTATIONS = {
-    'not-allowed': ('TSToolbarController.m', '                    skAutoCompleteID,\n                    skShowFullPathID,\n', '                    skAutoCompleteID,\n'),
-    'not-allowed-without-sharing': ('TSToolbarController.m', ' \t\t\t\t\tskAutoCompleteID,\n                    skShowFullPathID,\n', ' \t\t\t\t\tskAutoCompleteID,\n'),
+    'not-allowed': ('TSToolbarController.m', '                skAutoCompleteID,\n                skShowFullPathID,\n', '                skAutoCompleteID,\n'),
     'preview-side': ('TSToolbarController.m', 'kSplitID, skAutoCompleteID, skShowFullPathID, TSWindowThemeToolbarID,', 'kSplitID, skAutoCompleteID, TSWindowThemeToolbarID,'),
     'shares-source-button': ('TSToolbarController.m', 'customView:[self showFullPathSplitButton]]', 'customView:showFullPathButton]'),
     'own-labels': ('TSToolbarController.m', 'key:kShowFullPathID\n\t\t\t\t\t\t\t\t\t\t\t\t   customView:[self showFullPathSplitButton]]',
@@ -52,8 +51,8 @@ check('static NSString*\tskShowFullPathID\t = @"ShowFullPathSplit";' in toolbar,
 allowed = method(toolbar, '- (NSArray *) toolbarAllowedItemIdentifiers: (NSToolbar *) toolbar')
 full = allowed[allowed.index('if ([toolbarID isEqual:kFullWindowToolbarIdentifier])'):allowed.index('if ([toolbarID isEqual:kHtmlWindowToolbarIdentifier])')]
 lists = re.findall(r'arrayWithObjects:(.*?)nil\]', full, flags=re.S)
-check(len(lists) == 2 and all('skShowFullPathID' in l and 'kShowFullPathID,' not in l.replace('skShowFullPathID', '') for l in lists),
-      'the single window may have the item, with and without sharing, and not the source window\'s item')
+check(len(lists) == 1 and all('skShowFullPathID' in l and 'kShowFullPathID,' not in l.replace('skShowFullPathID', '') for l in lists),
+      'the single window may have the item, and not the source window\'s item')
 source_items = method(toolbar, 'static NSSet<NSString *> *TSFullSplitSourceItems(void)')
 check('skShowFullPathID' in source_items, 'the item stays on the source\'s side of the divider')
 item = toolbar[toolbar.index('if ([itemIdent isEqual: skShowFullPathID])'):]

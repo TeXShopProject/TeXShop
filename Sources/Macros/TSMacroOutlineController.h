@@ -33,7 +33,6 @@
 // Use "nodeFromDictionary" of "TSMacroTreeNode" to create such a node
 // from a dictionary.
 
-#define SEPARATOR_IMAGE @"Separator"
 #define TSMacroOutlineViewAddedItemNotification		@"TSMacroOutlineViewAddedItem"
 #define TSMacroOutlineViewRemovedItemNotification	@"TSMacroOutlineViewDeletedItem"
 #define TSMacroOutlineViewAcceptedDropNotification	@"TSMacroOutlineViewAcceptedDrop"
@@ -66,7 +65,6 @@
 - (void)addNewDataToSelection:(TSMacroTreeNode *)newChild;
 - (void)addNewDataArrayToSelection:(NSArray *)newChildren;
 - (void)duplicateSelection: (id)sender;
-- (void)sortData: (id)sender;
 
 @end
 

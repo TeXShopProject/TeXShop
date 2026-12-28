@@ -36,8 +36,6 @@ NS_SWIFT_NAME(AdvancedFindOptionsForm)
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 
-/// Adds a section of the owner's own at the end. Check boxes in `rows` are made small, as the form's.
-- (void)addSectionTitle:(NSString *)title rows:(NSArray<NSView *> *)rows;
 /// Puts a title over the form (centered, as CotEditor's options) and rows without a section title under it
 /// (the panel's "wrap around" and so on).
 /// Shows other options, as when the form was made, without calling the change handler: the options were changed

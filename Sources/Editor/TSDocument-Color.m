@@ -188,11 +188,9 @@
     NSColor *myColor;
     BOOL    withDarkColors;
     
-#ifdef MOJAVEORHIGHER
-    if ((atLeastMojave) && (textWindow.effectiveAppearance.name == NSAppearanceNameDarkAqua))
+    if (textWindow.effectiveAppearance.name == NSAppearanceNameDarkAqua)
         withDarkColors = YES;
     else
-#endif
         withDarkColors = NO;
     
     /*
@@ -354,13 +352,8 @@
     if (colorDictionary == nil)
     {
         colorDictionary = liteColors;
-#ifdef MOJAVEORHIGHER
-       if (atLeastMojave)
-       {
-        if (textView1.effectiveAppearance.name == NSAppearanceNameDarkAqua)
-            colorDictionary = darkColors;
-       }
-#endif
+       if (textView1.effectiveAppearance.name == NSAppearanceNameDarkAqua)
+           colorDictionary = darkColors;
     }
     
     [self changeColorsUsingDictionary: colorDictionary];

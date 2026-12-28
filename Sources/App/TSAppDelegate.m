@@ -88,16 +88,6 @@
 #import "TSExperimentConsoleController.h"
 #import "TSDrawerSide.h"
 
-/*
-#define NSAppKitVersionNumber10_8 1187
-#define NSAppKitVersionNumber10_9 1265
-#define NSAppKitVersionNumber10_10 1343
-#define NSAppKitVersionNumber10_12 1504
-#define NSAppKitVersionNumber10_12_4 1504.90
-#define NSAppKitVersionNumber10_13 1561
-// #define NSAppKitVersionNumber10_13 ???  This is in the Mojave app kit, so use it
-*/
-
 @class TSTextEditorWindow;
 
 
@@ -377,84 +367,9 @@ static void TSInstallTestDocumentStyle(void)
     });
     [[TSDockIconController sharedController] restoreSavedIcon];
     
-    // NSLog(@"the system is %f", NSAppKitVersionNumber);
-    
-    if (floor(NSAppKitVersionNumber) > NSAppKitVersionNumber10_8)
-        atLeastMavericks = YES;
-    else
-        atLeastMavericks = NO;
-    
-    if (floor(NSAppKitVersionNumber) > NSAppKitVersionNumber10_10)
-        atLeastElCapitan = YES;
-    else
-        atLeastElCapitan = NO;
-    
-    if (floor(NSAppKitVersionNumber) > NSAppKitVersionNumber10_11)
-        atLeastSierra = YES;
-    else
-        atLeastSierra = NO;
-    
-    
-    if (floor(NSAppKitVersionNumber) > NSAppKitVersionNumber10_12)
-        atLeastHighSierra = YES;
-    else
-        atLeastHighSierra = NO;
-    
-    if (floor(NSAppKitVersionNumber) > NSAppKitVersionNumber10_13)
-        atLeastMojave = YES;
-    else
-        atLeastMojave = NO;
-    
-    if (floor(NSAppKitVersionNumber) > NSAppKitVersionNumber10_14)
-        atLeastCatalina = YES;
-    else
-        atLeastCatalina = NO;
-    
-    if (floor(NSAppKitVersionNumber) > NSAppKitVersionNumber10_15) // maybe also Big Sur with this definition
-        atLeastMonterey = YES;
-    else
-        atLeastMonterey = NO;
-    
-    if (floor(NSAppKitVersionNumber) >= 2299.0)
-        atLeastVentura = YES;
-    else
-        atLeastVentura = NO;
-
-    if (floor(NSAppKitVersionNumber) >= 2487.0)
-        atLeastSonoma = YES;
-    else
-        atLeastSonoma = NO;
-    
-   // double value;
-   // value = NSAppKitVersionNumber;
-   // NSLog(@"The value is %f", value);
-    
-    if (floor(NSAppKitVersionNumber) >= 2575.0)
+    if (@available(macOS 15.0, *))
         atLeastSequoia = YES;
-    else
-        atLeastSequoia = NO;
-    
-    
-     
-/*
-#ifdef MOJAVEORHIGHER
-    if (@available(macOS 10.14, *))
-        // Code for macOS 10.14 or later
-        atLeastMojave = YES;
-    else
-        // Code for versions earlier than 10.14.
-        atLeastMojave = NO;
-#else
-    if (floor(NSAppKitVersionNumber) > NSAppKitVersionNumber10_13)
-        atLeastMojave = YES;
-    else
-        atLeastMojave = NO;
-#endif
-*/
 
-    // NSLog(@"The app kit version number is %lf", NSAppKitVersionNumber);
-    
-    
 	NSString *fileName, *currentVersion;
 	NSDictionary *factoryDefaults;
 //	OgreTextFinder *theFinder;
@@ -940,7 +855,6 @@ static void TSInstallTestDocumentStyle(void)
 
 	[self finishCommandCompletionConfigure]; // mitsu 1.29 (P) need to call after setupForEncoding
 
-#ifdef MITSU_PDF
 	// mitsu 1.29b check menu item for image format for copying and exporting
 	NSInteger imageCopyType = [SUD integerForKey:PdfCopyTypeKey];
     if (imageCopyType == IMAGE_TYPE_PICT)
@@ -963,10 +877,7 @@ static void TSInstallTestDocumentStyle(void)
 
 	[NSColor setIgnoresAlpha:NO]; // it seesm necessary to call this to activate alpha
 	// end mitsu 1.29b
-#endif
     
-
-
     TSSettingsRememberLaunchValue(FindMethodKey, @([SUD integerForKey:FindMethodKey]));
 	if ([SUD integerForKey:FindMethodKey] == 2) 
 		[OgreTextFinder sharedTextFinder];  //this line modifies menus and hooks up the OgreTextFinder
@@ -1443,7 +1354,6 @@ static void TSSendWindowMenuItem(SEL action)
 }
 // end mitsu 1.29
 
-#ifdef MITSU_PDF
 // mitsu 1.29 (O)
 - (void)syncImageCopyTypeMenu
 {
@@ -1490,7 +1400,6 @@ static void TSSendWindowMenuItem(SEL action)
 	}
 }
 // end mitsu 1.29
-#endif
 
 - (void)ogreKitWillHackFindMenu:(OgreTextFinder*)textFinder
 {

@@ -27,7 +27,7 @@ MUTATIONS = {
     # The toolbar sends its own item: the Window menu keeps its old title.
     'toolbar-sender': ('[NSApp sendAction:action to:[NSApp delegate] from:item];', '[NSApp sendAction:action to:[NSApp delegate] from:nil];'),
     # The single window loses the item.
-    'single-window-missing': ('                    kLaTeXPanelTID,\n                    kMatrixPanelTID,\n', ''),
+    'single-window-missing': ('                skMacrosTID,\n                kLaTeXPanelTID,\n                kMatrixPanelTID,\n', '                skMacrosTID,\n'),
     # The item is in the default set of the source window.
     # The tool tip is the missing key tiToolTipLaTeXPanel.
     'tooltip-key': ('		[toolbarItem setToolTip: [toolbarItem label]];\n', ''),
@@ -76,10 +76,10 @@ for name, start, end in [('source window', 'if ([toolbarID isEqual:kSourceToolba
                          ('single window', 'if ([toolbarID isEqual:kFullWindowToolbarIdentifier])', None)]:
     i = allowed.index(start)
     part = allowed[i:allowed.index(end, i)] if end else allowed[i:]
-    lists = part.split('nil]')[:2]
+    offered = part.split('nil]')[0]
     for item in ('kLaTeXPanelTID', 'kMatrixPanelTID'):
-        if not all(item in l for l in lists):
-            fail(f'the {name} offers {item} with and without the Sharing item')
+        if item not in offered:
+            fail(f'the {name} offers {item}')
 side = re.search(r'TSFullSplitSourceItems\(void\)\s*\{(.*?)\}', toolbar, re.S).group(1)
 if 'kLaTeXPanelTID' not in side or 'kMatrixPanelTID' not in side:
     fail('the single window keeps the panel items on the source\'s side')

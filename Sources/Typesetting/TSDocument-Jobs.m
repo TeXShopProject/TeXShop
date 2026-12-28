@@ -23,7 +23,6 @@
 /* Note: NDS stands for Neil Sims, from The University of Sheffield, who added four features for version 4.18 */
 
 #import "TSTeXRootDocumentApplier.h"
-#import "UseMitsu.h"
 
 #import <objc/runtime.h>
 
@@ -1428,27 +1427,15 @@ if (! named) {
     NSString *failureReason = nil;
     result = NO;
     @try {
-#ifdef HIGHSIERRAORHIGHER
-    if (atLeastHighSierra) // && (task != self.indexTask))
-        {
-            myFileURL = [NSURL fileURLWithPath:filename isDirectory:NO];
-            task.executableURL = myFileURL;
-            myCurrentDirectoryURL = [NSURL fileURLWithPath:[sourcePath stringByDeletingLastPathComponent] isDirectory:YES];
-            task.currentDirectoryURL = myCurrentDirectoryURL;
-            if (DisplayLogs)
-                NSLog(@"Start task");
-            result = [task launchAndReturnError:&error];
-            if (! result)
-                failureReason = [error localizedDescription];
-        }
-    else
-#endif
-        {
-            [task setLaunchPath: filename];
-            [task setCurrentDirectoryPath: [sourcePath stringByDeletingLastPathComponent]];
-            [task launch];
-            result = YES;
-        }
+        myFileURL = [NSURL fileURLWithPath:filename isDirectory:NO];
+        task.executableURL = myFileURL;
+        myCurrentDirectoryURL = [NSURL fileURLWithPath:[sourcePath stringByDeletingLastPathComponent] isDirectory:YES];
+        task.currentDirectoryURL = myCurrentDirectoryURL;
+        if (DisplayLogs)
+            NSLog(@"Start task");
+        result = [task launchAndReturnError:&error];
+        if (! result)
+            failureReason = [error localizedDescription];
     }
     @catch (NSException *exception) {
         result = NO;
@@ -1642,7 +1629,7 @@ if (! named) {
 						[args addObject:@"NO"];
 					gsPath = [[SUD stringForKey:GSBinPath] stringByExpandingTildeInPath]; // 1.35 (D)
 					[args addObject: gsPath];
-					if (([SUD integerForKey:DistillerCommandKey] == 1) && (floor(NSAppKitVersionNumber) > NSAppKitVersionNumber10_2))
+					if ([SUD integerForKey:DistillerCommandKey] == 1)
 						[args addObject: @"Panther"];
 					else
 						[args addObject: @"Ghostscript"];
@@ -2113,17 +2100,6 @@ if (! named) {
 
 - (void) doMetaFont: sender
 {
-	// [self doMetaFont1: sender];
-}
-
-- (void) doMetaFont1: sender
-{
-// added by mitsu --(J++) Program popup button indicating Program name
-	// [programButton selectItemWithTitle: @"MetaFont"];
-    // [sprogramButton selectItemWithTitle: @"MetaFont"];
-	// [programButtonEE selectItemWithTitle: @"MetaFont"];
-// end addition
-	// [self doJob:MetafontEngine withError:NO runContinuously:NO];
 }
 
 // The temp forms which follow do not reset the default typeset buttons

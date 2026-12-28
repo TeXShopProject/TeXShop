@@ -40,12 +40,6 @@
  also BOOL useAnnotationMenu is a property of MyPDFKitView
  */
 
-// switch when disable Edit Mode
-#undef EDITARROWMOD //0
-
-// switch when activate
-#define ARROWMOD 0  // later #undef ARROWMOD
-
 #import "MyPDFKitView.h"
 #import "TSContentWidth.h"
 #import "TSAnnotationGuard.h"
@@ -854,30 +848,10 @@ static NSString *TSNewTextAnnotationContents(void)
     return (([theType isEqualToString: PDFAnnotationSubtypeCircle]) || ([theType isEqualToString: PDFAnnotationSubtypeSquare]));
 }
 
-- (BOOL) isFreeText: (PDFAnnotation *) theAnnotation
-{
-    NSString    *theType;
-    
-    theType = _activeAnnotation.type;
-    theType = theType.length > 0 ? [@"/" stringByAppendingString: theType] : @""; // an annotation without a type, or none
-    return ([theType isEqualToString: PDFAnnotationSubtypeFreeText]);
-}
-
-
 // Note: The arrow annotation will be treated in a special way. The bounds rect for this
 // annotation always has origin at the start of the arrow and opposite vertex at the end
 // of the arrow. In this case only, we allow bounds.size.width and bounds.size.height to
 // be positive or negative. Below are two procedures useful for dealing with arrow annotations.
-
-- (NSRect) lineEndRect: (PDFAnnotation *)theAnnotation
-{
-    NSPoint     endPoint, originPoint;
-    
-    endPoint = theAnnotation.endPoint;
-    originPoint = [theAnnotation bounds].origin;
-    endPoint.x = endPoint.x + originPoint.x;  endPoint.y = endPoint.y + originPoint.y;
-    return [self resizeThumbForPoint: endPoint rotation: [theAnnotation.page rotation]];
-}
 
 - (NSRect) lineEndRectFromBounds: (NSRect)bounds
 {
@@ -1045,30 +1019,6 @@ static NSString *TSNewTextAnnotationContents(void)
         _dragging = NO;
         [self deSelectAll];
     }
-    
-#ifdef EDITARROWMOD
-    // Walk array of annotations.
-    NSArray           *annotations;
-    NSUInteger        annotCount;
-    NSUInteger        i;
-    PDFPage           *thePage;
-    PDFAnnotation     *theAnnotation;
-    
-    thePage = self.currentPage;
-    annotations = [thePage annotations];
-    annotCount = [annotations count];
-    for (i = 0; i < annotCount; i++)
-    {
-        theAnnotation = [annotations objectAtIndex: i];
-        if ([self isArrow: theAnnotation])
-        {
-            if (edit == YES)
-                [self specializeArrowAnnotation: theAnnotation];
-            else
-                [self normalizeArrowAnnotation: theAnnotation];
-        }
-    }
-#endif
     
     [self setNeedsDisplay: YES];
 }
@@ -1448,10 +1398,8 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     if ((_activeAnnotation != NULL) && (_activeAnnotation != annotation))
     {
 
-#ifdef ARROWMOD
         if ([self isArrow: _activeAnnotation])
             [self normalizeArrowAnnotation: _activeAnnotation];
-#endif
         
         [self setNeedsDisplayInRect: RectPlusScale([self convertRect: [_activeAnnotation bounds]
                 fromPage: [_activeAnnotation page]], [self scaleFactor])];
@@ -1465,10 +1413,8 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
     
     if (_activeAnnotation)
     {
-#ifdef ARROWMOD
         if ([self isArrow: _activeAnnotation])
             [self specializeArrowAnnotation: _activeAnnotation];
-#endif
         
         // Old (current) annotation location.
         _wasBounds = [_activeAnnotation bounds];
@@ -2100,7 +2046,6 @@ static BOOL TSIsCommentIcon(NSView *view)
             return NO;
         }
         
-        BOOL dragged = _dragging;
         _dragging = NO;
         
         // Handle link-edit mode.
@@ -2442,29 +2387,6 @@ static BOOL TSIsCommentIcon(NSView *view)
 
 // ----------------------------------------------------------------------------------------------------------- changeFont
 
-- (void) changeString: (id) sender
-{
-    
-    if (_activeAnnotation == NULL)
-        return;
-    
-    NSString* type = [_activeAnnotation valueForAnnotationKey:PDFAnnotationKeySubtype];
-    if ((! [type isEqualToString:PDFAnnotationSubtypeFreeText]) &&
-        (! [type isEqualToString:PDFAnnotationSubtypeText]))
-        return;
-    
-    // theString = [_activeAnnotation stringValue];
-    
-  //  [_activeAnnotation setContents: theString];
-    
-   
-    
-    // Lazy.
-    [self setNeedsDisplay: YES];
-}
-
-
-
 // --------------------------------------------------------------------------------------------------- resizeThumbForRect
 
 - (NSRect) resizeThumbForRect: (NSRect) inRect rotation: (NSInteger) rotation
@@ -2520,40 +2442,6 @@ static BOOL TSIsCommentIcon(NSView *view)
         thumb.origin.y += inRect.size.height - 8.0;
         break;
     }
-    
-    thumb.size.width = 8.0;
-    thumb.size.height = 8.0;
-    
-    return thumb;
-}
-
-- (NSRect) resizeThumbForPoint: (NSPoint) point rotation: (NSInteger) rotation
-{
-    NSRect        thumb;
-    
-    // Start with rect.
-    // thumb = rect;
-    thumb.origin.x = point.x - 8.0;
-    thumb.origin.y = point.y - 8.0;
-    
-    /*
-    // Use rotation to determine thumb origin.
-    switch (rotation)
-    {
-        case 0:
-        thumb.origin.x += rect.size.width - 8.0;
-        break;
-        
-        case 90:
-        thumb.origin.x += rect.size.width - 8.0;
-        thumb.origin.y += rect.size.height - 8.0;
-        break;
-        
-        case 180:
-        thumb.origin.y += rect.size.height - 8.0;
-        break;
-    }
-    */
     
     thumb.size.width = 8.0;
     thumb.size.height = 8.0;

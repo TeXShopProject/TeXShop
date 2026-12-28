@@ -793,8 +793,6 @@
         }
     }
     
-#ifdef IMMEDIATEMAGNIFY
-    
     if (([self.myDocument fromKit]) && ([theEvent type] == NSEventTypeLeftMouseDown) && ([[self.myDocument pdfKitView] toolIsMagnification]))
     {
         NSUInteger modifiers = NSEvent.modifierFlags;
@@ -821,7 +819,6 @@
             }
         }
     }
-#endif
     
     [super sendEvent: theEvent];
 }

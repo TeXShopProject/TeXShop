@@ -100,27 +100,6 @@ static inline NSRect TSContentPageContent(PDFPage *page, PDFDisplayBox box)
     return ink;
 }
 
-// Measures pages of the document that are not known yet, until the time is up. YES once every
-// page is known.
-static inline BOOL TSContentMeasurePages(PDFDocument *document, PDFDisplayBox box, NSTimeInterval seconds)
-{
-    NSMapTable *store = TSContentInkStore(document, box);
-    if (!store) return YES;
-    NSDate *end = [NSDate dateWithTimeIntervalSinceNow:seconds];
-    NSUInteger count = document.pageCount;
-    for (NSUInteger i = 0; i < count; i++) {
-        PDFPage *page = [document pageAtIndex:i];
-        if (!page || [store objectForKey:page]) continue;
-        if (end.timeIntervalSinceNow < 0) return NO;
-        // The width is all that counts here: a pixel per page unit is enough.
-        NSRect ink = TSContentInkBoundsAt(page, box, 1.0);
-        if (!NSIsEmptyRect(ink))
-            ink = NSIntersectionRect(NSInsetRect(ink, -TSContentZoomMargin, -TSContentZoomMargin), [page boundsForBox:box]);
-        [store setObject:[NSValue valueWithRect:ink] forKey:page];
-    }
-    return YES;
-}
-
 // Every page, into the resolution-1.0 store, on the caller's thread. A blank page stores an
 // empty rect. Tests use this; the preview measures in slices or on the background workers.
 static inline BOOL TSContentWidthMeasureAll(PDFDocument *document, PDFDisplayBox box)
@@ -559,11 +538,6 @@ static inline BOOL TSContentFitWidthKeeping(PDFView *view, TSContentTop top, CGF
     TSContentRestoreTop(view, top);
     TSContentPlaceSidewaysIn(view, groups);
     return fitted;
-}
-
-static inline BOOL TSContentFitWidth(PDFView *view, CGFloat (^setScale)(CGFloat scale))
-{
-    return TSContentFitWidthKeeping(view, TSContentTopOf(view), setScale);
 }
 
 // Whether finishing a measurement should move this view. A window resize does not ask:

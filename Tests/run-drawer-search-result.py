@@ -28,7 +28,7 @@ methods = '\n'.join(method(signature) for signature in (
     '- (PDFSelection *)findString:(NSString *)string afterSelection:')).replace('MyPDFKitView *drawerPart', 'PreviewView *drawerPart')
 if args.mutation == 'page-only':
     # The behavior up to 6.00 RC5: only the page of the result was shown.
-    old = '            [self scrollSelectionToVisible: self];\n'
+    old = '        [self scrollSelectionToVisible: self];\n'
     assert old in methods
     methods = methods.replace(old, '')
 for name, old, new in (('not-stopped', '        [[self document] cancelFindString];\n    drawerPart.', '        ;\n    drawerPart.'),
@@ -58,7 +58,6 @@ program = r'''
 #define PDF_SINGLE_PAGE_STYLE 1
 #define PDF_TWO_PAGE_STYLE 2
 #define NEW_PDF_FIT_TO_CONTENT_WIDTH 6
-static BOOL atLeastSierra = YES;
 static NSString *context;
 static void check(BOOL ok, NSString *message) {
  if(!ok) { fprintf(stderr,"FAIL: %s [%s]\n",message.UTF8String,context.UTF8String); exit(1); }

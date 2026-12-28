@@ -5,8 +5,6 @@
 #import "TestAppKitIsolation.h"
 #import "NoodleLineNumberView.h"
 
-BOOL atLeastMonterey = YES;
-BOOL atLeastSonoma = YES;
 NSString *LineNumberSizeKey = @"LineNumberSize";
 
 static int failures;
