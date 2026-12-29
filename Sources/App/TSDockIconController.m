@@ -49,8 +49,8 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
     // macOS does not announce a new icon style: look for one while System Settings is in front, and draw again whenever another application is.
     __weak typeof(self) weakSelf = self;
     self.activationObserver = [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *notification) {
-        [weakSelf drawAgainInIconStyle];
         [weakSelf watchIconStyleIn:notification.userInfo[NSWorkspaceApplicationKey]];
+        [weakSelf drawAgainInIconStyle];
     }];
     [self watchIconStyleIn:NSWorkspace.sharedWorkspace.frontmostApplication];
 }
@@ -63,12 +63,18 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
     self.styleTimer = [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *timer) { [weakSelf lookForNewIconStyle]; }];
     self.styleTimer.tolerance = 0.05;
 }
+/// The chosen color and the icon of TeXShop itself, which decide together what the Dock shows: macOS may have one of them ready later.
 - (NSData *)currentStyleSample {
-    return TSDockIconColorSample(self.bundle, self.color).TIFFRepresentation;
+    NSMutableData *sample = [NSMutableData data];
+    for (NSString *color in @[self.color, TSDockIconColors()[0]]) {
+        NSData *picture = TSDockIconColorSample(self.bundle, color).TIFFRepresentation;
+        if (picture) [sample appendData:picture];
+    }
+    return sample;
 }
 - (void)lookForNewIconStyle {
     NSData *sample = [self currentStyleSample];
-    if (sample == nil || [sample isEqualToData:self.styleSample]) return;
+    if ([sample isEqualToData:self.styleSample]) return;
     self.styleSample = sample;
     [self drawAgainInIconStyle];
 }

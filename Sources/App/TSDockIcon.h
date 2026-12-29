@@ -92,6 +92,7 @@ static inline void TSApplyDockIcon(NSDockTile *tile, NSBundle *bundle, NSString 
     // The icon of a file follows the icon style of macOS; a picture read from the bundle does not.
     NSString *path = TSDockIconColorPath(bundle, color);
     // Where the colors look alike, macOS draws its own icon of TeXShop: the glass of the clear style shows what is behind it, a picture does not.
+    // A TeXShop whose own icon was replaced in the Finder looks different in every style and keeps showing the chosen color.
     if (path && [bundle.bundlePath.pathExtension isEqualToString:@"app"] && TSDockIconsLookAlike(path, bundle.bundlePath)) path = nil;
     TSApplyDockImage(tile, path ? TSDockIconOfFile(path, 512) : nil);
 }

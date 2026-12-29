@@ -94,6 +94,12 @@ static NSImage *NearlyAlikeIconForFile(id object,SEL selector,NSString *path){
  CGFloat green=[path.stringByDeletingLastPathComponent.lastPathComponent isEqual:@"DockIconColors"]?0.5:0.52;
  return [NSImage imageWithSize:NSMakeSize(32,32) flipped:NO drawingHandler:^BOOL(NSRect rect){[[NSColor colorWithDeviceRed:0.5 green:green blue:0.5 alpha:1] setFill];NSRectFill(rect);return YES;}];
 }
+// The colors and TeXShop itself in styles of their own: macOS may have one of the pictures ready later.
+static NSColor *testOwnIconStyle;
+static NSImage *LateIconForFile(id object,SEL selector,NSString *path){
+ NSColor *style=[path.stringByDeletingLastPathComponent.lastPathComponent isEqual:@"DockIconColors"]?testIconStyle:testOwnIconStyle;
+ return [NSImage imageWithSize:NSMakeSize(32,32) flipped:NO drawingHandler:^BOOL(NSRect rect){[style setFill];NSRectFill(rect);return YES;}];
+}
 @interface TestApplication:NSObject
 @property(copy) NSString *bundleIdentifier;
 @end
@@ -873,6 +879,19 @@ int main(int argc,char **argv){@autoreleasepool{
    method_setImplementation(icon,(IMP)NearlyAlikeIconForFile);
    TSApplyDockIcon((NSDockTile *)testDockTile,application,@"current",@"gold");
    Check(testDockTile.contentView==nil,@"The clear and tinted styles leave the Dock icon to macOS");
+   {
+    id style=[TSIsolatedAppKitDefaults objectForKey:TSDockIconKey],color=[TSIsolatedAppKitDefaults objectForKey:TSDockIconColorKey];
+    [TSIsolatedAppKitDefaults setObject:@"current" forKey:TSDockIconKey];[TSIsolatedAppKitDefaults setObject:@"gold" forKey:TSDockIconColorKey];
+    testIconStyle=NSColor.redColor;testOwnIconStyle=NSColor.greenColor;method_setImplementation(icon,(IMP)LateIconForFile);
+    TSDockIconController *late=[[TSDockIconController alloc]initWithBundle:application defaults:TSIsolatedAppKitDefaults];[late restoreSavedIcon];
+    Activate(@"com.apple.systempreferences");NSTimer *timer=[late valueForKey:@"styleTimer"];
+    testIconStyle=NSColor.blueColor;[timer fire];
+    Check(testDockTile.contentView!=nil,@"The color is drawn until the icon of TeXShop has the new style too");
+    testOwnIconStyle=NSColor.blueColor;[timer fire];
+    Check(testDockTile.contentView==nil,@"The Dock icon is left to macOS once the icon of TeXShop has the new style too");
+    [late performSelector:@selector(stopFollowingIconStyle)];
+    [TSIsolatedAppKitDefaults setObject:style forKey:TSDockIconKey];[TSIsolatedAppKitDefaults setObject:color forKey:TSDockIconColorKey];
+   }
    method_setImplementation(icon,original);
    [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
   }
@@ -885,7 +904,7 @@ int main(int argc,char **argv){@autoreleasepool{
    Check([dock valueForKey:@"styleTimer"]==nil,@"The icon style is looked for only while System Settings is in front");
    Activate(@"com.apple.systempreferences");
    NSTimer *timer=[dock valueForKey:@"styleTimer"];NSView *red=testDockTile.contentView;
-   Check(timer.valid && timer.timeInterval<=0.5,@"The icon style is looked for while System Settings is in front");
+   Check(timer.valid && timer.timeInterval==0.5,@"The icon style is looked for while System Settings is in front");
    [timer fire];
    Check(testDockTile.contentView==red,@"The same style is not drawn again");
    testIconStyle=NSColor.blueColor;[timer fire];
