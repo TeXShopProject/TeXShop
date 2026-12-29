@@ -11,6 +11,8 @@
 @property (copy) NSString *color;
 @property (weak) NSButton *colorButton;
 @property (strong) id activationObserver;
+@property (strong) NSTimer *styleTimer;
+@property (copy) NSData *styleSample;
 @property (strong) NSMutableArray<NSButton *> *buttons;
 @end
 static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
@@ -44,17 +46,45 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
 - (void)followIconStyle {
     if (self.activationObserver != nil) return;
     [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:TSDockIconAppearanceContext];
-    // macOS does not announce a new icon style. Whoever changed it leaves System Settings next.
+    // macOS does not announce a new icon style: look for one while System Settings is in front, and draw again whenever another application is.
     __weak typeof(self) weakSelf = self;
     self.activationObserver = [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *notification) {
+        [weakSelf watchIconStyleIn:notification.userInfo[NSWorkspaceApplicationKey]];
         [weakSelf drawAgainInIconStyle];
     }];
+    [self watchIconStyleIn:NSWorkspace.sharedWorkspace.frontmostApplication];
+}
+- (void)watchIconStyleIn:(NSRunningApplication *)application {
+    [self.styleTimer invalidate];
+    self.styleTimer = nil;
+    if (![application.bundleIdentifier isEqualToString:@"com.apple.systempreferences"]) return;
+    self.styleSample = [self currentStyleSample];
+    __weak typeof(self) weakSelf = self;
+    self.styleTimer = [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *timer) { [weakSelf lookForNewIconStyle]; }];
+    self.styleTimer.tolerance = 0.05;
+}
+/// The chosen color and the icon of TeXShop itself, which decide together what the Dock shows: macOS may have one of them ready later.
+- (NSData *)currentStyleSample {
+    NSMutableData *sample = [NSMutableData data];
+    for (NSString *color in @[self.color, TSDockIconColors()[0]]) {
+        NSData *picture = TSDockIconColorSample(self.bundle, color).TIFFRepresentation;
+        if (picture) [sample appendData:picture];
+    }
+    return sample;
+}
+- (void)lookForNewIconStyle {
+    NSData *sample = [self currentStyleSample];
+    if ([sample isEqualToData:self.styleSample]) return;
+    self.styleSample = sample;
+    [self drawAgainInIconStyle];
 }
 - (void)stopFollowingIconStyle {
     if (self.activationObserver == nil) return;
     [NSApp removeObserver:self forKeyPath:@"effectiveAppearance" context:TSDockIconAppearanceContext];
     [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self.activationObserver];
     self.activationObserver = nil;
+    [self.styleTimer invalidate];
+    self.styleTimer = nil;
 }
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey, id> *)change context:(void *)context {
     if (context != TSDockIconAppearanceContext) {

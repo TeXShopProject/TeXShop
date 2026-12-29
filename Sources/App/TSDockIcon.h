@@ -75,10 +75,24 @@ static inline NSImage *TSDockIconColorSample(NSBundle *bundle, NSString *color) 
     if (!path && [bundle.bundlePath.pathExtension isEqualToString:@"app"]) path = bundle.bundlePath;
     return path ? TSDockIconOfFile(path, 128) : TSDockIconImage(bundle, @"current");
 }
+/// YES when macOS shows both files alike. Somewhere two colors differ by 60 and more of 255, but by 7 at most in the clear and tinted styles.
+static inline BOOL TSDockIconsLookAlike(NSString *path, NSString *other) {
+    NSBitmapImageRep *one = (NSBitmapImageRep *)TSDockIconOfFile(path, 128).representations.firstObject;
+    NSBitmapImageRep *two = (NSBitmapImageRep *)TSDockIconOfFile(other, 128).representations.firstObject;
+    if (one.bitmapData == NULL || two.bitmapData == NULL) return NO;
+    for (NSInteger y = 0; y < one.pixelsHigh; y++) {
+        const unsigned char *a = one.bitmapData + y * one.bytesPerRow, *b = two.bitmapData + y * two.bytesPerRow;
+        for (NSInteger x = 0; x < one.pixelsWide * 4; x++) if (abs(a[x] - b[x]) > 24) return NO;
+    }
+    return YES;
+}
 static inline void TSApplyDockIcon(NSDockTile *tile, NSBundle *bundle, NSString *name, NSString *color) {
     name = TSDockIconName(name);
     if (![name isEqualToString:@"current"]) { TSApplyDockImage(tile, TSDockIconImage(bundle, name)); return; }
     // The icon of a file follows the icon style of macOS; a picture read from the bundle does not.
     NSString *path = TSDockIconColorPath(bundle, color);
+    // Where the colors look alike, macOS draws its own icon of TeXShop: the glass of the clear style shows what is behind it, a picture does not.
+    // A TeXShop whose own icon was replaced in the Finder looks different in every style and keeps showing the chosen color.
+    if (path && [bundle.bundlePath.pathExtension isEqualToString:@"app"] && TSDockIconsLookAlike(path, bundle.bundlePath)) path = nil;
     TSApplyDockImage(tile, path ? TSDockIconOfFile(path, 512) : nil);
 }

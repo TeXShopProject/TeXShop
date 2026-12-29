@@ -165,9 +165,17 @@ with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp, forgo
     fifth.extend([
      ('dock-color-save','TSDockIconController.m','[self.defaults setObject:self.color forKey:TSDockIconColorKey];',';','Choosing a color shows the current icon in it and saves both'),
      ('dock-color-button','TSDockIconController.m','    [self updateColorButton];\n    // The icon in Settings','    // The icon in Settings','The button shows the chosen color'),
-     ('dock-color-follow','TSDockIconController.m','        [weakSelf drawAgainInIconStyle];\n    }];','    }];','The icon in Settings follows the icon style while an earlier icon is chosen'),
+     ('dock-color-follow','TSDockIconController.m','NSWorkspaceApplicationKey]];\n        [weakSelf drawAgainInIconStyle];','NSWorkspaceApplicationKey]];','The icon in Settings follows the icon style while an earlier icon is chosen'),
      ('dock-color-wrong','TSDockIconController.m','TSApplyDockIcon(NSApp.dockTile, self.bundle, self.selection, self.color);','TSApplyDockIcon(NSApp.dockTile, self.bundle, self.selection, self.drawsColor ? @"gold" : self.color);','The Dock shows the chosen color'),
      ('dock-color-appearance','TSDockIconController.m','^{ [weakSelf drawAgainInIconStyle]; }','^{ (void)weakSelf; }','A new appearance draws the color again'),
+     ('dock-style-alike','TSDockIcon.h','> 24) return NO;','> 3) return NO;','The clear and tinted styles leave the Dock icon to macOS'),
+     ('dock-style-always-alike','TSDockIcon.h','> 24) return NO;','> 255) return NO;','A color that differs from the icon of TeXShop is drawn in the Dock'),
+     ('dock-style-timer','TSDockIconController.m','if (![application.bundleIdentifier isEqualToString:@"com.apple.systempreferences"]) return;','','The icon style is looked for only while System Settings is in front'),
+     ('dock-style-look','TSDockIconController.m','    self.styleSample = sample;\n    [self drawAgainInIconStyle];','    self.styleSample = sample;','A new style is drawn while System Settings is in front'),
+     ('dock-style-same','TSDockIconController.m','if ([sample isEqualToData:self.styleSample]) return;','','The same style is not drawn again'),
+     ('dock-style-late','TSDockIconController.m','@[self.color, TSDockIconColors()[0]]','@[self.color]','The Dock icon is left to macOS once the icon of TeXShop has the new style too'),
+     ('dock-style-order','TSDockIconController.m','[weakSelf watchIconStyleIn:notification.userInfo[NSWorkspaceApplicationKey]];\n        [weakSelf drawAgainInIconStyle];','[weakSelf drawAgainInIconStyle];\n        [weakSelf watchIconStyleIn:notification.userInfo[NSWorkspaceApplicationKey]];','A style that changes while System Settings is being activated is noticed'),
+     ('dock-style-stop','TSDockIconController.m','    self.activationObserver = nil;\n    [self.styleTimer invalidate];','    self.activationObserver = nil;','The search for a new style ends with the observer'),
      ('dock-sample-follow','TSDockIconController.m','    [self updateColorButton];\n    if (self.colorButton','    if (self.colorButton','The icon in Settings follows the icon style while an earlier icon is chosen'),
      ('dock-sample-observer','TSDockIconController.m','[self drawsColor] || self.colorButton != nil','[self drawsColor]','The icon in Settings follows the icon style in every color'),
      ('dock-colors-prepared','TSDockIconController.m','            [self prepareColors];\n','','The colors of the menu are drawn before it opens, outside the main thread'),
@@ -276,6 +284,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp, forgo
     if filename.endswith('.inc'):
      for unit in ['TSPreferences.m','TSPreferences+Panes.m']+(['TSSettingsSearch.m'] if filename=='TSSettingsSearchCatalog.inc' else []):
       copied=stage/unit;shutil.copy2(source_file(r, unit),copied);replacements[str(source_file(r, unit))]=copied
+    if filename=='TSDockIcon.h':
+     for unit in [source_file(r,'TSDockIconController.m'),r/'Tests/SettingsProductShell.m']:
+      copied=stage/unit.name;shutil.copy2(unit,copied);replacements[str(unit)]=copied
     build(replacements)
     result=subprocess.run([str(t/'probe'),str(bundle)],capture_output=True,text=True,timeout=120,env=env)
     assert result.returncode and 'FAIL: '+expected[name] in result.stderr,(name,expected[name],result.stdout,result.stderr)
