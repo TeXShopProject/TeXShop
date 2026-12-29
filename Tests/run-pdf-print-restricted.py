@@ -12,6 +12,7 @@ without each part.
 No window, panel or printer is used: the print saves its job to a file."""
 from pathlib import Path
 import os, subprocess, sys, tempfile
+from no_printer import run_without_printer
 from source_tree import include_args, source_file
 root = Path(__file__).resolve().parents[1]
 mutation = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--mutation=')), None)
@@ -302,7 +303,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-pdf-print-restricted-') as td:
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit', *include_args(root),
                     str(t/'probe.m'), str(t/'src/TSPDFPrinting.m'), '-o', str(t/'probe')], check=True)
     env = dict(os.environ, HOME=str(t/'home'), TMPDIR=str(t/'tmp') + '/', CFFIXED_USER_HOME=str(t/'home'))
-    result = subprocess.run([str(t/'probe'), str(t/'out')], env=env, text=True, capture_output=True)
+    result = run_without_printer([str(t/'probe'), str(t/'out')], env=env, text=True, capture_output=True)
     lines = result.stdout.splitlines()
     if os.environ.get('KEEP_PRINTS'):
         import shutil; shutil.copytree(t/'out', os.environ['KEEP_PRINTS'], dirs_exist_ok=True)

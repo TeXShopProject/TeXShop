@@ -15,19 +15,41 @@ static void Check(BOOL condition, NSString *message)
 
 typedef struct { NSRect frame; NSString *arrow; } PrintedPage;
 
-// Stands for Save as PDF chosen in the print panel: once printing starts, the job becomes a save
-// to this path (PDFKit's print view asks for its pages first).
+// Stands for a run of AppKit that could reach a printer: nothing is printed and no error is shown.
+// A save chosen in the panel makes the job a save to SaveDuringRun while it runs. A save into a folder
+// that is gone comes back as a spool job without a file, and AppKit says that the print ran.
 static NSString *SaveDuringRun;
-static IMP OriginalKnowsPageRange;
-static BOOL ChooseSaveThenKnowPages(id view, SEL selector, NSRangePointer range)
+static BOOL RunWithoutPrinting(NSPrintOperation *operation, SEL selector)
 {
+    NSPrintInfo *info = operation.printInfo;
     if (SaveDuringRun) {
-        NSPrintInfo *info = NSPrintOperation.currentOperation.printInfo;
         info.jobDisposition = NSPrintSaveJob;
         info.dictionary[NSPrintJobSavingURL] = [NSURL fileURLWithPath:SaveDuringRun];
         SaveDuringRun = nil;
     }
-    return ((BOOL (*)(id, SEL, NSRangePointer))OriginalKnowsPageRange)(view, selector, range);
+    NSURL *url = info.dictionary[NSPrintJobSavingURL];
+    if (! [[NSData data] writeToURL:url atomically:NO]) info.jobDisposition = NSPrintSpoolJob;
+    return YES;
+}
+static BOOL PrintRunWithoutPrinting(NSPrintOperation *operation)
+{
+    Method method = class_getInstanceMethod(object_getClass(operation), @selector(runOperation)); // a private subclass
+    IMP original = method_setImplementation(method, (IMP)RunWithoutPrinting);
+    BOOL printed = TSPDFPrintRun(operation);
+    method_setImplementation(method, original);
+    return printed;
+}
+
+// A dialog of AppKit fails the test instead of coming up on the screen.
+static NSModalResponse NoAlert(NSAlert *alert, SEL selector)
+{
+    Check(NO, [NSString stringWithFormat:@"no dialog: %@ %@", alert.messageText, alert.informativeText]);
+    return NSModalResponseCancel;
+}
+static NSModalResponse NoModalWindow(NSApplication *app, SEL selector, NSWindow *window)
+{
+    Check(NO, [NSString stringWithFormat:@"no dialog: %@", window.title]);
+    return NSModalResponseCancel;
 }
 
 @interface SummaryWatcher : NSObject
@@ -145,6 +167,8 @@ static void CheckPage(NSArray<NSValue *> *frames, NSArray<NSString *> *arrows, N
 int main(int argc, char **argv)
 {
     @autoreleasepool {
+        method_setImplementation(class_getInstanceMethod(NSAlert.class, @selector(runModal)), (IMP)NoAlert);
+        method_setImplementation(class_getInstanceMethod(NSApplication.class, @selector(runModalForWindow:)), (IMP)NoModalWindow);
         TSInstallAppKitIsolation();
         [NSApplication sharedApplication];
         NSString *input = @(argv[1]), *dir = @(argv[2]);
@@ -284,7 +308,7 @@ int main(int argc, char **argv)
             TSPDFPrintAccessory *a = (TSPDFPrintAccessory *)missing.printPanel.accessoryControllers.firstObject;
             [a view]; a.autoRotate = NO; a.scaleToFit = NO; a.scalePercent = 43;
             missing.showsPrintPanel = NO; missing.showsProgressPanel = NO;
-            BOOL printed = TSPDFPrintRun(missing);
+            BOOL printed = PrintRunWithoutPrinting(missing);
             Check(! printed && ! [NSFileManager.defaultManager fileExistsAtPath:[dir stringByAppendingPathComponent:@"gone/out.pdf"]], @"no file written: the print failed");
             if (printed) TSPDFPrintKeepChoices(missing, owner);
             NSPrintOperation *next = TSPDFPrintOperation(document, A4Info([dir stringByAppendingPathComponent:@"next.pdf"]), owner);
@@ -301,14 +325,12 @@ int main(int argc, char **argv)
             spool.jobDisposition = NSPrintSpoolJob;
             [spool.dictionary removeObjectForKey:NSPrintJobSavingURL];
             NSPrintOperation *operation = TSPDFPrintOperation(document, spool, owner);
-            Method method = class_getInstanceMethod(operation.view.class, @selector(knowsPageRange:));
-            OriginalKnowsPageRange = method_setImplementation(method, (IMP)ChooseSaveThenKnowPages);
             TSPDFPrintAccessory *a = (TSPDFPrintAccessory *)operation.printPanel.accessoryControllers.firstObject;
             [a view]; a.autoRotate = NO; a.scaleToFit = NO; a.scalePercent = 43;
             operation.showsPrintPanel = NO; operation.showsProgressPanel = NO;
             NSString *gone = [dir stringByAppendingPathComponent:@"gone-in-panel/out.pdf"];
             SaveDuringRun = gone;
-            BOOL printed = TSPDFPrintRun(operation);
+            BOOL printed = PrintRunWithoutPrinting(operation);
             Check(! printed && ! [NSFileManager.defaultManager fileExistsAtPath:gone] && [operation.printInfo.jobDisposition isEqual:NSPrintSpoolJob],
                   @"Save as PDF chosen in the panel into a folder that is gone: the print failed");
             if (printed) TSPDFPrintKeepChoices(operation, owner);
@@ -318,8 +340,7 @@ int main(int argc, char **argv)
             NSString *saved = [dir stringByAppendingPathComponent:@"saved-in-panel.pdf"];
             next.showsPrintPanel = NO; next.showsProgressPanel = NO;
             SaveDuringRun = saved;
-            Check(TSPDFPrintRun(next) && [NSFileManager.defaultManager fileExistsAtPath:saved], @"Save as PDF chosen in the panel into a folder that is there: the print succeeded");
-            method_setImplementation(method, OriginalKnowsPageRange);
+            Check(PrintRunWithoutPrinting(next) && [NSFileManager.defaultManager fileExistsAtPath:saved], @"Save as PDF chosen in the panel into a folder that is there: the print succeeded");
         }
 
         // A first page with /Rotate 90 is shown lying: the paper is landscape.
