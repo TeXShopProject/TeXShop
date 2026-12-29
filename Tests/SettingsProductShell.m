@@ -96,7 +96,10 @@ static NSImage *NearlyAlikeIconForFile(id object,SEL selector,NSString *path){
 }
 // The colors and TeXShop itself in styles of their own: macOS may have one of the pictures ready later.
 static NSColor *testOwnIconStyle;
+// How many more pictures of the test application macOS gives before both styles become blue; negative for no change.
+static NSInteger testPicturesUntilNewStyle=-1;
 static NSImage *LateIconForFile(id object,SEL selector,NSString *path){
+ if(testPicturesUntilNewStyle>=0 && [path containsString:@"/Probe.app"] && testPicturesUntilNewStyle--==0)testIconStyle=testOwnIconStyle=NSColor.blueColor;
  NSColor *style=[path.stringByDeletingLastPathComponent.lastPathComponent isEqual:@"DockIconColors"]?testIconStyle:testOwnIconStyle;
  return [NSImage imageWithSize:NSMakeSize(32,32) flipped:NO drawingHandler:^BOOL(NSRect rect){[style setFill];NSRectFill(rect);return YES;}];
 }
@@ -889,6 +892,13 @@ int main(int argc,char **argv){@autoreleasepool{
     Check(testDockTile.contentView!=nil,@"The color is drawn until the icon of TeXShop has the new style too");
     testOwnIconStyle=NSColor.blueColor;[timer fire];
     Check(testDockTile.contentView==nil,@"The Dock icon is left to macOS once the icon of TeXShop has the new style too");
+    // The style changes while the activation of System Settings is still being handled.
+    Activate(@"com.apple.finder");testIconStyle=NSColor.redColor;testOwnIconStyle=NSColor.greenColor;testPicturesUntilNewStyle=3;
+    Activate(@"com.apple.systempreferences");
+    Check(testPicturesUntilNewStyle<0,@"The style changes while System Settings is being activated");
+    [(NSTimer *)[late valueForKey:@"styleTimer"] fire];
+    Check(testDockTile.contentView==nil,@"A style that changes while System Settings is being activated is noticed");
+    testPicturesUntilNewStyle=-1;
     [late performSelector:@selector(stopFollowingIconStyle)];
     [TSIsolatedAppKitDefaults setObject:style forKey:TSDockIconKey];[TSIsolatedAppKitDefaults setObject:color forKey:TSDockIconColorKey];
    }
