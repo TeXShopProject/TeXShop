@@ -178,6 +178,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-product-shell-') as temp, forgo
      ('dock-style-stop','TSDockIconController.m','    self.activationObserver = nil;\n    [self.styleTimer invalidate];','    self.activationObserver = nil;','The search for a new style ends with the observer'),
      ('dock-sample-follow','TSDockIconController.m','    [self updateColorButton];\n    if (self.colorButton','    if (self.colorButton','The icon in Settings follows the icon style while an earlier icon is chosen'),
      ('dock-sample-observer','TSDockIconController.m','[self drawsColor] || self.colorButton != nil','[self drawsColor]','The icon in Settings follows the icon style in every color'),
+     ('dock-color-place','TSDockIconController.m','constraintEqualToAnchor:icon.centerYAnchor]','constraintEqualToAnchor:line.topAnchor]','The menu of colors is to the right of the icon'),
+     ('dock-color-spacing','TSDockIconController.m','NSStackViewDistributionFillEqually','NSStackViewDistributionFillProportionally','The Dock choices stay evenly spaced'),
+     ('dock-color-background','TSDockIconController.m','[NSColor.labelColor colorWithAlphaComponent:0.12]','[NSColor.blackColor colorWithAlphaComponent:0.12]','The background of the button follows the appearance'),
      ('dock-colors-prepared','TSDockIconController.m','            [self prepareColors];\n','','The colors of the menu are drawn before it opens, outside the main thread'),
      ('dock-earlier-redrawn','TSDockIconController.m','if ([self drawsColor]) [self drawDockIcon];','[self drawDockIcon];','An earlier icon in the Dock is not drawn again'),
     ])

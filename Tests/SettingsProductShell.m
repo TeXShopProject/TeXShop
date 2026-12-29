@@ -796,8 +796,9 @@ int main(int argc,char **argv){@autoreleasepool{
  for(NSUInteger index=0;index<dockButtons.count;index++){
   NSString *dockName=[fixture localizedStringForKey:expectedDockNames[index] value:nil table:@"SettingsDock"],*dockVersion=[fixture localizedStringForKey:expectedDockVersions[index] value:nil table:@"SettingsDock"];
   Check([dockButtons[index].accessibilityLabel isEqual:dockName] && [dockButtons[index].toolTip containsString:dockName] && [dockButtons[index].toolTip containsString:dockVersion],@"Each Dock choice has its own name and versions");
-  NSTextField *caption=(NSTextField *)Find(dockButtons[index].superview,@"dock.years");
-  Check(dockButtons[index].superview.subviews.count==2 && dockButtons[index].accessibilityLabel.length>0 && [caption.stringValue isEqual:expectedDockYears[index]],@"Dock options have an accessible image and the approved year-only caption");
+  NSView *option=dockButtons[index];while(option!=nil && ![option isKindOfClass:NSStackView.class])option=option.superview;
+  NSTextField *caption=(NSTextField *)Find(option,@"dock.years");
+  Check(option.subviews.count==2 && dockButtons[index].accessibilityLabel.length>0 && [caption.stringValue isEqual:expectedDockYears[index]],@"Dock options have an accessible image and the approved year-only caption");
   Check(TSDockIconImage(fixture,TSDockIconNames()[index])!=nil,@"Dock artwork exists");[dockButtons[index]performClick:nil];
   Check([[TSIsolatedAppKitDefaults stringForKey:TSDockIconKey]isEqual:TSDockIconNames()[index]],@"Actual Dock action saves only in memory");
   Check((testDockTile.contentView!=nil)==(index!=5)&&[testDockTile.badgeLabel isEqual:@"7"],@"Actual Dock drawing preserves the badge on the isolated tile");
@@ -806,10 +807,26 @@ int main(int argc,char **argv){@autoreleasepool{
   Check([[fresh valueForKey:@"selection"]isEqual:TSDockIconNames()[index]],@"A new controller restores the saved choice");
  }
  [TSIsolatedAppKitDefaults setObject:@"invalid" forKey:TSDockIconKey];[dock restoreSavedIcon];Check(testDockTile.contentView==nil,@"Unknown Dock selection falls back to the standard icon");
- // The colors of the current icon, chosen from the menu beside its years.
+ // The colors of the current icon, chosen from the menu to its right.
  {
   NSButton *current=dockButtons[5],*arrow=(NSButton *)Find(current.superview,@"dock.color");
   Check(arrow!=nil && arrow.action==@selector(showColors:) && [arrow.accessibilityLabel isEqual:[fixture localizedStringForKey:@"Icon Color" value:nil table:@"SettingsDock"]],@"The current icon has a menu of colors");
+  {
+   NSView *choices=Find([shell viewForCategoryIdentifier:TSSettingsCategoryGeneral],@"DockIconChoices");[choices.window layoutIfNeeded];[choices layoutSubtreeIfNeeded];
+   NSRect (^place)(NSView *)=^(NSView *view){return [view convertRect:view.bounds toView:choices];};
+   NSRect icon=place(current),button=place(arrow);
+   Check(NSMinX(button)>=NSMaxX(icon) && NSMinX(button)-NSMaxX(icon)<=4 && fabs(NSMidY(button)-NSMidY(icon))<=1,@"The menu of colors is to the right of the icon");
+   Check(fabs(NSWidth(button)-18)<=1 && fabs(NSHeight(button)-NSWidth(button))<0.1 && NSMaxX(button)<=NSMaxX(choices.bounds),@"The button of the colors is round and fits in Settings");
+   CGFloat step=NSMidX(place(dockButtons[1]))-NSMidX(place(dockButtons[0]));
+   for(NSUInteger index=1;index<dockButtons.count;index++)Check(fabs(NSMidX(place(dockButtons[index]))-NSMidX(place(dockButtons[index-1]))-step)<=1 && fabs(NSMidY(place(dockButtons[index]))-NSMidY(icon))<=1,@"The Dock choices stay evenly spaced");
+   NSColor *(^background)(NSAppearanceName)=^(NSAppearanceName name){
+    NSAppearance *before=arrow.appearance;arrow.appearance=[NSAppearance appearanceNamed:name];
+    NSBitmapImageRep *drawn=[arrow bitmapImageRepForCachingDisplayInRect:arrow.bounds];[arrow cacheDisplayInRect:arrow.bounds toBitmapImageRep:drawn];arrow.appearance=before;
+    return [[drawn colorAtX:drawn.pixelsWide/2 y:drawn.pixelsHigh/9] colorUsingColorSpace:NSColorSpace.genericGrayColorSpace];
+   };
+   NSColor *light=background(NSAppearanceNameAqua),*dark=background(NSAppearanceNameDarkAqua);
+   Check(light.alphaComponent>0.05 && dark.alphaComponent>0.05 && light.whiteComponent<0.3 && dark.whiteComponent>0.7,@"The background of the button follows the appearance");
+  }
   for(NSUInteger index=0;index<5;index++)Check(Find(dockButtons[index].superview,@"dock.color")==nil,@"Earlier icons have no colors");
   NSImage *(^picture)(void)=^{return dockButtons[5].image;};
   NSData *standard=[picture() TIFFRepresentation];

@@ -4,6 +4,17 @@
 #import "TSPrefPaneLayout.h"
 #import "TSDockIcon.h"
 
+/// A small round button, whose background follows the appearance.
+@interface TSDockIconColorButton : NSButton
+@end
+@implementation TSDockIconColorButton
+- (void)drawRect:(NSRect)dirtyRect {
+    [[NSColor.labelColor colorWithAlphaComponent:0.12] setFill];
+    [[NSBezierPath bezierPathWithOvalInRect:self.bounds] fill];
+    [super drawRect:dirtyRect];
+}
+@end
+
 @interface TSDockIconController ()
 @property (strong) NSBundle *bundle;
 @property (strong) NSUserDefaults *defaults;
@@ -162,34 +173,34 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
     [self.defaults setObject:self.selection forKey:TSDockIconKey];
     [self updatePreview];
 }
-/// The years stay centered below the icon, as those of the other icons.
-- (NSView *)lineWithCaption:(NSTextField *)caption colorButton:(NSButton *)colorButton {
+/// The icon stays centered above its years, as the other icons; the button of its colors is to its right.
+- (NSView *)lineWithIcon:(NSButton *)icon colorButton:(NSButton *)colorButton {
     NSView *line = [[NSView alloc] initWithFrame:NSZeroRect];
-    for (NSView *view in @[caption, colorButton]) {
+    for (NSView *view in @[icon, colorButton]) {
         view.translatesAutoresizingMaskIntoConstraints = NO;
         [line addSubview:view];
     }
     [NSLayoutConstraint activateConstraints:@[
-        [caption.centerXAnchor constraintEqualToAnchor:line.centerXAnchor],
-        [caption.topAnchor constraintEqualToAnchor:line.topAnchor],
-        [caption.bottomAnchor constraintEqualToAnchor:line.bottomAnchor],
-        [colorButton.leadingAnchor constraintEqualToAnchor:caption.trailingAnchor constant:1],
+        [icon.centerXAnchor constraintEqualToAnchor:line.centerXAnchor],
+        [icon.topAnchor constraintEqualToAnchor:line.topAnchor],
+        [icon.bottomAnchor constraintEqualToAnchor:line.bottomAnchor],
+        [colorButton.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:2],
         [colorButton.trailingAnchor constraintEqualToAnchor:line.trailingAnchor],
-        [colorButton.heightAnchor constraintEqualToAnchor:line.heightAnchor],
-        [colorButton.centerYAnchor constraintEqualToAnchor:line.centerYAnchor],
+        [colorButton.centerYAnchor constraintEqualToAnchor:icon.centerYAnchor],
     ]];
     return line;
 }
 - (NSButton *)makeColorButton {
     NSString *label = [self text:@"Icon Color"];
-    NSImage *chevron = [[NSImage imageWithSystemSymbolName:@"chevron.down" accessibilityDescription:label] imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:NSFont.smallSystemFontSize weight:NSFontWeightSemibold]];
-    NSButton *button = [NSButton buttonWithImage:chevron ?: [[NSImage alloc] initWithSize:NSMakeSize(12, 12)] target:self action:@selector(showColors:)];
+    NSImage *chevron = [[NSImage imageWithSystemSymbolName:@"chevron.down" accessibilityDescription:label] imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:9 weight:NSFontWeightBold]];
+    NSButton *button = [TSDockIconColorButton buttonWithImage:chevron ?: [[NSImage alloc] initWithSize:NSMakeSize(12, 12)] target:self action:@selector(showColors:)];
     button.identifier = @"dock.color";
     button.bordered = NO;
     button.toolTip = label;
     button.accessibilityLabel = label;
     button.accessibilityRole = NSAccessibilityMenuButtonRole;
     [button.widthAnchor constraintEqualToConstant:18].active = YES;
+    [button.heightAnchor constraintEqualToConstant:18].active = YES;
     return button;
 }
 - (void)chooseIcon:(NSButton *)sender {
@@ -223,14 +234,14 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
         caption.identifier = @"dock.years";
         caption.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
         caption.textColor = NSColor.secondaryLabelColor;
-        NSView *line = caption;
+        NSView *icon = button;
         if ([TSDockIconNames()[index] isEqualToString:@"current"] && TSDockIconColorPath(self.bundle, TSDockIconColors().lastObject) != nil) {
             NSButton *colorButton = [self makeColorButton];
             self.colorButton = colorButton;
             [self prepareColors];
-            line = [self lineWithCaption:caption colorButton:colorButton];
+            icon = [self lineWithIcon:button colorButton:colorButton];
         }
-        NSStackView *option = [NSStackView stackViewWithViews:@[button, line]];
+        NSStackView *option = [NSStackView stackViewWithViews:@[icon, caption]];
         option.spacing = 4;
         option.orientation = NSUserInterfaceLayoutOrientationVertical;
         option.alignment = NSLayoutAttributeCenterX;
