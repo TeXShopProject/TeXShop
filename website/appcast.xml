@@ -3,33 +3,26 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <item>
-      <title>TeXShop 6.02 beta-4</title>
-      <pubDate>Mon, 28 Dec 2026 17:44:26 +0000</pubDate>
-      <sparkle:version>5052</sparkle:version>
-      <sparkle:shortVersionString>6.02 beta-4</sparkle:shortVersionString>
+      <title>TeXShop 6.02 beta-5</title>
+      <pubDate>Tue, 29 Dec 2026 00:44:09 +0000</pubDate>
+      <sparkle:version>5062</sparkle:version>
+      <sparkle:shortVersionString>6.02 beta-5</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <sparkle:channel>prerelease</sparkle:channel>
-      <description xml:lang="en" sparkle:format="markdown">This is the fourth **beta** of TeXShop 6.02, for testing before the release. TeXShop 6.01 remains the current release. Please keep a copy of 6.01 if you depend on TeXShop for daily work.
+      <description xml:lang="en" sparkle:format="markdown">This is the fifth **beta** of TeXShop 6.02, for testing before the release. TeXShop 6.01 remains the current release. Please keep a copy of 6.01 if you depend on TeXShop for daily work.
 
 ## Installation
 
-If you use TeXShop 6.01 or an earlier beta of 6.02 with `Settings › Updates` → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.02-beta.4.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
+If you use TeXShop 6.01 or an earlier beta of 6.02 with `Settings › Updates` → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.02-beta.5.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
 
-## Changes since 6.02 beta 3
+## Changes since 6.02 beta 4
 
-- The drawer of the Preview can now be shown temporarily in full screen by moving the pointer to the edge of the screen. This can be turned on in `Settings › Preview`. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#122](https://github.com/TeXShopProject/TeXShop/issues/122)).
-- The text of an annotation is now edited in a window that can be moved and resized. It stays open while the PDF is scrolled or text is copied from it. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
-- `Cancel` was added to this window, and TeXShop now asks before discarding changed text.
-- `Edit Mode` can now be turned on separately in each part of a split Preview.
-- A new annotation is now offset from an existing one at the same place. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
-- `Outline` and `Annotations` in the drawer are now displayed only when the PDF has annotations or the annotation toolbar is shown. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
-- Fixed an issue where the searches in the drawer, the position in its list of annotations and the annotation toolbar were not restored after relaunching TeXShop. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#122](https://github.com/TeXShopProject/TeXShop/issues/122)).
-- Fixed an issue where the pages of a password-protected PDF were displayed on a white background in Dark Mode after the password was entered.
-- Fixed an issue where the Advanced Find panel could report more errors in a regular expression than there were.
+- Fixed an issue where the Dock icon in a color other than gray-green was displayed as a flat gray icon in the clear and tinted icon styles of macOS. Reported by [tylermixa](https://github.com/tylermixa) ([#121](https://github.com/TeXShopProject/TeXShop/issues/121)).
+- Fixed an issue where this Dock icon did not follow a new icon style until another application was activated. Reported by [tylermixa](https://github.com/tylermixa) ([#121](https://github.com/TeXShopProject/TeXShop/issues/121)).
 
 See the [release notes](https://texshop.app/release-notes.html#v6.02) for all changes since 6.01.</description>
-      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.4</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.4/TeXShop-6.02-beta.4.zip" length="82106718" type="application/octet-stream" sparkle:edSignature="idu9aEcM4LAU+hV1yO77ikqKP4LiLONzny/xJOgIvNcLb8f1sz77o5TJmjeumnJI4Tn+dfjeSQuuB1ILsGpWDg=="></enclosure>
+      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.5</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.5/TeXShop-6.02-beta.5.zip" length="82109575" type="application/octet-stream" sparkle:edSignature="1ArZCbYfdtNCadTuhzZeuuPp8zsT+hr/1uYChW+8uIl9CJj1wO/Yesbf09LRm1UThlPHTVSTqTH9IC43OV3hCg=="></enclosure>
     </item>
     <item>
       <title>TeXShop 6.01</title>
@@ -617,6 +610,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい設定画面、LaTeX
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: Mn+53OVpeDi3N6Ma1b8JPivxbkbVvbA55hEM0PByQ//SOPZWoDbgo7FwQvvhH1/sI0DKYOtupGf30OIhkXbjBg==
-length: 82659
+edSignature: XkXNfSkSBjYJvOvK3QRg/KWS5eOh47lj3gaWWjNjbLYTNXnnrjgJrLKkyMpppyuljRPHzYc+iQ6wlUG8IOL3Cw==
+length: 81426
 -->
