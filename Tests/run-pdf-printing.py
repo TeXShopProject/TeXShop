@@ -5,9 +5,10 @@ turned to suit the paper and fitted to it by default, as Preview prints; each ch
 print panel section (Auto Rotate, Scale, Scale to Fit) changes the printed pages.
 Pass --keep=DIR to keep the printed PDFs; --mutation=NAME (no-rotate, actual-size, first-page-rotation,
 shared-info, document-print-info, failed-save, spool-after-save, watch-job, empty-field, summary-kvo) to show the checks fail without each part.
-No window, panel or printer is used: the operation saves its job to a file."""
+No window or panel is used, and the program cannot reach a printer (no_printer.py): the operation saves its job to a file."""
 from pathlib import Path
 import os, subprocess, sys, tempfile
+from no_printer import run_without_printer
 from source_tree import include_args
 root = Path(__file__).resolve().parents[1]
 keep = next((Path(a.split('=', 1)[1]) for a in sys.argv[1:] if a.startswith('--keep=')), None)
@@ -63,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='texshop-pdf-printing-') as td:
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'PDFKit', *include_args(root), '-I', str(root/'Tests'),
                     str(root/'Tests/PDFPrinting.m'), str(source), '-o', str(t/'probe')], check=True)
     env = dict(os.environ, HOME=str(t/'home'), TMPDIR=str(t/'tmp') + '/', CFFIXED_USER_HOME=str(t/'home'))
-    result = subprocess.run([str(t/'probe'), str(t/'mixed.pdf'), str(t/'out'), str(t/'rotated-first.pdf')], env=env, text=True, capture_output=True)
+    result = run_without_printer([str(t/'probe'), str(t/'mixed.pdf'), str(t/'out'), str(t/'rotated-first.pdf')], env=env, text=True, capture_output=True)
     lines = result.stdout.splitlines()
     print('%d checks passed' % sum(l.startswith('ok:') for l in lines))
     print(''.join(l + '\n' for l in lines if not l.startswith('ok:')), end='')
