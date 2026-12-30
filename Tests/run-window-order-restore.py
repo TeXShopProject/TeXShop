@@ -180,6 +180,8 @@ static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url;
 @property NSWindowController *standardController;
 - (BOOL)useFullSplitWindow;
 - (BOOL)skipTextWindow;
+- (void)encodeConsoleWithCoder:(NSCoder *)coder;
+- (void)restoreConsoleWithCoder:(NSCoder *)coder;
 - (NSWindow *)previewWindowForRestoration;
 @end
 
@@ -232,6 +234,9 @@ CLOSEDRESTORE}
 FRONTSTATEMENTS
 }
 // As the real ones: the single window shows, the source window and the Preview hide, and back.
+// The console has its own test, run-console-restore.py.
+- (void)encodeConsoleWithCoder:(NSCoder *)coder { }
+- (void)restoreConsoleWithCoder:(NSCoder *)coder { }
 - (void)doMove:(id)sender { [calls addObject:@"doMove"]; useFullSplitWindow = YES; fullSplitWindow.shown = YES; textWindow.shown = NO; self.pdfKitWindow.shown = NO; }
 - (void)doSeparateWindows:(id)sender { [calls addObject:@"doSeparateWindows"]; useFullSplitWindow = NO; fullSplitWindow.shown = NO; textWindow.shown = YES; self.pdfKitWindow.shown = YES; }
 - (void)hideTextWindow { [calls addObject:@"hideTextWindow"]; textWindow.shown = NO; }

@@ -2416,6 +2416,8 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     [coder encodeBool:(drawerState == NSDrawerOpenState || drawerState == NSDrawerOpeningState)
                forKey:TSPreviewRestorationDrawerKey];
     [self encodePreviewStateWithCoder:coder];
+    // The console of a source typeset with an external editor.
+    [self.myDocument encodeConsoleWithCoder:coder];
 }
 
 - (void)restoreStateWithCoder:(NSCoder *)coder
@@ -2439,6 +2441,7 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
             [drawer close];
     }
     [self restorePreviewStateWithCoder:coder];
+    [self.myDocument restoreConsoleWithCoder:coder];
 }
 
 // The URL of the file the window showed, found also after it was moved or renamed.

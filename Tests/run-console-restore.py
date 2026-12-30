@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+"""Check that the console comes back on the next launch: its last output, its errors and its window (#71).
+
+TSConsoleContents runs as it is. The methods of TSDocument (Console) that keep and restore the console, and those of
+TSConsoleWindow that macOS calls for the window, run unchanged in stand-ins. The output is changed in every way
+TeXShop changes it, and what is kept is compared at each point, also while TeX still runs or waits for an answer.
+Nothing is shown on screen, no settings are read or written, and nothing is printed. macOS's own part (keeping the
+windows and their order) was checked with an application of its own.
+--mutation NAME undoes one part (see MUTATIONS); the harness must then fail.
+"""
+import argparse
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+from production_fragments import method, verify_embedded
+
+MUTATIONS = {
+    'change-not-noticed': ('changed', '    self.keptConsoleContents = nil;\n', ''),
+    'state-not-renewed': ('changed', '        [self invalidateRestorableState];', '        ;'),
+    'external-editor-not-renewed': ('changed', '        [self.pdfKitWindow invalidateRestorableState];', '        ;'),
+    'colors-taken-for-change': ('changed', '& NSTextStorageEditedCharacters', '& (NSTextStorageEditedCharacters | NSTextStorageEditedAttributes)'),
+    'converted-each-time': ('encode', '    if (self.keptConsoleContents == nil) {', '    if (YES) {'),
+    'errors-not-kept': ('encode', 'errors: errors]', 'errors: @[]]'),
+    'new-run-overwritten': ('restore', ' || self.consoleTitlePath != nil', ''),
+    'no-title': ('restore', '    [self showConsoleTitleForPath:', '    if (NO) [self showConsoleTitleForPath:'),
+    'too-many-errors': ('restore', '        if (errorNumber >= NUMBEROFERRORS)\n            break;\n', ''),
+    'output-not-restored': ('restore', '    TSAppendConsoleOutput(outputText, contents.output, nil);\n', ''),
+    'window-without-identifier': ('keep', '    outputWindow.identifier = TSConsoleWindowRestorationIdentifier;\n', ''),
+    'document-not-waited-for': ('wait', '    if (triesLeft <= 0) {', '    if (YES) {'),
+    'any-identifier': ('class', ' && [identifier isEqualToString:TSConsoleWindowRestorationIdentifier]', ''),
+    'width-not-kept': ('winencode', '    [coder encodeDouble:NSWidth(self.frame) forKey:TSConsoleRestorationWidthKey];\n', ''),
+    'width-left-to-macos': ('winrestore', '    [self setFrame:frame display:NO];', '        ;'),
+    'wider-than-screen': ('winrestore', 'MIN(NSWidth(frame), NSWidth(self.screen.visibleFrame))', 'NSWidth(frame)'),
+    'copy-gets-output': ('restore', ' || self.fileURL == nil', ''),
+    'temporary-pdf-kept': ('keep', '    outputWindow.restorable = ! TSSpreadCombineURLIsTemporary(self.fileURL);\n', ''),
+    'without-window-kept': ('encode', '    if (outputText == nil)\n        return;\n', '    if (outputText == nil) self.keptConsoleContents = [[TSConsoleContents alloc] initWithOutput:@"lost" errors:@[]];\n'),
+    'line-zero-kept': ('contents', ' && line.integerValue > 0', ''),
+    'url-not-kept': ('contents', '    [coder encodeObject:url forKey:URLKey];\n', ''),
+    'file-not-kept': ('winencode', '    TSEncodeRestorationFileURL(self.myDocument.fileURL, coder);\n', ''),
+    'not-shortened': ('contents', 'if (output.length > TSConsoleContentsLimit) {', 'if (NO) {'),
+    'character-cut': ('contents', 'character.location < start ? NSMaxRange(character) : start', 'start'),
+    'moved-file-lost': ('contents', '    if (bookmark)\n        url =', '    if (NO)\n        url ='),
+}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--mutation', choices=sorted(MUTATIONS))
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+console = (root / 'Sources/Typesetting/TSDocument-Console.m').read_text(encoding='latin1')
+window = (root / 'Sources/Windows/TSConsoleWindow.m').read_text(encoding='latin1')
+document = (root / 'Sources/Document/TSDocument.m').read_text(encoding='latin1')
+preview = (root / 'Sources/Windows/TSPreviewWindow.m').read_text(encoding='latin1')
+
+# Where the parts are called from.
+state = method(document, '- (void)encodeRestorableStateWithCoder:(NSCoder *)coder')
+assert '[self encodeConsoleWithCoder: coder];' in state, 'the console is kept with its document'
+assert '[self restoreConsoleWithCoder: coder];' in method(document, '- (void)restoreStateWithCoder:(NSCoder *)coder')
+assert document.count('[self keepConsoleForNextLaunch];') == 1
+assert document.index('[self keepConsoleForNextLaunch];') < document.index('TSApplyRestoreWindows(outputWindow);'), 'RestoreWindows NO comes after'
+assert '[outputWindow invalidateRestorableState];' in method(document, '- (void)setFileURL:(NSURL *)url')
+for signature, call in (('- (void)encodeRestorableStateWithCoder:(NSCoder *)coder', '[self.myDocument encodeConsoleWithCoder:coder];'),
+                        ('- (void)restoreStateWithCoder:(NSCoder *)coder', '[self.myDocument restoreConsoleWithCoder:coder];')):
+    body = method(preview, signature)
+    assert body.index(call) > body.index('isEqualToString:TSPreviewWindowRestorationIdentifier]'), 'with an external editor only: ' + call
+
+jobs = (root / 'Sources/Typesetting/TSDocument-Jobs.m').read_text(encoding='latin1')
+assert jobs.count('errorNumber = 0;') == jobs.count('errorNumber = 0;\n\twhichError = 0;\n\tself.keptConsoleContents = nil;') == 2, 'errors cleared: not kept'
+
+parts = {
+    'keep': method(console, '- (void)keepConsoleForNextLaunch'),
+    'changed': method(console, '- (void)consoleContentsChanged:(NSNotification *)notification'),
+    'encode': method(console, '- (void)encodeConsoleWithCoder:(NSCoder *)coder'),
+    'restore': method(console, '- (void)restoreConsoleWithCoder:(NSCoder *)coder'),
+    'given': method(document, '- (NSWindow *)consoleWindowForRestoration'),
+    'wait': method(window, 'static void TSRestoreConsole(NSURL *url, NSInteger triesLeft, void (^completionHandler)(NSWindow *, NSError *))'),
+    'class': method(window, '+ (void)restoreWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state'),
+    'winrestore': method(window, '- (void)restoreStateWithCoder:(NSCoder *)coder'),
+    'winencode': method(window, '- (void)encodeRestorableStateWithCoder:(NSCoder *)coder'),
+}
+sources = {'given': document, 'wait': window, 'class': window, 'winencode': window, 'winrestore': window}
+fragments = [('complete method: ' + key, sources.get(key, console), text) for key, text in parts.items()]
+contents = (root / 'Sources/Typesetting/TSConsoleContents.m').read_text()
+if args.mutation:
+    which, old, new = MUTATIONS[args.mutation]
+    text = contents if which == 'contents' else parts[which]
+    assert text.count(old) == 1, args.mutation
+    if which == 'contents':
+        contents = text.replace(old, new)
+    else:
+        parts[which] = text.replace(old, new)
+
+program = r'''
+#import <Cocoa/Cocoa.h>
+#import "TestAppKitIsolation.h"
+#import "TSConsoleContents.h"
+#import "TSConsoleOutput.h"
+#define NUMBEROFERRORS 20
+static int failures;
+static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAIL", what.UTF8String); if (!ok) failures++; }
+static NSUserInterfaceItemIdentifier const TSConsoleWindowRestorationIdentifier = @"TSConsoleWindow";
+@class TSDocument;
+static BOOL TSSpreadCombineURLIsTemporary(NSURL *url) { return [url.lastPathComponent isEqual:@"combined.pdf"]; }
+@interface TestWindow : NSObject
+@property NSUInteger renewed;
+- (void)invalidateRestorableState;
+@end
+@implementation TestWindow
+- (void)invalidateRestorableState { self.renewed++; }
+@end
+@interface TestConsoleBase : NSWindow @end
+@implementation TestConsoleBase
+- (void)encodeRestorableStateWithCoder:(NSCoder *)coder { }
+- (void)restoreStateWithCoder:(NSCoder *)coder { }
+@end
+static NSString *const TSConsoleRestorationWidthKey = @"TSConsoleWindowWidth";
+@interface TSConsoleWindow : TestConsoleBase <NSWindowRestoration>
+@property (weak) TSDocument *myDocument;
+@end
+@interface TSDocument : NSDocument {
+@public
+    TSConsoleWindow *outputWindow; NSTextView *outputText; BOOL skipTextWindow;
+    NSInteger errorLine[NUMBEROFERRORS]; NSString *errorLinePath[NUMBEROFERRORS]; NSString *errorText[NUMBEROFERRORS];
+    NSInteger errorNumber, whichError; long guard;
+}
+@property TSConsoleContents *keptConsoleContents;
+@property (copy) NSString *consoleTitlePath;
+@property TestWindow *pdfKitWindow;
+@property NSUInteger renewed, loads;
+@property BOOL loadingRestoredWindows, loadedAsRestored;
+@property NSWindowController *standardController;
+- (NSWindow *)consoleWindowForRestoration;
+@end
+WAIT
+@implementation TSConsoleWindow
+CLASSMETHOD
+WINENCODE
+WINRESTORE
+@end
+@implementation TSDocument
+- (void)load {
+    outputWindow = [[TSConsoleWindow alloc] initWithContentRect:NSMakeRect(0, 0, 300, 200) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    outputWindow.releasedWhenClosed = NO; outputWindow.myDocument = self;
+    outputText = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
+    self.pdfKitWindow = [TestWindow new];
+    [self keepConsoleForNextLaunch];
+}
+- (void)makeWindowControllers { self.loads++; self.loadedAsRestored = self.loadingRestoredWindows; [self load]; }
+- (void)invalidateRestorableState { self.renewed++; }
+- (void)showConsoleTitleForPath:(NSString *)path { self.consoleTitlePath = path; }
+KEEP
+CHANGED
+ENCODE
+RESTORE
+GIVEN
+@end
+
+static TSDocument *make(NSString *path) { TSDocument *d = [TSDocument new]; d.fileURL = [NSURL fileURLWithPath:path]; [d load]; return d; }
+static NSKeyedUnarchiver *reader(NSData *data) {
+    NSKeyedUnarchiver *u = [[NSKeyedUnarchiver alloc] initForReadingFromData:data error:NULL]; u.requiresSecureCoding = YES; return u; }
+static NSData *written(void (^write)(NSCoder *)) {
+    NSKeyedArchiver *a = [[NSKeyedArchiver alloc] initRequiringSecureCoding:YES]; write(a); [a finishEncoding]; return a.encodedData; }
+static NSData *kept(TSDocument *d) { return written(^(NSCoder *c) { [d encodeConsoleWithCoder:c]; }); }
+static NSString *output(NSData *state) { return [TSConsoleContents contentsWithStateCoder:reader(state)].output; }
+static void pump(double seconds) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]]; }
+static NSWindow *restored(NSString *identifier, NSData *state, double seconds, BOOL *answered) {
+    __block NSWindow *window = nil; __block BOOL done = NO;
+    [TSConsoleWindow restoreWindowWithIdentifier:identifier state:reader(state) completionHandler:^(NSWindow *w, NSError *e) { window = w; done = YES; }];
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    while (!done && until.timeIntervalSinceNow > 0) pump(0.02);
+    *answered = done; return window;
+}
+
+int main(int argc, char **argv) { @autoreleasepool {
+    TSInstallAppKitIsolation();
+    [NSApplication sharedApplication];
+    NSString *folder = @(argv[1]), *path = [folder stringByAppendingPathComponent:@"a.tex"];
+    [@"x" writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+
+    // What is kept follows the output, whatever changes it.
+    TSDocument *d = make(path);
+    check(output(kept(d)) == nil, @"an empty console: nothing comes back");
+    NSUInteger first = d.renewed;
+    TSAppendConsoleOutput(d->outputText, @"This is TeX\n! Undefined\n? ", nil);
+    check([output(kept(d)) isEqual:@"This is TeX\n! Undefined\n? "] && d.renewed > first, @"TeX waits for an answer: its output so far is kept");
+    TSAppendConsoleOutput(d->outputText, @"s\n", NSColor.redColor);
+    check([output(kept(d)) hasSuffix:@"? s\n"], @"what is typed in the console is kept");
+    TSAppendConsoleOutput(d->outputText, @"\nProcess aborted\n", nil);
+    check([output(kept(d)) hasSuffix:@"Process aborted\n"], @"the output after Abort is kept");
+    TSConsoleContents *before = d.keptConsoleContents; NSUInteger renewed = d.renewed;
+    kept(d); kept(d);
+    check(d.keptConsoleContents == before, @"kept again without a change: not converted again");
+    d->outputText.textColor = NSColor.blueColor;
+    check(d.keptConsoleContents == before && d.renewed == renewed, @"other colors are no change");
+    [d->outputText selectAll:nil];
+    [d->outputText replaceCharactersInRange:d->outputText.selectedRange withString:@""];
+    check(output(kept(d)) == nil, @"a run has begun: the output of the one before is no longer kept");
+
+    // On the next launch, and on the one after it without typesetting.
+    TSAppendConsoleOutput(d->outputText, @"l.12 \\foo\n日本語 é 😀\n", nil);
+    for (int i = 0; i < NUMBEROFERRORS; i++) { d->errorLine[i] = 12 + i; d->errorLinePath[i] = i ? nil : @"./b.tex"; d->errorText[i] = i == 1 ? @"\\foo" : nil; }
+    d->errorNumber = NUMBEROFERRORS; d.keptConsoleContents = nil;
+    NSData *state = kept(d);
+    for (int launch = 1; launch <= 2; launch++) {
+        TSDocument *next = make(path); next->guard = 4711; next->whichError = 3;
+        [next restoreConsoleWithCoder:reader(state)];
+        NSUInteger end = next->outputText.string.length;
+        check([next->outputText.string isEqual:d->outputText.string] && end > 0 && next->outputText.selectedRange.location == end,
+              [NSString stringWithFormat:@"launch %d: the last output is back, at its end", launch]);
+        check([next.consoleTitlePath isEqual:[folder stringByAppendingPathComponent:@"a.pdf"]], [NSString stringWithFormat:@"launch %d: the title is that of a run", launch]);
+        check(next->errorNumber == NUMBEROFERRORS && next->whichError == 0 && next->errorLine[0] == 12 && next->errorLine[19] == 31
+              && [next->errorLinePath[0] isEqual:@"./b.tex"] && next->errorLinePath[1] == nil && [next->errorText[1] isEqual:@"\\foo"] && next->errorText[0] == nil,
+              [NSString stringWithFormat:@"launch %d: Goto Error has its errors, from the first", launch]);
+        state = kept(next);
+    }
+    {   // More errors than there is room for.
+        NSMutableArray *many = [NSMutableArray array];
+        for (int i = 0; i < NUMBEROFERRORS + 1; i++) [many addObject:[[TSConsoleError alloc] initWithLine:i + 1 path:nil text:nil]];
+        TSConsoleContents *c = [[TSConsoleContents alloc] initWithOutput:@"x" errors:many];
+        TSDocument *next = make(path);
+        [next restoreConsoleWithCoder:reader(written(^(NSCoder *coder) { [c encodeWithStateCoder:coder]; }))];
+        check(next->errorNumber == NUMBEROFERRORS, @"no more errors than there is room for");
+    }
+    {   // Typesetting has begun before macOS gives the state.
+        TSDocument *next = make(path); next.consoleTitlePath = @"/run.pdf"; TSAppendConsoleOutput(next->outputText, @"new", nil);
+        [next restoreConsoleWithCoder:reader(state)];
+        check([next->outputText.string isEqual:@"new"] && [next.consoleTitlePath isEqual:@"/run.pdf"], @"a run that has begun already keeps its output");
+        next = make(path); [next restoreConsoleWithCoder:reader(written(^(NSCoder *c) { }))];
+        check(next->outputText.string.length == 0 && next.consoleTitlePath == nil, @"the state of an earlier version: an empty console");
+        next = make(path); [next restoreConsoleWithCoder:reader(written(^(NSCoder *c) { [c encodeObject:[@"text" dataUsingEncoding:NSUTF8StringEncoding] forKey:@"TSConsoleOutput"]; [c encodeObject:@[@"no", @{@"line": @"x"}, @{@"line": @0}, @{@"line": @7, @"path": @3}] forKey:@"TSConsoleErrors"]; }))];
+        check([next->outputText.string isEqual:@"text"] && next->errorNumber == 1 && next->errorLine[0] == 7 && next->errorLinePath[0] == nil, @"errors of another kind are left out");
+        unsigned char bytes[] = {0xff, 0xfe, 0x80};
+        NSData *bad = [NSData dataWithBytes:bytes length:3];
+        next = make(path); [next restoreConsoleWithCoder:reader(written(^(NSCoder *c) { [c encodeObject:bad forKey:@"TSConsoleOutput"]; }))];
+        check(next->outputText.string.length == 0, @"output that cannot be read: an empty console");
+    }
+    {   // With an external editor the document is kept with its Preview.
+        TSDocument *next = make(path); next->skipTextWindow = YES; NSUInteger own = next.renewed; TSAppendConsoleOutput(next->outputText, @"x", nil);
+        check(next.pdfKitWindow.renewed >= 1 && next.renewed == own, @"with an external editor: the state of the Preview is renewed");
+    }
+
+    {   TSDocument *next = make(path); next.fileURL = nil; [next restoreConsoleWithCoder:reader(state)];
+        check(next->outputText.string.length == 0 && next.consoleTitlePath == nil, @"a copy without a file has an empty console");
+        check(!make([folder stringByAppendingPathComponent:@"combined.pdf"])->outputWindow.restorable, @"the console of a temporary PDF is not kept");
+        TSDocument *unloaded = [TSDocument new];
+        check(output(kept(unloaded)) == nil, @"a document whose windows are not loaded keeps nothing");
+        NSURL *gone = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"gone.tex"]];
+        check([TSDecodeRestorationFileURL(reader(written(^(NSCoder *c) { TSEncodeRestorationFileURL(gone, c); }))) isEqual:gone], @"a file without a bookmark is kept by its URL");
+    }
+
+    // The end of a long output.
+    NSString *full = [@"" stringByPaddingToLength:TSConsoleContentsLimit withString:@"0123456789" startingAtIndex:0];
+    check([[[TSConsoleContents alloc] initWithOutput:full errors:@[]].output isEqual:full], @"output as long as the limit is kept whole");
+    check([[[TSConsoleContents alloc] initWithOutput:[@"ab" stringByAppendingString:full] errors:@[]].output isEqual:full], @"of a longer one the end is kept");
+    NSString *rest = [full substringFromIndex:1];
+    for (NSString *character in @[@"😀", @"e\u0301"]) {
+        TSConsoleContents *c = [[TSConsoleContents alloc] initWithOutput:[character stringByAppendingString:rest] errors:@[]];
+        check([c.output isEqual:rest], [NSString stringWithFormat:@"%@ is not cut in two", character]);
+        check([output(written(^(NSCoder *coder) { [c encodeWithStateCoder:coder]; })) isEqual:rest], @"and what is left can be read");
+    }
+
+    // The window.
+    d = make(path);
+    check(d->outputWindow.restorationClass == TSConsoleWindow.class && [d->outputWindow.identifier isEqual:TSConsoleWindowRestorationIdentifier] && d->outputWindow.restorable,
+          @"macOS keeps the console while it is open");
+    NSData *place = written(^(NSCoder *c) { [d->outputWindow encodeRestorableStateWithCoder:c]; });
+    {   // The console gives macOS back its own width, which windowWillResize:toSize: keeps from it.
+        TSDocument *other = make(path); NSRect frame = NSMakeRect(60, 70, 640, 380);
+        [d->outputWindow setFrame:frame display:NO];
+        NSData *sized = written(^(NSCoder *c) { [d->outputWindow encodeRestorableStateWithCoder:c]; });
+        [other->outputWindow restoreStateWithCoder:reader(sized)];
+        check(NSWidth(other->outputWindow.frame) == 640, @"the console has the width it had");
+        NSData *wide = written(^(NSCoder *c) { [c encodeDouble:90000 forKey:TSConsoleRestorationWidthKey]; });
+        TSDocument *narrow = make(path);
+        [narrow->outputWindow restoreStateWithCoder:reader(wide)];
+        check(narrow->outputWindow.screen && NSWidth(narrow->outputWindow.frame) <= NSWidth(narrow->outputWindow.screen.visibleFrame), @"no wider than the screen");
+        [other->outputWindow restoreStateWithCoder:reader(written(^(NSCoder *c) { }))];
+        check(NSWidth(other->outputWindow.frame) == 640, @"no width kept: the window stays as it is");
+    }
+    NSDocumentController *controller = NSDocumentController.sharedDocumentController;
+    BOOL answered = NO;
+    [controller addDocument:d];
+    check(restored(TSConsoleWindowRestorationIdentifier, place, 1, &answered) == d->outputWindow && answered, @"its document open: macOS gets the console");
+    check(restored(@"other", place, 1, &answered) == nil && answered, @"another identifier: no window");
+    [controller removeDocument:d];
+    TSDocument *late = [TSDocument new]; late.fileURL = [NSURL fileURLWithPath:path];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [controller addDocument:late]; });
+    NSWindow *w = restored(TSConsoleWindowRestorationIdentifier, place, 3, &answered);
+    check(answered && w != nil && w == late->outputWindow && late.loads == 1 && late.loadedAsRestored && !late.loadingRestoredWindows,
+          @"its document opened a moment later: the console waits, and the document is loaded once, as one macOS brings back");
+    [controller removeDocument:late];
+    NSString *moved = [folder stringByAppendingPathComponent:@"moved.tex"];
+    [NSFileManager.defaultManager moveItemAtPath:path toPath:moved error:NULL];
+    TSDocument *renamed = make(moved); [controller addDocument:renamed];
+    check(restored(TSConsoleWindowRestorationIdentifier, place, 1, &answered) == renamed->outputWindow && answered, @"its file renamed meanwhile: found");
+    [controller removeDocument:renamed];
+    w = restored(TSConsoleWindowRestorationIdentifier, place, 8, &answered);
+    check(answered && w == nil && controller.documents.count == 0, @"its document never opened: no console, and it opens no document itself");
+    if (failures) return 1;
+    puts("PASS: the console comes back with its last output, its errors and its window");
+} return 0; }
+'''
+for placeholder, key in {'WAIT': 'wait', 'CLASSMETHOD': 'class', 'WINENCODE': 'winencode', 'WINRESTORE': 'winrestore', 'KEEP': 'keep', 'CHANGED': 'changed',
+                         'ENCODE': 'encode', 'RESTORE': 'restore', 'GIVEN': 'given'}.items():
+    assert program.count('\n' + placeholder + '\n') == 1, placeholder
+    program = program.replace('\n' + placeholder + '\n', '\n' + parts[key] + '\n')
+verify_embedded(program, fragments if not args.mutation else [])
+with tempfile.TemporaryDirectory(prefix='texshop-console-restore-') as directory:
+    temp = Path(directory)
+    (temp / 'test.m').write_text(program)
+    (temp / 'TSConsoleContents.m').write_text(contents)
+    subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-w', '-framework', 'Cocoa', '-I', str(root / 'Tests'), '-I', str(root / 'Sources/Typesetting'),
+                    str(temp / 'test.m'), str(temp / 'TSConsoleContents.m'), '-o', str(temp / 'test')], check=True)
+    home = temp / 'home'
+    (home / 'Library' / 'Preferences').mkdir(parents=True)
+    environment = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temp))
+    result = subprocess.run([str(temp / 'test'), str(temp)], timeout=60, env=environment, capture_output=True, text=True)
+    lines = (result.stdout + result.stderr).strip()
+    if args.mutation:
+        assert result.returncode != 0, 'mutation not detected: ' + args.mutation
+        failed = [line for line in lines.splitlines() if line.startswith('FAIL')]
+        print('PASS: detected mutation ' + args.mutation + ': ' + (failed[0] if failed else 'stopped'))
+    else:
+        print(lines)
+        result.check_returncode()

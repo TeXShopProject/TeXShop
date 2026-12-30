@@ -164,6 +164,7 @@ static void ExtWrite(NSString *path, NSString *text, int how){
 - (BOOL)takeEncoding:(NSStringEncoding *)encoding chosenForURL:(NSURL *)url { return NO; }
 @end
 @interface TSDocument : NSDocument {
+    NSWindow *outputWindow;
 @public dispatch_source_t dispatch_source;
  NSString *watchedFileSignature;
  NSUInteger watchReloadGeneration;
