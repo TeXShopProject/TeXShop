@@ -190,12 +190,17 @@ program = r'''
 - (void)invalidateRestorableState;
 - (void)updatePreviewLayoutControls;
 - (void)showMouseToolInToolbars:(NSInteger)tool;
+// The console has its own test, run-console-restore.py.
+- (void)encodeConsoleWithCoder:(NSCoder *)coder;
+- (void)restoreConsoleWithCoder:(NSCoder *)coder;
 @end
 @implementation TestDocument
 - (void)showMouseToolInToolbars:(NSInteger)tool { self.toolbarTool = tool; }
 - (void)showAnnotationBar { self.annotationBar = [TestBar new]; self.annotationBar.attachedWindow = [NSWindow new]; self.scaleWhenBarShown = self.shownPart.scaleFactor; }
 - (void)invalidateRestorableState { self.invalidations++; }
 - (void)updatePreviewLayoutControls { self.layoutUpdates++; }
+- (void)encodeConsoleWithCoder:(NSCoder *)coder { }
+- (void)restoreConsoleWithCoder:(NSCoder *)coder { }
 @end
 #define TSDocument TestDocument
 

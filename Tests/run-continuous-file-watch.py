@@ -33,6 +33,7 @@ static void Write(NSString *path, NSString *mode, NSString *value) {
  NSCAssert(t.terminationStatus==0,@"Writer failed");
 }
 @interface TSDocument : NSDocument {
+    NSWindow *outputWindow;
  TSFileChangeMonitor *sourceFileMonitor;
  NSData *sourceAcceptedFingerprint, *sourceWrittenFingerprint, *sourceReloadData, *sourceReloadFingerprint;
  NSUInteger sourceIOGeneration;

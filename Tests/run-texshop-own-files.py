@@ -171,6 +171,7 @@ static NSString *gRulesPath;
 @end
 static NSData *TSSourceFingerprint(NSData *data) { return data; }
 @interface TSDocument : NSDocument {
+    NSWindow *outputWindow;
 @public
     NSTextStorage *_textStorage; NSTextView *textView;
     NSStringEncoding _encoding, _tempencoding, _badEncoding, _sourceMarkEncoding, _unreadableEncoding, _reinterpretedEncoding, _forcedReadEncoding;

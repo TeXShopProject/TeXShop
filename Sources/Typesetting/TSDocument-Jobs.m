@@ -318,6 +318,7 @@ for(NSString *key in enu)
 
 	errorNumber = 0;
 	whichError = 0;
+	self.keptConsoleContents = nil;
 	makeError = error;
     
 // KOCH
@@ -421,6 +422,7 @@ for(NSString *key in enu)
 
 	errorNumber = 0;
 	whichError = 0;
+	self.keptConsoleContents = nil;
 	makeError = error;
 
 	//  whichEngine = type;

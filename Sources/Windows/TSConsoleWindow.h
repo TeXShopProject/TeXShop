@@ -23,10 +23,14 @@
  */
 
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSWindowRestoration.h>
 
 @class TSDocument;
 
-@interface TSConsoleWindow : NSWindow
+// macOS keeps an open console, and brings it back in its place among the windows on the next launch (#71).
+extern NSUserInterfaceItemIdentifier const TSConsoleWindowRestorationIdentifier;
+
+@interface TSConsoleWindow : NSWindow <NSWindowRestoration>
 {
 //	TSDocument	*myDocument;
 //	BOOL		firstResize;

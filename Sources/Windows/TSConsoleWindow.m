@@ -26,6 +26,10 @@
 #import "TSConsoleWindow.h"
 #import "TSDocument.h"
 #import "globals.h"
+#import "TSConsoleContents.h"
+
+NSUserInterfaceItemIdentifier const TSConsoleWindowRestorationIdentifier = @"TSConsoleWindow";
+static NSString *const TSConsoleRestorationWidthKey = @"TSConsoleWindowWidth";
 
 
 @implementation TSConsoleWindow : NSWindow
@@ -39,6 +43,55 @@
 	if (alpha < 0.999)
 		 [self setAlphaValue:alpha];
 	return result;
+}
+
+// The console waits for its document, which macOS opens again with the source window or, with an external
+// editor, the Preview. When the document does not come, nor does the console, after five seconds.
+static void TSRestoreConsole(NSURL *url, NSInteger triesLeft, void (^completionHandler)(NSWindow *, NSError *))
+{
+    NSDocument *document = [[NSDocumentController sharedDocumentController] documentForURL:url];
+    if ([document isKindOfClass:[TSDocument class]]) {
+        completionHandler([(TSDocument *)document consoleWindowForRestoration], nil);
+        return;
+    }
+    if (triesLeft <= 0) {
+        completionHandler(nil, nil);
+        return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        TSRestoreConsole(url, triesLeft - 1, completionHandler);
+    });
+}
+
++ (void)restoreWindowWithIdentifier:(NSUserInterfaceItemIdentifier)identifier state:(NSCoder *)state
+                  completionHandler:(void (^)(NSWindow *, NSError *))completionHandler
+{
+    NSURL *url = TSDecodeRestorationFileURL(state);
+    if (url && [identifier isEqualToString:TSConsoleWindowRestorationIdentifier])
+        TSRestoreConsole(url, 100, completionHandler);
+    else
+        completionHandler(nil, nil);
+}
+
+- (void)encodeRestorableStateWithCoder:(NSCoder *)coder
+{
+    [super encodeRestorableStateWithCoder:coder];
+    TSEncodeRestorationFileURL(self.myDocument.fileURL, coder);
+    [coder encodeDouble:NSWidth(self.frame) forKey:TSConsoleRestorationWidthKey];
+}
+
+- (void)restoreStateWithCoder:(NSCoder *)coder
+{
+    [super restoreStateWithCoder:coder];
+    // macOS asks windowWillResize:toSize: as it gives back the frame, which keeps the width the console opened with.
+    NSRect frame = self.frame;
+    frame.size.width = [coder decodeDoubleForKey:TSConsoleRestorationWidthKey];
+    if (NSWidth(frame) <= 0)
+        return;
+    // Not wider than the screen, which may be a smaller one now.
+    if (self.screen)
+        frame.size.width = MIN(NSWidth(frame), NSWidth(self.screen.visibleFrame));
+    [self setFrame:frame display:NO];
 }
 
 - (void) doChooseMethod: sender

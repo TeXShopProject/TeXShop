@@ -100,6 +100,7 @@ static NSMutableArray<NSString *> *runs;
     BOOL _typesetMayAskNext, _typesetMayAsk, _trashAUXForNextRequest, _trashAUXNextPDF, _trashAUXPDF;
     NSUInteger _trashAUXRequest;
 }
+@property (strong) id keptConsoleContents;
 @property (copy) NSString *name;
 @property (strong) TSDocument *root;
 @property (strong) Text *textView;

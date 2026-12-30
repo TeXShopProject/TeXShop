@@ -39,6 +39,7 @@
 #import "TSAnnotationGuard.h"
 #import "TSPreferenceKey.h"
 
+@class TSConsoleContents;
 @class TSAnnotationTextPopover, TSAnnotationAutosaver;
 @class TSFileChangeMonitor;
 @class TSSpecialInsertionTemplate;
@@ -607,6 +608,8 @@ enum RootCommand
 // The PDF the Preview has read and shows, for File › Show in Finder; nil while it shows none.
 @property (copy)    NSString                    *loadedPDFPath;
 @property (copy)    NSString                    *consoleTitlePath;
+// What is kept of the console for the next launch (#71); nil once the console has changed.
+@property (strong)  TSConsoleContents           *keptConsoleContents;
 @property (copy)    NSString                    *imageTitlePath;
 @property (weak)    NSWindow                    *consoleReturnWindow;
 // Where Show Console returns, for the console made key by TeXShop itself; used once, when it becomes key.
@@ -723,6 +726,7 @@ enum RootCommand
 - (IBAction)changeMouseMode: sender;
 
 - (NSWindow *)previewWindowForRestoration;
+- (NSWindow *)consoleWindowForRestoration;
 + (BOOL)autosavesInPlace;
 - (void)configureTypesetButton;
 - (BOOL)prepareSavePanel:(NSSavePanel *)savePanel;
@@ -1372,6 +1376,10 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void)endConsoleRun;
 // The console at the start of a run with Show Without Changing Focus.
 - (void)showConsoleKeepingFocus;
+// The console on the next launch (#71): its output and errors are kept with the document.
+- (void)keepConsoleForNextLaunch;
+- (void)encodeConsoleWithCoder:(NSCoder *)coder;
+- (void)restoreConsoleWithCoder:(NSCoder *)coder;
 @end
 
 @interface TSDocument (Scrap)

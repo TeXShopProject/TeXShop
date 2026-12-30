@@ -33,6 +33,9 @@
 #import "TSEncodingSupport.h"
 #import "TSConsoleWindow.h"
 #import "TSConsoleWaitDetector.h"
+#import "TSConsoleOutput.h"
+#import "TSConsoleContents.h"
+#import "TSSpreadCombineJob.h"
 
 
 @implementation TSDocument (Console)
@@ -194,6 +197,67 @@
             return;
         TSConsoleLower(console, [TSDocument consoleLowerCandidates]);
     });
+}
+
+#pragma mark - The console on the next launch (#71)
+
+- (void)keepConsoleForNextLaunch
+{
+    // A combined PDF is a temporary file: it does not come back, nor does its console.
+    outputWindow.restorable = ! TSSpreadCombineURLIsTemporary(self.fileURL);
+    outputWindow.restorationClass = [TSConsoleWindow class];
+    outputWindow.identifier = TSConsoleWindowRestorationIdentifier;
+    [[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(consoleContentsChanged:)
+                                                 name: NSTextStorageDidProcessEditingNotification object: outputText.textStorage];
+}
+
+// Whatever changes the output comes by here: a run that begins, TeX, Abort, what is typed in the console.
+- (void)consoleContentsChanged:(NSNotification *)notification
+{
+    if (! (((NSTextStorage *)notification.object).editedMask & NSTextStorageEditedCharacters))
+        return;
+    self.keptConsoleContents = nil;
+    // A document that shows only its Preview, as with an external editor, is kept with the Preview.
+    if (skipTextWindow)
+        [self.pdfKitWindow invalidateRestorableState];
+    else
+        [self invalidateRestorableState];
+}
+
+- (void)encodeConsoleWithCoder:(NSCoder *)coder
+{
+    if (outputText == nil)
+        return;
+    if (self.keptConsoleContents == nil) {
+        NSMutableArray<TSConsoleError *> *errors = [NSMutableArray array];
+        for (NSInteger i = 0; i < errorNumber && i < NUMBEROFERRORS; i++)
+            [errors addObject: [[TSConsoleError alloc] initWithLine: errorLine[i] path: errorLinePath[i] text: errorText[i]]];
+        self.keptConsoleContents = [[TSConsoleContents alloc] initWithOutput: outputText.string errors: errors];
+    }
+    [self.keptConsoleContents encodeWithStateCoder: coder];
+}
+
+- (void)restoreConsoleWithCoder:(NSCoder *)coder
+{
+    // The title is set as a run begins: the output of a run that has begun already stays. A document
+    // without a file, such as a copy, has not been typeset.
+    if (outputText == nil || self.consoleTitlePath != nil || self.fileURL == nil)
+        return;
+    TSConsoleContents *contents = [TSConsoleContents contentsWithStateCoder: coder];
+    if (contents == nil)
+        return;
+    [self showConsoleTitleForPath: [[self.fileURL.path stringByDeletingPathExtension] stringByAppendingPathExtension: @"pdf"]];
+    errorNumber = 0;
+    whichError = 0;
+    for (TSConsoleError *error in contents.errors) {
+        if (errorNumber >= NUMBEROFERRORS)
+            break;
+        errorLine[errorNumber] = error.line;
+        errorLinePath[errorNumber] = error.path;
+        errorText[errorNumber] = error.text;
+        errorNumber++;
+    }
+    TSAppendConsoleOutput(outputText, contents.output, nil);
 }
 
 @end

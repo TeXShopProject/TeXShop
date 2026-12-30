@@ -1017,6 +1017,8 @@ static void TSDocumentLetGo(void *context)
         }
     }
 
+    [self restoreConsoleWithCoder: coder];
+
     // The split of the source and the place of each part (#71), after the move into one window, which
     // carries the parts of the source along.
     [self restoreSourceStateWithCoder: coder];
@@ -1061,6 +1063,20 @@ static void TSDocumentLetGo(void *context)
     if (useFullSplitWindow || ! [self.pdfKitWindow isVisible])
         return nil;
     return self.pdfKitWindow;
+}
+
+// The console, which macOS restores in its place among the windows if it was open when TeXShop quit (#71).
+- (NSWindow *)consoleWindowForRestoration
+{
+    if (outputWindow == nil) {
+        BOOL loading = self.loadingRestoredWindows;
+        self.loadingRestoredWindows = YES;
+        if (self.windowControllers.count == 0)
+            [self makeWindowControllers];
+        [self.standardController window];
+        self.loadingRestoredWindows = loading;
+    }
+    return outputWindow;
 }
 
 - (void)restoreUseOfFullSplitWindow:(BOOL)oneWindow
@@ -1182,6 +1198,8 @@ static void TSDocumentLetGo(void *context)
  
     }
     
+    [self encodeConsoleWithCoder: coder];
+
     // The split of the source and the place of each part (#71).
     [self encodeSourceStateWithCoder: coder];
 }
@@ -1959,6 +1977,7 @@ static void TSAddContextCopyOfSubmenu(NSMenu *contextMenu, SEL action)
         self.pdfKitWindow.identifier = TSPreviewWindowOfSourceRestorationIdentifier;
         fullSplitWindow.identifier = TSFullSplitWindowRestorationIdentifier;
     }
+    [self keepConsoleForNextLaunch];
     // With the hidden setting RestoreWindows NO, macOS keeps none of the windows of the document.
     TSApplyRestoreWindows(textWindow);
     TSApplyRestoreWindows(self.pdfKitWindow);
@@ -3206,6 +3225,8 @@ in other code when an external editor is being used. */
     [self watchFile:url.isFileURL ? url.path : nil];
     // A PDF opened by itself is named after the document.
     [self refreshPreviewTitle];
+    // The console is kept with the file of its document.
+    [outputWindow invalidateRestorableState];
 }
 
 // Never acknowledge the current disk state after saving;
