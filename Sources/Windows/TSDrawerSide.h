@@ -31,6 +31,11 @@ void TSDrawerSideTrackToolbarItem(NSToolbarItem *item, NSDrawer *_Nullable (^dra
 // was brought to the front before.
 void TSDrawerSideRefresh(NSDrawer *drawer);
 
+// On the next launch a drawer opens on the side it was on. AppKit starts from the side it prefers, and in
+// full screen it finds room on neither side. The drawer opens on the other side if there is room only there.
+void TSDrawerKeepRestoredEdge(NSDrawer *_Nullable drawer, NSRectEdge edge);
+void TSDrawerOpenRestored(NSDrawer *_Nullable drawer);
+
 // Preview › Drawer is checked while the drawer is open or opening, and not while it closes; it is
 // not checked without a drawer, as for the Experiment panel or with no document.
 void TSCheckDrawerItem(NSMenuItem *item, NSDrawer *_Nullable drawer);

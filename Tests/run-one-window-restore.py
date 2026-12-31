@@ -22,11 +22,20 @@ from production_fragments import method, verify_embedded
 
 MOVE = '- (void)restoreUseOfFullSplitWindow:(BOOL)oneWindow'
 DRAWER = '- (void)restoreDrawerOpen:(BOOL)open'
-CALL = ('    if ([coder containsValueForKey:@"ForFullSplitWindow"])\n'
-        '        [self restoreUseOfFullSplitWindow: [coder decodeBoolForKey:@"ForFullSplitWindow"]];\n')
+MOVE_CALL = '        [self restoreUseOfFullSplitWindow: oneWindow];\n'
+FRAME_CALL = '            [(oneWindow ? fullSplitWindow : self.pdfKitWindow) setFrameFromString: [coder decodeObjectOfClass:[NSString class] forKey: frameKey]];\n'
+CALL = ('    if ([coder containsValueForKey:@"ForFullSplitWindow"]) {\n'
+        '        BOOL oneWindow = [coder decodeBoolForKey:@"ForFullSplitWindow"];\n' + MOVE_CALL +
+        '        // The window is at its place before the drawer opens on the side with room.\n'
+        '        NSString *frameKey = oneWindow ? @"SplitWindow" : @"TeXShopPDFWindow";\n'
+        '        if ([coder containsValueForKey: frameKey])\n' + FRAME_CALL +
+        '    }\n')
 DRAWER_START = '    tabPreference = [SUD integerForKey:OpenAsTabsKey];'
 MUTATIONS = {
-    'saved-choice-ignored': ('call', CALL, ''),
+    'saved-choice-ignored': ('call', MOVE_CALL, ''),
+    # The drawer chose its side by the place the settings gave the window.
+    'frame-not-before-drawer': ('call', FRAME_CALL, '            ;\n'),
+    'other-window-placed': ('call', 'oneWindow ? fullSplitWindow : self.pdfKitWindow', 'oneWindow ? self.pdfKitWindow : fullSplitWindow'),
     # The drawer was put out first, and the move took it in again.
     'drawer-before-move': ('call', None, None),
     'one-window-not-restored': ('move', '        [self doMove: self];\n', ''),
@@ -38,7 +47,9 @@ MUTATIONS = {
     # The first audit: a drawer put out by PreviewDrawerOpen was opened again before it was in, and
     # stayed on the hidden Preview window.
     'drawer-opened-before-in': ('drawer', ' && myDrawer.state != NSDrawerClosedState) {', ' && NO) {'),
-    'drawer-in-left-in': ('drawer', '                [drawer open];\n', ''),
+    'drawer-in-left-in': ('drawer', '                TSDrawerOpenRestored(drawer);\n', ''),
+    'opening-taken-for-in': ('call', ' || drawerState == NSDrawerOpeningState', ''),
+    'side-not-restored': ('drawer', '        TSDrawerOpenRestored(myDrawer);\n', '        [myDrawer open];\n'),
     # The second audit: the waiting outlived a toggle of the toolbar and opened the drawer at its next close.
     'waiting-outlives-toolbar': ('drawer', 'usingBlock: ^(NSNotification *note) { stopWaiting(); }];', 'usingBlock: ^(NSNotification *note) { }];'),
 }
@@ -89,6 +100,9 @@ static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAI
 @property NSInteger state;
 @property (weak) NSWindow *parentWindow;
 @property (weak) NSWindow *waitingParent;
+// Opened by the production code on the side it was on, and where the window was then.
+@property NSInteger restoredOpenings;
+@property NSRect frameThen;
 - (void)open; - (void)close; - (void)toggle:(id)sender;
 @end
 @implementation TestDrawer
@@ -114,6 +128,13 @@ static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAI
 - (void)toggle:(id)sender { if (self.state == NSDrawerOpenState || self.state == NSDrawerOpeningState) [self close]; else [self open]; }
 - (void)setParent:(NSWindow *)window { if (self.state == NSDrawerClosedState) self.parentWindow = window; else self.waitingParent = window; }
 @end
+
+// The side is chosen in TSDrawerSide.m, which run-drawer-side.py checks.
+static void TSDrawerOpenRestored(TestDrawer *drawer) {
+    drawer.restoredOpenings++;
+    drawer.frameThen = drawer.parentWindow.frame;
+    [drawer open];
+}
 
 // The width and the pane of the drawer (#122) are checked in run-preview-restore-state.py.
 @interface NSWindow (DrawerContents)
@@ -247,6 +268,29 @@ int main(void) { @autoreleasepool {
         if ([why isEqual:@"no Preview"]) d->PDFfromKit = NO;
         [d restoreWindowsWithCoder:state(@YES, NSDrawerClosedState)]; pump();
         check(d->calls.count == 0, [NSString stringWithFormat:@"%@: not moved into one window, as the setting would not", why]);
+    }
+    for (NSNumber *one in @[@YES, @NO]) {
+        TSDocument *d = opened(NO);
+        [d restoreWindowsWithCoder:state(one, NSDrawerOpeningState)]; pump();
+        check(d->myDrawer.state == NSDrawerOpenState, @"a drawer that was opening as TeXShop quit is out again");
+    }
+    // The window is where it was before the drawer opens, which chooses its side by the room there.
+    for (NSNumber *one in @[@YES, @NO]) {
+        TSDocument *d = opened(one.boolValue);
+        NSWindow *shown = one.boolValue ? d->fullSplitWindow : d.pdfKitWindow, *other = one.boolValue ? d.pdfKitWindow : d->fullSplitWindow;
+        shown.styleMask |= NSWindowStyleMaskResizable;
+        NSRect visible = NSScreen.mainScreen.visibleFrame, untouched = other.frame;
+        NSWindow *kept = [[NSWindow alloc] initWithContentRect:NSMakeRect(NSMinX(visible) + 120, NSMinY(visible) + 90, 420, 330) styleMask:shown.styleMask backing:NSBackingStoreBuffered defer:YES];
+        NSKeyedArchiver *a = [[NSKeyedArchiver alloc] initRequiringSecureCoding:YES];
+        [a encodeBool:one.boolValue forKey:@"ForFullSplitWindow"];
+        [a encodeInteger:NSDrawerOpenState forKey:@"TeXShopDrawerState"];
+        [a encodeObject:kept.stringWithSavedFrame forKey:one.boolValue ? @"SplitWindow" : @"TeXShopPDFWindow"];
+        [a finishEncoding];
+        NSKeyedUnarchiver *u = [[NSKeyedUnarchiver alloc] initForReadingFromData:a.encodedData error:NULL];
+        [d restoreWindowsWithCoder:u]; pump();
+        check(d->myDrawer.restoredOpenings == 1 && NSEqualRects(d->myDrawer.frameThen, kept.frame) && NSEqualRects(other.frame, untouched),
+              [NSString stringWithFormat:@"%@: the window is at its place as the drawer opens (%@, saved %@)", one.boolValue ? @"one window" : @"separate windows",
+               NSStringFromRect(d->myDrawer.frameThen), NSStringFromRect(kept.frame)]);
     }
     if (failures) return 1;
     puts("PASS: a source comes back in one window or in separate windows as it was, with its drawer");

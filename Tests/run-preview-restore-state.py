@@ -41,6 +41,16 @@ MUTATIONS = {
     # #122: the drawer came back as wide as at first, and with the outline instead of the annotations.
     'drawer-width-not-kept': ('window', '    if (drawerWidth > 0)\n', '    if (NO)\n'),
     'drawer-width-unbounded': ('window', 'MAX([first drawer].minContentSize.width, MIN(width, [first drawer].maxContentSize.width))', 'width'),
+    # The drawer came back on the side AppKit prefers, and off the screen when the window left full screen.
+    'drawer-side-not-kept': ('window', '    if (chosen == NSDrawerOpenState || chosen == NSDrawerOpeningState)\n', '    if (NO)\n'),
+    'drawer-side-not-restored': ('window', '        TSDrawerKeepRestoredEdge([first drawer], (NSRectEdge)edge);\n', '        ;\n'),
+    'side-of-closed-drawer-kept': ('window', '    if (chosen == NSDrawerOpenState || chosen == NSDrawerOpeningState)\n', '    if (YES)\n'),
+    # At the top of a page the page before it became the current one on macOS 14 and 15.
+    'current-page-not-kept': ('view', '    if (place.hasCurrentPage)\n        [coder encodeInteger', '    if (NO)\n        [coder encodeInteger'),
+    'current-page-not-restored': ('view', '    if ([coder containsValueForKey:TSPreviewStateKey(prefix, @"CurrentPageIndex")]) {', '    if (NO) {'),
+    'current-page-lost-at-the-end': ('view', '        TSPreviewPaneRestore(self, place);\n    PDFPage *home', '        { place.hasCurrentPage = NO; TSPreviewPaneRestore(self, place); }\n    PDFPage *home'),
+    'pdf-alone-opened-anywhere': ('window', '            TSDrawerOpenRestored(drawer);\n', '            [drawer open];\n'),
+    'current-page-unbounded': ('view', 'current >= 0 && (NSUInteger)current < pageCount', 'YES'),
     'drawer-pane-not-kept': ('window', 'encodeBool:first.drawerPanes.showsAnnotations', 'encodeBool:NO'),
     'drawer-set-after-opening': ('window',
         ['    [self restoreDrawerContentsWithCoder:coder];\n', '    [self restorePreviewStateWithCoder:coder];\n}'],
@@ -251,6 +261,7 @@ program = r'''
 @property (strong) NSOutlineView *outlineToScroll;
 @property (strong) TestPanes *drawerPanes;
 @property (copy) NSString *drawerSearch, *searchedFor;
+@property (strong) NSMutableArray<NSNumber *> *pagesGoneTo;
 - (void)searchDrawerAgain;
 @property NSInteger handlingLink, arrangements, contentWidthFits, activations, otherViewObserved;
 - (void)applyPreviewArrangement;
@@ -294,14 +305,19 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property NSInteger state;
 @property NSSize contentSize, minContentSize, maxContentSize;
 @property CGFloat widthWhenOpened;
+@property NSRectEdge edge;
+@property NSInteger restoredEdge, openedRestored;
 - (void)open;
 - (void)close;
 @end
 @implementation TestDrawer
-- (instancetype)init { self = [super init]; _contentSize = NSMakeSize(200, 200); _minContentSize = NSMakeSize(50, 50); _maxContentSize = NSMakeSize(600, 400); return self; }
+- (instancetype)init { self = [super init]; _contentSize = NSMakeSize(200, 200); _minContentSize = NSMakeSize(50, 50); _maxContentSize = NSMakeSize(600, 400); _restoredEdge = -1; return self; }
 - (void)open { self.state = NSDrawerOpenState; self.widthWhenOpened = self.contentSize.width; }
 - (void)close { self.state = NSDrawerClosedState; }
 @end
+// The side is chosen in TSDrawerSide.m, which run-drawer-side.py checks.
+static void TSDrawerKeepRestoredEdge(id drawer, NSRectEdge edge) { [(TestDrawer *)drawer setRestoredEdge:(NSInteger)edge]; }
+static void TSDrawerOpenRestored(id drawer) { ((TestDrawer *)drawer).openedRestored++; [(TestDrawer *)drawer open]; }
 static TestDrawer *drawerOf(MyPDFKitView *v) {
     static const void *key = &key;
     TestDrawer *d = objc_getAssociatedObject(v, key);
@@ -319,6 +335,7 @@ void TSContentWidthNoteDrawingDiverged(PDFDocument *document) {}
 - (NSInteger)mouseTool { return mouseMode; }
 - (void)changeMouseMode:(id)sender { mouseMode = [sender tag]; }
 - (NSDrawer *)drawer { return (NSDrawer *)drawerOf(self); }
+- (void)goToPage:(PDFPage *)page { [self.pagesGoneTo addObject:@([self.document indexForPage:page])]; [super goToPage:page]; }
 - (void)setupPageStyle {
     switch (pageStyle) {
         case PDF_SINGLE_PAGE_STYLE: self.displayMode = kPDFDisplaySinglePage; break;
@@ -795,6 +812,43 @@ int main(void) { @autoreleasepool {
               [NSString stringWithFormat:@"the divider of the drawer comes back (%.1f, was %.1f)", NSHeight(splitB.subviews[0].frame), NSHeight(splitA.subviews[0].frame)]);
     }
 
+    {   // At the top of a page, the top edge lies halfway between two pages: the place may be on the page
+        // before. The page in use comes back all the same.
+        TestWindow *before = preview(pdf);
+        MyPDFKitView *one = (MyPDFKitView *)before.myPDFKitView;
+        [one goToPage:[pdf pageAtIndex:4]]; pump();
+        NSData *state = archive(^(NSKeyedArchiver *a) { [before encodePreviewStateWithCoder:a]; });
+        check([unarchiver(state) decodeIntegerForKey:@"TSPreviewFirstCurrentPageIndex"] == 4, @"the page in use is kept");
+        TSPreviewPanePlace gap = {YES, 3, NSMakePoint(0, -4.7), YES, 4}, plain = {YES, 3, NSMakePoint(0, -4.7)};
+        TestWindow *after = preview(pdf), *old = preview(pdf);
+        MyPDFKitView *a1 = (MyPDFKitView *)after.myPDFKitView, *o1 = (MyPDFKitView *)old.myPDFKitView;
+        a1.pagesGoneTo = [NSMutableArray array];
+        TSPreviewPaneRestore(a1, gap); TSPreviewPaneRestore(o1, plain);
+        check([a1.pagesGoneTo isEqual:@[@4]], [NSString stringWithFormat:@"it is gone to before the place is put back (%@)", a1.pagesGoneTo]);
+        samePlace(a1, o1, @"and the place is the one that was kept");
+        // One page at a time, the page of the place is the one shown.
+        a1->pageStyle = PDF_SINGLE_PAGE_STYLE; [a1 setupPageStyle]; [a1 goToPage:[pdf pageAtIndex:0]]; [a1.pagesGoneTo removeAllObjects];
+        TSPreviewPaneRestore(a1, gap);
+        check([a1.pagesGoneTo isEqual:@[@3]], [NSString stringWithFormat:@"Single Page goes to the page of the place (%@)", a1.pagesGoneTo]);
+        // The whole way: the page before is only just in view, and the next one is in use.
+        TestWindow *left = preview(pdf), *again = preview(pdf);
+        MyPDFKitView *l1 = (MyPDFKitView *)left.myPDFKitView, *g1 = (MyPDFKitView *)again.myPDFKitView;
+        TSPreviewPanePlace near3 = {YES, 3, NSMakePoint(0, 12), YES, 4};
+        TSPreviewPaneRestore(l1, near3); pump();
+        check(TSPreviewPaneCapture(l1).pageIndex == 3 && [pdf indexForPage:l1.currentPage] == 4, [NSString stringWithFormat:@"fixture: the top edge is on the page before (%lu, %lu)", (unsigned long)TSPreviewPaneCapture(l1).pageIndex, (unsigned long)[pdf indexForPage:l1.currentPage]]);
+        NSData *whole = archive(^(NSKeyedArchiver *a) { [left encodePreviewStateWithCoder:a]; });
+        g1.pagesGoneTo = [NSMutableArray array];
+        [again restorePreviewStateWithCoder:unarchiver(whole)]; pump();
+        check([g1.pagesGoneTo.lastObject isEqual:@4], [NSString stringWithFormat:@"the page in use is gone to at the next launch (%@)", g1.pagesGoneTo]);
+        samePlace(g1, l1, @"with the page before just in view");
+        // Through the saved state.
+        NSData *kept = archive(^(NSKeyedArchiver *a) { TSPreviewEncodePlace(a, @"X", gap); });
+        TSPreviewPanePlace back = TSPreviewDecodePlace(unarchiver(kept), @"X", pdf.pageCount);
+        check(back.hasCurrentPage && back.currentPageIndex == 4 && back.pageIndex == 3, @"the state keeps both pages");
+        back = TSPreviewDecodePlace(unarchiver(kept), @"X", 4);
+        check(!back.hasCurrentPage && back.pageIndex == 3, @"a page no longer there is left out");
+    }
+
     {   // The Preview window of a PDF opened by itself keeps its file and frame; a source's does not.
         TestWindow *before = preview(pdf);
         // Inside the visible part of the screen, which setFrameFromString: keeps windows in.
@@ -844,6 +898,17 @@ int main(void) { @autoreleasepool {
                   [NSString stringWithFormat:@"the drawer %@ wide comes back %@ wide (%@)", kind[0], kind[3], NSStringFromSize(drawerOf(to).contentSize)]);
             check(!kind[2].boolValue || drawerOf(to).widthWhenOpened == kind[3].doubleValue, @"the drawer has its width before it opens");
             check(to.drawerPanes.showsAnnotations == kind[1].boolValue, @"the drawer comes back with the same pane");
+        }
+        // An open drawer comes back on its side; for a closed one AppKit chooses.
+        for (NSNumber *edge in @[@(NSMinXEdge), @(NSMaxXEdge)]) for (NSNumber *out in @[@YES, @NO]) {
+            TestWindow *source = preview(pdf), *target = preview(pdf);
+            for (TestWindow *w in @[source, target]) { w.restorationClass = [TestWindow class]; w.identifier = TSPreviewWindowRestorationIdentifier; }
+            TestDrawer *from = drawerOf((MyPDFKitView *)source.myPDFKitView), *to = drawerOf((MyPDFKitView *)target.myPDFKitView);
+            from.edge = edge.unsignedIntegerValue;
+            if (out.boolValue) [from open];
+            NSData *kept = archive(^(NSKeyedArchiver *a) { [source encodeRestorableStateWithCoder:a]; });
+            [target restoreStateWithCoder:unarchiver(kept)]; pump();
+            check(to.restoredEdge == (out.boolValue ? edge.integerValue : -1) && to.openedRestored == (out.boolValue ? 1 : 0), [NSString stringWithFormat:@"the %@ drawer on side %@ comes back there (%ld)", out.boolValue ? @"open" : @"closed", edge, (long)to.restoredEdge]);
         }
         // The order and the place of the list of the annotations, and the annotation toolbar (#122).
         for (NSNumber *shown in @[@YES, @NO]) {

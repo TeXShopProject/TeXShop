@@ -35,6 +35,7 @@
 
 #import "TSDocumentWindowGlass.h"
 #import "TSDrawerPlace.h"
+#import "TSDrawerSide.h"
 
 #import <AppKit/AppKit.h>
 #import "TSPreviewWindow.h"
@@ -2206,6 +2207,7 @@ static NSString *const TSPreviewRestorationURLKey = @"TSPreviewDocumentURL";
 static NSString *const TSPreviewRestorationFrameKey = @"TSPreviewWindowFrame";
 static NSString *const TSPreviewRestorationDrawerKey = @"TSPreviewDrawerOpen";
 static NSString *const TSPreviewDrawerWidthKey = @"TSPreviewDrawerWidth";
+static NSString *const TSPreviewDrawerEdgeKey = @"TSPreviewDrawerEdge";
 static NSString *const TSPreviewDrawerShowsAnnotationsKey = @"TSPreviewDrawerShowsAnnotations";
 static NSString *const TSPreviewAnnotationListKey = @"TSPreviewAnnotationList";
 static NSString *const TSPreviewAnnotationSearchKey = @"TSPreviewAnnotationSearch";
@@ -2242,6 +2244,10 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     CGFloat drawerWidth = [first drawer].contentSize.width;
     if (drawerWidth > 0)
         [coder encodeDouble:drawerWidth forKey:TSPreviewDrawerWidthKey];
+    // The side it is on, in full screen the one it goes to when the window leaves it.
+    NSInteger chosen = TSDrawerChosenState([first drawer]);
+    if (chosen == NSDrawerOpenState || chosen == NSDrawerOpeningState)
+        [coder encodeInteger:(NSInteger)[first drawer].edge forKey:TSPreviewDrawerEdgeKey];
     [coder encodeBool:first.drawerPanes.showsAnnotations forKey:TSPreviewDrawerShowsAnnotationsKey];
     NSDictionary *annotationList = [first.drawerPanes.list restorableState];
     if (annotationList.count)
@@ -2283,6 +2289,9 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
         size.width = MAX([first drawer].minContentSize.width, MIN(width, [first drawer].maxContentSize.width));
         [first drawer].contentSize = size;
     }
+    NSInteger edge = [coder containsValueForKey:TSPreviewDrawerEdgeKey] ? [coder decodeIntegerForKey:TSPreviewDrawerEdgeKey] : -1;
+    if (edge == NSMinXEdge || edge == NSMaxXEdge)
+        TSDrawerKeepRestoredEdge([first drawer], (NSRectEdge)edge);
     if ([coder containsValueForKey:TSPreviewDrawerShowsAnnotationsKey])
         first.drawerPanes.showsAnnotations = [coder decodeBoolForKey:TSPreviewDrawerShowsAnnotationsKey];
     // Before the place in the list of the annotations, which is one among the rows found.
@@ -2436,7 +2445,7 @@ static NSNumber *TSPreviewOverrideValue(NSInteger code)
     if ([coder containsValueForKey:TSPreviewRestorationDrawerKey]) {
         NSDrawer *drawer = [(MyPDFKitView *)self.myPDFKitView drawer];
         if ([coder decodeBoolForKey:TSPreviewRestorationDrawerKey])
-            [drawer open];
+            TSDrawerOpenRestored(drawer);
         else
             [drawer close];
     }

@@ -666,6 +666,8 @@ static void TSPreviewEncodePlace(NSCoder *coder, NSString *prefix, TSPreviewPane
     if (!place.valid) return;
     [coder encodeInteger:(NSInteger)place.pageIndex forKey:TSPreviewStateKey(prefix, @"PageIndex")];
     [coder encodePoint:place.pagePoint forKey:TSPreviewStateKey(prefix, @"PagePoint")];
+    if (place.hasCurrentPage)
+        [coder encodeInteger:(NSInteger)place.currentPageIndex forKey:TSPreviewStateKey(prefix, @"CurrentPageIndex")];
 }
 
 // The PDF may have fewer pages since; its last page is used then.
@@ -677,6 +679,11 @@ static TSPreviewPanePlace TSPreviewDecodePlace(NSCoder *coder, NSString *prefix,
     place.valid = YES;
     place.pageIndex = (index < 0) ? 0 : MIN((NSUInteger)index, pageCount - 1);
     place.pagePoint = [coder decodePointForKey:TSPreviewStateKey(prefix, @"PagePoint")];
+    if ([coder containsValueForKey:TSPreviewStateKey(prefix, @"CurrentPageIndex")]) {
+        NSInteger current = [coder decodeIntegerForKey:TSPreviewStateKey(prefix, @"CurrentPageIndex")];
+        place.hasCurrentPage = current >= 0 && (NSUInteger)current < pageCount;
+        place.currentPageIndex = place.hasCurrentPage ? (NSUInteger)current : 0;
+    }
     return place;
 }
 
