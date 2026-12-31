@@ -77,7 +77,7 @@ static void *TSDockIconAppearanceContext = &TSDockIconAppearanceContext;
 /// The chosen color and the icon of TeXShop itself, which decide together what the Dock shows: macOS may have one of them ready later.
 - (NSData *)currentStyleSample {
     NSMutableData *sample = [NSMutableData data];
-    for (NSString *color in @[self.color, TSDockIconColors()[0]]) {
+    for (NSString *color in @[self.color ?: TSDockIconColors()[0], TSDockIconColors()[0]]) {
         NSData *picture = TSDockIconColorSample(self.bundle, color).TIFFRepresentation;
         if (picture) [sample appendData:picture];
     }
