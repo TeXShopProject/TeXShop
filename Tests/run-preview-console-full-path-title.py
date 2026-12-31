@@ -181,6 +181,7 @@ PROGRAM = r'''
 #import "TSDocument.h"
 #import "TSWindowController.h"
 #import "TSWindowTitles.h"
+#import "TSConsoleButtonRow.h"
 static NSUInteger checks;
 static void check(BOOL ok, NSString *message) {
     checks++;
@@ -357,7 +358,7 @@ with tempfile.TemporaryDirectory() as work:
     (work / 'main.m').write_text(PROGRAM.replace('METHODS', methods))
     binary = work / 'test'
     subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-Wall', '-Werror', '-Wno-unused-variable', '-framework', 'Cocoa',
-                    '-I', str(work), str(work / 'TSWindowController.m'), str(work / 'main.m'), '-o', str(binary)], check=True)
+                    '-I', str(work), '-I', str(root / 'Sources/Windows'), str(work / 'TSWindowController.m'), str(work / 'main.m'), '-o', str(binary)], check=True)
     result = subprocess.run([str(binary)], capture_output=True, text=True)
     if result.returncode != 0:
         print(result.stderr, end='', file=sys.stderr)

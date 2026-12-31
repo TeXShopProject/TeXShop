@@ -608,6 +608,9 @@ enum RootCommand
 // The PDF the Preview has read and shows, for File › Show in Finder; nil while it shows none.
 @property (copy)    NSString                    *loadedPDFPath;
 @property (copy)    NSString                    *consoleTitlePath;
+// The console holds the output of typesetting, of this launch or of the last one. While it does not, it shows
+// the log file whenever it is shown (#129).
+@property           BOOL                        consoleHasRun;
 // What is kept of the console for the next launch (#71); nil once the console has changed.
 @property (strong)  TSConsoleContents           *keptConsoleContents;
 @property (copy)    NSString                    *imageTitlePath;
@@ -1385,6 +1388,10 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void)keepConsoleForNextLaunch;
 - (void)encodeConsoleWithCoder:(NSCoder *)coder;
 - (void)restoreConsoleWithCoder:(NSCoder *)coder;
+// The log file in the console, while the console holds no output of typesetting (#129).
+- (void)showLogInConsole;
+// NO while the console Goto Error takes its errors from shows the log file.
+- (BOOL)canGotoError;
 @end
 
 @interface TSDocument (Scrap)

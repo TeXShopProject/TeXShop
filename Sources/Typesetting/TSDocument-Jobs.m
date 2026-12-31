@@ -1567,6 +1567,7 @@ if (! named) {
 		
 		consoleCleanStart = YES;
 		[self beginConsoleRun];
+		self.consoleHasRun = YES;
 		[outputText setSelectable: YES];
 		[outputText selectAll:self];
 		[outputText replaceCharactersInRange: [outputText selectedRange] withString:@""];

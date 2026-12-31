@@ -115,12 +115,15 @@ TYPESET = r'''
 #import <Cocoa/Cocoa.h>
 // The run of the console begins here too; the console stub does nothing with it.
 @interface NSObject (TestConsoleRun)
+@property BOOL consoleHasRun;
 - (void)beginConsoleRun;
 @end
 @implementation NSObject (TestConsoleRun)
+- (BOOL)consoleHasRun { return NO; }
+- (void)setConsoleHasRun:(BOOL)run { }
 - (void)beginConsoleRun { }
 @end
-void TestStartTypesetting(NSTextView *outputText, id self)
+void TestStartTypesetting(NSTextView *outputText, NSObject *self)
 {
     BOOL consoleCleanStart = NO, typesetStart = YES;
     NSTextField *texCommand = nil;

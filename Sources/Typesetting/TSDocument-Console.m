@@ -36,6 +36,7 @@
 #import "TSConsoleOutput.h"
 #import "TSConsoleContents.h"
 #import "TSSpreadCombineJob.h"
+#import "TSWindowTitles.h"
 
 
 @implementation TSDocument (Console)
@@ -269,7 +270,8 @@
 
 - (void)encodeConsoleWithCoder:(NSCoder *)coder
 {
-    if (outputText == nil)
+    // A log file is read again on the next launch.
+    if (outputText == nil || ! self.consoleHasRun)
         return;
     if (self.keptConsoleContents == nil) {
         NSMutableArray<TSConsoleError *> *errors = [NSMutableArray array];
@@ -282,13 +284,14 @@
 
 - (void)restoreConsoleWithCoder:(NSCoder *)coder
 {
-    // The title is set as a run begins: the output of a run that has begun already stays. A document
-    // without a file, such as a copy, has not been typeset.
-    if (outputText == nil || self.consoleTitlePath != nil || self.fileURL == nil)
+    // The output of a run that has begun already stays; a log file does not. A document without a file, such
+    // as a copy, has not been typeset.
+    if (outputText == nil || self.consoleHasRun || self.fileURL == nil)
         return;
     TSConsoleContents *contents = [TSConsoleContents contentsWithStateCoder: coder];
     if (contents == nil)
         return;
+    self.consoleHasRun = YES;
     [self showConsoleTitleForPath: [[self.fileURL.path stringByDeletingPathExtension] stringByAppendingPathExtension: @"pdf"]];
     errorNumber = 0;
     whichError = 0;
@@ -300,7 +303,41 @@
         errorText[errorNumber] = error.text;
         errorNumber++;
     }
-    TSAppendConsoleOutput(outputText, contents.output, nil);
+    [self replaceConsoleOutputWith: contents.output];
+}
+
+#pragma mark - The log file in the console (#129)
+
+- (void)replaceConsoleOutputWith:(NSString *)output
+{
+    // Without a selection, the end of the new output is shown.
+    [outputText setSelectedRange: NSMakeRange(0, 0)];
+    [outputText replaceCharactersInRange: NSMakeRange(0, outputText.string.length) withString: @""];
+    TSAppendConsoleOutput(outputText, output, nil);
+}
+
+- (void)showLogInConsole
+{
+    if (outputText == nil || self.consoleHasRun)
+        return;
+    NSString *base = self.fileURL.path.stringByDeletingPathExtension;
+    NSString *logPath = [base stringByAppendingPathExtension: @"log"];
+    NSData *data = logPath != nil ? TSEndOfLogFile(logPath) : nil;
+    // The bytes are read as text before the text is cut, as TeX can break a line inside a character.
+    NSString *log = data != nil ? TSEndOfConsoleOutput([TSEncodingSupport displayStringForData: data encoding: _encoding]) : @"";
+    errorNumber = 0;
+    whichError = 0;
+    // The same log stays where it is scrolled to.
+    if (! [outputText.string isEqualToString: log])
+        [self replaceConsoleOutputWith: log];
+    if (base != nil)
+        [self showConsoleTitleForPath: data != nil ? logPath : [base stringByAppendingPathExtension: @"pdf"]];
+}
+
+- (BOOL)canGotoError
+{
+    TSDocument *source = self.rootDocument ?: self;
+    return ! TSConsolePathIsLog(source.consoleTitlePath);
 }
 
 @end

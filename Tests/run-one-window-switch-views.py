@@ -171,8 +171,10 @@ typedef NS_ENUM(NSInteger, TSFinderFiles) { TSFinderFilesSource, TSFinderFilesPr
 - (BOOL)isPreviewPageBoxAction:(SEL)action;
 - (BOOL)validatePreviewPageBoxItem:(NSMenuItem *)item;
 - (BOOL)canShowFilesInFinder:(TSFinderFiles)files;
+- (BOOL)canGotoError;
 @end
 @implementation TSDocument
+- (BOOL)canGotoError { return YES; }
 - (id)fullSplitWindow { return fullSplitWindow; }
 TOOLBAR_HOLDS
 FOCUS

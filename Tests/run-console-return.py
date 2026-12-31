@@ -112,6 +112,7 @@ FUNCTION
 - (BOOL)checkMasterFile:(NSString *)s forTask:(int)t;
 - (BOOL)checkRootFile_forTask:(int)t;
 - (void)displayConsoleReturningTo:(Win *)origin;
+- (void)showLogInConsole;
 - (void)returnFromConsole;
 - (void)consoleDidResignKey;
 - (void)consoleDidBecomeKey;
@@ -135,6 +136,7 @@ static NSMutableArray<Doc *> *gDocuments;
 @implementation Doc
 - (BOOL)experimentHasKeyWindow { return self.experimentContext; }
 - (void)showExperimentConsole { self.experimentConsoleCalls++; }
+- (void)showLogInConsole {}
 - (BOOL)checkMasterFile:(NSString *)s forTask:(int)t { return NO; }
 - (BOOL)checkRootFile_forTask:(int)t { return NO; }
 + (NSArray<Doc *> *)consoleDocuments { return gDocuments; }

@@ -20,6 +20,36 @@ static NSString *_Nullable StringOrNil(id _Nullable value)
     return [value isKindOfClass:[NSString class]] ? value : nil;
 }
 
+NSString *TSEndOfConsoleOutput(NSString *output)
+{
+    if (output.length > TSConsoleContentsLimit) {
+        NSUInteger start = output.length - TSConsoleContentsLimit;
+        NSRange character = [output rangeOfComposedCharacterSequenceAtIndex:start];
+        output = [output substringFromIndex:character.location < start ? NSMaxRange(character) : start];
+    }
+    return output;
+}
+
+NSData *TSEndOfLogFile(NSString *path)
+{
+    // Only a regular file: opening a pipe would wait for its other end.
+    NSURL *url = [NSURL fileURLWithPath:path].URLByResolvingSymlinksInPath;
+    NSNumber *regular = nil;
+    if (![url getResourceValue:&regular forKey:NSURLIsRegularFileKey error:NULL] || !regular.boolValue)
+        return nil;
+    NSFileHandle *file = [NSFileHandle fileHandleForReadingFromURL:url error:NULL];
+    unsigned long long length = 0;
+    if (file == nil || ![file seekToEndReturningOffset:&length error:NULL])
+        return nil;
+    // At most four bytes make one UTF-16 unit. A character cut at the start is among the text that is left out.
+    unsigned long long limit = 4 * TSConsoleContentsLimit;
+    NSData *data = nil;
+    if ([file seekToOffset:length > limit ? length - limit : 0 error:NULL])
+        data = [file readDataUpToLength:(NSUInteger)limit error:NULL];
+    [file closeAndReturnError:NULL];
+    return data.length > 0 ? data : nil;
+}
+
 @implementation TSConsoleError
 
 - (instancetype)initWithLine:(NSInteger)line path:(NSString *)path text:(NSString *)text
@@ -43,12 +73,7 @@ static NSString *_Nullable StringOrNil(id _Nullable value)
 - (instancetype)initWithOutput:(NSString *)output errors:(NSArray<TSConsoleError *> *)errors
 {
     if ((self = [super init])) {
-        if (output.length > TSConsoleContentsLimit) {
-            NSUInteger start = output.length - TSConsoleContentsLimit;
-            NSRange character = [output rangeOfComposedCharacterSequenceAtIndex:start];
-            output = [output substringFromIndex:character.location < start ? NSMaxRange(character) : start];
-        }
-        _output = [output copy];
+        _output = [TSEndOfConsoleOutput(output) copy];
         _errors = [errors copy];
         _outputData = [_output dataUsingEncoding:NSUTF8StringEncoding allowLossyConversion:YES] ?: [NSData data];
         NSMutableArray<NSDictionary<NSString *, id> *> *values = [NSMutableArray array];

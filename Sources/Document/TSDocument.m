@@ -1070,6 +1070,7 @@ static void TSDocumentLetGo(void *context)
         [self.standardController window];
         self.loadingRestoredWindows = loading;
     }
+    [self showLogInConsole];
     return outputWindow;
 }
 
@@ -7952,6 +7953,8 @@ if (! useFullSplitWindow) {
         return NO;
     if (anItem.action == @selector(doSharePreview:))
         return [self canSharePreview];
+    if (anItem.action == @selector(doError:) && ! [self canGotoError])
+        return NO;
     if (anItem.action == @selector(showInFinder:))
         return [self sourceWindowIsKey] && [self canShowFilesInFinder: TSFinderFilesSource];
     // Window › Use One Window, checked while the source and the Preview are in one window.
@@ -9887,6 +9890,7 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 {
 	self.consoleTitlePath = path;
 	[self refreshConsoleTitle];
+	TSSetConsoleButtonEnabled(outputWindow, @selector(doError:), ! TSConsolePathIsLog(path));
 }
 
 - (void) refreshConsoleTitle
@@ -12403,6 +12407,7 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
 		return;
 	if ([self checkRootFile_forTask: RootForConsole])
 		return;	
+	[self showLogInConsole];
 	[self makeConsoleKeyReturningTo: origin];
 }
 

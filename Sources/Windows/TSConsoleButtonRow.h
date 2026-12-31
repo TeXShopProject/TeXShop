@@ -273,6 +273,14 @@ static inline void TSLayoutConsoleGlassRowAgain(NSView *host)
     TSLayoutConsoleGlassButtons(host, [row[@"allLeading"] filteredArrayUsingPredicate:shown], [row[@"allTrailing"] filteredArrayUsingPredicate:shown], [row[@"rowHeight"] doubleValue]);
 }
 
+// Enables or disables the buttons of the console whose action is action.
+static inline void TSSetConsoleButtonEnabled(NSWindow *console, SEL action, BOOL enabled)
+{
+    for (NSView *view in console.contentView.subviews)
+        if ([view isKindOfClass:NSButton.class] && ((NSButton *)view).action == action)
+            ((NSButton *)view).enabled = enabled;
+}
+
 #define TSConsoleAbortTitleKey ((const void *)sel_registerName("TSConsoleAbortTitle"))
 
 // Abort and Trash Aux Files of the console of a document as one button (combined) or as two, the
