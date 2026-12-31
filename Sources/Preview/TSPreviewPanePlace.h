@@ -9,7 +9,19 @@ typedef struct {
     BOOL valid;
     NSUInteger pageIndex;
     NSPoint pagePoint;
+    // The page in use. At the top of a page the top edge lies halfway between two pages, and rounding
+    // decides which of them the place is on.
+    BOOL hasCurrentPage;
+    NSUInteger currentPageIndex;
 } TSPreviewPanePlace;
+
+static inline void TSPreviewPaneKeepCurrentPage(PDFView *view, TSPreviewPanePlace *place)
+{
+    PDFPage *current = view.currentPage;
+    NSUInteger index = current ? [view.document indexForPage:current] : NSNotFound;
+    place->hasCurrentPage = index != NSNotFound;
+    place->currentPageIndex = place->hasCurrentPage ? index : 0;
+}
 
 // The left end of the top edge of the visible area, in clip view coordinates. The insets of the scroll
 // view are in points of the window; the clip view is scaled with the magnification of the pages.
@@ -36,6 +48,7 @@ static inline TSPreviewPanePlace TSPreviewPaneCapture(PDFView *view)
     place.valid = YES;
     place.pageIndex = [view.document indexForPage:page];
     place.pagePoint = [view convertPoint:edge toPage:page];
+    TSPreviewPaneKeepCurrentPage(view, &place);
     return place;
 }
 
@@ -98,8 +111,12 @@ static inline void TSPreviewPaneRestoreToPoint(PDFView *view, TSPreviewPanePlace
 {
     if (!place.valid || !view.document.pageCount) return;
     PDFPage *page = [view.document pageAtIndex:MIN(place.pageIndex, view.document.pageCount - 1)];
-    // Pages that are not laid out, as in single page display, have no position yet.
-    if (view.currentPage != page) [view goToPage:page];
+    // On macOS 14 and 15 the page gone to stays the current one while it is in view. Pages that are not
+    // laid out, as in single page display, have no position yet.
+    BOOL continuous = view.displayMode == kPDFDisplaySinglePageContinuous || view.displayMode == kPDFDisplayTwoUpContinuous;
+    PDFPage *current = continuous && place.hasCurrentPage
+        ? [view.document pageAtIndex:MIN(place.currentPageIndex, view.document.pageCount - 1)] : page;
+    if (view.currentPage != current) [view goToPage:current];
     [view layoutDocumentView];
     [view layoutSubtreeIfNeeded];
     NSScrollView *scroll = view.documentView.enclosingScrollView;
