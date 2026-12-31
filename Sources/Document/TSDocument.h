@@ -958,6 +958,8 @@ enum RootCommand
 - (void) savePortableSourcePosition;
 - (void) savePortablePreviewPosition;
 - (void)displayConsole: (id)sender;
+// The console of this document, or of its root; Show Console in it then returns to origin.
+- (void)displayConsoleReturningTo: (NSWindow *)origin;
 - (void)returnFromConsole;
 - (void)consoleDidResignKey;
 - (void)displayLog: (id)sender;

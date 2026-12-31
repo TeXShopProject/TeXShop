@@ -138,6 +138,8 @@
 		}
 	}
 
+	// Show Console in the root opened below returns to the window in front now.
+	NSWindow *origin = [NSApp keyWindow];
 	// document not found, open document and typeset
 	dc = [NSDocumentController sharedDocumentController];
 	//	obj = [dc openDocumentWithContentsOfURL:[NSURL fileURLWithPath: nameString] display:YES error:NULL];
@@ -198,6 +200,14 @@
                 [[obj textWindow] performSelector:@selector(miniaturize:) withObject:self afterDelay:0];
             [obj setCallingWindow: textWindow];
             [obj bringPdfWindowFront];
+        } else if (task == RootForConsole || task == RootForLogFile) {
+            self.rootDocument = obj;
+            if([SUD boolForKey:MiniaturizeRootFileKey])
+                [[obj textWindow] performSelector:@selector(miniaturize:) withObject:self afterDelay:0];
+            if (task == RootForConsole)
+                [obj displayConsoleReturningTo:origin];
+            else
+                [obj displayLog:nil];
         } else if (task == RootForTrashAUX) {
 			if (self.abortsRootBeforeTrash)
 				[obj abortTypesettingOutputOnly:NO announcingIdle:NO];

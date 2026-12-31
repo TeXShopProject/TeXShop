@@ -12386,19 +12386,24 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
         [self showExperimentConsole];
         return;
     }
-	NSString	*theSource;
-	
 	// Show Console in the console itself returns to the window it was shown from.
 	if ([outputWindow isKeyWindow]) {
 		[self returnFromConsole];
 		return;
 	}
+	[self displayConsoleReturningTo: [NSApp keyWindow]];
+}
+
+- (void)displayConsoleReturningTo: (NSWindow *)origin
+{
+	NSString	*theSource;
+
 	theSource = [_textStorage string];
 	if ([self checkMasterFile: theSource forTask:RootForConsole])
 		return;
 	if ([self checkRootFile_forTask: RootForConsole])
 		return;	
-	[self makeConsoleKeyReturningTo: [NSApp keyWindow]];
+	[self makeConsoleKeyReturningTo: origin];
 }
 
 - (void)returnFromConsole

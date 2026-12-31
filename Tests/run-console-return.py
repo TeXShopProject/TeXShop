@@ -19,7 +19,7 @@ def method(text, signature):
     return text[start:end]
 
 methods = ''.join(method(source, s) for s in
-                  ['- (void)displayConsole: (id)sender', '- (void)returnFromConsole', '- (void)consoleDidResignKey'])
+                  ['- (void)displayConsole: (id)sender', '- (void)displayConsoleReturningTo: (NSWindow *)origin', '- (void)returnFromConsole', '- (void)consoleDidResignKey'])
 methods += ''.join(method(console_source, s) for s in
                    ['- (BOOL)isConsoleReturnWindow:', '- (BOOL)isConsoleReturnCandidate:',
                     '- (void)makeConsoleKeyReturningTo:', '- (void)consoleDidBecomeKey\n'])
@@ -111,6 +111,7 @@ FUNCTION
 @property (strong) Win *pdfKitWindow, *logWindow;
 - (BOOL)checkMasterFile:(NSString *)s forTask:(int)t;
 - (BOOL)checkRootFile_forTask:(int)t;
+- (void)displayConsoleReturningTo:(Win *)origin;
 - (void)returnFromConsole;
 - (void)consoleDidResignKey;
 - (void)consoleDidBecomeKey;
