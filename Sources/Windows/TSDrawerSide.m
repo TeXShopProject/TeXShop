@@ -79,13 +79,14 @@ static BOOL TSDrawerHasRoom(NSDrawer *drawer, NSRectEdge edge)
     return room >= drawer.contentSize.width + TSDrawerBorder;
 }
 
-static void TSDrawerOpenOnRestoredEdge(NSDrawer *drawer, NSRectEdge edge)
+// The side it was on, or the other one if there is room only there.
+static NSRectEdge TSDrawerEdgeWithRoom(NSDrawer *drawer, NSRectEdge edge)
 {
     NSRectEdge other = edge == NSMinXEdge ? NSMaxXEdge : NSMinXEdge;
     BOOL fullScreen = (drawer.parentWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
     if (!fullScreen && !TSDrawerHasRoom(drawer, edge) && TSDrawerHasRoom(drawer, other))
-        edge = other;
-    [drawer openOnEdge:edge];
+        return other;
+    return edge;
 }
 
 void TSDrawerOpenRestored(NSDrawer *_Nullable drawer)
@@ -100,10 +101,10 @@ void TSDrawerOpenRestored(NSDrawer *_Nullable drawer)
     }
     NSRectEdge edge = (NSRectEdge)kept.unsignedIntegerValue;
     if (drawer.state == NSDrawerClosedState) {
-        TSDrawerOpenOnRestoredEdge((NSDrawer *_Nonnull)drawer, edge);
+        [drawer openOnEdge:TSDrawerEdgeWithRoom((NSDrawer *_Nonnull)drawer, edge)];
         return;
     }
-    if (drawer.edge == edge) {
+    if (drawer.edge == TSDrawerEdgeWithRoom((NSDrawer *_Nonnull)drawer, edge)) {
         [drawer open];
         return;
     }
@@ -125,7 +126,7 @@ void TSDrawerOpenRestored(NSDrawer *_Nullable drawer)
         stopWaiting();
         NSDrawer *now = waiting;
         if (now)
-            TSDrawerOpenOnRestoredEdge((NSDrawer *_Nonnull)now, edge);
+            [now openOnEdge:TSDrawerEdgeWithRoom((NSDrawer *_Nonnull)now, edge)];
     }];
     [drawer close];
 }

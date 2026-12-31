@@ -15,7 +15,7 @@ On the next launch a drawer opens on the side it was on (TSDrawerOpenRestored), 
 other side when there is room only there. A drawer already out on the other side, as with the hidden setting
 PreviewDrawerOpen, is taken in first.
 --mutation restored-side-ignored, no-room-ignored, border-ignored, full-screen-by-room, kept-for-later,
-out-already-ignored and waits-for-ever each break one part of that; no-move drops the window-moved notification, no-key the window-became-key one, no-refresh empties
+out-already-ignored, room-ignored-while-out and waits-for-ever each break one part of that; no-move drops the window-moved notification, no-key the window-became-key one, no-refresh empties
 TSDrawerSideRefresh, no-document-refresh drops the call after the move to the single window, no-filter shows every
 button again for any window, right-for-left swaps the symbols. The test must then fail.
 """
@@ -31,7 +31,7 @@ from source_tree import include_args, source_file
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--mutation', choices=['no-move', 'no-key', 'no-refresh', 'no-document-refresh', 'no-filter', 'right-for-left',
                                            'restored-side-ignored', 'no-room-ignored', 'full-screen-by-room', 'kept-for-later',
-                                           'border-ignored', 'out-already-ignored', 'waits-for-ever'])
+                                           'border-ignored', 'out-already-ignored', 'waits-for-ever', 'room-ignored-while-out'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 
@@ -76,15 +76,17 @@ if args.mutation == 'right-for-left':
     side_source = replace_counted(side_source, '@"sidebar.right" : @"sidebar.left"', '@"sidebar.left" : @"sidebar.right"', args.mutation)
 
 if args.mutation == 'restored-side-ignored':
-    side_source = replace_counted(side_source, '    [drawer openOnEdge:edge];\n', '    [drawer open];\n', args.mutation)
+    side_source = replace_counted(side_source, '        [drawer openOnEdge:TSDrawerEdgeWithRoom((NSDrawer *_Nonnull)drawer, edge)];\n', '        [drawer open];\n', args.mutation)
 if args.mutation == 'no-room-ignored':
-    side_source = replace_counted(side_source, '        edge = other;\n', '        ;\n', args.mutation)
+    side_source = replace_counted(side_source, '        return other;\n', '        ;\n', args.mutation)
 if args.mutation == 'full-screen-by-room':
     side_source = replace_counted(side_source, '    if (!fullScreen && ', '    if (', args.mutation)
 if args.mutation == 'border-ignored':
     side_source = replace_counted(side_source, 'TSDrawerBorder = 11', 'TSDrawerBorder = 0', args.mutation)
 if args.mutation == 'out-already-ignored':
-    side_source = replace_counted(side_source, 'if (drawer.edge == edge) {', 'if (YES) {', args.mutation)
+    side_source = replace_counted(side_source, 'if (drawer.edge == TSDrawerEdgeWithRoom((NSDrawer *_Nonnull)drawer, edge)) {', 'if (YES) {', args.mutation)
+if args.mutation == 'room-ignored-while-out':
+    side_source = replace_counted(side_source, 'if (drawer.edge == TSDrawerEdgeWithRoom((NSDrawer *_Nonnull)drawer, edge)) {', 'if (drawer.edge == edge) {', args.mutation)
 if args.mutation == 'waits-for-ever':
     side_source = replace_counted(side_source, 'usingBlock:^(NSNotification *note) { stopWaiting(); }];', 'usingBlock:^(NSNotification *note) { }];', args.mutation)
 if args.mutation == 'kept-for-later':
@@ -266,6 +268,8 @@ int main(void) { @autoreleasepool {
     Check([Restored(window, @(NSMaxXEdge)) isEqual:@"right"], "211 points are");
     [window setFrameOrigin:NSMakePoint(NSMaxX(visible) - 620, y)];
     Check([Restored(window, @(NSMaxXEdge)) isEqual:@"left"], "without room on its side the drawer opens on the other side");
+    Check([RestoredWhileOut(window, NSMaxXEdge, NSDrawerOpenState, NSMaxXEdge, NO) isEqual:@[@"close", @"left"]], "one already out on its side without room there changes sides");
+    Check([RestoredWhileOut(window, NSMinXEdge, NSDrawerOpenState, NSMaxXEdge, NO) isEqual:@[@"open"]], "one already out on the only side with room stays");
     [window setFrameOrigin:NSMakePoint(NSMinX(visible) + 20, y)];
     Check([Restored(window, @(NSMinXEdge)) isEqual:@"right"], "and the other way round");
     NSWindow *full = [[FullScreenWindow alloc] initWithContentRect:NSMakeRect(NSMaxX(visible) - 620, y, 600, 500) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
