@@ -189,6 +189,7 @@ static int probe_kill(pid_t pid, int sig) {
 - (void)checkATaskStatusFromTerminationRoutine:(id)task;
 - (void)fixMacroMenu;
 - (void)consoleRunStartedTask:(NSTask *)task;
+- (void)consoleRunFailedToLaunch;
 - (void)endConsoleRun;
 - (void)endTypesetAnnotationLock;
 - (void)endScriptTypesetRunRefusedForAnnotations:(BOOL)refused;
@@ -203,6 +204,7 @@ static int probe_kill(pid_t pid, int sig) {
 - (void)fixMacroMenu { }
 // The console's watch of a run for waits is tried in its own tests.
 - (void)consoleRunStartedTask:(NSTask *)task { }
+- (void)consoleRunFailedToLaunch { }
 - (void)endConsoleRun { }
 - (void)showTexdocAlert:(NSArray *)texts { self.helpAlert = texts; }
 ENVIRONMENT

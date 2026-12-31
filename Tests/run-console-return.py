@@ -99,6 +99,7 @@ FUNCTION
 }
 @property (weak) Win *consoleReturnWindow;
 @property (weak) Win *consolePendingReturnWindow;
+@property BOOL consoleShownByTypesetting;
 @property BOOL experimentContext;
 // The document this one names as root with "% !TEX root" or a .texshop file.
 @property (weak) Doc *namedRoot;
