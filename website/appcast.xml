@@ -3,26 +3,29 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <item>
-      <title>TeXShop 6.02 beta-5</title>
-      <pubDate>Tue, 29 Dec 2026 00:44:09 +0000</pubDate>
-      <sparkle:version>5062</sparkle:version>
-      <sparkle:shortVersionString>6.02 beta-5</sparkle:shortVersionString>
+      <title>TeXShop 6.02 beta-6</title>
+      <pubDate>Thu, 31 Dec 2026 06:16:35 +0000</pubDate>
+      <sparkle:version>5082</sparkle:version>
+      <sparkle:shortVersionString>6.02 beta-6</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <sparkle:channel>prerelease</sparkle:channel>
-      <description xml:lang="en" sparkle:format="markdown">This is the fifth **beta** of TeXShop 6.02, for testing before the release. TeXShop 6.01 remains the current release. Please keep a copy of 6.01 if you depend on TeXShop for daily work.
+      <description xml:lang="en" sparkle:format="markdown">This is the sixth **beta** of TeXShop 6.02, for testing before the release. TeXShop 6.01 remains the current release. Please keep a copy of 6.01 if you depend on TeXShop for daily work.
 
 ## Installation
 
-If you use TeXShop 6.01 or an earlier beta of 6.02 with `Settings › Updates` → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.02-beta.5.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
+If you use TeXShop 6.01 or an earlier beta of 6.02 with `Settings › Updates` → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.02-beta.6.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
 
-## Changes since 6.02 beta 4
+## Changes since 6.02 beta 5
 
-- Fixed an issue where the Dock icon in a color other than gray-green was displayed as a flat gray icon in the clear and tinted icon styles of macOS. Reported by [tylermixa](https://github.com/tylermixa) ([#121](https://github.com/TeXShopProject/TeXShop/issues/121)).
-- Fixed an issue where this Dock icon did not follow a new icon style until another application was activated. Reported by [tylermixa](https://github.com/tylermixa) ([#121](https://github.com/TeXShopProject/TeXShop/issues/121)).
+- The console is now restored with its last output when documents are restored at launch. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#71](https://github.com/TeXShopProject/TeXShop/issues/71)).
+- Fixed an issue where the drawer moved to the other side after TeXShop was quit and relaunched in full screen ([#122](https://github.com/TeXShopProject/TeXShop/issues/122)).
+- Fixed an issue where the previous page could become the current page of the Preview after relaunching TeXShop on macOS 14 or 15.
+- Moved the menu for the color of the Dock icon in `Settings › General` to the right of the icon. Suggested by Bruno Voisin.
+- Updated the bundled Sparkle, which checks for and installs updates, to 2.11.2, which includes security fixes.
 
 See the [release notes](https://texshop.app/release-notes.html#v6.02) for all changes since 6.01.</description>
-      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.5</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.5/TeXShop-6.02-beta.5.zip" length="82109575" type="application/octet-stream" sparkle:edSignature="1ArZCbYfdtNCadTuhzZeuuPp8zsT+hr/1uYChW+8uIl9CJj1wO/Yesbf09LRm1UThlPHTVSTqTH9IC43OV3hCg=="></enclosure>
+      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.6</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.6/TeXShop-6.02-beta.6.zip" length="82136292" type="application/octet-stream" sparkle:edSignature="j0uiGFbN9rYRkIKnt5GFwwfcUrOZD9Ij6QRKfxE6H4GYasNIDNYaud41A32geNQ4qO6aSx7NzYvMinVpoiGtAg=="></enclosure>
     </item>
     <item>
       <title>TeXShop 6.01</title>
@@ -610,6 +613,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい設定画面、LaTeX
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: XkXNfSkSBjYJvOvK3QRg/KWS5eOh47lj3gaWWjNjbLYTNXnnrjgJrLKkyMpppyuljRPHzYc+iQ6wlUG8IOL3Cw==
-length: 81426
+edSignature: +QdUijDLlA9bjyizbZWycGolA39RQ/B2Jn6WfqyAAwfdg4EZwHPbfwO/t1No3WRSlIzPpFhIWUpmfA6IiISrCQ==
+length: 81685
 -->
