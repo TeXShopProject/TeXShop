@@ -21,7 +21,7 @@ def method(text, signature):
 methods = ''.join(method(source, s) for s in
                   ['- (void)displayConsole: (id)sender', '- (void)displayConsoleReturningTo: (NSWindow *)origin', '- (void)returnFromConsole', '- (void)consoleDidResignKey'])
 methods += ''.join(method(console_source, s) for s in
-                   ['- (BOOL)isConsoleReturnWindow:', '- (BOOL)isConsoleReturnCandidate:',
+                   ['- (BOOL)isConsoleReturnWindow:', '- (BOOL)isConsoleReturnCandidate:', '- (BOOL)namesRootDocumentLeadingToConsole:',
                     '- (void)makeConsoleKeyReturningTo:', '- (void)consoleDidBecomeKey\n'])
 methods = methods.replace('[NSApp keyWindow]', 'KeyWindow()')
 tracker = ''.join(method(detector_source, s) for s in
@@ -39,9 +39,9 @@ if mutation := (sys.argv[1] if len(sys.argv) > 1 else ''):
                                    'return nil;', mutation)
     elif mutation == 'any-document':
         # The bug of build 3435: a window of any document is returned to.
-        methods = replace_counted(methods, 'return [document namesRootDocument:self];', 'return YES;', mutation)
+        methods = replace_counted(methods, 'return [document namesRootDocumentLeadingToConsole:self];', 'return YES;', mutation)
     elif mutation == 'no-children':
-        methods = replace_counted(methods, 'return [document namesRootDocument:self];', 'return NO;', mutation)
+        methods = replace_counted(methods, 'return [document namesRootDocumentLeadingToConsole:self];', 'return NO;', mutation)
     elif mutation == 'origin-unchecked':
         function = replace_counted(function, 'origin != nil && accepts(origin)', 'origin != nil', mutation)
     elif mutation == 'last-only':
@@ -105,6 +105,7 @@ FUNCTION
 @property (weak) Doc *namedRoot;
 + (NSArray<Doc *> *)consoleDocuments;
 - (BOOL)namesRootDocument:(Doc *)root;
+- (BOOL)namesRootDocumentLeadingToConsole:(Doc *)root;
 @property NSUInteger experimentConsoleCalls;
 - (BOOL)experimentHasKeyWindow;
 - (void)showExperimentConsole;
@@ -113,6 +114,10 @@ FUNCTION
 - (BOOL)checkRootFile_forTask:(int)t;
 - (void)displayConsoleReturningTo:(Win *)origin;
 - (void)showLogInConsole;
+- (BOOL)rootDocumentDoesTask:(int)t;
+@property Doc *rootDocument;
+- (void)recordShownConsoleDocument:(Doc *)document;
+@property BOOL askingRootDocument;
 - (void)returnFromConsole;
 - (void)consoleDidResignKey;
 - (void)consoleDidBecomeKey;
@@ -137,6 +142,8 @@ static NSMutableArray<Doc *> *gDocuments;
 - (BOOL)experimentHasKeyWindow { return self.experimentContext; }
 - (void)showExperimentConsole { self.experimentConsoleCalls++; }
 - (void)showLogInConsole {}
+- (void)recordShownConsoleDocument:(Doc *)document {}
+- (BOOL)rootDocumentDoesTask:(int)t { return NO; }
 - (BOOL)checkMasterFile:(NSString *)s forTask:(int)t { return NO; }
 - (BOOL)checkRootFile_forTask:(int)t { return NO; }
 + (NSArray<Doc *> *)consoleDocuments { return gDocuments; }

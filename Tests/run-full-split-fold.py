@@ -197,8 +197,8 @@ document = text['TSDocument.m']
 def between(source, start, end):
     i = source.index(start)
     return source[i:source.index(end, i)]
-single_error = between(document, '    else if (self.rootDocument == nil)\n    {\n        if (errorNumber > 0) {', '\n- (void)addTabbedWindows')
-check(re.search(r'\[fullSplitWindow makeKeyAndOrderFront: self\];\s*\[self revealFullSplitSide: YES\];\s*if \(myErrorText == nil\)', single_error),
+jump = between(document, '- (void)gotoNextError', '\n- (void)addTabbedWindows')
+check(0 < jump.find('fullSplitWindow : textWindow) makeKeyAndOrderFront: self]') < jump.find('[document revealFullSplitSide: YES];') < jump.find('toLine: line]'),
       'a jump to an error in the single window opens a folded source first')
 # Every SyncTeX path (and the older ones) that would bring the other window forward opens the folded side
 # in the single window: towards the source YES, towards the Preview NO.

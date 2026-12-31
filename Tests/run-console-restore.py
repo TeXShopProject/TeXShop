@@ -18,8 +18,8 @@ from production_fragments import method, verify_embedded
 
 MUTATIONS = {
     'change-not-noticed': ('changed', '    self.keptConsoleContents = nil;\n', ''),
-    'state-not-renewed': ('changed', '        [self invalidateRestorableState];', '        ;'),
-    'external-editor-not-renewed': ('changed', '        [self.pdfKitWindow invalidateRestorableState];', '        ;'),
+    'state-not-renewed': ('state', '        [self invalidateRestorableState];', '        ;'),
+    'external-editor-not-renewed': ('state', '        [self.pdfKitWindow invalidateRestorableState];', '        ;'),
     'colors-taken-for-change': ('changed', '& NSTextStorageEditedCharacters', '& (NSTextStorageEditedCharacters | NSTextStorageEditedAttributes)'),
     'converted-each-time': ('encode', '    if (self.keptConsoleContents == nil) {', '    if (YES) {'),
     'errors-not-kept': ('encode', 'errors: errors]', 'errors: @[]]'),
@@ -49,9 +49,18 @@ MUTATIONS = {
     'log-title-without-extension': ('log', 'data != nil ? logPath : [base', 'NO ? logPath : [base'),
     'empty-log-named': ('log', 'data != nil ? logPath : [base', 'YES ? logPath : [base'),
     'log-not-shortened': ('log', 'TSEndOfConsoleOutput([TSEncodingSupport displayStringForData: data encoding: _encoding])', '[TSEncodingSupport displayStringForData: data encoding: _encoding]'),
+    'root-not-kept': ('encode', '        [coder encodeObject: shownPath forKey: TSShownConsolePathKey];\n', '        ;\n'),
+    'root-not-restored': ('restore', 'forKey: TSShownConsolePathKey]', 'forKey: @""]'),
+    'root-stays': ('record', '    self.restoredConsolePath = nil;\n', ''),
+    'record-not-told': ('record', '    [self consoleStateChanged];\n', ''),
+    'other-file-taken': ('errors', '    if (self.restoredConsolePath != nil)\n        return nil;\n', ''),
+    'renamed': ('encode', 'self.shownConsoleDocument == self ? TSShownConsoleIsOwn : ', ''),
+    'root-not-held': ('take', '            self.shownConsoleDocument = document;\n', ''),
+    'console-first': ('given', '    if (self.shownConsoleDocument == nil)\n', ''),
+    'restored-not-shown': ('given', '    self.shownConsoleDocument = self;\n', ''),
     'log-not-read-with-window': ('given', '    [self showLogInConsole];\n', ''),
-    'goto-error-of-log': ('can', '    return ! TSConsolePathIsLog(source.consoleTitlePath);', '    return YES;'),
-    'goto-error-of-chapter': ('can', 'self.rootDocument ?: self', 'self'),
+    'goto-error-of-log': ('can', '    return ! TSConsolePathIsLog([self errorDocument].consoleTitlePath);', '    return YES;'),
+    'goto-error-of-chapter': ('can', '[self errorDocument]', 'self'),
     'button-of-log': ('title', '! TSConsolePathIsLog(path)', 'YES'),
     'whole-log-read': ('contents', 'length > limit ? length - limit : 0', '0'),
     'pipe-opened': ('contents', ' || !regular.boolValue', ''),
@@ -84,7 +93,7 @@ assert jobs.count('errorNumber = 0;') == jobs.count('errorNumber = 0;\n\twhichEr
 run = method(jobs, '- (void) completeSaveFinished')
 assert jobs.count('self.consoleHasRun = YES;') == 1 and run.index('annotationsLetTypesetStart') < run.index('self.consoleHasRun = YES;') < run.index('[outputText selectAll:self];'), 'a run that does not begin leaves the log file'
 shown = method(document, '- (void)displayConsoleReturningTo: (NSWindow *)origin')
-assert shown.rindex('RootForConsole])') < shown.index('[self showLogInConsole];') < shown.index('[self makeConsoleKeyReturningTo: origin];')
+assert shown.index('if (shownByRoot)') < shown.index('[self showLogInConsole];') < shown.index('[self makeConsoleKeyReturningTo: origin];')
 html, split = ((root / 'Sources/Windows' / name).read_text(encoding='latin1') for name in ('TSHTMLWindow.m', 'TSFullSplitWindow.m'))
 for text in (document, preview, html, split, window):
     assert 'canGotoError]' in method(text, '- (BOOL)validateMenuItem:(NSMenuItem *)'), 'Goto Error is the same in every window'
@@ -93,6 +102,10 @@ parts = {
     'replace': method(console, '- (void)replaceConsoleOutputWith:(NSString *)output'),
     'log': method(console, '- (void)showLogInConsole'),
     'can': method(console, '- (BOOL)canGotoError'),
+    'errors': method(console, '- (TSDocument *)errorDocument'),
+    'take': method(console, '- (void)takeRestoredConsoleDocument'),
+    'state': method(console, '- (void)consoleStateChanged'),
+    'record': method(console, '- (void)recordShownConsoleDocument:(TSDocument *)document'),
     'title': method(document, '- (void) showConsoleTitleForPath: (NSString *)path'),
     'refresh': method(document, '- (void) refreshConsoleTitle'),
     'keep': method(console, '- (void)keepConsoleForNextLaunch'),
@@ -166,8 +179,15 @@ static NSString *const TSConsoleRestorationWidthKey = @"TSConsoleWindowWidth";
 @property (copy) NSString *consoleTitlePath;
 @property BOOL consoleHasRun;
 @property TSDocument *rootDocument;
+@property (strong) TSDocument *shownConsoleDocument;
 @property NSButton *button;
 - (void)showLogInConsole;
+- (TSDocument *)errorDocument;
++ (NSArray *)consoleDocuments;
+- (void)recordShownConsoleDocument:(TSDocument *)document;
+- (void)takeRestoredConsoleDocument;
+- (void)consoleStateChanged;
+@property (copy) NSString *restoredConsolePath;
 - (void)showConsoleTitleForPath:(NSString *)path;
 - (void)refreshConsoleTitle;
 - (void)replaceConsoleOutputWith:(NSString *)output;
@@ -183,7 +203,10 @@ CLASSMETHOD
 WINENCODE
 WINRESTORE
 @end
+static NSArray *gConsoles;
+static NSString *const TSShownConsolePathKey = @"TSShownConsolePath", *const TSShownConsoleIsOwn = @".";
 @implementation TSDocument
++ (NSArray *)consoleDocuments { return gConsoles; }
 - (void)load {
     outputWindow = [[TSConsoleWindow alloc] initWithContentRect:NSMakeRect(0, 0, 300, 200) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
     outputWindow.releasedWhenClosed = NO; outputWindow.myDocument = self;
@@ -199,6 +222,10 @@ TITLE
 REFRESH
 REPLACE
 LOG
+STATE
+TAKE
+ERRORDOCUMENT
+RECORD
 CAN
 KEEP
 CHANGED
@@ -317,6 +344,38 @@ int main(int argc, char **argv) { @autoreleasepool {
         next->showFullPath = NO; [next refreshConsoleTitle];
         TSDocument *chapter = make([folder stringByAppendingPathComponent:@"c.tex"]); chapter.rootDocument = next;
         check(![chapter canGotoError], @"Goto Error is disabled in a chapter whose root shows its log file");
+        // chapter.tex shows the console of book.tex, the root of its root; both are open on the next launch, with the console of middle.tex.
+        for (int order = 0; order < 2; order++) for (int twice = 0; twice < 2; twice++) {
+            [chapter recordShownConsoleDocument:next];
+            NSData *chapterState = kept(chapter);
+            TSDocument *c = make(chapter.fileURL.path), *middle = make([folder stringByAppendingPathComponent:@"m.tex"]), *book = make(path);
+            gConsoles = order ? @[middle, book, c] : @[c, book, middle];
+            [c restoreConsoleWithCoder:reader(chapterState)];
+            NSArray *all = gConsoles; gConsoles = @[c, middle]; c.rootDocument = middle;
+            check([c errorDocument] == nil, @"after a relaunch without the root, no other file is taken for it");
+            gConsoles = all;
+            if (twice) { chapterState = kept(c); c = make(chapter.fileURL.path); [c restoreConsoleWithCoder:reader(chapterState)]; }
+            [book consoleWindowForRestoration]; [middle consoleWindowForRestoration]; if (order) [c errorDocument]; [c consoleWindowForRestoration]; c.rootDocument = middle;
+            check([c errorDocument] == book && ![c canGotoError] && [middle errorDocument] == middle, @"after a relaunch, Goto Error is about the console shown for the chapter before");
+            check([book errorDocument] == book, @"and about its own for the root");
+            gConsoles = @[c, middle];
+            check([c errorDocument] == book, @"also once it is closed");
+            NSUInteger told = c.renewed; [c recordShownConsoleDocument:middle];
+            check(c.renewed == told + 1, @"what is kept for the next launch is renewed");
+            check([c errorDocument] == middle, @"until another console is shown for it");
+            gConsoles = @[c, middle, book]; [c restoreConsoleWithCoder:reader(chapterState)];
+            check([c errorDocument] == middle, @"what was shown since stays");
+        }
+        // Its own console was shown for a file that has got a root since.
+        [chapter recordShownConsoleDocument:chapter];
+        TSDocument *own = make(chapter.fileURL.path); gConsoles = @[next, own];
+        [own restoreConsoleWithCoder:reader(kept(chapter))]; [own recordShownConsoleDocument:next];
+        check([own errorDocument] == next, @"a console shown before anything else is asked is the one");
+        own = make(chapter.fileURL.path); gConsoles = @[next, own]; [own restoreConsoleWithCoder:reader(kept(chapter))]; own.rootDocument = next;
+        check([own errorDocument] == own, @"after a relaunch, its own console is not taken for that of its root");
+        own = make([folder stringByAppendingPathComponent:@"renamed.tex"]); gConsoles = @[next, own]; [own restoreConsoleWithCoder:reader(kept(chapter))]; own.rootDocument = next;
+        check([own errorDocument] == own, @"nor when the file has been renamed");
+        gConsoles = @[];
         NSUInteger end = next->outputText.string.length;
         check(next->outputText.selectedRange.location == end, @"the end is shown");
         [next->outputText setSelectedRange:NSMakeRange(2, 3)]; [next showLogInConsole];
@@ -336,6 +395,7 @@ int main(int argc, char **argv) { @autoreleasepool {
             check(!first || [back->outputText.string isEqual:@"later\n"], @"the console comes back first: the log file");
             [back restoreConsoleWithCoder:reader(state)];
             if (!first) [back consoleWindowForRestoration];
+            check(back.shownConsoleDocument == back, @"Goto Error is about the console restored");
             [back showLogInConsole];
             check([back->outputText.string isEqual:d->outputText.string] && [back->outputWindow.title isEqual:@"a console"] && back.button.enabled && [back canGotoError] && back->errorNumber == NUMBEROFERRORS,
                   [NSString stringWithFormat:@"order %d: the output that was kept wins, with its title and errors", first]);
@@ -421,7 +481,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 '''
 for placeholder, key in {'WAIT': 'wait', 'CLASSMETHOD': 'class', 'WINENCODE': 'winencode', 'WINRESTORE': 'winrestore', 'KEEP': 'keep', 'CHANGED': 'changed',
                          'ENCODE': 'encode', 'RESTORE': 'restore', 'GIVEN': 'given', 'TITLE': 'title', 'REFRESH': 'refresh',
-                         'REPLACE': 'replace', 'LOG': 'log', 'CAN': 'can'}.items():
+                         'REPLACE': 'replace', 'LOG': 'log', 'CAN': 'can', 'ERRORDOCUMENT': 'errors', 'RECORD': 'record', 'TAKE': 'take', 'STATE': 'state'}.items():
     assert program.count('\n' + placeholder + '\n') == 1, placeholder
     program = program.replace('\n' + placeholder + '\n', '\n' + parts[key] + '\n')
 program = program.replace('\nHELPERS\n', '\n' + helpers + '\n')

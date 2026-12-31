@@ -83,7 +83,7 @@
 					return NO;
 				self.rootDocument = obj;
 				if (task == RootForConsole){
-					[obj displayConsole:nil];
+					[obj displayConsoleReturningTo:self.consolePendingReturnWindow];
 				} else if (task == RootForLogFile){
 					[obj displayLog:nil];
                 } else if (task == RootForRedisplayLog){
@@ -138,8 +138,6 @@
 		}
 	}
 
-	// Show Console in the root opened below returns to the window in front now.
-	NSWindow *origin = [NSApp keyWindow];
 	// document not found, open document and typeset
 	dc = [NSDocumentController sharedDocumentController];
 	//	obj = [dc openDocumentWithContentsOfURL:[NSURL fileURLWithPath: nameString] display:YES error:NULL];
@@ -205,7 +203,7 @@
             if([SUD boolForKey:MiniaturizeRootFileKey])
                 [[obj textWindow] performSelector:@selector(miniaturize:) withObject:self afterDelay:0];
             if (task == RootForConsole)
-                [obj displayConsoleReturningTo:origin];
+                [obj displayConsoleReturningTo:self.consolePendingReturnWindow];
             else
                 [obj displayLog:nil];
         } else if (task == RootForTrashAUX) {
@@ -346,6 +344,18 @@
 			return path;
 	}
 	return [self projectRootPath];
+}
+
+// Whether the root file named now, or its root and so on, does the task (RootForConsole or RootForLogFile).
+// Of files that name each other, the one asked first does it itself.
+- (BOOL)rootDocumentDoesTask:(NSInteger)task
+{
+	if (self.askingRootDocument)
+		return NO;
+	self.askingRootDocument = YES;
+	BOOL done = [self checkMasterFile:[[self textStorage] string] forTask:task] || [self checkRootFile_forTask:task];
+	self.askingRootDocument = NO;
+	return done;
 }
 
 // The document an Experiment takes its preamble and engine from: the root file named now, found as

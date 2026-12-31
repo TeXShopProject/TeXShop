@@ -119,6 +119,9 @@ static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url;
     NSWindow *pdfWindow, *_htmlWindow, *outputWindow, *scrapPDFWindow, *scrapWindow;
     TSOwnTextFile _ownTextFile;
 }
+@property (strong) id rootDocument, shownConsoleDocument;
++ (NSArray *)consoleDocuments;
+- (void)takeRestoredConsoleDocument;
 @property (readonly) BOOL closingDocument;
 @property BOOL annotationsExist;
 @property Stub *sourceStatusBar, *textStatistics, *myPDFKitView, *myPDFKitView2;
@@ -144,6 +147,8 @@ static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url;
 @end
 
 @implementation TSDocument
++ (NSArray *)consoleDocuments { return @[]; }
+- (void)takeRestoredConsoleDocument {}
 - (BOOL)isSpreadCombineResult { return NO; }
 - (NSArray<NSURL *> *)spreadCombineOriginFiles { return @[]; }
 - (void)setSpreadCombineOriginFiles:(NSArray<NSURL *> *)files { (void)files; }

@@ -169,6 +169,9 @@ static BOOL g_canRegisterCommandCompletion;
 @interface ProbeDocument : ProbeBaseDocument {
     NSInteger _ownTextFile;
 }
+@property (strong) id rootDocument, shownConsoleDocument;
++ (NSArray *)consoleDocuments;
+- (void)takeRestoredConsoleDocument;
 @property (retain) NSString *spellLanguage;
 @property (retain) NSURL *fileURL;
 @property BOOL automaticSpelling;
@@ -178,6 +181,8 @@ static BOOL g_canRegisterCommandCompletion;
 - (void)resetSpelling;
 @end
 @implementation ProbeDocument
++ (NSArray *)consoleDocuments { return @[]; }
+- (void)takeRestoredConsoleDocument {}
 - (instancetype)init {
     if ((self = [super init])) {
 @@INIT@@

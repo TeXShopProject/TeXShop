@@ -116,11 +116,16 @@ TYPESET = r'''
 // The run of the console begins here too; the console stub does nothing with it.
 @interface NSObject (TestConsoleRun)
 @property BOOL consoleHasRun;
+- (void)recordShownConsoleDocument:(id)document;
+@property NSObject *typesetRequester;
 - (void)beginConsoleRun;
 @end
 @implementation NSObject (TestConsoleRun)
 - (BOOL)consoleHasRun { return NO; }
 - (void)setConsoleHasRun:(BOOL)run { }
+- (NSObject *)typesetRequester { return nil; }
+- (void)setTypesetRequester:(NSObject *)document { }
+- (void)recordShownConsoleDocument:(id)document { }
 - (void)beginConsoleRun { }
 @end
 void TestStartTypesetting(NSTextView *outputText, NSObject *self)

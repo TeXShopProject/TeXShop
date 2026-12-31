@@ -1568,6 +1568,8 @@ if (! named) {
 		consoleCleanStart = YES;
 		[self beginConsoleRun];
 		self.consoleHasRun = YES;
+		[self recordShownConsoleDocument: self];
+		[self.typesetRequester recordShownConsoleDocument: self];
 		[outputText setSelectable: YES];
 		[outputText selectAll:self];
 		[outputText replaceCharactersInRange: [outputText selectedRange] withString:@""];

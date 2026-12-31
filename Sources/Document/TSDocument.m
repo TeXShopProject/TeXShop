@@ -1071,6 +1071,8 @@ static void TSDocumentLetGo(void *context)
         self.loadingRestoredWindows = loading;
     }
     [self showLogInConsole];
+    if (self.shownConsoleDocument == nil)
+        self.shownConsoleDocument = self;
     return outputWindow;
 }
 
@@ -3953,6 +3955,9 @@ else {
         return;
     }
     _closingDocument = YES;
+    // Files that went to its errors on the last launch still do.
+    for (TSDocument *document in [TSDocument consoleDocuments])
+        [document takeRestoredConsoleDocument];
     // A typesetting job does not outlive its document: it is stopped as Abort stops it.
     [self killRunningTasks];
     // Nor does a job of Open Combined Spreads.
@@ -4002,6 +4007,9 @@ else {
 	[[TSWindowManager sharedInstance] notifyActiveTextWindowClosed];
 
 	[super close];
+	// Files that name each other as root do not keep each other.
+	self.rootDocument = nil;
+	self.shownConsoleDocument = nil;
 	// A combined PDF goes with its window.
 	TSSpreadCombineRemoveWorkFolderOfURL(self.fileURL);
     [TSDocument applySpellingDefaultUnlessDocumentIsMain];
@@ -7409,150 +7417,55 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
 
 #pragma mark Task errors
 
-- (NSInteger) errorLineFor: (NSInteger)theError{
-	if (theError < errorNumber)
-		return errorLine[theError];
-	else
-		return -1;
-}
-
-- (NSString *) errorLinePathFor: (NSInteger)theError{
-	if (theError < errorNumber)
-		return errorLinePath[theError];
-	else 
-		return nil;
-}
-
-- (NSString *) errorTextFor: (NSInteger)theError{
-	if (theError < errorNumber)
-		return errorText[theError];
-	else 
-		return nil;
-}
-
-
-
-- (NSInteger) totalErrors{
-	return errorNumber;
-}
-
-
 - (void) doError: sender
 {
-	BOOL		doError;
-	NSInteger			myErrorNumber;
-	NSInteger			myErrorLine = -1;
-	NSString	*myErrorPath;
-	NSString	*myErrorText;
-	TSDocument	*theDocument;
-    
-    myErrorPath = nil;
-    myErrorText = nil;
-	
-	doError = NO;
-    
-if (! useFullSplitWindow) {
-	
-	
-	if (self.rootDocument == nil) {
-		if (errorNumber > 0) {
-			doError = YES;
-			if (whichError >= errorNumber)
-				whichError = 0;			// warning; main.tex could be closed in the middle of error processing
-			myErrorLine = errorLine[whichError];
-			myErrorPath = errorLinePath[whichError];
-			myErrorText = errorText[whichError];
-			whichError++;
-			if (whichError >= errorNumber)
-				whichError = 0;
-		}
-	} else {
-		myErrorNumber = [self.rootDocument totalErrors];
-		if (myErrorNumber > 0) {
-			doError = YES;
-			if (whichError >= myErrorNumber)
-				whichError = 0;
-			myErrorLine = [self.rootDocument errorLineFor: whichError];
-			myErrorPath = [self.rootDocument errorLinePathFor: whichError];
-			myErrorText = [self.rootDocument errorTextFor: whichError];
-			whichError++;
-			if (whichError >= myErrorNumber)
-				whichError = 0;
-		}
-	}
-	
-    if (_externalEditor && doError)
-        {
-            // An error line without a file name (an engine run without -file-line-error) is in this document.
-            NSString *errorFile = myErrorPath != nil ? [myErrorPath stringByStandardizingPath] : [[[self fileURL] path] lastPathComponent];
-            if ([self fileURL] == nil || errorFile == nil)
-                return;
-            NSString *fullPath = [[[[self fileURL] path] stringByDeletingLastPathComponent] stringByAppendingPathComponent: errorFile];
-            NSString *fullCorrectedPath = [fullPath stringByStandardizingPath];
-            [self.myPDFKitView doErrorWithLine: myErrorLine andPath: fullCorrectedPath];
-            return;
-        }
-    
-	if (!_externalEditor && fileIsTex && doError) {
-		if (myErrorPath == nil) {
-            [textWindow makeKeyAndOrderFront: self];
-			if (myErrorText == nil)
-				[self toLine: myErrorLine];
-			else 
-				[self toLine: myErrorLine andSubstring: myErrorText];
-			
-		}
-		else {
-			NSString *thePath = [[[[self fileURL] path] stringByDeletingLastPathComponent] stringByAppendingPathComponent: [myErrorPath stringByStandardizingPath]];
-			NSString *theCorrectedPath = [thePath stringByStandardizingPath];
-			NSDocumentController *myController = [NSDocumentController sharedDocumentController];
-			theDocument = [myController openDocumentWithContentsOfURL: [NSURL fileURLWithPath: theCorrectedPath] display: YES error:NULL];
-			if (myErrorText == nil) {
-				if (theDocument) 
-					[theDocument toLine: myErrorLine];
-				else {
-					[textWindow makeKeyAndOrderFront: self];
-					[self toLine: myErrorLine];
-				}
-			}
-			else {
-				if (theDocument) 
-					[theDocument toLine: myErrorLine andSubstring: myErrorText];
-				else {
-					[textWindow makeKeyAndOrderFront: self];
-					[self toLine: myErrorLine andSubstring: myErrorText];
-				}
-			}
-			
-		}
-		
-	}
+	[[self errorDocument] gotoNextError];
 }
-    else if (self.rootDocument == nil)
-    {
-        if (errorNumber > 0) {
-			doError = YES;
-			if (whichError >= errorNumber)
-				whichError = 0;			// warning; main.tex could be closed in the middle of error processing
-			myErrorLine = errorLine[whichError];
-			myErrorPath = errorLinePath[whichError];
-			myErrorText = errorText[whichError];
-			whichError++;
-			if (whichError >= errorNumber)
-				whichError = 0;
-            if (!_externalEditor && fileIsTex && doError) {
-                [fullSplitWindow makeKeyAndOrderFront: self];
-                [self revealFullSplitSide: YES];
-                    if (myErrorText == nil)
-                        [self toLine: myErrorLine];
-                    else 
-                        [self toLine: myErrorLine andSubstring: myErrorText];
-                    
-                }
-		}
-        
-        
-    }
+
+// The next error of the typesetting of this document. Its lines and paths are those of this document, which
+// may have been closed since: a file that asked it to typeset still goes to its errors.
+- (void)gotoNextError
+{
+	if (errorNumber <= 0)
+		return;
+	if (whichError >= errorNumber)
+		whichError = 0;
+	NSInteger line = errorLine[whichError];
+	NSString *text = errorText[whichError];
+	NSString *errorPath = errorLinePath[whichError];
+	whichError = (whichError + 1) % errorNumber;
+
+	// An error line without a file name (an engine run without -file-line-error) is in this document.
+	NSString *ownPath = [[[self fileURL] path] stringByStandardizingPath];
+	NSString *path = ownPath;
+	if (errorPath != nil && ownPath != nil) {
+		path = [errorPath stringByStandardizingPath];
+		if (! [path isAbsolutePath])
+			path = [[[ownPath stringByDeletingLastPathComponent] stringByAppendingPathComponent: path] stringByStandardizingPath];
+	}
+
+	if (_externalEditor) {
+		if (! useFullSplitWindow && path != nil)
+			[self.myPDFKitView doErrorWithLine: line andPath: path];
+		return;
+	}
+	if (! fileIsTex)
+		return;
+
+	TSDocument *document = nil;
+	if (path != nil && (_closingDocument || ! [path isEqualToString: ownPath]))
+		document = [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL: [NSURL fileURLWithPath: path] display: YES error: NULL];
+	if (document == nil && _closingDocument)
+		return;
+	if (document == nil)
+		document = self;
+	if (document == self)
+		[(useFullSplitWindow ? fullSplitWindow : textWindow) makeKeyAndOrderFront: self];
+	[document revealFullSplitSide: YES];
+	if (text == nil)
+		[document toLine: line];
+	else
+		[document toLine: line andSubstring: text];
 }
 
 
@@ -12400,13 +12313,17 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
 
 - (void)displayConsoleReturningTo: (NSWindow *)origin
 {
-	NSString	*theSource;
-
-	theSource = [_textStorage string];
-	if ([self checkMasterFile: theSource forTask:RootForConsole])
+	// The root returns to origin too, not to a window that opening a root has brought to the front.
+	self.consolePendingReturnWindow = origin;
+	BOOL shownByRoot = [self rootDocumentDoesTask: RootForConsole];
+	self.consolePendingReturnWindow = nil;
+	if (shownByRoot)
 		return;
-	if ([self checkRootFile_forTask: RootForConsole])
-		return;	
+	// The console is that of this file, and of each file that has asked its root for it.
+	[self recordShownConsoleDocument: self];
+	for (TSDocument *document in [TSDocument consoleDocuments])
+		if (document.askingRootDocument)
+			[document recordShownConsoleDocument: self];
 	[self showLogInConsole];
 	[self makeConsoleKeyReturningTo: origin];
 }
@@ -12653,7 +12570,7 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
 
 - (void)displayLog: (id)sender
 {
-	NSString	*newLogExtension, *theSource;
+	NSString	*newLogExtension;
 	NSString	*tempResult;
 	NSInteger			result;
 	BOOL		askForExtension;
@@ -12685,11 +12602,8 @@ static NSAlert *TSTrashAuxFailureAlert(NSArray<NSDictionary *> *failures, NSStri
 //		[self.logExtension release];
 	self.logExtension = newLogExtension;
 	
-	theSource = [_textStorage string];
-	if ([self checkMasterFile: theSource forTask:RootForLogFile])
+	if ([self rootDocumentDoesTask: RootForLogFile])
 		return;
-	if ([self checkRootFile_forTask: RootForLogFile])
-		return;	
 	if ([self fillLogWindow])
 		[self.logWindow makeKeyAndOrderFront: self];
 }
