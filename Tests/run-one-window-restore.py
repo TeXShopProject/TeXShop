@@ -48,6 +48,7 @@ MUTATIONS = {
     # stayed on the hidden Preview window.
     'drawer-opened-before-in': ('drawer', ' && myDrawer.state != NSDrawerClosedState) {', ' && NO) {'),
     'drawer-in-left-in': ('drawer', '                TSDrawerOpenRestored(drawer);\n', ''),
+    'opening-taken-for-in': ('call', ' || drawerState == NSDrawerOpeningState', ''),
     'side-not-restored': ('drawer', '        TSDrawerOpenRestored(myDrawer);\n', '        [myDrawer open];\n'),
     # The second audit: the waiting outlived a toggle of the toolbar and opened the drawer at its next close.
     'waiting-outlives-toolbar': ('drawer', 'usingBlock: ^(NSNotification *note) { stopWaiting(); }];', 'usingBlock: ^(NSNotification *note) { }];'),
@@ -267,6 +268,11 @@ int main(void) { @autoreleasepool {
         if ([why isEqual:@"no Preview"]) d->PDFfromKit = NO;
         [d restoreWindowsWithCoder:state(@YES, NSDrawerClosedState)]; pump();
         check(d->calls.count == 0, [NSString stringWithFormat:@"%@: not moved into one window, as the setting would not", why]);
+    }
+    for (NSNumber *one in @[@YES, @NO]) {
+        TSDocument *d = opened(NO);
+        [d restoreWindowsWithCoder:state(one, NSDrawerOpeningState)]; pump();
+        check(d->myDrawer.state == NSDrawerOpenState, @"a drawer that was opening as TeXShop quit is out again");
     }
     // The window is where it was before the drawer opens, which chooses its side by the room there.
     for (NSNumber *one in @[@YES, @NO]) {

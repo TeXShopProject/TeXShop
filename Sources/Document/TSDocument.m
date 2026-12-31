@@ -934,7 +934,7 @@ static void TSDocumentLetGo(void *context)
     if ((tabPreference != 1) && ([coder containsValueForKey:@"TeXShopDrawerState"]))
     {
         drawerState = [coder decodeIntegerForKey:@"TeXShopDrawerState"];
-        [self restoreDrawerOpen: drawerState == NSDrawerOpenState];
+        [self restoreDrawerOpen: drawerState == NSDrawerOpenState || drawerState == NSDrawerOpeningState];
     }
  
     

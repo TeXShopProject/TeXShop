@@ -48,6 +48,8 @@ MUTATIONS = {
     # At the top of a page the page before it became the current one on macOS 14 and 15.
     'current-page-not-kept': ('view', '    if (place.hasCurrentPage)\n        [coder encodeInteger', '    if (NO)\n        [coder encodeInteger'),
     'current-page-not-restored': ('view', '    if ([coder containsValueForKey:TSPreviewStateKey(prefix, @"CurrentPageIndex")]) {', '    if (NO) {'),
+    'current-page-lost-at-the-end': ('view', '        TSPreviewPaneRestore(self, place);\n    PDFPage *home', '        { place.hasCurrentPage = NO; TSPreviewPaneRestore(self, place); }\n    PDFPage *home'),
+    'pdf-alone-opened-anywhere': ('window', '            TSDrawerOpenRestored(drawer);\n', '            [drawer open];\n'),
     'current-page-unbounded': ('view', 'current >= 0 && (NSUInteger)current < pageCount', 'YES'),
     'drawer-pane-not-kept': ('window', 'encodeBool:first.drawerPanes.showsAnnotations', 'encodeBool:NO'),
     'drawer-set-after-opening': ('window',
@@ -304,7 +306,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @property NSSize contentSize, minContentSize, maxContentSize;
 @property CGFloat widthWhenOpened;
 @property NSRectEdge edge;
-@property NSInteger restoredEdge;
+@property NSInteger restoredEdge, openedRestored;
 - (void)open;
 - (void)close;
 @end
@@ -315,7 +317,7 @@ static void TSSplitToggleItemsFollowSplit(void) {}
 @end
 // The side is chosen in TSDrawerSide.m, which run-drawer-side.py checks.
 static void TSDrawerKeepRestoredEdge(id drawer, NSRectEdge edge) { [(TestDrawer *)drawer setRestoredEdge:(NSInteger)edge]; }
-static void TSDrawerOpenRestored(id drawer) { [(TestDrawer *)drawer open]; }
+static void TSDrawerOpenRestored(id drawer) { ((TestDrawer *)drawer).openedRestored++; [(TestDrawer *)drawer open]; }
 static TestDrawer *drawerOf(MyPDFKitView *v) {
     static const void *key = &key;
     TestDrawer *d = objc_getAssociatedObject(v, key);
@@ -828,6 +830,17 @@ int main(void) { @autoreleasepool {
         a1->pageStyle = PDF_SINGLE_PAGE_STYLE; [a1 setupPageStyle]; [a1 goToPage:[pdf pageAtIndex:0]]; [a1.pagesGoneTo removeAllObjects];
         TSPreviewPaneRestore(a1, gap);
         check([a1.pagesGoneTo isEqual:@[@3]], [NSString stringWithFormat:@"Single Page goes to the page of the place (%@)", a1.pagesGoneTo]);
+        // The whole way: the page before is only just in view, and the next one is in use.
+        TestWindow *left = preview(pdf), *again = preview(pdf);
+        MyPDFKitView *l1 = (MyPDFKitView *)left.myPDFKitView, *g1 = (MyPDFKitView *)again.myPDFKitView;
+        TSPreviewPanePlace near3 = {YES, 3, NSMakePoint(0, 12), YES, 4};
+        TSPreviewPaneRestore(l1, near3); pump();
+        check(TSPreviewPaneCapture(l1).pageIndex == 3 && [pdf indexForPage:l1.currentPage] == 4, [NSString stringWithFormat:@"fixture: the top edge is on the page before (%lu, %lu)", (unsigned long)TSPreviewPaneCapture(l1).pageIndex, (unsigned long)[pdf indexForPage:l1.currentPage]]);
+        NSData *whole = archive(^(NSKeyedArchiver *a) { [left encodePreviewStateWithCoder:a]; });
+        g1.pagesGoneTo = [NSMutableArray array];
+        [again restorePreviewStateWithCoder:unarchiver(whole)]; pump();
+        check([g1.pagesGoneTo.lastObject isEqual:@4], [NSString stringWithFormat:@"the page in use is gone to at the next launch (%@)", g1.pagesGoneTo]);
+        samePlace(g1, l1, @"with the page before just in view");
         // Through the saved state.
         NSData *kept = archive(^(NSKeyedArchiver *a) { TSPreviewEncodePlace(a, @"X", gap); });
         TSPreviewPanePlace back = TSPreviewDecodePlace(unarchiver(kept), @"X", pdf.pageCount);
@@ -895,7 +908,7 @@ int main(void) { @autoreleasepool {
             if (out.boolValue) [from open];
             NSData *kept = archive(^(NSKeyedArchiver *a) { [source encodeRestorableStateWithCoder:a]; });
             [target restoreStateWithCoder:unarchiver(kept)]; pump();
-            check(to.restoredEdge == (out.boolValue ? edge.integerValue : -1), [NSString stringWithFormat:@"the %@ drawer on side %@ comes back there (%ld)", out.boolValue ? @"open" : @"closed", edge, (long)to.restoredEdge]);
+            check(to.restoredEdge == (out.boolValue ? edge.integerValue : -1) && to.openedRestored == (out.boolValue ? 1 : 0), [NSString stringWithFormat:@"the %@ drawer on side %@ comes back there (%ld)", out.boolValue ? @"open" : @"closed", edge, (long)to.restoredEdge]);
         }
         // The order and the place of the list of the annotations, and the annotation toolbar (#122).
         for (NSNumber *shown in @[@YES, @NO]) {

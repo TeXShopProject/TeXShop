@@ -65,6 +65,10 @@ void TSDrawerKeepRestoredEdge(NSDrawer *_Nullable drawer, NSRectEdge edge)
         objc_setAssociatedObject((NSDrawer *_Nonnull)drawer, TSDrawerRestoredEdgeKey, @(edge), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+// The edge of a drawer around its contents: AppKit opens a drawer with contents of 200 points on a side
+// with 211 points of room.
+static const CGFloat TSDrawerBorder = 11;
+
 static BOOL TSDrawerHasRoom(NSDrawer *drawer, NSRectEdge edge)
 {
     NSWindow *window = drawer.parentWindow;
@@ -72,7 +76,16 @@ static BOOL TSDrawerHasRoom(NSDrawer *drawer, NSRectEdge edge)
         return YES;
     NSRect screen = window.screen.visibleFrame, frame = window.frame;
     CGFloat room = edge == NSMinXEdge ? NSMinX(frame) - NSMinX(screen) : NSMaxX(screen) - NSMaxX(frame);
-    return room >= drawer.contentSize.width;
+    return room >= drawer.contentSize.width + TSDrawerBorder;
+}
+
+static void TSDrawerOpenOnRestoredEdge(NSDrawer *drawer, NSRectEdge edge)
+{
+    NSRectEdge other = edge == NSMinXEdge ? NSMaxXEdge : NSMinXEdge;
+    BOOL fullScreen = (drawer.parentWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
+    if (!fullScreen && !TSDrawerHasRoom(drawer, edge) && TSDrawerHasRoom(drawer, other))
+        edge = other;
+    [drawer openOnEdge:edge];
 }
 
 void TSDrawerOpenRestored(NSDrawer *_Nullable drawer)
@@ -81,15 +94,40 @@ void TSDrawerOpenRestored(NSDrawer *_Nullable drawer)
         return;
     NSNumber *kept = objc_getAssociatedObject((NSDrawer *_Nonnull)drawer, TSDrawerRestoredEdgeKey);
     objc_setAssociatedObject((NSDrawer *_Nonnull)drawer, TSDrawerRestoredEdgeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (kept == nil || drawer.state != NSDrawerClosedState) {
+    if (kept == nil) {
         [drawer open];
         return;
     }
-    NSRectEdge edge = (NSRectEdge)kept.unsignedIntegerValue, other = edge == NSMinXEdge ? NSMaxXEdge : NSMinXEdge;
-    BOOL fullScreen = (drawer.parentWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
-    if (!fullScreen && !TSDrawerHasRoom((NSDrawer *_Nonnull)drawer, edge) && TSDrawerHasRoom((NSDrawer *_Nonnull)drawer, other))
-        edge = other;
-    [drawer openOnEdge:edge];
+    NSRectEdge edge = (NSRectEdge)kept.unsignedIntegerValue;
+    if (drawer.state == NSDrawerClosedState) {
+        TSDrawerOpenOnRestoredEdge((NSDrawer *_Nonnull)drawer, edge);
+        return;
+    }
+    if (drawer.edge == edge) {
+        [drawer open];
+        return;
+    }
+    // Already out on the other side (the hidden setting PreviewDrawerOpen puts it out as the Preview
+    // opens): it changes sides once it is in. Waiting ends as well when it starts to open before that.
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    __weak NSDrawer *waiting = drawer;
+    __block id closed = nil, opening = nil;
+    void (^stopWaiting)(void) = ^{
+        [center removeObserver:closed];
+        [center removeObserver:opening];
+        closed = nil;
+        opening = nil;
+    };
+    opening = [center addObserverForName:NSDrawerWillOpenNotification object:drawer queue:nil
+                              usingBlock:^(NSNotification *note) { stopWaiting(); }];
+    closed = [center addObserverForName:NSDrawerDidCloseNotification object:drawer queue:nil
+                             usingBlock:^(NSNotification *note) {
+        stopWaiting();
+        NSDrawer *now = waiting;
+        if (now)
+            TSDrawerOpenOnRestoredEdge((NSDrawer *_Nonnull)now, edge);
+    }];
+    [drawer close];
 }
 
 void TSCheckDrawerItem(NSMenuItem *item, NSDrawer *_Nullable drawer)
