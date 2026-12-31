@@ -55,6 +55,24 @@ static void TSCollectSearchTargets(NSView *view, NSSet<NSString *> *targets, NSM
 - (void)firstResponderChanged;
 @end
 @implementation TSSettingsWindow
+// The title is the category on display; the Window menu lists the window as Settings, so that
+// Settings › Console does not look like the console of a document. AppKit puts the title back into
+// the menu when it changes and when the window is ordered in. A window that is out has no item,
+// and naming one would add it.
+- (void)nameWindowsMenuItem
+{
+    if (self.visible || self.miniaturized) [NSApp changeWindowsItem:self title:NSLocalizedString(@"Settings", @"") filename:NO];
+}
+- (void)setTitle:(NSString *)title
+{
+    [super setTitle:title];
+    [self nameWindowsMenuItem];
+}
+- (void)orderWindow:(NSWindowOrderingMode)place relativeTo:(NSInteger)otherWindow
+{
+    [super orderWindow:place relativeTo:otherWindow];
+    [self nameWindowsMenuItem];
+}
 - (BOOL)makeFirstResponder:(NSResponder *)responder
 {
     BOOL changed = [super makeFirstResponder:responder];

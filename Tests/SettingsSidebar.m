@@ -10,6 +10,8 @@ static BOOL NavigationVisible(id receiver,SEL selector){return receiver==navigat
 static BOOL NavigationMiniaturized(id receiver,SEL selector){return receiver==navigationTestWindow && navigationTestMiniaturized;}
 static id NavigationSheet(id receiver,SEL selector){return receiver==navigationTestWindow?navigationTestSheet:nil;}
 static void NavigationFront(id receiver,SEL selector,id sender){if(receiver==navigationTestWindow)navigationFrontRequests++;}
+static NSMutableArray<NSString *> *navigationMenuTitles;
+static void NavigationMenuItem(id receiver,SEL selector,NSWindow *window,NSString *title,BOOL filename){if(window==navigationTestWindow)[navigationMenuTitles addObject:filename?@"file name":title];}
 static NSEvent *NavigationKeyEvent(NSString *characters,NSEventModifierFlags flags,NSUInteger code){return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags timestamp:0 windowNumber:navigationTestWindow.windowNumber context:nil characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:code];}
 @interface SettingsFontProbe:NSObject
 @property NSFont *converted;
@@ -175,6 +177,23 @@ static void CheckOwnerNavigation(TSPreferences *owner,TSSettingsWindowController
      Check([starts isEqual:@[@"editor",@"typesetting",@"updates"]],@"Keyboard follows Editor in its group; Typesetting starts the third group; Updates is a group of its own");}
     for(NSString *category in shell.categoryIdentifiers){BOOL selected=[shell selectCategoryIdentifier:category];[shell.window.contentView layoutSubtreeIfNeeded];NSView *view=[category isEqual:TSSettingsCategoryKeyboard]?[[shell valueForKey:@"keyboardPane"]view]:[shell viewForCategoryIdentifier:category];Check(selected && view.window==shell.window,[NSString stringWithFormat:@"Selected %@ current %@ attached %@ expected %@ accepted %d",category,shell.history.currentIdentifier,view.window,shell.window,selected]);}
     [owner setValue:@0 forKey:@"fontEditingContext"];
+    // The Window menu lists the window as Settings, whichever category its title names.
+    {
+        Method menu=class_getInstanceMethod(NSApplication.class,@selector(changeWindowsItem:title:filename:)),shown=class_getInstanceMethod(NSWindow.class,@selector(isVisible)),small=class_getInstanceMethod(NSWindow.class,@selector(isMiniaturized));
+        IMP oldMenu=method_setImplementation(menu,(IMP)NavigationMenuItem),oldShown=method_setImplementation(shown,(IMP)NavigationVisible),oldSmall=method_setImplementation(small,(IMP)NavigationMiniaturized);
+        NSString *settings=NSLocalizedString(@"Settings",@"");
+        navigationMenuTitles=[NSMutableArray array];navigationTestVisible=NO;navigationTestMiniaturized=NO;
+        [shell selectCategoryIdentifier:TSSettingsCategoryEditor];[shell.window orderWindow:NSWindowOut relativeTo:0];
+        Check(navigationMenuTitles.count==0,@"A closed settings window adds no item to the Window menu");
+        navigationTestVisible=YES;[shell.window orderWindow:NSWindowAbove relativeTo:0];
+        Check([navigationMenuTitles isEqual:@[settings]],@"Opening the settings window lists it as Settings");
+        [navigationMenuTitles removeAllObjects];[shell selectCategoryIdentifier:TSSettingsCategoryConsole];
+        Check([navigationMenuTitles.lastObject isEqual:settings] && ![shell.window.title isEqual:settings],@"Choosing a category keeps Settings in the Window menu and the category in the title");
+        [navigationMenuTitles removeAllObjects];navigationTestVisible=NO;navigationTestMiniaturized=YES;shell.window.title=shell.window.title;
+        Check([navigationMenuTitles isEqual:@[settings]],@"A minimized settings window stays Settings in the Window menu");
+        navigationTestMiniaturized=NO;
+        method_setImplementation(menu,oldMenu);method_setImplementation(shown,oldShown);method_setImplementation(small,oldSmall);
+    }
     method_setImplementation(key,oldKey);method_setImplementation(sheet,oldSheet);navigationTestWindow=nil;
     TSIsolatedAppKitDefaults.values=[saved mutableCopy];[owner updateControlsFromUserDefaults:TSIsolatedAppKitDefaults];[shell beginSession];
     puts("PASS: actual shell history bound, arrows, sheets, reopen, frame, already-visible owner and font ownership");
