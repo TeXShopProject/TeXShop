@@ -1450,6 +1450,7 @@ if (! named) {
         NSString *failureMessage = [NSString stringWithFormat: @"\nFailed executing: %@\n%@\n", filename, (failureReason ?: @"")];
         NSLog(@"%@", failureMessage);
         TSAppendConsoleOutput(outputText, failureMessage, nil);
+        [self consoleRunFailedToLaunch];
         if (task == self.texTask)
             self.texTask = nil;
         else if (task == self.bibTask)
@@ -1583,7 +1584,8 @@ if (! named) {
 		
 		[self showConsoleTitleForPath: imagePath];
 		if (self.consoleRunBehavior == TSConsoleShowOnError) {
-			if (![outputWindow isVisible])
+			// Nothing goes behind a window in full screen: there the console appears when it is needed.
+			if (![outputWindow isVisible] && ! TSConsoleCoversFullScreen(outputWindow, [TSDocument consoleLowerCandidates]))
 				[outputWindow orderBack: self];
 				// BOOL front = [SUD boolForKey: BringPdfFrontOnTypesetKey];
 				//if (front)

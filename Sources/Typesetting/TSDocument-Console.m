@@ -130,6 +130,7 @@
 // Either way only to a window of this document or of a file that names it as root.
 - (void)consoleDidBecomeKey
 {
+    self.consoleShownByTypesetting = NO;
     self.consoleReturnWindow = TSConsoleReturnWindow(self.consolePendingReturnWindow, ^BOOL(NSWindow *window) {
         return [self isConsoleReturnCandidate:window];
     });
@@ -140,6 +141,8 @@
 {
     [self endConsoleRun];
     self.consoleRunBehavior = TSConsoleBehaviorFromValue([SUD integerForKey: ConsoleBehaviorKey]);
+    if (self.consoleRunBehavior != TSConsoleShowKeepingFocus)
+        self.consoleShownByTypesetting = NO;
     __weak TSDocument *weakSelf = self;
     self.consoleWaitDetector = [[TSConsoleWaitDetector alloc] initWithHandler:^(TSConsoleWaitDetector *detector, TSConsoleWait wait) {
         [weakSelf consoleRun:detector waits:wait];
@@ -175,28 +178,68 @@
     TSConsoleShowing showing = TSConsoleShowingForWait(NO, (TSConsoleBehavior)self.consoleRunBehavior, wait);
     if (showing == TSConsoleShowAsKey)
         [self makeConsoleKeyReturningTo: [NSApp keyWindow]];
-    else if (showing == TSConsoleShowInFront)
-        [outputWindow orderFront: self];
+    else if (showing == TSConsoleShowInFront) {
+        // In full screen, it is hidden again when the output goes on.
+        if (self.consoleRunBehavior == TSConsoleShowKeepingFocus && ! [outputWindow isVisible] &&
+            TSConsoleCoversFullScreen(outputWindow, [TSDocument consoleLowerCandidates]))
+            [self showConsoleKeepingFocus];
+        else
+            [outputWindow orderFront: self];
+    }
 }
 
 // Show Without Changing Focus: the console comes to the front without the keyboard, and is put back
-// behind the frontmost document window a moment later, unless it is needed by then.
+// behind the frontmost document window a moment later, unless it is needed by then. Over a window in
+// full screen it is hidden instead, unless it was open before or has been used.
 - (void)showConsoleKeepingFocus
 {
     if ([NSApp keyWindow] == outputWindow)
         return;
+    if (! [outputWindow isVisible])
+        self.consoleShownByTypesetting = YES;
+    BOOL covered = TSConsoleCoversFullScreen(outputWindow, [TSDocument consoleLowerCandidates]);
     [outputWindow orderFront: self];
-    TSConsoleWindow *console = [outputWindow isKindOfClass:[TSConsoleWindow class]] ? (TSConsoleWindow *)outputWindow : nil;
-    NSUInteger generation = self.consoleRunGeneration, keyCount = console.keyCount, hideCount = console.hideCount;
+    if ([outputWindow isKindOfClass:[TSConsoleWindow class]]) {
+        TSConsoleWindow *console = (TSConsoleWindow *)outputWindow;
+        [self putConsoleBackInRun:self.consoleRunGeneration keyCount:console.keyCount hideCount:console.hideCount covered:covered];
+    }
+}
+
+- (void)putConsoleBackInRun:(NSUInteger)generation keyCount:(NSUInteger)keyCount hideCount:(NSUInteger)hideCount covered:(BOOL)covered
+{
     __weak TSDocument *weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(TSConsoleLowerDelay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         TSDocument *document = weakSelf;
-        if (document == nil || console == nil || document->outputWindow != console || document.consoleRunGeneration != generation ||
-            console.keyCount != keyCount || console.hideCount != hideCount || ! [console isVisible] || [console isKeyWindow] ||
-            document.consoleWaitDetector.state != TSConsoleNotWaiting)
+        if (document == nil)
             return;
-        TSConsoleLower(console, [TSDocument consoleLowerCandidates]);
+        TSConsoleWindow *console = (TSConsoleWindow *)document->outputWindow;
+        TSConsoleWaitDetector *detector = document.consoleWaitDetector;
+        if (document.consoleRunGeneration != generation ||
+            console.keyCount != keyCount || console.hideCount != hideCount || ! [console isVisible] || [console isKeyWindow])
+            return;
+        BOOL waits = detector.state != TSConsoleNotWaiting;
+        NSArray<NSWindow *> *candidates = [TSDocument consoleLowerCandidates];
+        // Full screen may have begun or ended meanwhile. On another space, what was found at first counts.
+        BOOL covers = [console isOnActiveSpace] ? TSConsoleCoversFullScreen(console, candidates) : covered;
+        if (! covers) {
+            if (! waits)
+                TSConsoleLower(console, candidates);
+        } else if (waits || (detector != nil && ! detector.stopped && TSConsoleLineMayAsk(detector.lastLine)))
+            // The program waits for an answer, or seems to, until its output goes on.
+            [document putConsoleBackInRun:generation keyCount:keyCount hideCount:hideCount covered:covers];
+        else if (document.consoleShownByTypesetting)
+            [console orderOut: nil];
     });
+}
+
+// The reason is in the console, which would otherwise stay hidden, or be hidden again, in full screen.
+- (void)consoleRunFailedToLaunch
+{
+    if (! TSConsoleCoversFullScreen(outputWindow, [TSDocument consoleLowerCandidates]))
+        return;
+    self.consoleRunGeneration++;
+    if (self.consoleRunBehavior == TSConsoleShowOnError)
+        [outputWindow orderFront: self];
 }
 
 #pragma mark - The console on the next launch (#71)

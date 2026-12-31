@@ -56,6 +56,12 @@ BOOL TSConsoleLineIsPrompt(NSString *line, BOOL wholeLine)
     return [TSConsoleReadPrompt() firstMatchInString:text options:0 range:NSMakeRange(0, text.length)] != nil;
 }
 
+BOOL TSConsoleLineMayAsk(NSString *line)
+{
+    NSString *text = [line stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return [text hasSuffix:@"?"] || [text hasSuffix:@":"] || TSConsoleLineIsPrompt(line, YES);
+}
+
 TSConsoleWait TSConsoleJudgeWait(BOOL prompt, NSTimeInterval quiet, TSConsoleCPU cpu,
                                  BOOL hasPromptWindow, double promptWindowCPU,
                                  BOOL hasPresumedWindow, double presumedWindowCPU)
@@ -542,4 +548,15 @@ void TSConsoleLower(NSWindow *console, NSArray<NSWindow *> *candidates)
     if (target == nil || !console.isVisible || console.orderedIndex > target.orderedIndex)
         return;
     [console orderWindow:NSWindowBelow relativeTo:target.windowNumber];
+}
+
+BOOL TSConsoleCoversFullScreen(NSWindow *console, NSArray<NSWindow *> *candidates)
+{
+    for (NSWindow *window in candidates) {
+        // On another display, the console is among ordinary windows.
+        if (window != console && (window.styleMask & NSWindowStyleMaskFullScreen) && window.isVisible && window.isOnActiveSpace &&
+            NSIntersectsRect(window.frame, console.frame))
+            return YES;
+    }
+    return NO;
 }

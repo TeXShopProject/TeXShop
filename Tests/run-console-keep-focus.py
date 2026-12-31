@@ -25,15 +25,32 @@ def method(text, signature):
 methods = ''.join(method(console_source, s) for s in [
     '- (void)makeConsoleKeyReturningTo:', '- (void)consoleDidBecomeKey\n', '- (void)beginConsoleRun\n',
     '- (void)consoleRunStartedTask:', '- (void)consoleRunTaskEnded:', '- (void)endConsoleRun\n',
-    '- (void)consoleRun:(TSConsoleWaitDetector *)detector waits:', '- (void)showConsoleKeepingFocus\n'])
+    '- (void)consoleRun:(TSConsoleWaitDetector *)detector waits:', '- (void)showConsoleKeepingFocus\n',
+    '- (void)putConsoleBackInRun:', '- (void)consoleRunFailedToLaunch\n'])
 start = jobs.index('\t\tif (self.consoleRunBehavior == TSConsoleShowOnError) {')
 end = jobs.index('            }\n', start) + len('            }\n')
 typeset_start = jobs[start:end]
 assert '[self showConsoleKeepingFocus]' in typeset_start and 'KeepConsoleClosed' in typeset_start
 
 mutations = {
-    'no-lower': ('        TSConsoleLower(console, ', '        if (NO) TSConsoleLower(console, '),
-    'lower-ignores-wait': (' ||\n            document.consoleWaitDetector.state != TSConsoleNotWaiting)', ')'),
+    'no-lower': ('            TSConsoleLower(console, ', '            if (NO) TSConsoleLower(console, '),
+    'full-screen-not-closed': ('            [console orderOut: nil];\n', '            ;\n'),
+    'full-screen-closes-opened': ('else if (document.consoleShownByTypesetting)', 'else'),
+    'full-screen-key-forgotten': ('{\n    self.consoleShownByTypesetting = NO;\n', '{\n'),
+    'closes-everywhere': ('[console isOnActiveSpace] ? TSConsoleCoversFullScreen(console, candidates) : covered;', 'YES;'),
+    'full-screen-not-judged-again': ('[console isOnActiveSpace] ? TSConsoleCoversFullScreen(console, candidates) : covered;', 'covered;'),
+    'other-space-judged': ('[console isOnActiveSpace] ? TSConsoleCoversFullScreen(console, candidates) : covered;', 'TSConsoleCoversFullScreen(console, candidates);'),
+    'prompt-not-awaited': ('TSConsoleLineMayAsk(detector.lastLine)', 'NO'),
+    'only-tex-prompts': ('TSConsoleLineMayAsk(detector.lastLine)', 'TSConsoleLineIsPrompt(detector.lastLine, YES)'),
+    'wait-ends-watch': ('else if (waits || (', 'else if (waits) return; else if (('),
+    'shown-again-kept': ('            [self showConsoleKeepingFocus];\n', '            [outputWindow orderFront: self];\n'),
+    'any-unfinished-line': ('TSConsoleLineMayAsk(detector.lastLine)', 'detector.lastLine.length'),
+    'ended-prompt-awaited': (' && ! detector.stopped', ''),
+    'shown-by-kept': ('    if (self.consoleRunBehavior != TSConsoleShowKeepingFocus)\n        self.consoleShownByTypesetting = NO;\n', ''),
+    'failure-not-shown': ('    if (self.consoleRunBehavior == TSConsoleShowOnError)\n        [outputWindow orderFront: self];\n', ''),
+    'failure-only-closed': ('if (self.consoleRunBehavior == TSConsoleShowOnError)\n', 'if (self.consoleRunBehavior == TSConsoleShowOnError && ! [outputWindow isVisible])\n'),
+    'failure-hidden': ('        return;\n    self.consoleRunGeneration++;\n', '        return;\n'),
+    'lower-ignores-wait': ('            if (! waits)\n', ''),
     'lower-ignores-key': ('console.keyCount != keyCount || ', ''),
     'lower-ignores-hide': ('console.hideCount != hideCount || ', ''),
     'lower-ignores-generation': ('document.consoleRunGeneration != generation ||', ''),
@@ -46,6 +63,7 @@ mutations = {
     'second-task-restarts': ('    if (self.consoleWaitTask != nil)\n        return;\n', ''),
 }
 typeset_mutations = {
+    'full-screen-put-behind': (' && ! TSConsoleCoversFullScreen(outputWindow, [TSDocument consoleLowerCandidates])', ''),
     'no-console-closed': ('\t\t\tif (! KeepConsoleClosed)\n\t\t\t\t[self showConsoleKeepingFocus];', '\t\t\t[self showConsoleKeepingFocus];'),
     'keep-focus-as-always': ('} else if (self.consoleRunBehavior == TSConsoleShowKeepingFocus) {', '} else if (NO) {'),
 }
@@ -77,6 +95,7 @@ static NSString *ConsoleBehaviorKey = @"ConsoleBehavior", *BringPdfFrontOnTypese
 @property (weak) NSTask *consoleWaitTask;
 @property NSInteger consoleRunBehavior;
 @property NSUInteger consoleRunGeneration;
+@property BOOL consoleShownByTypesetting;
 + (NSArray<NSWindow *> *)consoleLowerCandidates;
 // The windows of this document and of files naming it as root (TSDocument-Console.m; run-console-return.py).
 @property (copy) BOOL (^ownWindow)(NSWindow *window);
@@ -84,6 +103,8 @@ static NSString *ConsoleBehaviorKey = @"ConsoleBehavior", *BringPdfFrontOnTypese
 - (void)consoleDidBecomeKey;
 - (void)endConsoleRun;
 - (void)showConsoleKeepingFocus;
+- (void)putConsoleBackInRun:(NSUInteger)generation keyCount:(NSUInteger)keyCount hideCount:(NSUInteger)hideCount covered:(BOOL)covered;
+- (void)consoleRunFailedToLaunch;
 - (void)consoleRun:(TSConsoleWaitDetector *)detector waits:(TSConsoleWait)wait;
 @end
 
@@ -91,7 +112,10 @@ static NSString *ConsoleBehaviorKey = @"ConsoleBehavior", *BringPdfFrontOnTypese
 static NSMutableArray<NSWindow *> *stack;
 static NSWindow *modelKey;
 static NSUInteger relativeOrders;
-static NSMutableSet<NSWindow *> *offSpace;
+static NSMutableSet<NSWindow *> *offSpace, *fullScreen;
+static NSWindowStyleMask ModelStyleMask(NSWindow *self, SEL _cmd) {
+    return NSWindowStyleMaskTitled | ([fullScreen containsObject:self] ? NSWindowStyleMaskFullScreen : 0);
+}
 static void ModelOrder(NSWindow *window, BOOL front) {
     [stack removeObject:window];
     NSUInteger i = 0;
@@ -185,7 +209,7 @@ int main(void) { @autoreleasepool {
     [NSApplication sharedApplication];
     // After NSApplication, which installs a handler of its own.
     NSSetUncaughtExceptionHandler(FailOnException);
-    stack = [NSMutableArray array]; offSpace = [NSMutableSet set];
+    stack = [NSMutableArray array]; offSpace = [NSMutableSet set]; fullScreen = [NSMutableSet set];
     Replace(NSWindow.class, @selector(makeKeyAndOrderFront:), (IMP)ModelMakeKeyAndOrderFront);
     Replace(NSWindow.class, @selector(orderFront:), (IMP)ModelOrderFront);
     Replace(NSWindow.class, @selector(orderBack:), (IMP)ModelOrderBack);
@@ -196,6 +220,7 @@ int main(void) { @autoreleasepool {
     Replace(NSWindow.class, @selector(orderedIndex), (IMP)ModelOrderedIndex);
     Replace(NSWindow.class, @selector(isOnActiveSpace), (IMP)ModelOnActiveSpace);
     Replace(NSWindow.class, @selector(windowNumber), (IMP)ModelWindowNumber);
+    Replace(NSWindow.class, @selector(styleMask), (IMP)ModelStyleMask);
     Replace(NSWindow.class, @selector(orderWindow:relativeTo:), (IMP)ModelOrderRelative);
 
     TSDocument *a = [TSDocument new], *b = [TSDocument new];
@@ -305,6 +330,108 @@ int main(void) { @autoreleasepool {
     waitSeconds(0.85);
     check(relativeOrders == orders && stack.lastObject == console, @"2: no candidate, the order stays");
     candidates = @[source, preview, sourceB];
+
+    // Over a window in full screen, which nothing goes behind (#128).
+    [fullScreen addObject:source];
+    BEHAVIOR(1); RESET();
+    [a startTypesettingKeepingConsoleClosed:NO];
+    check(!console.isVisible && source.isKeyWindow, @"1 in full screen: the console is not shown");
+    [a consoleRun:a.consoleWaitDetector waits:TSConsoleCertainWait];
+    check(console.isKeyWindow && stack.lastObject == console, @"1 in full screen: shown when TeX waits");
+    RESET(); [console orderFront:nil];
+    [a startTypesettingKeepingConsoleClosed:NO];
+    check(console.isVisible, @"1 in full screen: an open console stays open");
+    RESET(); [fullScreen removeAllObjects]; [fullScreen addObject:preview]; [offSpace addObject:preview];
+    [a startTypesettingKeepingConsoleClosed:NO];
+    check(stack.firstObject == console, @"1 with a window in full screen on another space: put behind");
+    [offSpace removeAllObjects]; RESET(); [preview setFrameOrigin:NSMakePoint(5000, 0)];
+    [a startTypesettingKeepingConsoleClosed:NO];
+    check(stack.firstObject == console, @"1 with a window in full screen on another display: put behind");
+    [preview setFrameOrigin:source.frame.origin]; [fullScreen removeAllObjects]; [fullScreen addObject:source];
+    BEHAVIOR(2); RESET(); orders = relativeOrders;
+    [a startTypesettingKeepingConsoleClosed:NO];
+    check(stack.lastObject == console && source.isKeyWindow, @"2 in full screen: in front, without the keyboard");
+    waitSeconds(0.85);
+    check(!console.isVisible && source.isKeyWindow && relativeOrders == orders, @"2 in full screen: closed after 0.7 seconds");
+    [a consoleRun:a.consoleWaitDetector waits:TSConsoleCertainWait];
+    check(console.isVisible && !console.isKeyWindow, @"2 in full screen: shown again when TeX waits");
+    [a startTypesettingKeepingConsoleClosed:NO];
+    waitSeconds(0.85);
+    check(!console.isVisible, @"2 in full screen: left by the run before, closed");
+    RESET(); [a startTypesettingKeepingConsoleClosed:NO];
+    waitSeconds(0.3); [a startTypesettingKeepingConsoleClosed:NO];
+    waitSeconds(0.85);
+    check(!console.isVisible, @"2 in full screen: typeset again at once, closed");
+    RESET(); [console makeKeyAndOrderFront:nil]; [source makeKeyAndOrderFront:nil]; [console orderFront:nil];
+    [a startTypesettingKeepingConsoleClosed:NO];
+    waitSeconds(0.85);
+    check(console.isVisible, @"2 in full screen: a console opened with Command-0 stays open");
+    RESET(); [a startTypesettingKeepingConsoleClosed:NO];
+    [console makeKeyAndOrderFront:nil]; [source makeKeyAndOrderFront:nil]; [console orderFront:nil];
+    [a startTypesettingKeepingConsoleClosed:NO];
+    waitSeconds(0.85);
+    check(console.isVisible, @"2 in full screen: a console that was used stays open");
+    // TeX stops at a prompt at once: the wait is certain only after 0.7 seconds, and the console stays meanwhile.
+    RESET(); [a startTypesettingKeepingConsoleClosed:NO];
+    NSUInteger hides = console.hideCount;
+    NSTask *stopped = Sleeper(); [a consoleRunStartedTask:stopped];
+    waitSeconds(0.2); [a.consoleWaitDetector receiveOutput:@"! Undefined control sequence.\nl.3 \\foo\n? "];
+    check(waitFor(3, ^BOOL{ return a.consoleWaitDetector.state == TSConsoleCertainWait; }), @"2 in full screen: the wait is found");
+    waitSeconds(0.85);
+    check(console.isVisible && console.hideCount == hides, @"2 in full screen: not hidden while a prompt is being judged");
+    [stopped terminate]; [stopped waitUntilExit];
+    // The question of another engine, while a process of it still computes, cannot be judged as a wait.
+    RESET(); [a startTypesettingKeepingConsoleClosed:NO]; hides = console.hideCount;
+    [a.consoleWaitDetector receiveOutput:@"Reading\nContinue? "];
+    waitSeconds(1.6);
+    check(console.isVisible && console.hideCount == hides, @"2 in full screen: not hidden at the question of another engine");
+    [a.consoleWaitDetector receiveOutput:@"y\n(./a.aux) [1"];
+    waitSeconds(0.85);
+    check(!console.isVisible, @"2 in full screen: closed when the output goes on");
+    // A quiet engine is taken to wait after 2 seconds, and then goes on: with the console still shown, and shown again.
+    for (NSString *quiet in @[@"Loading: ", @"Loading"]) {
+        RESET(); [a startTypesettingKeepingConsoleClosed:NO];
+        NSTask *busy = Sleeper(); [a consoleRunStartedTask:busy];
+        [a.consoleWaitDetector receiveOutput:quiet];
+        check(waitFor(5, ^BOOL{ return a.consoleWaitDetector.state == TSConsolePresumedWait; }), [quiet stringByAppendingString:@"- the wait is presumed"]);
+        waitSeconds(0.85);
+        check(console.isVisible && !console.isKeyWindow, [quiet stringByAppendingString:@"- in full screen, shown while it seems to wait"]);
+        [a.consoleWaitDetector receiveOutput:@" done\nmore\n"];
+        waitSeconds(0.85);
+        check(!console.isVisible, [quiet stringByAppendingString:@"- in full screen, closed when the output goes on"]);
+        [busy terminate]; [busy waitUntilExit];
+    }
+    // A run that ended at a prompt does not wait.
+    RESET(); [a startTypesettingKeepingConsoleClosed:NO];
+    [a.consoleWaitDetector receiveOutput:@"\n? "]; [a.consoleWaitDetector stop];
+    waitSeconds(0.85);
+    check(!console.isVisible, @"2 in full screen: ended at a prompt, closed");
+    // Full screen begins, ends, or goes to another space meanwhile.
+    RESET(); [a startTypesettingKeepingConsoleClosed:NO]; [fullScreen removeAllObjects];
+    waitSeconds(0.85);
+    check(console.isVisible && justBelow(console, source), @"2: full screen ended meanwhile, put back below the source");
+    RESET(); [a startTypesettingKeepingConsoleClosed:NO]; [fullScreen addObject:source];
+    waitSeconds(0.85);
+    check(!console.isVisible, @"2: full screen began meanwhile, closed");
+    RESET(); [a startTypesettingKeepingConsoleClosed:NO]; [offSpace addObject:source]; [offSpace addObject:console];
+    waitSeconds(0.85);
+    check(!console.isVisible, @"2 in full screen: another space shown meanwhile, closed");
+    [offSpace removeAllObjects];
+    // Shown by another choice since: open like any other console.
+    RESET(); [a startTypesettingKeepingConsoleClosed:NO]; waitSeconds(0.85);
+    BEHAVIOR(0); [a startTypesettingKeepingConsoleClosed:NO]; BEHAVIOR(2);
+    [a startTypesettingKeepingConsoleClosed:NO];
+    waitSeconds(0.85);
+    check(console.isVisible, @"2 in full screen: shown by Always before, stays open");
+    // An engine that cannot be started leaves its reason in the console.
+    RESET(); [a startTypesettingKeepingConsoleClosed:NO]; [a consoleRunFailedToLaunch];
+    waitSeconds(0.85);
+    check(console.isVisible, @"2 in full screen: not started, stays open");
+    BEHAVIOR(1); RESET(); [a startTypesettingKeepingConsoleClosed:NO]; [a consoleRunFailedToLaunch];
+    check(console.isVisible && !console.isKeyWindow, @"1 in full screen: not started, shown");
+    RESET(); [console orderBack:nil]; [a startTypesettingKeepingConsoleClosed:NO]; [a consoleRunFailedToLaunch];
+    check(stack.lastObject == console, @"1 in full screen: not started, a console that was open comes to the front");
+    [fullScreen removeAllObjects];
 
     // Waits for each choice (the table A.2): certain and presumed.
     struct { NSInteger behavior; TSConsoleWait wait; BOOL front, key; } table[] = {

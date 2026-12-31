@@ -73,6 +73,8 @@ extern const NSTimeInterval TSConsoleLowerDelay;        // Show Without Changing
 // of \read and \typein, a control sequence and "=", with one space before it in LuaTeX.
 // A line that was too long to keep whole is only compared at its end.
 BOOL TSConsoleLineIsPrompt(NSString *line, BOOL wholeLine);
+// The unfinished last line is a prompt of TeX, or looks like a question of another program: it ends with "?" or ":".
+BOOL TSConsoleLineMayAsk(NSString *line);
 
 // The wait at a given time. quiet: seconds without output or input. The windows end at the last sample
 // and measure the CPU seconds used by the processes of the run over at least TSConsolePromptWindow
@@ -158,5 +160,8 @@ NSWindow *_Nullable TSConsoleReturnWindow(NSWindow *_Nullable origin, BOOL (NS_N
 NSWindow *_Nullable TSConsoleLowerTarget(NSWindow *console, NSArray<NSWindow *> *candidates);
 // Puts the console just below that window, when it is in front of it.
 void TSConsoleLower(NSWindow *console, NSArray<NSWindow *> *candidates);
+// Whether the console comes in front of one of these windows wherever it is ordered: macOS keeps a window
+// in full screen behind the other windows of its space.
+BOOL TSConsoleCoversFullScreen(NSWindow *console, NSArray<NSWindow *> *candidates);
 
 NS_ASSUME_NONNULL_END

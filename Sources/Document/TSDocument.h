@@ -620,6 +620,8 @@ enum RootCommand
 @property (weak)    NSTask                      *consoleWaitTask;
 @property           NSInteger                   consoleRunBehavior;
 @property           NSUInteger                  consoleRunGeneration;
+// The console was opened by Show Without Changing Focus and has not been key since.
+@property           BOOL                        consoleShownByTypesetting;
 // The window and the part of it that had the keyboard when a typesetting job of this document began.
 @property (weak)    NSWindow                    *typesetReturnWindow;
 @property (weak)    NSResponder                 *typesetReturnResponder;
@@ -1370,6 +1372,7 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void)beginConsoleRun;
 // Its first process has started.
 - (void)consoleRunStartedTask:(NSTask *)task;
+- (void)consoleRunFailedToLaunch;
 // A task has ended: the detector stops when it is the first process of the run.
 - (void)consoleRunTaskEnded:(NSTask *)task;
 // Another run begins, the run is stopped, or the document closes.
