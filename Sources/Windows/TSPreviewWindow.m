@@ -1114,6 +1114,8 @@ static BOOL TSPreviewWindowsTerminating = NO;
 	if ([anItem action] == sel_getUid("displayMatrixPanel:"))
 		return NO;
 
+	if ([anItem action] == @selector(doError:) && ! [self.myDocument canGotoError])
+		return NO;
 	if ([anItem action] == @selector(doError:) ||
 		[anItem action] == @selector(printSource:))
 		return ((![self.myDocument externalEditor]) && ([self.myDocument documentType] == isTeX));

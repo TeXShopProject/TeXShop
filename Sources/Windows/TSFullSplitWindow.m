@@ -196,6 +196,9 @@
     // Split Window splits the side with the keyboard and is checked as that side is split.
     if (item.action == @selector(splitWindow:) && [self.myDocument fullSplitFocusIsInPreview])
         return [self.myDocument.pdfKitWindow validateMenuItem:item];
+    // Not while the console shows the log file, which gives no errors to go to.
+    if (item.action == @selector(doError:) && ! [self.myDocument canGotoError])
+        return NO;
     // Use One Window is checked: the document says so.
     if (item.action == @selector(splitWindow:) || item.action == @selector(doMove:))
         return [self.myDocument validateMenuItem:item];

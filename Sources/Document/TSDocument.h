@@ -608,6 +608,16 @@ enum RootCommand
 // The PDF the Preview has read and shows, for File › Show in Finder; nil while it shows none.
 @property (copy)    NSString                    *loadedPDFPath;
 @property (copy)    NSString                    *consoleTitlePath;
+// The console holds the output of typesetting, of this launch or of the last one. While it does not, it shows
+// the log file whenever it is shown (#129).
+@property           BOOL                        consoleHasRun;
+// The document whose console was shown last for this file, or that last typeset for it: itself or a root.
+// Kept until this one closes: Goto Error still goes to the errors of a root closed since.
+@property (strong)  TSDocument                  *shownConsoleDocument;
+// Its file, as kept by the last launch, until a console is shown for this file.
+@property (copy)    NSString                    *restoredConsolePath;
+// The root is being asked to show the console or the log for this document.
+@property           BOOL                        askingRootDocument;
 // What is kept of the console for the next launch (#71); nil once the console has changed.
 @property (strong)  TSConsoleContents           *keptConsoleContents;
 @property (copy)    NSString                    *imageTitlePath;
@@ -868,10 +878,7 @@ enum RootCommand
 - (void) fixSyntaxColorMenu;
 - (void) doError: sender;
 - (IBAction)showLogFileInFinder:(id)sender;
-- (NSInteger) errorLineFor: (NSInteger)theError;
-- (NSString *) errorLinePathFor: (NSInteger)theError;
-- (NSString *) errorTextFor: (NSInteger)theError;
-- (NSInteger) totalErrors;
+- (void)gotoNextError;
 - (NSInteger) textViewCountTabs: (NSTextView *) aTextView andSpaces: (NSInteger *) spaces;
 - (BOOL)keepBackupFile;
 - (void) setupTags;
@@ -958,6 +965,8 @@ enum RootCommand
 - (void) savePortableSourcePosition;
 - (void) savePortablePreviewPosition;
 - (void)displayConsole: (id)sender;
+// The console of this document, or of its root; Show Console in it then returns to origin.
+- (void)displayConsoleReturningTo: (NSWindow *)origin;
 - (void)returnFromConsole;
 - (void)consoleDidResignKey;
 - (void)displayLog: (id)sender;
@@ -1288,6 +1297,7 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (BOOL)isFileAtRootPath:(NSString *)path;
 - (TSDocument *)experimentRootDocument;	// nil: the root file named cannot be found
 - (BOOL)namesRootDocument:(TSDocument *)root;
+- (BOOL)rootDocumentDoesTask:(NSInteger)task;
 
 @end
 
@@ -1383,6 +1393,17 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void)keepConsoleForNextLaunch;
 - (void)encodeConsoleWithCoder:(NSCoder *)coder;
 - (void)restoreConsoleWithCoder:(NSCoder *)coder;
+// The log file in the console, while the console holds no output of typesetting (#129).
+- (void)showLogInConsole;
+// NO while the console shown for this file, here or in its root, shows the log file.
+- (BOOL)canGotoError;
+- (void)recordShownConsoleDocument:(TSDocument *)document;
+- (void)takeRestoredConsoleDocument;
+- (void)consoleStateChanged;
+// The open documents that can have a console.
++ (NSArray<TSDocument *> *)consoleDocuments;
+// The document whose errors Goto Error goes to; nil: one of the last launch that is not open.
+- (TSDocument *)errorDocument;
 @end
 
 @interface TSDocument (Scrap)

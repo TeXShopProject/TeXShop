@@ -335,6 +335,8 @@
 	if ([anItem action] == @selector(displayMatrixPanel:))
 		return NO;
 
+	if ([anItem action] == @selector(doError:) && ! [self.myDocument canGotoError])
+		return NO;
 	if ([anItem action] == @selector(doError:) ||
 		[anItem action] == @selector(printSource:))
 		return ((![self.myDocument externalEditor]) && ([self.myDocument documentType] == isTeX));

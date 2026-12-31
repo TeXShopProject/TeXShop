@@ -271,6 +271,9 @@ static BOOL auxCopied;
     NSInteger _ownTextFile;
 }
 @property (strong) Document *rootDocument;
+@property (strong) id shownConsoleDocument;
++ (NSArray *)consoleDocuments;
+- (void)takeRestoredConsoleDocument;
 @property (strong) Console *experimentConsole;
 @property (strong) Node *programButton, *textView, *myPDFKitView, *myPDFKitView2, *pdfKitWindow, *logWindow, *fullSplitDivider, *sourceSplitDivider;
 @property (strong) id inputPipe, outputPipe, readHandle, writeHandle;
@@ -311,6 +314,8 @@ static BOOL auxCopied;
 #define NSWindow Node
 static NSUInteger spellingDefaultsApplied;
 @implementation Document
++ (NSArray *)consoleDocuments { return @[]; }
+- (void)takeRestoredConsoleDocument {}
 + (void)applySpellingDefaultUnlessDocumentIsMain { spellingDefaultsApplied++; }
 - (void)annotationWindowWillClose:(id)window {}
 - (BOOL)isBeingReplacedIn { return NO; }

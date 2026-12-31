@@ -36,7 +36,12 @@
 #import "TSConsoleOutput.h"
 #import "TSConsoleContents.h"
 #import "TSSpreadCombineJob.h"
+#import "TSWindowTitles.h"
 
+
+static NSString *const TSShownConsolePathKey = @"TSShownConsolePath";
+// In place of the path of the file itself, which may be renamed before the next launch.
+static NSString *const TSShownConsoleIsOwn = @".";
 
 @implementation TSDocument (Console)
 
@@ -88,7 +93,27 @@
         return YES;
     for (TSDocument *document in [TSDocument consoleDocuments])
         if (document != self && [document isConsoleReturnWindow:window])
-            return [document namesRootDocument:self];
+            return [document namesRootDocumentLeadingToConsole:self];
+    return NO;
+}
+
+// Whether root is the root of this file, or of its root and so on, among the open files.
+- (BOOL)namesRootDocumentLeadingToConsole:(TSDocument *)root
+{
+    NSMutableArray<TSDocument *> *others = [[TSDocument consoleDocuments] mutableCopy];
+    TSDocument *file = self;
+    while (file != nil) {
+        if ([file namesRootDocument:root])
+            return YES;
+        [others removeObject:file];
+        TSDocument *next = nil;
+        for (TSDocument *document in others)
+            if ([file namesRootDocument:document]) {
+                next = document;
+                break;
+            }
+        file = next;
+    }
     return NO;
 }
 
@@ -260,6 +285,11 @@
     if (! (((NSTextStorage *)notification.object).editedMask & NSTextStorageEditedCharacters))
         return;
     self.keptConsoleContents = nil;
+    [self consoleStateChanged];
+}
+
+- (void)consoleStateChanged
+{
     // A document that shows only its Preview, as with an external editor, is kept with the Preview.
     if (skipTextWindow)
         [self.pdfKitWindow invalidateRestorableState];
@@ -269,7 +299,14 @@
 
 - (void)encodeConsoleWithCoder:(NSCoder *)coder
 {
-    if (outputText == nil)
+    // The document whose console was shown for this file is known on the next launch too.
+    NSString *shownPath = self.restoredConsolePath;
+    if (shownPath == nil && self.shownConsoleDocument != nil)
+        shownPath = self.shownConsoleDocument == self ? TSShownConsoleIsOwn : self.shownConsoleDocument.fileURL.path.stringByStandardizingPath;
+    if (shownPath != nil)
+        [coder encodeObject: shownPath forKey: TSShownConsolePathKey];
+    // A log file is read again on the next launch.
+    if (outputText == nil || ! self.consoleHasRun)
         return;
     if (self.keptConsoleContents == nil) {
         NSMutableArray<TSConsoleError *> *errors = [NSMutableArray array];
@@ -282,13 +319,16 @@
 
 - (void)restoreConsoleWithCoder:(NSCoder *)coder
 {
-    // The title is set as a run begins: the output of a run that has begun already stays. A document
-    // without a file, such as a copy, has not been typeset.
-    if (outputText == nil || self.consoleTitlePath != nil || self.fileURL == nil)
+    if (self.shownConsoleDocument == nil || self.shownConsoleDocument == self)
+        self.restoredConsolePath = [coder decodeObjectOfClass: [NSString class] forKey: TSShownConsolePathKey] ?: self.restoredConsolePath;
+    // The output of a run that has begun already stays; a log file does not. A document without a file, such
+    // as a copy, has not been typeset.
+    if (outputText == nil || self.consoleHasRun || self.fileURL == nil)
         return;
     TSConsoleContents *contents = [TSConsoleContents contentsWithStateCoder: coder];
     if (contents == nil)
         return;
+    self.consoleHasRun = YES;
     [self showConsoleTitleForPath: [[self.fileURL.path stringByDeletingPathExtension] stringByAppendingPathExtension: @"pdf"]];
     errorNumber = 0;
     whichError = 0;
@@ -300,7 +340,77 @@
         errorText[errorNumber] = error.text;
         errorNumber++;
     }
-    TSAppendConsoleOutput(outputText, contents.output, nil);
+    [self replaceConsoleOutputWith: contents.output];
+}
+
+#pragma mark - The log file in the console (#129)
+
+- (void)replaceConsoleOutputWith:(NSString *)output
+{
+    // Without a selection, the end of the new output is shown.
+    [outputText setSelectedRange: NSMakeRange(0, 0)];
+    [outputText replaceCharactersInRange: NSMakeRange(0, outputText.string.length) withString: @""];
+    TSAppendConsoleOutput(outputText, output, nil);
+}
+
+- (void)showLogInConsole
+{
+    if (outputText == nil || self.consoleHasRun)
+        return;
+    NSString *base = self.fileURL.path.stringByDeletingPathExtension;
+    NSString *logPath = [base stringByAppendingPathExtension: @"log"];
+    NSData *data = logPath != nil ? TSEndOfLogFile(logPath) : nil;
+    // The bytes are read as text before the text is cut, as TeX can break a line inside a character.
+    NSString *log = data != nil ? TSEndOfConsoleOutput([TSEncodingSupport displayStringForData: data encoding: _encoding]) : @"";
+    errorNumber = 0;
+    whichError = 0;
+    // The same log stays where it is scrolled to.
+    if (! [outputText.string isEqualToString: log])
+        [self replaceConsoleOutputWith: log];
+    if (base != nil)
+        [self showConsoleTitleForPath: data != nil ? logPath : [base stringByAppendingPathExtension: @"pdf"]];
+}
+
+- (BOOL)canGotoError
+{
+    return ! TSConsolePathIsLog([self errorDocument].consoleTitlePath);
+}
+
+- (void)recordShownConsoleDocument:(TSDocument *)document
+{
+    self.shownConsoleDocument = document;
+    self.restoredConsolePath = nil;
+    [self consoleStateChanged];
+}
+
+// After a relaunch, the document of the last launch, once it is open, until another console is shown for this file.
+- (void)takeRestoredConsoleDocument
+{
+    if (self.restoredConsolePath == nil)
+        return;
+    if ([self.restoredConsolePath isEqualToString:TSShownConsoleIsOwn]) {
+        self.shownConsoleDocument = self;
+        self.restoredConsolePath = nil;
+        return;
+    }
+    for (TSDocument *document in [TSDocument consoleDocuments])
+        if ([document.fileURL.path.stringByStandardizingPath isEqualToString:self.restoredConsolePath]) {
+            self.shownConsoleDocument = document;
+            self.restoredConsolePath = nil;
+            return;
+        }
+}
+
+- (TSDocument *)errorDocument
+{
+    // In the console itself, its button and the menu item are about the same console.
+    if ([outputWindow isKeyWindow])
+        return self;
+    [self takeRestoredConsoleDocument];
+    // It has not been opened: its errors are not known, and those of another file are not taken for them.
+    if (self.restoredConsolePath != nil)
+        return nil;
+    return self.shownConsoleDocument ?: (self.rootDocument ?: self);
 }
 
 @end

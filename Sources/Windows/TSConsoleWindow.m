@@ -104,6 +104,14 @@ static void TSRestoreConsole(NSURL *url, NSInteger triesLeft, void (^completionH
 	[self.myDocument doError: sender];
 }
 
+// Goto Error is disabled with its button, while the console shows the log file.
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+	if (item.action == @selector(doError:))
+		return [self.myDocument canGotoError];
+	return [super validateMenuItem: item];
+}
+
 - (void) doTypeset: sender
 {
 	[self.myDocument doTypeset: sender];

@@ -83,6 +83,9 @@ static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url;
     BOOL fileIsTex, _closingDocument;
     NSInteger _ownTextFile;
 }
+@property (strong) id rootDocument, shownConsoleDocument;
++ (NSArray *)consoleDocuments;
+- (void)takeRestoredConsoleDocument;
 @property BOOL replacing;
 @property (copy) NSString *label;
 @property TSExperimentConsoleController *experimentConsole;
@@ -106,6 +109,8 @@ enum { TSOwnTextFileNone = 0, TSOwnTextFileSpellingRules, TSOwnTextFileCommandCo
 @end
 
 @implementation TSDocument
++ (NSArray *)consoleDocuments { return @[]; }
+- (void)takeRestoredConsoleDocument {}
 - (BOOL)isSpreadCombineResult { return NO; }
 - (NSArray<NSURL *> *)spreadCombineOriginFiles { return @[]; }
 - (void)setSpreadCombineOriginFiles:(NSArray<NSURL *> *)files { (void)files; }

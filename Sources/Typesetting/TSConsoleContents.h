@@ -21,10 +21,17 @@ FOUNDATION_EXPORT NSUInteger const TSConsoleContentsLimit;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// The last TSConsoleContentsLimit units of output, without the rest of a character cut in two.
+FOUNDATION_EXPORT NSString *TSEndOfConsoleOutput(NSString *output);
+
+/// The end of the log file at path, long enough for TSConsoleContentsLimit units of text; nil when there is no
+/// file that can be read, or when it is empty.
+FOUNDATION_EXPORT NSData *_Nullable TSEndOfLogFile(NSString *path);
+
 @interface TSConsoleContents : NSObject
 @property (nonatomic, readonly, copy) NSString *output;
 @property (nonatomic, readonly, copy) NSArray<TSConsoleError *> *errors;
-/// Keeps at most the last TSConsoleContentsLimit units of output, without the rest of a character cut in two.
+/// Keeps the end of output (TSEndOfConsoleOutput).
 /// It is converted here, once, however often macOS then keeps the state.
 - (instancetype)initWithOutput:(NSString *)output errors:(NSArray<TSConsoleError *> *)errors NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
