@@ -65,9 +65,9 @@ shown = move.index('[self.splitController showWindow: nil];')
 restored_on_move = frame < place < shown
 # Restoring a combined window when TeXShop starts: after the window's own frame.
 state = method('- (void)restoreStateWithCoder:(NSCoder *)coder')
-split_state = state[state.index('if (fromFullSplitWindow) {'):]
-restored_with_state = re.search(r'\[fullSplitWindow setFrameFromString:windowState\];\s*\}\s*'
-    r'(?:.|\n)*?\[self restoreFullSplitDivider\];', split_state) is not None
+framed = state.find('[(oneWindow ? fullSplitWindow : self.pdfKitWindow) setFrameFromString:')
+split_state = state.index('if (fromFullSplitWindow) {')
+restored_with_state = 0 < framed < split_state < state.find('[self restoreFullSplitDivider];', split_state)
 # The production method, compiled into a stand-in with the same instance variables.
 restore_method = method('- (void) restoreFullSplitDivider')
 

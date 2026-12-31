@@ -897,7 +897,7 @@ static void TSDocumentLetGo(void *context)
 
 - (void)restoreStateWithCoder:(NSCoder *)coder
 {
-    NSString        *windowState, *rangeString;
+    NSString        *rangeString;
     
     BOOL            fromFullSplitWindow;
     
@@ -920,8 +920,14 @@ static void TSDocumentLetGo(void *context)
     // The source and the Preview come back in one window, or in separate windows, as they were
     // when TeXShop quit (#71). Settings › General decides only for documents without a saved state.
     // This comes before the drawer: moving between the windows closes it.
-    if ([coder containsValueForKey:@"ForFullSplitWindow"])
-        [self restoreUseOfFullSplitWindow: [coder decodeBoolForKey:@"ForFullSplitWindow"]];
+    if ([coder containsValueForKey:@"ForFullSplitWindow"]) {
+        BOOL oneWindow = [coder decodeBoolForKey:@"ForFullSplitWindow"];
+        [self restoreUseOfFullSplitWindow: oneWindow];
+        // The window is at its place before the drawer opens on the side with room.
+        NSString *frameKey = oneWindow ? @"SplitWindow" : @"TeXShopPDFWindow";
+        if ([coder containsValueForKey: frameKey])
+            [(oneWindow ? fullSplitWindow : self.pdfKitWindow) setFrameFromString: [coder decodeObjectOfClass:[NSString class] forKey: frameKey]];
+    }
 
     [self.pdfKitWindow restoreDrawerContentsWithCoder: coder];
     tabPreference = [SUD integerForKey:OpenAsTabsKey];
@@ -937,12 +943,6 @@ static void TSDocumentLetGo(void *context)
         fromFullSplitWindow = [coder decodeBoolForKey:@"ForFullSplitWindow"];
 
         if (! fromFullSplitWindow) {
-            
-            if ([coder containsValueForKey:@"TeXShopPDFWindow"]) {
-                
-                windowState = (NSString *)[coder decodeObjectOfClass:[NSString class] forKey:@"TeXShopPDFWindow"];
-                [self.pdfKitWindow setFrameFromString:windowState];
-            }
             
             // The display format, magnification, split and place of the Preview (#71); a state saved by
             // an earlier version has only the page.
@@ -972,12 +972,6 @@ static void TSDocumentLetGo(void *context)
   
                     
         if (fromFullSplitWindow) {
-            if ([coder containsValueForKey:@"SplitWindow"])
-            {
-                windowState = (NSString *)[coder decodeObjectOfClass:[NSString class] forKey:@"SplitWindow"];
-                [fullSplitWindow setFrameFromString:windowState];
-            }
-            
             if (! [self.pdfKitWindow restorePreviewStateWithCoder: coder] && [coder containsValueForKey:@"SplitVisiblePDFPage"])
             {
                 pageIndex = [coder decodeIntegerForKey:@"SplitVisiblePDFPage"];
@@ -1124,12 +1118,12 @@ static void TSDocumentLetGo(void *context)
         closed = [center addObserverForName: NSDrawerDidCloseNotification object: myDrawer queue: nil
             usingBlock: ^(NSNotification *note) {
                 stopWaiting();
-                [drawer open];
+                TSDrawerOpenRestored(drawer);
             }];
         return;
     }
     if (open)
-        [myDrawer open];
+        TSDrawerOpenRestored(myDrawer);
     else
         [myDrawer close];
 }

@@ -57,6 +57,41 @@ void TSDrawerSideRefresh(NSDrawer *drawer)
     TSDrawerSideUpdateFor(drawer);
 }
 
+static const void *TSDrawerRestoredEdgeKey = &TSDrawerRestoredEdgeKey;
+
+void TSDrawerKeepRestoredEdge(NSDrawer *_Nullable drawer, NSRectEdge edge)
+{
+    if (drawer)
+        objc_setAssociatedObject((NSDrawer *_Nonnull)drawer, TSDrawerRestoredEdgeKey, @(edge), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static BOOL TSDrawerHasRoom(NSDrawer *drawer, NSRectEdge edge)
+{
+    NSWindow *window = drawer.parentWindow;
+    if (window.screen == nil)
+        return YES;
+    NSRect screen = window.screen.visibleFrame, frame = window.frame;
+    CGFloat room = edge == NSMinXEdge ? NSMinX(frame) - NSMinX(screen) : NSMaxX(screen) - NSMaxX(frame);
+    return room >= drawer.contentSize.width;
+}
+
+void TSDrawerOpenRestored(NSDrawer *_Nullable drawer)
+{
+    if (!drawer)
+        return;
+    NSNumber *kept = objc_getAssociatedObject((NSDrawer *_Nonnull)drawer, TSDrawerRestoredEdgeKey);
+    objc_setAssociatedObject((NSDrawer *_Nonnull)drawer, TSDrawerRestoredEdgeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (kept == nil || drawer.state != NSDrawerClosedState) {
+        [drawer open];
+        return;
+    }
+    NSRectEdge edge = (NSRectEdge)kept.unsignedIntegerValue, other = edge == NSMinXEdge ? NSMaxXEdge : NSMinXEdge;
+    BOOL fullScreen = (drawer.parentWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
+    if (!fullScreen && !TSDrawerHasRoom((NSDrawer *_Nonnull)drawer, edge) && TSDrawerHasRoom((NSDrawer *_Nonnull)drawer, other))
+        edge = other;
+    [drawer openOnEdge:edge];
+}
+
 void TSCheckDrawerItem(NSMenuItem *item, NSDrawer *_Nullable drawer)
 {
     NSInteger state = TSDrawerChosenState(drawer);

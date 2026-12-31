@@ -11,7 +11,9 @@ shows the left side; a move of another window leaves the button alone. The sourc
 of the drawer is tracked with the drawer of the document's Preview, and starts with the left side.
 The document calls TSDrawerSideRefresh right after it moves the drawer, since the window it goes to came to the
 front before it had the drawer.
---mutation no-move drops the window-moved notification, no-key the window-became-key one, no-refresh empties
+On the next launch a drawer opens on the side it was on (TSDrawerOpenRestored), in full screen as well, and on the
+other side when there is room only there.
+--mutation restored-side-ignored, no-room-ignored and full-screen-by-room each break one part of that; no-move drops the window-moved notification, no-key the window-became-key one, no-refresh empties
 TSDrawerSideRefresh, no-document-refresh drops the call after the move to the single window, no-filter shows every
 button again for any window, right-for-left swaps the symbols. The test must then fail.
 """
@@ -25,7 +27,8 @@ from pathlib import Path
 from source_tree import include_args, source_file
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mutation', choices=['no-move', 'no-key', 'no-refresh', 'no-document-refresh', 'no-filter', 'right-for-left'])
+parser.add_argument('--mutation', choices=['no-move', 'no-key', 'no-refresh', 'no-document-refresh', 'no-filter', 'right-for-left',
+                                           'restored-side-ignored', 'no-room-ignored', 'full-screen-by-room', 'kept-for-later'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 
@@ -69,6 +72,15 @@ if args.mutation == 'no-filter':
 if args.mutation == 'right-for-left':
     side_source = replace_counted(side_source, '@"sidebar.right" : @"sidebar.left"', '@"sidebar.left" : @"sidebar.right"', args.mutation)
 
+if args.mutation == 'restored-side-ignored':
+    side_source = replace_counted(side_source, '    [drawer openOnEdge:edge];\n', '    [drawer open];\n', args.mutation)
+if args.mutation == 'no-room-ignored':
+    side_source = replace_counted(side_source, '        edge = other;\n', '        ;\n', args.mutation)
+if args.mutation == 'full-screen-by-room':
+    side_source = replace_counted(side_source, '    if (!fullScreen && ', '    if (', args.mutation)
+if args.mutation == 'kept-for-later':
+    side_source = replace_counted(side_source, 'TSDrawerRestoredEdgeKey, nil, OBJC', 'TSDrawerRestoredEdgeKey, kept, OBJC', args.mutation)
+
 program = r'''
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
@@ -86,6 +98,31 @@ static NSImage *RecordSymbolImage(id self, SEL _cmd, NSString *name, NSString *d
 static NSString *Shown(NSToolbarItem *item) { return [Symbols objectForKey:item.image] ?: @"(none)"; }
 static NSString *Expected(NSDrawer *drawer) { return drawer.edge == NSMaxXEdge ? @"sidebar.right" : @"sidebar.left"; }
 static void Check(BOOL ok, const char *what) { if (!ok) { printf("FAIL: %s\n", what); fflush(stdout); exit(1); } }
+
+// Records how it is opened; a drawer opens only on screen.
+@interface RecordingDrawer : NSDrawer
+@property NSMutableArray *openings;
+@end
+@implementation RecordingDrawer
+- (void)open { [self.openings addObject:@"open"]; }
+- (void)openOnEdge:(NSRectEdge)edge { [self.openings addObject:edge == NSMinXEdge ? @"left" : edge == NSMaxXEdge ? @"right" : @"other"]; }
+@end
+@interface FullScreenWindow : NSWindow
+@end
+@implementation FullScreenWindow
+- (NSWindowStyleMask)styleMask { return super.styleMask | NSWindowStyleMaskFullScreen; }
+@end
+static NSString *Restored(NSWindow *window, NSNumber *edge) {
+    RecordingDrawer *drawer = [[RecordingDrawer alloc] initWithContentSize:NSMakeSize(200, 400) preferredEdge:NSMinXEdge];
+    drawer.openings = [NSMutableArray array];
+    drawer.parentWindow = window;
+    if (edge) TSDrawerKeepRestoredEdge(drawer, edge.unsignedIntegerValue);
+    TSDrawerOpenRestored(drawer);
+    // Once only: afterwards AppKit chooses again.
+    TSDrawerOpenRestored(drawer);
+    Check(drawer.openings.count == 2 && [drawer.openings[1] isEqual:@"open"], "the restored side is used once");
+    return drawer.openings[0];
+}
 
 static NSWindow *Window(void) {
     // Never shown: no window of the test is put on screen.
@@ -185,6 +222,17 @@ int main(void) { @autoreleasepool {
     current = nil;
     [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
     Check([Shown(item) isEqual:@"sidebar.left"], "a button without a drawer shows the left side");
+    // The next launch: the side it was on, whichever AppKit prefers.
+    [window setFrame:NSMakeRect(NSMidX(visible) - 300, y, 600, 500) display:NO];
+    Check([Restored(window, @(NSMaxXEdge)) isEqual:@"right"] && [Restored(window, @(NSMinXEdge)) isEqual:@"left"], "with room on both sides the drawer comes back on its side");
+    Check([Restored(window, nil) isEqual:@"open"], "without a saved side AppKit chooses");
+    [window setFrameOrigin:NSMakePoint(NSMaxX(visible) - 620, y)];
+    Check([Restored(window, @(NSMaxXEdge)) isEqual:@"left"], "without room on its side the drawer opens on the other side");
+    [window setFrameOrigin:NSMakePoint(NSMinX(visible) + 20, y)];
+    Check([Restored(window, @(NSMinXEdge)) isEqual:@"right"], "and the other way round");
+    NSWindow *full = [[FullScreenWindow alloc] initWithContentRect:NSMakeRect(NSMaxX(visible) - 620, y, 600, 500) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    Check([Restored(full, @(NSMaxXEdge)) isEqual:@"right"], "in full screen the drawer keeps the side it goes to when the window leaves it");
+    TSDrawerOpenRestored(nil);
     puts("PASS: the drawer button shows the side the drawer opens on and follows the window, the drawer and the screens");
 } return 0; }
 '''

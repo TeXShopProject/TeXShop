@@ -120,6 +120,8 @@ program = r'''
 #import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "TSDrawerPlace.h"
+// The side it opens on has its own test, run-drawer-side.py.
+#define TSDrawerOpenRestored(drawer) [(drawer) open]
 static int failures;
 static void check(BOOL ok, NSString *what) { printf("%s: %s\n", ok ? "ok" : "FAIL", what.UTF8String); if (!ok) failures++; }
 static NSMutableArray *calls;
