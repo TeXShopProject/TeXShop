@@ -81,6 +81,9 @@ static BOOL IsKey(id window);
 @implementation TSTextEditorWindow - (void)makeKeyAndOrderFront:(id)s {} - (void)miniaturize:(id)sender { self.miniaturized++; } - (BOOL)isKeyWindow { return IsKey(self); } @end
 @interface TSAppDelegate : NSObject - (void)nextTeXWindow:(id)sender; @end
 @interface Controller : NSObject @end
+// The root is opened with its file only when the file opens (run-root-opened-together.py).
+@interface TSDocumentController : NSDocumentController + (instancetype)sharedTeXShopController; - (BOOL)isOpeningDocumentAtURL:(NSURL *)url whenOpen:(void (^)(NSDocument *))handler; @end
+@implementation TSDocumentController + (instancetype)sharedTeXShopController { return nil; } - (BOOL)isOpeningDocumentAtURL:(NSURL *)url whenOpen:(void (^)(NSDocument *))handler { return NO; } @end
 static NSDictionary *gRoots; static NSMutableArray *gOpen; static NSObject *gKey; static BOOL gCancel;
 static BOOL IsKey(id window) { return window == gKey; }
 @interface TSDocument : NSObject { @public TSTextEditorWindow *textWindow, *outputWindow; id fullSplitWindow; BOOL _externalEditor, fileIsTex, _closingDocument; NSInteger errorNumber, whichError, errorLine[2]; NSString *errorLinePath[2], *errorText[2]; BOOL taskDone, aggressiveTrash, useFullSplitWindow; NSInteger pdfSyncLine; NSUInteger pdfCharacterIndex; id textView; }

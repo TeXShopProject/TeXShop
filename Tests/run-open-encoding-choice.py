@@ -71,8 +71,9 @@ program = r'''
     return [super makeDocumentWithContentsOfURL:url ofType:type error:error];
 }
 @end
+NAMES
 @interface TSDocumentController : PanelFreeController {
-@public NSStringEncoding _encoding, _chosenEncoding; NSMutableSet *_chosenEncodingURLs; id encodingView; MenuStandIn *encodingMenu;
+@public NSStringEncoding _encoding, _chosenEncoding; NSMutableSet *_chosenEncodingURLs; NSMutableArray *_openings; id encodingView; MenuStandIn *encodingMenu;
 }
 - (BOOL)takeEncoding:(NSStringEncoding *)encoding chosenForURL:(NSURL *)url;
 @end
@@ -152,7 +153,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     check(![c takeEncoding:&e chosenForURL:missing], @"no choice is left after the synchronous method fails to make the document");
     fprintf(stderr, "PASS: an encoding chosen in the Open panel is used once and not left for reused or failed openings\n");
 }}
-'''.replace('CODE', code)
+'''.replace('NAMES', s[s.index('static NSSet<NSString *> *TSNamesOfFile('):s.index('@implementation TSDocumentController')]).replace('CODE', code)
 with tempfile.TemporaryDirectory(prefix='texshop-open-choice-') as folder:
     p = Path(folder); (p/'test.m').write_text(program, encoding='latin1')
     out = p/'files'; out.mkdir()

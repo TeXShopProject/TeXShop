@@ -32,6 +32,40 @@
 #import <objc/message.h>
 #import "TSSpreadCombineJob.h"
 
+// The names a file is known by: its path, which stays when the file is saved anew, and its number on its volume,
+// which is the same through a hard link or in other letter case.
+static NSSet<NSString *> *TSNamesOfFile(NSURL *url)
+{
+	if (! url.isFileURL)
+		return [NSSet set];
+	NSString *path = url.path.stringByResolvingSymlinksInPath;
+	NSDictionary<NSFileAttributeKey, id> *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath: path error: NULL];
+	NSNumber *volume = attributes[NSFileSystemNumber], *number = attributes[NSFileSystemFileNumber];
+	if (volume == nil || number == nil)
+		return [NSSet setWithObject: path];
+	return [NSSet setWithObjects: path, [NSString stringWithFormat: @"%@:%@", volume, number], nil];
+}
+
+/// A file being opened, and what waits for its document.
+@interface TSFileOpening : NSObject
+@property (nonatomic, readonly, copy) NSSet<NSString *> *names;
+@property (nonatomic, readonly) NSMutableArray<void (^)(NSDocument *)> *handlers;
+- (instancetype)initWithNames:(NSSet<NSString *> *)names;
+@end
+
+@implementation TSFileOpening
+
+- (instancetype)initWithNames:(NSSet<NSString *> *)names
+{
+	if ((self = [super init])) {
+		_names = [names copy];
+		_handlers = [NSMutableArray array];
+	}
+	return self;
+}
+
+@end
+
 @implementation TSDocumentController : NSDocumentController
 
 - (id)init
@@ -136,12 +170,71 @@
 - (void)openDocumentWithContentsOfURL:(NSURL *)url display:(BOOL)displayDocument completionHandler:(void (^)(NSDocument *, BOOL, NSError *))completionHandler
 {
 	NSURL *key = url.URLByStandardizingPath;
+	TSFileOpening *opening = [self beginOpeningURL: url];
 	[super openDocumentWithContentsOfURL: url display: displayDocument completionHandler: ^(NSDocument *document, BOOL documentWasAlreadyOpen, NSError *error) {
+		[self endOpening: opening document: document];
 		if (key)
 			[self->_chosenEncodingURLs removeObject: key];
 		if (completionHandler)
 			completionHandler(document, documentWasAlreadyOpen, error);
 	}];
+}
+
+// macOS opens the files of the last launch again through here.
+- (void)reopenDocumentForURL:(NSURL *)urlOrNil withContentsOfURL:(NSURL *)contentsURL display:(BOOL)displayDocument completionHandler:(void (^)(NSDocument *, BOOL, NSError *))completionHandler
+{
+	TSFileOpening *opening = [self beginOpeningURL: urlOrNil];
+	[super reopenDocumentForURL: urlOrNil withContentsOfURL: contentsURL display: displayDocument completionHandler: ^(NSDocument *document, BOOL documentWasAlreadyOpen, NSError *error) {
+		[self endOpening: opening document: document];
+		if (completionHandler)
+			completionHandler(document, documentWasAlreadyOpen, error);
+	}];
+}
+
+// macOS checks whether each file is open as it is asked for, before it opens any of several files: one opened
+// in between, as the root of another, would be opened twice.
+- (TSFileOpening *)beginOpeningURL:(NSURL *)url
+{
+	NSSet<NSString *> *names = TSNamesOfFile(url);
+	if (names.count == 0)
+		return nil;
+	TSFileOpening *opening = [[TSFileOpening alloc] initWithNames: names];
+	if (_openings == nil)
+		_openings = [NSMutableArray array];
+	[_openings addObject: opening];
+	return opening;
+}
+
+- (TSFileOpening *)openingOfFileNamed:(NSSet<NSString *> *)names
+{
+	for (TSFileOpening *opening in _openings)
+		if ([opening.names intersectsSet: names])
+			return opening;
+	return nil;
+}
+
+- (void)endOpening:(TSFileOpening *)opening document:(NSDocument *)document
+{
+	if (opening == nil)
+		return;
+	[_openings removeObjectIdenticalTo: opening];
+	if (document == nil)
+		return;
+	for (void (^handler)(NSDocument *) in opening.handlers)
+		handler(document);
+}
+
+- (BOOL)isOpeningDocumentAtURL:(NSURL *)url whenOpen:(void (^)(NSDocument *document))handler
+{
+	TSFileOpening *opening = [self openingOfFileNamed: TSNamesOfFile(url)];
+	if (opening == nil)
+		return NO;
+	NSDocument *document = [self documentForURL: url];
+	if (document != nil)
+		handler(document); // read already; its windows follow
+	else
+		[opening.handlers addObject: [handler copy]];
+	return YES;
 }
 
 - (BOOL)takeEncoding:(NSStringEncoding *)encoding chosenForURL:(NSURL *)url

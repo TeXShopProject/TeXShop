@@ -25,6 +25,8 @@
 #import <Cocoa/Cocoa.h>
 #import "TSOwnTextFileOpening.h"
 
+@class TSFileOpening;
+
 @interface TSDocumentController : NSDocumentController <TSOwnTextFileOpening>
 {
 	NSView				*encodingView;
@@ -33,6 +35,7 @@
 	BOOL				doList;
 	NSStringEncoding	_chosenEncoding;
 	NSMutableSet		*_chosenEncodingURLs;
+	NSMutableArray<TSFileOpening *> *_openings;
 }
 - (IBAction)openDocument:(id)sender;
 - (void)initializeEncoding;
@@ -44,6 +47,9 @@
 + (TSDocumentController *)sharedTeXShopController;
 - (void)noteNewRecentDocument:(NSDocument *)aDocument;
 - (void)listDocument:(BOOL)value;
+// Whether the file at url is being opened, as one of several files opened at once or of those macOS opens again
+// after a relaunch. If so, handler is called once its document is there; not when the opening fails.
+- (BOOL)isOpeningDocumentAtURL:(NSURL *)url whenOpen:(void (^)(NSDocument *document))handler;
 // Quitting asks about unsaved annotations: while the documents are reviewed, closing one uses
 // the answer given for quitting.
 + (BOOL)reviewingForQuit;
