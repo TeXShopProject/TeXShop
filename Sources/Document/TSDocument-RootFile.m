@@ -28,6 +28,7 @@
 #import "TSTextEditorWindow.h"
 #import "NSString-Extras.h"
 #import "TSRootFileResolver.h"
+#import "TSDocumentController.h"
 
 @implementation TSDocument (RootFile)
 
@@ -136,6 +137,19 @@
 				return YES;
 			}
 		}
+	}
+
+	// The root is on its way, opened together with this file: it is not opened a second time.
+	if (task == RootForOpening) {
+		__weak TSDocument *weakSelf = self;
+		TSDocumentController *controller = [TSDocumentController sharedTeXShopController];
+		NSURL *rootURL = [NSURL fileURLWithPath:nameString];
+		if ([controller documentForURL:rootURL] != self && [controller isOpeningDocumentAtURL:rootURL whenOpen:^(NSDocument *document) {
+			TSDocument *strongSelf = weakSelf;
+			if (strongSelf != nil && [document isKindOfClass:[TSDocument class]] && [[TSDocumentController sharedTeXShopController].documents containsObject:strongSelf])
+				strongSelf.rootDocument = (TSDocument *)document;
+		}])
+			return YES;
 	}
 
 	// document not found, open document and typeset
