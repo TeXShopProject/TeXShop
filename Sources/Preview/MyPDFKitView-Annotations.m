@@ -229,11 +229,15 @@ static NSString *TSNewTextAnnotationContents(void)
 }
 
 // What the title bar, the toolbar and the annotation bar leave to be seen of this part.
-- (NSPoint)middleOfSeenArea
+- (NSRect)seenArea
 {
     NSRect seen = NSIntersectionRect(self.bounds, self.safeAreaRect);
-    if (NSIsEmptyRect(seen))
-        seen = self.bounds;
+    return NSIsEmptyRect(seen) ? self.bounds : seen;
+}
+
+- (NSPoint)middleOfSeenArea
+{
+    NSRect seen = [self seenArea];
     return NSMakePoint(NSMidX(seen), NSMidY(seen));
 }
 
@@ -2734,8 +2738,36 @@ static NSValue *TSNearestFreeCorner(NSPoint from, NSRect area, NSArray<NSValue *
     return best;
 }
 
+// The place for an annotation in the box off the corners of the others, or nil; way: a step to the right and down on the screen.
+static NSValue *TSFreePlace(NSRect wanted, NSRect box, NSArray<NSValue *> *corners, NSSize way)
+{
+    if (NSWidth(box) < NSWidth(wanted) || NSHeight(box) < NSHeight(wanted))
+        return nil;
+    NSRect bounds = wanted;
+    bounds.origin.x = fmax(NSMinX(box), fmin(NSMinX(wanted), NSMaxX(box) - NSWidth(wanted)));
+    bounds.origin.y = fmax(NSMinY(box), fmin(NSMinY(wanted), NSMaxY(box) - NSHeight(wanted)));
+    if (TSCornerIsFree(NSMakePoint(NSMinX(bounds), NSMaxY(bounds)), corners, TSSameCornerDistance))
+        return [NSValue valueWithRect: bounds];
+    for (NSRect place = NSOffsetRect(bounds, way.width, way.height); NSContainsRect(box, place); place = NSOffsetRect(place, way.width, way.height))
+        if (TSCornerIsFree(NSMakePoint(NSMinX(place), NSMaxY(place)), corners, TSSameCornerDistance))
+            return [NSValue valueWithRect: place];
+    // Where the corner can be with the whole annotation in the box.
+    NSRect area = NSMakeRect(NSMinX(box), NSMinY(box) + NSHeight(bounds), NSWidth(box) - NSWidth(bounds), NSHeight(box) - NSHeight(bounds));
+    area = NSInsetRect(area, -1e-6, -1e-6);  // the rounding of the calculation does not put the edges out of it
+    // Only the others near enough to it to be in the way.
+    NSRect near = NSInsetRect(area, -TSNewAnnotationStep, -TSNewAnnotationStep);
+    NSArray<NSValue *> *others = [corners filteredArrayUsingPredicate: [NSPredicate predicateWithBlock: ^BOOL(NSValue *other, NSDictionary *bindings) {
+        return NSPointInRect(other.pointValue, near);
+    }]];
+    NSPoint corner = NSMakePoint(NSMinX(bounds), NSMaxY(bounds));
+    // A whole step away; with too little room for that, just off the others.
+    NSValue *free = TSNearestFreeCorner(corner, area, others, TSNewAnnotationStep, way)
+        ?: TSNearestFreeCorner(corner, area, others, TSSameCornerDistance, way);
+    return free == nil ? nil : [NSValue valueWithRect: NSOffsetRect(bounds, free.pointValue.x - corner.x, free.pointValue.y - corner.y)];
+}
+
 // Where a new annotation goes: off the ones already at its place, a step to the right and down on
-// the screen for each, also on a turned page; where that leaves the page, the nearest free place.
+// the screen for each, also on a turned page; where that leaves what can be seen, the nearest free place.
 - (NSRect) boundsClearOfAnnotations: (NSRect) bounds onPage: (PDFPage *) page
 {
     NSMutableArray<NSValue *> *corners = [NSMutableArray array];
@@ -2743,28 +2775,29 @@ static NSValue *TSNearestFreeCorner(NSPoint from, NSRect area, NSArray<NSValue *
         if ([self annotationCanBeSelected: other] && ! TSAnnotationMarksText(other)
             && ! [@[@"Link", @"Widget"] containsObject: other.type ?: @""])
             [corners addObject: [NSValue valueWithPoint: NSMakePoint(NSMinX(other.bounds), NSMaxY(other.bounds))]];
-    NSPoint corner = NSMakePoint(NSMinX(bounds), NSMaxY(bounds));
-    if (TSCornerIsFree(corner, corners, TSSameCornerDistance))
+    if (TSCornerIsFree(NSMakePoint(NSMinX(bounds), NSMaxY(bounds)), corners, TSSameCornerDistance))
         return bounds;
-    // Where the corner can be with the whole annotation on the page.
-    NSRect box = [page boundsForBox: [self displayBox]];
-    NSRect area = NSMakeRect(NSMinX(box), NSMinY(box) + NSHeight(bounds), NSWidth(box) - NSWidth(bounds), NSHeight(box) - NSHeight(bounds));
-    if (NSWidth(area) < 0 || NSHeight(area) < 0)
-        return bounds;
-    NSPoint here = [self convertPoint: NSZeroPoint toPage: page];
-    NSPoint there = [self convertPoint: NSMakePoint(1, self.isFlipped ? 1 : -1) toPage: page];
-    CGFloat dx = there.x < here.x ? -TSNewAnnotationStep : TSNewAnnotationStep;
-    CGFloat dy = there.y < here.y ? -TSNewAnnotationStep : TSNewAnnotationStep;
-    for (NSRect place = NSOffsetRect(bounds, dx, dy); NSContainsRect(box, place); place = NSOffsetRect(place, dx, dy))
-        if (TSCornerIsFree(NSMakePoint(NSMinX(place), NSMaxY(place)), corners, TSSameCornerDistance))
-            return place;
     [corners sortUsingComparator: ^NSComparisonResult(NSValue *a, NSValue *b) {
         return a.pointValue.y < b.pointValue.y ? NSOrderedAscending : a.pointValue.y > b.pointValue.y ? NSOrderedDescending : NSOrderedSame;
     }];
-    // A whole step away; with too little room for that, just off the others.
-    NSValue *free = TSNearestFreeCorner(corner, area, corners, TSNewAnnotationStep, NSMakeSize(dx, dy))
-        ?: TSNearestFreeCorner(corner, area, corners, TSSameCornerDistance, NSMakeSize(dx, dy));
-    return free == nil ? bounds : NSOffsetRect(bounds, free.pointValue.x - corner.x, free.pointValue.y - corner.y);
+    NSPoint here = [self convertPoint: NSZeroPoint toPage: page];
+    NSPoint there = [self convertPoint: NSMakePoint(1, self.isFlipped ? 1 : -1) toPage: page];
+    NSSize way = NSMakeSize(there.x < here.x ? -TSNewAnnotationStep : TSNewAnnotationStep, there.y < here.y ? -TSNewAnnotationStep : TSNewAnnotationStep);
+    // On the page; one that is larger than the page no farther off it than the place asked for. There all
+    // of it in sight, else its middle, else anywhere.
+    NSRect sheet = [page boundsForBox: [self displayBox]];
+    if (NSWidth(sheet) < NSWidth(bounds) || NSHeight(sheet) < NSHeight(bounds))
+        sheet = NSUnionRect(sheet, bounds);
+    NSRect sight = [self convertRect: [self seenArea] toPage: page];
+    NSRect middle = NSInsetRect(sight, -NSWidth(bounds) / 2, -NSHeight(bounds) / 2);
+    NSRect boxes[] = { NSIntersectionRect(sight, sheet), NSIntersectionRect(middle, sheet), sheet };
+    for (int i = 0; i < 3; i++)
+    {
+        NSValue *free = i > 0 && NSEqualRects(boxes[i], boxes[i - 1]) ? nil : TSFreePlace(bounds, boxes[i], corners, way);
+        if (free != nil)
+            return free.rectValue;
+    }
+    return bounds;
 }
 
 // The same words marked again in the same way would only lie on the first mark.
