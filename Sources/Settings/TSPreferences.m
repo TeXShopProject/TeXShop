@@ -28,6 +28,7 @@
 #import "TSPreferences+Panes.h"
 #import "TSDroppedFileListController.h"
 #import "TSSettingsQuitWindows.h"
+#import "TSSettingsWindowTabs.h"
 #import "TSSettingsNothingOpen.h"
 #import "TSLineStartMove.h"
 
@@ -1112,6 +1113,7 @@ NSArray<NSArray<NSString *> *> *TSProgramLineInfoItems(void)
     if (menu == self.defaultEnginePopup.menu) [self refreshDefaultEngineFromDefaults:SUD];
     if (menu == self.alternateEnginePopup.menu) [self refreshAlternateEngineFromDefaults:SUD];
     if (menu == self.quitWindowsPopup.menu) [self refreshQuitWindows];
+    if (menu == _openAsTabsMatrix.menu) [self refreshWindowTabs];
 }
 
 //==============================================================================
@@ -1768,6 +1770,29 @@ is open (Issue #117) "*/
 
     value = [[sender selectedCell] tag];
     [SUD setInteger:value forKey:OpenAsTabsKey];
+    [self refreshWindowTabs];
+}
+
+// The setting of macOS can change in System Settings while Settings is open.
+- (void)refreshWindowTabs
+{
+    if (_openAsTabsMatrix == nil) return;
+    TSWindowTabsShow(_openAsTabsMatrix, [self noteInRowOfControl:_openAsTabsMatrix], [SUD integerForKey:OpenAsTabsKey],
+        NSWindow.userTabbingPreference, NSBundle.mainBundle);
+}
+
+// The description under a setting whose text follows what is selected.
+- (nullable NSTextField *)noteInRowOfControl:(NSView *)control
+{
+    NSView *row = control.superview;
+    while (row != nil && ![row.identifier hasPrefix:@"row."]) row = row.superview;
+    NSMutableArray<NSView *> *pending = row ? [NSMutableArray arrayWithObject:row] : [NSMutableArray array];
+    while (pending.count) {
+        NSView *view = pending.lastObject; [pending removeLastObject];
+        if ([view.identifier isEqual:@"note.catalog-row"]) return (NSTextField *)view;
+        [pending addObjectsFromArray:view.subviews];
+    }
+    return nil;
 }
 
 
@@ -2675,15 +2700,7 @@ static NSAlert *TSEnginePathAlert(NSDictionary *found, NSMutableDictionary *matr
 {
     NSPopUpButton *popup = self.quitWindowsPopup;
     if (popup == nil) return;
-    NSView *row = popup.superview;
-    while (row != nil && ![row.identifier hasPrefix:@"row."]) row = row.superview;
-    NSTextField *note = nil;
-    NSMutableArray<NSView *> *pending = row ? [NSMutableArray arrayWithObject:row] : [NSMutableArray array];
-    while (pending.count && note == nil) {
-        NSView *view = pending.lastObject; [pending removeLastObject];
-        if ([view.identifier isEqual:@"note.catalog-row"]) note = (NSTextField *)view;
-        else [pending addObjectsFromArray:view.subviews];
-    }
+    NSTextField *note = [self noteInRowOfControl:popup];
     // RestoreWindows counts as it was at launch.
     NSNumber *launch = TSSettingsLaunchValues()[RestoreWindowsKey];
     BOOL restores = launch != nil ? launch.boolValue : [SUD boolForKey:RestoreWindowsKey];

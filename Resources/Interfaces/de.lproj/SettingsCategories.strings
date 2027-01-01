@@ -46,6 +46,15 @@
 "catalog.general.1.0.note" = "Vorgabe für neue Dokumente. Für geöffnete Dokumente das Menü verwenden.";
 "catalog.general.1.1.title" = "Quelltextposition im gemeinsamen Fenster";
 "catalog.general.1.2.title" = "Neue Fenster als Tabs öffnen";
+"catalog.general.1.2.system" = "Systemeinstellung verwenden (%@)";
+"catalog.general.1.2.system.never" = "Nie";
+"catalog.general.1.2.system.full-screen" = "Im Vollbildmodus";
+"catalog.general.1.2.system.always" = "Immer";
+"catalog.general.1.2.note.never" = "Neue Fenster werden einzeln geöffnet, auch im Vollbildmodus.";
+"catalog.general.1.2.note.always" = "Neue Fenster werden als Tabs in Fenstern derselben Art geöffnet, auch außerhalb des Vollbildmodus.";
+"catalog.general.1.2.note.system-never" = "Neue Fenster werden einzeln geöffnet, auch im Vollbildmodus. Ändern lässt sich dies mit „Beim Öffnen von Dokumenten Tabs bevorzugen“ unter „Schreibtisch & Dock“ in den Systemeinstellungen.";
+"catalog.general.1.2.note.system-full-screen" = "Im Vollbildmodus werden neue Fenster als Tabs in Fenstern derselben Art geöffnet, sonst einzeln. Ändern lässt sich dies mit „Beim Öffnen von Dokumenten Tabs bevorzugen“ unter „Schreibtisch & Dock“ in den Systemeinstellungen.";
+"catalog.general.1.2.note.system-always" = "Neue Fenster werden als Tabs in Fenstern derselben Art geöffnet, auch außerhalb des Vollbildmodus. Ändern lässt sich dies mit „Beim Öffnen von Dokumenten Tabs bevorzugen“ unter „Schreibtisch & Dock“ in den Systemeinstellungen.";
 "group.general.7.title" = "Beim Öffnen eines Dokuments";
 "catalog.general.7.0.title" = "Vollständigen Pfad in Fenstertiteln anzeigen";
 "group.general.2.title" = "Fensterpositionen";

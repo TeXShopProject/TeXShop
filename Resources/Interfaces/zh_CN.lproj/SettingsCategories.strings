@@ -46,6 +46,15 @@
 "catalog.general.1.0.note" = "新文稿的初始值。已打开的文稿可通过菜单切换。";
 "catalog.general.1.1.title" = "单一窗口中源代码的位置";
 "catalog.general.1.2.title" = "以标签页打开新窗口";
+"catalog.general.1.2.system" = "跟随系统设置（%@）";
+"catalog.general.1.2.system.never" = "永不";
+"catalog.general.1.2.system.full-screen" = "在全屏幕视图下";
+"catalog.general.1.2.system.always" = "始终";
+"catalog.general.1.2.note.never" = "即使在全屏幕视图下，新窗口也单独打开。";
+"catalog.general.1.2.note.always" = "即使不在全屏幕视图下，新窗口也会作为同类窗口的标签页打开。";
+"catalog.general.1.2.note.system-never" = "即使在全屏幕视图下，新窗口也单独打开。可以在系统设置中“桌面与程序坞”的“打开文稿时首选标签页”中更改此行为。";
+"catalog.general.1.2.note.system-full-screen" = "在全屏幕视图下，新窗口会作为同类窗口的标签页打开。其他情况下单独打开。可以在系统设置中“桌面与程序坞”的“打开文稿时首选标签页”中更改此行为。";
+"catalog.general.1.2.note.system-always" = "即使不在全屏幕视图下，新窗口也会作为同类窗口的标签页打开。可以在系统设置中“桌面与程序坞”的“打开文稿时首选标签页”中更改此行为。";
 "group.general.7.title" = "打开文稿时";
 "catalog.general.7.0.title" = "在窗口标题中显示完整路径";
 "group.general.2.title" = "窗口位置";

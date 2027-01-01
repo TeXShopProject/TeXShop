@@ -46,6 +46,15 @@
 "catalog.general.1.0.note" = "新しい書類の初期値です。開いている書類では、メニューで切り替えます。";
 "catalog.general.1.1.title" = "統合したウインドウでのソースの位置";
 "catalog.general.1.2.title" = "新しいウインドウをタブで開く";
+"catalog.general.1.2.system" = "システム設定に従う（%@）";
+"catalog.general.1.2.system.never" = "しない";
+"catalog.general.1.2.system.full-screen" = "フルスクリーンの場合のみ";
+"catalog.general.1.2.system.always" = "常に";
+"catalog.general.1.2.note.never" = "フルスクリーンのときも、タブにまとめず、別々のウインドウで開きます。";
+"catalog.general.1.2.note.always" = "フルスクリーンでないときも、同じ種類のウインドウのタブとして開きます。";
+"catalog.general.1.2.note.system-never" = "フルスクリーンのときも、タブにまとめず、別々のウインドウで開きます。この動作は、システム設定の「デスクトップとDock」にある「書類を開くときはタブで開く」で変更できます。";
+"catalog.general.1.2.note.system-full-screen" = "フルスクリーンのときだけ、同じ種類のウインドウのタブとして開きます。通常は、別々のウインドウで開きます。この動作は、システム設定の「デスクトップとDock」にある「書類を開くときはタブで開く」で変更できます。";
+"catalog.general.1.2.note.system-always" = "フルスクリーンでないときも、同じ種類のウインドウのタブとして開きます。この動作は、システム設定の「デスクトップとDock」にある「書類を開くときはタブで開く」で変更できます。";
 "group.general.7.title" = "書類を開いたときの状態";
 "catalog.general.7.0.title" = "ウインドウのタイトルにフルパスを表示";
 "group.general.2.title" = "ウインドウの位置";

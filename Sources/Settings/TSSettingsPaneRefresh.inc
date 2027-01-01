@@ -12,7 +12,8 @@
     useTwoWindowsButton.state = ![defaults boolForKey:SourceAndPreviewInSameWindowKey];
     useRightSourceButton.state = [defaults boolForKey:SwitchSidesKey];
     useLeftSourceButton.state = ![defaults boolForKey:SwitchSidesKey];
-    [_openAsTabsMatrix selectItemWithTag:[defaults integerForKey:OpenAsTabsKey]];
+    TSWindowTabsShow(_openAsTabsMatrix, [self noteInRowOfControl:_openAsTabsMatrix], [defaults integerForKey:OpenAsTabsKey],
+        NSWindow.userTabbingPreference, NSBundle.mainBundle);
     [_consoleWindowPosMatrix selectCellWithTag:[defaults integerForKey:ConsoleWindowPosModeKey]];
     [_pdfWindowPosMatrix selectCellWithTag:[defaults integerForKey:PdfWindowPosModeKey]];
     [_htmlWindowPosMatrix selectCellWithTag:[defaults integerForKey:HtmlWindowPosModeKey]];

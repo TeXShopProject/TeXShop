@@ -22,6 +22,14 @@ add(TSSettingsCategoryGeneral, @"row.catalog.general.0.1", @"SettingsCategories"
 add(TSSettingsCategoryGeneral, @"row.catalog.general.0.1", @"SettingsCategories", @"catalog.general.0.1.note", TSSettingsSearchWeightDescription);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.1", @"SettingsCategories", @"catalog.general.1.1.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsCategories", @"catalog.general.1.2.title", TSSettingsSearchWeightLabel);
+addFormat(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsCategories", @"catalog.general.1.2.system", @"catalog.general.1.2.system.never", TSSettingsSearchWeightChoice);
+addFormat(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsCategories", @"catalog.general.1.2.system", @"catalog.general.1.2.system.full-screen", TSSettingsSearchWeightChoice);
+addFormat(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsCategories", @"catalog.general.1.2.system", @"catalog.general.1.2.system.always", TSSettingsSearchWeightChoice);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsCategories", @"catalog.general.1.2.note.never", TSSettingsSearchWeightDescription);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsCategories", @"catalog.general.1.2.note.always", TSSettingsSearchWeightDescription);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsCategories", @"catalog.general.1.2.note.system-never", TSSettingsSearchWeightDescription);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsCategories", @"catalog.general.1.2.note.system-full-screen", TSSettingsSearchWeightDescription);
+add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsCategories", @"catalog.general.1.2.note.system-always", TSSettingsSearchWeightDescription);
 add(TSSettingsCategoryGeneral, @"heading.group.general.7", @"SettingsCategories", @"group.general.7.title", TSSettingsSearchWeightHeading);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.7.0", @"SettingsCategories", @"catalog.general.7.0.title", TSSettingsSearchWeightLabel);
 add(TSSettingsCategoryGeneral, @"heading.group.general.2", @"SettingsCategories", @"group.general.2.title", TSSettingsSearchWeightHeading);
@@ -387,7 +395,6 @@ add(TSSettingsCategoryEditor, @"row.catalog.editor.7.2", @"SettingsSource", @"fi
 add(TSSettingsCategoryEditor, @"row.catalog.editor.7.2", @"SettingsSource", @"find-history-100.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryEditor, @"row.catalog.editor.7.2", @"SettingsSource", @"find-history-200.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsSource", @"Mo3-zf-BYT.title", TSSettingsSearchWeightChoice);
-add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsSource", @"aI9-3B-vVE.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryGeneral, @"row.catalog.general.1.2", @"SettingsSource", @"ypQ-Gc-HUa.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryKeyboard, @"row.catalog.keyboard.1.0", @"SettingsSource", @"927.title", TSSettingsSearchWeightChoice);
 add(TSSettingsCategoryKeyboard, @"row.catalog.keyboard.1.0", @"SettingsSource", @"928.title", TSSettingsSearchWeightChoice);

@@ -46,6 +46,15 @@
 "catalog.general.1.0.note" = "Predefinição para novos documentos. Nos documentos abertos, use o menu.";
 "catalog.general.1.1.title" = "Posição do código-fonte na janela combinada";
 "catalog.general.1.2.title" = "Abrir novas janelas como separadores";
+"catalog.general.1.2.system" = "Usar a definição do sistema (%@)";
+"catalog.general.1.2.system.never" = "Nunca";
+"catalog.general.1.2.system.full-screen" = "Em ecrã completo";
+"catalog.general.1.2.system.always" = "Sempre";
+"catalog.general.1.2.note.never" = "As novas janelas são abertas separadamente, também em ecrã completo.";
+"catalog.general.1.2.note.always" = "As novas janelas são abertas como separadores de janelas do mesmo tipo, também fora do ecrã completo.";
+"catalog.general.1.2.note.system-never" = "As novas janelas são abertas separadamente, também em ecrã completo. Pode alterar isto com «Preferir separadores ao abrir documentos» em Secretária e Dock nas Definições do Sistema.";
+"catalog.general.1.2.note.system-full-screen" = "Em ecrã completo, as novas janelas são abertas como separadores de janelas do mesmo tipo. Nos outros casos, são abertas separadamente. Pode alterar isto com «Preferir separadores ao abrir documentos» em Secretária e Dock nas Definições do Sistema.";
+"catalog.general.1.2.note.system-always" = "As novas janelas são abertas como separadores de janelas do mesmo tipo, também fora do ecrã completo. Pode alterar isto com «Preferir separadores ao abrir documentos» em Secretária e Dock nas Definições do Sistema.";
 "group.general.7.title" = "Ao abrir um documento";
 "catalog.general.7.0.title" = "Mostrar o caminho completo no título das janelas";
 "group.general.2.title" = "Posição das janelas";
