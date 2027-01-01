@@ -337,6 +337,8 @@
 
 	if ([anItem action] == @selector(doError:) && ! [self.myDocument canGotoError])
 		return NO;
+	if ([anItem action] == @selector(abort:))
+		return [self.myDocument canAbort];
 	if ([anItem action] == @selector(doError:) ||
 		[anItem action] == @selector(printSource:))
 		return ((![self.myDocument externalEditor]) && ([self.myDocument documentType] == isTeX));

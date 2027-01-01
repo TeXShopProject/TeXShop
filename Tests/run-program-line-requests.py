@@ -92,7 +92,7 @@ static NSMutableArray<NSString *> *runs;
     NSString *_typesetRequestEngineTitle;
     NSString *_typesetContinuedEngineTitle;
     NSInteger tempEngine, whichEngine, whichScript, errorNumber, whichError, theScript;
-    NSUInteger typesetRequest, savedTypesetRequest, abortedTypesetRequest;
+    NSUInteger typesetRequest, savedTypesetRequest, abortedTypesetRequest, askingTypesetRequest;
     BOOL typesetRequestFromAlternate, warningGiven, omitShellEscape, withLatex, parameterExists;
     NSString *parameterString;
     NSPopUpButton *programButton, *sprogramButton, *programButtonEE;

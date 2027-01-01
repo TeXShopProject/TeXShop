@@ -199,6 +199,8 @@
     // Not while the console shows the log file, which gives no errors to go to.
     if (item.action == @selector(doError:) && ! [self.myDocument canGotoError])
         return NO;
+    if (item.action == @selector(abort:))
+        return [self.myDocument canAbort];
     // Use One Window is checked: the document says so.
     if (item.action == @selector(splitWindow:) || item.action == @selector(doMove:))
         return [self.myDocument validateMenuItem:item];

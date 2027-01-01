@@ -61,6 +61,17 @@ MUTATIONS = {
     'log-not-read-with-window': ('given', '    [self showLogInConsole];\n', ''),
     'goto-error-of-log': ('can', '    return ! TSConsolePathIsLog([self errorDocument].consoleTitlePath);', '    return YES;'),
     'goto-error-of-chapter': ('can', '[self errorDocument]', 'self'),
+    'abort-of-log': ('abortbutton', '@selector(abort:), ! TSConsolePathIsLog(self.consoleTitlePath)', '@selector(abort:), YES'),
+    'abort-not-told': ('title', '\t[self updateConsoleAbortEnabled];\n', ''),
+    'abort-stays-after-setting': ('combine', '    [self updateConsoleAbortEnabled];\n', ''),
+    'trash-disabled': ('abortbutton', '@selector(abortAndTrashAUXFiles:), YES', '@selector(abortAndTrashAUXFiles:), NO'),
+    'menu-abort-of-log': ('canabort', '! TSConsolePathIsLog(self.consoleTitlePath)', 'YES'),
+    'menu-abort-waiting': ('canabort', 'typesetRequest != savedTypesetRequest || ', ''),
+    'menu-abort-asking': ('canabort', ' || typesetRequest == askingTypesetRequest', ''),
+    'menu-abort-stopped': ('canabort', 'typesetRequest != abortedTypesetRequest &&', 'YES &&'),
+    'menu-abort-ended': ('canabort', '(typesetRequest != savedTypesetRequest || typesetRequest == askingTypesetRequest)', 'YES'),
+    'asking-not-ended': ('sheet', '\t\taskingTypesetRequest = 0;\n', '\t\t;\n'),
+    'menu-abort-experiment': ('canabort', ' || [self experimentHasKeyWindow]', ''),
     'button-of-log': ('title', '! TSConsolePathIsLog(path)', 'YES'),
     'whole-log-read': ('contents', 'length > limit ? length - limit : 0', '0'),
     'pipe-opened': ('contents', ' || !regular.boolValue', ''),
@@ -91,17 +102,28 @@ jobs = (root / 'Sources/Typesetting/TSDocument-Jobs.m').read_text(encoding='lati
 assert jobs.count('errorNumber = 0;') == jobs.count('errorNumber = 0;\n\twhichError = 0;\n\tself.keptConsoleContents = nil;') == 2, 'errors cleared: not kept'
 
 run = method(jobs, '- (void) completeSaveFinished')
+saved = method(jobs, '- (void) saveFinished: (NSDocument *)doc didSave:(BOOL)didSave contextInfo:(void *)contextInfo')
+assert 'askingTypesetRequest = 0;' in saved[saved.index('@catch'):], 'an exception ends the question about -shell-escape too'
+asked = jobs.index('askingTypesetRequest = request;')
+assert jobs.count('askingTypesetRequest = request;') == 1 and '@selector(sheetDidEnd:returnCode:contextInfo:)' in jobs[asked:asked + 600], 'Abort Typesetting is enabled while -shell-escape is asked about'
 assert jobs.count('self.consoleHasRun = YES;') == 1 and run.index('annotationsLetTypesetStart') < run.index('self.consoleHasRun = YES;') < run.index('[outputText selectAll:self];'), 'a run that does not begin leaves the log file'
 shown = method(document, '- (void)displayConsoleReturningTo: (NSWindow *)origin')
 assert shown.index('if (shownByRoot)') < shown.index('[self showLogInConsole];') < shown.index('[self makeConsoleKeyReturningTo: origin];')
 html, split = ((root / 'Sources/Windows' / name).read_text(encoding='latin1') for name in ('TSHTMLWindow.m', 'TSFullSplitWindow.m'))
 for text in (document, preview, html, split, window):
     assert 'canGotoError]' in method(text, '- (BOOL)validateMenuItem:(NSMenuItem *)'), 'Goto Error is the same in every window'
+editor = (root / 'Sources/Windows/TSTextEditorWindow.m').read_text(encoding='latin1')
+for text in (document, preview, html, split, window, editor):
+    assert '@selector(abort:)' in method(text, '- (BOOL)validateMenuItem:(NSMenuItem *)') and 'canAbort]' in method(text, '- (BOOL)validateMenuItem:(NSMenuItem *)'), 'Abort Typesetting is the same in every window'
 
 parts = {
     'replace': method(console, '- (void)replaceConsoleOutputWith:(NSString *)output'),
     'log': method(console, '- (void)showLogInConsole'),
     'can': method(console, '- (BOOL)canGotoError'),
+    'sheet': method(jobs, '-(void)sheetDidEnd:(NSWindow *)sheet returnCode:(NSInteger)returnCode contextInfo:(void *)contextInfo'),
+    'canabort': method(console, '- (BOOL)canAbort'),
+    'abortbutton': method(console, '- (void)updateConsoleAbortEnabled'),
+    'combine': method(document, '- (void)updateConsoleAbortTrash:(NSNotification *)notification'),
     'errors': method(console, '- (TSDocument *)errorDocument'),
     'take': method(console, '- (void)takeRestoredConsoleDocument'),
     'state': method(console, '- (void)consoleStateChanged'),
@@ -118,7 +140,7 @@ parts = {
     'winrestore': method(window, '- (void)restoreStateWithCoder:(NSCoder *)coder'),
     'winencode': method(window, '- (void)encodeRestorableStateWithCoder:(NSCoder *)coder'),
 }
-sources = {'given': document, 'title': document, 'refresh': document, 'wait': window, 'class': window, 'winencode': window, 'winrestore': window}
+sources = {'sheet': jobs, 'given': document, 'combine': document, 'title': document, 'refresh': document, 'wait': window, 'class': window, 'winencode': window, 'winrestore': window}
 fragments = [('complete method: ' + key, sources.get(key, console), text) for key, text in parts.items()]
 contents = (root / 'Sources/Typesetting/TSConsoleContents.m').read_text()
 encodings = (root / 'Sources/App/TSEncodingSupport.m').read_text(encoding='latin1')
@@ -173,14 +195,19 @@ static NSString *const TSConsoleRestorationWidthKey = @"TSConsoleWindowWidth";
 @public
     TSConsoleWindow *outputWindow; NSTextView *outputText; BOOL skipTextWindow;
     NSInteger errorLine[NUMBEROFERRORS]; NSString *errorLinePath[NUMBEROFERRORS]; NSString *errorText[NUMBEROFERRORS];
-    NSInteger errorNumber, whichError; long guard; NSStringEncoding _encoding; BOOL showFullPath;
+    NSInteger errorNumber, whichError; long guard; NSStringEncoding _encoding; BOOL showFullPath, experimentKey;
+    NSUInteger typesetRequest, savedTypesetRequest, abortedTypesetRequest, askingTypesetRequest; BOOL warningGiven, omitShellEscape, taskDone; int starts;
 }
 @property TSConsoleContents *keptConsoleContents;
 @property (copy) NSString *consoleTitlePath;
 @property BOOL consoleHasRun;
 @property TSDocument *rootDocument;
 @property (strong) TSDocument *shownConsoleDocument;
-@property NSButton *button;
+@property NSButton *button, *abortButton, *trashButton;
+- (void)updateConsoleAbortEnabled;
+- (void)updateConsoleAbortTrash:(NSNotification *)notification;
+- (BOOL)canAbort;
+- (BOOL)experimentHasKeyWindow;
 - (void)showLogInConsole;
 - (TSDocument *)errorDocument;
 + (NSArray *)consoleDocuments;
@@ -197,6 +224,14 @@ static NSString *const TSConsoleRestorationWidthKey = @"TSConsoleWindowWidth";
 @property NSWindowController *standardController;
 - (NSWindow *)consoleWindowForRestoration;
 @end
+// Settings › Console: Abort and Trash Aux Files as one button.
+static BOOL gCombined;
+@interface TestSettings : NSObject @end
+@implementation TestSettings
+- (BOOL)boolForKey:(NSString *)key { return gCombined; }
+@end
+#define SUD ((TestSettings *)[TestSettings new])
+#define ConsoleAbortTrashesAuxFilesKey @"combined"
 WAIT
 @implementation TSConsoleWindow
 CLASSMETHOD
@@ -212,7 +247,9 @@ static NSString *const TSShownConsolePathKey = @"TSShownConsolePath", *const TSS
     outputWindow.releasedWhenClosed = NO; outputWindow.myDocument = self;
     outputText = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
     self.button = [NSButton buttonWithTitle:@"Goto Error" target:nil action:@selector(doError:)];
-    [outputWindow.contentView addSubview:self.button]; _encoding = NSUTF8StringEncoding;
+    [outputWindow.contentView addSubview:self.button];
+    self.abortButton = [NSButton buttonWithTitle:@"Abort" target:nil action:@selector(abort:)]; self.trashButton = [NSButton buttonWithTitle:@"Trash Aux Files" target:nil action:@selector(trashAUXFiles:)];
+    [outputWindow.contentView addSubview:self.abortButton]; [outputWindow.contentView addSubview:self.trashButton]; _encoding = NSUTF8StringEncoding;
     self.pdfKitWindow = [TestWindow new];
     [self keepConsoleForNextLaunch];
 }
@@ -227,6 +264,13 @@ TAKE
 ERRORDOCUMENT
 RECORD
 CAN
+COMBINE
+ABORTBUTTON
+CANABORT
+SHEET
+- (void)completeSaveFinished { starts++; }
+- (void)endScriptTypesetRunRefusedForAnnotations:(BOOL)refused { }
+- (BOOL)experimentHasKeyWindow { return experimentKey; }
 KEEP
 CHANGED
 ENCODE
@@ -339,6 +383,21 @@ int main(int argc, char **argv) { @autoreleasepool {
         writeLog(@"This is TeX\n日本語\n"); [next showLogInConsole];
         check([next->outputText.string isEqual:@"This is TeX\n日本語\n"] && [next->outputWindow.title isEqual:@"a.log console"], @"a log file written meanwhile is shown, and the title says so");
         check(!next.button.enabled && ![next canGotoError], @"Goto Error is disabled, the button and the menu item");
+        check(!next.abortButton.enabled && next.trashButton.enabled && ![next canAbort], @"Abort is disabled, the button and the menu item, and Trash Aux Files is not");
+        next->experimentKey = YES; check([next canAbort], @"Abort Typesetting stays enabled in the Experiment panels"); next->experimentKey = NO;
+        next->typesetRequest = 1; check([next canAbort], @"and while a Typeset waits for the save");
+        next->abortedTypesetRequest = 1; check(![next canAbort], @"until it is stopped");
+        next->typesetRequest = 2; next->savedTypesetRequest = 2; check(![next canAbort], @"a request that ended without starting, as when the save failed, leaves nothing to stop");
+        next->askingTypesetRequest = 2; check([next canAbort], @"the question about -shell-escape is up: it can be stopped");
+        [next sheetDidEnd:nil returnCode:NSAlertOtherReturn contextInfo:(void *)2]; check(![next canAbort] && next->starts == 0, @"the question was cancelled: nothing to stop");
+        next->askingTypesetRequest = 2; next->abortedTypesetRequest = 2; check(![next canAbort], @"nor once it is stopped with the question up");
+        gCombined = YES; [next updateConsoleAbortTrash:nil];
+        check(next.abortButton.action == @selector(abortAndTrashAUXFiles:) && next.abortButton.enabled, @"the one button that also trashes the files is enabled");
+        [next showLogInConsole]; check(next.abortButton.enabled, @"also when the log file is shown again");
+        gCombined = NO; [next updateConsoleAbortTrash:nil];
+        check(next.abortButton.action == @selector(abort:) && !next.abortButton.enabled, @"as two buttons again, Abort is disabled");
+        [next showConsoleTitleForPath:[folder stringByAppendingPathComponent:@"a.pdf"]];
+        check(next.abortButton.enabled && [next canAbort], @"typesetting begins: Abort is enabled"); [next showLogInConsole];
         next->showFullPath = YES; [next refreshConsoleTitle];
         check([next->outputWindow.title isEqual:[logPath stringByAppendingString:@" console"]], @"the title says so also with the full path");
         next->showFullPath = NO; [next refreshConsoleTitle];
@@ -481,7 +540,7 @@ int main(int argc, char **argv) { @autoreleasepool {
 '''
 for placeholder, key in {'WAIT': 'wait', 'CLASSMETHOD': 'class', 'WINENCODE': 'winencode', 'WINRESTORE': 'winrestore', 'KEEP': 'keep', 'CHANGED': 'changed',
                          'ENCODE': 'encode', 'RESTORE': 'restore', 'GIVEN': 'given', 'TITLE': 'title', 'REFRESH': 'refresh',
-                         'REPLACE': 'replace', 'LOG': 'log', 'CAN': 'can', 'ERRORDOCUMENT': 'errors', 'RECORD': 'record', 'TAKE': 'take', 'STATE': 'state'}.items():
+                         'REPLACE': 'replace', 'LOG': 'log', 'CAN': 'can', 'COMBINE': 'combine', 'ABORTBUTTON': 'abortbutton', 'CANABORT': 'canabort', 'SHEET': 'sheet', 'ERRORDOCUMENT': 'errors', 'RECORD': 'record', 'TAKE': 'take', 'STATE': 'state'}.items():
     assert program.count('\n' + placeholder + '\n') == 1, placeholder
     program = program.replace('\n' + placeholder + '\n', '\n' + parts[key] + '\n')
 program = program.replace('\nHELPERS\n', '\n' + helpers + '\n')

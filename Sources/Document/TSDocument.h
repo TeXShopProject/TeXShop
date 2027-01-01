@@ -381,6 +381,8 @@ enum RootCommand
     NSUInteger  typesetRequest;
     NSUInteger  savedTypesetRequest;
     NSUInteger  abortedTypesetRequest;
+    // The request whose question about -shell-escape is up.
+    NSUInteger  askingTypesetRequest;
     BOOL        typesetRequestFromAlternate;
     // plain TeX, LaTeX or MetaPost chosen by name in the Typeset menu: the next request runs that
     // engine, whatever a % !TEX TS-program line says.
@@ -1397,6 +1399,9 @@ void TSAnnotationGuardUseUI(id<TSAnnotationGuardUI> ui);
 - (void)showLogInConsole;
 // NO while the console shown for this file, here or in its root, shows the log file.
 - (BOOL)canGotoError;
+- (void)updateConsoleAbortEnabled;
+// NO while the console shows the log file and nothing here can be stopped.
+- (BOOL)canAbort;
 - (void)recordShownConsoleDocument:(TSDocument *)document;
 - (void)takeRestoredConsoleDocument;
 - (void)consoleStateChanged;

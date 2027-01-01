@@ -1630,6 +1630,7 @@ static void TSDocumentLetGo(void *context)
 {
     NSString *title = NSLocalizedString(@"Abort & Trash Aux Files", @"Console: the one button that aborts typesetting and trashes the auxiliary files, chosen in Settings › Console");
     TSSetConsoleAbortTrashCombined(outputWindow, [SUD boolForKey:ConsoleAbortTrashesAuxFilesKey], title, @selector(abort:), @selector(trashAUXFiles:), @selector(abortAndTrashAUXFiles:));
+    [self updateConsoleAbortEnabled];
 }
 
 // The console's one button: stops the typesetting of this document, of the roots typesetting for it and of the
@@ -7866,6 +7867,8 @@ static NSInteger TSFindMatchingBrace(NSString *text, NSInteger origin, unichar b
         return [self canSharePreview];
     if (anItem.action == @selector(doError:) && ! [self canGotoError])
         return NO;
+    if (anItem.action == @selector(abort:) && ! [self canAbort])
+        return NO;
     if (anItem.action == @selector(showInFinder:))
         return [self sourceWindowIsKey] && [self canShowFilesInFinder: TSFinderFilesSource];
     // Window › Use One Window, checked while the source and the Preview are in one window.
@@ -9802,6 +9805,7 @@ static BOOL TSIllustratorComponentsHold(NSArray<NSString *> *outer, NSArray<NSSt
 	self.consoleTitlePath = path;
 	[self refreshConsoleTitle];
 	TSSetConsoleButtonEnabled(outputWindow, @selector(doError:), ! TSConsolePathIsLog(path));
+	[self updateConsoleAbortEnabled];
 }
 
 - (void) refreshConsoleTitle

@@ -83,7 +83,7 @@ static void RecordSheet(id delegate, SEL selector, void *info)
     NSString *_typesetRequestEngineTitle;
     NSString *_typesetContinuedEngineTitle;
     NSInteger tempEngine, whichEngine, errorNumber, whichError, numberingCorrection;
-    NSUInteger typesetRequest, savedTypesetRequest, abortedTypesetRequest;
+    NSUInteger typesetRequest, savedTypesetRequest, abortedTypesetRequest, askingTypesetRequest;
     BOOL typesetRequestFromAlternate, warningGiven, omitShellEscape, withLatex, lastAlternate, lastOneEngine;
     NSInteger theScript;
     id outputText, textWindow;
@@ -292,9 +292,9 @@ int main(int argc, char **argv) { @autoreleasepool {
         [events removeAllObjects];
         [p doJob:LatexEngine withError:NO runContinuously:NO];
         Finish(p, 0);
-        REQUIRE(Started() == 0 && sheets.count == 1);
+        REQUIRE(Started() == 0 && sheets.count == 1 && p->askingTypesetRequest == p->typesetRequest);
         Answer(0, NSAlertDefaultReturn);
-        REQUIRE(Started() == 1);
+        REQUIRE(Started() == 1 && p->askingTypesetRequest == 0);
         p->warningGiven = NO;
         [events removeAllObjects];
         [p doJob:LatexEngine withError:NO runContinuously:NO];
@@ -310,7 +310,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         Finish(p, 0);
         REQUIRE(sheets.count == 2);
         Answer(0, NSAlertAlternateReturn);
-        REQUIRE(Started() == 0);
+        REQUIRE(Started() == 0 && p->askingTypesetRequest == p->typesetRequest);
         Answer(0, NSAlertDefaultReturn);
         REQUIRE(Started() == 1);
         [SUD setBool:NO forKey:WarnForShellEscapeKey];

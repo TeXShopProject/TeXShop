@@ -150,6 +150,13 @@
 	[self.myDocument doChooseMethod: sender];
 }
 
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+	if (item.action == @selector(abort:))
+		return [self.myDocument canAbort];
+	return [super validateMenuItem: item];
+}
+
 - (void) abort: sender
 {
 	[self.myDocument abort: sender];

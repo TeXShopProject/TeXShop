@@ -104,11 +104,13 @@ static void TSRestoreConsole(NSURL *url, NSInteger triesLeft, void (^completionH
 	[self.myDocument doError: sender];
 }
 
-// Goto Error is disabled with its button, while the console shows the log file.
+// Goto Error and Abort Typesetting are disabled with their buttons, while the console shows the log file.
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
 	if (item.action == @selector(doError:))
 		return [self.myDocument canGotoError];
+	if (item.action == @selector(abort:))
+		return [self.myDocument canAbort];
 	return [super validateMenuItem: item];
 }
 

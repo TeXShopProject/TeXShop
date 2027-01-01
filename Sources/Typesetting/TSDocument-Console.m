@@ -37,6 +37,7 @@
 #import "TSConsoleContents.h"
 #import "TSSpreadCombineJob.h"
 #import "TSWindowTitles.h"
+#import "TSConsoleButtonRow.h"
 
 
 static NSString *const TSShownConsolePathKey = @"TSShownConsolePath";
@@ -374,6 +375,24 @@ static NSString *const TSShownConsoleIsOwn = @".";
 - (BOOL)canGotoError
 {
     return ! TSConsolePathIsLog([self errorDocument].consoleTitlePath);
+}
+
+// The console's Abort is disabled while the console shows the log file, as no typesetting is shown. The one
+// button that also trashes the auxiliary files stays enabled.
+- (void)updateConsoleAbortEnabled
+{
+    TSSetConsoleButtonEnabled(outputWindow, @selector(abort:), ! TSConsolePathIsLog(self.consoleTitlePath));
+    TSSetConsoleButtonEnabled(outputWindow, @selector(abortAndTrashAUXFiles:), YES);
+}
+
+// Abort Typesetting of the menu is disabled then too, except in the Experiment panels and while a Typeset asked
+// for here waits for the save or for the answer about -shell-escape.
+- (BOOL)canAbort
+{
+    if (! TSConsolePathIsLog(self.consoleTitlePath) || [self experimentHasKeyWindow])
+        return YES;
+    return typesetRequest != abortedTypesetRequest &&
+        (typesetRequest != savedTypesetRequest || typesetRequest == askingTypesetRequest);
 }
 
 - (void)recordShownConsoleDocument:(TSDocument *)document

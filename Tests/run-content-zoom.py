@@ -194,6 +194,7 @@ typedef NS_ENUM(NSInteger, TSFinderFiles) { TSFinderFilesSource, TSFinderFilesPr
 - (BOOL)fullSplitFocusIsInPreview;
 - (id)pdfKitWindow;
 - (BOOL)canGotoError;
+- (BOOL)canAbort;
 @end
 // The Preview window, whose part in use a magnification typed in the single window's toolbar sets (#101).
 @interface TestPreviewWindow : NSWindow
@@ -236,6 +237,7 @@ VIEWMETHODS
 @end
 @implementation TestDocument
 - (BOOL)canGotoError { return YES; }
+- (BOOL)canAbort { return YES; }
 - (BOOL)validateAnnotationBarItem:(NSMenuItem *)item { return YES; }
 - (BOOL)isPreviewPageBoxAction:(SEL)action { return NO; }
 - (BOOL)canShowFilesInFinder:(TSFinderFiles)files { return YES; }
