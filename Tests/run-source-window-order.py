@@ -17,8 +17,7 @@ functions = '\n'.join(fragment(delegate, s) for s in ('static BOOL TSIsOpenSourc
 methods = '\n'.join(fragment(delegate, s) for s in ('- (void)bringSourceWindowForwardByStep:', '- (IBAction)nextTeXWindow:', '- (IBAction)previousTeXWindow:'))
 front = fragment(rootfile, '- (void)bringSourceWindowFront')
 opening = rootfile[rootfile.rindex('} else if (task == RootForOpening) {'):]
-opening = opening[:opening.index('} else if (task == RootForSwitchWindow)')]
-assert '[self performSelector:@selector(bringSourceWindowFront) withObject:nil afterDelay:0];' in opening, 'the file that opens its root comes back to the front'
+opening = opening[opening.index('{') + 1:opening.index('} else if (task == RootForSwitchWindow)')]
 
 MUTATIONS = {
     'no-wrap': ('distance <= count; distance++) {', 'distance <= count && start + step * distance >= 0 && start + step * distance < count; distance++) {'),
@@ -31,25 +30,31 @@ MUTATIONS = {
     'panel-place': ('[NSApp mainWindow] : key', 'key : key'),
     'chapter-combined': ('useFullSplitWindow ? fullSplitWindow : textWindow', 'textWindow'),
     'chapter-hidden': ('if (window.isVisible)', 'if (YES)'),
+    'root-setting-reversed': ('if([SUD boolForKey:MiniaturizeRootFileKey])', 'if(![SUD boolForKey:MiniaturizeRootFileKey])'),
+    'chapter-stays-behind': ('[self performSelector:@selector(bringSourceWindowFront) withObject:nil afterDelay:0];', ';'),
 }
 mutation = sys.argv[1].replace('--mutation=', '') if len(sys.argv) > 1 else ''
-production = functions + '\n//SPLIT\n' + methods + '\n//SPLIT\n' + front
+production = functions + '\n//SPLIT\n' + methods + '\n//SPLIT\n' + front + '\n//SPLIT\n' + opening
 if mutation:
     if mutation not in MUTATIONS:
         raise SystemExit('unknown mutation ' + mutation)
     production = replace_counted(production, *MUTATIONS[mutation], mutation)
 production = production.replace('[NSApp keyWindow]', 'gKey').replace('[NSApp mainWindow]', 'gMain').replace('[NSApp windowsMenu]', 'gMenu')
-functions, methods, front = production.split('\n//SPLIT\n')
+functions, methods, front, opening = production.split('\n//SPLIT\n')
 
 program = r'''
 #import <Cocoa/Cocoa.h>
 static NSWindow *gKey, *gMain; static NSMenu *gMenu;
 @interface TSDocument : NSObject { @public NSWindow *textWindow, *fullSplitWindow; }
-@property BOOL useFullSplitWindow; - (void)bringSourceWindowFront; @end
-@interface Window : NSWindow @property BOOL shown; @end
+@property BOOL useFullSplitWindow; - (void)bringSourceWindowFront; - (void)openedRoot:(TSDocument *)obj; - (NSWindow *)textWindow; @end
+@interface Settings : NSObject @property BOOL minimizes; @end
+@implementation Settings - (BOOL)boolForKey:(NSString *)key { return [key isEqual:@"MiniaturizeRootFile"] && self.minimizes; } @end
+static Settings *SUD; static NSString *const MiniaturizeRootFileKey = @"MiniaturizeRootFile";
+@interface Window : NSWindow @property BOOL shown; @property int minimized; @end
 @implementation Window
 - (void)makeKeyAndOrderFront:(id)sender { gKey = gMain = self; }
 - (BOOL)isVisible { return self.shown; }
+- (void)miniaturize:(id)sender { self.minimized++; }
 @end
 @interface TSTextEditorWindow : Window @property BOOL wasClosed; @property (strong) TSDocument *myDocument; @end
 @implementation TSTextEditorWindow @end
@@ -57,6 +62,10 @@ static NSWindow *gKey, *gMain; static NSMenu *gMenu;
 @implementation TSFullSplitWindow @end
 @implementation TSDocument
 @synthesize useFullSplitWindow;
+- (NSWindow *)textWindow { return textWindow; }
+- (void)openedRoot:(TSDocument *)obj {
+OPENING
+}
 FRONT
 @end
 FUNCTIONS
@@ -106,9 +115,17 @@ int main(void) { @autoreleasepool {
     gKey = c; [chapter bringSourceWindowFront]; check(gKey == a, @"the chapter comes back");
     chapter.useFullSplitWindow = YES; gKey = c; [chapter bringSourceWindowFront]; check(gKey == b, @"the chapter in one window comes back");
     b.shown = NO; gKey = c; [chapter bringSourceWindowFront]; check(gKey == c, @"a window not shown is not brought up");
+    // What follows once the root has opened: it is minimized, or the chapter comes back, by the setting.
+    for (NSNumber *minimizes in @[@NO, @YES]) {
+        TSTextEditorWindow *rootWindow = make(TSTextEditorWindow.class, @"root"); TSDocument *book = rootWindow.myDocument; book->textWindow = rootWindow;
+        SUD = [Settings new]; SUD.minimizes = minimizes.boolValue; chapter.useFullSplitWindow = NO; gKey = rootWindow;
+        [chapter openedRoot:book]; check(gKey == rootWindow && !rootWindow.minimized, @"nothing happens before the root has come up");
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+        check(rootWindow.minimized == minimizes.intValue && gKey == (minimizes.boolValue ? rootWindow : a), [NSString stringWithFormat:@"after the root has opened, with Miniaturize Root File %@", minimizes.boolValue ? @"on" : @"off"]);
+    }
     if (!failures) puts("PASS"); return failures != 0;
 } }
-'''.replace('FRONT', front).replace('FUNCTIONS', functions).replace('METHODS', methods)
+'''.replace('OPENING', opening).replace('FRONT', front).replace('FUNCTIONS', functions).replace('METHODS', methods)
 with tempfile.TemporaryDirectory() as folder:
     source = Path(folder) / 'probe.m'
     source.write_text(program)
