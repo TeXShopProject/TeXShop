@@ -684,7 +684,7 @@ Going to a result is a step in the history, so Back returns to where you were. A
 
 {\bf Startup and Quit} \mnu{When Nothing Else Is Open} chooses what TeXShop does when it starts without a document to open, or when you click its Dock icon while no window is open: \mnu{Create New Document}, \mnu{Show Open Dialog} or \mnu{Do Nothing}. \mnu{Windows When Quitting} chooses what happens to the open windows when you quit TeXShop. \mnu{Use System Setting} follows ``Close windows when quitting an application'' in System Settings \To\ Desktop \& Dock; the menu item says which way that setting is now. \mnu{Keep and Reopen at Next Launch} keeps the windows, and they open again the next time TeXShop starts; \mnu{Close} closes them. Quitting with \optkey-\cmdkey-Q does the other. A new choice takes effect the next time TeXShop starts. When the hidden setting \texttt{RestoreWindows} is off, windows are never reopened and the menu is dimmed (\cref{sec:HiddenWindowsSaving}).
 
-{\bf Windows} \mnu{Source and Preview} chooses whether new documents open in separate source and Preview windows or in one window. \mnu{Configure for External Editor} is for writing the source in another editor: opening a source file then shows only its preview. See \cref{ExternalEditorChapter}. \mnu{Source position in the combined window} puts the source on the left or the right of that window. For an open document, use \mnu{Use One Window} in the \mnu{Window} menu, which turns the one window on and off. \mnu{Open New Windows as Tabs} is Never, Automatically or Always. See \cref{WindowsChapter}.
+{\bf Windows} \mnu{Source and Preview} chooses whether new documents open in separate source and Preview windows or in one window. \mnu{Configure for External Editor} is for writing the source in another editor: opening a source file then shows only its preview. See \cref{ExternalEditorChapter}. \mnu{Source position in the combined window} puts the source on the left or the right of that window. For an open document, use \mnu{Use One Window} in the \mnu{Window} menu, which turns the one window on and off. \mnu{Open New Windows as Tabs} chooses when new windows open as tabs: \mnu{Never}, \mnu{Use System Setting} or \mnu{Always}. See \cref{WindowsChapter}.
 
 {\bf When a Document Opens} \mnu{Show full path in window titles} chooses whether the titles of a document's windows show the full path of its file instead of its name. The \mnu{FullPath} item of the toolbar changes this for the active document while it is open (\cref{FindingDiskVersionSection}).
 
@@ -3507,7 +3507,7 @@ it when you are done with it. \cref{ConsoleSection} explains when it appears.
 
 TeXShop windows can be gathered as tabs of one window, as in other macOS applications. \mnu{Open New Windows as Tabs}
 in the \mnu{Windows} group of the \mnu{General} category of Settings chooses when this happens: \mnu{Never},
-\mnu{Always}, or \mnu{Automatically}, which follows the macOS setting for preferring tabs when opening documents.
+\mnu{Always}, or \mnu{Use System Setting}, which follows ``Prefer tabs when opening documents'' in System Settings \To\ Desktop \& Dock.
 
 With \mnu{Always} and separate windows, each document you open adds a tab to the source window and a tab to the
 Preview window, so two windows hold all open documents, including the files of projects with a root file. Consoles
