@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSHelpCopies.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 static NSURL *TSHelpCopiesFolder(void)
 {
@@ -10,26 +11,34 @@ static NSURL *TSHelpCopiesFolder(void)
     return [[caches URLByAppendingPathComponent:identifier isDirectory:YES] URLByAppendingPathComponent:@"Help" isDirectory:YES];
 }
 
-// The path of a file with the links of the folder it is in followed, also when the file itself is not there.
-static NSString *TSHelpPathInRealFolder(NSString *path)
+// The path with every link followed, in the order of the path as the file system does it; nil when nothing is there.
+static NSString *_Nullable TSHelpRealPath(NSString *path)
 {
-    NSString *standard = path.stringByStandardizingPath;
-    return [standard.stringByDeletingLastPathComponent.stringByResolvingSymlinksInPath
-            stringByAppendingPathComponent:standard.lastPathComponent];
+    char *real = path.length ? realpath(path.fileSystemRepresentation, NULL) : NULL;
+    NSString *result = real ? [NSFileManager.defaultManager stringWithFileSystemRepresentation:real length:strlen(real)] : nil;
+    free(real);
+    return result;
 }
 
-// The path of a file below a folder, nil when it is not in it. Volumes may ignore case, so names that differ only in
+// The path of a file below a folder, empty for the folder itself, nil when it is not in it. Links of the folders are
+// followed, and with followsFile also the file when it is a link. Volumes may ignore case, so names that differ only in
 // case count as the same.
-static NSString *TSHelpPathBelow(NSURL *folder, NSString *path)
+static NSString *_Nullable TSHelpPathBelow(NSURL *folder, NSString *path, BOOL followsFile)
 {
     NSString *root = folder.path;
     if (root == nil)
         return nil;
-    for (NSArray<NSString *> *pair in @[@[root.stringByStandardizingPath, path.stringByStandardizingPath],
-                                       @[root.stringByResolvingSymlinksInPath, TSHelpPathInRealFolder(path)],
-                                       @[root.stringByResolvingSymlinksInPath, path.stringByResolvingSymlinksInPath]]) {
+    NSString *realRoot = TSHelpRealPath(root) ?: root;
+    NSString *realFolder = TSHelpRealPath(path.stringByDeletingLastPathComponent);
+    NSMutableArray<NSArray<NSString *> *> *pairs = [NSMutableArray arrayWithObject:@[root.stringByStandardizingPath, path.stringByStandardizingPath]];
+    if (realFolder)
+        [pairs addObject:@[realRoot, [realFolder stringByAppendingPathComponent:path.lastPathComponent]]];
+    NSString *realFile = followsFile ? TSHelpRealPath(path) : nil;
+    if (realFile)
+        [pairs addObject:@[realRoot, realFile]];
+    for (NSArray<NSString *> *pair in pairs) {
         NSArray<NSString *> *above = pair[0].pathComponents, *below = pair[1].pathComponents;
-        if (below.count <= above.count)
+        if (below.count < above.count)
             continue;
         NSRange first = NSMakeRange(0, above.count);
         NSString *start = [NSString pathWithComponents:[below subarrayWithRange:first]];
@@ -39,21 +48,31 @@ static NSString *TSHelpPathBelow(NSURL *folder, NSString *path)
     return nil;
 }
 
+// Whether the folder of a copy is the real one, and not a link in the Caches folder that leads elsewhere.
+static BOOL TSHelpIsRealFolder(NSString *folder)
+{
+    NSURL *copies = TSHelpCopiesFolder();
+    NSString *caches = copies.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent.path;
+    NSString *below = [folder substringFromIndex:caches.length];
+    NSString *real = TSHelpRealPath(folder), *expected = [TSHelpRealPath(caches) stringByAppendingPathComponent:below];
+    return real && expected && [real compare:expected options:NSCaseInsensitiveSearch] == NSOrderedSame;
+}
+
 NSURL *TSHelpCopyOfFile(NSString *path)
 {
     NSURL *resources = NSBundle.mainBundle.resourceURL;
-    NSString *below = resources ? TSHelpPathBelow(resources, path) : nil;
-    NSURL *copy = below ? [TSHelpCopiesFolder() URLByAppendingPathComponent:below isDirectory:NO] : nil;
+    NSString *below = resources ? TSHelpPathBelow(resources, path, NO) : nil;
+    NSURL *copy = [below.pathExtension.lowercaseString isEqualToString:@"pdf"] ? [TSHelpCopiesFolder() URLByAppendingPathComponent:below isDirectory:NO] : nil;
     NSString *place = copy.path;
     if (place == nil)
         return nil;
     NSFileManager *files = NSFileManager.defaultManager;
+    NSString *folder = place.stringByDeletingLastPathComponent;
+    if (![files createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL] || !TSHelpIsRealFolder(folder))
+        return nil;
     // A link in the place of the copy is not followed, and counts as another file.
     if ([files contentsEqualAtPath:path andPath:place])
         return copy;
-    NSString *folder = place.stringByDeletingLastPathComponent;
-    if (![files createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL])
-        return nil;
     // Made beside its place and then put there, so that an interrupted copy is never opened.
     NSString *made = [folder stringByAppendingPathComponent:[@"." stringByAppendingString:NSUUID.UUID.UUIDString]];
     if ([files copyItemAtPath:path toPath:made error:NULL] &&
@@ -69,15 +88,16 @@ NSURL *TSHelpURLToRestore(NSURL *url)
     if (!url.isFileURL || path == nil)
         return url;
     NSURL *resources = NSBundle.mainBundle.resourceURL;
-    NSString *below = TSHelpPathBelow(TSHelpCopiesFolder(), path);
-    NSString *bundled = below ? [resources URLByAppendingPathComponent:below isDirectory:NO].path : path;
-    if (bundled == nil || ![NSFileManager.defaultManager fileExistsAtPath:bundled])
+    NSString *below = TSHelpPathBelow(TSHelpCopiesFolder(), path, NO) ?: (resources ? TSHelpPathBelow(resources, path, NO) : nil);
+    NSURL *bundled = [below.pathExtension.lowercaseString isEqualToString:@"pdf"] ? [resources URLByAppendingPathComponent:below isDirectory:NO] : nil;
+    NSString *bundledPath = bundled.path;
+    if (bundledPath == nil || ![NSFileManager.defaultManager fileExistsAtPath:bundledPath])
         return url;
-    return TSHelpCopyOfFile(bundled) ?: url;
+    return TSHelpCopyOfFile(bundledPath) ?: bundled;
 }
 
 BOOL TSHelpHoldsURL(NSURL *url)
 {
     NSString *path = url.isFileURL ? url.path : nil;
-    return path != nil && (TSHelpPathBelow(NSBundle.mainBundle.bundleURL, path) != nil || TSHelpPathBelow(TSHelpCopiesFolder(), path) != nil);
+    return path != nil && (TSHelpPathBelow(NSBundle.mainBundle.bundleURL, path, YES) != nil || TSHelpPathBelow(TSHelpCopiesFolder(), path, YES) != nil);
 }

@@ -9,7 +9,8 @@ stand-in PDFs in its Resources and a home folder of its own. Checks:
 - a copy that differs (of another version, changed or cut short) is replaced; one that is the same is left alone;
 - PDFs of the same name in different folders have copies of their own;
 - a PDF whose copy is shown brings that window to the front, without another copy;
-- without room for a copy, the PDF inside the application is opened; a link at the place is not followed;
+- without room for a copy, the PDF inside the application is opened, also at a relaunch; links at the place
+  of a copy or of its folder are not followed;
 - a window kept at the last quit opens the copy, made again when it is missing, also when the PDF inside
   the application was kept; other files stay as they are;
 - annotations and combined spreads are saved to the document folder by default and never inside the
@@ -38,23 +39,29 @@ MUTATIONS = {
     'no-fallback': ('myURL = TSHelpCopyOfFile(fileName) ?: [NSURL fileURLWithPath: fileName];', 'myURL = TSHelpCopyOfFile(fileName);'),
     'new-name-each-time': ('[TSHelpCopiesFolder() URLByAppendingPathComponent:below isDirectory:NO]',
                            '[[TSHelpCopiesFolder() URLByAppendingPathComponent:NSUUID.UUID.UUIDString] URLByAppendingPathComponent:below isDirectory:NO]'),
-    'one-folder': ('NSURL *copy = below ? [TSHelpCopiesFolder() URLByAppendingPathComponent:below ', 'NSURL *copy = below ? [TSHelpCopiesFolder() URLByAppendingPathComponent:below.lastPathComponent '),
+    'one-folder': ('? [TSHelpCopiesFolder() URLByAppendingPathComponent:below ', '? [TSHelpCopiesFolder() URLByAppendingPathComponent:below.lastPathComponent '),
     'old-copy-kept': ('if ([files contentsEqualAtPath:path andPath:place])', 'if ([files fileExistsAtPath:place])'),
     'always-copied': ('if ([files contentsEqualAtPath:path andPath:place])', 'if (NO)'),
     'moved-into-place': ('[files copyItemAtPath:path toPath:made error:NULL]', '[files moveItemAtPath:path toPath:made error:NULL]'),
     'leftover': ('    [files removeItemAtPath:made error:NULL];\n', ''),
     'restore-as-kept': ('    url = TSHelpURLToRestore(url);\n', ''),
-    'restore-only-originals': ('NSString *bundled = below ? [resources', 'NSString *bundled = below ? nil : NO ? [resources'),
+    'restore-only-originals': ('NSString *below = TSHelpPathBelow(TSHelpCopiesFolder(), path, NO) ?: ', 'NSString *below = '),
     'annotations-beside': ('if (path && TSHelpHoldsURL([NSURL fileURLWithPath:path]))', 'if (NO)'),
     'annotations-anywhere': ('    if (TSHelpHoldsURL(url))\n        return YES;\n', ''),
-    'last-folder': ('        !TSHelpHoldsURL([folder URLByAppendingPathComponent:@"PDF.pdf"]) ? folder : nil;', '        YES ? folder : nil;'),
-    'spreads-beside': (' && !TSHelpHoldsURL([folder URLByAppendingPathComponent:@"PDF.pdf"]))\n        return folder;', ')\n        return folder;'),
+    'last-folder': ('        !TSHelpHoldsURL(folder) ? folder : nil;', '        YES ? folder : nil;'),
+    'spreads-beside': (' && !TSHelpHoldsURL(folder))\n        return folder;', ')\n        return folder;'),
     'spreads-anywhere': ('TSHelpHoldsURL(url) || [TSDocument', '[TSDocument'),
-    'application-open': ('TSHelpPathBelow(NSBundle.mainBundle.bundleURL, path) != nil || ', ''),
-    'copies-open': (' || TSHelpPathBelow(TSHelpCopiesFolder(), path) != nil', ''),
-    'links-not-followed': ('TSHelpPathInRealFolder(path)],', 'path.stringByStandardizingPath],'),
-    'file-link-not-followed': ('@[root.stringByResolvingSymlinksInPath, path.stringByResolvingSymlinksInPath]]', '@[root, path]]'),
+    'application-open': ('TSHelpPathBelow(NSBundle.mainBundle.bundleURL, path, YES) != nil || ', ''),
+    'copies-open': (' || TSHelpPathBelow(TSHelpCopiesFolder(), path, YES) != nil', ''),
+    'links-not-followed': ('    if (realFolder)\n', '    if (NO)\n'),
+    'file-link-not-followed': ('    if (realFile)\n', '    if (NO)\n'),
     'name-prefix': ('if ([start compare:', 'if ([path.stringByStandardizingPath hasPrefix:root]) return path.lastPathComponent;\n        if ([start compare:'),
+    'folder-link-followed': (' || !TSHelpIsRealFolder(folder))', ')'),
+    'dots-before-links': ('TSHelpRealPath(path.stringByDeletingLastPathComponent)', 'TSHelpRealPath(path.stringByStandardizingPath.stringByDeletingLastPathComponent)'),
+    'restore-without-room': ('return TSHelpCopyOfFile(bundledPath) ?: bundled;', 'return TSHelpCopyOfFile(bundledPath) ?: url;'),
+    'restore-link-as-copy': ('(resources ? TSHelpPathBelow(resources, path, NO) : nil)', '(resources ? TSHelpPathBelow(resources, path, YES) : nil)'),
+    'restore-images': ('NSURL *bundled = [below.pathExtension.lowercaseString isEqualToString:@"pdf"] ?', 'NSURL *bundled = below ?'),
+    'original-shown-not-found': (' ?: [myController documentForURL: [NSURL fileURLWithPath: fileName]]', ''),
 }
 
 PROGRAM = r'''
@@ -206,10 +213,30 @@ int main(void)
     // No room for a copy.
     [files removeItemAtPath:folder error:NULL]; Write(folder, @"a file in the way");
     CHECK([Open(manual) isEqualToString:manual], "without a copy, the PDF is opened all the same");
-    [documents.documents removeAllObjects]; [files removeItemAtPath:folder error:NULL];
+    [files removeItemAtPath:folder error:NULL];
+    CHECK(Open(manual) == nil && documents.documents.count == 1 && documents.documents.firstObject.pdfKitWindow.fronts == 1, "the PDF opened without a copy comes to the front once there is room");
+    [documents.documents removeAllObjects]; [files removeItemAtPath:folder error:NULL]; Write(folder, @"a file in the way");
+    CHECK([Restore(copy).stringByResolvingSymlinksInPath isEqualToString:manual] && [Restore(manual).stringByResolvingSymlinksInPath isEqualToString:manual], "nor is a window lost at a relaunch without room");
+    [files removeItemAtPath:folder error:NULL];
     [files createDirectoryAtPath:[copy stringByAppendingPathComponent:@"x"] withIntermediateDirectories:YES attributes:nil error:NULL];
     CHECK([Open(manual) isEqualToString:manual] && [files contentsOfDirectoryAtPath:copy.stringByDeletingLastPathComponent error:NULL].count == 1, "nothing is left of a copy that failed");
     [documents.documents removeAllObjects]; [files removeItemAtPath:folder error:NULL];
+
+    // A folder of the copies that is a link, to files of the user or to those inside the application.
+    NSString *outside = [home stringByAppendingPathComponent:@"Outside"], *own = [outside stringByAppendingPathComponent:@"Manual.pdf"];
+    Write(own, @"the user's");
+    [files createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL];
+    for (NSString *target in @[outside, manual.stringByDeletingLastPathComponent]) {
+        [files createSymbolicLinkAtPath:copy.stringByDeletingLastPathComponent withDestinationPath:target error:NULL];
+        CHECK([Open(manual) isEqualToString:manual] && [Text(own) isEqualToString:@"the user's"] && [Text(manual) isEqualToString:@"manual 3"], "a folder that is a link is not used");
+        [documents.documents removeAllObjects]; [files removeItemAtPath:copy.stringByDeletingLastPathComponent error:NULL];
+    }
+    [files removeItemAtPath:folder error:NULL];
+
+    // Restored as they are: a link of the user to the PDF, and an image.
+    NSString *ownLink = [home stringByAppendingPathComponent:@"Own.pdf"], *image = [resources stringByAppendingPathComponent:@"icon.png"];
+    [files createSymbolicLinkAtPath:ownLink withDestinationPath:manual error:NULL]; Write(image, @"image");
+    CHECK([Restore(ownLink) isEqualToString:ownLink] && [Restore(image) isEqualToString:image] && ![files fileExistsAtPath:folder], "other files are restored as they are");
 
     // Where annotations and combined spreads are saved.
     NSString *papers = [home stringByAppendingPathComponent:@"Documents"];
@@ -227,9 +254,12 @@ int main(void)
     NSString *link = [home stringByAppendingPathComponent:@"Inside"], *fileLink = [home stringByAppendingPathComponent:@"Link.pdf"];
     [files createSymbolicLinkAtPath:link withDestinationPath:resources error:NULL];
     [files createSymbolicLinkAtPath:fileLink withDestinationPath:manual error:NULL];
+    NSString *deepLink = [home stringByAppendingPathComponent:@"Deep"];
+    [files createSymbolicLinkAtPath:deepLink withDestinationPath:manual.stringByDeletingLastPathComponent error:NULL];
     NSString *application = NSBundle.mainBundle.bundlePath.stringByResolvingSymlinksInPath;
     NSArray<NSString *> *refused = @[manual, [resources stringByAppendingPathComponent:@"Base.lproj/New.pdf"], [application stringByAppendingPathComponent:@"New.pdf"],
-        copy, [folder stringByAppendingPathComponent:@"New.pdf"], [link stringByAppendingPathComponent:@"New.pdf"], fileLink];
+        copy, [folder stringByAppendingPathComponent:@"New.pdf"], [link stringByAppendingPathComponent:@"New.pdf"], fileLink,
+        [deepLink stringByAppendingPathComponent:@"../New.pdf"]];
     for (NSString *path in refused) {
         NSURL *url = [NSURL fileURLWithPath:path];
         d.isSpreadCombineResult = NO;

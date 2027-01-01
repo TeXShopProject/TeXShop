@@ -106,7 +106,7 @@ static NSMapTable<NSString *, TSDocument *> *TSSpreadCombineLastDocuments(void)
     BOOL isFolder = NO;
     NSString *folderPath = folder.path;
     if (folderPath && [NSFileManager.defaultManager fileExistsAtPath:folderPath isDirectory:&isFolder] && isFolder &&
-        [NSFileManager.defaultManager isWritableFileAtPath:folderPath] && !TSHelpHoldsURL([folder URLByAppendingPathComponent:@"PDF.pdf"]))
+        [NSFileManager.defaultManager isWritableFileAtPath:folderPath] && !TSHelpHoldsURL(folder))
         return folder;
     return [NSFileManager.defaultManager URLForDirectory:NSDocumentDirectory inDomain:NSUserDomainMask appropriateForURL:nil create:NO error:NULL];
 }

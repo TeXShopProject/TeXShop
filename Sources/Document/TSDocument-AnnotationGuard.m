@@ -182,7 +182,7 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     return path && [NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isFolder] && isFolder &&
         [NSFileManager.defaultManager isWritableFileAtPath:path] && !TSSpreadCombineURLIsTemporary(folder) &&
         !TSSpreadCombineURLIsTemporary([folder URLByAppendingPathComponent:@"PDF.pdf"]) &&
-        !TSHelpHoldsURL([folder URLByAppendingPathComponent:@"PDF.pdf"]) ? folder : nil;
+        !TSHelpHoldsURL(folder) ? folder : nil;
 }
 
 @implementation TSDocument (AnnotationGuard)
