@@ -3,27 +3,26 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <item>
-      <title>TeXShop 6.02 beta-8</title>
-      <pubDate>Fri, 01 Jan 2027 07:49:18 +0000</pubDate>
-      <sparkle:version>5122</sparkle:version>
-      <sparkle:shortVersionString>6.02 beta-8</sparkle:shortVersionString>
+      <title>TeXShop 6.02 beta-9</title>
+      <pubDate>Fri, 01 Jan 2027 14:16:35 +0000</pubDate>
+      <sparkle:version>5135</sparkle:version>
+      <sparkle:shortVersionString>6.02 beta-9</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <sparkle:channel>prerelease</sparkle:channel>
-      <description xml:lang="en" sparkle:format="markdown">This is the eighth **beta** of TeXShop 6.02, for testing before the release. TeXShop 6.01 remains the current release. Please keep a copy of 6.01 if you depend on TeXShop for daily work.
+      <description xml:lang="en" sparkle:format="markdown">This is the ninth **beta** of TeXShop 6.02, for testing before the release. TeXShop 6.01 remains the current release. Please keep a copy of 6.01 if you depend on TeXShop for daily work.
 
 ## Installation
 
-If you use TeXShop 6.01 or an earlier beta of 6.02 with `Settings › Updates` → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.02-beta.8.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
+If you use TeXShop 6.01 or an earlier beta of 6.02 with `Settings › Updates` → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.02-beta.9.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
 
-## Changes since 6.02 beta 7
+## Changes since 6.02 beta 8
 
-- `Settings › General` now describes how new windows open with the selected choice of `Open New Windows as Tabs`.
-- Fixed an issue where `Window › Next Source Window` and `Window › Previous Source Window` stopped at the last or first window when a PDF was open by itself. They now follow the order of the `Window` menu. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#126](https://github.com/TeXShopProject/TeXShop/issues/126)).
-- Fixed an issue where a PDF opened by itself did not follow `Open New Windows as Tabs` when it was set to `Always`.
+- `Window › Next Source Window` and `Window › Previous Source Window` now skip minimized windows. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#126](https://github.com/TeXShopProject/TeXShop/issues/126)).
+- The `Abort` button is now disabled while the console displays the log file. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#129](https://github.com/TeXShopProject/TeXShop/issues/129)).
 
 See the [release notes](https://texshop.app/release-notes.html#v6.02) for all changes since 6.01.</description>
-      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.8</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.8/TeXShop-6.02-beta.8.zip" length="82153388" type="application/octet-stream" sparkle:edSignature="z+4osueZ+twxGbRY9RkkwDtosDRigkqg9bnEijWEMNkjyNMLLq3lUAEjbzmU+4e972wUpV/T/xwqkRZmRrm6Aw=="></enclosure>
+      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.9</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.9/TeXShop-6.02-beta.9.zip" length="82154978" type="application/octet-stream" sparkle:edSignature="RKMfo1BuaQaqeqRoGmeqIujuicBlDWI7kqlwjP5PPlsfor945kaOkBaYgCzCS3Hi+WRol9xIKiUiDDBn636BDA=="></enclosure>
     </item>
     <item>
       <title>TeXShop 6.01</title>
@@ -611,6 +610,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい設定画面、LaTeX
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: BiQ/eVOX9a50PfZXnOGvGCxln8vSy92weN9O8Jl6wtVJXHq5oix7SCAMW3ahgbQx2qhi9IZ++eQim3A/DTQUAw==
-length: 81495
+edSignature: vMMpE9AsiE7pdr3w/JPGRww15htKScSVG/XCjXb7sIWfN9hQm0Y/yLlo4qHEMxxuFHgPKCl7yVvNfFi9BxgZDA==
+length: 81355
 -->
