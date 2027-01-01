@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Window > Next Source Window and Previous Source Window go through the source windows in the order of the Window menu
 and go on at the other end of the list; from a Preview they begin at its place in the list, and from a panel at the
-place of the main window (#126). A file that opens its root file comes back to the front whatever that order is. The
-production code runs unchanged with stand-ins for the windows; no window is shown.
+place of the main window. Minimized windows are passed over (#126). A file that opens its root file comes back to the
+front whatever that order is. The production code runs unchanged with stand-ins for the windows; no window is shown.
 
 --mutation=NAME undoes one part, and the test must then fail."""
 from pathlib import Path
@@ -26,6 +26,7 @@ MUTATIONS = {
     'closed-source': ('! sourceWindow.wasClosed && ', ''),
     'closed-combined': ('! combinedWindow.wasClosed && ', ''),
     'hidden-source': (' && ! [sourceWindow.myDocument useFullSplitWindow]', ''),
+    'minimized': ('! window.isMiniaturized && ', ''),
     'preview-place': ('(target == current || TSIsOpenSourceWindow(target))', 'TSIsOpenSourceWindow(target)'),
     'panel-place': ('[NSApp mainWindow] : key', 'key : key'),
     'chapter-combined': ('useFullSplitWindow ? fullSplitWindow : textWindow', 'textWindow'),
@@ -50,10 +51,11 @@ static NSWindow *gKey, *gMain; static NSMenu *gMenu;
 @interface Settings : NSObject @property BOOL minimizes; @end
 @implementation Settings - (BOOL)boolForKey:(NSString *)key { return [key isEqual:@"MiniaturizeRootFile"] && self.minimizes; } @end
 static Settings *SUD; static NSString *const MiniaturizeRootFileKey = @"MiniaturizeRootFile";
-@interface Window : NSWindow @property BOOL shown; @property int minimized; @end
+@interface Window : NSWindow @property BOOL shown, inDock; @property int minimized; @end
 @implementation Window
 - (void)makeKeyAndOrderFront:(id)sender { gKey = gMain = self; }
 - (BOOL)isVisible { return self.shown; }
+- (BOOL)isMiniaturized { return self.inDock; }
 - (void)miniaturize:(id)sender { self.minimized++; }
 @end
 @interface TSTextEditorWindow : Window @property BOOL wasClosed; @property (strong) TSDocument *myDocument; @end
@@ -107,6 +109,12 @@ int main(void) { @autoreleasepool {
     list(@[a, closed, hidden, shut, c]); check([walk(a, YES, 2) isEqual:@"c a"], @"windows that are not open are passed over");
     list(@[preview, a]); check([walk(a, YES, 2) isEqual:@"a a"] && [walk(a, NO, 1) isEqual:@"a"], @"the only source stays in front");
     list(@[preview]); gKey = preview; [d nextTeXWindow:nil]; check(gKey == preview, @"nothing happens without a source");
+    // Minimized windows stay in the Dock.
+    list(@[a, b, preview, c]); b.inDock = YES; check([walk(a, YES, 2) isEqual:@"c a"] && [walk(a, NO, 2) isEqual:@"c a"], @"a minimized source is passed over");
+    check([walk(preview, NO, 1) isEqual:@"a"], @"from a Preview, past its minimized source");
+    c.inDock = YES; check([walk(a, YES, 1) isEqual:@"a"] && [walk(a, NO, 1) isEqual:@"a"], @"the only source not minimized stays in front");
+    a.inDock = YES; gKey = gMain = nil; [d nextTeXWindow:nil]; check(gKey == nil, @"nothing happens with every source minimized");
+    gKey = preview; [d previousTeXWindow:nil]; check(gKey == preview, @"a Preview stays in front with every source minimized"); a.inDock = b.inDock = c.inDock = NO;
     // The source window a PDF opened by itself has without showing it is not in the menu: with it in [NSApp windows] the commands stopped at either end.
     TSTextEditorWindow *pdfSource = make(TSTextEditorWindow.class, @"b.pdf"); pdfSource.shown = NO; list(@[a, preview, c]);
     check([walk(a, YES, 3) isEqual:@"c a c"] && [walk(a, NO, 3) isEqual:@"c a c"], @"a PDF opened by itself does not stop the commands");

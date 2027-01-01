@@ -1291,7 +1291,8 @@ static BOOL TSIsOpenSourceWindow(NSWindow *window)
 }
 
 // The source window listed below (step 1) or above (step -1) the given window in the Window menu, going on at the other
-// end of the list. The given window need not be a source: from a Preview, the search begins at its place in the list.
+// end of the list. Minimized windows stay in the Dock, as with the system's own command for the next window. The given
+// window need not be a source: from a Preview, the search begins at its place in the list.
 // [NSApp windows] is not used: its order can change when a window is minimized, and it has the source window of a PDF
 // opened by itself, which is never shown and stopped the commands at either end (#126).
 static NSWindow * _Nullable TSSourceWindowListedNextTo(NSWindow * _Nullable current, NSInteger step, NSMenu *windowsMenu)
@@ -1307,7 +1308,7 @@ static NSWindow * _Nullable TSSourceWindowListedNextTo(NSWindow * _Nullable curr
 	NSInteger start = (place != NSNotFound) ? (NSInteger)place : (step > 0 ? -1 : count);
 	for (NSInteger distance = 1; distance <= count; distance++) {
 		NSWindow *window = listed[((start + step * distance) % count + count) % count];
-		if (TSIsOpenSourceWindow(window))
+		if (! window.isMiniaturized && TSIsOpenSourceWindow(window))
 			return window;
 	}
 	return nil;
