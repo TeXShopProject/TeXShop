@@ -14,6 +14,7 @@
 #import "TSPageBoxGeometry.h"
 #import "TSSpreadCombine.h"
 #import "TSSpreadCombineJob.h"
+#import "TSHelpCopies.h"
 #import "TSSpreadCombineUI.h"
 #import "TSExternalPDFReload.h"
 #import "TSAnnotationGuard.h"
@@ -97,14 +98,15 @@ static NSMapTable<NSString *, TSDocument *> *TSSpreadCombineLastDocuments(void)
 }
 
 // The folder a combined PDF is kept in by default: the folder of the PDF it was made from (of the first
-// PDF, when a combined PDF was combined again); the document folder when that folder is gone.
+// PDF, when a combined PDF was combined again); the document folder when that folder is gone, or holds the
+// PDFs of the Help menu.
 - (NSURL *)spreadCombineSaveFolder
 {
     NSURL *folder = self.spreadCombineOriginFolder;
     BOOL isFolder = NO;
     NSString *folderPath = folder.path;
     if (folderPath && [NSFileManager.defaultManager fileExistsAtPath:folderPath isDirectory:&isFolder] && isFolder &&
-        [NSFileManager.defaultManager isWritableFileAtPath:folderPath])
+        [NSFileManager.defaultManager isWritableFileAtPath:folderPath] && !TSHelpHoldsURL(folder))
         return folder;
     return [NSFileManager.defaultManager URLForDirectory:NSDocumentDirectory inDomain:NSUserDomainMask appropriateForURL:nil create:NO error:NULL];
 }
@@ -509,7 +511,7 @@ static NSString *TSSpreadCombinePDFTeX(BOOL fresh)
 - (BOOL)spreadCombineRefusesURL:(NSURL *)url
 {
     if (TSSpreadCombineURLIsTemporary(url) || TSSpreadCombineURLIsTemporary(url.URLByDeletingLastPathComponent) ||
-        [TSDocument illustratorProtectsURL:url])
+        TSHelpHoldsURL(url) || [TSDocument illustratorProtectsURL:url])
         return YES;
     NSMutableArray<NSURL *> *refused = [self.spreadCombineOriginFiles mutableCopy];
     for (NSDocument *document in [[NSDocumentController sharedDocumentController] documents]) {

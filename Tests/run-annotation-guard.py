@@ -164,6 +164,8 @@ REQUESTCLASS
 // Preview > Open Combined Spreads (#81): no combined PDFs in this test.
 static inline BOOL TSSpreadCombineURLIsTemporary(NSURL *url) { (void)url; return NO; }
 static inline void TSSpreadCombineRemoveWorkFolderOfURL(NSURL *url) { (void)url; }
+// The PDFs of the Help menu (#130) are tested by run-help-copies.py.
+static BOOL TSHelpHoldsURL(NSURL *url) { (void)url; return NO; }
 @interface TSDocument : NSObject {
 @public
     NSMutableArray<NSURL *> *_annotationRescueURLs;
