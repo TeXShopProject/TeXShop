@@ -50,6 +50,7 @@
 #import "TSPreviewTitlePathMenu.h"
 #import "TSDocument-SpreadCombine.h"
 #import "TSSpreadCombineJob.h"
+#import "TSHelpCopies.h"
 
 extern NSPanel *pageNumberWindow;
 
@@ -2507,6 +2508,8 @@ static void TSRestorePreviewOfSource(NSURL *url, NSInteger triesLeft, void (^com
         completionHandler(nil, nil);
         return;
     }
+    // A PDF of the Help menu opens from its copy, also one kept by a version that opened the PDF inside TeXShop (#130).
+    url = TSHelpURLToRestore(url);
     [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:url display:YES
         completionHandler:^(NSDocument *document, BOOL documentWasAlreadyOpen, NSError *error) {
             TSDocument *opened = [document isKindOfClass:[TSDocument class]] ? (TSDocument *)document : nil;

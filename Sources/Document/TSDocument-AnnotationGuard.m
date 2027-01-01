@@ -14,6 +14,7 @@
 #import "globals.h"
 #import "TSDocument-SpreadCombine.h"
 #import "TSSpreadCombineJob.h"
+#import "TSHelpCopies.h"
 #import <objc/message.h>
 
 // Kept in TSDocument.m.
@@ -180,7 +181,8 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     NSString *path = folder.path;
     return path && [NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isFolder] && isFolder &&
         [NSFileManager.defaultManager isWritableFileAtPath:path] && !TSSpreadCombineURLIsTemporary(folder) &&
-        !TSSpreadCombineURLIsTemporary([folder URLByAppendingPathComponent:@"PDF.pdf"]) ? folder : nil;
+        !TSSpreadCombineURLIsTemporary([folder URLByAppendingPathComponent:@"PDF.pdf"]) &&
+        !TSHelpHoldsURL([folder URLByAppendingPathComponent:@"PDF.pdf"]) ? folder : nil;
 }
 
 @implementation TSDocument (AnnotationGuard)
@@ -227,6 +229,9 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
 {
     if (TSSpreadCombineURLIsTemporary(url) || TSSpreadCombineURLIsTemporary(url.URLByDeletingLastPathComponent))
         return YES;
+    // Nothing is added to TeXShop itself, nor to the copies of its PDFs, which are replaced when they differ.
+    if (TSHelpHoldsURL(url))
+        return YES;
     return self.isSpreadCombineResult && [self spreadCombineRefusesURL:url];
 }
 
@@ -241,6 +246,8 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     if (self.isSpreadCombineResult)
         return [self spreadCombineSaveFolder];
     NSString *path = [self previewPDFPath];
+    if (path && TSHelpHoldsURL([NSURL fileURLWithPath:path]))
+        return [NSFileManager.defaultManager URLForDirectory:NSDocumentDirectory inDomain:NSUserDomainMask appropriateForURL:nil create:NO error:NULL];
     return path ? [NSURL fileURLWithPath:path.stringByDeletingLastPathComponent isDirectory:YES] : nil;
 }
 
