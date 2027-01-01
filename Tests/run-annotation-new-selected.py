@@ -56,8 +56,19 @@ MUTATIONS = {
     'gaps-missed': ('                [columns addObject: @(x)];\n', '                ;\n'),
     'rounding-ignored': ('    return fabs(a - b) < distance - 1e-6;\n', '    return fabs(a - b) < distance + 0.01;\n'),
     'rounding-too-wide': ('    return fabs(a - b) < distance - 1e-6;\n', '    return fabs(a - b) < distance - 0.001;\n'),
-    'small-step-first': ('corners, TSNewAnnotationStep, NSMakeSize(dx, dy))\n', 'corners, TSSameCornerDistance, NSMakeSize(dx, dy))\n'),
-    'whole-steps-only': ('\n        ?: TSNearestFreeCorner(corner, area, corners, TSSameCornerDistance, NSMakeSize(dx, dy))', ''),
+    'off-the-page-stays': ('        sheet = NSUnionRect(sheet, bounds);', '        ;'),
+    'off-the-page-goes': ('    if (NSWidth(sheet) < NSWidth(bounds) || NSHeight(sheet) < NSHeight(bounds))\n', ''),
+    'edge-rounding-ignored': ('    area = NSInsetRect(area, -1e-6, -1e-6);', '    '),
+    'all-in-the-way': ('return NSPointInRect(other.pointValue, near);', 'return YES;'),
+    'too-few-in-the-way': ('NSInsetRect(area, -TSNewAnnotationStep, -TSNewAnnotationStep)', 'area'),
+    'out-of-sight': ('{ NSIntersectionRect(sight, sheet), NSIntersectionRect(middle, sheet), sheet }', '{ sheet, sheet, sheet }'),
+    'only-in-sight': ('NSIntersectionRect(middle, sheet), sheet }', 'NSIntersectionRect(middle, sheet), NSIntersectionRect(middle, sheet) }'),
+    'only-all-in-sight': ('NSIntersectionRect(middle, sheet), sheet }', 'sheet, sheet }'),
+    'middle-first': ('{ NSIntersectionRect(sight, sheet), ', '{ NSIntersectionRect(middle, sheet), '),
+    'start-outside': ('    bounds.origin.x = fmax(NSMinX(box), fmin(NSMinX(wanted), NSMaxX(box) - NSWidth(wanted)));\n', ''),
+    'looked-through-twice': ('i > 0 && NSEqualRects(boxes[i], boxes[i - 1]) ? nil : ', ''),
+    'small-step-first': ('others, TSNewAnnotationStep, way)\n', 'others, TSSameCornerDistance, way)\n'),
+    'whole-steps-only': ('\n        ?: TSNearestFreeCorner(corner, area, others, TSSameCornerDistance, way)', ''),
     'no-reflect': ('            [self selectAnnotation: theAnnotation];\n            [self reflectFont];\n',
                    '            [self selectAnnotation: theAnnotation];\n'),
 }
@@ -65,12 +76,16 @@ mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.arg
 if mutation:
     old, new = MUTATIONS[mutation]
     expected = 1 if mutation in ('fixed-place', 'shown-page', 'not-inside', 'whole-view', 'no-shrink', 'small-note') else 8
-    if mutation in ('edit-not-noted', 'gaps-missed', 'rounding-ignored', 'rounding-too-wide', 'small-step-first', 'whole-steps-only'):
+    if mutation in ('edit-not-noted', 'gaps-missed', 'rounding-ignored', 'rounding-too-wide', 'off-the-page-stays', 'off-the-page-goes', 'edge-rounding-ignored', 'all-in-the-way', 'too-few-in-the-way', 'out-of-sight', 'only-in-sight', 'only-all-in-sight', 'middle-first', 'start-outside', 'looked-through-twice', 'small-step-first', 'whole-steps-only'):
         assert put.count(old) == 1, (mutation, put.count(old))
         put = put.replace(old, new)
     else:
         assert tools.count(old) == expected, (mutation, tools.count(old))
         tools = tools.replace(old, new)
+
+# How often the page is looked through is counted.
+assert put.count('    NSMutableSet<NSNumber *> *columns = ') == 1
+put = put.replace('    NSMutableSet<NSNumber *> *columns = ', '    nearestLooks++;\n    NSMutableSet<NSNumber *> *columns = ')
 
 source = r'''#import <Cocoa/Cocoa.h>
 #import <Quartz/Quartz.h>
@@ -96,6 +111,7 @@ static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL
 @end
 static NSUInteger TSAnnotationContent(PDFDocument *document) { return 0; }
 static NSUInteger annotationsRead = NSNotFound;
+static NSUInteger nearestLooks = 0;
 static void TSAnnotationReadStyledTexts(PDFPage *page) { annotationsRead = page.annotations.count; }
 static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSUInteger contentBefore) {
     Check(annotationsRead < annotation.page.annotations.count, @"the page is read before the annotation comes");
@@ -349,6 +365,194 @@ int main(void) { @autoreleasepool {
             Check(fabs(NSMinX(aside) - strip.pointValue.y) < 0.02 && NSMinY(aside) == 0 && NSMaxX(aside) <= NSMaxX(lowBox) + 1e-6,
                   [NSString stringWithFormat:@"on a page %g wide the new annotation goes to %g (%@)", strip.pointValue.x, strip.pointValue.y, NSStringFromRect(aside)]);
         }
+        // Partly off the page, as next to text selected near its edge: the next ones are off the ones already there, and on the page.
+        for (NSValue *off in @[[NSValue valueWithPoint:NSMakePoint(200, 760)], [NSValue valueWithPoint:NSMakePoint(200, -40)], [NSValue valueWithPoint:NSMakePoint(-30, 300)],
+                               [NSValue valueWithPoint:NSMakePoint(560, 300)], [NSValue valueWithPoint:NSMakePoint(560, 760)], [NSValue valueWithPoint:NSMakePoint(-30, -40)]])
+            for (NSNumber *turn in @[@0, @90, @180, @270]) {
+                PDFDocument *edgeDocument = [PDFDocument new];
+                PDFPage *edge = [PDFPage new];
+                NSRect sheet = NSMakeRect(0, 0, 600, 800), asked = {off.pointValue, {100, 100}};
+                [edge setBounds:sheet forBox:kPDFDisplayBoxMediaBox]; [edge setBounds:sheet forBox:kPDFDisplayBoxCropBox];
+                edge.rotation = turn.integerValue;
+                [edgeDocument insertPage:edge atIndex:0];
+                seen.document = edgeDocument; [seen layoutDocumentView];
+                for (int i = 0; i < 12; i++) {
+                    NSRect place = [seen boundsClearOfAnnotations:asked onPage:edge];
+                    BOOL taken = NO;
+                    for (PDFAnnotation *o in edge.annotations)
+                        if (fabs(NSMinX(o.bounds) - NSMinX(place)) < 3.99 && fabs(NSMinY(o.bounds) - NSMinY(place)) < 3.99) taken = YES;
+                    Check(!taken && (i > 0 ? NSContainsRect(NSInsetRect(sheet, -0.001, -0.001), place) : NSEqualRects(place, asked)),
+                          [NSString stringWithFormat:@"annotation %d asked for at %@, page turned by %@, goes to %@", i, NSStringFromRect(asked), turn, NSStringFromRect(place)]);
+                    [edge addAnnotation:[[PDFAnnotation alloc] initWithBounds:place forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+                }
+            }
+        // A low page whose edges are no round numbers: there is room beside the first one.
+        PDFDocument *lowDocument = [PDFDocument new];
+        PDFPage *lowPage = [PDFPage new];
+        [lowPage setBounds:NSMakeRect(50, 4.82, 600, 40) forBox:kPDFDisplayBoxMediaBox]; [lowPage setBounds:NSMakeRect(50, 4.82, 600, 40) forBox:kPDFDisplayBoxCropBox];
+        [lowDocument insertPage:lowPage atIndex:0];
+        [lowPage addAnnotation:[[PDFAnnotation alloc] initWithBounds:NSMakeRect(250, 5.468, 100, 100) forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+        NSRect beside = [seen boundsClearOfAnnotations:NSMakeRect(250, 5.468, 100, 100) onPage:lowPage];
+        Check(fabs(NSMinX(beside) - 262) < 0.01 && fabs(NSMinY(beside) - 5.468) < 0.01, [NSString stringWithFormat:@"on a low page the new annotation goes beside the first one (%@)", NSStringFromRect(beside)]);
+        // So it is whatever the edges of the page and the place are.
+        srandom(1230);
+        for (int i = 0; i < 300; i++) {
+            NSRect lowBox = NSMakeRect((random() % 100000) / 997.0, (random() % 100000) / 997.0, 600, 20 + (random() % 60000) / 997.0);
+            PDFDocument *anyDocument = [PDFDocument new];
+            PDFPage *any = [PDFPage new];
+            [any setBounds:lowBox forBox:kPDFDisplayBoxMediaBox]; [any setBounds:lowBox forBox:kPDFDisplayBoxCropBox];
+            [anyDocument insertPage:any atIndex:0];
+            seen.document = anyDocument; [seen layoutDocumentView];
+            NSRect first = NSMakeRect(NSMinX(lowBox) + 200, NSMinY(lowBox) + (random() % 10000) / 997.0, 100, 100);
+            [any addAnnotation:[[PDFAnnotation alloc] initWithBounds:first forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+            NSRect second = [seen boundsClearOfAnnotations:first onPage:any];
+            Check(fabs(NSMinX(second) - NSMinX(first)) > 3.99 || fabs(NSMinY(second) - NSMinY(first)) > 3.99, [NSString stringWithFormat:@"the second annotation at %@ on the page %@ goes beside the first one", NSStringFromRect(first), NSStringFromRect(lowBox)]);
+        }
+        seen.document = lowDocument; [seen layoutDocumentView];
+        // One whose corner is above the page is in the way all the same.
+        PDFAnnotation *higher = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(262, 10.468, 100, 100) forType:PDFAnnotationSubtypeSquare withProperties:nil];
+        [lowPage addAnnotation:higher];
+        beside = [seen boundsClearOfAnnotations:NSMakeRect(250, 5.468, 100, 100) onPage:lowPage];
+        Check(fabs(NSMinX(beside) - 238) < 0.01 && fabs(NSMinY(beside) - 5.468) < 0.01, [NSString stringWithFormat:@"the new annotation keeps off one above the page (%@)", NSStringFromRect(beside)]);
+        [lowPage removeAnnotation:higher];
+        // Thousands of annotations there do not take long, where the whole width has to be looked through.
+        for (int i = 0; i < 4000; i++)
+            [lowPage addAnnotation:[[PDFAnnotation alloc] initWithBounds:i % 40 ? NSMakeRect(50 + i / 8.0, 5 + i % 25, 10, 10) : NSMakeRect(50 + i / 8.0, 5.468, 100, 100) forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+        NSTimeInterval lowBegan = NSProcessInfo.processInfo.systemUptime;
+        beside = [seen boundsClearOfAnnotations:NSMakeRect(250, 5.468, 100, 100) onPage:lowPage];
+        NSTimeInterval lowTook = NSProcessInfo.processInfo.systemUptime - lowBegan;
+        Check(lowTook < 0.3, [NSString stringWithFormat:@"4001 annotations on a low page: %@ after %.3f s", NSStringFromRect(beside), lowTook]);
+        // Zoomed in, next to an edge of what can be seen and partly off the page: a new annotation stays in sight, and is off the others also once there is no room left in sight.
+        for (NSNumber *turn in @[@0, @90, @180, @270])
+            for (int side = 0; side < 4; side++) {
+                PDFDocument *nearDocument = [PDFDocument new];
+                PDFPage *nearPage = [PDFPage new];
+                NSRect sheet = NSMakeRect(50, 100, 600, 800);
+                [nearPage setBounds:sheet forBox:kPDFDisplayBoxMediaBox]; [nearPage setBounds:sheet forBox:kPDFDisplayBoxCropBox];
+                nearPage.rotation = turn.integerValue;
+                [nearDocument insertPage:nearPage atIndex:0];
+                seen.document = nearDocument; seen.scaleFactor = 4; [seen layoutDocumentView];
+                BOOL right = side & 1, above = side & 2;
+                [seen goToRect:NSMakeRect(345, above ? 898 : 100, 2, 2) onPage:nearPage]; [seen layoutDocumentView];
+                NSRect sight = [seen convertRect:seen.bounds toPage:nearPage];
+                NSRect asked = NSMakeRect(right ? NSMaxX(sight) - 9 : NSMinX(sight) - 91, above ? 860 : 40, 100, 100);
+                Check(NSIntersectsRect(sight, asked) && NSMinX(sight) > 50 && NSMaxX(sight) < 650, [NSString stringWithFormat:@"a part of the page is in sight (%@)", NSStringFromRect(sight)]);
+                NSUInteger hidden = 0, same = 0;
+                for (int i = 0; i < 15; i++) {
+                    NSRect place = [seen boundsClearOfAnnotations:asked onPage:nearPage];
+                    for (PDFAnnotation *o in nearPage.annotations)
+                        if (fabs(NSMinX(o.bounds) - NSMinX(place)) < 3.99 && fabs(NSMinY(o.bounds) - NSMinY(place)) < 3.99) { same++; break; }
+                    if (i < 10 && !NSIntersectsRect(sight, place)) hidden++;
+                    [nearPage addAnnotation:[[PDFAnnotation alloc] initWithBounds:place forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+                    if (i == 10)  // all the places in sight are taken
+                        for (CGFloat x = NSMinX(sight) - 100; x <= NSMaxX(sight); x += 7)
+                            for (CGFloat y = NSMinY(sight) - 100; y <= NSMaxY(sight) + 100; y += 7)
+                                [nearPage addAnnotation:[[PDFAnnotation alloc] initWithBounds:NSMakeRect(x, y, 100, 100) forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+                }
+                Check(hidden == 0 && same == 0, [NSString stringWithFormat:@"zoomed in at %@, page turned by %@: %lu of 10 out of sight, %lu on another one", NSStringFromRect(asked), turn, (unsigned long)hidden, (unsigned long)same]);
+            }
+        // Zoomed in so far that an annotation is larger than what can be seen below the toolbar: the next ones are still seen.
+        {
+            PDFDocument *farDocument = [PDFDocument new];
+            PDFPage *farPage = [PDFPage new];
+            NSRect sheet = NSMakeRect(50, 100, 600, 800);
+            [farPage setBounds:sheet forBox:kPDFDisplayBoxMediaBox]; [farPage setBounds:sheet forBox:kPDFDisplayBoxCropBox];
+            [farDocument insertPage:farPage atIndex:0];
+            CGFloat bandBefore = seen.band;
+            seen.document = farDocument; seen.band = 100; seen.scaleFactor = 8; [seen layoutDocumentView];
+            [seen goToRect:NSMakeRect(350, 500, 2, 2) onPage:farPage]; [seen layoutDocumentView];
+            [seen clearSelection];
+            for (int i = 0; i < 16; i++) {
+                [seen deSelectAll]; [seen squareAnnotation:nil];
+                NSRect made = farPage.annotations.lastObject.bounds, sight = [seen convertRect:seen.safeAreaRect toPage:farPage];
+                Check(NSWidth(sight) < 100 && NSHeight(sight) < 100 && NSPointInRect(NSMakePoint(NSMidX(made), NSMidY(made)), NSInsetRect(sight, -0.01, -0.01)),
+                      [NSString stringWithFormat:@"square %d zoomed in far has its middle in sight (%@ in %@)", i, NSStringFromRect(made), NSStringFromRect(sight)]);
+                for (PDFAnnotation *o in farPage.annotations)
+                    if (o != farPage.annotations.lastObject && fabs(NSMinX(o.bounds) - NSMinX(made)) < 3.99 && fabs(NSMinY(o.bounds) - NSMinY(made)) < 3.99)
+                        Check(NO, [NSString stringWithFormat:@"square %d zoomed in far lies on another one", i]);
+            }
+            // On a small page the next one goes to a free place on the page before one partly off it.
+            {
+                PDFDocument *stripDocument = [PDFDocument new];
+                PDFPage *strip = [PDFPage new];
+                NSRect paper = NSMakeRect(0, 0, 100, 200);
+                [strip setBounds:paper forBox:kPDFDisplayBoxMediaBox]; [strip setBounds:paper forBox:kPDFDisplayBoxCropBox];
+                [stripDocument insertPage:strip atIndex:0];
+                seen.document = stripDocument; seen.scaleFactor = 8; [seen layoutDocumentView];
+                [seen goToRect:NSMakeRect(10, 190, 2, 2) onPage:strip]; [seen layoutDocumentView];
+                for (int y = 52; y <= 100; y += 6)
+                    [strip addAnnotation:[[PDFAnnotation alloc] initWithBounds:NSMakeRect(0, y, 100, 100) forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+                NSRect asked = NSMakeRect(15, 167.046, 100, 100);
+                [strip addAnnotation:[[PDFAnnotation alloc] initWithBounds:asked forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+                NSRect place = [seen boundsClearOfAnnotations:asked onPage:strip];
+                Check(NSContainsRect(NSInsetRect(paper, -0.001, -0.001), place) && NSMinY(place) < 48.01, [NSString stringWithFormat:@"on a small page with room left the next one is on the page (%@)", NSStringFromRect(place)]);
+                seen.document = farDocument; [seen layoutDocumentView];
+            }
+            // At a place at the edge of what can be seen: all of it in sight where it fits, else its middle.
+            for (NSNumber *zoom in @[@4, @8])
+                for (int side = 0; side < 4; side++) {
+                    for (PDFAnnotation *o in [farPage.annotations copy]) [farPage removeAnnotation:o];
+                    seen.scaleFactor = zoom.doubleValue; [seen layoutDocumentView];
+                    [seen goToRect:NSMakeRect(350, 500, 2, 2) onPage:farPage]; [seen layoutDocumentView];
+                    NSRect sight = [seen convertRect:seen.safeAreaRect toPage:farPage];
+                    NSRect asked = NSMakeRect(side & 1 ? NSMaxX(sight) - 9 : NSMinX(sight) - 91, side & 2 ? NSMaxY(sight) - 60 : NSMinY(sight) - 40, 100, 100);
+                    NSMutableSet *spots = [NSMutableSet set];
+                    for (int i = 0; i < 8; i++) {
+                        NSRect place = [seen boundsClearOfAnnotations:asked onPage:farPage];
+                        BOOL good = i == 0 ? NSEqualRects(place, asked)
+                            : zoom.intValue == 4 ? NSContainsRect(NSInsetRect(sight, -0.01, -0.01), place)
+                            : NSPointInRect(NSMakePoint(NSMidX(place), NSMidY(place)), NSInsetRect(sight, -0.01, -0.01));
+                        Check(good, [NSString stringWithFormat:@"annotation %d at the edge %d of what can be seen, zoomed in %@ times, goes to %@ in %@", i, side, zoom, NSStringFromRect(place), NSStringFromRect(sight)]);
+                        [spots addObject:NSStringFromPoint(place.origin)];
+                        [farPage addAnnotation:[[PDFAnnotation alloc] initWithBounds:place forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+                    }
+                    Check(spots.count == 8, @"each one at the edge of what can be seen has its own place");
+                }
+            seen.band = bandBefore;
+        }
+        seen.scaleFactor = 1;
+        // A full page that is all in sight is looked through only once.
+        {
+            PDFDocument *fullDocument = [PDFDocument new];
+            PDFPage *fullPage = [PDFPage new];
+            NSRect sheet = NSMakeRect(50, 100, 500, 550);
+            [fullPage setBounds:sheet forBox:kPDFDisplayBoxMediaBox]; [fullPage setBounds:sheet forBox:kPDFDisplayBoxCropBox];
+            [fullDocument insertPage:fullPage atIndex:0];
+            seen.document = fullDocument; [seen layoutDocumentView];
+            for (int c = 0; c < 55; c++)
+                for (int r = 0; r <= 60; r++)
+                    [fullPage addAnnotation:[[PDFAnnotation alloc] initWithBounds:NSMakeRect(50 + 7.5 * c, 100 + 7.5 * r, 100, 100) forType:PDFAnnotationSubtypeSquare withProperties:nil]];
+            nearestLooks = 0;
+            NSRect asked = NSMakeRect(250, 325, 100, 100), stays = [seen boundsClearOfAnnotations:asked onPage:fullPage];
+            Check(NSEqualRects(stays, asked) && nearestLooks == 2, [NSString stringWithFormat:@"a full page is looked through once for each distance (%lu, %@)", (unsigned long)nearestLooks, NSStringFromRect(stays)]);
+        }
+        // The same as it is done: words selected near the top of a page, and the same tool used again and again.
+        NSMutableData *written = [NSMutableData data];
+        CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData((__bridge CFMutableDataRef)written);
+        CGRect paper = CGRectMake(0, 0, 600, 800);
+        CGContextRef context = CGPDFContextCreate(consumer, &paper, NULL);
+        CGPDFContextBeginPage(context, NULL);
+        NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:context flipped:NO];
+        [@"Words near the top" drawAtPoint:NSMakePoint(80, 750) withAttributes:@{NSFontAttributeName: [NSFont systemFontOfSize:14]}];
+        NSGraphicsContext.currentContext = nil;
+        CGPDFContextEndPage(context); CGPDFContextClose(context); CGContextRelease(context); CGDataConsumerRelease(consumer);
+        PDFDocument *topDocument = [[PDFDocument alloc] initWithData:written];
+        PDFPage *top = [topDocument pageAtIndex:0];
+        seen.document = topDocument; [seen layoutDocumentView];
+        for (NSString *name in @[@"squareAnnotation:", @"circleAnnotation:", @"arrowAnnotation:"]) {
+            for (PDFAnnotation *o in [top.annotations copy]) [top removeAnnotation:o];
+            NSMutableSet *spots = [NSMutableSet set];
+            for (int i = 0; i < 5; i++) {
+                PDFSelection *words = [topDocument findString:@"near" withOptions:0].firstObject;
+                Check(words != nil && NSMinY([words boundsForPage:top]) > 700, @"the words near the top are found");
+                [seen deSelectAll];
+                [seen setCurrentSelection:words];
+                ((void (*)(id, SEL, id))objc_msgSend)(seen, NSSelectorFromString(name), nil);
+                [spots addObject:NSStringFromPoint(top.annotations.lastObject.bounds.origin)];
+            }
+            Check(spots.count == 5, [NSString stringWithFormat:@"%@ five times at words near the top of the page makes them at %lu places", name, (unsigned long)spots.count]);
+        }
+        [seen clearSelection];
         // A hair less than the distance is not enough.
         PDFDocument *hairDocument = [PDFDocument new];
         PDFPage *hairPage = [PDFPage new];
