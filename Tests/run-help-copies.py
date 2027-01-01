@@ -58,8 +58,10 @@ MUTATIONS = {
     'name-prefix': ('if ([start compare:', 'if ([path.stringByStandardizingPath hasPrefix:root]) return path.lastPathComponent;\n        if ([start compare:'),
     'folder-link-followed': ('if (place == nil || TSHelpLinkLeadsToCopy(place))\n        return nil;', 'if (place == nil)\n        return nil;'),
     'dots-before-links': ('TSHelpRealPath(path.stringByDeletingLastPathComponent)', 'TSHelpRealPath(path.stringByStandardizingPath.stringByDeletingLastPathComponent)'),
-    'restore-through-link': ('if (place == nil || ([NSFileManager.defaultManager fileExistsAtPath:path] && TSHelpLinkLeadsToCopy(place)))', 'if (place == nil)'),
-    'dead-link-not-restored': ('([NSFileManager.defaultManager fileExistsAtPath:path] && TSHelpLinkLeadsToCopy(place))', 'TSHelpLinkLeadsToCopy(place)'),
+    'restore-through-link': ('if (place == nil || (!isGone && TSHelpLinkLeadsToCopy(place)))', 'if (place == nil)'),
+    'unreadable-taken-as-gone': (' && (errno == ENOENT || errno == ENOTDIR);', ';'),
+    'file-in-the-way-not-gone': (' || errno == ENOTDIR', ''),
+    'dead-link-not-restored': ('(!isGone && TSHelpLinkLeadsToCopy(place))', 'TSHelpLinkLeadsToCopy(place)'),
     'copy-shown-not-found': ('(place ? [myController documentForURL: place] : nil)', '[myController documentForURL: myURL]'),
     'restore-without-room': ('return TSHelpCopyOfFile(bundledPath) ?: bundled;', 'return TSHelpCopyOfFile(bundledPath) ?: url;'),
     'restore-link-as-copy': ('        below = resources ? TSHelpPathBelow(resources, path, NO)', '        below = resources ? TSHelpPathBelow(resources, path, YES)'),
@@ -240,10 +242,15 @@ int main(void)
     CHECK([Open(french) isEqualToString:french] && ![files fileExistsAtPath:[outside stringByAppendingPathComponent:@"fr.lproj"]], "nothing is made where the link leads");
     [documents.documents removeAllObjects];
     CHECK([Restore(same) isEqualToString:same] && [Text(same) isEqualToString:@"the user's"], "a PDF of the user there is restored as it is");
+    [files setAttributes:@{NSFilePosixPermissions: @0} ofItemAtPath:same.stringByDeletingLastPathComponent error:NULL];
+    CHECK([Restore(copy) isEqualToString:copy], "nor is another one restored in place of one that cannot be read");
+    [files setAttributes:@{NSFilePosixPermissions: @0755} ofItemAtPath:same.stringByDeletingLastPathComponent error:NULL];
     [files removeItemAtPath:folder error:NULL];
-    [files createSymbolicLinkAtPath:folder withDestinationPath:[home stringByAppendingPathComponent:@"Gone"] error:NULL];
-    CHECK([Restore(copy).stringByResolvingSymlinksInPath isEqualToString:manual], "where the link leads nowhere, the PDF inside the application is restored");
-    [files removeItemAtPath:folder error:NULL];
+    for (NSString *target in @[[home stringByAppendingPathComponent:@"Gone"], own]) {
+        [files createSymbolicLinkAtPath:folder withDestinationPath:target error:NULL];
+        CHECK([Restore(copy).stringByResolvingSymlinksInPath isEqualToString:manual], "where the link leads nowhere, or to a file, the PDF inside the application is restored");
+        [files removeItemAtPath:folder error:NULL];
+    }
 
     // Shown already, when the copy can no longer be brought up to date.
     Open(manual); shown = documents.documents.firstObject; Write(copy, @"old");

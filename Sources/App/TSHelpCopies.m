@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #import "TSHelpCopies.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/stat.h>
 
 static NSURL *TSHelpCopiesFolder(void)
 {
@@ -95,8 +97,10 @@ NSURL *TSHelpURLToRestore(NSURL *url)
     NSURL *resources = NSBundle.mainBundle.resourceURL;
     NSString *below = TSHelpPathBelow(TSHelpCopiesFolder(), path, NO);
     NSString *place = below ? [TSHelpCopiesFolder() URLByAppendingPathComponent:below isDirectory:NO].path : nil;
-    // A file that is where such a link leads is not a copy.
-    if (place == nil || ([NSFileManager.defaultManager fileExistsAtPath:path] && TSHelpLinkLeadsToCopy(place)))
+    // A file that is where such a link leads, readable or not, is not a copy.
+    struct stat status;
+    BOOL isGone = stat(path.fileSystemRepresentation, &status) != 0 && (errno == ENOENT || errno == ENOTDIR);
+    if (place == nil || (!isGone && TSHelpLinkLeadsToCopy(place)))
         below = resources ? TSHelpPathBelow(resources, path, NO) : nil;
     NSURL *bundled = [below.pathExtension.lowercaseString isEqualToString:@"pdf"] ? [resources URLByAppendingPathComponent:below isDirectory:NO] : nil;
     NSString *bundledPath = bundled.path;
