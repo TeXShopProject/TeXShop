@@ -1276,66 +1276,59 @@ static void TSSendWindowMenuItem(SEL action)
 		return YES;
 }
 
-// added by Terada (- (NSArray*)searchTeXWindows:)
-- (NSArray*)searchTeXWindows:(NSInteger*)ptrToCurrentIndexInReturnedArray
+// A window that shows a source and is open: the source window, or the combined window of a document that uses one window.
+static BOOL TSIsOpenSourceWindow(NSWindow *window)
 {
-	NSArray* windows = [NSApp windows];
-	NSUInteger currentIndex = [windows indexOfObject:[NSApp keyWindow]];
-	NSMutableArray *matchIndexes = [NSMutableArray arrayWithCapacity:0];
-	*ptrToCurrentIndexInReturnedArray = -1;
-	NSInteger count = 0;
-	NSUInteger i;
-    TSTextEditorWindow *theWindow;
-    TSFullSplitWindow *theFullWindow;
-	
-	for(i=0; i<[windows count]; i++){
-		if ([[windows objectAtIndex:i] isKindOfClass:[TSTextEditorWindow class]])
-        {
-            theWindow = [windows objectAtIndex:i];
-            if ((! theWindow.wasClosed) && (! [theWindow.myDocument useFullSplitWindow]))
-                {
-                    [matchIndexes addObject:[NSNumber numberWithInteger:i]];
-                    if (currentIndex == i) *ptrToCurrentIndexInReturnedArray = count;
-                    count++;
-                }
-		}
-        else if ([[windows objectAtIndex:i] isKindOfClass:[TSFullSplitWindow class]])
-        {
-            theFullWindow = [windows objectAtIndex:i];
-            if ((! theFullWindow.wasClosed) && ( [theFullWindow.myDocument useFullSplitWindow]))
-            {
-                [matchIndexes addObject:[NSNumber numberWithInteger:i]];
-                if (currentIndex == i) *ptrToCurrentIndexInReturnedArray = count;
-                count++;
-            }
-		}
+	if ([window isKindOfClass:[TSTextEditorWindow class]]) {
+		TSTextEditorWindow *sourceWindow = (TSTextEditorWindow *)window;
+		return ! sourceWindow.wasClosed && ! [sourceWindow.myDocument useFullSplitWindow];
 	}
-	
-	return (count == 0) ? nil : matchIndexes;
+	if ([window isKindOfClass:[TSFullSplitWindow class]]) {
+		TSFullSplitWindow *combinedWindow = (TSFullSplitWindow *)window;
+		return ! combinedWindow.wasClosed && [combinedWindow.myDocument useFullSplitWindow];
+	}
+	return NO;
 }
 
-// added by Terada (- (IBAction)nextTeXWindow:)
-- (IBAction)nextTeXWindow:(id)sender 
+// The source window listed below (step 1) or above (step -1) the given window in the Window menu, going on at the other
+// end of the list. The given window need not be a source: from a Preview, the search begins at its place in the list.
+// [NSApp windows] is not used: its order can change when a window is minimized, and it has the source window of a PDF
+// opened by itself, which is never shown and stopped the commands at either end (#126).
+static NSWindow * _Nullable TSSourceWindowListedNextTo(NSWindow * _Nullable current, NSInteger step, NSMenu *windowsMenu)
 {
-	NSInteger currentIndexInReturnedArray;
-	NSArray* matchIndexes = [self searchTeXWindows:&currentIndexInReturnedArray];
-	if (matchIndexes) {
-		NSInteger nextIndex = (currentIndexInReturnedArray == -1 || currentIndexInReturnedArray == 0) ? [[matchIndexes objectAtIndex:[matchIndexes count]-1] integerValue] : [[matchIndexes objectAtIndex:currentIndexInReturnedArray-1] integerValue];
-		[[[NSApp windows] objectAtIndex:nextIndex] makeKeyAndOrderFront:nil];
+	NSMutableArray<NSWindow *> *listed = [NSMutableArray array];
+	for (NSMenuItem *item in windowsMenu.itemArray) {
+		id target = item.target;
+		if ([target isKindOfClass:[NSWindow class]] && (target == current || TSIsOpenSourceWindow(target)))
+			[listed addObject:target];
 	}
-//	[matchIndexes release];
+	NSInteger count = listed.count;
+	NSUInteger place = (current != nil) ? [listed indexOfObjectIdenticalTo:current] : NSNotFound;
+	NSInteger start = (place != NSNotFound) ? (NSInteger)place : (step > 0 ? -1 : count);
+	for (NSInteger distance = 1; distance <= count; distance++) {
+		NSWindow *window = listed[((start + step * distance) % count + count) % count];
+		if (TSIsOpenSourceWindow(window))
+			return window;
+	}
+	return nil;
 }
 
-// added by Terada (- (IBAction)previousTeXWindow:)
-- (IBAction)previousTeXWindow:(id)sender 
+- (void)bringSourceWindowForwardByStep:(NSInteger)step
 {
-	NSInteger currentIndexInReturnedArray;
-	NSArray* matchIndexes = [self searchTeXWindows:&currentIndexInReturnedArray];
-	if (matchIndexes) {
-		NSInteger nextIndex = (currentIndexInReturnedArray == -1 || currentIndexInReturnedArray == [matchIndexes count]-1) ? [[matchIndexes objectAtIndex:0] integerValue] : [[matchIndexes objectAtIndex:currentIndexInReturnedArray+1] integerValue];
-		[[[NSApp windows] objectAtIndex:nextIndex] makeKeyAndOrderFront:nil];
-	}
-//	[matchIndexes release];
+	// A panel or a sheet has no place in the list; the window it is used with has.
+	NSWindow *key = [NSApp keyWindow];
+	NSWindow *current = (key == nil || [[NSApp windowsMenu] indexOfItemWithTarget:key andAction:@selector(makeKeyAndOrderFront:)] < 0) ? [NSApp mainWindow] : key;
+	[TSSourceWindowListedNextTo(current, step, [NSApp windowsMenu]) makeKeyAndOrderFront:nil];
+}
+
+- (IBAction)nextTeXWindow:(id)sender
+{
+	[self bringSourceWindowForwardByStep:1];
+}
+
+- (IBAction)previousTeXWindow:(id)sender
+{
+	[self bringSourceWindowForwardByStep:-1];
 }
 
 
