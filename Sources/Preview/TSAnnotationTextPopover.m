@@ -398,6 +398,16 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     return NSMakePoint(NSMinX(_panel.frame) - NSMinX(window.frame), NSMaxY(_panel.frame) - NSMaxY(window.frame));
 }
 
+// A window the user moved aside comes back there for the next annotation.
+- (void)noteMovedByUserInWindow:(NSWindow *)window
+{
+    NSPoint corner = [self cornerInWindow:window];
+    if (fabs(corner.x - _placed.x) > 1 || fabs(corner.y - _placed.y) > 1) {
+        _movedTo = corner;
+        _wasMoved = YES;
+    }
+}
+
 - (void)closePanel
 {
     NSWindow *sheet = _panel.attachedSheet;
@@ -406,12 +416,7 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     NSWindow *window = _panel.parentWindow;
     if (window == nil)
         return;
-    // A window the user moved aside comes back there for the next annotation.
-    NSPoint corner = [self cornerInWindow:window];
-    if (fabs(corner.x - _placed.x) > 1 || fabs(corner.y - _placed.y) > 1) {
-        _movedTo = corner;
-        _wasMoved = YES;
-    }
+    [self noteMovedByUserInWindow:window];
     BOOL wasKey = _panel.keyWindow || sheet.keyWindow;
     [window removeChildWindow:_panel];
     [_panel orderOut:nil];
@@ -446,8 +451,50 @@ static NSTextAlignment TSAlignmentForSegment(NSInteger segment)
     PDFAnnotation *annotation = _boundAnnotation;
     if (annotation == nil || ![self bindingIsValid])
         return;
-    if ([view conformsToProtocol:@protocol(TSAnnotationSelecting)] && [view respondsToSelector:@selector(showEditedAnnotation:)])
-        [(id<TSAnnotationSelecting>)view showEditedAnnotation:annotation]; // Swift: (view as? TSAnnotationSelecting)?.showEditedAnnotation?(annotation)
+    if ([view conformsToProtocol:@protocol(TSAnnotationSelecting)] && [view respondsToSelector:@selector(showEditedAnnotation:clearOfWindow:)])
+        // Swift: (view as? TSAnnotationSelecting)?.showEditedAnnotation?(annotation, clearOf: panel)
+        [self movePanelOffRect:[(id<TSAnnotationSelecting>)view showEditedAnnotation:annotation clearOfWindow:_panel]];
+}
+
+// The PDF could not be scrolled far enough, as at its first or last page: the panel makes way, as
+// little as it can. It is not moved by the user then.
+- (void)movePanelOffRect:(NSRect)rect
+{
+    NSWindow *window = _panel.parentWindow;
+    NSRect frame = _panel.frame;
+    if (window == nil || NSIsEmptyRect(rect) || !NSIntersectsRect(frame, rect))
+        return;
+    NSRect free = (window.screen ?: _panel.screen).visibleFrame;
+    const CGFloat room = 12;   // less where the screen ends
+    NSPoint origins[] = {
+        NSMakePoint(NSMinX(frame), NSMaxY(rect) + room),
+        NSMakePoint(NSMinX(frame), NSMinY(rect) - room - NSHeight(frame)),
+        NSMakePoint(NSMaxX(rect) + room, NSMinY(frame)),
+        NSMakePoint(NSMinX(rect) - room - NSWidth(frame), NSMinY(frame)),
+    };
+    // On the screen; of a panel larger than the screen, enough of its title bar to move it.
+    BOOL wide = NSWidth(frame) > NSWidth(free), high = NSHeight(frame) > NSHeight(free);
+    CGFloat left = wide ? NSMinX(free) + 100 - NSWidth(frame) : NSMinX(free);
+    CGFloat right = wide ? NSMaxX(free) - 100 : NSMaxX(free) - NSWidth(frame);
+    CGFloat bottom = high ? NSMinY(free) + 28 - NSHeight(frame) : NSMinY(free);
+    NSRect best = frame;
+    CGFloat least = CGFLOAT_MAX;
+    for (NSUInteger i = 0; i < sizeof origins / sizeof *origins; i++) {
+        NSPoint origin = origins[i];
+        origin.x = fmax(left, fmin(origin.x, right));
+        origin.y = fmax(bottom, fmin(origin.y, NSMaxY(free) - NSHeight(frame)));
+        NSRect moved = { origin, frame.size };
+        CGFloat way = hypot(NSMinX(moved) - NSMinX(frame), NSMinY(moved) - NSMinY(frame));
+        if (way < least && !NSIntersectsRect(moved, rect)) {
+            best = moved;
+            least = way;
+        }
+    }
+    if (least == CGFLOAT_MAX)
+        return;
+    [self noteMovedByUserInWindow:window];
+    [_panel setFrameOrigin:best.origin];
+    _placed = [self cornerInWindow:window];
 }
 
 // The close button.
