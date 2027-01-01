@@ -120,7 +120,9 @@ int main(void) { @autoreleasepool {
         TSTextEditorWindow *rootWindow = make(TSTextEditorWindow.class, @"root"); TSDocument *book = rootWindow.myDocument; book->textWindow = rootWindow;
         SUD = [Settings new]; SUD.minimizes = minimizes.boolValue; chapter.useFullSplitWindow = NO; gKey = rootWindow;
         [chapter openedRoot:book]; check(gKey == rootWindow && !rootWindow.minimized, @"nothing happens before the root has come up");
-        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+        // As long as it takes on a busy Mac.
+        NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:5];
+        while (gKey == rootWindow && !rootWindow.minimized && limit.timeIntervalSinceNow > 0) [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
         check(rootWindow.minimized == minimizes.intValue && gKey == (minimizes.boolValue ? rootWindow : a), [NSString stringWithFormat:@"after the root has opened, with Miniaturize Root File %@", minimizes.boolValue ? @"on" : @"off"]);
     }
     if (!failures) puts("PASS"); return failures != 0;

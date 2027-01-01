@@ -3,30 +3,27 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <item>
-      <title>TeXShop 6.02 beta-7</title>
-      <pubDate>Thu, 31 Dec 2026 18:15:20 +0000</pubDate>
-      <sparkle:version>5105</sparkle:version>
-      <sparkle:shortVersionString>6.02 beta-7</sparkle:shortVersionString>
+      <title>TeXShop 6.02 beta-8</title>
+      <pubDate>Fri, 01 Jan 2027 07:49:18 +0000</pubDate>
+      <sparkle:version>5122</sparkle:version>
+      <sparkle:shortVersionString>6.02 beta-8</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <sparkle:channel>prerelease</sparkle:channel>
-      <description xml:lang="en" sparkle:format="markdown">This is the seventh **beta** of TeXShop 6.02, for testing before the release. TeXShop 6.01 remains the current release. Please keep a copy of 6.01 if you depend on TeXShop for daily work.
+      <description xml:lang="en" sparkle:format="markdown">This is the eighth **beta** of TeXShop 6.02, for testing before the release. TeXShop 6.01 remains the current release. Please keep a copy of 6.01 if you depend on TeXShop for daily work.
 
 ## Installation
 
-If you use TeXShop 6.01 or an earlier beta of 6.02 with `Settings › Updates` → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.02-beta.7.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
+If you use TeXShop 6.01 or an earlier beta of 6.02 with `Settings › Updates` → “Update to prereleases when available” on, TeXShop offers this beta through its automatic updates. Otherwise download `TeXShop-6.02-beta.8.zip`, extract it, and copy `TeXShop.app` to Applications (replacing the earlier version), or run it from another folder. The application is signed and notarized, and runs on Apple Silicon and Intel Macs with macOS 14.6 or later. A TeX distribution such as MacTeX is required for typesetting.
 
-## Changes since 6.02 beta 6
+## Changes since 6.02 beta 7
 
-- The console now displays the log file of the document when it has no output from typesetting. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#129](https://github.com/TeXShopProject/TeXShop/issues/129)).
-- The Settings window is now listed as `Settings` in the `Window` menu, instead of by the name of the category displayed. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#127](https://github.com/TeXShopProject/TeXShop/issues/127)).
-- Fixed an issue where the console covered the Preview in full screen after typesetting, although `Show console` in `Settings › Console` was set to `when error occurs` or `Show Without Changing Focus`. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#128](https://github.com/TeXShopProject/TeXShop/issues/128)).
-- Fixed an issue where a PDF opened by itself could join the tabs of another window in full screen, although `Open New Windows as Tabs` was set to `Never`.
-- Fixed an issue where `File › Switch Between Document and Console` and `File › Open Log File` opened the root file without displaying its console or log when the root file was not open.
-- Fixed an issue where a root file could be opened twice when it was opened together with a file that names it, or after relaunching TeXShop.
+- `Settings › General` now describes how new windows open with the selected choice of `Open New Windows as Tabs`.
+- Fixed an issue where `Window › Next Source Window` and `Window › Previous Source Window` stopped at the last or first window when a PDF was open by itself. They now follow the order of the `Window` menu. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#126](https://github.com/TeXShopProject/TeXShop/issues/126)).
+- Fixed an issue where a PDF opened by itself did not follow `Open New Windows as Tabs` when it was set to `Always`.
 
 See the [release notes](https://texshop.app/release-notes.html#v6.02) for all changes since 6.01.</description>
-      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.7</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.7/TeXShop-6.02-beta.7.zip" length="82151772" type="application/octet-stream" sparkle:edSignature="bnnLOaBQ0r1+++opkPT87G4lF0Z4tFONQfV3wBeYaV+BIrexAU9R6Usj6scKo7fHPhhp1EUycEYaAFO1qUrdDQ=="></enclosure>
+      <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.8</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.8/TeXShop-6.02-beta.8.zip" length="82153388" type="application/octet-stream" sparkle:edSignature="z+4osueZ+twxGbRY9RkkwDtosDRigkqg9bnEijWEMNkjyNMLLq3lUAEjbzmU+4e972wUpV/T/xwqkRZmRrm6Aw=="></enclosure>
     </item>
     <item>
       <title>TeXShop 6.01</title>
@@ -614,6 +611,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい設定画面、LaTeX
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: DjvWy1hOX6Jp96sK7Xd0r+YbmNaBuwo14okaPjskFUb+6inWWex/rPVRwABBYDsLYL0+do2EVzYxYLZaaw+bDA==
-length: 82210
+edSignature: BiQ/eVOX9a50PfZXnOGvGCxln8vSy92weN9O8Jl6wtVJXHq5oix7SCAMW3ahgbQx2qhi9IZ++eQim3A/DTQUAw==
+length: 81495
 -->
