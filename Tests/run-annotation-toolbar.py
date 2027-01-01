@@ -126,6 +126,18 @@ MUTATIONS = {
     'top-part-to-the-limit': ('TSDocument-AnnotationBar.m', '            TSPreviewPaneRestore(part, kept.place);\n', '            TSPreviewPaneRestore(part, kept.place);\n            if (kept.atTop)\n                TSPreviewPaneScrollToTop(part);\n'),
     'top-part-covered': ('TSDocument-AnnotationBar.m', 'keepShares ? TSAnnotationBarKeepsPartTop :', 'keepShares ? TSAnnotationBarKeepsText :'),
     'second-part-moves': ('TSDocument-AnnotationBar.m', '(second, keeping)', '(second, TSAnnotationBarKeepsPartTop)'),
+    'window-in-the-way': ('TSAnnotationTextPopover.m', '    [_panel setFrameOrigin:best.origin];\n', ''),
+    'window-moved-for-nothing': ('TSAnnotationTextPopover.m', '|| !NSIntersectsRect(frame, rect))', '|| NO)'),
+    'window-moved-far': ('TSAnnotationTextPopover.m', 'if (way < least &&', 'if (least == CGFLOAT_MAX &&'),
+    'window-counted-as-moved': ('TSAnnotationTextPopover.m', '    [_panel setFrameOrigin:best.origin];\n    _placed = [self cornerInWindow:window];\n', '    [_panel setFrameOrigin:best.origin];\n'),
+    'window-place-of-user-lost': ('TSAnnotationTextPopover.m', '    [self noteMovedByUserInWindow:window];\n    [_panel setFrameOrigin', '    [_panel setFrameOrigin'),
+    'window-needs-all-the-room': ('TSAnnotationTextPopover.m', 'fmax(bottom, fmin(origin.y, NSMaxY(free) - NSHeight(frame)))', 'origin.y'),
+    'window-stays-partly-off': ('TSAnnotationTextPopover.m', 'fmax(left, fmin(origin.x, right))', 'origin.x'),
+    'window-title-off-the-screen': ('TSAnnotationTextPopover.m', 'NSMinY(free) + 28 - NSHeight(frame)', '-CGFLOAT_MAX'),
+    'high-window-pushed-up': ('TSAnnotationTextPopover.m', 'high ? NSMinY(free) + 28 - NSHeight(frame) : NSMinY(free)', 'NSMinY(free)'),
+    'wide-window-off-the-right': ('TSAnnotationTextPopover.m', 'wide ? NSMaxX(free) - 100 : ', 'wide ? CGFLOAT_MAX : '),
+    'wide-window-pushed-aside': ('TSAnnotationTextPopover.m', 'wide ? NSMinX(free) + 100 - NSWidth(frame) : NSMinX(free)', 'NSMinX(free)'),
+    'window-still-in-the-way': ('TSAnnotationTextPopover.m', ' && !NSIntersectsRect(moved, rect)) {', ') {'),
     'keeper-ignores-pane-band': ('TSPreviewScrollerKeeper.m', '        band += fmax(0, up.additionalSafeAreaInsets.top);\n', ''),
 }
 
@@ -216,6 +228,8 @@ stub_view = r'''#import <Cocoa/Cocoa.h>
 @interface MyPDFKitView : PDFView <TSAnnotationSelecting>
 @property (strong) TSPreviewDrawerPanes *drawerPanes;
 @property (strong) PDFAnnotation *gone;   // where the button of the window of the text went
+@property (strong) NSWindow *goneFrom;
+@property NSRect goneRect;
 - (BOOL)annotationEditMode;
 @property BOOL editModeValue;
 @property NSInteger applied;
@@ -278,7 +292,7 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 - (instancetype)initWithFrame:(NSRect)frame { if ((self = [super initWithFrame:frame])) _commands = [NSMutableArray array]; return self; }
 - (void)applyAnnotationEditMode:(BOOL)edit { self.applied++; self.editModeValue = edit; }
 - (BOOL)annotationEditMode { return self.editModeValue; }
-- (void)showEditedAnnotation:(PDFAnnotation *)annotation { self.gone = annotation; }
+- (NSRect)showEditedAnnotation:(PDFAnnotation *)annotation clearOfWindow:(NSWindow *)window { self.gone = annotation; self.goneFrom = window; return self.goneRect; }
 - (PDFAnnotation *)selectedAnnotationForEditing { return self.selected; }
 // As in MyPDFKitView.m.
 - (NSPoint)readableTopInWindow {
@@ -1024,7 +1038,7 @@ static void TestPopover(void) {
     [first goToPage:[first.document pageAtIndex:3]]; RunLoop();
     Check(popover.shown && [popover.textView.string isEqual:@"Still open"] && [a.contents isEqual:@"New text"], @"clicks and scrolling leave the text open");
     [popover.showButton performClick:nil];
-    Check(first.gone == a && popover.shown, @"the button goes back to the annotation");
+    Check(first.gone == a && first.goneFrom == popover.panel && popover.shown, @"the button goes back to the annotation");
     // Opened again for the same annotation: the text being written stays.
     first.selected = a; [document editAnnotationText:nil];
     Check(popover.shown && popover.boundAnnotation == a && [popover.textView.string isEqual:@"Still open"], @"a double click on the annotation leaves its text open");
@@ -1072,6 +1086,100 @@ static void TestPopover(void) {
     NSPanel *panel = popover.panel;
     Check(panel.parentWindow == preview && (panel.styleMask & NSWindowStyleMaskResizable) && !panel.hidesOnDeactivate, @"a window of its own over the Preview, that can be resized");
     Check([panel.title isEqual:@"Text"], [@"named after the annotation: " stringByAppendingString:panel.title]);
+    // An annotation that could not be scrolled out from behind the window: the window makes way, as little as it can.
+    {
+        NSRect screen = preview.screen.visibleFrame;
+        NSRect opened = panel.frame;
+        // Having made way, it opens at its usual place the next time: it was not moved by the user.
+        first.goneRect = NSMakeRect(NSMidX(opened), NSMinY(opened) + 10, 20, 20);
+        [popover.showButton performClick:nil];
+        Check(!NSEqualRects(panel.frame, opened), @"the window makes way where it was opened");
+        first.goneRect = NSZeroRect;
+        [popover finishWithReason:TSAnnotationTextFinishDiscard];
+        [document editAnnotationText:nil];
+        Check(NSEqualRects(panel.frame, opened), [NSString stringWithFormat:@"having made way, it opens at its usual place (%@, %@)", NSStringFromRect(panel.frame), NSStringFromRect(opened)]);
+        [panel setFrameOrigin:NSMakePoint(NSMidX(screen) - 200, NSMidY(screen) - 100)];
+        NSRect start = panel.frame;
+        struct { NSString *name; NSRect rect; int dx, dy; } cases[] = {
+            {@"near its bottom", NSMakeRect(NSMidX(start), NSMinY(start) + 10, 20, 20), 0, 1},
+            {@"near its top", NSMakeRect(NSMidX(start), NSMaxY(start) - 30, 20, 20), 0, -1},
+            {@"near its left side", NSMakeRect(NSMinX(start) + 5, NSMidY(start), 10, 10), 1, 0},
+            {@"near its right side", NSMakeRect(NSMaxX(start) - 15, NSMidY(start), 10, 10), -1, 0},
+            {@"beside it", NSMakeRect(NSMaxX(start) + 5, NSMidY(start), 10, 10), 0, 0},
+        };
+        for (int i = 0; i < 5; i++) {
+            [panel setFrameOrigin:start.origin];
+            first.goneRect = cases[i].rect;
+            [popover.showButton performClick:nil];
+            CGFloat dx = NSMinX(panel.frame) - NSMinX(start), dy = NSMinY(panel.frame) - NSMinY(start);
+            Check(!NSIntersectsRect(panel.frame, cases[i].rect) && (dx > 0) - (dx < 0) == cases[i].dx && (dy > 0) - (dy < 0) == cases[i].dy
+                  && NSEqualSizes(panel.frame.size, start.size), [NSString stringWithFormat:@"the window makes way for an annotation %@ (%g, %g)", cases[i].name, dx, dy]);
+        }
+        // Not off the screen.
+        [panel setFrameOrigin:NSMakePoint(NSMidX(screen) - 200, NSMaxY(screen) - NSHeight(start))];
+        first.goneRect = NSMakeRect(NSMidX(panel.frame), NSMinY(panel.frame) + 10, 20, 20);
+        [popover.showButton performClick:nil];
+        Check(NSContainsRect(screen, panel.frame) && !NSIntersectsRect(panel.frame, first.goneRect), @"the window makes way on the screen");
+        // A window over most of the screen, with less room than usual above the annotation, and one partly off a corner.
+        struct { NSString *name; NSRect frame, rect; } tight[] = {
+            {@"with little room", NSMakeRect(NSMinX(screen) + 60, NSMinY(screen) + 20, NSWidth(screen) - 120, NSHeight(screen) - 40), NSMakeRect(NSMidX(screen), NSMinY(screen) + 24, 10, 10)},
+            {@"partly off the screen", NSMakeRect(NSMinX(screen) - 20, NSMinY(screen) - 20, NSWidth(start), NSHeight(start)), NSMakeRect(NSMinX(screen) + 100, NSMinY(screen) + 60, 20, 20)},
+        };
+        for (int i = 0; i < 2; i++) {
+            [panel setFrame:tight[i].frame display:NO];
+            first.goneRect = tight[i].rect;
+            [popover.showButton performClick:nil];
+            Check(!NSIntersectsRect(panel.frame, tight[i].rect) && NSContainsRect(screen, panel.frame),
+                  [NSString stringWithFormat:@"the window makes way %@ (%@)", tight[i].name, NSStringFromRect(panel.frame)]);
+        }
+        // One higher than the screen goes aside with its title bar on the screen; one wider, too.
+        for (int i = 0; i < 2; i++) {
+            NSRect large = i ? NSMakeRect(NSMinX(screen) - 50, NSMidY(screen) - 100, NSWidth(screen) + 100, NSHeight(start))
+                             : NSMakeRect(NSMidX(screen) - 200, NSMinY(screen) - 100, NSWidth(start), NSHeight(screen) + 100);
+            [panel setFrame:large display:NO];
+            first.goneRect = NSMakeRect(NSMidX(screen), NSMidY(screen), 20, 20);
+            [popover.showButton performClick:nil];
+            NSRect title = NSIntersectionRect(screen, NSMakeRect(NSMinX(panel.frame), NSMaxY(panel.frame) - 28, NSWidth(panel.frame), 28));
+            Check(!NSIntersectsRect(panel.frame, first.goneRect) && NSHeight(title) == 28 && NSWidth(title) >= 100,
+                  [NSString stringWithFormat:@"a window larger than the screen makes way with its title bar on it (%@)", NSStringFromRect(panel.frame)]);
+        }
+        // Near the bottom of the screen: below the annotation with less room than usual, the title bar still on the screen.
+        struct { NSRect frame, rect; } low[] = {
+            {NSMakeRect(NSMinX(screen) + 60, NSMinY(screen) - 100, NSWidth(screen) - 120, NSHeight(screen) + 100), NSMakeRect(NSMidX(screen) - 10, NSMinY(screen) + 35, 20, 20)},
+            {NSMakeRect(NSMinX(screen) - 50, NSMinY(screen) + 100 - NSHeight(screen), NSWidth(screen) + 100, NSHeight(screen) + 100), NSMakeRect(NSMidX(screen), NSMinY(screen) + 30, 20, 20)},
+            // No room for the title bar below it: aside.
+            {NSMakeRect(NSMinX(screen) - 50, NSMinY(screen) + 100 - NSHeight(screen), NSWidth(screen) + 100, NSHeight(screen) + 100), NSMakeRect(NSMidX(screen), NSMinY(screen) + 15, 20, 20)},
+        };
+        for (int i = 0; i < 3; i++) {
+            [panel setFrame:low[i].frame display:NO];
+            first.goneRect = low[i].rect;
+            [popover.showButton performClick:nil];
+            Check(!NSIntersectsRect(panel.frame, first.goneRect) && NSMaxY(panel.frame) >= NSMinY(screen) + 28 && NSMaxY(panel.frame) <= NSMaxY(screen),
+                  [NSString stringWithFormat:@"a large window makes way near the bottom of the screen (%d, %@)", i, NSStringFromRect(panel.frame)]);
+        }
+        // Over the whole screen, near its right side: to the left, as little as it can.
+        [panel setFrame:NSMakeRect(NSMinX(screen) - 50, NSMinY(screen) - 100, NSWidth(screen) + 100, NSHeight(screen) + 100) display:NO];
+        first.goneRect = NSMakeRect(NSMaxX(screen) - 200, NSMidY(screen), 20, 20);
+        [popover.showButton performClick:nil];
+        Check(fabs(NSMaxX(panel.frame) - (NSMaxX(screen) - 212)) < 1 && NSMinY(panel.frame) == NSMinY(screen) - 100,
+              [NSString stringWithFormat:@"a window wider than the screen goes aside (%@)", NSStringFromRect(panel.frame)]);
+        // Most of it off the right side already: enough of the title bar stays.
+        [panel setFrame:NSMakeRect(NSMaxX(screen) - 110, NSMinY(screen) - 100, NSWidth(screen) + 100, NSHeight(screen) + 100) display:NO];
+        first.goneRect = NSMakeRect(NSMaxX(screen) - 125, NSMidY(screen), 20, 20);
+        [popover.showButton performClick:nil];
+        Check(NSMinX(panel.frame) == NSMaxX(screen) - 100, [NSString stringWithFormat:@"a window off the right side keeps its title bar there (%@)", NSStringFromRect(panel.frame)]);
+        // Moved by the user, and then out of the way: it opens where the user moved it.
+        [panel setFrame:NSOffsetRect(opened, 50, -60) display:NO];
+        first.goneRect = NSMakeRect(NSMidX(panel.frame), NSMinY(panel.frame) + 10, 20, 20);
+        [popover.showButton performClick:nil];
+        Check(NSMinY(panel.frame) > NSMinY(opened) - 50, @"a window the user moved makes way, too");
+        first.goneRect = NSZeroRect;
+        [popover finishWithReason:TSAnnotationTextFinishDiscard];
+        [document editAnnotationText:nil];
+        Check(NSEqualRects(panel.frame, NSOffsetRect(opened, 50, -60)), [NSString stringWithFormat:@"it opens where the user moved it (%@, %@)", NSStringFromRect(panel.frame), NSStringFromRect(opened)]);
+        first.goneRect = NSZeroRect;
+        [panel setFrameOrigin:opened.origin];
+    }
     NSRect frame = panel.frame;
     [panel setFrame:NSMakeRect(NSMinX(frame) + 30, NSMinY(frame) - 40, NSWidth(frame) + 50, NSHeight(frame) + 60) display:NO];
     NSRect moved = panel.frame;

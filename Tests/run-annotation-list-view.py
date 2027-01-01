@@ -34,6 +34,10 @@ MUTATIONS = {
     'unlock-not-seen': ('TSAnnotationListViewController.m', 'name:PDFDocumentDidUnlockNotification', 'name:@"never"'),
     'other-pdf-reloads': ('TSAnnotationListViewController.m', '    if (notification.object != self.pdfView.document)\n        return;\n', ''),
     'gone-annotation-shown': ('TSAnnotationListViewController.m', 'annotation == nil || annotation.page.document == nil || annotation.page.document != self.pdfView.document', 'annotation == nil'),
+    'window-ignored': ('MyPDFKitView-AnnotationList.m', 'if (window == nil || self.window == nil)', 'if (YES)'),
+    'window-above-first': ('MyPDFKitView-AnnotationList.m', '@[@(below), @(above)]', '@[@(above), @(below)]'),
+    'window-only-below': ('MyPDFKitView-AnnotationList.m', '@[@(below), @(above)]', '@[@(below)]'),
+    'window-in-vain': ('MyPDFKitView-AnnotationList.m', '            return;\n        [clip scrollToPoint:place];\n', '            return;\n'),
     'text-deselected': ('MyPDFKitView-AnnotationList.m', '    if (![self showsWholeArea:annotation.bounds onPage:page])', '    [self setCurrentSelection:nil];\n    if (![self showsWholeArea:annotation.bounds onPage:page])'),
     'always-reloads': ('TSAnnotationListViewController.m', 'if (![items isEqualToArray:self.items] || items.count == 0)', 'if (YES)'),
     'date-not-compared': ('TSAnnotationList.m', 'TSSameObject(self.date, other.date)', 'YES'),
@@ -121,6 +125,8 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 @interface MyPDFKitView (AnnotationList)
 - (void)setupAnnotationList;
+- (void)goToListedAnnotation:(PDFAnnotation *)annotation clearOfWindow:(nullable NSWindow *)window;
+- (NSRect)showEditedAnnotation:(PDFAnnotation *)annotation clearOfWindow:(NSWindow *)window;
 @end
 @interface TSFullSplitWindow : NSWindow
 - (void)revealSideOfView:(NSView *)view;
@@ -206,6 +212,56 @@ int main(int argc, char **argv) { @autoreleasepool {
     first.document = pdf; second.document = pdf;
     first.autoScales = NO; second.autoScales = NO; first.scaleFactor = 1; second.scaleFactor = 1;
     [first goToPage:[pdf pageAtIndex:0]]; [second goToPage:[pdf pageAtIndex:0]];
+
+    // An annotation behind the window of its text is scrolled out below it, or above it where there is no room (#123).
+    {
+        NSPanel *cover = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 300, 120) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+        cover.releasedWhenClosed = NO;
+        PDFPage *page = [pdf pageAtIndex:1];
+        PDFAnnotation *note = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(200, 400, 24, 24) forType:PDFAnnotationSubtypeText withProperties:nil];
+        [page addAnnotation:note];
+        NSRect part = [window convertRectToScreen:[first convertRect:first.bounds toView:nil]];
+        NSRect (^place)(PDFAnnotation *) = ^(PDFAnnotation *n) { return [window convertRectToScreen:[first convertRect:[first convertRect:n.bounds fromPage:n.page] toView:nil]]; };
+        void (^open)(PDFAnnotation *) = ^(PDFAnnotation *n) { [first goToListedAnnotation:n clearOfWindow:nil]; };
+        open(note);
+        NSRect was = place(note);
+        // With room both below and above.
+        [cover setFrame:NSMakeRect(NSMinX(was) - 100, NSMinY(was) - 10, 300, 40) display:NO];
+        NSRect told = [first showEditedAnnotation:note clearOfWindow:cover], now = place(note);
+        Check(fabs(NSMaxY(now) - (NSMinY(cover.frame) - 12)) < 1 && NSContainsRect(part, now) && fabs(NSMinX(now) - NSMinX(was)) < 1,
+              [NSString stringWithFormat:@"an annotation behind the window is scrolled below it (%@, window %@)", NSStringFromRect(now), NSStringFromRect(cover.frame)]);
+        Check(fabs(NSMidX(told) - NSMidX(now)) < 1 && fabs(NSMidY(told) - NSMidY(now)) < 1, @"the place of the annotation is told");
+        // No room below.
+        [cover setFrame:NSMakeRect(NSMinX(was) - 100, NSMinY(part) + 5, 300, 120) display:NO];
+        [first goToListedAnnotation:note clearOfWindow:nil];
+        NSRect low = place(note);
+        NSClipView *clip = first.documentView.enclosingScrollView.contentView;
+        NSPoint shift = [clip convertPoint:[first convertPoint:[window convertPointFromScreen:NSMakePoint(0, NSMidY(cover.frame))] fromView:nil] fromView:first];
+        NSPoint at = [clip convertPoint:[first convertPoint:[window convertPointFromScreen:NSMakePoint(0, NSMidY(low))] fromView:nil] fromView:first];
+        [clip scrollToPoint:NSMakePoint(NSMinX(clip.bounds), NSMinY(clip.bounds) + at.y - shift.y)];
+        Check(NSIntersectsRect(place(note), cover.frame), @"the annotation is behind the window");
+        [first showEditedAnnotation:note clearOfWindow:cover]; now = place(note);
+        Check(fabs(NSMinY(now) - (NSMaxY(cover.frame) + 12)) < 1, [NSString stringWithFormat:@"without room below, it is scrolled above the window (%@, window %@)", NSStringFromRect(now), NSStringFromRect(cover.frame)]);
+        // Already clear of the window: nothing moves.
+        NSPoint origin = clip.bounds.origin;
+        [first showEditedAnnotation:note clearOfWindow:cover];
+        Check(NSEqualPoints(clip.bounds.origin, origin), @"an annotation in view is left where it is");
+        // The window covers the whole part: the annotation stays in view behind it.
+        [cover setFrame:NSInsetRect(part, -10, -10) display:NO];
+        [first showEditedAnnotation:note clearOfWindow:cover];
+        Check(NSEqualPoints(clip.bounds.origin, origin), @"without any room nothing moves");
+        // At the top of the first page, the PDF cannot be scrolled down: nothing moves for it.
+        PDFAnnotation *top = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(200, 760, 24, 24) forType:PDFAnnotationSubtypeText withProperties:nil];
+        [[pdf pageAtIndex:0] addAnnotation:top];
+        open(top);
+        origin = clip.bounds.origin; was = place(top);
+        [cover setFrame:NSMakeRect(NSMinX(was) - 100, NSMinY(was) - 60, 300, NSMaxY(part) - NSMinY(was) + 80) display:NO];
+        [first showEditedAnnotation:top clearOfWindow:cover];
+        Check(NSEqualPoints(clip.bounds.origin, origin) && NSContainsRect(part, place(top)), @"at the top of the PDF, the page goes back to where it was");
+        [page removeAnnotation:note]; [[pdf pageAtIndex:0] removeAnnotation:top];
+        [cover close];
+        [first goToPage:[pdf pageAtIndex:0]]; first.moves = 0;
+    }
 
     // The content view of the drawer, as the nib has it.
     NSView *content = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 216, 560)];

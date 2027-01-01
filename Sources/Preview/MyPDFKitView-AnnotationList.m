@@ -93,15 +93,20 @@ NS_ASSUME_NONNULL_BEGIN
 {
     PDFView *active = [self.myDocument annotationTargetView];
     MyPDFKitView *target = [active isKindOfClass:MyPDFKitView.class] ? (MyPDFKitView *)active : self;
-    [target goToListedAnnotation:annotation];
+    [target goToListedAnnotation:annotation clearOfWindow:nil];
 }
 
-- (void)showEditedAnnotation:(PDFAnnotation *)annotation
+- (NSRect)showEditedAnnotation:(PDFAnnotation *)annotation clearOfWindow:(NSWindow *)window
 {
-    [self goToListedAnnotation:annotation];
+    [self goToListedAnnotation:annotation clearOfWindow:window];
+    PDFPage *page = annotation.page;
+    if (page == nil || page.document != self.document || self.window == nil)
+        return NSZeroRect;
+    NSRect seen = NSIntersectionRect([self partInView], [self convertRect:annotation.bounds fromPage:page]);
+    return NSIsEmptyRect(seen) ? NSZeroRect : [self.window convertRectToScreen:[self convertRect:seen toView:nil]];
 }
 
-- (void)goToListedAnnotation:(PDFAnnotation *)annotation
+- (void)goToListedAnnotation:(PDFAnnotation *)annotation clearOfWindow:(nullable NSWindow *)window
 {
     PDFPage *page = annotation.page;
     if (page == nil || page.document != self.document)
@@ -121,8 +126,46 @@ NS_ASSUME_NONNULL_BEGIN
         CGFloat room = fmax(0, fmin(60, spare / 2));
         [self showSyncResult:[self area:annotation.bounds onPage:page withRoomAbove:room] onPage:page];
     }
+    [self scrollArea:annotation.bounds onPage:page clearOfWindow:window];
     [self flashArea:annotation.bounds onPage:page];
     TSDrawerGiveKeysTo(self);
+}
+
+static const CGFloat TSRoomBesideWindow = 12;
+
+// Scrolls the area out from behind a window over the Preview: below it, or above it where there is no
+// room or the PDF ends. The area stays where it was when neither will do.
+- (void)scrollArea:(NSRect)area onPage:(PDFPage *)page clearOfWindow:(nullable NSWindow *)window
+{
+    if (window == nil || self.window == nil)
+        return;
+    NSRect part = [self partInView];
+    NSRect covered = NSIntersectionRect(part, [self convertRect:[self.window convertRectFromScreen:window.frame] fromView:nil]);
+    NSRect shown = [self convertRect:area fromPage:page];
+    if (NSIsEmptyRect(covered) || !NSIntersectsRect(covered, shown))
+        return;
+    CGFloat height = NSHeight(shown);
+    CGFloat below = self.isFlipped ? NSMaxY(covered) + TSRoomBesideWindow : NSMinY(covered) - TSRoomBesideWindow - height;
+    CGFloat above = self.isFlipped ? NSMinY(covered) - TSRoomBesideWindow - height : NSMaxY(covered) + TSRoomBesideWindow;
+    NSScrollView *scroll = self.documentView.enclosingScrollView;
+    NSClipView *clip = scroll.contentView;
+    NSPoint place = clip.bounds.origin;
+    for (NSNumber *y in @[@(below), @(above)]) {
+        if (y.doubleValue < NSMinY(part) || y.doubleValue + height > NSMaxY(part))
+            continue;
+        [self keepPinnedLinkPreviewThroughMove];
+        NSPoint from = [clip convertPoint:shown.origin fromView:self];
+        NSPoint to = [clip convertPoint:NSMakePoint(NSMinX(shown), y.doubleValue) fromView:self];
+        NSRect bounds = clip.bounds;
+        bounds.origin.y = place.y + from.y - to.y;
+        [clip scrollToPoint:[clip constrainBoundsRect:bounds].origin];
+        [scroll reflectScrolledClipView:clip];
+        NSRect now = [self convertRect:area fromPage:page];
+        if (NSMinY(now) >= NSMinY(part) && NSMaxY(now) <= NSMaxY(part) && !NSIntersectsRect(covered, now))
+            return;
+        [clip scrollToPoint:place];
+        [scroll reflectScrolledClipView:clip];
+    }
 }
 
 // The area grown upward on the screen by so many points, also on a turned page.

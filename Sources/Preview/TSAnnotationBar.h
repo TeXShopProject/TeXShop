@@ -29,8 +29,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)annotationTextChanged:(PDFAnnotation *)annotation from:(TSAnnotationLook *)before content:(NSUInteger)contentBefore;
 // An annotation of the view's PDF is about to change: a drag still going on ends first.
 - (void)annotationWillChange;
-// Scrolls the Preview to the annotation whose text is being written.
-- (void)showEditedAnnotation:(PDFAnnotation *)annotation;
+// Scrolls the Preview to the annotation whose text is being written, out from behind the window of the
+// text where the PDF allows it. Where the annotation is seen on the screen; empty when it is not.
+- (NSRect)showEditedAnnotation:(PDFAnnotation *)annotation clearOfWindow:(NSWindow *)window;
 // The font and the colors notes are read and written in.
 - (nullable TSAnnotationNoteStyle *)annotationNoteStyle;
 - (void)strikeoutAnnotation:(nullable id)sender;
