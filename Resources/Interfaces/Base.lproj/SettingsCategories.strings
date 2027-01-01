@@ -51,10 +51,10 @@
 "catalog.general.1.2.system.full-screen" = "In Full Screen";
 "catalog.general.1.2.system.always" = "Always";
 "catalog.general.1.2.note.never" = "New windows open separately, also in full screen.";
-"catalog.general.1.2.note.always" = "New windows open as tabs of windows of the same kind, also outside full screen.";
+"catalog.general.1.2.note.always" = "New windows open as tabs of windows of the same kind. In full screen, only windows of the same kind as the front window do.";
 "catalog.general.1.2.note.system-never" = "New windows open separately, also in full screen. You can change this with “Prefer tabs when opening documents” in Desktop & Dock in System Settings.";
-"catalog.general.1.2.note.system-full-screen" = "In full screen, new windows open as tabs of windows of the same kind. Otherwise, they open separately. You can change this with “Prefer tabs when opening documents” in Desktop & Dock in System Settings.";
-"catalog.general.1.2.note.system-always" = "New windows open as tabs of windows of the same kind, also outside full screen. You can change this with “Prefer tabs when opening documents” in Desktop & Dock in System Settings.";
+"catalog.general.1.2.note.system-full-screen" = "In full screen, new windows of the same kind as the front window open as its tabs. Otherwise, new windows open separately. You can change this with “Prefer tabs when opening documents” in Desktop & Dock in System Settings.";
+"catalog.general.1.2.note.system-always" = "New windows open as tabs of windows of the same kind. In full screen, only windows of the same kind as the front window do. You can change this with “Prefer tabs when opening documents” in Desktop & Dock in System Settings.";
 "group.general.7.title" = "When a Document Opens";
 "catalog.general.7.0.title" = "Show full path in window titles";
 "group.general.2.title" = "Window Positions";

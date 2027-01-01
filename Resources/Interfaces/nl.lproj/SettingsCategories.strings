@@ -51,10 +51,10 @@
 "catalog.general.1.2.system.full-screen" = "In schermvullende weergave";
 "catalog.general.1.2.system.always" = "Altijd";
 "catalog.general.1.2.note.never" = "Nieuwe vensters worden apart geopend, ook in schermvullende weergave.";
-"catalog.general.1.2.note.always" = "Nieuwe vensters worden geopend als tabbladen van vensters van dezelfde soort, ook buiten de schermvullende weergave.";
+"catalog.general.1.2.note.always" = "Nieuwe vensters worden geopend als tabbladen van vensters van dezelfde soort; in schermvullende weergave alleen die van dezelfde soort als het voorste venster.";
 "catalog.general.1.2.note.system-never" = "Nieuwe vensters worden apart geopend, ook in schermvullende weergave. U kunt dit wijzigen met ‘Open documenten in tabbladen’ in ‘Bureaublad en Dock’ in Systeeminstellingen.";
-"catalog.general.1.2.note.system-full-screen" = "In schermvullende weergave worden nieuwe vensters geopend als tabbladen van vensters van dezelfde soort. Anders worden ze apart geopend. U kunt dit wijzigen met ‘Open documenten in tabbladen’ in ‘Bureaublad en Dock’ in Systeeminstellingen.";
-"catalog.general.1.2.note.system-always" = "Nieuwe vensters worden geopend als tabbladen van vensters van dezelfde soort, ook buiten de schermvullende weergave. U kunt dit wijzigen met ‘Open documenten in tabbladen’ in ‘Bureaublad en Dock’ in Systeeminstellingen.";
+"catalog.general.1.2.note.system-full-screen" = "In schermvullende weergave worden nieuwe vensters van dezelfde soort als het voorste venster geopend als tabbladen daarvan. Anders worden nieuwe vensters apart geopend. U kunt dit wijzigen met ‘Open documenten in tabbladen’ in ‘Bureaublad en Dock’ in Systeeminstellingen.";
+"catalog.general.1.2.note.system-always" = "Nieuwe vensters worden geopend als tabbladen van vensters van dezelfde soort; in schermvullende weergave alleen die van dezelfde soort als het voorste venster. U kunt dit wijzigen met ‘Open documenten in tabbladen’ in ‘Bureaublad en Dock’ in Systeeminstellingen.";
 "group.general.7.title" = "Bij het openen van een document";
 "catalog.general.7.0.title" = "Toon volledig pad in venstertitels";
 "group.general.2.title" = "Vensterposities";

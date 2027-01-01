@@ -51,10 +51,10 @@
 "catalog.general.1.2.system.full-screen" = "在全屏幕视图下";
 "catalog.general.1.2.system.always" = "始终";
 "catalog.general.1.2.note.never" = "即使在全屏幕视图下，新窗口也单独打开。";
-"catalog.general.1.2.note.always" = "即使不在全屏幕视图下，新窗口也会作为同类窗口的标签页打开。";
+"catalog.general.1.2.note.always" = "新窗口会作为同类窗口的标签页打开。在全屏幕视图下，只有与最前面的窗口同类的窗口才会如此。";
 "catalog.general.1.2.note.system-never" = "即使在全屏幕视图下，新窗口也单独打开。可以在系统设置中“桌面与程序坞”的“打开文稿时首选标签页”中更改此行为。";
-"catalog.general.1.2.note.system-full-screen" = "在全屏幕视图下，新窗口会作为同类窗口的标签页打开。其他情况下单独打开。可以在系统设置中“桌面与程序坞”的“打开文稿时首选标签页”中更改此行为。";
-"catalog.general.1.2.note.system-always" = "即使不在全屏幕视图下，新窗口也会作为同类窗口的标签页打开。可以在系统设置中“桌面与程序坞”的“打开文稿时首选标签页”中更改此行为。";
+"catalog.general.1.2.note.system-full-screen" = "在全屏幕视图下，只有与最前面的窗口同类的新窗口会作为标签页打开。其他情况下，新窗口单独打开。可以在系统设置中“桌面与程序坞”的“打开文稿时首选标签页”中更改此行为。";
+"catalog.general.1.2.note.system-always" = "新窗口会作为同类窗口的标签页打开。在全屏幕视图下，只有与最前面的窗口同类的窗口才会如此。可以在系统设置中“桌面与程序坞”的“打开文稿时首选标签页”中更改此行为。";
 "group.general.7.title" = "打开文稿时";
 "catalog.general.7.0.title" = "在窗口标题中显示完整路径";
 "group.general.2.title" = "窗口位置";

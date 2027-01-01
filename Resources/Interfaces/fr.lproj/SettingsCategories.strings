@@ -51,10 +51,10 @@
 "catalog.general.1.2.system.full-screen" = "En plein écran";
 "catalog.general.1.2.system.always" = "Toujours";
 "catalog.general.1.2.note.never" = "Les nouvelles fenêtres s’ouvrent séparément, même en plein écran.";
-"catalog.general.1.2.note.always" = "Les nouvelles fenêtres s’ouvrent dans des onglets de fenêtres du même type, même hors du plein écran.";
+"catalog.general.1.2.note.always" = "Les nouvelles fenêtres s’ouvrent dans des onglets de fenêtres du même type ; en plein écran, seulement celles du même type que la fenêtre au premier plan.";
 "catalog.general.1.2.note.system-never" = "Les nouvelles fenêtres s’ouvrent séparément, même en plein écran. Pour modifier ce comportement, utilisez « Préférer les onglets pour l’ouverture des documents » dans Bureau et Dock des Réglages Système.";
-"catalog.general.1.2.note.system-full-screen" = "En plein écran, les nouvelles fenêtres s’ouvrent dans des onglets de fenêtres du même type. Sinon, elles s’ouvrent séparément. Pour modifier ce comportement, utilisez « Préférer les onglets pour l’ouverture des documents » dans Bureau et Dock des Réglages Système.";
-"catalog.general.1.2.note.system-always" = "Les nouvelles fenêtres s’ouvrent dans des onglets de fenêtres du même type, même hors du plein écran. Pour modifier ce comportement, utilisez « Préférer les onglets pour l’ouverture des documents » dans Bureau et Dock des Réglages Système.";
+"catalog.general.1.2.note.system-full-screen" = "En plein écran, les nouvelles fenêtres du même type que la fenêtre au premier plan s’ouvrent dans des onglets de celle-ci. Sinon, les nouvelles fenêtres s’ouvrent séparément. Pour modifier ce comportement, utilisez « Préférer les onglets pour l’ouverture des documents » dans Bureau et Dock des Réglages Système.";
+"catalog.general.1.2.note.system-always" = "Les nouvelles fenêtres s’ouvrent dans des onglets de fenêtres du même type ; en plein écran, seulement celles du même type que la fenêtre au premier plan. Pour modifier ce comportement, utilisez « Préférer les onglets pour l’ouverture des documents » dans Bureau et Dock des Réglages Système.";
 "group.general.7.title" = "À l’ouverture d’un document";
 "catalog.general.7.0.title" = "Afficher le chemin entier dans le titre des fenêtres";
 "group.general.2.title" = "Position des fenêtres";

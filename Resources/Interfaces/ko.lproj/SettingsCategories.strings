@@ -51,10 +51,10 @@
 "catalog.general.1.2.system.full-screen" = "전체 화면일 때";
 "catalog.general.1.2.system.always" = "항상";
 "catalog.general.1.2.note.never" = "전체 화면에서도 새 윈도우를 따로 엽니다.";
-"catalog.general.1.2.note.always" = "전체 화면이 아닐 때도 새 윈도우를 같은 종류의 윈도우에 탭으로 엽니다.";
+"catalog.general.1.2.note.always" = "새 윈도우를 같은 종류의 윈도우에 탭으로 엽니다. 전체 화면에서는 맨 앞 윈도우와 같은 종류만 탭으로 엽니다.";
 "catalog.general.1.2.note.system-never" = "전체 화면에서도 새 윈도우를 따로 엽니다. 이 동작은 시스템 설정의 ‘데스크탑 및 Dock’에 있는 ‘문서를 열 때 탭 사용’에서 변경할 수 있습니다.";
-"catalog.general.1.2.note.system-full-screen" = "전체 화면에서는 새 윈도우를 같은 종류의 윈도우에 탭으로 엽니다. 그 외에는 따로 엽니다. 이 동작은 시스템 설정의 ‘데스크탑 및 Dock’에 있는 ‘문서를 열 때 탭 사용’에서 변경할 수 있습니다.";
-"catalog.general.1.2.note.system-always" = "전체 화면이 아닐 때도 새 윈도우를 같은 종류의 윈도우에 탭으로 엽니다. 이 동작은 시스템 설정의 ‘데스크탑 및 Dock’에 있는 ‘문서를 열 때 탭 사용’에서 변경할 수 있습니다.";
+"catalog.general.1.2.note.system-full-screen" = "전체 화면에서는 맨 앞 윈도우와 같은 종류의 새 윈도우만 탭으로 엽니다. 그 외에는 따로 엽니다. 이 동작은 시스템 설정의 ‘데스크탑 및 Dock’에 있는 ‘문서를 열 때 탭 사용’에서 변경할 수 있습니다.";
+"catalog.general.1.2.note.system-always" = "새 윈도우를 같은 종류의 윈도우에 탭으로 엽니다. 전체 화면에서는 맨 앞 윈도우와 같은 종류만 탭으로 엽니다. 이 동작은 시스템 설정의 ‘데스크탑 및 Dock’에 있는 ‘문서를 열 때 탭 사용’에서 변경할 수 있습니다.";
 "group.general.7.title" = "문서를 열 때";
 "catalog.general.7.0.title" = "윈도우 제목에 전체 경로 표시";
 "group.general.2.title" = "윈도우 위치";

@@ -51,10 +51,10 @@
 "catalog.general.1.2.system.full-screen" = "Se a tutto schermo";
 "catalog.general.1.2.system.always" = "Sempre";
 "catalog.general.1.2.note.never" = "Le nuove finestre si aprono separatamente, anche a tutto schermo.";
-"catalog.general.1.2.note.always" = "Le nuove finestre si aprono come pannelli di finestre dello stesso tipo, anche non a tutto schermo.";
+"catalog.general.1.2.note.always" = "Le nuove finestre si aprono come pannelli di finestre dello stesso tipo; a tutto schermo, solo quelle dello stesso tipo della finestra in primo piano.";
 "catalog.general.1.2.note.system-never" = "Le nuove finestre si aprono separatamente, anche a tutto schermo. Puoi cambiare questo comportamento con «Apri nuovo documento come pannello» in Scrivania e Dock di Impostazioni di Sistema.";
-"catalog.general.1.2.note.system-full-screen" = "A tutto schermo, le nuove finestre si aprono come pannelli di finestre dello stesso tipo. Negli altri casi si aprono separatamente. Puoi cambiare questo comportamento con «Apri nuovo documento come pannello» in Scrivania e Dock di Impostazioni di Sistema.";
-"catalog.general.1.2.note.system-always" = "Le nuove finestre si aprono come pannelli di finestre dello stesso tipo, anche non a tutto schermo. Puoi cambiare questo comportamento con «Apri nuovo documento come pannello» in Scrivania e Dock di Impostazioni di Sistema.";
+"catalog.general.1.2.note.system-full-screen" = "A tutto schermo, le nuove finestre dello stesso tipo della finestra in primo piano si aprono come suoi pannelli. Negli altri casi, le nuove finestre si aprono separatamente. Puoi cambiare questo comportamento con «Apri nuovo documento come pannello» in Scrivania e Dock di Impostazioni di Sistema.";
+"catalog.general.1.2.note.system-always" = "Le nuove finestre si aprono come pannelli di finestre dello stesso tipo; a tutto schermo, solo quelle dello stesso tipo della finestra in primo piano. Puoi cambiare questo comportamento con «Apri nuovo documento come pannello» in Scrivania e Dock di Impostazioni di Sistema.";
 "group.general.7.title" = "All’apertura di un documento";
 "catalog.general.7.0.title" = "Mostra il percorso completo nel titolo delle finestre";
 "group.general.2.title" = "Posizione delle finestre";
