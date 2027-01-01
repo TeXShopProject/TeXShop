@@ -88,6 +88,7 @@
 		D20D45B3736189BFBE1C0F51 /* Defaults in Resources */ = {isa = PBXBuildFile; fileRef = 0A89878BCF6577E7A8F002E5 /* Defaults */; };
 		7A9051C11D9E4EA1A5210013 = {isa = PBXBuildFile; fileRef = 7A9051C11D9E4EA1A5210011; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
 		7A9051C11D9E4EA1A5210053 = {isa = PBXBuildFile; fileRef = 7A9051C11D9E4EA1A5210051; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
+		7A9051C11D9E4EA1A52100B3 = {isa = PBXBuildFile; fileRef = 7A9051C11D9E4EA1A52100B1; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
 		7A9051C11D9E4EA1A5210073 = {isa = PBXBuildFile; fileRef = 7A9051C11D9E4EA1A5210071; settings = {COMPILER_FLAGS = "-fobjc-arc -Wnullability-completeness -Wnullable-to-nonnull-conversion -Wunguarded-availability-new -Werror=nullability-completeness -Werror=unguarded-availability-new"; }; };
 		E107B90C6AEA90757B575812 /* contextbackwardsyncwrap in Copy Shell Scripts */ = {isa = PBXBuildFile; fileRef = 4008394F2665406700037D3C /* contextbackwardsyncwrap */; };
 		88454FF93C9DF16FD6563358 /* epstopdfwrap in Copy Shell Scripts */ = {isa = PBXBuildFile; fileRef = 66A63DCF0114947700000001 /* epstopdfwrap */; };
@@ -682,7 +683,9 @@
 		0A89878BCF6577E7A8F002E5 /* Defaults */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Defaults; sourceTree = SOURCE_ROOT; };
 		7A9051C11D9E4EA1A5210011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsChangeNote.m; sourceTree = "<group>"; };
 		7A9051C11D9E4EA1A5210051 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsQuitWindows.m; sourceTree = "<group>"; };
+		7A9051C11D9E4EA1A52100B1 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsWindowTabs.m; sourceTree = "<group>"; };
 		7A9051C11D9E4EA1A5210052 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsQuitWindows.h; sourceTree = "<group>"; };
+		7A9051C11D9E4EA1A52100B2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsWindowTabs.h; sourceTree = "<group>"; };
 		7A9051C11D9E4EA1A5210071 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TSSettingsNothingOpen.m; sourceTree = "<group>"; };
 		7A9051C11D9E4EA1A5210072 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsNothingOpen.h; sourceTree = "<group>"; };
 		7A9051C11D9E4EA1A5210012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TSSettingsChangeNote.h; sourceTree = "<group>"; };
@@ -1709,7 +1712,9 @@
 				7A9051C11D9E4EA1A5210012 /* TSSettingsChangeNote.h */,
 				7A9051C11D9E4EA1A5210011 /* TSSettingsChangeNote.m */,
 				7A9051C11D9E4EA1A5210052 /* TSSettingsQuitWindows.h */,
+				7A9051C11D9E4EA1A52100B2 /* TSSettingsWindowTabs.h */,
 				7A9051C11D9E4EA1A5210051 /* TSSettingsQuitWindows.m */,
+				7A9051C11D9E4EA1A52100B1 /* TSSettingsWindowTabs.m */,
 				7A9051C11D9E4EA1A5210072 /* TSSettingsNothingOpen.h */,
 				7A9051C11D9E4EA1A5210071 /* TSSettingsNothingOpen.m */,
 				E18200000000000000000400 /* TSSettingsContentView.h */,
@@ -2667,6 +2672,7 @@
 				E3B000000000000000000001,
 				7A9051C11D9E4EA1A5210013,
 				7A9051C11D9E4EA1A5210053,
+				7A9051C11D9E4EA1A52100B3,
 				7A9051C11D9E4EA1A5210073,
 				E18100000000000000000002,
 				407881810519249A006979EA /* TSPreferences.m in Sources */,

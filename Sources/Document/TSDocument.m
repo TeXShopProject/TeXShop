@@ -2243,11 +2243,9 @@ if (! skipTextWindow) {
 	[pdfView setImageType: self.documentType];
 
 	if (!fileIsTex) {
-		// Before the window is shown. The other two choices leave a PDF or an image opened by itself to macOS.
-		if ([SUD integerForKey:OpenAsTabsKey] == 2) {
-			[self setTabBehavior: self.pdfKitWindow];
-			[self setTabBehavior: pdfWindow];
-		}
+		// Before the window is shown.
+		[self setTabBehavior: self.pdfKitWindow];
+		[self setTabBehavior: pdfWindow];
 		imageFound = NO;
 		imagePath = [[self fileURL] path];
 

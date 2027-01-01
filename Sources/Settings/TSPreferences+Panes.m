@@ -75,6 +75,7 @@
     _findHistoryLimitPopup = source.findHistoryLimitPopup;
     _lineSizeMatrix = source.lineSizeMatrix;
     _openAsTabsMatrix = source.openAsTabsMatrix;
+    _openAsTabsMatrix.menu.delegate = self;
     _sourceWindowPosMatrix = source.sourceWindowPosMatrix;
     _spellCheckCommands = source.spellCheckCommands;
     _spellCheckComments = source.spellCheckComments;

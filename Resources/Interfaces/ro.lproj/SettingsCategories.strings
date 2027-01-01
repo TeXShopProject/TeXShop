@@ -46,6 +46,15 @@
 "catalog.general.1.0.note" = "Valoare inițială pentru documentele noi. Pentru documentele deschise, folosiți meniul.";
 "catalog.general.1.1.title" = "Poziția sursei în fereastra combinată";
 "catalog.general.1.2.title" = "Deschideți ferestrele noi ca file";
+"catalog.general.1.2.system" = "Utilizați configurarea sistemului (%@)";
+"catalog.general.1.2.system.never" = "Niciodată";
+"catalog.general.1.2.system.full-screen" = "În modul de afișare pe tot ecranul";
+"catalog.general.1.2.system.always" = "Întotdeauna";
+"catalog.general.1.2.note.never" = "Ferestrele noi se deschid separat, chiar și pe tot ecranul.";
+"catalog.general.1.2.note.always" = "Ferestrele noi se deschid ca file ale ferestrelor de același tip; pe tot ecranul, doar cele de același tip cu fereastra din prim-plan.";
+"catalog.general.1.2.note.system-never" = "Ferestrele noi se deschid separat, chiar și pe tot ecranul. Puteți modifica acest lucru cu „Documentele se deschid prioritar în file” din Desktop și Dock în Configurări sistem.";
+"catalog.general.1.2.note.system-full-screen" = "Pe tot ecranul, ferestrele noi de același tip cu fereastra din prim-plan se deschid ca file ale acesteia. În celelalte cazuri, ferestrele noi se deschid separat. Puteți modifica acest lucru cu „Documentele se deschid prioritar în file” din Desktop și Dock în Configurări sistem.";
+"catalog.general.1.2.note.system-always" = "Ferestrele noi se deschid ca file ale ferestrelor de același tip; pe tot ecranul, doar cele de același tip cu fereastra din prim-plan. Puteți modifica acest lucru cu „Documentele se deschid prioritar în file” din Desktop și Dock în Configurări sistem.";
 "group.general.7.title" = "La deschiderea unui document";
 "catalog.general.7.0.title" = "Afișați calea completă în titlul ferestrelor";
 "group.general.2.title" = "Poziția ferestrelor";

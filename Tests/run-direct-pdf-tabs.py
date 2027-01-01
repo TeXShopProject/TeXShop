@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Open New Windows as Tabs and a PDF or an image opened by itself (#128): with Never its window does not
-join tabs; Automatically and Always leave it as it is. The start of the part for files that are not TeX
+"""Open New Windows as Tabs and a PDF or an image opened by itself (#128): its window follows
+Never and Always as the windows of other documents do, and is left to macOS otherwise. The start of the part for files that are not TeX
 and -setTabBehavior: are taken from TSDocument.m. No window is shown and the settings stay in memory.
 --mutation=NAME undoes one part, and the test must then fail."""
 from pathlib import Path
@@ -8,8 +8,8 @@ import argparse, subprocess, sys, tempfile
 from mutation_outcome import broken, probe_check_failed, replace_counted, require_failed_check
 
 MUTATIONS = {
-    'not-applied': ('OpenAsTabsKey] == 2', 'OpenAsTabsKey] == 9'),
-    'always-too': ('if ([SUD integerForKey:OpenAsTabsKey] == 2)', 'if (YES)'),
+    'not-applied': ('[self setTabBehavior: self.pdfKitWindow];', ''),
+    'never-only': ('[self setTabBehavior: self.pdfKitWindow];', 'if ([SUD integerForKey:OpenAsTabsKey] == 2) [self setTabBehavior: self.pdfKitWindow];'),
     'images-left-out': ('[self setTabBehavior: pdfWindow];', ''),
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -50,11 +50,11 @@ int main(void) { @autoreleasepool {
         Probe *p = [Probe new]; p.pdfKitWindow = W(); p->pdfWindow = W();
         p.pdfKitWindow.releasedWhenClosed = NO; p->pdfWindow.releasedWhenClosed = NO;
         [p open:NO];
-        NSWindowTabbingMode mode = value == 2 ? NSWindowTabbingModeDisallowed : NSWindowTabbingModeAutomatic;
+        NSWindowTabbingMode mode = value == 2 ? NSWindowTabbingModeDisallowed : value == 1 ? NSWindowTabbingModePreferred : NSWindowTabbingModeAutomatic;
         if (p.pdfKitWindow.tabbingMode != mode) { fprintf(stderr, "FAIL: PDF with %ld\n", (long)value); failures++; }
         if (p->pdfWindow.tabbingMode != mode) { fprintf(stderr, "FAIL: image with %ld\n", (long)value); failures++; }
     }
-    if (!failures) puts("PASS: a PDF or an image opened by itself follows Never");
+    if (!failures) puts("PASS: a PDF or an image opened by itself follows Never and Always");
     return failures ? 1 : 0;
 } }
 '''.replace('METHOD', method).replace('PART', part)

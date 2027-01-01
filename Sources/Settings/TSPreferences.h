@@ -422,6 +422,7 @@
 - (IBAction)consoleAbortTrashChanged:(NSButton *)sender;
 - (IBAction)previewAppearanceChosen:(NSPopUpButton *)sender;
 - (void)refreshQuitWindows;
+- (void)refreshWindowTabs;
 - (IBAction)completionMarkKeysPressed:(NSButton *)sender;
 - (IBAction)checkForUpdatesFromSettings:(id)sender;
 - (void)sparkleStatusControlsDidLoad;

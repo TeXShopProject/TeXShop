@@ -46,6 +46,15 @@
 "catalog.general.1.0.note" = "새 문서의 초기값입니다. 열려 있는 문서는 메뉴에서 전환합니다.";
 "catalog.general.1.1.title" = "통합 윈도우에서 소스의 위치";
 "catalog.general.1.2.title" = "윈도우 대신 탭에서 열기";
+"catalog.general.1.2.system" = "시스템 설정 따르기(%@)";
+"catalog.general.1.2.system.never" = "안 함";
+"catalog.general.1.2.system.full-screen" = "전체 화면일 때";
+"catalog.general.1.2.system.always" = "항상";
+"catalog.general.1.2.note.never" = "전체 화면에서도 새 윈도우를 따로 엽니다.";
+"catalog.general.1.2.note.always" = "새 윈도우를 같은 종류의 윈도우에 탭으로 엽니다. 전체 화면에서는 맨 앞 윈도우와 같은 종류만 탭으로 엽니다.";
+"catalog.general.1.2.note.system-never" = "전체 화면에서도 새 윈도우를 따로 엽니다. 이 동작은 시스템 설정의 ‘데스크탑 및 Dock’에 있는 ‘문서를 열 때 탭 사용’에서 변경할 수 있습니다.";
+"catalog.general.1.2.note.system-full-screen" = "전체 화면에서는 맨 앞 윈도우와 같은 종류의 새 윈도우만 탭으로 엽니다. 그 외에는 따로 엽니다. 이 동작은 시스템 설정의 ‘데스크탑 및 Dock’에 있는 ‘문서를 열 때 탭 사용’에서 변경할 수 있습니다.";
+"catalog.general.1.2.note.system-always" = "새 윈도우를 같은 종류의 윈도우에 탭으로 엽니다. 전체 화면에서는 맨 앞 윈도우와 같은 종류만 탭으로 엽니다. 이 동작은 시스템 설정의 ‘데스크탑 및 Dock’에 있는 ‘문서를 열 때 탭 사용’에서 변경할 수 있습니다.";
 "group.general.7.title" = "문서를 열 때";
 "catalog.general.7.0.title" = "윈도우 제목에 전체 경로 표시";
 "group.general.2.title" = "윈도우 위치";

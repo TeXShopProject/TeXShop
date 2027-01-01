@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#import "TSSettingsWindowTabs.h"
 static NSView *SearchFind(NSView *view,NSString *identifier){if([view.identifier isEqual:identifier])return view;for(NSView *child in view.subviews){NSView *found=SearchFind(child,identifier);if(found)return found;}return nil;}
 static NSUInteger searchChecks;
 static NSView *searchExcludedView;
+static NSBundle *searchBundle;
 static BOOL HasCategory(TSSettingsSearch *index,NSString *query,NSString *category) {
  for(TSSettingsSearchResult *hit in [index resultsForQuery:query]) if([hit.category isEqual:category])return YES;
  return NO;
@@ -33,6 +35,18 @@ static void SearchViews(NSView *view,NSString *category,TSSettingsSearch *index)
   if([view isKindOfClass:NSPopUpButton.class])[(NSPopUpButton *)view addItemWithTitle:@"My Private Theme 93762"];
   return;
  }
+ // Open New Windows as Tabs: Settings fills in the setting of macOS and the description before it is displayed, so
+ // every state of them is searched, not the title in the xib.
+ if([view.identifier isEqual:@"settings.M7m-FU-qKi"]){
+  NSTextField *note=[[NSTextField alloc] initWithFrame:NSZeroRect];
+  for(NSNumber *choice in @[@(TSWindowTabsSystem),@(TSWindowTabsNever),@(TSWindowTabsAlways)])
+   for(NSNumber *system in @[@(NSWindowUserTabbingPreferenceManual),@(NSWindowUserTabbingPreferenceInFullScreen),@(NSWindowUserTabbingPreferenceAlways)]){
+    TSWindowTabsShow((NSPopUpButton *)view,note,choice.integerValue,(NSWindowUserTabbingPreference)system.integerValue,searchBundle);
+    CheckSearchText(index,note.stringValue,category);
+    for(NSString *title in [(NSPopUpButton *)view itemTitles])CheckSearchText(index,title,category);
+   }
+  return;
+ }
  if([view isKindOfClass:NSPopUpButton.class])for(NSString *title in [(NSPopUpButton *)view itemTitles])CheckSearchText(index,title,category);
  else if([view isKindOfClass:NSButton.class] && [(NSButton *)view imagePosition]!=NSImageOnly)CheckSearchText(index,[(NSButton *)view title],category);
  else if([view isKindOfClass:NSMatrix.class])for(NSCell *cell in [(NSMatrix *)view cells])CheckSearchText(index,cell.title,category);
@@ -44,6 +58,7 @@ static void SearchViews(NSView *view,NSString *category,TSSettingsSearch *index)
 }
 static void SearchCoverage(NSDictionary<NSString *,NSViewController *> *panes,NSBundle *resources) {
  NSArray *order=@[@"general",@"documents",@"editor",@"spelling",@"appearance",@"preview",@"typesetting",@"console",@"keyboard",@"updates"];
+ searchBundle=resources;
  TSSettingsSearch *index=[[TSSettingsSearch alloc]initWithBundle:resources categoryOrder:order commandNames:@[@"Unique Command 93762"]];
  Check([TSSettingsNormalizedText(@"ＰＤＦ　Éditeur … はんかく ｶﾅ") isEqual:TSSettingsNormalizedText(@"pdf editeur ... ハンカク カナ")],@"Compatibility, kana, accents, whitespace and case");
  Check(![TSSettingsNormalizedText(@"パス") isEqual:TSSettingsNormalizedText(@"ハス")],@"Dakuten distinctions retained");

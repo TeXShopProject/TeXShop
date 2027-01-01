@@ -46,6 +46,15 @@
 "catalog.general.1.0.note" = "Valor inicial para documentos nuevos. En los documentos abiertos, use el menú.";
 "catalog.general.1.1.title" = "Posición del código en la ventana combinada";
 "catalog.general.1.2.title" = "Abrir nuevas ventanas como pestañas";
+"catalog.general.1.2.system" = "Usar el ajuste del sistema (%@)";
+"catalog.general.1.2.system.never" = "Nunca";
+"catalog.general.1.2.system.full-screen" = "A pantalla completa";
+"catalog.general.1.2.system.always" = "Siempre";
+"catalog.general.1.2.note.never" = "Las ventanas nuevas se abren por separado, también a pantalla completa.";
+"catalog.general.1.2.note.always" = "Las ventanas nuevas se abren como pestañas de ventanas del mismo tipo; a pantalla completa, solo las del mismo tipo que la ventana en primer plano.";
+"catalog.general.1.2.note.system-never" = "Las ventanas nuevas se abren por separado, también a pantalla completa. Puede cambiarlo con «Preferir pestañas al abrir documentos» de Escritorio y Dock en Ajustes del Sistema.";
+"catalog.general.1.2.note.system-full-screen" = "A pantalla completa, las ventanas nuevas del mismo tipo que la ventana en primer plano se abren como pestañas de esta. En los demás casos, las ventanas nuevas se abren por separado. Puede cambiarlo con «Preferir pestañas al abrir documentos» de Escritorio y Dock en Ajustes del Sistema.";
+"catalog.general.1.2.note.system-always" = "Las ventanas nuevas se abren como pestañas de ventanas del mismo tipo; a pantalla completa, solo las del mismo tipo que la ventana en primer plano. Puede cambiarlo con «Preferir pestañas al abrir documentos» de Escritorio y Dock en Ajustes del Sistema.";
 "group.general.7.title" = "Al abrir un documento";
 "catalog.general.7.0.title" = "Mostrar la ruta completa en los títulos de las ventanas";
 "group.general.2.title" = "Posiciones de las ventanas";
