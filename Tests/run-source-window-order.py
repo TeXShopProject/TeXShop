@@ -27,6 +27,8 @@ MUTATIONS = {
     'closed-combined': ('! combinedWindow.wasClosed && ', ''),
     'hidden-source': (' && ! [sourceWindow.myDocument useFullSplitWindow]', ''),
     'minimized': ('! window.isMiniaturized && ', ''),
+    'minimized-place': ('(target == current || TSIsOpenSourceWindow(target))', '(target == current || TSIsOpenSourceWindow(target)) && ! [target isMiniaturized]'),
+    'visible-only': ('! window.isMiniaturized && ', '! window.isMiniaturized && window.isVisible && '),
     'preview-place': ('(target == current || TSIsOpenSourceWindow(target))', 'TSIsOpenSourceWindow(target)'),
     'panel-place': ('[NSApp mainWindow] : key', 'key : key'),
     'chapter-combined': ('useFullSplitWindow ? fullSplitWindow : textWindow', 'textWindow'),
@@ -112,6 +114,8 @@ int main(void) { @autoreleasepool {
     // Minimized windows stay in the Dock.
     list(@[a, b, preview, c]); b.inDock = YES; check([walk(a, YES, 2) isEqual:@"c a"] && [walk(a, NO, 2) isEqual:@"c a"], @"a minimized source is passed over");
     check([walk(preview, NO, 1) isEqual:@"a"], @"from a Preview, past its minimized source");
+    check([walk(b, YES, 1) isEqual:@"c"] && [walk(b, NO, 1) isEqual:@"a"], @"from a minimized source, next to its place");
+    a.shown = c.shown = NO; check([walk(a, YES, 1) isEqual:@"c"] && [walk(a, NO, 1) isEqual:@"c"], @"a source not visible and not minimized is brought up"); a.shown = c.shown = YES;
     c.inDock = YES; check([walk(a, YES, 1) isEqual:@"a"] && [walk(a, NO, 1) isEqual:@"a"], @"the only source not minimized stays in front");
     a.inDock = YES; gKey = gMain = nil; [d nextTeXWindow:nil]; check(gKey == nil, @"nothing happens with every source minimized");
     gKey = preview; [d previousTeXWindow:nil]; check(gKey == preview, @"a Preview stays in front with every source minimized"); a.inDock = b.inDock = c.inDock = NO;
