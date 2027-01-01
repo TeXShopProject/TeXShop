@@ -79,7 +79,6 @@ static BOOL IsKey(id window);
 @property BOOL wasClosed; @property NSUInteger miniaturized;
 @end
 @implementation TSTextEditorWindow - (void)makeKeyAndOrderFront:(id)s {} - (void)miniaturize:(id)sender { self.miniaturized++; } - (BOOL)isKeyWindow { return IsKey(self); } @end
-@interface TSAppDelegate : NSObject - (void)nextTeXWindow:(id)sender; @end
 @interface Controller : NSObject @end
 // The root is opened with its file only when the file opens (run-root-opened-together.py).
 @interface TSDocumentController : NSDocumentController + (instancetype)sharedTeXShopController; - (BOOL)isOpeningDocumentAtURL:(NSURL *)url whenOpen:(void (^)(NSDocument *))handler; @end

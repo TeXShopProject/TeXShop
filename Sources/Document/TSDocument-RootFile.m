@@ -24,7 +24,6 @@
 #import "TSDocument.h"
 #import "globals.h"
 #import "TSEncodingSupport.h"
-#import "TSAppDelegate.h"
 #import "TSTextEditorWindow.h"
 #import "NSString-Extras.h"
 #import "TSRootFileResolver.h"
@@ -38,6 +37,14 @@
 	return rootDocument;
 }
 */
+
+// This file comes back to the front once its root file, opened with it, has come up.
+- (void)bringSourceWindowFront
+{
+	NSWindow *window = useFullSplitWindow ? fullSplitWindow : textWindow;
+	if (window.isVisible)
+		[window makeKeyAndOrderFront: nil];
+}
 
 - (BOOL) checkRootFile: (NSString *)nameString forTask:(NSInteger)task
 {
@@ -205,7 +212,7 @@
             if([SUD boolForKey:MiniaturizeRootFileKey])
                 [[obj textWindow] performSelector:@selector(miniaturize:) withObject:self afterDelay:0];
             else
-                [(TSAppDelegate*)[NSApp delegate] performSelector:@selector(nextTeXWindow:) withObject:nil afterDelay:0];
+                [self performSelector:@selector(bringSourceWindowFront) withObject:nil afterDelay:0];
             // added by Terada (until this line)
         } else if (task == RootForSwitchWindow) {
             if([SUD boolForKey:MiniaturizeRootFileKey])
