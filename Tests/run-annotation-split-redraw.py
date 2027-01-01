@@ -22,7 +22,13 @@ checks, in the top part, in the bottom part, and with the Preview not split:
   when the note, or one under it, is put again, and a note read with its popup on the page (right
   after it, after another annotation, or before it) keeps it there once, in its place, after a drag
   and Remove Image Streams;
-- Remove Image Streams with nothing selected puts the page's annotations again when split.
+- Remove Image Streams with nothing selected puts the page's annotations again when split;
+- before macOS 27, where only the view that laid a page out last draws its changes (Issue #123), both
+  parts lay their pages out anew soon after an annotation is added, changed, dragged or taken off, once
+  for changes that follow each other closely and now and then while they go on, the part in use last;
+  a drag begins with both parts, and no earlier change is drawn in the middle of it; a change followed by
+  the end of the split is drawn, one followed by another PDF is not;
+  the place of the page stays; not split, and on macOS 27, no page is laid out anew.
 
 --mutation NAME breaks a production line, and the checks must fail:
   no-redraw (nothing is put on the page again), redraw-unsplit (put again also when not split),
@@ -32,7 +38,9 @@ checks, in the top part, in the bottom part, and with the Preview not split:
   part that has the annotation selected keeps its mark where the annotation was), popup-comes-back
   (the popup of a new note comes back on the page), popup-not-in-place (a popup the page had stays
   where PDFKit puts it), only-from-the-changed-one (a popup below the changed annotation, taken off
-  with its note, is not put back), streams-one-part (Remove Image Streams is drawn in one part only).
+  with its note, is not put back), streams-one-part (Remove Image Streams is drawn in one part only), older-not-laid-out,
+  older-deletion-not-seen, older-undo-not-seen, older-drag-not-seen, older-every-move, older-part-in-use-first,
+  older-each-change, older-place-lost, older-only-in-default-mode, newer-laid-out (the pages before macOS 27).
 """
 import subprocess, sys, tempfile
 from mutation_outcome import broken, not_made, require_failed_check, replace_counted
@@ -63,6 +71,21 @@ MUTATIONS = {
     'only-the-one': ('history', ARRANGE, '        break;\n'),
     'only-from-the-changed-one': ('history', ARRANGE, ARRANGE + '        break;\n'),
     'streams-one-part': ('s', '          [self annotationAppearanceChanged: [annotations firstObject]];\n', ''),
+    'older-not-laid-out': ('s', '    [self drawAnnotationsInEveryPartSoon];\n    // A part', '    // A part'),
+    'older-deletion-not-seen': ('s', '    else if (! _dragging)\n        [self drawAnnotationsInEveryPartSoon];\n', ''),
+    'older-undo-not-seen': ('s', '        [self.myDocument annotationWillBeRemoved: popup];\n    [self drawAnnotationsInEveryPartSoon];\n', '        [self.myDocument annotationWillBeRemoved: popup];\n'),
+    'older-drag-not-seen': ('s', 'if (dragStarts && _mouseDownInAnnotation && [self onePartDrawsChanges])', 'if (NO)'),
+    'older-every-move': ('s', 'if (dragStarts && _mouseDownInAnnotation', 'if (_mouseDownInAnnotation'),
+    'older-part-in-use-first': ('s', 'in [[self annotationParts] reverseObjectEnumerator])', 'in [self annotationParts])'),
+    'older-each-change': ('s', '        [NSObject cancelPreviousPerformRequestsWithTarget: part selector: @selector(drawChangedAnnotations) object: nil];\n', '        ;\n'),
+    'older-drawn-in-the-drag': ('s', '        [self cancelDrawingAnnotationsSoon];\n        [self drawAnnotationsInEveryPartShowing: [self document]];', '        [self drawAnnotationsInEveryPartShowing: [self document]];'),
+    'older-never-while-changing': ('s', 'if (waiting && now - _drawingAskedAt > 0.25)', 'if (NO)'),
+    'older-other-pdf-drawn': ('s', '    if (changed != nil)\n        [self drawAnnotationsInEveryPartShowing: changed];', '    [self drawAnnotationsInEveryPartShowing: [self document]];'),
+    'older-lost-with-the-second-part': ('s', '    if (changed != nil)\n', '    if (changed != nil && [self document] == changed)\n'),
+    'older-lost-with-the-split': ('s', '    if (changed != nil)\n', '    if (changed != nil && [self onePartDrawsChanges])\n'),
+    'older-place-lost': ('s', '        [scroll.contentView scrollToPoint: place];\n', ''),
+    'older-only-in-default-mode': ('s', 'inModes: @[NSRunLoopCommonModes]', 'inModes: @[NSDefaultRunLoopMode]'),
+    'newer-laid-out': ('s', '        return NO;\n    PDFDocument *document = [self document];', '        ;\n    PDFDocument *document = [self document];'),
     'no-mark-redraw': ('s', '    [first setNeedsDisplay: YES];\n    [second setNeedsDisplay: YES];\n', ''),
 }
 mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.argv else None
@@ -74,6 +97,12 @@ if mutation:
         history = replace_counted(history, old, new, mutation)
     else:
         popover = replace_counted(popover, old, new, mutation)
+
+# The test says which system it runs on.
+SYSTEM = '    if (@available(macOS 27.0, *))\n'
+if s.count(SYSTEM) != 1:
+    broken('the check of the system was not found once')
+s = s.replace(SYSTEM, '    if (Newer)\n')
 
 def between(start, end):
     a = s.index(start)
@@ -123,6 +152,9 @@ static void LoggedRemove(PDFPage *self, SEL _cmd, PDFAnnotation *a) { [Log addOb
 - (void)closeAnnotationNote {}
 - (void)editAnnotationText:(id)sender {}
 @end
+static BOOL Newer = YES;
+// The parts that laid their pages out anew, in order.
+static NSMutableArray<NSString *> *LaidOut;
 static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 #define MyPDFKitView Probe
 ''' + rect + r'''
@@ -139,6 +171,8 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
     NSPoint _clickDelta;
     BOOL _mouseDownInAnnotation;
     BOOL _dragging;
+    __weak PDFDocument *_documentToDraw;
+    NSTimeInterval _drawingAskedAt;
     BOOL _resizing;
     BOOL _resizeLineUsingEnd;
     BOOL _resizeLineUsingStart;
@@ -160,6 +194,14 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 @implementation Probe
 - (NSRect)safeAreaRect { return self.bounds; }
 - (void)setNeedsDisplay:(BOOL)flag { if (flag) self.redrawn += 1; [super setNeedsDisplay:flag]; }
+- (void)setDisplaysPageBreaks:(BOOL)breaks {
+    if (LaidOut && !breaks) [LaidOut addObject:self == self.myDocument.myPDFKitView ? @"first" : @"second"];
+    [super setDisplaysPageBreaks:breaks];
+    if (LaidOut) {   // a page wider than the view moves sideways before macOS 27
+        NSClipView *clip = self.documentView.enclosingScrollView.contentView;
+        [clip scrollToPoint:NSMakePoint(NSMinX(clip.bounds) + 8, NSMinY(clip.bounds))];
+    }
+}
 - (BOOL)annotationEditAllowed { return YES; }
 - (PDFAnnotation *)selectedAnnotationForEditing { return _activeAnnotation; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
@@ -389,6 +431,130 @@ static void RunCase(NSString *name, BOOL split, BOOL secondShowsPDFOutOfWindow, 
     [window close];
 }
 
+static NSString *After(NSTimeInterval time, NSRunLoopMode mode)
+{
+    NSDate *end = [NSDate dateWithTimeIntervalSinceNow:time];
+    NSTimer *awake = [NSTimer timerWithTimeInterval:0.01 repeats:YES block:^(NSTimer *t) {}];
+    [NSRunLoop.currentRunLoop addTimer:awake forMode:mode];
+    while (end.timeIntervalSinceNow > 0) [NSRunLoop.currentRunLoop runMode:mode beforeDate:end];
+    [awake invalidate];
+    NSString *parts = [LaidOut componentsJoinedByString:@" "];
+    [LaidOut removeAllObjects];
+    return parts;
+}
+
+// Before macOS 27, and on it: the parts that lay their pages out anew.
+static void RunLayout(NSString *name, BOOL split, BOOL editSecond, BOOL newer)
+{
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 900) styleMask:NSWindowStyleMaskBorderless
+                                                     backing:NSBackingStoreBuffered defer:YES];
+    window.releasedWhenClosed = NO;
+    Probe *first = [[Probe alloc] initWithFrame:NSMakeRect(0, 450, 600, 450)];
+    Probe *second = [[Probe alloc] initWithFrame:NSMakeRect(0, 0, 600, 450)];
+    Owner *owner = [Owner new];
+    owner.myPDFKitView = first; owner.myPDFKitView2 = second;
+    first.myDocument = owner; second.myDocument = owner;
+    PDFDocument *document = [PDFDocument new];
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(600, 800)];
+    [image lockFocus]; [NSColor.whiteColor set]; NSRectFill(NSMakeRect(0, 0, 600, 800)); [image unlockFocus];
+    for (int i = 0; i < 5; i++) [document insertPage:[[PDFPage alloc] initWithImage:image] atIndex:i];
+    [window.contentView addSubview:first];
+    if (split) [window.contentView addSubview:second];
+    for (Probe *part in split ? @[first, second] : @[first]) {
+        part.document = document; part.displayMode = kPDFDisplaySinglePageContinuous; part.scaleFactor = 1.3;
+        [part goToDestination:[[PDFDestination alloc] initWithPage:[document pageAtIndex:2] atPoint:NSMakePoint(30, 500)]];
+        [part layoutSubtreeIfNeeded];
+    }
+    Probe *view = editSecond ? second : first;
+    PDFPage *page = [document pageAtIndex:2];
+    view->_editMode = YES;
+    Newer = newer;
+    LaidOut = [NSMutableArray array];
+    BOOL breaks = first.displaysPageBreaks;
+    NSMutableArray *places = [NSMutableArray array];
+    for (Probe *part in @[first, second]) {
+        NSClipView *clip = part.documentView.enclosingScrollView.contentView;
+        [clip scrollToPoint:NSMakePoint(NSMinX(clip.bounds) + 9, NSMinY(clip.bounds) + 3)];
+        [places addObject:@(clip.bounds.origin)];
+    }
+    BOOL laidOut = split && !newer;
+    NSString *both = laidOut ? (editSecond ? @"first second" : @"second first") : @"";
+    void (^expect)(NSString *, NSString *, NSString *) = ^(NSString *what, NSString *parts, NSString *wanted) {
+        Check([parts isEqual:wanted], [NSString stringWithFormat:@"%@: %@ lays out '%@', expected '%@'", name, what, parts, wanted]);
+    };
+    PDFAnnotation *a = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(100, 300, 120, 60) forType:PDFAnnotationSubtypeFreeText withProperties:nil];
+    a.userName = @"a";
+    [view putNewAnnotation:a onPage:page withoutPopup:NO];
+    expect(@"a new annotation", After(0.15, NSDefaultRunLoopMode), both);
+    [view selectAnnotation:a];
+    for (int i = 0; i < 4; i++) { a.color = i % 2 ? NSColor.redColor : NSColor.blueColor; [view noteAnnotationEdit]; After(0.005, NSDefaultRunLoopMode); }
+    expect(@"a row of changes", After(0.15, NSDefaultRunLoopMode), both);
+    // A color is chosen in the Colors panel while the mouse is tracked.
+    [view noteAnnotationEdit];
+    expect(@"a change while the mouse is down elsewhere", After(0.15, NSEventTrackingRunLoopMode), both);
+    for (NSUInteger i = 0; i < (split ? 2 : 1); i++) {
+        Probe *part = i ? second : first;
+        NSPoint now = part.documentView.enclosingScrollView.contentView.bounds.origin, was = [places[i] pointValue];
+        Check(hypot(now.x - was.x, now.y - was.y) < 0.5 && part.displaysPageBreaks == breaks,
+              [NSString stringWithFormat:@"%@: the page stays where it is (%@ -> %@)", name, NSStringFromPoint(was), NSStringFromPoint(now)]);
+    }
+    NSPoint start = NSMakePoint(NSMidX(a.bounds), NSMidY(a.bounds));
+    [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, start, page)];
+    expect(@"a click", After(0.1, NSDefaultRunLoopMode), @"");
+    for (int i = 1; i <= 3; i++)
+        [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, NSMakePoint(start.x + 10 * i, start.y - 10 * i), page)];
+    expect(@"a drag", After(0.1, NSDefaultRunLoopMode), both);
+    [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, NSMakePoint(start.x + 30, start.y - 30), page)];
+    expect(@"the end of a drag", After(0.15, NSDefaultRunLoopMode), both);
+    [view annotationHistoryWillRemove:a];
+    [page removeAnnotation:a];
+    expect(@"a new annotation undone", After(0.15, NSDefaultRunLoopMode), both);
+    view->_activeAnnotation = nil;
+    [view noteAnnotationEdit];
+    expect(@"a deletion", After(0.15, NSDefaultRunLoopMode), both);
+    // A color is being chosen for a while: seen in the meantime, and not at every change.
+    [page addAnnotation:a];
+    [view selectAnnotation:a];
+    After(0.15, NSDefaultRunLoopMode);
+    NSUInteger during = 0;
+    for (int i = 0; i < 40; i++) { [view noteAnnotationEdit]; during += [[After(0.015, NSDefaultRunLoopMode) componentsSeparatedByString:@" "] filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"length > 0"]].count; }
+    Check(laidOut ? during >= 2 && during <= 8 : during == 0, [NSString stringWithFormat:@"%@: while changes go on, the parts lay out %lu times", name, (unsigned long)during]);
+    After(0.15, NSDefaultRunLoopMode);
+    // A change in one part, and at once a drag in the other.
+    Probe *other = editSecond ? first : second;
+    if (split) {
+        other->_editMode = YES;
+        [other noteAnnotationEdit];
+        start = NSMakePoint(NSMidX(a.bounds), NSMidY(a.bounds));
+        [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, start, page)];
+        [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, NSMakePoint(start.x + 10, start.y + 10), page)];
+        expect(@"a drag right after a change in the other part", After(0.15, NSDefaultRunLoopMode), both);
+        [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, NSMakePoint(start.x + 10, start.y + 10), page)];
+        After(0.15, NSDefaultRunLoopMode);
+        // A change, and at once another PDF or the end of the split.
+        [first noteAnnotationEdit];
+        PDFDocument *reread = [PDFDocument new];
+        [reread insertPage:[[PDFPage alloc] initWithImage:image] atIndex:0];
+        first.document = reread; second.document = reread;
+        expect(@"a change before another PDF is read", After(0.15, NSDefaultRunLoopMode), @"");
+        first.document = document; second.document = document;
+        for (Probe *part in @[first, second]) part->_activeAnnotation = nil;
+        [first noteAnnotationEdit];
+        [second removeFromSuperview];
+        expect(@"a change before the end of the split", After(0.15, NSDefaultRunLoopMode), laidOut ? @"first" : @"");
+        // Changed in the second part, which then goes away with its PDF, as in TSPreviewWindow.
+        [window.contentView addSubview:second];
+        [second noteAnnotationEdit];
+        [second removeFromSuperview];
+        second.document = nil;
+        expect(@"a change in the second part before the end of the split", After(0.15, NSDefaultRunLoopMode), laidOut ? @"first" : @"");
+    }
+    LaidOut = nil;
+    Newer = YES;
+    [window close];
+}
+
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
@@ -402,6 +568,11 @@ int main(void) { @autoreleasepool {
     RunCase(@"split, bottom part", YES, NO, YES);
     RunCase(@"not split", NO, NO, NO);
     RunCase(@"not split, second part keeps the PDF", NO, YES, NO);
+
+    RunLayout(@"older system, top part", YES, NO, NO);
+    RunLayout(@"older system, bottom part", YES, YES, NO);
+    RunLayout(@"older system, not split", NO, NO, NO);
+    RunLayout(@"newer system", YES, NO, YES);
 
     if (failures) { printf("%d failures\n", failures); return 1; }
     puts("PASS: split, both parts draw new, retyped and dragged annotations as they are now (top and bottom part); not split, nothing is put again");

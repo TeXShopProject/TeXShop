@@ -1788,6 +1788,7 @@ static BOOL TSIsCommentIcon(NSView *view)
         return NO;
     }
     
+    BOOL dragStarts = ! _dragging;
     _dragging = YES;
     
     // The drag was ended before the mouse went up (Delete, Tab, a change of the annotation's
@@ -1795,6 +1796,13 @@ static BOOL TSIsCommentIcon(NSView *view)
     if (_mouseDownInAnnotation && (_dragLook == nil || _activeAnnotation == nil || _activeAnnotation != _dragAnnotation
                                    || [[_dragAnnotation page] document] != [self document]))
         return YES;
+    // The annotation is seen moving in the part it is dragged in. The other part draws what changed
+    // just before, and not in the middle of the drag.
+    if (dragStarts && _mouseDownInAnnotation && [self onePartDrawsChanges])
+    {
+        [self cancelDrawingAnnotationsSoon];
+        [self drawAnnotationsInEveryPartShowing: [self document]];
+    }
     
     // Handle link-edit mode.
     if (_mouseDownInAnnotation && ! TSAnnotationEditingAllowed([self document]))
@@ -2549,6 +2557,82 @@ static BOOL TSIsCommentIcon(NSView *view)
     // A drag is drawn again in every part once it ends (annotationMouseUp:).
     if (_activeAnnotation && ! _dragging)
         [self annotationAppearanceChanged: _activeAnnotation];
+    else if (! _dragging)
+        [self drawAnnotationsInEveryPartSoon];
+}
+
+// Before macOS 27, a page has only one view that draws the changes of its annotations: the one that
+// laid the page out last. Annotations added or taken off in a split Preview are not seen in the other
+// part, or not even in the part in use, until the page is scrolled far away and back.
+- (BOOL) onePartDrawsChanges
+{
+    if (@available(macOS 27.0, *))
+        return NO;
+    PDFDocument *document = [self document];
+    PDFView *first = [self.myDocument myPDFKitView];
+    PDFView *second = [self.myDocument myPDFKitView2];
+    return document != nil && first != nil && second != nil && first != second
+        && [first document] == document && [second document] == document && [first window] != nil && [second window] != nil;
+}
+
+// PDFKit lays the pages out anew when this changes, with the annotations as they are now.
+- (void) drawPagesAnew
+{
+    NSScrollView *scroll = self.documentView.enclosingScrollView;
+    NSPoint place = scroll.contentView.bounds.origin;
+    BOOL breaks = self.displaysPageBreaks;
+    self.displaysPageBreaks = ! breaks;
+    self.displaysPageBreaks = breaks;
+    [self layoutSubtreeIfNeeded];
+    if (scroll != nil && ! NSEqualPoints(scroll.contentView.bounds.origin, place))
+    {
+        [scroll.contentView scrollToPoint: place];
+        [scroll reflectScrolledClipView: scroll.contentView];
+    }
+}
+
+// The part in use comes last, so that it draws the changes that follow as they are made.
+- (void) drawAnnotationsInEveryPartShowing: (PDFDocument *) document
+{
+    for (MyPDFKitView *part in [[self annotationParts] reverseObjectEnumerator])
+        if ([part window] != nil && [part document] == document)
+            [part drawPagesAnew];
+}
+
+// Once for changes that follow each other closely, and now and then while a color is being chosen.
+- (void) drawAnnotationsInEveryPartSoon
+{
+    if (! [self onePartDrawsChanges])
+        return;
+    PDFDocument *document = [self document];
+    NSTimeInterval now = [[NSProcessInfo processInfo] systemUptime];
+    BOOL waiting = (_documentToDraw == document);
+    if (waiting && now - _drawingAskedAt > 0.25)
+        return;
+    [self cancelDrawingAnnotationsSoon];
+    _documentToDraw = document;
+    if (! waiting)
+        _drawingAskedAt = now;
+    [self performSelector: @selector(drawChangedAnnotations) withObject: nil afterDelay: 0.05 inModes: @[NSRunLoopCommonModes]];
+}
+
+- (void) cancelDrawingAnnotationsSoon
+{
+    for (MyPDFKitView *part in [self annotationParts])
+    {
+        [NSObject cancelPreviousPerformRequestsWithTarget: part selector: @selector(drawChangedAnnotations) object: nil];
+        part->_documentToDraw = nil;
+    }
+}
+
+// Another PDF, or none, needs nothing. When the Preview is no longer split, the part that is left
+// still has to draw them, also those changed in the part that is gone.
+- (void) drawChangedAnnotations
+{
+    PDFDocument *changed = _documentToDraw;
+    _documentToDraw = nil;
+    if (changed != nil)
+        [self drawAnnotationsInEveryPartShowing: changed];
 }
 
 // PDFKit draws a change to an annotation (its text, place, size, color) in only one of the views that
@@ -2566,6 +2650,7 @@ static BOOL TSIsCommentIcon(NSView *view)
         || [first window] == nil || [second window] == nil)
         return;
     TSAnnotationPutOnPageAgain(annotation);
+    [self drawAnnotationsInEveryPartSoon];
     // A part that has it selected marks it where it is now.
     [first setNeedsDisplay: YES];
     [second setNeedsDisplay: YES];
@@ -2799,6 +2884,7 @@ static NSValue *TSNearestFreeCorner(NSPoint from, NSRect area, NSArray<NSValue *
     [self.myDocument annotationWillBeRemoved: annotation];
     if (popup != nil)
         [self.myDocument annotationWillBeRemoved: popup];
+    [self drawAnnotationsInEveryPartSoon];
     for (MyPDFKitView *part in [self annotationParts])
         if (part->_activeAnnotation == annotation || (popup != nil && part->_activeAnnotation == popup))
         {

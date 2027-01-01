@@ -214,6 +214,8 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
     NSPoint _clickDelta;
     BOOL _mouseDownInAnnotation;
     BOOL _dragging;
+    __weak PDFDocument *_documentToDraw;
+    NSTimeInterval _drawingAskedAt;
     BOOL _resizing;
     BOOL _resizeLineUsingEnd;
     BOOL _resizeLineUsingStart;
