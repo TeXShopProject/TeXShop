@@ -58,7 +58,8 @@ MUTATIONS = {
     'name-prefix': ('if ([start compare:', 'if ([path.stringByStandardizingPath hasPrefix:root]) return path.lastPathComponent;\n        if ([start compare:'),
     'folder-link-followed': ('if (place == nil || TSHelpLinkLeadsToCopy(place))\n        return nil;', 'if (place == nil)\n        return nil;'),
     'dots-before-links': ('TSHelpRealPath(path.stringByDeletingLastPathComponent)', 'TSHelpRealPath(path.stringByStandardizingPath.stringByDeletingLastPathComponent)'),
-    'restore-through-link': ('if (place == nil || TSHelpLinkLeadsToCopy(place))\n        below', 'if (place == nil)\n        below'),
+    'restore-through-link': ('if (place == nil || ([NSFileManager.defaultManager fileExistsAtPath:path] && TSHelpLinkLeadsToCopy(place)))', 'if (place == nil)'),
+    'dead-link-not-restored': ('([NSFileManager.defaultManager fileExistsAtPath:path] && TSHelpLinkLeadsToCopy(place))', 'TSHelpLinkLeadsToCopy(place)'),
     'copy-shown-not-found': ('(place ? [myController documentForURL: place] : nil)', '[myController documentForURL: myURL]'),
     'restore-without-room': ('return TSHelpCopyOfFile(bundledPath) ?: bundled;', 'return TSHelpCopyOfFile(bundledPath) ?: url;'),
     'restore-link-as-copy': ('        below = resources ? TSHelpPathBelow(resources, path, NO)', '        below = resources ? TSHelpPathBelow(resources, path, YES)'),
@@ -239,6 +240,9 @@ int main(void)
     CHECK([Open(french) isEqualToString:french] && ![files fileExistsAtPath:[outside stringByAppendingPathComponent:@"fr.lproj"]], "nothing is made where the link leads");
     [documents.documents removeAllObjects];
     CHECK([Restore(same) isEqualToString:same] && [Text(same) isEqualToString:@"the user's"], "a PDF of the user there is restored as it is");
+    [files removeItemAtPath:folder error:NULL];
+    [files createSymbolicLinkAtPath:folder withDestinationPath:[home stringByAppendingPathComponent:@"Gone"] error:NULL];
+    CHECK([Restore(copy).stringByResolvingSymlinksInPath isEqualToString:manual], "where the link leads nowhere, the PDF inside the application is restored");
     [files removeItemAtPath:folder error:NULL];
 
     // Shown already, when the copy can no longer be brought up to date.

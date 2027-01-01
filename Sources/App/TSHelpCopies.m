@@ -95,7 +95,8 @@ NSURL *TSHelpURLToRestore(NSURL *url)
     NSURL *resources = NSBundle.mainBundle.resourceURL;
     NSString *below = TSHelpPathBelow(TSHelpCopiesFolder(), path, NO);
     NSString *place = below ? [TSHelpCopiesFolder() URLByAppendingPathComponent:below isDirectory:NO].path : nil;
-    if (place == nil || TSHelpLinkLeadsToCopy(place))
+    // A file that is where such a link leads is not a copy.
+    if (place == nil || ([NSFileManager.defaultManager fileExistsAtPath:path] && TSHelpLinkLeadsToCopy(place)))
         below = resources ? TSHelpPathBelow(resources, path, NO) : nil;
     NSURL *bundled = [below.pathExtension.lowercaseString isEqualToString:@"pdf"] ? [resources URLByAppendingPathComponent:below isDirectory:NO] : nil;
     NSString *bundledPath = bundled.path;
