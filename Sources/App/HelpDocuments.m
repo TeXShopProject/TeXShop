@@ -62,8 +62,9 @@
 	myController = [TSDocumentController sharedDocumentController];
 	// A copy is opened: the PDF inside TeXShop stays there when the one shown is moved (#130). Without room for a copy,
 	// the PDF is read all the same.
+	NSURL *place = TSHelpPlaceOfCopy(fileName);
 	myURL = TSHelpCopyOfFile(fileName) ?: [NSURL fileURLWithPath: fileName];
-	myDocument = [myController documentForURL: myURL] ?: [myController documentForURL: [NSURL fileURLWithPath: fileName]];
+	myDocument = (place ? [myController documentForURL: place] : nil) ?: [myController documentForURL: [NSURL fileURLWithPath: fileName]];
 	if (myDocument != nil) {
         // NSLog(@"here");
 		[myDocument.pdfKitWindow makeKeyAndOrderFront:self];

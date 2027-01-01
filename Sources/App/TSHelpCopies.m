@@ -48,27 +48,32 @@ static NSString *_Nullable TSHelpPathBelow(NSURL *folder, NSString *path, BOOL f
     return nil;
 }
 
-// Whether the folder of a copy is the real one, and not a link in the Caches folder that leads elsewhere.
-static BOOL TSHelpIsRealFolder(NSString *folder)
+// Whether a link in the Caches folder stands for one of the folders of a copy, and leads elsewhere.
+static BOOL TSHelpLinkLeadsToCopy(NSString *place)
 {
-    NSURL *copies = TSHelpCopiesFolder();
-    NSString *caches = copies.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent.path;
-    NSString *below = [folder substringFromIndex:caches.length];
-    NSString *real = TSHelpRealPath(folder), *expected = [TSHelpRealPath(caches) stringByAppendingPathComponent:below];
-    return real && expected && [real compare:expected options:NSCaseInsensitiveSearch] == NSOrderedSame;
+    NSUInteger caches = TSHelpCopiesFolder().path.pathComponents.count - 2;
+    for (NSString *folder = place.stringByDeletingLastPathComponent; folder.pathComponents.count > caches; folder = folder.stringByDeletingLastPathComponent)
+        if ([[NSFileManager.defaultManager attributesOfItemAtPath:folder error:NULL].fileType isEqualToString:NSFileTypeSymbolicLink])
+            return YES;
+    return NO;
+}
+
+NSURL *TSHelpPlaceOfCopy(NSString *path)
+{
+    NSURL *resources = NSBundle.mainBundle.resourceURL;
+    NSString *below = resources ? TSHelpPathBelow(resources, path, NO) : nil;
+    return [below.pathExtension.lowercaseString isEqualToString:@"pdf"] ? [TSHelpCopiesFolder() URLByAppendingPathComponent:below isDirectory:NO] : nil;
 }
 
 NSURL *TSHelpCopyOfFile(NSString *path)
 {
-    NSURL *resources = NSBundle.mainBundle.resourceURL;
-    NSString *below = resources ? TSHelpPathBelow(resources, path, NO) : nil;
-    NSURL *copy = [below.pathExtension.lowercaseString isEqualToString:@"pdf"] ? [TSHelpCopiesFolder() URLByAppendingPathComponent:below isDirectory:NO] : nil;
+    NSURL *copy = TSHelpPlaceOfCopy(path);
     NSString *place = copy.path;
-    if (place == nil)
+    if (place == nil || TSHelpLinkLeadsToCopy(place))
         return nil;
     NSFileManager *files = NSFileManager.defaultManager;
     NSString *folder = place.stringByDeletingLastPathComponent;
-    if (![files createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL] || !TSHelpIsRealFolder(folder))
+    if (![files createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL])
         return nil;
     // A link in the place of the copy is not followed, and counts as another file.
     if ([files contentsEqualAtPath:path andPath:place])
@@ -88,7 +93,10 @@ NSURL *TSHelpURLToRestore(NSURL *url)
     if (!url.isFileURL || path == nil)
         return url;
     NSURL *resources = NSBundle.mainBundle.resourceURL;
-    NSString *below = TSHelpPathBelow(TSHelpCopiesFolder(), path, NO) ?: (resources ? TSHelpPathBelow(resources, path, NO) : nil);
+    NSString *below = TSHelpPathBelow(TSHelpCopiesFolder(), path, NO);
+    NSString *place = below ? [TSHelpCopiesFolder() URLByAppendingPathComponent:below isDirectory:NO].path : nil;
+    if (place == nil || TSHelpLinkLeadsToCopy(place))
+        below = resources ? TSHelpPathBelow(resources, path, NO) : nil;
     NSURL *bundled = [below.pathExtension.lowercaseString isEqualToString:@"pdf"] ? [resources URLByAppendingPathComponent:below isDirectory:NO] : nil;
     NSString *bundledPath = bundled.path;
     if (bundledPath == nil || ![NSFileManager.defaultManager fileExistsAtPath:bundledPath])

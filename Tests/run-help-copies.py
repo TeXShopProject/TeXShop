@@ -37,15 +37,15 @@ restore = method(window, '+ (void)restoreWindowWithIdentifier:')
 MUTATIONS = {
     'original-opened': ('myURL = TSHelpCopyOfFile(fileName) ?: [NSURL fileURLWithPath: fileName];', 'myURL = [NSURL fileURLWithPath: fileName];'),
     'no-fallback': ('myURL = TSHelpCopyOfFile(fileName) ?: [NSURL fileURLWithPath: fileName];', 'myURL = TSHelpCopyOfFile(fileName);'),
-    'new-name-each-time': ('[TSHelpCopiesFolder() URLByAppendingPathComponent:below isDirectory:NO]',
-                           '[[TSHelpCopiesFolder() URLByAppendingPathComponent:NSUUID.UUID.UUIDString] URLByAppendingPathComponent:below isDirectory:NO]'),
-    'one-folder': ('? [TSHelpCopiesFolder() URLByAppendingPathComponent:below ', '? [TSHelpCopiesFolder() URLByAppendingPathComponent:below.lastPathComponent '),
+    'new-name-each-time': ('? [TSHelpCopiesFolder() URLByAppendingPathComponent:below isDirectory:NO] : nil;',
+                           '? [[TSHelpCopiesFolder() URLByAppendingPathComponent:NSUUID.UUID.UUIDString] URLByAppendingPathComponent:below isDirectory:NO] : nil;'),
+    'one-folder': ('? [TSHelpCopiesFolder() URLByAppendingPathComponent:below isDirectory:NO] : nil;', '? [TSHelpCopiesFolder() URLByAppendingPathComponent:below.lastPathComponent isDirectory:NO] : nil;'),
     'old-copy-kept': ('if ([files contentsEqualAtPath:path andPath:place])', 'if ([files fileExistsAtPath:place])'),
     'always-copied': ('if ([files contentsEqualAtPath:path andPath:place])', 'if (NO)'),
     'moved-into-place': ('[files copyItemAtPath:path toPath:made error:NULL]', '[files moveItemAtPath:path toPath:made error:NULL]'),
     'leftover': ('    [files removeItemAtPath:made error:NULL];\n', ''),
     'restore-as-kept': ('    url = TSHelpURLToRestore(url);\n', ''),
-    'restore-only-originals': ('NSString *below = TSHelpPathBelow(TSHelpCopiesFolder(), path, NO) ?: ', 'NSString *below = '),
+    'restore-only-originals': ('NSString *below = TSHelpPathBelow(TSHelpCopiesFolder(), path, NO);', 'NSString *below = nil;'),
     'annotations-beside': ('if (path && TSHelpHoldsURL([NSURL fileURLWithPath:path]))', 'if (NO)'),
     'annotations-anywhere': ('    if (TSHelpHoldsURL(url))\n        return YES;\n', ''),
     'last-folder': ('        !TSHelpHoldsURL(folder) ? folder : nil;', '        YES ? folder : nil;'),
@@ -56,10 +56,12 @@ MUTATIONS = {
     'links-not-followed': ('    if (realFolder)\n', '    if (NO)\n'),
     'file-link-not-followed': ('    if (realFile)\n', '    if (NO)\n'),
     'name-prefix': ('if ([start compare:', 'if ([path.stringByStandardizingPath hasPrefix:root]) return path.lastPathComponent;\n        if ([start compare:'),
-    'folder-link-followed': (' || !TSHelpIsRealFolder(folder))', ')'),
+    'folder-link-followed': ('if (place == nil || TSHelpLinkLeadsToCopy(place))\n        return nil;', 'if (place == nil)\n        return nil;'),
     'dots-before-links': ('TSHelpRealPath(path.stringByDeletingLastPathComponent)', 'TSHelpRealPath(path.stringByStandardizingPath.stringByDeletingLastPathComponent)'),
+    'restore-through-link': ('if (place == nil || TSHelpLinkLeadsToCopy(place))\n        below', 'if (place == nil)\n        below'),
+    'copy-shown-not-found': ('(place ? [myController documentForURL: place] : nil)', '[myController documentForURL: myURL]'),
     'restore-without-room': ('return TSHelpCopyOfFile(bundledPath) ?: bundled;', 'return TSHelpCopyOfFile(bundledPath) ?: url;'),
-    'restore-link-as-copy': ('(resources ? TSHelpPathBelow(resources, path, NO) : nil)', '(resources ? TSHelpPathBelow(resources, path, YES) : nil)'),
+    'restore-link-as-copy': ('        below = resources ? TSHelpPathBelow(resources, path, NO)', '        below = resources ? TSHelpPathBelow(resources, path, YES)'),
     'restore-images': ('NSURL *bundled = [below.pathExtension.lowercaseString isEqualToString:@"pdf"] ?', 'NSURL *bundled = below ?'),
     'original-shown-not-found': (' ?: [myController documentForURL: [NSURL fileURLWithPath: fileName]]', ''),
 }
@@ -232,6 +234,19 @@ int main(void)
         [documents.documents removeAllObjects]; [files removeItemAtPath:copy.stringByDeletingLastPathComponent error:NULL];
     }
     [files removeItemAtPath:folder error:NULL];
+    [files createSymbolicLinkAtPath:folder withDestinationPath:outside error:NULL];
+    NSString *same = [outside stringByAppendingPathComponent:@"Base.lproj/Manual.pdf"]; Write(same, @"the user's");
+    CHECK([Open(french) isEqualToString:french] && ![files fileExistsAtPath:[outside stringByAppendingPathComponent:@"fr.lproj"]], "nothing is made where the link leads");
+    [documents.documents removeAllObjects];
+    CHECK([Restore(same) isEqualToString:same] && [Text(same) isEqualToString:@"the user's"], "a PDF of the user there is restored as it is");
+    [files removeItemAtPath:folder error:NULL];
+
+    // Shown already, when the copy can no longer be brought up to date.
+    Open(manual); shown = documents.documents.firstObject; Write(copy, @"old");
+    [files setAttributes:@{NSFilePosixPermissions: @0555} ofItemAtPath:copy.stringByDeletingLastPathComponent error:NULL];
+    CHECK(Open(manual) == nil && shown.pdfKitWindow.fronts == 1, "a copy shown already comes to the front all the same");
+    [files setAttributes:@{NSFilePosixPermissions: @0755} ofItemAtPath:copy.stringByDeletingLastPathComponent error:NULL];
+    [documents.documents removeAllObjects]; [files removeItemAtPath:folder error:NULL];
 
     // Restored as they are: a link of the user to the PDF, and an image.
     NSString *ownLink = [home stringByAppendingPathComponent:@"Own.pdf"], *image = [resources stringByAppendingPathComponent:@"icon.png"];
