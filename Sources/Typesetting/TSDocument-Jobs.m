@@ -1305,6 +1305,7 @@ if (! named) {
 			warningGiven = YES;
 		else {
 			// The answer goes on with this request only (sheetDidEnd:returnCode:contextInfo:).
+			askingTypesetRequest = request;
 			NSBeginCriticalAlertSheet (nil, nil, NSLocalizedString(@"Omit Shell Escape", @"Omit Shell Escape"), NSLocalizedString(@"Cancel", @"Cancel"),
 									  textWindow, self, @selector(sheetDidEnd:returnCode:contextInfo:), NULL, (void *)(uintptr_t)request,
 									  NSLocalizedString(@"Warning: Using Shell Escape", @"Warning: Using Shell Escape"));
@@ -1318,6 +1319,8 @@ if (! named) {
     @catch (NSException *exception) {
         NSLog(@"Typesetting stopped by an exception: %@: %@", [exception name], [exception reason]);
         useTempEngine = NO;
+        if ((NSUInteger)(uintptr_t)contextInfo == askingTypesetRequest)
+            askingTypesetRequest = 0;
         taskDone = YES;
         if (self.texTask == nil) {
             [self endTypesetAnnotationLock];
@@ -1986,6 +1989,8 @@ if (! named) {
 {
 	// Only the Typeset asked for last goes on, and not one that Abort stopped while the sheet was up.
 	NSUInteger request = (NSUInteger)(uintptr_t)contextInfo;
+	if (request == askingTypesetRequest)
+		askingTypesetRequest = 0;
 	if (request != typesetRequest || request == abortedTypesetRequest)
 		return;
 	switch (returnCode) {

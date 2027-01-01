@@ -160,6 +160,7 @@ STUB_DOCUMENT = r'''
 - (void) showPreviewTitleForPath: (NSString *)path;
 - (void) showImageTitleForPath: (NSString *)path;
 - (void) showConsoleTitleForPath: (NSString *)path;
+- (void) updateConsoleAbortEnabled;
 - (NSString *) shownPDFPath;
 - (void) refreshPreviewTitle;
 - (void) refreshConsoleTitle;
@@ -347,6 +348,8 @@ methods = ''.join(method(document, signature) for signature in (
     '- (BOOL) documentIsPDF', '- (void) changeShowFullPath: sender', '- (void) showPreviewTitleForPath:', '- (void) showImageTitleForPath:',
     '- (NSString *) shownPDFPath', '- (void) refreshPreviewTitle', '- (void) showConsoleTitleForPath:', '- (void) refreshConsoleTitle'))
 methods += method(scrap, '- (void) refreshExperimentTitles')
+# Abort of the console is checked by run-console-restore.py.
+methods += '- (void) updateConsoleAbortEnabled { }\n'
 
 with tempfile.TemporaryDirectory() as work:
     work = Path(work)
