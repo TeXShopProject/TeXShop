@@ -325,9 +325,10 @@ static BOOL TSPartIsInEditMode(PDFView *part)
     return [_annotationBar.textPopover hasUncommittedTextForDocument:self.myPDFKitView.document];
 }
 
-// A window whose text is as it was stays open.
+// A window whose text is as it was stays open. A drag going on ends, so that what it did is saved whole, its date too.
 - (void)annotationsWillBeSaved
 {
+    [self.myPDFKitView annotationWillChange];
     [self keepPendingAnnotationText];
 }
 
