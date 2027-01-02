@@ -5753,6 +5753,35 @@ The system then remembers the new number and sends is to the Timer which will di
     return !here && !there && link.URL && [link.URL isEqual: other.URL];
 }
 
+// Whether the link is the one whose popup is to come or shown, or another line of it. A reference to
+// the same place elsewhere, on another page or further up or down, is a link of its own: its popup
+// belongs beside it (#131).
+- (BOOL) linkIsPartOfHoveredLink: (PDFAnnotation *) link
+{
+    PDFAnnotation *hovered = hoveredLink;
+    if (!link || !hovered) return NO;
+    if (link == hovered) return YES;
+    if (![self link: link isSameLinkAs: hovered]) return NO;
+    // From line to line on the page of the hovered link, each no more than two line heights from those before.
+    CGFloat bottom = NSMinY(hovered.bounds), top = NSMaxY(hovered.bounds), reach = 2 * NSHeight(hovered.bounds);
+    BOOL grown;
+    do {
+        grown = NO;
+        for (PDFAnnotation *line in hovered.page.annotations) {
+            NSRect bounds = line.bounds;
+            if (![[line type] isEqualToString: @"Link"] || ![self link: line isSameLinkAs: hovered] ||
+                NSMinY(bounds) > top + reach || NSMaxY(bounds) < bottom - reach) continue;
+            if (line == link) return YES;
+            if (NSMinY(bounds) < bottom || NSMaxY(bounds) > top) {
+                bottom = MIN(bottom, NSMinY(bounds));
+                top = MAX(top, NSMaxY(bounds));
+                grown = YES;
+            }
+        }
+    } while (grown);
+    return NO;
+}
+
 // Whether the event's location lies in the gap between two lines of the link whose popup is to
 // come or shown: between two of its annotations one above the other, no more than a little
 // leading apart, across the width of both. The pointer crosses that gap going from one line of
@@ -5847,7 +5876,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
         // to the next without leaving them. The popup of the link it leaves goes away, and
         // the next link shows its own after the usual wait, when popups are shown for it.
         else if (inLink && (self.handlingLink > 0) && (mouseMode != 5) && link && link != hoveredLink
-                 && ![self link: link isSameLinkAs: hoveredLink]) {
+                 && ![self linkIsPartOfHoveredLink: link]) {
             [self killTransientLinkPreview];
             if ([self showsLinkPopupsWithModifierFlags: [theEvent modifierFlags]])
                 [self waitForLinkPreviewWithEvent: theEvent link: link];
@@ -6500,7 +6529,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
     if (([self areaOfInterestForMouse:here] & kPDFLinkArea) == 0)
         return [self eventIsBetweenLinesOfHoveredLink:here];
     PDFAnnotation *link = [self linkAnnotationForEvent:here];
-    return !link || [self link:link isSameLinkAs:hoveredLink];
+    return !link || [self linkIsPartOfHoveredLink:link];
 }
 
 // The popup stays as long as the pointer rests on its link (#131).

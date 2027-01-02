@@ -32,7 +32,7 @@ parser.add_argument('--mutation', choices=['move-dismisses', 'stale-timer', 'oth
                                            'copy-at-window-place', 'copy-kept-in-view', 'close-kills-pin', 'close-keeps-hover',
                                            'next-link-keeps-popup', 'next-link-no-wait', 'next-link-ignores-control', 'broken-link-switches', 'same-place-other-page',
                                            'gap-closes', 'gap-any-link', 'gap-any-height', 'gap-any-width',
-                                           'popup-times-out', 'popup-outlives-link', 'popup-under-other-window', 'popup-beyond-view', 'timer-once'])
+                                           'popup-times-out', 'popup-outlives-link', 'popup-under-other-window', 'popup-beyond-view', 'timer-once', 'same-target-far-away', 'only-next-line'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
@@ -50,7 +50,7 @@ def method(signature):
     return body
 methods = '\n'.join(method(signature) for signature in (
     '- (void) increaseTimerNumber', '- (void) changeLinkPopups', '- (void) mouseMoved:',
-    '- (PDFAnnotation *) linkAnnotationForEvent:', '- (BOOL) link: (PDFAnnotation *) link isSameLinkAs:', '- (BOOL) eventIsBetweenLinesOfHoveredLink:', '- (void) waitForLinkPreviewWithEvent:',
+    '- (PDFAnnotation *) linkAnnotationForEvent:', '- (BOOL) link: (PDFAnnotation *) link isSameLinkAs:', '- (BOOL) linkIsPartOfHoveredLink:', '- (BOOL) eventIsBetweenLinesOfHoveredLink:', '- (void) waitForLinkPreviewWithEvent:',
     '- (void)handleLink:', '- (NSEvent *)handleLinkPreviewEvent:',
     '- (void)observeLinkPreviewEvents', '- (void)linkPreviewWindowWillClose:',
     '- (void)viewWillMoveToWindow:', '- (void)doKillPopup', '- (BOOL)pointerIsOnHoveredLink', '- (void)killPopup:',
@@ -157,7 +157,7 @@ view_mutations = {
 # The behavior up to 6.00 RC6: a popup stayed while the pointer went on to a link touching its own.
 view_mutations['next-link-keeps-popup'] = ('(mouseMode != 5) && link && link != hoveredLink\n', '(mouseMode != 5) && NO\n')
 # A link broken over lines is one annotation per line, all going to the same place.
-view_mutations['broken-link-switches'] = ('                 && ![self link: link isSameLinkAs: hoveredLink]) {', ') {')
+view_mutations['broken-link-switches'] = ('                 && ![self linkIsPartOfHoveredLink: link]) {', ') {')
 # The gap between the lines of a link broken over lines: the pointer crosses it without leaving the link.
 view_mutations['gap-closes'] = ('            && ![self eventIsBetweenLinesOfHoveredLink: theEvent]) {', ') {')
 view_mutations['gap-any-link'] = ('if ([[annotation type] isEqualToString: @"Link"] && [self link: annotation isSameLinkAs: hovered])', 'if ([[annotation type] isEqualToString: @"Link"])')
@@ -173,6 +173,8 @@ view_mutations['popup-times-out'] = ('    if ([self pointerIsOnHoveredLink]) ret
 view_mutations['popup-outlives-link'] = ('    if ([self pointerIsOnHoveredLink]) return;\n', '    return;\n')
 view_mutations['popup-under-other-window'] = (' || [NSWindow windowNumberAtPoint:onScreen belowWindowWithWindowNumber:0] != window.windowNumber)', ')')
 view_mutations['popup-beyond-view'] = ('    if (!NSPointInRect([self convertPoint:inWindow fromView:nil], self.visibleRect) ||\n', '    if (\n')
+view_mutations['same-target-far-away'] = ('reach = 2 * NSHeight(hovered.bounds);', 'reach = 1000;')
+view_mutations['only-next-line'] = ('                grown = YES;\n', '')
 view_mutations['timer-once'] = ('                                            repeats:YES];', '                                            repeats:NO];')
 if args.mutation in view_mutations:
     old, new = view_mutations[args.mutation]
@@ -2334,6 +2336,34 @@ static void testPopupStaysOnLink(MyPDFKitView *view, NSWindow *window) {
     popup = hover();
     point([view convertPoint:NSMakePoint(NSMinX(view.bounds) - 5, NSMidY(view.bounds)) toView:nil]);
     gone(popup, @"resting pointer: the popup goes when the pointer is outside the view");
+    // A link broken over three lines is one link, whatever the order of its annotations; a reference to
+    // the same place further down the page or on another page, scrolled under the resting pointer, is another.
+    PDFAnnotation *(^same)(PDFPage *, NSRect) = ^(PDFPage *page, NSRect bounds) {
+        PDFAnnotation *a = [[PDFAnnotation alloc] initWithBounds:bounds forType:PDFAnnotationSubtypeLink withProperties:nil];
+        a.destination = [[PDFDestination alloc] initWithPage:[doc pageAtIndex:1] atPoint:NSMakePoint(20,600)];
+        [page addAnnotation:a];
+        return a;
+    };
+    [first removeAnnotation:line];
+    PDFAnnotation *third = same(first, NSMakeRect(20,630,200,20)), *secondLine = same(first, NSMakeRect(20,675,200,20));
+    PDFAnnotation *farther = same(first, NSMakeRect(20,400,200,20)), *otherPage = same([doc pageAtIndex:2], NSMakeRect(20,720,200,20));
+    popup = hover();
+    point(at(NSMakePoint(40,640)));
+    pass(0.8);
+    check(popup.superview && view.handlingLink == 2, @"resting pointer: the third line of a broken link keeps the popup");
+    point(at(NSMakePoint(40,410)));
+    gone(popup, @"resting pointer: a link to the same place further down closes the popup");
+    popup = hover();
+    [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(NSMakePoint(40,410)))];
+    check(!popup.superview && view.handlingLink == 1, @"resting pointer: going on to a link to the same place further down waits for its own popup");
+    popup = hover();
+    [view goToPage:[doc pageAtIndex:2]];
+    check(view.currentPage == [doc pageAtIndex:2], @"resting pointer: fixture, the other page is shown");
+    testMouse = [window convertPointToScreen:[view convertPoint:[view convertPoint:onLink fromPage:[doc pageAtIndex:2]] toView:nil]];
+    gone(popup, @"resting pointer: a link to the same place on another page closes the popup");
+    [view goToPage:first];
+    for (PDFAnnotation *a in @[third, secondLine, farther]) [first removeAnnotation:a];
+    [[doc pageAtIndex:2] removeAnnotation:otherPage];
     // Pinned in the meantime, the popup no longer follows the pointer.
     popup = hover();
     flags = NSEventModifierFlagOption;
@@ -2647,6 +2677,8 @@ with tempfile.TemporaryDirectory(prefix='texshop-pinned-link-') as directory:
                     'popup-outlives-link':('the popup shown by hovering goes off its link', 'leaving the link removes overlay', 'a popup shown with Control goes off its link', 'resting pointer: the popup goes when the pointer is off the link'),
                     'popup-under-other-window':'resting pointer: the popup goes when another window covers the link',
                     'popup-beyond-view':'resting pointer: the popup goes when the pointer is outside the view',
+                    'same-target-far-away':'resting pointer: a link to the same place further down',
+                    'only-next-line':'resting pointer: the third line',
                     'timer-once':'resting pointer: the popup goes when the pointer is off the link'}[args.mutation]
         if isinstance(expected, str): expected = (expected,)
         assert result.returncode == 1 and any(message in result.stderr for message in expected), result.stderr
