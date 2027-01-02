@@ -32,7 +32,7 @@ parser.add_argument('--mutation', choices=['move-dismisses', 'stale-timer', 'oth
                                            'copy-at-window-place', 'copy-kept-in-view', 'close-kills-pin', 'close-keeps-hover',
                                            'next-link-keeps-popup', 'next-link-no-wait', 'next-link-ignores-control', 'broken-link-switches', 'same-place-other-page',
                                            'gap-closes', 'gap-any-link', 'gap-any-height', 'gap-any-width',
-                                           'popup-times-out', 'popup-outlives-link', 'popup-under-other-window', 'popup-beyond-view', 'timer-once', 'same-target-far-away', 'only-next-line'])
+                                           'popup-times-out', 'popup-outlives-link', 'popup-under-other-window', 'popup-beyond-view', 'timer-once', 'same-target-far-away', 'same-target-same-line', 'same-line-other-page', 'pieces-of-a-line', 'only-next-line'])
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='latin1')
@@ -174,6 +174,9 @@ view_mutations['popup-outlives-link'] = ('    if ([self pointerIsOnHoveredLink])
 view_mutations['popup-under-other-window'] = (' || [NSWindow windowNumberAtPoint:onScreen belowWindowWithWindowNumber:0] != window.windowNumber)', ')')
 view_mutations['popup-beyond-view'] = ('    if (!NSPointInRect([self convertPoint:inWindow fromView:nil], self.visibleRect) ||\n', '    if (\n')
 view_mutations['same-target-far-away'] = ('reach = 2 * NSHeight(hovered.bounds);', 'reach = 1000;')
+view_mutations['same-target-same-line'] = ('NSMinY(there)) > height / 2)', 'NSMinY(there)) > 1000)')
+view_mutations['same-line-other-page'] = ('return link.page == hovered.page &&\n', 'return\n')
+view_mutations['pieces-of-a-line'] = ('<= height / 2;', '<= -1000;')
 view_mutations['only-next-line'] = ('                grown = YES;\n', '')
 view_mutations['timer-once'] = ('                                            repeats:YES];', '                                            repeats:NO];')
 if args.mutation in view_mutations:
@@ -2356,6 +2359,17 @@ static void testPopupStaysOnLink(MyPDFKitView *view, NSWindow *window) {
     popup = hover();
     [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(NSMakePoint(40,410)))];
     check(!popup.superview && view.handlingLink == 1, @"resting pointer: going on to a link to the same place further down waits for its own popup");
+    PDFAnnotation *piece = same(first, NSMakeRect(222,720,40,20)), *beside = same(first, NSMakeRect(520,720,60,20));
+    popup = hover();
+    point(at(NSMakePoint(240,730)));
+    pass(0.8);
+    check(popup.superview && view.handlingLink == 2, @"resting pointer: the next piece of a link on its line keeps the popup");
+    point(at(NSMakePoint(550,730)));
+    gone(popup, @"resting pointer: a link to the same place on the same line closes the popup");
+    popup = hover();
+    [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(NSMakePoint(550,730)))];
+    check(!popup.superview && view.handlingLink == 1, @"resting pointer: going on to a link to the same place on the same line waits for its own popup");
+    for (PDFAnnotation *a in @[piece, beside]) [first removeAnnotation:a];
     popup = hover();
     [view goToPage:[doc pageAtIndex:2]];
     check(view.currentPage == [doc pageAtIndex:2], @"resting pointer: fixture, the other page is shown");
@@ -2678,6 +2692,9 @@ with tempfile.TemporaryDirectory(prefix='texshop-pinned-link-') as directory:
                     'popup-under-other-window':'resting pointer: the popup goes when another window covers the link',
                     'popup-beyond-view':'resting pointer: the popup goes when the pointer is outside the view',
                     'same-target-far-away':'resting pointer: a link to the same place further down',
+                    'same-target-same-line':'resting pointer: a link to the same place on the same line',
+                    'same-line-other-page':'resting pointer: a link to the same place on another page',
+                    'pieces-of-a-line':'resting pointer: the next piece of a link on its line',
                     'only-next-line':'resting pointer: the third line',
                     'timer-once':'resting pointer: the popup goes when the pointer is off the link'}[args.mutation]
         if isinstance(expected, str): expected = (expected,)
