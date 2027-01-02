@@ -843,6 +843,13 @@ static NSString *TSNewTextAnnotationContents(void)
             ([theType isEqualToString: PDFAnnotationSubtypeUnderline]));
 }
 
+// A mark of another application may have several lines, each of a length of its own. It is moved, but not
+// resized, as that would make one box of them.
+- (BOOL) marksSeveralLines: (PDFAnnotation *) theAnnotation
+{
+    return [self isTextLine: theAnnotation] && theAnnotation.quadrilateralPoints.count > 4;
+}
+
 - (BOOL) isCircleOrSquare: (PDFAnnotation *) theAnnotation
 {
     NSString    *theType;
@@ -1332,7 +1339,7 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         [path stroke];
             
         // Draw resize handle.
-        if ((! [self isPopup: _activeAnnotation]) && (!  [self isArrow: _activeAnnotation]))
+        if ((! [self isPopup: _activeAnnotation]) && (!  [self isArrow: _activeAnnotation]) && ! [self marksSeveralLines: _activeAnnotation])
             NSRectFill(NSIntegralRect([self resizeThumbForRectSmall: bounds rotation: [page rotation]]));
         
         
@@ -1463,8 +1470,12 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         
      }
 
-    else if ([self isTextLine: _activeAnnotation])
+    // One that is only moved takes its corners along.
+    else if ([self isTextLine: _activeAnnotation] && _resizing)
     {
+        if (_dragLook != nil && NSEqualRects(bounds, _dragLook.bounds))
+            [_activeAnnotation setQuadrilateralPoints: _dragLook.quadrilateralPoints];
+        else
         [_activeAnnotation setQuadrilateralPoints: [NSArray arrayWithObjects:
                 [NSValue valueWithPoint: NSMakePoint(0.0, bounds.size.height)],
                 [NSValue valueWithPoint: NSMakePoint(bounds.size.width, bounds.size.height)],
@@ -1759,7 +1770,7 @@ static BOOL TSIsCommentIcon(NSView *view)
         // Hit-test for resize box.
         
 
-        if ([self isPopup: _activeAnnotation])
+        if ([self isPopup: _activeAnnotation] || [self marksSeveralLines: _activeAnnotation])
             _resizing = NO;
         
         else if ([self isArrow: _activeAnnotation])
@@ -2006,6 +2017,9 @@ static BOOL TSIsCommentIcon(NSView *view)
                 // Calculate new bounds for annotation.
                 newBounds = currentBounds;
                 newBounds.origin.x = roundf(endPt.x - _clickDelta.x);
+                // A mark is not moved up or down, and not at all without being moved sideways.
+                if ([self isTextLine: _activeAnnotation] && fabs(endPt.x - _clickDelta.x - _wasBounds.origin.x) < 0.01)
+                    newBounds.origin.x = _wasBounds.origin.x;
                 if (! [self isTextLine: _activeAnnotation])
                     newBounds.origin.y = roundf(endPt.y - _clickDelta.y);
             }

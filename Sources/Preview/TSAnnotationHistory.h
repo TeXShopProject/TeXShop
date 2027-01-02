@@ -30,6 +30,8 @@ void TSAnnotationReadStyledTexts(PDFPage *_Nullable page);
 /// Writes into the annotation what differs from how it is.
 - (void)applyToAnnotation:(PDFAnnotation *)annotation;
 @property (nonatomic, readonly) NSRect bounds;
+/// The corners of the lines of a markup, from the origin of its bounds.
+@property (nonatomic, readonly, copy, nullable) NSArray<NSValue *> *quadrilateralPoints;
 @end
 
 typedef NS_ENUM(NSInteger, TSAnnotationChangeKind) {
