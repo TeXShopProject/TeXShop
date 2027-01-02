@@ -5762,12 +5762,10 @@ The system then remembers the new number and sends is to the Timer which will di
     if (!link || !hovered) return NO;
     if (link == hovered) return YES;
     if (![self link: link isSameLinkAs: hovered]) return NO;
-    // On the same line only a piece that goes on where the hovered one ends.
+    // On the same line it is another link: TeX makes one annotation for each line of a link.
     NSRect here = link.bounds, there = hovered.bounds;
     CGFloat height = MIN(NSHeight(here), NSHeight(there));
-    if (MIN(NSMaxY(here), NSMaxY(there)) - MAX(NSMinY(here), NSMinY(there)) > height / 2)
-        return link.page == hovered.page &&
-            MAX(NSMinX(here), NSMinX(there)) - MIN(NSMaxX(here), NSMaxX(there)) <= height / 2;
+    if (MIN(NSMaxY(here), NSMaxY(there)) - MAX(NSMinY(here), NSMinY(there)) > height / 2) return NO;
     // From line to line on the page of the hovered link, each no more than two line heights from those before.
     CGFloat bottom = NSMinY(hovered.bounds), top = NSMaxY(hovered.bounds), reach = 2 * NSHeight(hovered.bounds);
     BOOL grown;
