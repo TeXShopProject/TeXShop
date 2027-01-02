@@ -136,6 +136,7 @@ READABLE
 @interface Part : NSObject
 @property (copy) NSString *shownPath;
 @property PDFDocument *document;
+@property BOOL annotationDragUnderway;
 @end
 @implementation Part
 - (void)reShowWithPath:(NSString *)path { self.shownPath = path; }
@@ -644,6 +645,16 @@ static void TestAutosave(void)
     d.textPending = YES;
     CHECK(former.isEditing(), "the save waits while a text is typed");
     d.textPending = NO;
+    CHECK(!former.isEditing(), "and no longer");
+    Part *parts[] = {d.myPDFKitView, d.myPDFKitView2};
+    d.myPDFKitView = [Part new]; d.myPDFKitView2 = [Part new];
+    for (Part *part in @[d.myPDFKitView, d.myPDFKitView2]) {
+        part.annotationDragUnderway = YES;
+        CHECK(former.isEditing(), "the save waits for the end of a drag in either part, also once the mouse is up");
+        part.annotationDragUnderway = NO;
+        CHECK(!former.isEditing(), "and no longer");
+    }
+    d.myPDFKitView = parts[0]; d.myPDFKitView2 = parts[1];
     // Another file: the one before is left as it is.
     [user.choices addObject:second];
     [d saveAnnotationsOfModel:m output:m allPages:YES];
@@ -848,6 +859,8 @@ if '--mutations' in sys.argv:
         'another PDF written': (M, '    if (model == nil || model != self.annotationModel)\n        return NO;\n', ''),
         'the file before the last saved to': (M, '    [_annotationAutosaver stop];\n    _annotationAutosaver = nil;\n    [self noteAnnotationsWritten', '    [self noteAnnotationsWritten'),
         'the typeset PDF saved to': (M, '    for (NSURL *other in [self annotationForbiddenURLs])\n        if (TSAnnotationSameFile(url, other))\n            return NO;\n    return YES;', '    return YES;'),
+        'saved before the end of a drag': (M, '\n            || [document.myPDFKitView annotationDragUnderway] || [document.myPDFKitView2 annotationDragUnderway]', ''),
+        'saved before the end of a drag in the second part': (M, ' || [document.myPDFKitView2 annotationDragUnderway]', ''),
         'not saved by itself after a question': (M, '        [self startAnnotationAutosaveOfModel:model toURL:target.savedURL];\n', ''),
         'its own file read again': (M, '        [self acceptExternalPDFAtPath:path signature:signature changeTime:changeTime document:nil];\n', ''),
         'stale external change loaded': (M, '        self.externalPDFGeneration = self.externalPDFGeneration + 1;\n', ''),
