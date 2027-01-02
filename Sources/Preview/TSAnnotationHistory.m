@@ -14,6 +14,17 @@ static BOOL TSSame(id _Nullable a, id _Nullable b)
     return a == b || [a isEqual:b];
 }
 
+// PDFKit works out the corners of a markup anew when it is moved, and they come back a little different.
+static BOOL TSSameCorners(NSArray<NSValue *> *_Nullable a, NSArray<NSValue *> *_Nullable b)
+{
+    if (a.count != b.count)
+        return NO;
+    for (NSUInteger i = 0; i < a.count; i++)
+        if (fabs(a[i].pointValue.x - b[i].pointValue.x) > 0.001 || fabs(a[i].pointValue.y - b[i].pointValue.y) > 0.001)
+            return NO;
+    return YES;
+}
+
 static BOOL TSIsLine(PDFAnnotation *annotation)
 {
     return [annotation.type isEqualToString:@"Line"];
@@ -253,7 +264,7 @@ static void TSSetStyledText(PDFAnnotation *annotation, NSString *_Nullable text)
 - (BOOL)sameButPlaceAs:(TSAnnotationLook *)other
 {
     return self.line == other.line && NSEqualPoints(self.startPoint, other.startPoint) && NSEqualPoints(self.endPoint, other.endPoint)
-        && TSSame(self.quadrilateralPoints, other.quadrilateralPoints) && TSSame(self.contents, other.contents)
+        && TSSameCorners(self.quadrilateralPoints, other.quadrilateralPoints) && TSSame(self.contents, other.contents)
         && self.freeText == other.freeText && self.alignment == other.alignment && TSSame(self.font, other.font)
         && self.textColor == other.textColor && TSSame(self.fontColor, other.fontColor) && TSSame(self.color, other.color)
         && self.interior == other.interior && TSSame(self.interiorColor, other.interiorColor);
@@ -275,7 +286,7 @@ static void TSSetStyledText(PDFAnnotation *annotation, NSString *_Nullable text)
         if (!NSEqualPoints(now.endPoint, self.endPoint))
             annotation.endPoint = self.endPoint;
     }
-    if (self.quadrilateralPoints && !TSSame(now.quadrilateralPoints, self.quadrilateralPoints))
+    if (self.quadrilateralPoints && !TSSameCorners(now.quadrilateralPoints, self.quadrilateralPoints))
         annotation.quadrilateralPoints = self.quadrilateralPoints;
     if (!TSSame(now.contents, self.contents))
         annotation.contents = self.contents;
@@ -607,6 +618,7 @@ void TSAnnotationHistoryRecordChange(id<TSAnnotationHistoryView> view, PDFAnnota
 
 void TSAnnotationHistoryForget(NSUndoManager *undoManager, PDFDocument *document)
 {
+    TSAnnotationForgetAdditions(document);
     TSAnnotationHistoryMarker *marker = TSMarkerOf(document, NO);
     if (marker == nil)
         return;

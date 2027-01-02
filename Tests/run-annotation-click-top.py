@@ -98,6 +98,7 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "AnnotationToolMemoryFixture.h"
 #import "TSAnnotationList.h"
+#define TSAnnotationNoteAddition(...)
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
 static BOOL TSAnnotationEditingAllowed(PDFDocument *document) { return YES; }
@@ -162,6 +163,8 @@ static void TSAnnotationReadStyledTexts(PDFPage *page) {}
 - (BOOL)noteMouseDown:(NSEvent *)event { return NO; }
 - (TSAnnotationToolMemory *)annotationToolMemory { return [[TSAnnotationToolMemory alloc] initWithDefaults:SUD]; }
 - (void)noteAnnotationEdit {}
+- (void)showAnnotationEdit {}
+- (BOOL)marksSeveralLines:(PDFAnnotation *)a { return NO; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (BOOL)isPopup:(PDFAnnotation *)a { return [a.type isEqualToString:@"Text"]; }
 - (BOOL)selectedArrowHasEndAtPoint:(NSPoint)point isStart:(BOOL *)isStart { return NO; }

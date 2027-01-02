@@ -843,6 +843,13 @@ static NSString *TSNewTextAnnotationContents(void)
             ([theType isEqualToString: PDFAnnotationSubtypeUnderline]));
 }
 
+// A mark of another application may have several lines, each of a length of its own. It is moved, but not
+// resized, as that would make one box of them.
+- (BOOL) marksSeveralLines: (PDFAnnotation *) theAnnotation
+{
+    return [self isTextLine: theAnnotation] && theAnnotation.quadrilateralPoints.count > 4;
+}
+
 - (BOOL) isCircleOrSquare: (PDFAnnotation *) theAnnotation
 {
     NSString    *theType;
@@ -1332,7 +1339,7 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         [path stroke];
             
         // Draw resize handle.
-        if ((! [self isPopup: _activeAnnotation]) && (!  [self isArrow: _activeAnnotation]))
+        if ((! [self isPopup: _activeAnnotation]) && (!  [self isArrow: _activeAnnotation]) && ! [self marksSeveralLines: _activeAnnotation])
             NSRectFill(NSIntegralRect([self resizeThumbForRectSmall: bounds rotation: [page rotation]]));
         
         
@@ -1463,8 +1470,12 @@ static NSRect RectPlusScale (NSRect aRect, float scale)
         
      }
 
-    else if ([self isTextLine: _activeAnnotation])
+    // One that is only moved takes its corners along.
+    else if ([self isTextLine: _activeAnnotation] && _resizing)
     {
+        if (_dragLook != nil && NSEqualRects(bounds, _dragLook.bounds))
+            [_activeAnnotation setQuadrilateralPoints: _dragLook.quadrilateralPoints];
+        else
         [_activeAnnotation setQuadrilateralPoints: [NSArray arrayWithObjects:
                 [NSValue valueWithPoint: NSMakePoint(0.0, bounds.size.height)],
                 [NSValue valueWithPoint: NSMakePoint(bounds.size.width, bounds.size.height)],
@@ -1759,7 +1770,7 @@ static BOOL TSIsCommentIcon(NSView *view)
         // Hit-test for resize box.
         
 
-        if ([self isPopup: _activeAnnotation])
+        if ([self isPopup: _activeAnnotation] || [self marksSeveralLines: _activeAnnotation])
             _resizing = NO;
         
         else if ([self isArrow: _activeAnnotation])
@@ -2006,6 +2017,9 @@ static BOOL TSIsCommentIcon(NSView *view)
                 // Calculate new bounds for annotation.
                 newBounds = currentBounds;
                 newBounds.origin.x = roundf(endPt.x - _clickDelta.x);
+                // A mark is not moved up or down, and not at all without being moved sideways.
+                if ([self isTextLine: _activeAnnotation] && fabs(endPt.x - _clickDelta.x - _wasBounds.origin.x) < 0.01)
+                    newBounds.origin.x = _wasBounds.origin.x;
                 if (! [self isTextLine: _activeAnnotation])
                     newBounds.origin.y = roundf(endPt.y - _clickDelta.y);
             }
@@ -2205,6 +2219,7 @@ static BOOL TSIsCommentIcon(NSView *view)
         }
         // A drag going on is an action of its own before the deletion.
         [self annotationWillChange];
+        order = [[page annotations] copy];
         // Text being edited for it is dropped, and no part keeps it or its popup selected.
         [self annotationHistoryWillRemove: removed];
         NSUInteger contentBefore = TSAnnotationContent([self document]);
@@ -2215,7 +2230,8 @@ static BOOL TSIsCommentIcon(NSView *view)
             [page removeAnnotation: popup];
         [page removeAnnotation: removed];
         _activeAnnotation = NULL;
-        [self noteAnnotationEdit];
+        TSAnnotationNoteRemoval([self document], removed, page, order);
+        [self showAnnotationEdit];
         TSAnnotationHistoryRecordDelete(self, removed, page, order, contentBefore);
         
         // Lazy, redraw entire view.
@@ -2381,7 +2397,9 @@ static BOOL TSIsCommentIcon(NSView *view)
             TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeColor, contentBefore);
         }
     }
-    else if (! [theColor isEqual: [_activeAnnotation color]]) {
+    // A text without a background has no color, and stays without one.
+    else if (! [theColor isEqual: [_activeAnnotation color]]
+             && ! ([type isEqualToString: PDFAnnotationSubtypeFreeText] && [_activeAnnotation color] == nil && [theColor alphaComponent] == 0)) {
         TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
         NSUInteger contentBefore = TSAnnotationContent([self document]);
         TSAnnotationToolName tool = [[self annotationToolMemory] toolOfAnnotation: _activeAnnotation];
@@ -2555,9 +2573,15 @@ static BOOL TSIsCommentIcon(NSView *view)
     return NO;
 }
 
+// The selected annotation was changed.
 - (void) noteAnnotationEdit
 {
-    TSAnnotationNoteEdit([self document]);
+    TSAnnotationNoteChange([self document], _activeAnnotation);
+    [self showAnnotationEdit];
+}
+
+- (void) showAnnotationEdit
+{
     // A drag is drawn again in every part once it ends (annotationMouseUp:).
     if (_activeAnnotation && ! _dragging)
         [self annotationAppearanceChanged: _activeAnnotation];
@@ -2824,10 +2848,12 @@ static NSValue *TSFreePlace(NSRect wanted, NSRect box, NSArray<NSValue *> *corne
     [self annotationWillChange];
     NSUInteger contentBefore = TSAnnotationContent([self document]);
     TSAnnotationReadStyledTexts(page);
+    NSArray<PDFAnnotation *> *order = [[page annotations] copy] ?: @[];
     [page addAnnotation: annotation];
     if (withoutPopup && [annotation popup])
         [page removeAnnotation: [annotation popup]];
-    [self noteAnnotationEdit];
+    TSAnnotationNoteAddition([self document], annotation, page, order);
+    [self showAnnotationEdit];
     if ([annotation page] != nil)
         TSAnnotationHistoryRecordAdd(self, annotation, contentBefore);
 }

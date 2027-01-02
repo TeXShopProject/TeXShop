@@ -23,6 +23,35 @@ TSAnnotationToken TSAnnotationTokenForTypeset(NSUInteger request)
 
 #pragma mark The state of a PDF
 
+// The annotations differ from those of the content `base` in nothing but the annotations `added`.
+@interface TSAnnotationAdditions : NSObject
+- (instancetype)init NS_UNAVAILABLE;
+- (instancetype)initWithBase:(NSUInteger)base added:(NSArray<PDFAnnotation *> *)added
+                       pages:(NSArray<PDFPage *> *)pages orders:(NSArray<NSArray<PDFAnnotation *> *> *)orders NS_DESIGNATED_INITIALIZER;
+@property (nonatomic, readonly) NSUInteger base;
+@property (nonatomic, readonly, copy) NSArray<PDFAnnotation *> *added;
+// The pages they were added to, and the annotations each had at `base`.
+@property (nonatomic, readonly, copy) NSArray<PDFPage *> *pages;
+@property (nonatomic, readonly, copy) NSArray<NSArray<PDFAnnotation *> *> *orders;
+@end
+
+@implementation TSAnnotationAdditions
+
+- (instancetype)initWithBase:(NSUInteger)base added:(NSArray<PDFAnnotation *> *)added
+                       pages:(NSArray<PDFPage *> *)pages orders:(NSArray<NSArray<PDFAnnotation *> *> *)orders
+{
+    self = [super init];
+    if (self != nil) {
+        _base = base;
+        _added = [added copy];
+        _pages = [pages copy];
+        _orders = [orders copy];
+    }
+    return self;
+}
+
+@end
+
 @interface TSAnnotationState : NSObject
 // Goes on with every change: an edit, an undo, a redo.
 @property NSUInteger editGeneration;
@@ -33,6 +62,8 @@ TSAnnotationToken TSAnnotationTokenForTypeset(NSUInteger request)
 @property NSUInteger savedContent;
 // The content at each generation a save may have started at.
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *contentAtGeneration;
+// For a content: what was added to an earlier one.
+@property (nonatomic, strong, nullable) NSMutableDictionary<NSNumber *, TSAnnotationAdditions *> *additions;
 @property TSAnnotationToken discardToken;
 @property NSUInteger discardGeneration;
 @property BOOL busy;
@@ -68,14 +99,108 @@ static void TSAnnotationSetContent(TSAnnotationState *state, NSUInteger content)
     state.contentAtGeneration[@(state.editGeneration)] = @(content);
 }
 
-void TSAnnotationNoteEdit(PDFDocument *model)
+// A new content, which differs from an earlier one in `additions`, where that is known.
+static void TSNoteEditLeaving(PDFDocument *model, TSAnnotationAdditions *_Nullable additions)
 {
     TSAnnotationState *state = TSStateOf(model, YES);
     if (state == nil)
         return;
     state.lastContent += 1;
+    if (additions != nil) {
+        if (state.additions == nil)
+            state.additions = [NSMutableDictionary dictionary];
+        state.additions[@(state.lastContent)] = additions;
+    }
     TSAnnotationSetContent(state, state.lastContent);
     [NSNotificationCenter.defaultCenter postNotificationName:TSAnnotationsDidChangeNotification object:model];
+}
+
+void TSAnnotationNoteEdit(PDFDocument *model)
+{
+    TSNoteEditLeaving(model, nil);
+}
+
+void TSAnnotationForgetAdditions(PDFDocument *model)
+{
+    TSStateOf(model, NO).additions = nil;
+}
+
+static BOOL TSHas(NSArray *_Nullable list, NSObject *object)
+{
+    return list != nil && [list indexOfObjectIdenticalTo:object] != NSNotFound;
+}
+
+static NSArray<PDFAnnotation *> *TSWithout(NSArray<PDFAnnotation *> *order, NSArray<PDFAnnotation *> *others)
+{
+    NSMutableArray<PDFAnnotation *> *rest = [NSMutableArray array];
+    for (PDFAnnotation *annotation in order)
+        if (!TSHas(others, annotation))
+            [rest addObject:annotation];
+    return rest;
+}
+
+// The very same annotations in the same order.
+static BOOL TSSameOrder(NSArray<PDFAnnotation *> *a, NSArray<PDFAnnotation *> *b)
+{
+    if (a.count != b.count)
+        return NO;
+    for (NSUInteger i = 0; i < a.count; i++)
+        if (a[i] != b[i])
+            return NO;
+    return YES;
+}
+
+void TSAnnotationNoteAddition(PDFDocument *model, PDFAnnotation *annotation, PDFPage *page, NSArray<PDFAnnotation *> *orderBefore)
+{
+    TSAnnotationState *state = TSStateOf(model, YES);
+    NSArray<PDFAnnotation *> *now = page.annotations;
+    // A note may come with its popup.
+    NSArray<PDFAnnotation *> *coming = TSWithout(now, orderBefore);
+    if (page.document != model || !TSHas(coming, annotation) || !TSSameOrder(TSWithout(now, coming), orderBefore)) {
+        TSAnnotationNoteEdit(model);
+        return;
+    }
+    // From a saved PDF on, only what is added to that counts.
+    TSAnnotationAdditions *before = state.content == state.savedContent ? nil : state.additions[@(state.content)];
+    NSArray<PDFPage *> *pages = before.pages ?: @[];
+    NSArray<NSArray<PDFAnnotation *> *> *orders = before.orders ?: @[];
+    if (!TSHas(pages, page)) {
+        pages = [pages arrayByAddingObject:page];
+        orders = [orders arrayByAddingObject:[orderBefore copy]];
+    }
+    TSNoteEditLeaving(model, [[TSAnnotationAdditions alloc] initWithBase:before ? before.base : state.content
+        added:[before.added ?: @[] arrayByAddingObjectsFromArray:coming] pages:pages orders:orders]);
+}
+
+void TSAnnotationNoteChange(PDFDocument *model, PDFAnnotation *annotation)
+{
+    TSAnnotationState *state = TSStateOf(model, YES);
+    TSAnnotationAdditions *additions = state.additions[@(state.content)];
+    TSNoteEditLeaving(model, annotation != nil && TSHas(additions.added, annotation) ? additions : nil);
+}
+
+void TSAnnotationNoteRemoval(PDFDocument *model, PDFAnnotation *annotation, PDFPage *page, NSArray<PDFAnnotation *> *orderBefore)
+{
+    TSAnnotationState *state = TSStateOf(model, YES);
+    TSAnnotationAdditions *before = state.additions[@(state.content)];
+    NSArray<PDFAnnotation *> *now = page.annotations;
+    NSArray<PDFAnnotation *> *gone = TSWithout(orderBefore, now);
+    // One that was there before went, or something else happened to the page.
+    BOOL known = before != nil && TSHas(before.pages, page) && TSHas(gone, annotation) && TSWithout(gone, before.added).count == 0
+        && TSSameOrder(TSWithout(orderBefore, gone), now);
+    if (!known) {
+        TSAnnotationNoteEdit(model);
+        return;
+    }
+    NSArray<PDFAnnotation *> *left = TSWithout(before.added, gone);
+    BOOL allBack = left.count == 0;
+    for (NSUInteger i = 0; allBack && i < before.pages.count; i++)
+        allBack = TSSameOrder(before.pages[i].annotations, before.orders[i]);
+    if (allBack)
+        TSAnnotationRestoreContent(model, before.base);
+    else
+        TSNoteEditLeaving(model, left.count == 0 ? nil
+            : [[TSAnnotationAdditions alloc] initWithBase:before.base added:left pages:before.pages orders:before.orders]);
 }
 
 NSUInteger TSAnnotationContent(PDFDocument *model)
@@ -100,6 +225,7 @@ void TSAnnotationNoteLoss(PDFDocument *model)
     // A save started before the edit does not count either.
     state.savedGeneration = state.editGeneration;
     state.savedContent = NSNotFound;
+    state.additions = nil;
 }
 
 TSAnnotationWrittenFile *TSAnnotationSavedFile(PDFDocument *model)
@@ -117,6 +243,7 @@ void TSAnnotationForgetSave(PDFDocument *model)
     // was saved over its own file.
     BOOL untouched = state.lastContent == 0;
     state.savedContent = untouched ? 0 : NSNotFound;
+    state.additions = nil;
     // A new generation, so that saving the same annotations again counts.
     TSAnnotationRestoreContent(model, state.content);
 }

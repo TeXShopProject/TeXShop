@@ -6304,6 +6304,11 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
 - (void)viewWillMoveToWindow:(NSWindow *)newWindow
 {
     if (newWindow != self.window && (self.handlingLink || pinnedLinkPreview)) [self doKillPopup];
+    // The mouse button goes up elsewhere: a drag of an annotation ends here.
+    if (newWindow != self.window) {
+        [self endAnnotationDrag];
+        _dragging = NO;
+    }
     [super viewWillMoveToWindow:newWindow];
 }
 

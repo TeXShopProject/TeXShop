@@ -488,6 +488,7 @@ static void TSCheckDrawerItem(NSMenuItem *item, id drawer) {}
     id linkPreviewEventMonitor;
     TSLinkPreviewView *linkPreview;
     TSLinkPreviewView *pinnedLinkPreview;
+    BOOL _dragging;
     __weak PDFAnnotation *hoveredLink;
     BOOL showsLinkPreviewCursor;
     BOOL pointerIsUnderToolbar;

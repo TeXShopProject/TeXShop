@@ -305,7 +305,12 @@ static NSURL *TSAnnotationExistingFolder(NSURL *folder)
     TSAnnotationAutosaver *autosaver = [[TSAnnotationAutosaver alloc] initWithModel:model url:url delay:3];
     __weak TSDocument *weakSelf = self;
     __weak PDFDocument *weakModel = model;
-    autosaver.isEditing = ^BOOL { return NSEvent.pressedMouseButtons != 0 || [weakSelf annotationTextPending]; };
+    autosaver.isEditing = ^BOOL {
+        TSDocument *document = weakSelf;
+        // The mouse may be up before the drag of an annotation has ended, which gives it its date.
+        return NSEvent.pressedMouseButtons != 0 || [document annotationTextPending]
+            || [document.myPDFKitView annotationDragUnderway] || [document.myPDFKitView2 annotationDragUnderway];
+    };
     autosaver.mayReplace = ^BOOL(NSURL *place) { return [weakSelf annotationsOfModel:weakModel mayBeSavedByThemselvesToURL:place]; };
     autosaver.didSave = ^(NSURL *place) { [weakSelf noteAnnotationsWrittenToURL:place]; };
     _annotationAutosaver = autosaver;

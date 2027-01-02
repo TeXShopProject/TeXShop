@@ -32,6 +32,13 @@ extern NSNotificationName const TSAnnotationsDidChangeNotification;
 
 // An edit made by the user. Not for the changes PDFKit makes when it reads or draws a page.
 void TSAnnotationNoteEdit(PDFDocument *_Nullable model);
+// The same, telling what the edit was. Once the annotations added are all deleted again, and no other was
+// changed, the PDF is as it was before they were added, also for whether it is unsaved (Issue #123).
+// The annotation was put on the page, whose annotations were `orderBefore`; or taken off it.
+void TSAnnotationNoteAddition(PDFDocument *_Nullable model, PDFAnnotation *annotation, PDFPage *page, NSArray<PDFAnnotation *> *orderBefore);
+void TSAnnotationNoteRemoval(PDFDocument *_Nullable model, PDFAnnotation *annotation, PDFPage *page, NSArray<PDFAnnotation *> *orderBefore);
+// Nothing but this annotation was changed. With nil, a change of an annotation not known.
+void TSAnnotationNoteChange(PDFDocument *_Nullable model, PDFAnnotation *_Nullable annotation);
 NSUInteger TSAnnotationEditGeneration(PDFDocument *_Nullable model);
 BOOL TSAnnotationIsDirty(PDFDocument *_Nullable model);
 // All the pages were written as they were at edit generation `generation`.
@@ -40,6 +47,8 @@ void TSAnnotationNoteFullSave(PDFDocument *model, NSUInteger generation);
 // PDF taken back to how it was saved is saved again. Restoring counts as a change for "Don't Save".
 NSUInteger TSAnnotationContent(PDFDocument *_Nullable model);
 void TSAnnotationRestoreContent(PDFDocument *_Nullable model, NSUInteger content);
+/// No earlier content comes back, as when the Undo history of the annotations is dropped: what was added to each is not kept.
+void TSAnnotationForgetAdditions(PDFDocument *_Nullable model);
 // The edit about to be made loses something Undo cannot bring back: only a save after it makes the PDF saved again.
 void TSAnnotationNoteLoss(PDFDocument *_Nullable model);
 

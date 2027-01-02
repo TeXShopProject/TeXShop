@@ -30,7 +30,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the list is in view. Shown again, it is brought up to date.
 @property (nonatomic, getter=isShown) BOOL shown;
 
+/// Set by date and then by author, the annotations of each author stay by date, and the other way round. Page order ends this.
 @property (nonatomic) TSAnnotationOrder order;
+/// The order the annotations equal in `order` are in.
+@property (nonatomic, readonly) TSAnnotationOrder earlierOrder;
 @property (nonatomic, copy) NSString *search;
 
 /// The order and the place the list is scrolled to, for the next launch: a dictionary of numbers.

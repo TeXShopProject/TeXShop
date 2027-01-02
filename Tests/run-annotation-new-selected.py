@@ -45,7 +45,7 @@ MUTATIONS = {
     'no-page-check': ('        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked\n',
                       '        if (YES)\n'),
     'edit-while-locked': ('if (! [self annotationEditAllowed])\n', 'if (NO)\n'),
-    'edit-not-noted': ('[self noteAnnotationEdit];', ';'),
+    'edit-not-noted': ('    TSAnnotationNoteAddition([self document], annotation, page, order);\n', ''),
     'fixed-place': ('    NSPoint middle = [self convertPoint: [self middleOfSeenArea] toPage: page];\n', '    NSPoint middle = NSMakePoint(250, 250);\n'),
     'shown-page': ('    return page ?: self.currentPage;\n', '    return self.currentPage;\n'),
     'not-inside': ('    origin.x = fmax(NSMinX(box), fmin(origin.x, NSMaxX(box) - size.width));\n    origin.y = fmax(NSMinY(box), fmin(origin.y, NSMaxY(box) - size.height));\n', ''),
@@ -92,6 +92,8 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import <objc/message.h>
 #import "TestAppKitIsolation.h"
 #import "AnnotationToolMemoryFixture.h"
+static NSUInteger added;   // told to the guard as unsaved
+#define TSAnnotationNoteAddition(model, annotation, page, order) (added += [(page).annotations containsObject:(annotation)] && ![(order) containsObject:(annotation)])
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
 @interface Owner : NSObject
@@ -141,7 +143,7 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 - (NSRect)safeAreaRect { NSRect r = self.bounds; r.size.height -= self.band; return r; }
 // Issue #92: no annotation is made while typesetting may replace the PDF; each one made is an edit.
 - (BOOL)annotationEditAllowed { return !self.editLocked; }
-- (void)noteAnnotationEdit { self.edits++; }
+- (void)showAnnotationEdit { self.edits++; }
 - (TSAnnotationToolMemory *)annotationToolMemory { return [[TSAnnotationToolMemory alloc] initWithDefaults:SUD]; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
@@ -187,9 +189,11 @@ int main(void) { @autoreleasepool {
               [NSString stringWithFormat:@"%@ while editing is locked adds nothing", tools[i]]);
         view.editLocked = NO;
         // In edit mode: the new annotation is the selected one, and the PDF has an unsaved edit.
+        NSUInteger addedBefore = added;
         ((void (*)(id, SEL, id))objc_msgSend)(view, tool, nil);
         PDFAnnotation *made = page.annotations.lastObject;
-        Check(view.edits == edits + 1, [NSString stringWithFormat:@"%@: the new annotation is an unsaved edit", tools[i]]);
+        Check(added == addedBefore + 1, [NSString stringWithFormat:@"%@: the new annotation is an unsaved edit", tools[i]]);
+        Check(view.edits == edits + 1, [NSString stringWithFormat:@"%@: the new annotation is drawn in both parts", tools[i]]);
         Check(page.annotations.count == count + 1 && made != before && [made.type isEqualToString:types[i]],
               [NSString stringWithFormat:@"%@ adds one %@ annotation (%@)", tools[i], types[i], made.type]);
         Check(view->_activeAnnotation == made && view->_activeAnnotation != before,

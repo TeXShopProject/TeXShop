@@ -73,7 +73,8 @@ MUTATIONS = {
     'place-not-restored': ('TSAnnotationListViewController.m', '    }\n    [self restorePlace];\n    [self readTitlesSoon];\n', '    }\n    [self readTitlesSoon];\n'),
     'place-given-up-early': ('TSAnnotationListViewController.m', '_placeToRestore == nil || self.items.count == 0 ||', '_placeToRestore == nil ||'),
     'waiting-place-not-kept': ('TSAnnotationListViewController.m', '_placeToRestore ?: [self placeInView]', '[self placeInView]'),
-    'order-not-restored': ('TSAnnotationListViewController.m', '        self.order = (TSAnnotationOrder)order.integerValue;\n', '        ;\n'),
+    'earlier-order-not-restored': ('TSAnnotationListViewController.m', 'TSIsOrder(earlier) ? (TSAnnotationOrder)earlier.integerValue : TSAnnotationOrderPage]', 'TSAnnotationOrderPage]'),
+    'order-not-restored': ('TSAnnotationListViewController.m', '        [self setOrder:(TSAnnotationOrder)state[TSListOrderKey].integerValue\n', '        [self setOrder:TSAnnotationOrderPage\n'),
     'place-after-search': ('TSAnnotationListViewController.m', '- (void)setSearch:(NSString *)search\n{\n    _placeToRestore = nil;\n', '- (void)setSearch:(NSString *)search\n{\n'),
     'keys-stay-in-the-drawer': ('MyPDFKitView-AnnotationList.m', '    TSDrawerGiveKeysTo(self);\n', ''),
     'outline-stays': ('TSPreviewDrawerPanes.m', '        view.hidden = shows;\n', '        view.hidden = NO;\n'),
@@ -332,6 +333,28 @@ int main(int argc, char **argv) { @autoreleasepool {
     [side makeFirstResponder:nil]; list.search = @"";
     [order.menu performActionForItemAtIndex:2];
     Check(list.order == TSAnnotationOrderAuthor && [list.rows.firstObject.author isEqualToString:@"Student"], @"the menu sorts by author");
+    // By date and then by author, those of each author stay by date; page order ends it (#123).
+    Check([Titles(list) hasSuffix:@"First remark|Third"], [@"by author, each in page order: " stringByAppendingString:Titles(list)]);
+    [order.menu performActionForItemAtIndex:1]; [order.menu performActionForItemAtIndex:2];
+    Check([Titles(list) hasSuffix:@"Third|First remark"], [@"by date, then by author: " stringByAppendingString:Titles(list)]);
+    [order.menu performActionForItemAtIndex:2];
+    Check([Titles(list) hasSuffix:@"Third|First remark"], @"the same order chosen again changes nothing");
+    list.search = @"uwe";
+    Check([Titles(list) isEqualToString:@"Third|First remark"], @"also in a search");
+    list.search = @"";
+    NSDictionary *byDateAndAuthor = [list restorableState];
+    TSAnnotationNoteEdit(pdf); Pump(0.4);
+    Check([Titles(list) hasSuffix:@"Third|First remark"], @"and once the annotations are read again");
+    [order.menu performActionForItemAtIndex:1];
+    Check(list.order == TSAnnotationOrderNewest && list.earlierOrder == TSAnnotationOrderAuthor, @"by author, then by date");
+    [order.menu performActionForItemAtIndex:0]; [order.menu performActionForItemAtIndex:2];
+    Check([Titles(list) hasSuffix:@"First remark|Third"], [@"page order ends it: " stringByAppendingString:Titles(list)]);
+    [list restoreState:byDateAndAuthor]; Pump(0.1);
+    Check(list.order == TSAnnotationOrderAuthor && [Titles(list) hasSuffix:@"Third|First remark"], [@"the next launch has both orders: " stringByAppendingString:Titles(list)]);
+    [list restoreState:@{@"order": @2}];
+    Check([Titles(list) hasSuffix:@"First remark|Third"], @"a state of an earlier version has one");
+    [list restoreState:@{@"order": @2, @"earlierOrder": @7}];
+    Check(list.order == TSAnnotationOrderAuthor && list.earlierOrder == TSAnnotationOrderPage, @"an order that is not one is left");
     list.search = @"zzz";
     Check(list.rows.count == 0 && !list.emptyLabel.hidden && list.emptyLabel.stringValue.length, @"nothing found is told");
     list.search = @""; list.order = TSAnnotationOrderPage;

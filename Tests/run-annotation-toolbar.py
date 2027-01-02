@@ -34,6 +34,7 @@ from mutation_outcome import broken, replace_counted, require_failed_check
 from source_tree import source_file
 
 MUTATIONS = {
+    'drag-not-ended-before-saving': ('TSDocument-AnnotationBar.m', '    [self.myPDFKitView annotationWillChange];\n    [self keepPending', '    [self keepPending'),
     'fonts-for-notes': ('TSAnnotationBar.m', '    _fontButton.enabled = edit && [self selectionTakesFont];', '    _fontButton.enabled = edit;'),
     'text-button-pale': ('TSAnnotationBar.m', '    for (NSButton *button in @[_colorButton, _fontButton, _textButton])\n', '    for (NSButton *button in @[_colorButton, _fontButton])\n'),
     'discards-without-asking': ('TSAnnotationTextPopover.m', '    if (![self changed] || ![self bindingIsValid]) {\n', '    if (YES) {\n'),
@@ -79,7 +80,7 @@ MUTATIONS = {
     'window-never-released': ('TSAnnotationBar.m', '    [_textPopover letGoOfPanel];\n', ''),
     'button-in-the-other-part': ('TSAnnotationBar.m', '_textButton.enabled = edit && (_textPopover.shown || ', '_textButton.enabled = _textPopover.shown || (edit && '),
     'pending-text-unseen': ('TSAnnotationTextPopover.m', '    return self.shown && document != nil && _boundDocument == document && [self changed];', '    return NO;'),
-    'commit-is-no-edit': ('TSAnnotationTextPopover.m', '        TSAnnotationNoteEdit(_boundDocument);\n', ''),
+    'commit-is-no-edit': ('TSAnnotationTextPopover.m', '        TSAnnotationNoteChange(_boundDocument, annotation);\n', ''),
     'command-w-closes-popover-only': ('TSAnnotationTextPopover.m', '    if (window != nil)\n        [window performClose:sender];\n', ''),
     'command-w-discards': ('TSAnnotationTextPopover.m', '    NSWindow *window = _boundView.window;\n    [self commitBeforeSaving];\n',
                            '    NSWindow *window = _boundView.window;\n    [self finishWithReason:TSAnnotationTextFinishDiscard];\n'),
@@ -196,7 +197,7 @@ category = header[a:header.index('@end', a) + 4]
 stub_document = r'''#import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
 #import "TSAnnotationBar.h"
-@class TSAnnotationTextPopover;
+@class TSAnnotationTextPopover, MyPDFKitView;
 @interface TSPreviewWindow : NSWindow
 @property (nonatomic) BOOL windowIsSplit;
 @property (nonatomic, strong) PDFView *activeView;
@@ -211,7 +212,7 @@ stub_document = r'''#import <Cocoa/Cocoa.h>
     TSAnnotationTextPopover *_annotationReader;
     BOOL _annotationSaveAllPages;
 }
-@property (strong) PDFView *myPDFKitView;
+@property (strong) MyPDFKitView *myPDFKitView;
 @property (strong) PDFView *myPDFKitView2;
 @property (strong) TSPreviewWindow *pdfKitWindow;
 @property (strong) NSWindow *oneWindow;
@@ -231,6 +232,7 @@ stub_view = r'''#import <Cocoa/Cocoa.h>
 @property (strong) NSWindow *goneFrom;
 @property NSRect goneRect;
 - (BOOL)annotationEditMode;
+@property NSInteger dragsEnded;
 @property BOOL editModeValue;
 @property NSInteger applied;
 @property (strong) PDFAnnotation *selected;
@@ -289,6 +291,7 @@ static NSWindow *TSTestKeyWindow(id self, SEL _cmd) { return KeyWindow; }
 @end
 
 @implementation MyPDFKitView
+- (void)annotationWillChange { self.dragsEnded++; }
 - (instancetype)initWithFrame:(NSRect)frame { if ((self = [super initWithFrame:frame])) _commands = [NSMutableArray array]; return self; }
 - (void)applyAnnotationEditMode:(BOOL)edit { self.applied++; self.editModeValue = edit; }
 - (BOOL)annotationEditMode { return self.editModeValue; }
@@ -1196,8 +1199,9 @@ static void TestPopover(void) {
     first.selected = nil;
 
     // Saving with nothing typed leaves the window open.
-    open(a, first); [document annotationsWillBeSaved];
+    open(a, first); first.dragsEnded = 0; [document annotationsWillBeSaved];
     Check(popover.shown, @"saving leaves an unchanged text open");
+    Check(first.dragsEnded > 0, @"a drag going on ends before saving");
     [popover finishWithReason:TSAnnotationTextFinishDiscard];
 
     // What ends the editing of the annotation (the bar's close button, the end of the split) keeps the text.

@@ -87,8 +87,9 @@ BOOL TSAnnotationIsListed(PDFAnnotation *annotation);
 NSArray<TSAnnotationListItem *> *TSAnnotationListItems(PDFDocument *_Nullable document);
 
 /// The items (in page order) in another order. An item without a date or an author comes last; items
-/// that are equal in the order stay in page order.
-NSArray<TSAnnotationListItem *> *TSAnnotationListSorted(NSArray<TSAnnotationListItem *> *items, TSAnnotationOrder order);
+/// that are equal in the order stay in the `earlier` order, the one the list was in before, and else in page order.
+NSArray<TSAnnotationListItem *> *TSAnnotationListSorted(NSArray<TSAnnotationListItem *> *items, TSAnnotationOrder order,
+                                                        TSAnnotationOrder earlier);
 
 /// The items that match the search, in the order they are in.
 NSArray<TSAnnotationListItem *> *TSAnnotationListMatching(NSArray<TSAnnotationListItem *> *items, NSString *search);
