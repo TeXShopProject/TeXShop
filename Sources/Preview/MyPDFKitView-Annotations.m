@@ -994,6 +994,7 @@ static NSString *TSNewTextAnnotationContents(void)
       {
           TSAnnotationNoteEdit([self document]);
           [self annotationAppearanceChanged: [annotations firstObject]];
+          [self drawAnnotationsInEveryPartSoon: annotations];
           // The streams cannot be brought back: Undo and Redo of the annotations before would not
           // give them as they were.
           TSAnnotationHistoryForget([self annotationUndoManager], [self document]);
@@ -2623,11 +2624,11 @@ static BOOL TSIsCommentIcon(NSView *view)
     for (PDFAnnotation *annotation in changed)
     {
         PDFPage *page = [changed objectForKey: annotation];
-        if ([page document] != document)
+        if (page == nil || [page document] != document)
             continue;
-        if ([pages objectForKey: page] == nil)
-            [pages setObject: [NSMutableArray array] forKey: page];
-        [[pages objectForKey: page] addObject: annotation];
+        NSMutableArray<PDFAnnotation *> *onPage = [pages objectForKey: page] ?: [NSMutableArray array];
+        [onPage addObject: annotation];
+        [pages setObject: onPage forKey: page];
     }
     for (MyPDFKitView *part in [[self annotationParts] reverseObjectEnumerator])
     {
@@ -2635,15 +2636,20 @@ static BOOL TSIsCommentIcon(NSView *view)
             continue;
         [part becomePartThatDrawsChanges];
         for (PDFPage *page in pages)
-            TSAnnotationsDrawAnew([pages objectForKey: page], page);
+            TSAnnotationsDrawAnew([pages objectForKey: page] ?: @[], page);
     }
 }
 
-// An annotation on its page that was changed or added, or is about to be taken off. Once for changes that
-// follow each other closely, and now and then while a color is being chosen.
 - (void) drawAnnotationInEveryPartSoon: (PDFAnnotation *) annotation
 {
-    PDFPage *page = [annotation page];
+    [self drawAnnotationsInEveryPartSoon: @[annotation]];
+}
+
+// Annotations of one page that were changed or added, or are about to be taken off. Once for changes that
+// follow each other closely, and now and then while a color is being chosen.
+- (void) drawAnnotationsInEveryPartSoon: (NSArray<PDFAnnotation *> *) annotations
+{
+    PDFPage *page = [[annotations firstObject] page];
     PDFDocument *document = [self document];
     if (page == nil || [page document] != document || ! [self onePartDrawsChanges])
         return;
@@ -2654,12 +2660,14 @@ static BOOL TSIsCommentIcon(NSView *view)
             askedAt = MIN(askedAt, part->_drawingAskedAt);
             if (now - askedAt > 0.25)
             {
-                [part->_annotationsToDraw setObject: page forKey: annotation];
+                for (PDFAnnotation *annotation in annotations)
+                    [part->_annotationsToDraw setObject: page forKey: annotation];
                 return;
             }
         }
     NSMapTable<PDFAnnotation *, PDFPage *> *changed = [self takeAnnotationsToDraw];
-    [changed setObject: page forKey: annotation];
+    for (PDFAnnotation *annotation in annotations)
+        [changed setObject: page forKey: annotation];
     _annotationsToDraw = changed;
     _documentToDraw = document;
     _drawingAskedAt = askedAt;

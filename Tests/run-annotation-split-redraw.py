@@ -74,13 +74,14 @@ MUTATIONS = {
     'older-not-laid-out': ('s', '    [self drawAnnotationInEveryPartSoon: annotation];\n    // A part', '    // A part'),
     'older-new-not-seen': ('s', '    [self showAnnotationEdit];\n    [self drawAnnotationInEveryPartSoon: annotation];\n', '    [self showAnnotationEdit];\n'),
     'older-undo-not-seen': ('s', '    [self drawAnnotationInEveryPartSoon: annotation];\n    if (popup', '    if (popup'),
-    'older-not-put-again': ('s', '            TSAnnotationsDrawAnew([pages objectForKey: page], page);\n', '            ;\n'),
-    'older-put-again-once': ('s', '        for (PDFPage *page in pages)\n            TSAnnotationsDrawAnew([pages objectForKey: page], page);\n    }\n',
-                             '    }\n    for (PDFPage *page in pages)\n        TSAnnotationsDrawAnew([pages objectForKey: page], page);\n'),
+    'older-not-put-again': ('s', '            TSAnnotationsDrawAnew([pages objectForKey: page] ?: @[], page);\n', '            ;\n'),
+    'older-put-again-once': ('s', '        for (PDFPage *page in pages)\n            TSAnnotationsDrawAnew([pages objectForKey: page] ?: @[], page);\n    }\n',
+                             '    }\n    for (PDFPage *page in pages)\n        TSAnnotationsDrawAnew([pages objectForKey: page] ?: @[], page);\n'),
     'older-gone-stays': ('history', '    if (gone.count) {\n', '    if (NO) {\n'),
     'older-lowest-only-last': ('history', 'lowest = MIN(lowest, at);', 'lowest = lowest == NSNotFound ? at : MAX(lowest, at);'),
     'older-only-the-last-change': ('s', '            [changed setObject: [part->_annotationsToDraw objectForKey: annotation] forKey: annotation];\n', '            ;\n'),
-    'older-late-change-lost': ('s', '                [part->_annotationsToDraw setObject: page forKey: annotation];\n', '                ;\n'),
+    'older-late-change-lost': ('s', '                    [part->_annotationsToDraw setObject: page forKey: annotation];\n', '                    ;\n'),
+    'older-streams-of-the-first': ('s', '          [self drawAnnotationsInEveryPartSoon: annotations];\n', ''),
     'older-drag-not-seen': ('s', 'if (dragStarts && _mouseDownInAnnotation && [self onePartDrawsChanges])', 'if (NO)'),
     'older-every-move': ('s', 'if (dragStarts && _mouseDownInAnnotation', 'if (_mouseDownInAnnotation'),
     'older-part-in-use-first': ('s', 'in [[self annotationParts] reverseObjectEnumerator])', 'in [self annotationParts])'),
@@ -534,6 +535,17 @@ static void RunLayout(NSString *name, BOOL split, BOOL editSecond, BOOL newer)
     After(0.15, NSDefaultRunLoopMode);
     drawn(@"the lowest annotation back in its place");
     Check([Names(page) isEqual:@"a,line 1,line 2"], [NSString stringWithFormat:@"%@: the order of the page stays: %@", name, Names(page)]);
+    // Remove Image Streams changes all of them, also when the first one is deleted right after it.
+    for (int i = 0; i < 2 && laidOut; i++)
+        for (PDFAnnotation *line in lines) Drawn[i][Key(line)] = @"its stream";
+    [view removeStreams:nil];
+    [view annotationHistoryWillRemove:a];
+    [page removeAnnotation:a];
+    After(0.15, NSDefaultRunLoopMode);
+    drawn(@"the streams of all removed and the lowest annotation taken off");
+    TSAnnotationArrangePage(page, @[a, lines[0], lines[1]]);
+    [view annotationHistoryShow:a];
+    After(0.15, NSDefaultRunLoopMode);
     // Another annotation changes when those before are just about to be drawn.
     lines[1].bounds = NSOffsetRect(lines[1].bounds, 5, 5);
     [view annotationAppearanceChanged:lines[1]];
