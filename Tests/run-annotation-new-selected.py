@@ -144,6 +144,7 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 // Issue #92: no annotation is made while typesetting may replace the PDF; each one made is an edit.
 - (BOOL)annotationEditAllowed { return !self.editLocked; }
 - (void)showAnnotationEdit { self.edits++; }
+- (void)drawAnnotationInEveryPartSoon:(PDFAnnotation *)annotation {}
 - (TSAnnotationToolMemory *)annotationToolMemory { return [[TSAnnotationToolMemory alloc] initWithDefaults:SUD]; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (void)specializeArrowAnnotation:(PDFAnnotation *)a {}
