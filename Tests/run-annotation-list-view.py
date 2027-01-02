@@ -362,16 +362,22 @@ int main(int argc, char **argv) { @autoreleasepool {
         while (views.count) { NSView *v = views.firstObject; [views removeObjectAtIndex:0]; [views addObjectsFromArray:v.subviews]; if ([v isKindOfClass:NSTextField.class] && ![v isKindOfClass:NSSearchField.class]) [found addObject:((NSTextField *)v).stringValue]; }
         return [found componentsJoinedByString:@"|"];
     };
+    // In the calendar of this Mac, as the rows have it.
+    NSString *(^shown)(NSDate *) = ^NSString *(NSDate *date) {
+        NSDateFormatter *f = [[NSDateFormatter alloc] init]; f.dateStyle = f.timeStyle = NSDateFormatterShortStyle;
+        return [[f stringFromDate:date] stringByReplacingOccurrencesOfString:@" " withString:@"\u00a0"];
+    };
+    NSString *madeThen = shown([NSDate dateWithTimeIntervalSince1970:549892800]), *changedThen = shown(a.modificationDate);
     [a setValue:@"D:19870605120000Z" forAnnotationKey:@"/CreationDate"];
     TSAnnotationNoteEdit(pdf); Pump(0.4);
-    Check([texts() rangeOfString:@"87"].location == NSNotFound, [@"by author, the last change is shown: " stringByAppendingString:texts()]);
+    Check([texts() containsString:changedThen] && ![texts() containsString:madeThen], [@"by author, the last change is shown: " stringByAppendingString:texts()]);
     [order.menu performActionForItemAtIndex:4]; Pump(0.1);
-    Check(list.order == TSAnnotationOrderCreatedOldest && list.rows.firstObject.annotation == a && [texts() rangeOfString:@"87"].location != NSNotFound, [@"from the first made, with that date: " stringByAppendingString:texts()]);
+    Check(list.order == TSAnnotationOrderCreatedOldest && list.rows.firstObject.annotation == a && [texts() containsString:madeThen] && ![texts() containsString:changedThen], [@"from the first made, with that date: " stringByAppendingString:texts()]);
     NSDictionary *byCreation = [list restorableState];
     [order.menu performActionForItemAtIndex:3];
     Check(list.order == TSAnnotationOrderCreatedNewest && list.rows.lastObject.annotation == a, [@"from the last made: " stringByAppendingString:Titles(list)]);
     [order.menu performActionForItemAtIndex:2];
-    Check(list.order == TSAnnotationOrderModifiedOldest && list.rows.firstObject.annotation == a && [texts() rangeOfString:@"87"].location == NSNotFound, [@"from the first changed: " stringByAppendingString:texts()]);
+    Check(list.order == TSAnnotationOrderModifiedOldest && list.rows.firstObject.annotation == a && [texts() containsString:changedThen] && ![texts() containsString:madeThen], [@"from the first changed: " stringByAppendingString:texts()]);
     [list restoreState:byCreation]; Pump(0.1);
     Check(list.order == TSAnnotationOrderCreatedOldest, @"the next launch has the order by creation");
     [a setValue:nil forAnnotationKey:@"/CreationDate"]; TSAnnotationNoteEdit(pdf); Pump(0.4);
