@@ -5602,7 +5602,7 @@ if (self.myDocument.useConTeXtSyncParser)
  The hover code is inactive when the mouse is drawing selection rectangles. Otherwise it is active.
  
  Roughly speaking, this process requires three steps. First the mouse enters a link. Second, after a pause,
- the link window appears. Third, after a further pause, the link window disappears. A PDFView property keeps
+ the link window appears. Third, once the mouse leaves the link, the link window disappears. A PDFView property keeps
  track of these steps: self.handlingLink. If the value of this variable is zero, nothing is happening.
  If this variable is one, we are waiting to show the window. If the variable is 2, the window has been
  shown and we are waiting to close it. Finally, when the window is closed, the variable is reset to zero.
@@ -5611,8 +5611,10 @@ if (self.myDocument.useConTeXtSyncParser)
  placed over the pdf window. A pdf image is created from the entire linked page. The overlay then draws by
  copying from a rectangle in this image and pasting into a rectangle in the pdf view.
  
- These steps require two timer calls. One is a wait of a second to begin showing the popUp. The other is
- a wait of four seconds before removing the popUp. 
+ These steps require two timer calls. One is a short wait to begin showing the popUp. The other looks
+ several times a second, while the popUp is shown, whether the mouse is still on the link, and removes the
+ popUp when it is not (#131). mouseMoved notices most of this earlier, but it is not called when the mouse goes
+ quickly out of the window, when the page scrolls under a resting mouse, or when another window covers the link.
  
  The "hovering over links" code has a few features making life easier for the user. 
  If the mouse is moved to a different link, the original popUp
@@ -5751,6 +5753,39 @@ The system then remembers the new number and sends is to the Timer which will di
     return !here && !there && link.URL && [link.URL isEqual: other.URL];
 }
 
+// Whether the link is the one whose popup is to come or shown, or another line of it. A reference to
+// the same place elsewhere, on another page, further up or down or along the same line, is a link of
+// its own: its popup belongs beside it (#131).
+- (BOOL) linkIsPartOfHoveredLink: (PDFAnnotation *) link
+{
+    PDFAnnotation *hovered = hoveredLink;
+    if (!link || !hovered) return NO;
+    if (link == hovered) return YES;
+    if (![self link: link isSameLinkAs: hovered]) return NO;
+    // On the same line it is another link: TeX makes one annotation for each line of a link.
+    NSRect here = link.bounds, there = hovered.bounds;
+    CGFloat height = MIN(NSHeight(here), NSHeight(there));
+    if (MIN(NSMaxY(here), NSMaxY(there)) - MAX(NSMinY(here), NSMinY(there)) > height / 2) return NO;
+    // From line to line on the page of the hovered link, each no more than two line heights from those before.
+    CGFloat bottom = NSMinY(hovered.bounds), top = NSMaxY(hovered.bounds), reach = 2 * NSHeight(hovered.bounds);
+    BOOL grown;
+    do {
+        grown = NO;
+        for (PDFAnnotation *line in hovered.page.annotations) {
+            NSRect bounds = line.bounds;
+            if (![[line type] isEqualToString: @"Link"] || ![self link: line isSameLinkAs: hovered] ||
+                NSMinY(bounds) > top + reach || NSMaxY(bounds) < bottom - reach) continue;
+            if (line == link) return YES;
+            if (NSMinY(bounds) < bottom || NSMaxY(bounds) > top) {
+                bottom = MIN(bottom, NSMinY(bounds));
+                top = MAX(top, NSMaxY(bounds));
+                grown = YES;
+            }
+        }
+    } while (grown);
+    return NO;
+}
+
 // Whether the event's location lies in the gap between two lines of the link whose popup is to
 // come or shown: between two of its annotations one above the other, no more than a little
 // leading apart, across the width of both. The pointer crosses that gap going from one line of
@@ -5845,7 +5880,7 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
         // to the next without leaving them. The popup of the link it leaves goes away, and
         // the next link shows its own after the usual wait, when popups are shown for it.
         else if (inLink && (self.handlingLink > 0) && (mouseMode != 5) && link && link != hoveredLink
-                 && ![self link: link isSameLinkAs: hoveredLink]) {
+                 && ![self linkIsPartOfHoveredLink: link]) {
             [self killTransientLinkPreview];
             if ([self showsLinkPopupsWithModifierFlags: [theEvent modifierFlags]])
                 [self waitForLinkPreviewWithEvent: theEvent link: link];
@@ -6207,11 +6242,11 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
             self.handlingLink = 2;
             [self observeLinkPreviewEvents];
             NSArray *info = [NSArray arrayWithObjects: timerNumberObject, nil];
-            [NSTimer scheduledTimerWithTimeInterval:4.0
+            [NSTimer scheduledTimerWithTimeInterval:0.25
                                              target:self
                                            selector:@selector(killPopup:)
                                            userInfo:info
-                                            repeats:NO];
+                                            repeats:YES];
             // Option, held when the popup appears, pins it.
             if ([NSEvent modifierFlags] & NSEventModifierFlagOption)
                 [self pinLinkPreview];
@@ -6477,10 +6512,40 @@ if (self.handlingLink > 0 || [self showsLinkPopupsWithModifierFlags: [theEvent m
     [self killTransientLinkPreview];
 }
 
+// Whether the pointer still rests on the link whose popup is shown, in this view and with no
+// other window over it.
+- (BOOL)pointerIsOnHoveredLink
+{
+    NSWindow *window = self.window;
+    NSPoint onScreen = [NSEvent mouseLocation];
+    if (!window || [NSWindow windowNumberAtPoint:onScreen belowWindowWithWindowNumber:0] != window.windowNumber)
+        return NO;
+    NSPoint inWindow = [window convertPointFromScreen:onScreen];
+    if (!NSPointInRect([self convertPoint:inWindow fromView:nil], self.visibleRect) ||
+        TSDocumentWindowPointIsUnderToolbar(window, inWindow) ||
+        [self pinnedLinkPreviewContainsWindowPoint:inWindow])
+        return NO;
+    NSEvent *here = [NSEvent mouseEventWithType:NSEventTypeMouseMoved location:inWindow modifierFlags:0
+                                      timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:window.windowNumber
+                                        context:nil eventNumber:0 clickCount:0 pressure:0];
+    if (!here) return NO;
+    // As in -mouseMoved:.
+    if (([self areaOfInterestForMouse:here] & kPDFLinkArea) == 0)
+        return [self eventIsBetweenLinesOfHoveredLink:here];
+    PDFAnnotation *link = [self linkAnnotationForEvent:here];
+    return !link || [self linkIsPartOfHoveredLink:link];
+}
+
+// The popup stays as long as the pointer rests on its link (#131).
 - (void)killPopup:(NSTimer *)theTimer
 {
     NSInteger aTimerNumber = [(NSNumber *)theTimer.userInfo[0] integerValue];
-    if (aTimerNumber != self.timerNumber || self.handlingLink != 2) return;
+    if (aTimerNumber != self.timerNumber || self.handlingLink != 2) {
+        [theTimer invalidate];
+        return;
+    }
+    if ([self pointerIsOnHoveredLink]) return;
+    [theTimer invalidate];
     [self killTransientLinkPreview];
 }
 
