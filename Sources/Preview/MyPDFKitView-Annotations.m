@@ -2888,6 +2888,7 @@ static NSValue *TSFreePlace(NSRect wanted, NSRect box, NSArray<NSValue *> *corne
     NSUInteger contentBefore = TSAnnotationContent([self document]);
     TSAnnotationReadStyledTexts(page);
     NSArray<PDFAnnotation *> *order = [[page annotations] copy] ?: @[];
+    TSAnnotationNoteCreation(annotation);
     [page addAnnotation: annotation];
     if (withoutPopup && [annotation popup])
         [page removeAnnotation: [annotation popup]];

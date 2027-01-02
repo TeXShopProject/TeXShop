@@ -818,6 +818,12 @@
 /* Annotation list: the order of the rows */
 "Page Order" = "Op pagina";
 /* Annotation list: the order of the rows */
-"Newest First" = "Nieuwste eerst";
+"Date Modified (Newest First)" = "Bewerkingsdatum (nieuwste eerst)";
+/* Annotation list: the order of the rows */
+"Date Modified (Oldest First)" = "Bewerkingsdatum (oudste eerst)";
+/* Annotation list: the order of the rows */
+"Date Created (Newest First)" = "Aanmaakdatum (nieuwste eerst)";
+/* Annotation list: the order of the rows */
+"Date Created (Oldest First)" = "Aanmaakdatum (oudste eerst)";
 /* Annotation list: the order of the rows */
 "By Author" = "Op auteur";

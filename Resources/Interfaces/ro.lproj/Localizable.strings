@@ -818,6 +818,12 @@
 /* Annotation list: the order of the rows */
 "Page Order" = "După pagină";
 /* Annotation list: the order of the rows */
-"Newest First" = "Cele mai noi întâi";
+"Date Modified (Newest First)" = "Data modificării (cele mai noi întâi)";
+/* Annotation list: the order of the rows */
+"Date Modified (Oldest First)" = "Data modificării (cele mai vechi întâi)";
+/* Annotation list: the order of the rows */
+"Date Created (Newest First)" = "Data creării (cele mai noi întâi)";
+/* Annotation list: the order of the rows */
+"Date Created (Oldest First)" = "Data creării (cele mai vechi întâi)";
 /* Annotation list: the order of the rows */
 "By Author" = "După autor";

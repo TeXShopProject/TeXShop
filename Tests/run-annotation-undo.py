@@ -194,6 +194,7 @@ static int beeps;
 #define NSBeep() (beeps++)
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
 static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
+void TSAnnotationNoteCreation(PDFAnnotation *annotation) {}
 
 @interface Owner : NSObject
 @property(strong) PDFView *myPDFKitView;

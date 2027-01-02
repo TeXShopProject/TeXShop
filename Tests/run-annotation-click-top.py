@@ -99,6 +99,7 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import "AnnotationToolMemoryFixture.h"
 #import "TSAnnotationList.h"
 #define TSAnnotationNoteAddition(...)
+#define TSAnnotationNoteCreation(...)
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
 static BOOL TSAnnotationEditingAllowed(PDFDocument *document) { return YES; }

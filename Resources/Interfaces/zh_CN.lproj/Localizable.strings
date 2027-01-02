@@ -815,6 +815,12 @@
 /* Annotation list: the order of the rows */
 "Page Order" = "按页面";
 /* Annotation list: the order of the rows */
-"Newest First" = "最新优先";
+"Date Modified (Newest First)" = "修改日期（最新优先）";
+/* Annotation list: the order of the rows */
+"Date Modified (Oldest First)" = "修改日期（最早优先）";
+/* Annotation list: the order of the rows */
+"Date Created (Newest First)" = "创建日期（最新优先）";
+/* Annotation list: the order of the rows */
+"Date Created (Oldest First)" = "创建日期（最早优先）";
 /* Annotation list: the order of the rows */
 "By Author" = "按作者";
