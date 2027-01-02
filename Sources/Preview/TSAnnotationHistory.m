@@ -355,6 +355,26 @@ void TSAnnotationPutOnPageAgain(PDFAnnotation *annotation)
     TSAnnotationArrangePage(page, order);
 }
 
+void TSAnnotationsDrawAnew(NSArray<PDFAnnotation *> *annotations, PDFPage *page)
+{
+    NSArray<PDFAnnotation *> *order = [page.annotations copy] ?: @[];
+    NSMutableArray<PDFAnnotation *> *gone = [NSMutableArray array];
+    NSUInteger lowest = NSNotFound;
+    for (PDFAnnotation *annotation in annotations) {
+        NSUInteger at = [order indexOfObjectIdenticalTo:annotation];
+        if (at == NSNotFound)
+            [gone addObject:annotation];
+        else
+            lowest = MIN(lowest, at);
+    }
+    if (lowest != NSNotFound)
+        TSAnnotationPutOnPageAgain(order[lowest]);
+    if (gone.count) {
+        TSAnnotationArrangePage(page, [order arrayByAddingObjectsFromArray:gone]);
+        TSAnnotationArrangePage(page, order);
+    }
+}
+
 #pragma mark The actions
 
 // What the actions of one PDF are registered with: the history forgets them all at once.

@@ -146,7 +146,8 @@
     NSPoint        _wasPoint;
     BOOL            _mouseDownInAnnotation;
     BOOL            _dragging;
-    // The PDF whose annotations are about to be drawn in both parts, and since when.
+    // The annotations about to be drawn in both parts with the page each is or was on, their PDF, and since when.
+    NSMapTable<PDFAnnotation *, PDFPage *> *_annotationsToDraw;
     __weak PDFDocument *_documentToDraw;
     NSTimeInterval  _drawingAskedAt;
     // The annotation as it was when the mouse went down on it, for Undo of the drag.

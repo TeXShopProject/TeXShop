@@ -164,6 +164,7 @@ static void TSAnnotationReadStyledTexts(PDFPage *page) {}
 - (TSAnnotationToolMemory *)annotationToolMemory { return [[TSAnnotationToolMemory alloc] initWithDefaults:SUD]; }
 - (void)noteAnnotationEdit {}
 - (void)showAnnotationEdit {}
+- (void)drawAnnotationInEveryPartSoon:(PDFAnnotation *)annotation {}
 - (BOOL)marksSeveralLines:(PDFAnnotation *)a { return NO; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (BOOL)isPopup:(PDFAnnotation *)a { return [a.type isEqualToString:@"Text"]; }

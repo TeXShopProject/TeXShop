@@ -89,4 +89,8 @@ void TSAnnotationArrangePage(PDFPage *page, NSArray<PDFAnnotation *> *order);
 /// and makes the icons of their texts again.
 void TSAnnotationPutOnPageAgain(PDFAnnotation *annotation);
 
+/// Puts those of the annotations that are on the page there again, with those over them, and the others on
+/// it and off once more, so that the view that draws the changes of the page draws it as it is now.
+void TSAnnotationsDrawAnew(NSArray<PDFAnnotation *> *annotations, PDFPage *page);
+
 NS_ASSUME_NONNULL_END
