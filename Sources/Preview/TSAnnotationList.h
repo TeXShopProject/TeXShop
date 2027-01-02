@@ -26,10 +26,14 @@ typedef NS_ENUM(NSInteger, TSAnnotationKind) {
     TSAnnotationKindOther,
 };
 
+/// The numbers are kept for the next launch.
 typedef NS_ENUM(NSInteger, TSAnnotationOrder) {
-    TSAnnotationOrderPage,
-    TSAnnotationOrderNewest,
-    TSAnnotationOrderAuthor,
+    TSAnnotationOrderPage = 0,
+    TSAnnotationOrderModifiedNewest = 1,
+    TSAnnotationOrderAuthor = 2,
+    TSAnnotationOrderModifiedOldest = 3,
+    TSAnnotationOrderCreatedNewest = 4,
+    TSAnnotationOrderCreatedOldest = 5,
 };
 
 /// Whether the PDF shows an annotation on the screen. PDFKit's shouldDisplay is NO for the NoView flag of a PDF only; it does not draw one with the Hidden flag either.
@@ -58,7 +62,10 @@ NSString *TSAnnotationKindSymbolName(TSAnnotationKind kind);
 @property (nonatomic, readonly, copy, nullable) NSString *contents;
 /// nil when the PDF does not say.
 @property (nonatomic, readonly, copy, nullable) NSString *author;
-@property (nonatomic, readonly, copy, nullable) NSDate *date;
+/// When the annotation was last changed. One for which the PDF gives only the date it was made has that one,
+/// and the other way round; nil when the PDF gives neither.
+@property (nonatomic, readonly, copy, nullable) NSDate *dateModified;
+@property (nonatomic, readonly, copy, nullable) NSDate *dateCreated;
 @property (nonatomic, readonly, copy, nullable) NSColor *color;
 /// nil once the PDF is gone.
 @property (nonatomic, readonly, weak, nullable) PDFAnnotation *annotation;
@@ -78,6 +85,9 @@ NSString *TSAnnotationKindSymbolName(TSAnnotationKind kind);
 - (BOOL)matchesSearch:(NSString *)search;
 
 @end
+
+/// Writes into the annotation that it is made now: PDFKit gives a new one only the date it was changed.
+void TSAnnotationNoteCreation(PDFAnnotation *annotation);
 
 /// Whether the annotation is one for the list: no link, form field or popup of a note.
 BOOL TSAnnotationIsListed(PDFAnnotation *annotation);

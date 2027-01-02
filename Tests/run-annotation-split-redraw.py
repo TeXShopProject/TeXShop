@@ -172,6 +172,7 @@ static void LoggedRemove(PDFPage *self, SEL _cmd, PDFAnnotation *a) { Drawn[Draw
 static BOOL Newer = YES;
 // The parts that laid their pages out anew, in order.
 static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
+void TSAnnotationNoteCreation(PDFAnnotation *annotation) {}
 #define MyPDFKitView Probe
 ''' + rect + r'''
 @interface Probe : PDFView <TSAnnotationSelecting, TSAnnotationHistoryView> {

@@ -19,7 +19,8 @@ make one annotation:
 --mutation NAME breaks a production line, and the checks must fail:
   no-select (the new annotation is not selected), no-page-check (selected without a page),
   no-reflect (the font panel keeps the old font), edit-while-locked (an annotation is made while
-  typesetting may replace the PDF), edit-not-noted (the new annotation does not count as unsaved),
+  typesetting may replace the PDF), creation-not-noted (the new annotation has no date it was made),
+  edit-not-noted (the new annotation does not count as unsaved),
   fixed-place (a fixed place on the page shown), shown-page (the page shown, not the page in the
   middle), not-inside (not kept inside the page), whole-view (the middle of the whole part, under the bars),
   no-shrink (not made smaller on a page smaller than the annotation), small-note (a note smaller than PDFKit
@@ -45,6 +46,7 @@ MUTATIONS = {
     'no-page-check': ('        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked\n',
                       '        if (YES)\n'),
     'edit-while-locked': ('if (! [self annotationEditAllowed])\n', 'if (NO)\n'),
+    'creation-not-noted': ('    TSAnnotationNoteCreation(annotation);\n', ''),
     'edit-not-noted': ('    TSAnnotationNoteAddition([self document], annotation, page, order);\n', ''),
     'fixed-place': ('    NSPoint middle = [self convertPoint: [self middleOfSeenArea] toPage: page];\n', '    NSPoint middle = NSMakePoint(250, 250);\n'),
     'shown-page': ('    return page ?: self.currentPage;\n', '    return self.currentPage;\n'),
@@ -76,7 +78,7 @@ mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.arg
 if mutation:
     old, new = MUTATIONS[mutation]
     expected = 1 if mutation in ('fixed-place', 'shown-page', 'not-inside', 'whole-view', 'no-shrink', 'small-note') else 8
-    if mutation in ('edit-not-noted', 'gaps-missed', 'rounding-ignored', 'rounding-too-wide', 'off-the-page-stays', 'off-the-page-goes', 'edge-rounding-ignored', 'all-in-the-way', 'too-few-in-the-way', 'out-of-sight', 'only-in-sight', 'only-all-in-sight', 'middle-first', 'start-outside', 'looked-through-twice', 'small-step-first', 'whole-steps-only'):
+    if mutation in ('creation-not-noted', 'edit-not-noted', 'gaps-missed', 'rounding-ignored', 'rounding-too-wide', 'off-the-page-stays', 'off-the-page-goes', 'edge-rounding-ignored', 'all-in-the-way', 'too-few-in-the-way', 'out-of-sight', 'only-in-sight', 'only-all-in-sight', 'middle-first', 'start-outside', 'looked-through-twice', 'small-step-first', 'whole-steps-only'):
         assert put.count(old) == 1, (mutation, put.count(old))
         put = put.replace(old, new)
     else:
@@ -93,6 +95,8 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import "TestAppKitIsolation.h"
 #import "AnnotationToolMemoryFixture.h"
 static NSUInteger added;   // told to the guard as unsaved
+static NSUInteger dated;   // given the date they are made, before they are on the page
+#define TSAnnotationNoteCreation(annotation) (dated += (annotation).page == nil)
 #define TSAnnotationNoteAddition(model, annotation, page, order) (added += [(page).annotations containsObject:(annotation)] && ![(order) containsObject:(annotation)])
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
@@ -190,9 +194,10 @@ int main(void) { @autoreleasepool {
               [NSString stringWithFormat:@"%@ while editing is locked adds nothing", tools[i]]);
         view.editLocked = NO;
         // In edit mode: the new annotation is the selected one, and the PDF has an unsaved edit.
-        NSUInteger addedBefore = added;
+        NSUInteger addedBefore = added, datedBefore = dated;
         ((void (*)(id, SEL, id))objc_msgSend)(view, tool, nil);
         PDFAnnotation *made = page.annotations.lastObject;
+        Check(dated == datedBefore + 1, [NSString stringWithFormat:@"%@: the new annotation is given the date it is made", tools[i]]);
         Check(added == addedBefore + 1, [NSString stringWithFormat:@"%@: the new annotation is an unsaved edit", tools[i]]);
         Check(view.edits == edits + 1, [NSString stringWithFormat:@"%@: the new annotation is drawn in both parts", tools[i]]);
         Check(page.annotations.count == count + 1 && made != before && [made.type isEqualToString:types[i]],

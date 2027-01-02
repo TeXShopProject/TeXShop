@@ -40,7 +40,11 @@ MUTATIONS = {
     'window-in-vain': ('MyPDFKitView-AnnotationList.m', '            return;\n        [clip scrollToPoint:place];\n', '            return;\n'),
     'text-deselected': ('MyPDFKitView-AnnotationList.m', '    if (![self showsWholeArea:annotation.bounds onPage:page])', '    [self setCurrentSelection:nil];\n    if (![self showsWholeArea:annotation.bounds onPage:page])'),
     'always-reloads': ('TSAnnotationListViewController.m', 'if (![items isEqualToArray:self.items] || items.count == 0)', 'if (YES)'),
-    'date-not-compared': ('TSAnnotationList.m', 'TSSameObject(self.date, other.date)', 'YES'),
+    'date-not-compared': ('TSAnnotationList.m', 'TSSameObject(self.dateModified, other.dateModified)', 'YES'),
+    'creation-not-compared': ('TSAnnotationList.m', 'TSSameObject(self.dateCreated, other.dateCreated)', 'YES'),
+    'creation-not-shown': ('TSAnnotationListViewController.m', 'byCreation ? item.dateCreated : item.dateModified', 'item.dateModified'),
+    'creation-always-shown': ('TSAnnotationListViewController.m', 'byCreation ? item.dateCreated : item.dateModified', 'item.dateCreated'),
+    'new-orders-not-restored': ('TSAnnotationListViewController.m', '<= TSAnnotationOrderCreatedOldest;', '<= TSAnnotationOrderAuthor;'),
     'click-shows-twice': ('TSAnnotationListViewController.m', '    if (_clickHasShown)\n        return;\n', ''),
     'return-ignored': ('TSAnnotationListViewController.m', 'self.showSelected != nil && self.selectedRow >= 0', 'NO'),
     'words-not-read': ('TSAnnotationListViewController.m', '        (void)item.markedText;\n', ''),
@@ -318,7 +322,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check(outline.hidden && !list.view.hidden && list.shown, @"the annotations take the place of the outline");
     [content layoutSubtreeIfNeeded];
     Check([Titles(list) hasPrefix:@"First remark|Third|Is Theorem"], [@"page order: " stringByAppendingString:Titles(list)]);
-    list.order = TSAnnotationOrderNewest;
+    list.order = TSAnnotationOrderModifiedNewest;
     Check([Titles(list) hasPrefix:@"Is Theorem"] && [Titles(list) hasSuffix:@"First remark"], [@"newest first: " stringByAppendingString:Titles(list)]);
     list.search = @"uwe";
     Check([Titles(list) isEqualToString:@"Third|First remark"], [@"search: " stringByAppendingString:Titles(list)]);
@@ -331,13 +335,13 @@ int main(int argc, char **argv) { @autoreleasepool {
     [(NSTextView *)field.currentEditor insertText:@"stud" replacementRange:NSMakeRange(NSNotFound, 0)]; Pump(0.8);
     Check(list.rows.count == 1 && [list.rows[0].author isEqualToString:@"Student"], [@"typing searches: " stringByAppendingString:Titles(list)]);
     [side makeFirstResponder:nil]; list.search = @"";
-    [order.menu performActionForItemAtIndex:2];
+    [order.menu performActionForItemAtIndex:5];
     Check(list.order == TSAnnotationOrderAuthor && [list.rows.firstObject.author isEqualToString:@"Student"], @"the menu sorts by author");
     // By date and then by author, those of each author stay by date; page order ends it (#123).
     Check([Titles(list) hasSuffix:@"First remark|Third"], [@"by author, each in page order: " stringByAppendingString:Titles(list)]);
-    [order.menu performActionForItemAtIndex:1]; [order.menu performActionForItemAtIndex:2];
+    [order.menu performActionForItemAtIndex:1]; [order.menu performActionForItemAtIndex:5];
     Check([Titles(list) hasSuffix:@"Third|First remark"], [@"by date, then by author: " stringByAppendingString:Titles(list)]);
-    [order.menu performActionForItemAtIndex:2];
+    [order.menu performActionForItemAtIndex:5];
     Check([Titles(list) hasSuffix:@"Third|First remark"], @"the same order chosen again changes nothing");
     list.search = @"uwe";
     Check([Titles(list) isEqualToString:@"Third|First remark"], @"also in a search");
@@ -346,11 +350,37 @@ int main(int argc, char **argv) { @autoreleasepool {
     TSAnnotationNoteEdit(pdf); Pump(0.4);
     Check([Titles(list) hasSuffix:@"Third|First remark"], @"and once the annotations are read again");
     [order.menu performActionForItemAtIndex:1];
-    Check(list.order == TSAnnotationOrderNewest && list.earlierOrder == TSAnnotationOrderAuthor, @"by author, then by date");
-    [order.menu performActionForItemAtIndex:0]; [order.menu performActionForItemAtIndex:2];
+    Check(list.order == TSAnnotationOrderModifiedNewest && list.earlierOrder == TSAnnotationOrderAuthor, @"by author, then by date");
+    [order.menu performActionForItemAtIndex:0]; [order.menu performActionForItemAtIndex:5];
     Check([Titles(list) hasSuffix:@"First remark|Third"], [@"page order ends it: " stringByAppendingString:Titles(list)]);
     [list restoreState:byDateAndAuthor]; Pump(0.1);
     Check(list.order == TSAnnotationOrderAuthor && [Titles(list) hasSuffix:@"Third|First remark"], [@"the next launch has both orders: " stringByAppendingString:Titles(list)]);
+    // The date a row shows is the one the rows are sorted by.
+    NSString *(^texts)(void) = ^NSString *{
+        [list.view layoutSubtreeIfNeeded];
+        NSMutableArray<NSString *> *found = [NSMutableArray array]; NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject:list.view];
+        while (views.count) { NSView *v = views.firstObject; [views removeObjectAtIndex:0]; [views addObjectsFromArray:v.subviews]; if ([v isKindOfClass:NSTextField.class] && ![v isKindOfClass:NSSearchField.class]) [found addObject:((NSTextField *)v).stringValue]; }
+        return [found componentsJoinedByString:@"|"];
+    };
+    // In the calendar of this Mac, as the rows have it.
+    NSString *(^shown)(NSDate *) = ^NSString *(NSDate *date) {
+        NSDateFormatter *f = [[NSDateFormatter alloc] init]; f.dateStyle = f.timeStyle = NSDateFormatterShortStyle;
+        return [[f stringFromDate:date] stringByReplacingOccurrencesOfString:@" " withString:@"\u00a0"];
+    };
+    NSString *madeThen = shown([NSDate dateWithTimeIntervalSince1970:549892800]), *changedThen = shown(a.modificationDate);
+    [a setValue:@"D:19870605120000Z" forAnnotationKey:@"/CreationDate"];
+    TSAnnotationNoteEdit(pdf); Pump(0.4);
+    Check([texts() containsString:changedThen] && ![texts() containsString:madeThen], [@"by author, the last change is shown: " stringByAppendingString:texts()]);
+    [order.menu performActionForItemAtIndex:4]; Pump(0.1);
+    Check(list.order == TSAnnotationOrderCreatedOldest && list.rows.firstObject.annotation == a && [texts() containsString:madeThen] && ![texts() containsString:changedThen], [@"from the first made, with that date: " stringByAppendingString:texts()]);
+    NSDictionary *byCreation = [list restorableState];
+    [order.menu performActionForItemAtIndex:3];
+    Check(list.order == TSAnnotationOrderCreatedNewest && list.rows.lastObject.annotation == a, [@"from the last made: " stringByAppendingString:Titles(list)]);
+    [order.menu performActionForItemAtIndex:2];
+    Check(list.order == TSAnnotationOrderModifiedOldest && list.rows.firstObject.annotation == a && [texts() containsString:changedThen] && ![texts() containsString:madeThen], [@"from the first changed: " stringByAppendingString:texts()]);
+    [list restoreState:byCreation]; Pump(0.1);
+    Check(list.order == TSAnnotationOrderCreatedOldest, @"the next launch has the order by creation");
+    [a setValue:nil forAnnotationKey:@"/CreationDate"]; TSAnnotationNoteEdit(pdf); Pump(0.4);
     [list restoreState:@{@"order": @2}];
     Check([Titles(list) hasSuffix:@"First remark|Third"], @"a state of an earlier version has one");
     [list restoreState:@{@"order": @2, @"earlierOrder": @7}];
@@ -443,6 +473,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)chosen] byExtendingSelection:NO];
     double place = Place(table, chosen);
     many[(NSUInteger)chosen].color = NSColor.redColor;
+    [many[(NSUInteger)chosen] setValue:@"D:20200102030405Z" forAnnotationKey:@"/CreationDate"];
     TSAnnotationNoteEdit(longPDF); Pump(0.4); [table layoutSubtreeIfNeeded];
     Check(table.selectedRow == chosen && fabs(Place(table, chosen) - place) < 2, [NSString stringWithFormat:@"a change leaves the rows where they are (%.0f, before %.0f)", Place(table, chosen), place]);
     Note([longPDF pageAtIndex:0], 790, @"Above all", nil, 5000);
@@ -451,7 +482,10 @@ int main(int argc, char **argv) { @autoreleasepool {
     // Only the date changes, as at the end of a drag; and nothing at all.
     many[(NSUInteger)chosen].modificationDate = [NSDate dateWithTimeIntervalSinceReferenceDate:99999];
     TSAnnotationNoteEdit(longPDF); Pump(0.4);
-    Check([list.rows[(NSUInteger)chosen + 1].date isEqualToDate:[NSDate dateWithTimeIntervalSinceReferenceDate:99999]], @"a new date alone is shown");
+    Check([list.rows[(NSUInteger)chosen + 1].dateModified isEqualToDate:[NSDate dateWithTimeIntervalSinceReferenceDate:99999]], @"a new date alone is shown");
+    [many[(NSUInteger)chosen] setValue:@"D:20100101000000Z" forAnnotationKey:@"/CreationDate"];
+    TSAnnotationNoteEdit(longPDF); Pump(0.4);
+    Check([list.rows[(NSUInteger)chosen + 1].dateCreated isEqualToDate:[NSDate dateWithTimeIntervalSince1970:1262304000]], @"another date it was made alone is read");
     NSView *cell = [table viewAtColumn:0 row:chosen + 1 makeIfNecessary:YES];
     TSAnnotationNoteEdit(longPDF); Pump(0.4);
     Check(cell != nil && [table viewAtColumn:0 row:chosen + 1 makeIfNecessary:NO] == cell, @"with no change the rows are not made again");
@@ -470,7 +504,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     [table deselectAll:nil]; [table scrollRowToVisible:0]; [table layoutSubtreeIfNeeded]; Pump(0.1);
     // At its top, the list does not scroll in another order.
     NSInteger changesBefore = first.stateChanges;
-    list.order = TSAnnotationOrderNewest;
+    list.order = TSAnnotationOrderModifiedNewest;
     Check(first.stateChanges > changesBefore, @"another order renews the state kept");
     NSClipView *clip = table.enclosingScrollView.contentView;
     // The heights of the rows on the way are known only once they were in view.
@@ -494,7 +528,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     };
     BOOL (^atTop)(TSAnnotationListViewController *) = ^BOOL(TSAnnotationListViewController *next) { return next.tableView.enclosingScrollView.documentVisibleRect.origin.y < 1; };
     TSAnnotationListViewController *next = launch(kept);
-    Check(next.order == TSAnnotationOrderNewest && [[next restorableState] isEqual:kept], @"a list not shown yet keeps the state for another launch");
+    Check(next.order == TSAnnotationOrderModifiedNewest && [[next restorableState] isEqual:kept], @"a list not shown yet keeps the state for another launch");
     next.shown = YES;
     Check([[next restorableState] isEqual:kept], @"so does one without a PDF yet");
     later.document = longPDF; Pump(0.5);
@@ -542,7 +576,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     Check(atTop(next), @"after a search the place kept before is not gone to"); [next.view removeFromSuperview];
     NSMutableDictionary *gonePlace = [kept mutableCopy]; gonePlace[@"page"] = @0; gonePlace[@"number"] = @((NSInteger)list.rows.count - 1);
     next = launch(gonePlace); next.shown = YES; Pump(0.1);
-    Check(atTop(next) && next.order == TSAnnotationOrderNewest, @"without the annotation the list begins at the top"); [next.view removeFromSuperview];
+    Check(atTop(next) && next.order == TSAnnotationOrderModifiedNewest, @"without the annotation the list begins at the top"); [next.view removeFromSuperview];
     next = launch(@{@"order": @99, @"page": @"x", @"number": @1, @"place": @0}); next.shown = YES; Pump(0.1);
     Check(atTop(next) && next.order == TSAnnotationOrderPage, @"a state that is not one is left"); [next.view removeFromSuperview];
     list.order = TSAnnotationOrderPage;
@@ -589,7 +623,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         }
         return d;
     };
-    [content setHidden:NO]; first.document = marks(); list.order = TSAnnotationOrderNewest; list.search = @"marked";
+    [content setHidden:NO]; first.document = marks(); list.order = TSAnnotationOrderModifiedNewest; list.search = @"marked";
     for (int i = 0; i < 40 && list.rows.count < 160; i++) Pump(0.1);
     Check(list.rows.count == 160, [NSString stringWithFormat:@"all marks are found (%lu)", (unsigned long)list.rows.count]);
     [table layoutSubtreeIfNeeded];

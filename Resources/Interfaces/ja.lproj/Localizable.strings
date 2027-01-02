@@ -826,6 +826,12 @@
 /* Annotation list: the order of the rows */
 "Page Order" = "ページ順";
 /* Annotation list: the order of the rows */
-"Newest First" = "新しい順";
+"Date Modified (Newest First)" = "変更日（新しい順）";
+/* Annotation list: the order of the rows */
+"Date Modified (Oldest First)" = "変更日（古い順）";
+/* Annotation list: the order of the rows */
+"Date Created (Newest First)" = "作成日（新しい順）";
+/* Annotation list: the order of the rows */
+"Date Created (Oldest First)" = "作成日（古い順）";
 /* Annotation list: the order of the rows */
 "By Author" = "著者順";

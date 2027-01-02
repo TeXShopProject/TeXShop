@@ -10,7 +10,10 @@ static NSString *TSOrderName(TSAnnotationOrder order)
 {
     switch (order) {
         case TSAnnotationOrderPage: return NSLocalizedString(@"Page Order", @"Annotation list: the order of the rows");
-        case TSAnnotationOrderNewest: return NSLocalizedString(@"Newest First", @"Annotation list: the order of the rows");
+        case TSAnnotationOrderModifiedNewest: return NSLocalizedString(@"Date Modified (Newest First)", @"Annotation list: the order of the rows");
+        case TSAnnotationOrderModifiedOldest: return NSLocalizedString(@"Date Modified (Oldest First)", @"Annotation list: the order of the rows");
+        case TSAnnotationOrderCreatedNewest: return NSLocalizedString(@"Date Created (Newest First)", @"Annotation list: the order of the rows");
+        case TSAnnotationOrderCreatedOldest: return NSLocalizedString(@"Date Created (Oldest First)", @"Annotation list: the order of the rows");
         case TSAnnotationOrderAuthor: return NSLocalizedString(@"By Author", @"Annotation list: the order of the rows");
     }
     return @"";
@@ -29,13 +32,14 @@ static NSDateFormatter *TSDateFormatter(void)
     return formatter;
 }
 
-// The last line of a row: the page and, when it is known, the date.
-static NSString *TSDetails(TSAnnotationListItem *item)
+// The last line of a row: the page and, when it is known, the date the rows are sorted by, else that of the last change.
+static NSString *TSDetails(TSAnnotationListItem *item, TSAnnotationOrder order)
 {
     // The number the toolbar shows; the labels a PDF gives its pages can repeat.
     NSString *number = [NSString stringWithFormat:@"%lu", (unsigned long)item.pageIndex + 1];
     NSString *page = [NSString stringWithFormat:NSLocalizedString(@"Page %@", @"Page %@"), number];
-    NSDate *date = item.date;
+    BOOL byCreation = order == TSAnnotationOrderCreatedNewest || order == TSAnnotationOrderCreatedOldest;
+    NSDate *date = byCreation ? item.dateCreated : item.dateModified;
     if (date == nil)
         return page;
     // The date is not broken across lines.
@@ -73,7 +77,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
 @end
 
 @interface TSAnnotationRowView : NSTableCellView
-- (void)showItem:(TSAnnotationListItem *)item;
+- (void)showItem:(TSAnnotationListItem *)item sortedBy:(TSAnnotationOrder)order;
 @end
 
 @implementation TSAnnotationRowView
@@ -140,7 +144,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     return self;
 }
 
-- (void)showItem:(TSAnnotationListItem *)item
+- (void)showItem:(TSAnnotationListItem *)item sortedBy:(TSAnnotationOrder)order
 {
     NSString *kind = TSAnnotationKindName(item.kind);
     _icon.image = [NSImage imageWithSystemSymbolName:TSAnnotationKindSymbolName(item.kind) accessibilityDescription:kind];
@@ -154,7 +158,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     _author.stringValue = author ?: @"";
     _author.toolTip = author;
     _author.hidden = author == nil;
-    _details.stringValue = TSDetails(item);
+    _details.stringValue = TSDetails(item, order);
 }
 
 @end
@@ -266,7 +270,8 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     _orderButton.bordered = NO;
     _orderButton.target = self;
     _orderButton.action = @selector(orderChosen:);
-    for (NSNumber *order in @[@(TSAnnotationOrderPage), @(TSAnnotationOrderNewest), @(TSAnnotationOrderAuthor)]) {
+    for (NSNumber *order in @[@(TSAnnotationOrderPage), @(TSAnnotationOrderModifiedNewest), @(TSAnnotationOrderModifiedOldest),
+                               @(TSAnnotationOrderCreatedNewest), @(TSAnnotationOrderCreatedOldest), @(TSAnnotationOrderAuthor)]) {
         [_orderButton addItemWithTitle:TSOrderName((TSAnnotationOrder)order.integerValue)];
         _orderButton.lastItem.tag = order.integerValue;
     }
@@ -306,6 +311,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
         [view addSubview:part];
     }
     // The drawer can be narrower than the controls: they are cut off rather than widen it.
+    [_orderButton setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     NSLayoutConstraint *orderEnd = [_orderButton.trailingAnchor constraintLessThanOrEqualToAnchor:view.trailingAnchor constant:-8];
     orderEnd.priority = NSLayoutPriorityDefaultHigh;
     [NSLayoutConstraint activateConstraints:@[
@@ -586,7 +592,7 @@ static NSArray<PDFAnnotation *> *TSListedAnnotations(PDFPage *_Nullable page)
 
 static BOOL TSIsOrder(NSNumber *_Nullable order)
 {
-    return order != nil && order.integerValue >= TSAnnotationOrderPage && order.integerValue <= TSAnnotationOrderAuthor;
+    return order != nil && order.integerValue >= TSAnnotationOrderPage && order.integerValue <= TSAnnotationOrderCreatedOldest;
 }
 
 - (void)restoreState:(NSDictionary<NSString *, NSNumber *> *)state
@@ -775,7 +781,7 @@ static BOOL TSIsOrder(NSNumber *_Nullable order)
         view = [[TSAnnotationRowView alloc] initWithFrame:NSZeroRect];
         view.identifier = @"annotation";
     }
-    [view showItem:item];
+    [view showItem:item sortedBy:self.order];
     return view;
 }
 

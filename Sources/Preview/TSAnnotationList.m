@@ -188,10 +188,16 @@ static NSDate *_Nullable TSDateOfEntry(NSObject *_Nullable value)
     return nil;
 }
 
-// When the annotation was last changed. For one never changed, some applications give only the date it was made.
-static NSDate *_Nullable TSDateOfAnnotation(PDFAnnotation *annotation)
+static PDFAnnotationKey const TSCreationDateKey = @"/CreationDate";
+
+void TSAnnotationNoteCreation(PDFAnnotation *annotation)
 {
-    return TSDateOfEntry(annotation.modificationDate) ?: TSDateOfEntry([annotation valueForAnnotationKey:@"/CreationDate"]);
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    formatter.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    formatter.calendar = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
+    formatter.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:0];
+    formatter.dateFormat = @"'D:'yyyyMMddHHmmss'Z'";
+    [annotation setValue:[formatter stringFromDate:[NSDate date]] forAnnotationKey:TSCreationDateKey];
 }
 
 @interface TSAnnotationListItem ()
@@ -217,7 +223,9 @@ static NSDate *_Nullable TSDateOfAnnotation(PDFAnnotation *annotation)
     _pageIndex = pageIndex;
     _contents = [TSTrimmed(annotation.contents) copy];
     _author = [TSTrimmed(annotation.userName) copy];
-    _date = [TSDateOfAnnotation(annotation) copy];
+    NSDate *modified = TSDateOfEntry(annotation.modificationDate), *created = TSDateOfEntry([annotation valueForAnnotationKey:TSCreationDateKey]);
+    _dateModified = [modified ?: created copy];
+    _dateCreated = [created ?: modified copy];
     _color = [annotation.color copy];
     _shownBounds = NSRectFromCGRect(CGRectApplyAffineTransform(NSRectToCGRect(annotation.bounds),
                                                                [page transformForBox:kPDFDisplayBoxCropBox]));
@@ -261,7 +269,8 @@ static NSDate *_Nullable TSDateOfAnnotation(PDFAnnotation *annotation)
     PDFAnnotation *annotation = self.annotation;
     return annotation != nil && annotation == other.annotation && self.kind == other.kind && self.pageIndex == other.pageIndex
         && NSEqualRects(self.shownBounds, other.shownBounds) && TSSameObject(self.contents, other.contents)
-        && TSSameObject(self.author, other.author) && TSSameObject(self.date, other.date) && TSSameObject(self.color, other.color);
+        && TSSameObject(self.author, other.author) && TSSameObject(self.dateModified, other.dateModified)
+        && TSSameObject(self.dateCreated, other.dateCreated) && TSSameObject(self.color, other.color);
 }
 
 - (BOOL)matchesSearch:(NSString *)search
@@ -293,11 +302,10 @@ static NSComparisonResult TSComparePlaces(TSAnnotationListItem *a, TSAnnotationL
     return TSCompareNumbers(NSMinX(a.shownBounds), NSMinX(b.shownBounds));
 }
 
-static NSComparisonResult TSCompareNewest(TSAnnotationListItem *a, TSAnnotationListItem *b)
+static NSComparisonResult TSCompareDates(NSDate *_Nullable dateA, NSDate *_Nullable dateB, BOOL newestFirst)
 {
-    NSDate *dateA = a.date, *dateB = b.date;
     if (dateA != nil && dateB != nil)
-        return [dateB compare:dateA];
+        return newestFirst ? [(NSDate *)dateB compare:(NSDate *)dateA] : [(NSDate *)dateA compare:(NSDate *)dateB];
     if (dateA == nil && dateB == nil)
         return NSOrderedSame;
     return dateA != nil ? NSOrderedAscending : NSOrderedDescending;
@@ -340,9 +348,18 @@ static NSArray<TSAnnotationListItem *> *TSSortedBy(NSArray<TSAnnotationListItem 
     switch (order) {
         case TSAnnotationOrderPage:
             return items;
-        case TSAnnotationOrderNewest:
+        case TSAnnotationOrderModifiedNewest:
+        case TSAnnotationOrderModifiedOldest:
             return [items sortedArrayWithOptions:NSSortStable
-                usingComparator:^NSComparisonResult(TSAnnotationListItem *a, TSAnnotationListItem *b) { return TSCompareNewest(a, b); }];
+                usingComparator:^NSComparisonResult(TSAnnotationListItem *a, TSAnnotationListItem *b) {
+                    return TSCompareDates(a.dateModified, b.dateModified, order == TSAnnotationOrderModifiedNewest);
+                }];
+        case TSAnnotationOrderCreatedNewest:
+        case TSAnnotationOrderCreatedOldest:
+            return [items sortedArrayWithOptions:NSSortStable
+                usingComparator:^NSComparisonResult(TSAnnotationListItem *a, TSAnnotationListItem *b) {
+                    return TSCompareDates(a.dateCreated, b.dateCreated, order == TSAnnotationOrderCreatedNewest);
+                }];
         case TSAnnotationOrderAuthor:
             return [items sortedArrayWithOptions:NSSortStable
                 usingComparator:^NSComparisonResult(TSAnnotationListItem *a, TSAnnotationListItem *b) { return TSCompareAuthors(a, b); }];

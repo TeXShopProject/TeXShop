@@ -818,6 +818,12 @@
 /* Annotation list: the order of the rows */
 "Page Order" = "Per pagina";
 /* Annotation list: the order of the rows */
-"Newest First" = "Più recenti prima";
+"Date Modified (Newest First)" = "Data di modifica (più recenti prima)";
+/* Annotation list: the order of the rows */
+"Date Modified (Oldest First)" = "Data di modifica (meno recenti prima)";
+/* Annotation list: the order of the rows */
+"Date Created (Newest First)" = "Data di creazione (più recenti prima)";
+/* Annotation list: the order of the rows */
+"Date Created (Oldest First)" = "Data di creazione (meno recenti prima)";
 /* Annotation list: the order of the rows */
 "By Author" = "Per autore";

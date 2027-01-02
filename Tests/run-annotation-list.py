@@ -2,8 +2,9 @@
 """The annotations of a PDF as a list (Issue #123): TSAnnotationList.m, with nothing on screen.
 
 A PDF with text is given annotations, written and read again, and the checks are: what is listed (links and the
-popups of notes are not), page order (from the top down, also on a turned page), newest first and by author with
-the unknown ones last and ties in page order, the words under a highlight without those of the lines next to it,
+popups of notes are not), page order (from the top down, also on a turned page), by the date of the last change
+and the date each was made, from the newest and from the oldest, and by author, with the unknown ones last and ties
+in page order, one date in place of the other where the PDF gives only one, the date a new annotation is given, the words under a highlight without those of the lines next to it,
 the title of each row, and the search over titles and authors.
 
 --mutation NAME breaks a production line, and the checks must fail.
@@ -23,7 +24,13 @@ MUTATIONS = {
     'popups-listed': (', @"Popup"] containsObject', '] containsObject'),
     'bottom-up': ('TSCompareNumbers(NSMaxY(b.shownBounds), NSMaxY(a.shownBounds))', 'TSCompareNumbers(NSMaxY(a.shownBounds), NSMaxY(b.shownBounds))'),
     'page-not-turned': ('CGRectApplyAffineTransform(NSRectToCGRect(annotation.bounds),', 'CGRectApplyAffineTransform(NSRectToCGRect(annotation.bounds), YES ? CGAffineTransformIdentity :'),
-    'oldest-first': ('[dateB compare:dateA]', '[dateA compare:dateB]'),
+    'oldest-first': ('newestFirst ? [(NSDate *)dateB', 'NO ? [(NSDate *)dateB'),
+    'always-newest-first': ('newestFirst ? [(NSDate *)dateB', 'YES ? [(NSDate *)dateB'),
+    'created-by-change': ('TSCompareDates(a.dateCreated, b.dateCreated,', 'TSCompareDates(a.dateModified, b.dateModified,'),
+    'changed-by-creation': ('TSCompareDates(a.dateModified, b.dateModified,', 'TSCompareDates(a.dateCreated, b.dateCreated,'),
+    'change-not-for-creation': ('[created ?: modified copy]', '[created copy]'),
+    'creation-not-written': ('    [annotation setValue:[formatter stringFromDate:[NSDate date]] forAnnotationKey:TSCreationDateKey];\n', ''),
+    'creation-in-another-zone': ('timeZoneForSecondsFromGMT:0];\n    formatter', 'timeZoneForSecondsFromGMT:3600];\n    formatter'),
     'unknown-date-first': ('return dateA != nil ? NSOrderedAscending : NSOrderedDescending;', 'return dateA != nil ? NSOrderedDescending : NSOrderedAscending;'),
     'unknown-author-first': ('return authorA != nil ? NSOrderedAscending : NSOrderedDescending;', 'return authorA != nil ? NSOrderedDescending : NSOrderedAscending;'),
     'whole-height': ('NSInsetRect(rect, 0, NSHeight(rect) * 0.35)', 'NSInsetRect(rect, 0, -NSHeight(rect))'),
@@ -33,7 +40,7 @@ MUTATIONS = {
     'last-line-end-taken': ('\\\\z" options', '$" options'),
     'wrong-date-taken': ('month > 12 || ', ''),
     'hidden-listed': ('.unsignedIntegerValue & hidden) == 0', '.unsignedIntegerValue & hidden) != 99'),
-    'creation-date-unused': (' ?: TSDateOfEntry([annotation valueForAnnotationKey:@"/CreationDate"])', ''),
+    'creation-date-unused': ('[modified ?: created copy]', '[modified copy]'),
     'ink-not-exported': ('if (TSAnnotationIsListed(annotations[j]))', 'if ([annotations[j].type isEqualToString:@"Text"])'),
     'earlier-order-unused': ('TSSortedBy(TSSortedBy(items, earlier), order)', 'TSSortedBy(items, order)'),
     'author-not-searched': ('if (author != nil && [author', 'if (NO && [author'),
@@ -118,20 +125,38 @@ int main(void) { @autoreleasepool {
     [noted addAnnotation:[[PDFAnnotation alloc] initWithBounds:NSMakeRect(300, 300, 90, 90) forType:PDFAnnotationSubtypePopup withProperties:nil]];
     Check(TSAnnotationListItems(read).count == 6, @"the popup of a note is not listed");
     Check(items[0].kind == TSAnnotationKindHighlight && [items[0].markedText isEqualToString:@"beta1"] && items[0].contents == nil, @"a highlight has the words it marks");
-    Check(items[1].author == nil && items[1].date == nil && items[1].markedText == nil, @"what is unknown stays unknown");
+    Check(items[1].author == nil && items[1].dateModified == nil && items[1].dateCreated == nil && items[1].markedText == nil, @"what is unknown stays unknown");
     Check(items[0].color != nil && [items[2].author isEqualToString:@"Student"], @"color and author are read");
     Check(items[3].pageIndex == 1, @"the page");
     Check(items[0].annotation.page == [read pageAtIndex:0], @"the annotation of the PDF");
-    Same(TSAnnotationListSorted(items, TSAnnotationOrderNewest, TSAnnotationOrderPage), @"low note|left|right|beta1|Square|Annotation", @"newest first, unknown last, ties in page order");
+    Same(TSAnnotationListSorted(items, TSAnnotationOrderModifiedNewest, TSAnnotationOrderPage), @"low note|left|right|beta1|Square|Annotation", @"newest first, unknown last, ties in page order");
     Same(TSAnnotationListSorted(items, TSAnnotationOrderAuthor, TSAnnotationOrderPage), @"low note|left|beta1|right|Square|Annotation", @"by author, unknown last, ties in page order");
     Same(TSAnnotationListSorted(items, TSAnnotationOrderPage, TSAnnotationOrderPage), Titles(items), @"page order again");
-    Same(TSAnnotationListSorted(items, TSAnnotationOrderPage, TSAnnotationOrderNewest), Titles(items), @"page order, whatever was before");
-    Same(TSAnnotationListSorted(items, TSAnnotationOrderAuthor, TSAnnotationOrderNewest), @"low note|left|right|beta1|Square|Annotation", @"by author, newest first of each");
+    Same(TSAnnotationListSorted(items, TSAnnotationOrderPage, TSAnnotationOrderModifiedNewest), Titles(items), @"page order, whatever was before");
+    Same(TSAnnotationListSorted(items, TSAnnotationOrderAuthor, TSAnnotationOrderModifiedNewest), @"low note|left|right|beta1|Square|Annotation", @"by author, newest first of each");
+    Same(TSAnnotationListSorted(items, TSAnnotationOrderModifiedOldest, TSAnnotationOrderPage), @"beta1|right|low note|left|Square|Annotation", @"oldest first, unknown last, ties in page order");
+    Same(TSAnnotationListSorted(items, TSAnnotationOrderCreatedOldest, TSAnnotationOrderPage), @"beta1|right|low note|left|Square|Annotation", @"without the dates they were made, by the last change");
+    // Made in another order than they were changed in: right, low note, beta1; left has only the date of its change, 3000.
+    NSString *(^onSecond)(int) = ^NSString *(int second) { return [NSString stringWithFormat:@"D:200101010000%02dZ", second]; };
+    [items[4].annotation setValue:onSecond(1) forAnnotationKey:@"/CreationDate"];
+    [items[2].annotation setValue:onSecond(2) forAnnotationKey:@"/CreationDate"];
+    [items[0].annotation setValue:onSecond(3) forAnnotationKey:@"/CreationDate"];
+    NSArray<TSAnnotationListItem *> *dated = TSAnnotationListItems(read);
+    Same(TSAnnotationListSorted(dated, TSAnnotationOrderCreatedOldest, TSAnnotationOrderPage), @"right|low note|beta1|left|Square|Annotation", @"made, oldest first");
+    Same(TSAnnotationListSorted(dated, TSAnnotationOrderCreatedNewest, TSAnnotationOrderPage), @"left|beta1|low note|right|Square|Annotation", @"made, newest first");
+    Same(TSAnnotationListSorted(dated, TSAnnotationOrderModifiedOldest, TSAnnotationOrderPage), @"beta1|right|low note|left|Square|Annotation", @"the last change does not look at it");
+    Same(TSAnnotationListSorted(dated, TSAnnotationOrderAuthor, TSAnnotationOrderCreatedOldest), @"low note|left|right|beta1|Square|Annotation", @"by author, each from the first made");
+    Check([dated[0].dateCreated isEqualToDate:[NSDate dateWithTimeIntervalSinceReferenceDate:3]] && [dated[0].dateModified isEqualToDate:[NSDate dateWithTimeIntervalSinceReferenceDate:1000]], @"both dates are read");
+    // A new one, written and read again.
+    PDFDocument *blank = MakePDF();
+    TSAnnotationNoteCreation(Add([blank pageAtIndex:0], PDFAnnotationSubtypeText, NSMakeRect(50, 100, 20, 20), @"new", nil, 1000));
+    TSAnnotationListItem *fresh = TSAnnotationListItems([[PDFDocument alloc] initWithData:blank.dataRepresentation ?: [NSData data]]).firstObject;
+    Check(fabs(fresh.dateCreated.timeIntervalSinceNow) < 30 && [fresh.dateModified isEqualToDate:[NSDate dateWithTimeIntervalSinceReferenceDate:1000]], [NSString stringWithFormat:@"a new annotation has the date it is made: %@, %@", fresh.dateCreated, fresh.dateModified]);
     // Two of the same date: page order has the Teacher's first, and by author the Student's.
     items[3].annotation.userName = @"Zoe"; items[3].annotation.modificationDate = items[4].annotation.modificationDate;
     NSArray<TSAnnotationListItem *> *same = TSAnnotationListItems(read);
-    Same(TSAnnotationListSorted(same, TSAnnotationOrderNewest, TSAnnotationOrderPage), @"low note|left|right|beta1|Square|Annotation", @"the same date, in page order");
-    Same(TSAnnotationListSorted(same, TSAnnotationOrderNewest, TSAnnotationOrderAuthor), @"low note|right|left|beta1|Square|Annotation", @"the same date, by author");
+    Same(TSAnnotationListSorted(same, TSAnnotationOrderModifiedNewest, TSAnnotationOrderPage), @"low note|left|right|beta1|Square|Annotation", @"the same date, in page order");
+    Same(TSAnnotationListSorted(same, TSAnnotationOrderModifiedNewest, TSAnnotationOrderAuthor), @"low note|right|left|beta1|Square|Annotation", @"the same date, by author");
     Same(TSAnnotationListMatching(items, @"student"), @"low note|left", @"search by author");
     Same(TSAnnotationListMatching(items, @"BETA"), @"beta1", @"search in the marked words");
     Same(TSAnnotationListMatching(items, @"  "), Titles(items), @"an empty search");
@@ -187,15 +212,15 @@ int main(void) { @autoreleasepool {
     foreign = [[PDFDocument alloc] initWithData:foreign.dataRepresentation ?: [NSData data]];
     NSArray<TSAnnotationListItem *> *others = TSAnnotationListItems(foreign);
     Same(others, @"Annotation|Annotation|Arrow|made", @"annotations of other applications");
-    Check([others.lastObject.date isEqualToDate:[NSDate dateWithTimeIntervalSince1970:1766577600]], [NSString stringWithFormat:@"the date it was made: %@", others.lastObject.date]);
+    Check([others.lastObject.dateModified isEqualToDate:[NSDate dateWithTimeIntervalSince1970:1766577600]], [NSString stringWithFormat:@"the date it was made: %@", others.lastObject.dateModified]);
     for (NSArray<NSString *> *pair in @[@[@"D:20251224130000+01'00'", @"1766577600"], @[@"D:20251224073000-04'30", @"1766577600"], @[@"D:2025", @"1735689600"]]) {
         [others.lastObject.annotation setValue:pair[0] forAnnotationKey:@"/CreationDate"];
-        NSDate *read = TSAnnotationListItems(foreign).lastObject.date;
+        NSDate *read = TSAnnotationListItems(foreign).lastObject.dateModified;
         Check(read.timeIntervalSince1970 == pair[1].doubleValue, [NSString stringWithFormat:@"%@ is %@", pair[0], read]);
     }
     for (NSString *wrong in @[@"D:20251333129999Z", @"D:20251224120000ABC", @"D:20250230", @"D:20251301", @"D:20251224120000Z\n", @"D:20251224250000Z", @"yesterday"]) {
         [others.lastObject.annotation setValue:wrong forAnnotationKey:@"/CreationDate"];
-        NSDate *read = TSAnnotationListItems(foreign).lastObject.date;
+        NSDate *read = TSAnnotationListItems(foreign).lastObject.dateModified;
         Check(read == nil, [NSString stringWithFormat:@"%@ is no date: %@", wrong, read]);
     }
     // PDFKit does not draw one with the Hidden flag, so that it is right to leave it out.
