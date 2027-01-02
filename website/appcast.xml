@@ -4,8 +4,8 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <item>
       <title>TeXShop 6.02 beta-10</title>
-      <pubDate>Sat, 02 Jan 2027 00:41:38 +0000</pubDate>
-      <sparkle:version>5155</sparkle:version>
+      <pubDate>Sat, 02 Jan 2027 03:06:26 +0000</pubDate>
+      <sparkle:version>5171</sparkle:version>
       <sparkle:shortVersionString>6.02 beta-10</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <sparkle:channel>prerelease</sparkle:channel>
@@ -20,11 +20,14 @@ If you use TeXShop 6.01 or an earlier beta of 6.02 with `Settings › Updates` �
 - The PDFs in the `Help` menu now open as copies, so the originals stay inside TeXShop even if a PDF is moved with the icon in the title bar. Annotations of these PDFs are now saved in the `Documents` folder by default. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#130](https://github.com/TeXShopProject/TeXShop/issues/130)).
 - Fixed an issue where annotations added or changed in one part of a split Preview were not displayed in the other part right away on macOS 26 and earlier. Reported by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
 - `Show Annotation` in the text window of an annotation no longer leaves the annotation behind the window. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
+- Sorting the list of annotations now starts from its current order: `Newest First` followed by `By Author` lists the annotations of each author from the newest. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
+- TeXShop no longer asks to save annotations when all the annotations added have been deleted again and nothing else has changed. Suggested by [Uwe Schmock](https://github.com/Uwe-Schmock) ([#123](https://github.com/TeXShopProject/TeXShop/issues/123)).
 - Fixed an issue where a new annotation could be placed exactly on top of an existing one near the edges of a page.
+- Fixed an issue where a highlight, underline or strikethrough of several lines made in another application became a single box when it was dragged.
 
 See the [release notes](https://texshop.app/release-notes.html#v6.02) for all changes since 6.01.</description>
       <sparkle:fullReleaseNotesLink>https://github.com/TeXShopProject/TeXShop/releases/tag/v.6.02-beta.10</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.10/TeXShop-6.02-beta.10.zip" length="82165809" type="application/octet-stream" sparkle:edSignature="vid/YTiSLeXxPumpYsmbLG1EUumdcweVtEqjwS2bf2X4LTh/wMHLqQF8Ehmv1fjnAvb8hHsjdP+e2QW2fvZpBw=="></enclosure>
+      <enclosure url="https://github.com/TeXShopProject/TeXShop/releases/download/v.6.02-beta.10/TeXShop-6.02-beta.10.zip" length="82176686" type="application/octet-stream" sparkle:edSignature="5FTgGJMc/7/TAlT+o94e7SX8+I9u9THnGcF3HXNyUDo3v4BpfmNiK0VEzEJgVlId/3aTPQN5hwoyQN7TuFI5Ag=="></enclosure>
     </item>
     <item>
       <title>TeXShop 6.01</title>
@@ -612,6 +615,6 @@ TeXShop 6.00は、TeXShop 5.59の次の版です。新しい設定画面、LaTeX
     <language>en</language>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: hlC/2+rH6Gnw55eU3K58xqX2LucIbIqhLTWx7TNh5Y1jISZsUEyE6flkLZRnPMZh1IxcCVE0fkMBNuAgcwweDA==
-length: 81901
+edSignature: RydfbV3BxBRW+VTfww3gu35/qqHHjoQA7DablR4OW+pMoWaqxPI7C9l/Hb7DZdAz6DGVsKwKQ87dzVNBJxOOBQ==
+length: 82588
 -->
