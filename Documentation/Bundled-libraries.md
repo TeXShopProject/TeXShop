@@ -1,6 +1,6 @@
 # Bundled libraries
 
-Checked against upstream on January 1, 2027. The entries below describe the
+Checked against upstream on January 2, 2027. The entries below describe the
 libraries actually linked by the TeXShop target, not every historical copy kept
 in `3rdparty/`.
 
