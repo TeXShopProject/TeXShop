@@ -335,7 +335,7 @@ NSArray<TSAnnotationListItem *> *TSAnnotationListItems(PDFDocument *document)
     return [items copy];
 }
 
-NSArray<TSAnnotationListItem *> *TSAnnotationListSorted(NSArray<TSAnnotationListItem *> *items, TSAnnotationOrder order)
+static NSArray<TSAnnotationListItem *> *TSSortedBy(NSArray<TSAnnotationListItem *> *items, TSAnnotationOrder order)
 {
     switch (order) {
         case TSAnnotationOrderPage:
@@ -348,6 +348,11 @@ NSArray<TSAnnotationListItem *> *TSAnnotationListSorted(NSArray<TSAnnotationList
                 usingComparator:^NSComparisonResult(TSAnnotationListItem *a, TSAnnotationListItem *b) { return TSCompareAuthors(a, b); }];
     }
     return items;
+}
+
+NSArray<TSAnnotationListItem *> *TSAnnotationListSorted(NSArray<TSAnnotationListItem *> *items, TSAnnotationOrder order, TSAnnotationOrder earlier)
+{
+    return order == TSAnnotationOrderPage ? items : TSSortedBy(TSSortedBy(items, earlier), order);
 }
 
 NSArray<TSAnnotationListItem *> *TSAnnotationListMatching(NSArray<TSAnnotationListItem *> *items, NSString *search)

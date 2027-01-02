@@ -229,6 +229,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
     _rows = @[];
     _search = @"";
     _order = TSAnnotationOrderPage;
+    _earlierOrder = TSAnnotationOrderPage;
     __weak TSAnnotationListViewController *weakSelf = self;
     TSAnnotationTableView *table = [[TSAnnotationTableView alloc] initWithFrame:NSZeroRect];
     table.clickBegins = ^{
@@ -523,6 +524,7 @@ static NSString *TSDetails(TSAnnotationListItem *item)
 #pragma mark The next launch
 
 static NSString *const TSListOrderKey = @"order";
+static NSString *const TSListEarlierOrderKey = @"earlierOrder";
 // The place is that of the first annotation in view: its page, its number among the annotations
 // listed on the page, in the order of the PDF, which stays when the page is turned, and how far its
 // row is below the top.
@@ -578,7 +580,13 @@ static NSArray<PDFAnnotation *> *TSListedAnnotations(PDFPage *_Nullable page)
     // One not restored yet, as when the drawer has stayed closed, goes first.
     [state addEntriesFromDictionary:_placeToRestore ?: [self placeInView] ?: @{}];
     state[TSListOrderKey] = @(self.order);
+    state[TSListEarlierOrderKey] = @(self.earlierOrder);
     return [state copy];
+}
+
+static BOOL TSIsOrder(NSNumber *_Nullable order)
+{
+    return order != nil && order.integerValue >= TSAnnotationOrderPage && order.integerValue <= TSAnnotationOrderAuthor;
 }
 
 - (void)restoreState:(NSDictionary<NSString *, NSNumber *> *)state
@@ -586,9 +594,11 @@ static NSArray<PDFAnnotation *> *TSListedAnnotations(PDFPage *_Nullable page)
     for (NSObject *value in state.allValues)
         if (![value isKindOfClass:NSNumber.class])
             return;
-    NSNumber *order = state[TSListOrderKey];
-    if (order != nil && order.integerValue >= TSAnnotationOrderPage && order.integerValue <= TSAnnotationOrderAuthor)
-        self.order = (TSAnnotationOrder)order.integerValue;
+    if (TSIsOrder(state[TSListOrderKey])) {
+        NSNumber *earlier = state[TSListEarlierOrderKey];
+        [self setOrder:(TSAnnotationOrder)state[TSListOrderKey].integerValue
+               earlier:TSIsOrder(earlier) ? (TSAnnotationOrder)earlier.integerValue : TSAnnotationOrderPage];
+    }
     NSNumber *place = state[TSListPlaceKey];
     if (state[TSListPageKey] == nil || state[TSListNumberKey] == nil || place == nil || !isfinite(place.doubleValue))
         return;
@@ -635,7 +645,7 @@ static NSArray<PDFAnnotation *> *TSListedAnnotations(PDFPage *_Nullable page)
 - (void)placeRows
 {
     PDFAnnotation *selected = [self selectedItem].annotation;
-    self.rows = TSAnnotationListMatching(TSAnnotationListSorted(self.items, self.order), self.search);
+    self.rows = TSAnnotationListMatching(TSAnnotationListSorted(self.items, self.order, self.earlierOrder), self.search);
     if (!self.viewLoaded)
         return;
     _isPlacingRows = YES;
@@ -677,8 +687,14 @@ static NSArray<PDFAnnotation *> *TSListedAnnotations(PDFPage *_Nullable page)
 
 - (void)setOrder:(TSAnnotationOrder)order
 {
+    [self setOrder:order earlier:order == self.order ? self.earlierOrder : self.order];
+}
+
+- (void)setOrder:(TSAnnotationOrder)order earlier:(TSAnnotationOrder)earlier
+{
     _placeToRestore = nil;
     _order = order;
+    _earlierOrder = order == TSAnnotationOrderPage || earlier == order ? TSAnnotationOrderPage : earlier;
     [_orderButton selectItemWithTag:order];
     [self placeRows];
     [self revealSelectedRow];

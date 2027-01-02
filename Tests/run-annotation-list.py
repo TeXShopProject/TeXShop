@@ -35,6 +35,7 @@ MUTATIONS = {
     'hidden-listed': ('.unsignedIntegerValue & hidden) == 0', '.unsignedIntegerValue & hidden) != 99'),
     'creation-date-unused': (' ?: TSDateOfEntry([annotation valueForAnnotationKey:@"/CreationDate"])', ''),
     'ink-not-exported': ('if (TSAnnotationIsListed(annotations[j]))', 'if ([annotations[j].type isEqualToString:@"Text"])'),
+    'earlier-order-unused': ('TSSortedBy(TSSortedBy(items, earlier), order)', 'TSSortedBy(items, order)'),
     'author-not-searched': ('if (author != nil && [author', 'if (NO && [author'),
 }
 output = method(source_file(root, 'MyPDFKitView-Annotations.m').read_text(encoding='utf-8'), '- (PDFDocument *)constructOutput\n')
@@ -121,9 +122,16 @@ int main(void) { @autoreleasepool {
     Check(items[0].color != nil && [items[2].author isEqualToString:@"Student"], @"color and author are read");
     Check(items[3].pageIndex == 1, @"the page");
     Check(items[0].annotation.page == [read pageAtIndex:0], @"the annotation of the PDF");
-    Same(TSAnnotationListSorted(items, TSAnnotationOrderNewest), @"low note|left|right|beta1|Square|Annotation", @"newest first, unknown last, ties in page order");
-    Same(TSAnnotationListSorted(items, TSAnnotationOrderAuthor), @"low note|left|beta1|right|Square|Annotation", @"by author, unknown last, ties in page order");
-    Same(TSAnnotationListSorted(items, TSAnnotationOrderPage), Titles(items), @"page order again");
+    Same(TSAnnotationListSorted(items, TSAnnotationOrderNewest, TSAnnotationOrderPage), @"low note|left|right|beta1|Square|Annotation", @"newest first, unknown last, ties in page order");
+    Same(TSAnnotationListSorted(items, TSAnnotationOrderAuthor, TSAnnotationOrderPage), @"low note|left|beta1|right|Square|Annotation", @"by author, unknown last, ties in page order");
+    Same(TSAnnotationListSorted(items, TSAnnotationOrderPage, TSAnnotationOrderPage), Titles(items), @"page order again");
+    Same(TSAnnotationListSorted(items, TSAnnotationOrderPage, TSAnnotationOrderNewest), Titles(items), @"page order, whatever was before");
+    Same(TSAnnotationListSorted(items, TSAnnotationOrderAuthor, TSAnnotationOrderNewest), @"low note|left|right|beta1|Square|Annotation", @"by author, newest first of each");
+    // Two of the same date: page order has the Teacher's first, and by author the Student's.
+    items[3].annotation.userName = @"Zoe"; items[3].annotation.modificationDate = items[4].annotation.modificationDate;
+    NSArray<TSAnnotationListItem *> *same = TSAnnotationListItems(read);
+    Same(TSAnnotationListSorted(same, TSAnnotationOrderNewest, TSAnnotationOrderPage), @"low note|left|right|beta1|Square|Annotation", @"the same date, in page order");
+    Same(TSAnnotationListSorted(same, TSAnnotationOrderNewest, TSAnnotationOrderAuthor), @"low note|right|left|beta1|Square|Annotation", @"the same date, by author");
     Same(TSAnnotationListMatching(items, @"student"), @"low note|left", @"search by author");
     Same(TSAnnotationListMatching(items, @"BETA"), @"beta1", @"search in the marked words");
     Same(TSAnnotationListMatching(items, @"  "), Titles(items), @"an empty search");
