@@ -2395,7 +2395,9 @@ static BOOL TSIsCommentIcon(NSView *view)
             TSAnnotationHistoryRecordChange(self, _activeAnnotation, before, TSAnnotationChangeColor, contentBefore);
         }
     }
-    else if (! [theColor isEqual: [_activeAnnotation color]]) {
+    // A text without a background has no color, and stays without one.
+    else if (! [theColor isEqual: [_activeAnnotation color]]
+             && ! ([type isEqualToString: PDFAnnotationSubtypeFreeText] && [_activeAnnotation color] == nil && [theColor alphaComponent] == 0)) {
         TSAnnotationLook *before = [TSAnnotationLook lookOfAnnotation: _activeAnnotation];
         NSUInteger contentBefore = TSAnnotationContent([self document]);
         TSAnnotationToolName tool = [[self annotationToolMemory] toolOfAnnotation: _activeAnnotation];
