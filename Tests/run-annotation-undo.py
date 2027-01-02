@@ -34,7 +34,7 @@ root = Path(__file__).resolve().parents[1]
 s = (root / 'Sources/Preview/MyPDFKitView-Annotations.m').read_text(encoding='utf-8')
 kit = (root / 'Sources/Preview/MyPDFKitView.m').read_text(encoding='utf-8')
 files = {n: source_file(root, n).read_text(encoding='utf-8')
-         for n in ('TSAnnotationHistory.m', 'TSAnnotationGuard.m', 'TSAnnotationTextPopover.m')}
+         for n in ('TSAnnotationHistory.m', 'TSAnnotationGuard.m', 'TSAnnotationTextPopover.m', 'TSAnnotationAutosaver.m')}
 
 MUTATIONS = {
     'arrow-start-not-dragged': ('s', '            _resizeLineUsingStart = atStart;\n', '            _resizeLineUsingStart = NO;\n'),
@@ -91,6 +91,9 @@ MUTATIONS = {
     'text-change-not-told': ('TSAnnotationTextPopover.m', 'TSAnnotationNoteChange(_boundDocument, annotation)', 'TSAnnotationNoteEdit(_boundDocument)'),
     'saved-base-not-new': ('TSAnnotationGuard.m', 'state.content == state.savedContent ? nil : state.additions', 'state.additions'),
     'pages-not-compared': ('TSAnnotationGuard.m', '        allBack = TSSameOrder(before.pages[i].annotations, before.orders[i]);\n', '        ;\n'),
+    'streams-keep-additions': ('TSAnnotationHistory.m', '    TSAnnotationForgetAdditions(document);\n', ''),
+    'drag-not-ended-by-another-window': ('kit', '        [self endAnnotationDrag];\n        _dragging = NO;\n', ''),
+    'dragging-left-by-another-window': ('kit', '        [self endAnnotationDrag];\n        _dragging = NO;\n', '        [self endAnnotationDrag];\n'),
     'loss-keeps-additions': ('TSAnnotationGuard.m', '    state.savedContent = NSNotFound;\n    state.additions = nil;\n', '    state.savedContent = NSNotFound;\n'),
     'lines-made-one-box': ('s', '    else if ([self isTextLine: _activeAnnotation] && _resizing)\n', '    else if ([self isTextLine: _activeAnnotation])\n'),
     'lines-resized': ('s', ' || [self marksSeveralLines: _activeAnnotation])\n            _resizing = NO;', ')\n            _resizing = NO;'),
@@ -153,6 +156,7 @@ note = between(s, '- (void) noteAnnotationEdit', '\n@end')
 undo = between(kit, '- (void)undo:(id)sender', '// Rotate All Page Views Clockwise')
 keys = between(s, '- (BOOL)annotationKeyDown:', '// -------------------------------------------------------------------------------------------------------------- delete')
 mode = between(s, '- (void) applyAnnotationEditMode:', '- (BOOL) annotationEditMode')
+moved = between(kit, '- (void)viewWillMoveToWindow:', '\n}\n') + '\n}\n'
 documentChange = between(kit, '    PDFDocument *previousDocument = self.document;\n', '    TSPreviewSetDocument(').split('\n', 1)[1]
 menu = between(kit, '        NSUndoManager *undo = [self rotationUndoManager];\n        BOOL isUndo = anItem.action == @selector(undo:);',
                '    if (anItem.action == @selector(displayChoicesPanel:))')
@@ -178,6 +182,7 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import <Quartz/Quartz.h>
 #import "TestAppKitIsolation.h"
 #import "TSAnnotationGuard.h"
+#import "TSAnnotationAutosaver.h"
 #import "TSAnnotationHistory.h"
 #import "TSAnnotationBar.h"
 #import "TSAnnotationTextPopover.h"
@@ -218,6 +223,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 ''' + rect + r'''
 @interface Probe : PDFView <TSAnnotationSelecting, TSAnnotationHistoryView> {
 @public
+    NSView *pinnedLinkPreview;
     PDFAnnotation *_activeAnnotation;
     NSRect _wasBounds;
     NSPoint _wasPoint;
@@ -241,6 +247,8 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
     PDFAnnotation *_pressedNote;
     BOOL _pressedOnIcon;
 }
+@property BOOL handlingLink;
+- (void)doKillPopup;
 @property(strong) Owner *myDocument;
 @property(strong) NSWindow *myPDFWindow;
 - (void)selectAnnotation:(PDFAnnotation *)annotation;
@@ -257,7 +265,8 @@ static int jumps;
 - (PDFAnnotation *)selectedAnnotationForEditing { return _activeAnnotation; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (BOOL)isPopup:(PDFAnnotation *)a { return [_activeAnnotation.type isEqualToString:@"Text"]; }
-''' + seen + r'''''' + textline + ends + r'''''' + changed + r'''
+''' + seen + moved + r'''- (void)doKillPopup {}
+''' + textline + ends + r'''''' + changed + r'''
 // What -[MyPDFKitView setDocument:] does for the annotations before PDFKit shows another PDF.
 - (void)setDocument:(PDFDocument *)document {
     PDFDocument *previousDocument = self.document;
@@ -1147,6 +1156,56 @@ static void RunAdditions(NSString *name, BOOL split)
     NSUInteger generation = TSAnnotationEditGeneration(document);
     Delete(view, A); TSAnnotationNoteFullSave(document, generation);
     DIRTY(YES, @"the file has the one deleted meanwhile: to save");
+
+    // One that was there deleted and put back meanwhile.
+    for (int twice = 0; twice < 2; twice++) {
+        Fresh();
+        A = Add(view, one, PDFAnnotationSubtypeSquare, 300);
+        Delete(other, X); Undo();
+        if (twice) { Redo(); DIRTY(YES, @"it is deleted again"); Undo(); }
+        Delete(view, A);
+        DIRTY(NO, @"the other one deleted and put back: nothing to save (%@)", Names(one));
+    }
+    // With the history of the annotations what was added is forgotten, as when image streams are removed.
+    Fresh();
+    A = Add(view, one, PDFAnnotationSubtypeSquare, 300); NSUInteger with = TSAnnotationContent(document);
+    TSAnnotationNoteEdit(document); TSAnnotationHistoryForget(undo, document); TSAnnotationRestoreContent(document, with);
+    Delete(view, A); DIRTY(YES, @"the history forgotten: to save");
+
+    // Saved by itself once the mouse is up, but before the drag ends: the place and the date together.
+    Fresh();
+    X.modificationDate = nil;
+    NSURL *place = [NSURL fileURLWithPath:[@(getenv("TMPDIR")) stringByAppendingPathComponent:@"drag.pdf"]];
+    C(TSAnnotationWriteAllPages(document, place, nil), @"the first save");
+    TSAnnotationAutosaver *saver = [[TSAnnotationAutosaver alloc] initWithModel:document url:place delay:0.05];
+    saver.isEditing = ^BOOL { return [view annotationDragUnderway] || (split && [second annotationDragUnderway]); };
+    NSPoint inside = NSMakePoint(NSMidX(X.bounds), NSMidY(X.bounds)), beside = NSMakePoint(inside.x + 25, inside.y);
+    Act(undo, ^{ [other annotationMouseDown:Mouse(other, NSEventTypeLeftMouseDown, inside, one)]; });
+    Act(undo, ^{ [other annotationMouseDragged:Mouse(other, NSEventTypeLeftMouseDragged, beside, one)]; });
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+    DIRTY(YES, @"during the drag the save waits");
+    Act(undo, ^{ [other annotationMouseUp:Mouse(other, NSEventTypeLeftMouseUp, beside, one)]; });
+    for (NSDate *end = [NSDate dateWithTimeIntervalSinceNow:3]; TSAnnotationIsDirty(document) && end.timeIntervalSinceNow > 0;)
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+    PDFAnnotation *written = [[[PDFDocument alloc] initWithURL:place] pageAtIndex:0].annotations.firstObject;
+    C(!TSAnnotationIsDirty(document) && written.modificationDate != nil && fabs(written.bounds.origin.x - X.bounds.origin.x) < 0.01 && X.modificationDate != nil
+      && fabs([written.modificationDate timeIntervalSinceDate:X.modificationDate]) < 1.5, @"then the place and the date are saved (%@, %@)", NSStringFromRect(written.bounds), written.modificationDate);
+    // The Preview goes to another window during a drag, and the mouse goes up elsewhere.
+    X.modificationDate = nil;
+    inside = NSMakePoint(NSMidX(X.bounds), NSMidY(X.bounds));
+    Act(undo, ^{ [other annotationMouseDown:Mouse(other, NSEventTypeLeftMouseDown, inside, one)]; });
+    Act(undo, ^{ [other annotationMouseDragged:Mouse(other, NSEventTypeLeftMouseDragged, NSMakePoint(inside.x + 25, inside.y), one)]; });
+    DIRTY(YES, @"dragged once more");
+    Act(undo, ^{ [other viewWillMoveToWindow:other.window]; });
+    C([other annotationDragUnderway], @"the same window does not end the drag");
+    Act(undo, ^{ [other viewWillMoveToWindow:nil]; });
+    C(!other->_dragging, @"another window: what is changed next is drawn in both parts again");
+    for (NSDate *end = [NSDate dateWithTimeIntervalSinceNow:3]; TSAnnotationIsDirty(document) && end.timeIntervalSinceNow > 0;)
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+    written = [[[PDFDocument alloc] initWithURL:place] pageAtIndex:0].annotations.firstObject;
+    C(!TSAnnotationIsDirty(document) && written.modificationDate != nil && fabs(written.bounds.origin.x - X.bounds.origin.x) < 0.01,
+      @"another window ends the drag, and it is saved (%@, %@)", NSStringFromRect(written.bounds), written.modificationDate);
+    [saver stop];
 
     // Something lost for good, or the file gone.
     Fresh();

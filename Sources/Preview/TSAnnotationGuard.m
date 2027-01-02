@@ -120,6 +120,11 @@ void TSAnnotationNoteEdit(PDFDocument *model)
     TSNoteEditLeaving(model, nil);
 }
 
+void TSAnnotationForgetAdditions(PDFDocument *model)
+{
+    TSStateOf(model, NO).additions = nil;
+}
+
 static BOOL TSHas(NSArray *_Nullable list, NSObject *object)
 {
     return list != nil && [list indexOfObjectIdenticalTo:object] != NSNotFound;

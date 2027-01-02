@@ -618,6 +618,7 @@ void TSAnnotationHistoryRecordChange(id<TSAnnotationHistoryView> view, PDFAnnota
 
 void TSAnnotationHistoryForget(NSUndoManager *undoManager, PDFDocument *document)
 {
+    TSAnnotationForgetAdditions(document);
     TSAnnotationHistoryMarker *marker = TSMarkerOf(document, NO);
     if (marker == nil)
         return;

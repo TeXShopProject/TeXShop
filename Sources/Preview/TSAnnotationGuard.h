@@ -47,6 +47,8 @@ void TSAnnotationNoteFullSave(PDFDocument *model, NSUInteger generation);
 // PDF taken back to how it was saved is saved again. Restoring counts as a change for "Don't Save".
 NSUInteger TSAnnotationContent(PDFDocument *_Nullable model);
 void TSAnnotationRestoreContent(PDFDocument *_Nullable model, NSUInteger content);
+/// No earlier content comes back, as when the Undo history of the annotations is dropped: what was added to each is not kept.
+void TSAnnotationForgetAdditions(PDFDocument *_Nullable model);
 // The edit about to be made loses something Undo cannot bring back: only a save after it makes the PDF saved again.
 void TSAnnotationNoteLoss(PDFDocument *_Nullable model);
 

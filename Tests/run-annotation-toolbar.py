@@ -80,7 +80,7 @@ MUTATIONS = {
     'window-never-released': ('TSAnnotationBar.m', '    [_textPopover letGoOfPanel];\n', ''),
     'button-in-the-other-part': ('TSAnnotationBar.m', '_textButton.enabled = edit && (_textPopover.shown || ', '_textButton.enabled = _textPopover.shown || (edit && '),
     'pending-text-unseen': ('TSAnnotationTextPopover.m', '    return self.shown && document != nil && _boundDocument == document && [self changed];', '    return NO;'),
-    'commit-is-no-edit': ('TSAnnotationTextPopover.m', '        TSAnnotationNoteEdit(_boundDocument);\n', ''),
+    'commit-is-no-edit': ('TSAnnotationTextPopover.m', '        TSAnnotationNoteChange(_boundDocument, annotation);\n', ''),
     'command-w-closes-popover-only': ('TSAnnotationTextPopover.m', '    if (window != nil)\n        [window performClose:sender];\n', ''),
     'command-w-discards': ('TSAnnotationTextPopover.m', '    NSWindow *window = _boundView.window;\n    [self commitBeforeSaving];\n',
                            '    NSWindow *window = _boundView.window;\n    [self finishWithReason:TSAnnotationTextFinishDiscard];\n'),
