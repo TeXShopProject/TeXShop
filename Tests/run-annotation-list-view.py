@@ -41,6 +41,7 @@ MUTATIONS = {
     'text-deselected': ('MyPDFKitView-AnnotationList.m', '    if (![self showsWholeArea:annotation.bounds onPage:page])', '    [self setCurrentSelection:nil];\n    if (![self showsWholeArea:annotation.bounds onPage:page])'),
     'always-reloads': ('TSAnnotationListViewController.m', 'if (![items isEqualToArray:self.items] || items.count == 0)', 'if (YES)'),
     'date-not-compared': ('TSAnnotationList.m', 'TSSameObject(self.dateModified, other.dateModified)', 'YES'),
+    'creation-not-compared': ('TSAnnotationList.m', 'TSSameObject(self.dateCreated, other.dateCreated)', 'YES'),
     'creation-not-shown': ('TSAnnotationListViewController.m', 'byCreation ? item.dateCreated : item.dateModified', 'item.dateModified'),
     'creation-always-shown': ('TSAnnotationListViewController.m', 'byCreation ? item.dateCreated : item.dateModified', 'item.dateCreated'),
     'new-orders-not-restored': ('TSAnnotationListViewController.m', '<= TSAnnotationOrderCreatedOldest;', '<= TSAnnotationOrderAuthor;'),
@@ -466,6 +467,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)chosen] byExtendingSelection:NO];
     double place = Place(table, chosen);
     many[(NSUInteger)chosen].color = NSColor.redColor;
+    [many[(NSUInteger)chosen] setValue:@"D:20200102030405Z" forAnnotationKey:@"/CreationDate"];
     TSAnnotationNoteEdit(longPDF); Pump(0.4); [table layoutSubtreeIfNeeded];
     Check(table.selectedRow == chosen && fabs(Place(table, chosen) - place) < 2, [NSString stringWithFormat:@"a change leaves the rows where they are (%.0f, before %.0f)", Place(table, chosen), place]);
     Note([longPDF pageAtIndex:0], 790, @"Above all", nil, 5000);
@@ -475,6 +477,9 @@ int main(int argc, char **argv) { @autoreleasepool {
     many[(NSUInteger)chosen].modificationDate = [NSDate dateWithTimeIntervalSinceReferenceDate:99999];
     TSAnnotationNoteEdit(longPDF); Pump(0.4);
     Check([list.rows[(NSUInteger)chosen + 1].dateModified isEqualToDate:[NSDate dateWithTimeIntervalSinceReferenceDate:99999]], @"a new date alone is shown");
+    [many[(NSUInteger)chosen] setValue:@"D:20100101000000Z" forAnnotationKey:@"/CreationDate"];
+    TSAnnotationNoteEdit(longPDF); Pump(0.4);
+    Check([list.rows[(NSUInteger)chosen + 1].dateCreated isEqualToDate:[NSDate dateWithTimeIntervalSince1970:1262304000]], @"another date it was made alone is read");
     NSView *cell = [table viewAtColumn:0 row:chosen + 1 makeIfNecessary:YES];
     TSAnnotationNoteEdit(longPDF); Pump(0.4);
     Check(cell != nil && [table viewAtColumn:0 row:chosen + 1 makeIfNecessary:NO] == cell, @"with no change the rows are not made again");

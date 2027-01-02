@@ -19,7 +19,8 @@ make one annotation:
 --mutation NAME breaks a production line, and the checks must fail:
   no-select (the new annotation is not selected), no-page-check (selected without a page),
   no-reflect (the font panel keeps the old font), edit-while-locked (an annotation is made while
-  typesetting may replace the PDF), edit-not-noted (the new annotation does not count as unsaved),
+  typesetting may replace the PDF), creation-not-noted (the new annotation has no date it was made),
+  edit-not-noted (the new annotation does not count as unsaved),
   fixed-place (a fixed place on the page shown), shown-page (the page shown, not the page in the
   middle), not-inside (not kept inside the page), whole-view (the middle of the whole part, under the bars),
   no-shrink (not made smaller on a page smaller than the annotation), small-note (a note smaller than PDFKit
@@ -77,7 +78,7 @@ mutation = sys.argv[sys.argv.index('--mutation') + 1] if '--mutation' in sys.arg
 if mutation:
     old, new = MUTATIONS[mutation]
     expected = 1 if mutation in ('fixed-place', 'shown-page', 'not-inside', 'whole-view', 'no-shrink', 'small-note') else 8
-    if mutation in ('edit-not-noted', 'gaps-missed', 'rounding-ignored', 'rounding-too-wide', 'off-the-page-stays', 'off-the-page-goes', 'edge-rounding-ignored', 'all-in-the-way', 'too-few-in-the-way', 'out-of-sight', 'only-in-sight', 'only-all-in-sight', 'middle-first', 'start-outside', 'looked-through-twice', 'small-step-first', 'whole-steps-only'):
+    if mutation in ('creation-not-noted', 'edit-not-noted', 'gaps-missed', 'rounding-ignored', 'rounding-too-wide', 'off-the-page-stays', 'off-the-page-goes', 'edge-rounding-ignored', 'all-in-the-way', 'too-few-in-the-way', 'out-of-sight', 'only-in-sight', 'only-all-in-sight', 'middle-first', 'start-outside', 'looked-through-twice', 'small-step-first', 'whole-steps-only'):
         assert put.count(old) == 1, (mutation, put.count(old))
         put = put.replace(old, new)
     else:
