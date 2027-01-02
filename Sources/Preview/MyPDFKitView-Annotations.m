@@ -2219,6 +2219,7 @@ static BOOL TSIsCommentIcon(NSView *view)
         }
         // A drag going on is an action of its own before the deletion.
         [self annotationWillChange];
+        order = [[page annotations] copy];
         // Text being edited for it is dropped, and no part keeps it or its popup selected.
         [self annotationHistoryWillRemove: removed];
         NSUInteger contentBefore = TSAnnotationContent([self document]);
@@ -2229,7 +2230,8 @@ static BOOL TSIsCommentIcon(NSView *view)
             [page removeAnnotation: popup];
         [page removeAnnotation: removed];
         _activeAnnotation = NULL;
-        [self noteAnnotationEdit];
+        TSAnnotationNoteRemoval([self document], removed, page, order);
+        [self showAnnotationEdit];
         TSAnnotationHistoryRecordDelete(self, removed, page, order, contentBefore);
         
         // Lazy, redraw entire view.
@@ -2571,9 +2573,15 @@ static BOOL TSIsCommentIcon(NSView *view)
     return NO;
 }
 
+// The selected annotation was changed.
 - (void) noteAnnotationEdit
 {
-    TSAnnotationNoteEdit([self document]);
+    TSAnnotationNoteChange([self document], _activeAnnotation);
+    [self showAnnotationEdit];
+}
+
+- (void) showAnnotationEdit
+{
     // A drag is drawn again in every part once it ends (annotationMouseUp:).
     if (_activeAnnotation && ! _dragging)
         [self annotationAppearanceChanged: _activeAnnotation];
@@ -2840,10 +2848,12 @@ static NSValue *TSFreePlace(NSRect wanted, NSRect box, NSArray<NSValue *> *corne
     [self annotationWillChange];
     NSUInteger contentBefore = TSAnnotationContent([self document]);
     TSAnnotationReadStyledTexts(page);
+    NSArray<PDFAnnotation *> *order = [[page annotations] copy] ?: @[];
     [page addAnnotation: annotation];
     if (withoutPopup && [annotation popup])
         [page removeAnnotation: [annotation popup]];
-    [self noteAnnotationEdit];
+    TSAnnotationNoteAddition([self document], annotation, page, order);
+    [self showAnnotationEdit];
     if ([annotation page] != nil)
         TSAnnotationHistoryRecordAdd(self, annotation, contentBefore);
 }

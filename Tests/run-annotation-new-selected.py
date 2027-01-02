@@ -45,7 +45,7 @@ MUTATIONS = {
     'no-page-check': ('        if (theAnnotation.page != nil)  // a new annotation starts out selected, as when it is clicked\n',
                       '        if (YES)\n'),
     'edit-while-locked': ('if (! [self annotationEditAllowed])\n', 'if (NO)\n'),
-    'edit-not-noted': ('[self noteAnnotationEdit];', ';'),
+    'edit-not-noted': ('    TSAnnotationNoteAddition([self document], annotation, page, order);\n    [self showAnnotationEdit];\n', ''),
     'fixed-place': ('    NSPoint middle = [self convertPoint: [self middleOfSeenArea] toPage: page];\n', '    NSPoint middle = NSMakePoint(250, 250);\n'),
     'shown-page': ('    return page ?: self.currentPage;\n', '    return self.currentPage;\n'),
     'not-inside': ('    origin.x = fmax(NSMinX(box), fmin(origin.x, NSMaxX(box) - size.width));\n    origin.y = fmax(NSMinY(box), fmin(origin.y, NSMaxY(box) - size.height));\n', ''),
@@ -92,6 +92,7 @@ source = r'''#import <Cocoa/Cocoa.h>
 #import <objc/message.h>
 #import "TestAppKitIsolation.h"
 #import "AnnotationToolMemoryFixture.h"
+#define TSAnnotationNoteAddition(...)
 static int failures;
 static void Check(BOOL ok, NSString *what) { if (!ok) { failures++; printf("FAIL: %s\n", what.UTF8String); } }
 @interface Owner : NSObject
@@ -141,7 +142,7 @@ static void TSAnnotationHistoryRecordAdd(id view, PDFAnnotation *annotation, NSU
 - (NSRect)safeAreaRect { NSRect r = self.bounds; r.size.height -= self.band; return r; }
 // Issue #92: no annotation is made while typesetting may replace the PDF; each one made is an edit.
 - (BOOL)annotationEditAllowed { return !self.editLocked; }
-- (void)noteAnnotationEdit { self.edits++; }
+- (void)showAnnotationEdit { self.edits++; }
 - (TSAnnotationToolMemory *)annotationToolMemory { return [[TSAnnotationToolMemory alloc] initWithDefaults:SUD]; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (void)specializeArrowAnnotation:(PDFAnnotation *)a {}

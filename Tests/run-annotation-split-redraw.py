@@ -207,6 +207,7 @@ static void TSContentWidthNoteAnnotationChange(PDFDocument *document) {}
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (BOOL)isPopup:(PDFAnnotation *)a { return [a.type isEqualToString:@"Text"]; }
 ''' + seen + r'''- (BOOL)isTextLine:(PDFAnnotation *)a { return NO; }
+- (BOOL)marksSeveralLines:(PDFAnnotation *)a { return NO; }
 - (BOOL)isCircleOrSquare:(PDFAnnotation *)a { return NO; }
 - (BOOL)selectedArrowHasEndAtPoint:(NSPoint)point isStart:(BOOL *)isStart { return NO; }
 - (NSRect)resizeThumbForRect:(NSRect)rect rotation:(int)rotation { return NSZeroRect; }

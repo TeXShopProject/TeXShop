@@ -701,7 +701,7 @@ static BOOL TSColorIsDark(NSColor *color)
         }
         if (!_note)
             annotation.alignment = TSAlignmentForSegment(_alignmentControl.selectedSegment);
-        TSAnnotationNoteEdit(_boundDocument);
+        TSAnnotationNoteChange(_boundDocument, annotation);
         PDFView *view = _boundView;
         if ([view conformsToProtocol:@protocol(TSAnnotationSelecting)] && [view respondsToSelector:@selector(annotationAppearanceChanged:)])
             [(id<TSAnnotationSelecting>)view annotationAppearanceChanged:annotation]; // Swift: (view as? TSAnnotationSelecting)?.annotationAppearanceChanged?(annotation)

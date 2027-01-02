@@ -503,6 +503,7 @@
 - (void) saveAnnotations: (id)sender;
 - (BOOL) annotationEditAllowed;
 - (void) noteAnnotationEdit;
+- (void) showAnnotationEdit;
 - (void) annotationAppearanceChanged: (PDFAnnotation *) annotation;
 - (void) putNewAnnotation: (PDFAnnotation *) annotation onPage: (PDFPage *) page withoutPopup: (BOOL) withoutPopup;
 - (BOOL) annotationDragUnderway;

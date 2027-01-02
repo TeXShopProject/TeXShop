@@ -84,6 +84,19 @@ MUTATIONS = {
     'return-drag-unsaved': ('s', '            TSAnnotationRestoreContent([self document], _dragContent);\n', '            ;\n'),
     'drag-after-end': ('s', '    if (_mouseDownInAnnotation && (_dragLook == nil || _activeAnnotation == nil || _activeAnnotation != _dragAnnotation\n                                   || [[_dragAnnotation page] document] != [self document]))\n', '    if (0)\n'),
     'delete-ends-no-drag': ('s', '        // A drag going on is an action of its own before the deletion.\n        [self annotationWillChange];\n', ''),
+    'addition-not-told': ('s', '    TSAnnotationNoteAddition([self document], annotation, page, order);\n', '    TSAnnotationNoteEdit([self document]);\n'),
+    'removal-not-told': ('s', '        TSAnnotationNoteRemoval([self document], removed, page, order);\n', '        TSAnnotationNoteEdit([self document]);\n'),
+    'any-change-kept': ('TSAnnotationGuard.m', 'annotation != nil && TSHas(additions.added, annotation) ? additions : nil', 'additions'),
+    'change-not-known': ('TSAnnotationGuard.m', 'annotation != nil && TSHas(additions.added, annotation) ? additions : nil', 'nil'),
+    'text-change-not-told': ('TSAnnotationTextPopover.m', 'TSAnnotationNoteChange(_boundDocument, annotation)', 'TSAnnotationNoteEdit(_boundDocument)'),
+    'saved-base-not-new': ('TSAnnotationGuard.m', 'state.content == state.savedContent ? nil : state.additions', 'state.additions'),
+    'pages-not-compared': ('TSAnnotationGuard.m', '        allBack = TSSameOrder(before.pages[i].annotations, before.orders[i]);\n', '        ;\n'),
+    'loss-keeps-additions': ('TSAnnotationGuard.m', '    state.savedContent = NSNotFound;\n    state.additions = nil;\n', '    state.savedContent = NSNotFound;\n'),
+    'lines-made-one-box': ('s', '    else if ([self isTextLine: _activeAnnotation] && _resizing)\n', '    else if ([self isTextLine: _activeAnnotation])\n'),
+    'lines-resized': ('s', ' || [self marksSeveralLines: _activeAnnotation])\n            _resizing = NO;', ')\n            _resizing = NO;'),
+    'resized-back-keeps-box': ('s', '        if (_dragLook != nil && NSEqualRects(bounds, _dragLook.bounds))\n', '        if (NO)\n'),
+    'mark-rounded': ('s', '                    newBounds.origin.x = _wasBounds.origin.x;\n                if', '                    ;\n                if'),
+    'clear-background-edits': ('s', ' && [_activeAnnotation color] == nil && [theColor alphaComponent] == 0)', ' && NO)'),
     'popover-commit-late': ('s', '    [TSAnnotationTextPopover finishPendingOutsideClicks];\n', ''),
     'mode-ends-no-drag': ('s', '        [self endAnnotationDrag];\n        _mouseDownInAnnotation = NO;\n        _dragging = NO;\n        [self deSelectAll];\n', '        [self deSelectAll];\n'),
     'document-change-keeps-drag': ('kit', '    if (document != previousDocument)\n        [self annotationDocumentWillChange];\n', ''),
@@ -130,6 +143,8 @@ delete = between(s, '- (void) delete: (id) sender', '\n}\n') + '\n}\n'
 font = between(s, '- (void) changeFont: (id) sender', '\n}\n') + '\n}\n'
 color = between(s, '- (void) changeColor: (id) sender', '\n}\n') + '\n}\n'
 arrows = between(s, '- (void)normalizeArrowAnnotation:', '// The routine below reverses') + between(s, '- (void)specializeArrowAnnotation:', '- (void)endTheSheetWithOK')
+textline = between(s, '- (BOOL) isTextLine', '// Note: The arrow annotation will be treated')
+changed = between(s, '- (void) annotationChanged', '// --------------------------------------------------------------------------------------------------------- setEditMode')
 ends = between(s, '- (NSRect) lineEndRectFromBounds:', '- (NSRect) lineEndRectFromBoundsRestricted:')
 thumb = between(s, '- (NSRect) resizeThumbForRect: (NSRect) inRect rotation:', '- (NSRect) resizeThumbForRectSmall')
 streams = between(s, '- (void) removeStreams', '\n}\n') + '\n}\n'
@@ -242,9 +257,7 @@ static int jumps;
 - (PDFAnnotation *)selectedAnnotationForEditing { return _activeAnnotation; }
 - (BOOL)isArrow:(PDFAnnotation *)a { return [a.type isEqualToString:@"Line"]; }
 - (BOOL)isPopup:(PDFAnnotation *)a { return [_activeAnnotation.type isEqualToString:@"Text"]; }
-''' + seen + r'''- (BOOL)isTextLine:(PDFAnnotation *)a { return NO; }
-- (BOOL)isCircleOrSquare:(PDFAnnotation *)a { return NO; }
-''' + ends + r'''- (void)annotationChanged {}
+''' + seen + r'''''' + textline + ends + r'''''' + changed + r'''
 // What -[MyPDFKitView setDocument:] does for the annotations before PDFKit shows another PDF.
 - (void)setDocument:(PDFDocument *)document {
     PDFDocument *previousDocument = self.document;
@@ -1011,6 +1024,233 @@ static void RunCase(NSString *name, BOOL split, BOOL editSecond, BOOL undoInOthe
     [window close];
 }
 
+// Annotations added and deleted again leave the PDF as it was; marks of several lines; no background (#123).
+static void RunAdditions(NSString *name, BOOL split)
+{
+    [SUD setObject:@{} forKey:TSAnnotationToolLooksKey];
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 900) styleMask:NSWindowStyleMaskBorderless
+                                                     backing:NSBackingStoreBuffered defer:YES];
+    window.releasedWhenClosed = NO;
+    Probe *view = [[Probe alloc] initWithFrame:NSMakeRect(0, split ? 450 : 0, 600, split ? 450 : 900)];
+    Probe *second = [[Probe alloc] initWithFrame:NSMakeRect(0, 0, 600, 450)];
+    Owner *owner = [Owner new];
+    NSUndoManager *undo = owner.undo = [NSUndoManager new];
+    owner.removed = [NSMutableArray array];
+    owner.myPDFKitView = view;
+    owner.myPDFKitView2 = split ? second : nil;
+    view.myDocument = owner; second.myDocument = owner;
+    Probe *other = split ? second : view;
+    view->_editMode = YES; second->_editMode = YES;
+    [window.contentView addSubview:view];
+    if (split) [window.contentView addSubview:second];
+    __block PDFDocument *document = nil; __block PDFPage *one = nil, *two = nil; __block PDFAnnotation *X = nil, *Y = nil;
+    PDFAnnotation *(^Make)(PDFAnnotationSubtype, CGFloat) = ^PDFAnnotation *(PDFAnnotationSubtype type, CGFloat y) {
+        PDFAnnotation *a = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(100, y, 80, 20) forType:type withProperties:nil];
+        a.contents = @"before"; a.color = NSColor.yellowColor;
+        return a;
+    };
+    // A saved PDF with X on the first page and Y on the second.
+    void (^Fresh)(void) = ^{
+        [view deSelectAll]; [second deSelectAll];
+        [undo removeAllActions];
+        document = [PDFDocument new];
+        [document insertPage:[PDFPage new] atIndex:0]; [document insertPage:[PDFPage new] atIndex:1];
+        one = [document pageAtIndex:0]; two = [document pageAtIndex:1];
+        X = Make(PDFAnnotationSubtypeFreeText, 700); Y = Make(PDFAnnotationSubtypeFreeText, 700);
+        [one addAnnotation:X]; [two addAnnotation:Y];
+        view.document = document;
+        if (split) second.document = document;
+        [view layoutDocumentView]; [second layoutDocumentView];
+    };
+    PDFAnnotation *(^Add)(Probe *, PDFPage *, PDFAnnotationSubtype, CGFloat) = ^PDFAnnotation *(Probe *part, PDFPage *page, PDFAnnotationSubtype type, CGFloat y) {
+        PDFAnnotation *a = Make(type, y);
+        Act(undo, ^{ [part deSelectAll]; [part putNewAnnotation:a onPage:page withoutPopup:YES]; });
+        return a;
+    };
+    void (^Delete)(Probe *, PDFAnnotation *) = ^(Probe *part, PDFAnnotation *a) { Act(undo, ^{ [part selectAnnotation:a]; [part delete:nil]; }); };
+    ColorSource *panel = [ColorSource new];
+    void (^Color)(Probe *, PDFAnnotation *, NSColor *) = ^(Probe *part, PDFAnnotation *a, NSColor *color) {
+        Act(undo, ^{ [part selectAnnotation:a]; panel.color = color; [part changeColor:(id)panel]; });
+    };
+    void (^Undo)(void) = ^{ [view undo:nil]; EndEvent(undo); };
+    void (^Redo)(void) = ^{ [other redo:nil]; EndEvent(undo); };
+    void (^Save)(void) = ^{ TSAnnotationNoteFullSave(document, TSAnnotationEditGeneration(document)); };
+#define DIRTY(want, ...) C(TSAnnotationIsDirty(document) == (want) && TSAnnotationMayDiscard(document, TSAnnotationTokenClose) == !(want), __VA_ARGS__)
+
+    Fresh();
+    PDFAnnotation *A = Add(view, one, PDFAnnotationSubtypeSquare, 300);
+    DIRTY(YES, @"an annotation added");
+    Color(other, A, NSColor.redColor);
+    Act(undo, ^{ [view selectAnnotation:A]; });
+    Drag(view, one, NSMakePoint(NSMidX(A.bounds), NSMidY(A.bounds)), 30, 20);
+    DIRTY(YES, @"and changed");
+    Delete(view, A);
+    DIRTY(NO, @"added, colored, moved and deleted: nothing to save (%@)", Names(one));
+    Undo();
+    DIRTY(YES, @"the deletion undone: to save");
+    Redo();
+    DIRTY(NO, @"and redone: nothing to save");
+    Undo(); Undo(); Undo(); Undo();
+    C([one.annotations isEqual:@[X]], @"all undone (%@)", Names(one));
+    DIRTY(NO, @"all undone: nothing to save");
+
+    // Its text, written in the window.
+    Fresh();
+    A = Add(view, one, PDFAnnotationSubtypeFreeText, 300);
+    TSAnnotationTextPopover *pop = [TSAnnotationTextPopover new];
+    [pop showForAnnotation:A inView:view relativeToView:[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)]];
+    pop.textView.string = @"other"; Act(undo, ^{ [pop finishWithReason:TSAnnotationTextFinishCommit]; });
+    Delete(view, A);
+    DIRTY(NO, @"added, written and deleted: nothing to save");
+
+    // Several, on both pages, deleted in another order.
+    Fresh();
+    A = Add(view, one, PDFAnnotationSubtypeSquare, 300);
+    PDFAnnotation *B = Add(other, two, PDFAnnotationSubtypeCircle, 300), *D = Add(view, one, PDFAnnotationSubtypeText, 200);
+    Color(view, B, NSColor.redColor);
+    Delete(view, A); DIRTY(YES, @"two of three left"); Delete(view, D); DIRTY(YES, @"one of three left");
+    Delete(other, B); DIRTY(NO, @"three added and deleted: nothing to save (%@, %@)", Names(one), Names(two));
+
+    // Another annotation changed or deleted meanwhile is not forgotten, before or after, on any page.
+    for (int order = 0; order < 2; order++) for (int erase = 0; erase < 2; erase++) for (int page = 0; page < 2; page++) {
+        Fresh();
+        PDFAnnotation *old = page ? Y : X;
+        if (order == 0) A = Add(view, one, PDFAnnotationSubtypeSquare, 300);
+        if (erase) Delete(other, old); else Color(other, old, NSColor.redColor);
+        if (order == 1) A = Add(view, one, PDFAnnotationSubtypeSquare, 300);
+        Delete(view, A);
+        DIRTY(YES, @"one that was there was %@ %@ (page %d): to save", erase ? @"deleted" : @"changed", order ? @"before" : @"meanwhile", page + 1);
+        // All taken back, one after the other.
+        Undo(); Undo(); Undo();
+        DIRTY(NO, @"and all undone: nothing to save");
+    }
+    Fresh();
+    A = Add(view, one, PDFAnnotationSubtypeSquare, 300);
+    Color(view, X, NSColor.redColor); Undo(); Delete(view, A);
+    DIRTY(NO, @"the change of the other undone first: nothing to save");
+    Color(view, X, NSColor.redColor); Color(view, X, NSColor.yellowColor);
+    DIRTY(YES, @"a color put back by hand has another date: to save");
+
+    // Saved in between.
+    Fresh();
+    A = Add(view, one, PDFAnnotationSubtypeSquare, 300); Save(); DIRTY(NO, @"saved");
+    Delete(view, A); DIRTY(YES, @"saved with it, then deleted: to save");
+    Undo(); DIRTY(NO, @"and put back: nothing to save"); Redo(); DIRTY(YES, @"and deleted again: to save");
+    Undo();
+    B = Add(view, one, PDFAnnotationSubtypeCircle, 200); Color(view, B, NSColor.redColor); Delete(view, B);
+    DIRTY(NO, @"another added to the saved PDF and deleted: nothing to save");
+    B = Add(view, one, PDFAnnotationSubtypeCircle, 200); Delete(view, A); Delete(view, B);
+    DIRTY(YES, @"the saved one deleted as well: to save");
+    // A save begun with A on the page ends after A was deleted.
+    Fresh();
+    A = Add(view, one, PDFAnnotationSubtypeSquare, 300);
+    NSUInteger generation = TSAnnotationEditGeneration(document);
+    Delete(view, A); TSAnnotationNoteFullSave(document, generation);
+    DIRTY(YES, @"the file has the one deleted meanwhile: to save");
+
+    // Something lost for good, or the file gone.
+    Fresh();
+    A = Add(view, one, PDFAnnotationSubtypeSquare, 300); TSAnnotationNoteLoss(document); Color(view, A, NSColor.redColor); Delete(view, A);
+    DIRTY(YES, @"after a loss: to save"); Save(); DIRTY(NO, @"and saved");
+    Fresh();
+    A = Add(view, one, PDFAnnotationSubtypeSquare, 300);
+    TSAnnotationNoteLoss(document); Color(view, A, NSColor.redColor); NSUInteger lossy = TSAnnotationContent(document); Delete(view, A);
+    C(TSAnnotationContent(document) > lossy, @"after a loss no earlier content comes back");
+    Fresh();
+    A = Add(view, one, PDFAnnotationSubtypeSquare, 300); Save(); TSAnnotationForgetSave(document); Delete(view, A);
+    DIRTY(YES, @"without the file it was saved to: to save");
+    // "Don't Save" given with the annotation does not hold once it is back.
+    Fresh();
+    A = Add(view, one, PDFAnnotationSubtypeSquare, 300); TSAnnotationApproveDiscard(document, TSAnnotationTokenClose);
+    Delete(view, A); Undo();
+    DIRTY(YES, @"Don't Save no longer holds");
+
+    // Told of what does not fit the page: as any other edit.
+    Fresh();
+    A = Add(view, one, PDFAnnotationSubtypeSquare, 300); B = Add(view, two, PDFAnnotationSubtypeSquare, 300);
+    [one removeAnnotation:X];
+    Delete(view, A); Delete(view, B);
+    DIRTY(YES, @"one that went unnoticed from another page: to save");
+    Fresh();
+    A = Make(PDFAnnotationSubtypeSquare, 300); [one addAnnotation:A];
+    TSAnnotationNoteAddition(document, A, one, @[]);
+    Delete(view, A);
+    DIRTY(YES, @"added to a page that was not as told: to save");
+    Fresh();
+    A = Add(view, one, PDFAnnotationSubtypeSquare, 300);
+    NSArray *all = one.annotations; [one removeAnnotation:X]; [one removeAnnotation:A];
+    TSAnnotationNoteRemoval(document, A, one, all);
+    DIRTY(YES, @"one that was there went along: to save");
+
+    // A mark of three lines, each of its own length, is moved as it is.
+    NSArray<NSValue *> *(^Corners)(void) = ^{
+        CGFloat v[][2] = {{0, 50.4}, {120.1, 50.4}, {0, 37}, {120.1, 37}, {20.15, 32}, {120.1, 32}, {20.15, 19}, {120.1, 19}, {0, 13}, {60.37, 13}, {0, 0}, {60.37, 0}};
+        NSMutableArray *list = [NSMutableArray array];
+        for (int i = 0; i < 12; i++) [list addObject:[NSValue valueWithPoint:NSMakePoint(v[i][0], v[i][1])]];
+        return (NSArray<NSValue *> *)list;
+    };
+    BOOL (^Like)(PDFAnnotation *, NSArray<NSValue *> *) = ^BOOL(PDFAnnotation *a, NSArray<NSValue *> *want) {
+        NSArray<NSValue *> *have = a.quadrilateralPoints;
+        if (have.count != want.count) return NO;
+        for (NSUInteger i = 0; i < want.count; i++)
+            if (hypot(have[i].pointValue.x - want[i].pointValue.x, have[i].pointValue.y - want[i].pointValue.y) > 0.01) return NO;
+        return YES;
+    };
+    for (PDFAnnotationSubtype type in @[PDFAnnotationSubtypeHighlight, PDFAnnotationSubtypeUnderline, PDFAnnotationSubtypeStrikeOut]) for (int turn = 0; turn < 360; turn += 90) {
+        Fresh();
+        one.rotation = turn; [view layoutDocumentView];
+        PDFAnnotation *mark = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(200.3, 400.7, 120.1, 50.4) forType:type withProperties:nil];
+        mark.quadrilateralPoints = Corners(); mark.modificationDate = nil;
+        [one addAnnotation:mark];
+        NSRect was = mark.bounds;
+        Drag(view, one, NSMakePoint(NSMidX(was), NSMidY(was)), 0, 30);
+        C(Like(mark, Corners()) && NSEqualRects(mark.bounds, was) && mark.modificationDate == nil, @"%@, turned %d: dragged up it stays (%@)", type, turn, NSStringFromRect(mark.bounds));
+        DIRTY(NO, @"%@, turned %d: dragged up, nothing to save", type, turn);
+        Drag(view, one, NSMakePoint(NSMidX(was), NSMidY(was)), 24, 10);
+        C(Like(mark, Corners()) && fabs(mark.bounds.origin.x - 224) < 1 && mark.bounds.origin.y == was.origin.y && NSEqualSizes(mark.bounds.size, was.size),
+          @"%@, turned %d: moved with its lines (%@, %lu corners)", type, turn, NSStringFromRect(mark.bounds), (unsigned long)mark.quadrilateralPoints.count);
+        C([Title(view, NO) isEqual:@"Undo Move Annotation"], @"Edit says '%@'", Title(view, NO));
+        DIRTY(YES, @"%@, turned %d: moved, to save", type, turn);
+        Undo();
+        C(Like(mark, Corners()) && NSEqualRects(mark.bounds, was) && mark.modificationDate == nil, @"%@, turned %d: put back (%@)", type, turn, NSStringFromRect(mark.bounds));
+        DIRTY(NO, @"%@, turned %d: put back, nothing to save", type, turn);
+        Redo();
+        C(Like(mark, Corners()) && fabs(mark.bounds.origin.x - 224) < 1, @"%@, turned %d: moved again", type, turn);
+        PDFAnnotation *read = nil;
+        for (PDFAnnotation *each in [[[PDFDocument alloc] initWithData:document.dataRepresentation] pageAtIndex:0].annotations) if ([each.type isEqual:mark.type]) read = each;
+        C(Like(read, Corners()) && fabs(read.bounds.origin.x - mark.bounds.origin.x) < 0.01, @"%@, turned %d: so it is in the file (%@)", type, turn, NSStringFromRect(read.bounds));
+        // Where others have the box that resizes them, it is moved as well.
+        [view deSelectAll];
+        NSRect box = [view resizeThumbForRect:mark.bounds rotation:turn], before = mark.bounds;
+        Drag(view, one, NSMakePoint(NSMidX(box), NSMidY(box)), -20, 0);
+        C(Like(mark, Corners()) && NSEqualSizes(mark.bounds.size, before.size), @"%@, turned %d: not resized (%@)", type, turn, NSStringFromRect(mark.bounds));
+    }
+    // One line is resized as before; taken back to its size, it has its corners again.
+    Fresh();
+    PDFAnnotation *line = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(200, 400, 100, 20) forType:PDFAnnotationSubtypeHighlight withProperties:nil];
+    NSArray<NSValue *> *slanted = @[[NSValue valueWithPoint:NSMakePoint(0, 16)], [NSValue valueWithPoint:NSMakePoint(100, 20)], [NSValue valueWithPoint:NSMakePoint(0, 0)], [NSValue valueWithPoint:NSMakePoint(100, 4)]];
+    line.quadrilateralPoints = slanted; [one addAnnotation:line];
+    NSRect box = [view resizeThumbForRect:line.bounds rotation:0];
+    NSPoint grip = NSMakePoint(NSMidX(box), NSMidY(box));
+    Act(undo, ^{ [view annotationMouseDown:Mouse(view, NSEventTypeLeftMouseDown, grip, one)]; });
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, NSMakePoint(grip.x + 40, grip.y), one)]; });
+    C(fabs(NSWidth(line.bounds) - 140) < 1.5 && fabs(line.quadrilateralPoints[1].pointValue.x - NSWidth(line.bounds)) < 0.01, @"one line is made longer (%@, %@)", NSStringFromRect(line.bounds), line.quadrilateralPoints);
+    Act(undo, ^{ [view annotationMouseDragged:Mouse(view, NSEventTypeLeftMouseDragged, grip, one)]; });
+    Act(undo, ^{ [view annotationMouseUp:Mouse(view, NSEventTypeLeftMouseUp, grip, one)]; });
+    C(Like(line, slanted), @"back at its size it is as it was (%@, %@)", NSStringFromRect(line.bounds), line.quadrilateralPoints);
+    DIRTY(NO, @"and there is nothing to save");
+
+    // A text without a background gets none again; another color is an edit.
+    Fresh();
+    X.color = NSColor.clearColor;
+    C(X.color == nil, @"no background");
+    Color(view, X, NSColor.clearColor);
+    DIRTY(NO, @"no background again: nothing to save");
+    Color(view, X, NSColor.redColor); DIRTY(YES, @"a background: to save");
+    Color(view, X, NSColor.clearColor); C(X.color == nil, @"and taken off"); DIRTY(YES, @"and taken off: to save");
+    [window close];
+}
+
 int main(void) { @autoreleasepool {
     TSInstallAppKitIsolation();
     [NSApplication sharedApplication];
@@ -1019,6 +1259,8 @@ int main(void) { @autoreleasepool {
     RunCase(@"split, bottom part", YES, YES, NO);
     RunCase(@"split, top part, undone in the bottom one", YES, NO, YES);
     RunCase(@"split, bottom part, undone in the top one", YES, YES, YES);
+    RunAdditions(@"added and deleted", NO);
+    RunAdditions(@"added and deleted, split", YES);
     if (failures) { printf("%d failures\n", failures); return 1; }
     puts("PASS: annotations added, deleted, moved, resized, retyped, recolored and given another font are undone and redone, not split and in both parts of a split Preview; a note deleted with its open popup is saved without either, and no part keeps the popup selected");
 } return 0; }
