@@ -2357,12 +2357,12 @@ static void testPopupStaysOnLink(MyPDFKitView *view, NSWindow *window) {
     popup = hover();
     [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(NSMakePoint(40,410)))];
     check(!popup.superview && view.handlingLink == 1, @"resting pointer: going on to a link to the same place further down waits for its own popup");
-    PDFAnnotation *beside = same(first, NSMakeRect(520,720,60,20));
+    PDFAnnotation *beside = same(first, NSMakeRect(222,720,60,20));
     popup = hover();
-    point(at(NSMakePoint(550,730)));
+    point(at(NSMakePoint(250,730)));
     gone(popup, @"resting pointer: a link to the same place on the same line closes the popup");
     popup = hover();
-    [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(NSMakePoint(550,730)))];
+    [view mouseMoved:event(window, NSEventTypeMouseMoved, 0, @"", at(NSMakePoint(250,730)))];
     check(!popup.superview && view.handlingLink == 1, @"resting pointer: going on to a link to the same place on the same line waits for its own popup");
     [first removeAnnotation:beside];
     popup = hover();
