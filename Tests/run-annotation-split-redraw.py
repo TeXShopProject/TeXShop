@@ -81,6 +81,8 @@ MUTATIONS = {
     'older-lowest-only-last': ('history', 'lowest = MIN(lowest, at);', 'lowest = lowest == NSNotFound ? at : MAX(lowest, at);'),
     'older-only-the-last-change': ('s', '            [changed setObject: [part->_annotationsToDraw objectForKey: annotation] forKey: annotation];\n', '            ;\n'),
     'older-late-change-lost': ('s', '                    [part->_annotationsToDraw setObject: page forKey: annotation];\n', '                    ;\n'),
+    'older-late-only-the-first': ('s', '                for (PDFAnnotation *annotation in annotations)\n                    [part->_annotationsToDraw setObject: page forKey: annotation];\n',
+                                  '                [part->_annotationsToDraw setObject: page forKey: annotations.firstObject];\n'),
     'older-streams-of-the-first': ('s', '          [self drawAnnotationsInEveryPartSoon: annotations];\n', ''),
     'older-drag-not-seen': ('s', 'if (dragStarts && _mouseDownInAnnotation && [self onePartDrawsChanges])', 'if (NO)'),
     'older-every-move': ('s', 'if (dragStarts && _mouseDownInAnnotation', 'if (_mouseDownInAnnotation'),
@@ -535,17 +537,26 @@ static void RunLayout(NSString *name, BOOL split, BOOL editSecond, BOOL newer)
     After(0.15, NSDefaultRunLoopMode);
     drawn(@"the lowest annotation back in its place");
     Check([Names(page) isEqual:@"a,line 1,line 2"], [NSString stringWithFormat:@"%@: the order of the page stays: %@", name, Names(page)]);
-    // Remove Image Streams changes all of them, also when the first one is deleted right after it.
-    for (int i = 0; i < 2 && laidOut; i++)
-        for (PDFAnnotation *line in lines) Drawn[i][Key(line)] = @"its stream";
-    [view removeStreams:nil];
-    [view annotationHistoryWillRemove:a];
-    [page removeAnnotation:a];
-    After(0.15, NSDefaultRunLoopMode);
-    drawn(@"the streams of all removed and the lowest annotation taken off");
-    TSAnnotationArrangePage(page, @[a, lines[0], lines[1]]);
-    [view annotationHistoryShow:a];
-    After(0.15, NSDefaultRunLoopMode);
+    // Remove Image Streams changes all of them, also when the first one is deleted right after it, and when
+    // the first one is just about to be drawn.
+    for (int late = 0; late < 2; late++) {
+        for (int i = 0; i < 2 && laidOut; i++)
+            for (PDFAnnotation *line in lines) Drawn[i][Key(line)] = @"its stream";
+        if (late) {
+            [view annotationAppearanceChanged:a];
+            for (int i = 0; i < 2 && laidOut; i++)
+                for (PDFAnnotation *line in lines) Drawn[i][Key(line)] = @"its stream";
+            [NSThread sleepForTimeInterval:0.26];
+        }
+        [view removeStreams:nil];
+        [view annotationHistoryWillRemove:a];
+        [page removeAnnotation:a];
+        After(0.15, NSDefaultRunLoopMode);
+        drawn(late ? @"the streams of all removed while the first waits to be drawn" : @"the streams of all removed and the lowest annotation taken off");
+        TSAnnotationArrangePage(page, @[a, lines[0], lines[1]]);
+        [view annotationHistoryShow:a];
+        After(0.15, NSDefaultRunLoopMode);
+    }
     // Another annotation changes when those before are just about to be drawn.
     lines[1].bounds = NSOffsetRect(lines[1].bounds, 5, 5);
     [view annotationAppearanceChanged:lines[1]];
